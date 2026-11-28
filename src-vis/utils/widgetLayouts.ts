@@ -56,7 +56,8 @@ const LAYOUTS: Record<string, WidgetLayout[]> = {
     scenes: ['default', 'card'],
     // One layout, no choice: the widget ignores `layout` entirely.
     gauge: ['default'],
-    slideshow: ['default'],
+    // Viewer (#1044): the same folder browsed by hand - arrows, counter, video controls.
+    slideshow: ['default', 'viewer'],
     announcements: ['default'],
     // News (#854): the same articles as list, cards, ticker or one rotating headline.
     feed: ['default', 'card', 'ticker', 'single'],
@@ -142,6 +143,7 @@ const LABEL_PER_TYPE: Record<string, Partial<Record<WidgetLayout, string>>> = {
     trashSchedule: { compact: 'Kompakt' },
     scenes: { default: 'Liste', card: 'Kacheln' },
     feed: { default: 'Liste', card: 'Karten', ticker: 'Laufschrift', single: 'Einzelmeldung' },
+    slideshow: { default: 'Diashow', viewer: 'Betrachter' },
 };
 
 const HEADER_LABEL_KEYS = {

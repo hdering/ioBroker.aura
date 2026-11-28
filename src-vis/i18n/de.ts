@@ -1875,6 +1875,24 @@ export const de = {
     'slideshow.cfg.videoVolume': 'Lautstärke (%)',
     'slideshow.cfg.videoSoundHint':
         'Browser erlauben Ton erst nach dem ersten Tippen auf die Seite – bis dahin läuft das Video stumm. Ansagen der Sprachausgabe haben Vorrang.',
+    'slideshow.cfg.navPosition': 'Leiste mit den Pfeilen',
+    'slideshow.navPosition.bottom': 'Unter dem Bild',
+    'slideshow.navPosition.top': 'Über dem Bild',
+    'slideshow.cfg.onlySlideshow': 'Nur im Layout „Diashow“ – der Betrachter blättert nur von Hand.',
+    'slideshow.cfg.onlyViewer': 'Nur im Layout „Betrachter“.',
+    'slideshow.cfg.viewerVideoHint':
+        'Im Betrachter startet ein Video erst auf Tippen und bleibt am Ende stehen. „Mit Ton“ legt fest, ob es anfangs laut ist.',
+    'slideshow.prev': 'Vorherige Datei',
+    'slideshow.next': 'Nächste Datei',
+    'slideshow.play': 'Wiedergabe',
+    'slideshow.pause': 'Pause',
+    'slideshow.back10': '{n} s zurück',
+    'slideshow.forward10': '{n} s vor',
+    'slideshow.seek': 'Position im Video',
+    'slideshow.mute': 'Ton aus',
+    'slideshow.unmute': 'Ton an',
+    'slideshow.fullscreen': 'Vollbild',
+    'slideshow.exitFullscreen': 'Vollbild beenden',
 
     // ── News widget (#854) ─────────────────────────────────────────────────────────
     'feed.noSources': 'Kein Feed eingerichtet',

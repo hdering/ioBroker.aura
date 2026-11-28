@@ -9,15 +9,19 @@ import { DatapointPicker } from './DatapointPicker';
 import { StatusDpField } from './StatusDpField';
 import { FillTabToggle } from './FillTabToggle';
 import { ColorPicker } from '../common/ColorPicker';
+import { Unavailable } from './Unavailable';
 import type { WidgetConfig } from '../../types';
 import { useT } from '../../i18n';
 import {
     SLIDESHOW_CAPTIONS,
     SLIDESHOW_DEFAULTS,
     SLIDESHOW_MOVING,
+    SLIDESHOW_NAV_POSITIONS,
     SLIDESHOW_TRANSITIONS,
+    SLIDESHOW_VIEWER_DEFAULTS,
     prefersReducedMotion,
     type SlideshowCaption,
+    type SlideshowNavPosition,
     type SlideshowTransition,
 } from '../widgets/SlideshowWidget';
 import { SLIDESHOW_ORDERS, type SlideshowOrder } from '../widgets/slideshowOrder';
@@ -133,8 +137,12 @@ export function SlideshowConfig({ config, onConfigChange }: Props) {
     const set = (patch: Record<string, unknown>) => onConfigChange({ ...config, options: { ...o, ...patch } });
     const [picking, setPicking] = useState(false);
     const folder = (o.folder as string | undefined) ?? '';
-    const transition = (o.transition as SlideshowTransition | undefined) ?? SLIDESHOW_DEFAULTS.transition;
+    // The viewer (#1044) has other defaults and no timer: what only the show uses is greyed out.
+    const viewer = config.layout === 'viewer';
+    const defaults = viewer ? { ...SLIDESHOW_DEFAULTS, ...SLIDESHOW_VIEWER_DEFAULTS } : SLIDESHOW_DEFAULTS;
+    const transition = (o.transition as SlideshowTransition | undefined) ?? defaults.transition;
     const includeVideos = o.includeVideos === true;
+    const onlySlideshow = viewer ? t('slideshow.cfg.onlySlideshow') : undefined;
 
     return (
         <>
@@ -181,18 +189,22 @@ export function SlideshowConfig({ config, onConfigChange }: Props) {
                 />
                 <Select
                     label={t('slideshow.cfg.order')}
-                    value={(o.order as SlideshowOrder | undefined) ?? SLIDESHOW_DEFAULTS.order}
+                    value={(o.order as SlideshowOrder | undefined) ?? defaults.order}
                     options={SLIDESHOW_ORDERS.map((id) => ({ id, label: t(`slideshow.order.${id}`) }))}
                     onChange={(v) => set({ order: v })}
                 />
                 <div className="flex gap-2">
-                    <NumberField
-                        label={t('slideshow.cfg.interval')}
-                        value={Number(o.intervalSec) || SLIDESHOW_DEFAULTS.intervalSec}
-                        min={2}
-                        max={3600}
-                        onChange={(v) => set({ intervalSec: v })}
-                    />
+                    <div className="flex-1 min-w-0">
+                        <Unavailable reason={onlySlideshow}>
+                            <NumberField
+                                label={t('slideshow.cfg.interval')}
+                                value={Number(o.intervalSec) || SLIDESHOW_DEFAULTS.intervalSec}
+                                min={2}
+                                max={3600}
+                                onChange={(v) => set({ intervalSec: v })}
+                            />
+                        </Unavailable>
+                    </div>
                     <NumberField
                         label={t('slideshow.cfg.rescan')}
                         value={Number(o.rescanMin) || SLIDESHOW_DEFAULTS.rescanMin}
@@ -204,6 +216,18 @@ export function SlideshowConfig({ config, onConfigChange }: Props) {
             </ConfigSection>
 
             <ConfigSection title={t('cfg.section.behavior')} sectionKey="behavior">
+                <Unavailable reason={viewer ? undefined : t('slideshow.cfg.onlyViewer')}>
+                    <Select
+                        label={t('slideshow.cfg.navPosition')}
+                        value={
+                            (o.navPosition as SlideshowNavPosition | undefined) ?? SLIDESHOW_VIEWER_DEFAULTS.navPosition
+                        }
+                        options={SLIDESHOW_NAV_POSITIONS.map((id) => ({ id, label: t(`slideshow.navPosition.${id}`) }))}
+                        onChange={(v) =>
+                            set({ navPosition: v === SLIDESHOW_VIEWER_DEFAULTS.navPosition ? undefined : v })
+                        }
+                    />
+                </Unavailable>
                 <Select
                     label={t('slideshow.cfg.transition')}
                     value={transition}
@@ -278,15 +302,22 @@ export function SlideshowConfig({ config, onConfigChange }: Props) {
                 />
                 {includeVideos && (
                     <>
-                        <Select
-                            label={t('slideshow.cfg.videoMode')}
-                            value={(o.videoMode as 'full' | 'interval' | undefined) ?? 'full'}
-                            options={[
-                                { id: 'full', label: t('slideshow.videoMode.full') },
-                                { id: 'interval', label: t('slideshow.videoMode.interval') },
-                            ]}
-                            onChange={(v) => set({ videoMode: v === 'full' ? undefined : v })}
-                        />
+                        <Unavailable reason={onlySlideshow}>
+                            <Select
+                                label={t('slideshow.cfg.videoMode')}
+                                value={(o.videoMode as 'full' | 'interval' | undefined) ?? 'full'}
+                                options={[
+                                    { id: 'full', label: t('slideshow.videoMode.full') },
+                                    { id: 'interval', label: t('slideshow.videoMode.interval') },
+                                ]}
+                                onChange={(v) => set({ videoMode: v === 'full' ? undefined : v })}
+                            />
+                        </Unavailable>
+                        {viewer && (
+                            <p className="text-[10px] -mt-1" style={hintSty}>
+                                {t('slideshow.cfg.viewerVideoHint')}
+                            </p>
+                        )}
                         <Check
                             checked={o.videoSound === true}
                             onChange={(v) => set({ videoSound: v || undefined })}

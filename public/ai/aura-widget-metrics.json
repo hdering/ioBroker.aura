@@ -2862,7 +2862,7 @@
     "html": "freies HTML",
     "adapterstatus": "Zeilen entstehen erst zur Laufzeit",
     "devicecard": "Höhe ergibt sich aus den Kindern (wie group, groupRows)",
-    "slideshow": "Bild füllt jede Höhe, Seitenverhältnis der Fotos",
+    "slideshow": "Bild füllt jede Höhe, Seitenverhältnis der Fotos; Layout \"viewer\" braucht zusätzlich eine Leiste (ca. 34 px)",
     "feed": "Artikel entstehen erst zur Laufzeit aus den Feeds; Liste/Karten scrollen. \"ticker\" braucht eine Zeile (h 3), \"single\" etwa h 6"
   }
 }

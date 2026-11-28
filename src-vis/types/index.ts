@@ -153,7 +153,9 @@ export type WidgetLayout =
     /** News: the headlines as one scrolling line. */
     | 'ticker'
     /** News: one article at a time, rotating. */
-    | 'single';
+    | 'single'
+    /** Slideshow: browse the folder by hand - arrows, counter, video controls, no timer (#1044). */
+    | 'viewer';
 
 // ── News widget (#854) ────────────────────────────────────────────────────────
 

@@ -31,13 +31,35 @@ Im Bearbeiten-Dialog über 📂 neben **Ordner**: hineinklicken bis zum gewünsc
 
 ![](./assets/diashow/ordner.png)
 
+## Layouts
+
+| Layout | |
+| --- | --- |
+| `default` (Diashow) | läuft von selbst, Anzeigedauer und Übergang einstellbar |
+| `viewer` (Betrachter) | kein Timer; von Hand blättern, z. B. durch die Aufnahmen einer Kamera |
+
+## Betrachter
+
+![](./assets/diashow/betrachter.png)
+
+| | |
+| --- | --- |
+| Leiste | ◀ · Zähler `12 / 57` · ▶, unter dem Bild (`navPosition: top` = darüber) |
+| Video | ▶/⏸ · 10 s zurück · Positionsregler · 10 s vor · Zeit · Ton an/aus |
+| Vollbild | Knopf in der Leiste (wo der Browser es kann) |
+| Tastatur | ← / → blättern, Leertaste startet/hält das Video |
+| Standard | `order: dateDesc` (neueste zuerst), `transition: none` |
+| Beschriftung | `date` / `nameDate` mit Uhrzeit |
+
+Videos starten im Betrachter erst auf Tippen und bleiben am Ende stehen. `videoSound` legt fest, ob sie anfangs mit Ton laufen.
+
 ## Bedienung
 
 | Aktion | |
 | --- | --- |
 | Wischen nach links / rechts | nächstes / vorheriges Bild |
 | Tippen am rechten / linken Rand | nächstes / vorheriges Bild |
-| Tippen in die Mitte | anhalten / weiter (⏸ oben rechts) |
+| Tippen in die Mitte | anhalten / weiter (⏸ oben rechts); im Betrachter: Video starten / anhalten |
 
 Mit `controls: false` reagiert die Diashow nicht auf Berührung.
 

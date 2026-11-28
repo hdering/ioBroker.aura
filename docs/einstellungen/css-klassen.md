@@ -173,6 +173,7 @@ Diese vier setzt jedes Widget selbst — sie sind der Weg, Titel, Icon oder Wert
 | `.aura-slideshow` · `.aura-slideshow-stage` | Diashow: Widget, Bildfläche; `data-aura-slideshow-paused` solange angehalten |
 | `.aura-slideshow-layer` · `.aura-slideshow-media` · `.aura-slideshow-backdrop` | Diashow: eine Bild-Ebene (`data-anim` = laufender Übergang), das Bild/Video, der unscharfe Hintergrund |
 | `.aura-slideshow-caption` · `.aura-slideshow-notice` · `.aura-slideshow-paused` · `.aura-slideshow-sound` | Diashow: Beschriftung, Hinweis (kein Ordner, leer), Pause-Zeichen, Ton-Knopf |
+| `.aura-slideshow-nav` · `.aura-slideshow-nav-btn` · `.aura-slideshow-counter` · `.aura-slideshow-seek` · `.aura-slideshow-time` | Diashow, Layout Betrachter: Leiste (`data-aura-slideshow-nav` = `top`/`bottom`), ihre Knöpfe, Zähler, Positionsregler, Zeit |
 | `.aura-feed` | Nachrichten: Widget; `data-aura-feed-layout` = `default` · `card` · `ticker` · `single` |
 | `.aura-feed-list` · `.aura-feed-cards` · `.aura-feed-ticker` · `.aura-feed-ticker-track` · `.aura-feed-single-stage` | Nachrichten: Fläche je Layout; die Laufschrift-Spur läuft per `--aura-feed-ticker-s` |
 | `.aura-feed-item` (+ `.aura-feed-row` · `.aura-feed-card` · `.aura-feed-ticker-item` · `.aura-feed-single`) | Nachrichten: ein Artikel; `data-aura-feed-item` = Id des Artikels |

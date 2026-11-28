@@ -1513,14 +1513,20 @@ export const WIDGET_OPTION_NOTES = {
         order: {
             default: 'random',
             description:
-                'Reihenfolge. "random" = gemischt, jede Datei einmal pro Runde, keine Wiederholung an der Rundengrenze. ' +
+                'Reihenfolge. Im Layout "viewer" ist der Standard "dateDesc" (neueste zuerst). ' +
+                '"random" = gemischt, jede Datei einmal pro Runde, keine Wiederholung an der Rundengrenze. ' +
                 '"dateDesc"/"dateAsc" = nach Aufnahmedatum (EXIF bzw. mp4-Erstellzeit, sonst Dateidatum). "name" = Dateiname, Zahlen natürlich sortiert.',
         },
-        intervalSec: { type: 'number', default: 10, description: 'Anzeigedauer je Bild in Sekunden (mindestens 2).' },
+        intervalSec: {
+            type: 'number',
+            default: 10,
+            description: 'Anzeigedauer je Bild in Sekunden (mindestens 2). Nicht im Layout "viewer" (kein Timer).',
+        },
         transition: {
             default: 'fadeBlack',
             description:
-                'Übergang: "fadeBlack" Schwarzblende (über die Hintergrundfarbe), "fade" Überblenden, "slide" Schieben, ' +
+                'Übergang. Im Layout "viewer" ist der Standard "none" (Blättern ohne Verzögerung). ' +
+                '"fadeBlack" Schwarzblende (über die Hintergrundfarbe), "fade" Überblenden, "slide" Schieben, ' +
                 '"pageTurn" Umblättern, "none" harter Schnitt. Bei prefers-reduced-motion werden "slide" und "pageTurn" zum Überblenden (gleiche Dauer); Blenden bleiben wie eingestellt.',
         },
         transitionMs: { type: 'number', default: 800, description: 'Dauer des Übergangs in ms (100–5000).' },
@@ -1537,7 +1543,9 @@ export const WIDGET_OPTION_NOTES = {
                 'Bei fit "contain": das Bild unscharf und abgedunkelt als Füllung dahinter statt der Farbe (Fotorahmen-Look).',
         },
         showCaption: {
-            description: 'Beschriftung unten: "none", "name" (Dateiname), "date" (Aufnahmedatum) oder "nameDate".',
+            description:
+                'Beschriftung unten: "none", "name" (Dateiname), "date" (Aufnahmedatum) oder "nameDate". ' +
+                'Im Layout "viewer" mit Uhrzeit (Sekunden) – Kameraaufnahmen eines Tages unterscheiden sich nur darin.',
         },
         rescanMin: {
             type: 'number',
@@ -1546,7 +1554,9 @@ export const WIDGET_OPTION_NOTES = {
         },
         includeVideos: { description: 'Auch Videos (mp4, m4v, webm, mov, ogv) zeigen. Aus = nur Bilder.' },
         videoMode: {
-            description: '"full" = Video bis zum Ende, dann weiter; "interval" = nur intervalSec lang.',
+            description:
+                '"full" = Video bis zum Ende, dann weiter; "interval" = nur intervalSec lang. Nicht im Layout "viewer": ' +
+                'dort startet ein Video erst auf Tippen und bleibt am Ende stehen.',
         },
         videoSound: {
             description:
@@ -1561,7 +1571,16 @@ export const WIDGET_OPTION_NOTES = {
         controls: {
             description:
                 'Bedienung: Wischen oder Tippen am linken/rechten Rand blättert, Tippen in die Mitte hält an. ' +
-                'Für den Einsatz als Bildschirmschoner (Ruhezustand-Popup) auf false setzen — dort beendet jede Berührung ohnehin den Ruhezustand.',
+                'Für den Einsatz als Bildschirmschoner (Ruhezustand-Popup) auf false setzen — dort beendet jede Berührung ohnehin den Ruhezustand. ' +
+                'Im Layout "viewer" startet/stoppt Tippen in die Mitte ein Video; die Pfeiltasten der Leiste bleiben auch mit false.',
+        },
+        navPosition: {
+            type: 'string',
+            enum: ['bottom', 'top'],
+            default: 'bottom',
+            description:
+                'Nur Layout "viewer": Leiste mit den Pfeilen (links zurück, rechts vor), Zähler "12 / 57" und bei Videos ' +
+                'Wiedergabe/Pause, ±10 s, Positionsregler, Zeit und Ton – unter ("bottom") oder über ("top") dem Bild. Die Leiste braucht etwa 34 px.',
         },
     },
     feed: {

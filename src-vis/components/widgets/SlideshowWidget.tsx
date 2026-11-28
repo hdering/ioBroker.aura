@@ -11,9 +11,26 @@
  * animated by a CSS keyframe of the chosen transition. The next image is
  * decoded before the change, so a slow file never shows half-drawn, and a file
  * that cannot be loaded is skipped.
+ *
+ * Layout "viewer" (#1044) turns the show into a browser for a folder, e.g. the
+ * recordings of a camera: no timer, a bar with arrows (above or below the
+ * picture) and a counter, and for videos play/pause, +-10 s, a seek bar and
+ * mute. Videos wait for the user instead of starting and moving on by themselves.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Images, Pause, VolumeX } from 'lucide-react';
+import {
+    ChevronLeft,
+    ChevronRight,
+    Images,
+    Maximize2,
+    Minimize2,
+    Pause,
+    Play,
+    RotateCcw,
+    RotateCw,
+    Volume2,
+    VolumeX,
+} from 'lucide-react';
 import type { WidgetProps } from '../../types';
 import { auraUrl } from '../../utils/basePath';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
@@ -23,7 +40,9 @@ import { useSpeechStore } from '../../store/speechStore';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
 import {
     currentItem,
+    indexOfPath,
     peekNext,
+    slideshowSequence,
     stepPosition,
     type MediaItem,
     type SlideshowOrder,
@@ -35,6 +54,10 @@ export type SlideshowCaption = 'none' | 'name' | 'date' | 'nameDate';
 
 export const SLIDESHOW_TRANSITIONS: SlideshowTransition[] = ['fadeBlack', 'fade', 'slide', 'pageTurn', 'none'];
 export const SLIDESHOW_CAPTIONS: SlideshowCaption[] = ['none', 'name', 'date', 'nameDate'];
+
+/** Where the viewer's bar with the arrows sits (#1044). */
+export type SlideshowNavPosition = 'bottom' | 'top';
+export const SLIDESHOW_NAV_POSITIONS: SlideshowNavPosition[] = ['bottom', 'top'];
 
 /** Transitions that move the picture; "reduce motion" on the device turns them into a fade (#903). */
 export const SLIDESHOW_MOVING: SlideshowTransition[] = ['slide', 'pageTurn'];
@@ -53,6 +76,25 @@ export const SLIDESHOW_DEFAULTS = {
     rescanMin: 30,
     videoVolume: 60,
 };
+
+/** Defaults that differ in the viewer: newest first, and a click shows the next file at once. */
+export const SLIDESHOW_VIEWER_DEFAULTS = {
+    order: 'dateDesc' as SlideshowOrder,
+    transition: 'none' as SlideshowTransition,
+    navPosition: 'bottom' as SlideshowNavPosition,
+};
+
+/** Seconds the viewer's skip buttons jump in a video. */
+const SEEK_STEP_S = 10;
+
+function formatDuration(sec: number): string {
+    if (!Number.isFinite(sec) || sec < 0) return '0:00';
+    const s = Math.floor(sec);
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const ss = String(s % 60).padStart(2, '0');
+    return h ? `${h}:${String(m).padStart(2, '0')}:${ss}` : `${m}:${ss}`;
+}
 
 /** While dates are still being read on the server, ask again this soon. */
 const PENDING_RETRY_MS = 20_000;
@@ -219,6 +261,7 @@ function layerAnim(transition: SlideshowTransition, role: Role, dir: 1 | -1): { 
 export function SlideshowWidget({ config, editMode }: WidgetProps) {
     const t = useT();
     const o = config.options ?? {};
+    const viewer = config.layout === 'viewer';
     // A datapoint may name the folder instead (#880): a script or timer switches the
     // album by writing a path. Empty or not a string = the fixed folder.
     const { value: dpFolder } = useDatapoint(((o.folderDp as string | undefined) ?? '').trim());
@@ -227,11 +270,15 @@ export function SlideshowWidget({ config, editMode }: WidgetProps) {
         ((o.folder as string | undefined) ?? '')
     ).trim();
     const recursive = o.recursive === true;
-    const order = (o.order as SlideshowOrder | undefined) ?? SLIDESHOW_DEFAULTS.order;
+    const order =
+        (o.order as SlideshowOrder | undefined) ??
+        (viewer ? SLIDESHOW_VIEWER_DEFAULTS.order : SLIDESHOW_DEFAULTS.order);
     const intervalMs = Math.max(2, Number(o.intervalSec) || SLIDESHOW_DEFAULTS.intervalSec) * 1000;
     // Fades are no motion and stay as configured, duration included; only sliding
     // and turning pages give way to a fade when the device asks for less motion (#903).
-    const configuredTransition = (o.transition as SlideshowTransition | undefined) ?? SLIDESHOW_DEFAULTS.transition;
+    const configuredTransition =
+        (o.transition as SlideshowTransition | undefined) ??
+        (viewer ? SLIDESHOW_VIEWER_DEFAULTS.transition : SLIDESHOW_DEFAULTS.transition);
     const transition: SlideshowTransition =
         SLIDESHOW_MOVING.includes(configuredTransition) && prefersReducedMotion() ? 'fade' : configuredTransition;
     const transitionMs =
@@ -248,6 +295,8 @@ export function SlideshowWidget({ config, editMode }: WidgetProps) {
     const videoSound = o.videoSound === true;
     const videoVolume = Math.min(100, Math.max(0, Number(o.videoVolume ?? SLIDESHOW_DEFAULTS.videoVolume)));
     const controls = o.controls !== false && !editMode;
+    const navPosition: SlideshowNavPosition =
+        (o.navPosition as SlideshowNavPosition | undefined) === 'top' ? 'top' : SLIDESHOW_VIEWER_DEFAULTS.navPosition;
 
     const showTitle = o.showTitle !== false;
     const showIcon = o.showIcon !== false;
@@ -261,8 +310,14 @@ export function SlideshowWidget({ config, editMode }: WidgetProps) {
         [list.items, includeVideos],
     );
 
+    // The viewer opens on the first file (the newest by default), not where it was left.
     const [pos, setPos] = useState<SlideshowPosition>(
-        () => loadPosition(config.id) ?? { seed: Math.floor(Math.random() * 2 ** 31), round: 0, path: null },
+        () =>
+            (viewer ? null : loadPosition(config.id)) ?? {
+                seed: Math.floor(Math.random() * 2 ** 31),
+                round: 0,
+                path: null,
+            },
     );
     const posRef = useRef(pos);
     posRef.current = pos;
@@ -278,6 +333,12 @@ export function SlideshowWidget({ config, editMode }: WidgetProps) {
     const videoRef = useRef<HTMLVideoElement | null>(null);
     const speechPlaying = useSpeechStore((s) => s.playing);
     const [soundBlocked, setSoundBlocked] = useState(false);
+    const rootRef = useRef<HTMLDivElement>(null);
+    // Viewer: what the video on screen is doing, mirrored from its events for the bar.
+    const [video, setVideo] = useState({ playing: false, time: 0, duration: 0 });
+    const [viewerMuted, setViewerMuted] = useState(!videoSound);
+    useEffect(() => setViewerMuted(!videoSound), [videoSound]);
+    const [fullscreen, setFullscreen] = useState(false);
 
     const shown = layers.find((l) => l.role === 'in')?.item ?? null;
 
@@ -379,7 +440,7 @@ export function SlideshowWidget({ config, editMode }: WidgetProps) {
         };
     }, []);
 
-    const running = !editMode && !paused && visible && items.length > 1;
+    const running = !viewer && !editMode && !paused && visible && items.length > 1;
     const shownKey = layers.find((l) => l.role === 'in')?.key;
 
     // Timer for images (and videos in interval mode); full videos advance on `ended`.
@@ -409,8 +470,13 @@ export function SlideshowWidget({ config, editMode }: WidgetProps) {
             v.pause();
             return;
         }
-        if (!visible || paused) {
+        if (!visible || (paused && !viewer)) {
             v.pause();
+            return;
+        }
+        // The viewer never starts a video by itself; only the mute state follows here.
+        if (viewer) {
+            v.muted = viewerMuted || speechPlaying;
             return;
         }
         v.muted = !videoSound || speechPlaying || soundBlocked;
@@ -421,7 +487,66 @@ export function SlideshowWidget({ config, editMode }: WidgetProps) {
             setSoundBlocked(true);
             v.play().catch(() => {});
         });
-    }, [shownKey, shown, visible, paused, editMode, videoSound, videoVolume, speechPlaying, soundBlocked]);
+    }, [
+        shownKey,
+        shown,
+        visible,
+        paused,
+        editMode,
+        viewer,
+        viewerMuted,
+        videoSound,
+        videoVolume,
+        speechPlaying,
+        soundBlocked,
+    ]);
+
+    // A new file in the viewer: the bar starts from zero until the video reports.
+    useEffect(() => setVideo({ playing: false, time: 0, duration: 0 }), [shownKey]);
+
+    const togglePlay = useCallback(() => {
+        const v = videoRef.current;
+        if (!v || editMode) return;
+        if (v.paused || v.ended) {
+            v.muted = viewerMuted || useSpeechStore.getState().playing;
+            v.play().catch(() => {});
+        } else v.pause();
+    }, [editMode, viewerMuted]);
+
+    const seekBy = useCallback((delta: number) => {
+        const v = videoRef.current;
+        if (!v) return;
+        const end = Number.isFinite(v.duration) ? v.duration : Infinity;
+        v.currentTime = Math.min(end, Math.max(0, v.currentTime + delta));
+    }, []);
+
+    // Fullscreen for the whole widget (picture and bar); not offered where the browser cannot.
+    const canFullscreen = viewer && typeof document !== 'undefined' && document.fullscreenEnabled === true;
+    useEffect(() => {
+        if (!canFullscreen) return;
+        const onChange = () => setFullscreen(document.fullscreenElement === rootRef.current);
+        document.addEventListener('fullscreenchange', onChange);
+        return () => document.removeEventListener('fullscreenchange', onChange);
+    }, [canFullscreen]);
+    const toggleFullscreen = () => {
+        const el = rootRef.current;
+        if (!el || editMode) return;
+        if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
+        else void el.requestFullscreen().catch(() => {});
+    };
+
+    // Viewer keys while the widget has focus: arrows step, space plays / pauses.
+    const onKeyDown = (e: React.KeyboardEvent) => {
+        if (!viewer || editMode) return;
+        if ((e.target as HTMLElement).tagName === 'INPUT') return; // the seek bar uses the arrows itself
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+            e.preventDefault();
+            void go(e.key === 'ArrowLeft' ? -1 : 1);
+        } else if (e.key === ' ' && shown?.kind === 'video') {
+            e.preventDefault();
+            togglePlay();
+        }
+    };
 
     // The first tap anywhere on the page allows sound (also the speech output's "Ton aktivieren").
     useEffect(() => {
@@ -460,7 +585,9 @@ export function SlideshowWidget({ config, editMode }: WidgetProps) {
         const rel = (e.clientX - rect.left) / Math.max(1, rect.width);
         if (rel < 0.25) void go(-1);
         else if (rel > 0.75) void go(1);
-        else setPaused((p) => !p);
+        else if (viewer) {
+            if (shown?.kind === 'video') togglePlay();
+        } else setPaused((p) => !p);
     };
 
     const header = (showTitle || showIcon) && (
@@ -499,10 +626,12 @@ export function SlideshowWidget({ config, editMode }: WidgetProps) {
             : null;
 
     const captionText = (item: MediaItem) => {
-        const date = new Date(item.time).toLocaleDateString(undefined, {
+        // The viewer adds the time: camera recordings of one day differ by nothing else.
+        const date = new Date(item.time).toLocaleString(undefined, {
             day: '2-digit',
             month: '2-digit',
             year: 'numeric',
+            ...(viewer ? { hour: '2-digit', minute: '2-digit', second: '2-digit' } : {}),
         });
         if (caption === 'name') return item.name;
         if (caption === 'date') return date;
@@ -545,10 +674,24 @@ export function SlideshowWidget({ config, editMode }: WidgetProps) {
                         playsInline
                         muted
                         preload={editMode ? 'metadata' : 'auto'}
-                        loop={items.length === 1}
+                        loop={!viewer && items.length === 1}
                         onEnded={() => {
                             if (isCurrent && running && videoMode === 'full') void go(1);
                         }}
+                        {...(viewer && isCurrent
+                            ? {
+                                  onPlay: () => setVideo((s) => ({ ...s, playing: true })),
+                                  onPause: () => setVideo((s) => ({ ...s, playing: false })),
+                                  onTimeUpdate: (e: React.SyntheticEvent<HTMLVideoElement>) => {
+                                      const time = e.currentTarget.currentTime;
+                                      setVideo((s) => (s.time === time ? s : { ...s, time }));
+                                  },
+                                  onDurationChange: (e: React.SyntheticEvent<HTMLVideoElement>) => {
+                                      const d = e.currentTarget.duration;
+                                      setVideo((s) => ({ ...s, duration: Number.isFinite(d) ? d : 0 }));
+                                  },
+                              }
+                            : {})}
                         onError={() => {
                             if (!isCurrent || editMode) return;
                             badRef.current.add(item.path);
@@ -562,9 +705,162 @@ export function SlideshowWidget({ config, editMode }: WidgetProps) {
         );
     };
 
+    const counter =
+        viewer && shown && items.length
+            ? indexOfPath(slideshowSequence(items, order, pos.seed, pos.round), shown.path) + 1
+            : 0;
+    const canStep = !editMode && items.length > 1;
+    const isVideo = shown?.kind === 'video';
+    const navBtnCls =
+        'aura-slideshow-nav-btn shrink-0 flex items-center justify-center rounded-lg hover:opacity-80 disabled:opacity-35 disabled:cursor-default';
+    const navBtnSty: React.CSSProperties = {
+        width: 30,
+        height: 30,
+        color: 'var(--text-primary)',
+        background: 'color-mix(in srgb, var(--text-primary) 8%, transparent)',
+    };
+    const navBar = viewer && (
+        <div
+            className="aura-slideshow-nav flex items-center gap-1 shrink-0 min-w-0"
+            data-aura-slideshow-nav={navPosition}
+            style={navPosition === 'top' ? { marginBottom: 4 } : { marginTop: 4 }}
+        >
+            <button
+                type="button"
+                className={navBtnCls}
+                style={navBtnSty}
+                disabled={!canStep}
+                title={t('slideshow.prev')}
+                aria-label={t('slideshow.prev')}
+                data-aura-slideshow-prev=""
+                onClick={() => void go(-1)}
+            >
+                <ChevronLeft size={18} />
+            </button>
+            <div className="flex-1 min-w-0 flex items-center justify-center gap-1">
+                {isVideo && (
+                    <>
+                        <button
+                            type="button"
+                            className={navBtnCls}
+                            style={navBtnSty}
+                            disabled={editMode}
+                            title={t(video.playing ? 'slideshow.pause' : 'slideshow.play')}
+                            aria-label={t(video.playing ? 'slideshow.pause' : 'slideshow.play')}
+                            data-aura-slideshow-play={video.playing ? 'playing' : 'paused'}
+                            onClick={togglePlay}
+                        >
+                            {video.playing ? <Pause size={15} /> : <Play size={15} />}
+                        </button>
+                        <button
+                            type="button"
+                            className={navBtnCls}
+                            style={navBtnSty}
+                            disabled={editMode}
+                            title={t('slideshow.back10', { n: SEEK_STEP_S })}
+                            aria-label={t('slideshow.back10', { n: SEEK_STEP_S })}
+                            data-aura-slideshow-seek="-10"
+                            onClick={() => seekBy(-SEEK_STEP_S)}
+                        >
+                            <RotateCcw size={14} />
+                        </button>
+                        <input
+                            type="range"
+                            className="aura-slideshow-seek flex-1 min-w-[40px]"
+                            min={0}
+                            max={video.duration || 0}
+                            step={0.1}
+                            value={Math.min(video.time, video.duration || 0)}
+                            disabled={editMode || !video.duration}
+                            aria-label={t('slideshow.seek')}
+                            onChange={(e) => {
+                                const v = videoRef.current;
+                                if (v) v.currentTime = Number(e.target.value);
+                            }}
+                            style={{ accentColor: 'var(--accent)' }}
+                        />
+                        <button
+                            type="button"
+                            className={navBtnCls}
+                            style={navBtnSty}
+                            disabled={editMode}
+                            title={t('slideshow.forward10', { n: SEEK_STEP_S })}
+                            aria-label={t('slideshow.forward10', { n: SEEK_STEP_S })}
+                            data-aura-slideshow-seek="10"
+                            onClick={() => seekBy(SEEK_STEP_S)}
+                        >
+                            <RotateCw size={14} />
+                        </button>
+                        <span
+                            className="aura-slideshow-time text-[11px] tabular-nums shrink-0 whitespace-nowrap"
+                            style={{ color: 'var(--text-secondary)' }}
+                        >
+                            {formatDuration(video.time)} / {formatDuration(video.duration)}
+                        </span>
+                        <button
+                            type="button"
+                            className={navBtnCls}
+                            style={navBtnSty}
+                            disabled={editMode}
+                            title={t(viewerMuted ? 'slideshow.unmute' : 'slideshow.mute')}
+                            aria-label={t(viewerMuted ? 'slideshow.unmute' : 'slideshow.mute')}
+                            data-aura-slideshow-mute={viewerMuted ? 'muted' : 'sound'}
+                            onClick={() => setViewerMuted((m) => !m)}
+                        >
+                            {viewerMuted ? <VolumeX size={14} /> : <Volume2 size={14} />}
+                        </button>
+                    </>
+                )}
+                {items.length > 0 && (
+                    <span
+                        className="aura-slideshow-counter text-[11px] tabular-nums shrink-0 whitespace-nowrap px-1"
+                        style={{ color: 'var(--text-secondary)' }}
+                    >
+                        {counter} / {items.length}
+                        {list.truncated ? '+' : ''}
+                    </span>
+                )}
+            </div>
+            {canFullscreen && (
+                <button
+                    type="button"
+                    className={navBtnCls}
+                    style={navBtnSty}
+                    disabled={editMode}
+                    title={t(fullscreen ? 'slideshow.exitFullscreen' : 'slideshow.fullscreen')}
+                    aria-label={t(fullscreen ? 'slideshow.exitFullscreen' : 'slideshow.fullscreen')}
+                    data-aura-slideshow-fullscreen=""
+                    onClick={toggleFullscreen}
+                >
+                    {fullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+                </button>
+            )}
+            <button
+                type="button"
+                className={navBtnCls}
+                style={navBtnSty}
+                disabled={!canStep}
+                title={t('slideshow.next')}
+                aria-label={t('slideshow.next')}
+                data-aura-slideshow-next=""
+                onClick={() => void go(1)}
+            >
+                <ChevronRight size={18} />
+            </button>
+        </div>
+    );
+
     return (
-        <div className="aura-widget-row aura-slideshow flex flex-col h-full">
+        <div
+            ref={rootRef}
+            className="aura-widget-row aura-slideshow flex flex-col h-full"
+            data-aura-slideshow-layout={viewer ? 'viewer' : undefined}
+            tabIndex={viewer && !editMode ? 0 : undefined}
+            onKeyDown={viewer ? onKeyDown : undefined}
+            style={fullscreen ? { background: 'var(--widget-bg, var(--app-bg))', padding: 8 } : undefined}
+        >
             {header}
+            {navPosition === 'top' && navBar}
             <div
                 ref={containerRef}
                 className="aura-widget-value aura-slideshow-stage"
@@ -635,7 +931,7 @@ export function SlideshowWidget({ config, editMode }: WidgetProps) {
                         />
                     </div>
                 )}
-                {editMode && list.items && items.length > 0 && (
+                {editMode && !viewer && list.items && items.length > 0 && (
                     <div
                         className="absolute top-2 right-2 px-2 py-0.5 rounded text-[10px]"
                         style={{ zIndex: 5, background: 'rgba(0,0,0,.55)', color: '#fff' }}
@@ -644,7 +940,7 @@ export function SlideshowWidget({ config, editMode }: WidgetProps) {
                         {list.truncated ? '+' : ''}
                     </div>
                 )}
-                {paused && (
+                {paused && !viewer && (
                     <div
                         className="aura-slideshow-paused absolute top-2 right-2 p-1.5 rounded-full"
                         style={{ zIndex: 5, background: 'rgba(0,0,0,.5)', color: '#fff' }}
@@ -665,6 +961,7 @@ export function SlideshowWidget({ config, editMode }: WidgetProps) {
                     </button>
                 )}
             </div>
+            {navPosition === 'bottom' && navBar}
         </div>
     );
 }

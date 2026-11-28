@@ -1855,6 +1855,24 @@ export const en: Record<TranslationKey, string> = {
     'slideshow.cfg.videoVolume': 'Volume (%)',
     'slideshow.cfg.videoSoundHint':
         'Browsers allow sound only after the first tap on the page – until then the video plays muted. Speech announcements take priority.',
+    'slideshow.cfg.navPosition': 'Bar with the arrows',
+    'slideshow.navPosition.bottom': 'Below the picture',
+    'slideshow.navPosition.top': 'Above the picture',
+    'slideshow.cfg.onlySlideshow': 'Only in the "Slideshow" layout – the viewer is browsed by hand.',
+    'slideshow.cfg.onlyViewer': 'Only in the "Viewer" layout.',
+    'slideshow.cfg.viewerVideoHint':
+        'In the viewer a video starts on a tap and stops at its end. "With sound" sets whether it starts unmuted.',
+    'slideshow.prev': 'Previous file',
+    'slideshow.next': 'Next file',
+    'slideshow.play': 'Play',
+    'slideshow.pause': 'Pause',
+    'slideshow.back10': 'Back {n} s',
+    'slideshow.forward10': 'Forward {n} s',
+    'slideshow.seek': 'Position in the video',
+    'slideshow.mute': 'Mute',
+    'slideshow.unmute': 'Unmute',
+    'slideshow.fullscreen': 'Fullscreen',
+    'slideshow.exitFullscreen': 'Exit fullscreen',
 
     // ── News widget (#854) ─────────────────────────────────────────────────────────
     'feed.noSources': 'No feed set up',

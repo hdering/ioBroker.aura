@@ -1287,7 +1287,7 @@ const SKIP = {
     iframe: 'zeigt eine fremde Seite — die Höhe bestimmt der Inhalt, nicht das Widget',
     camera: 'Videostream, Seitenverhältnis der Kamera',
     image: 'Höhe folgt dem Bild',
-    slideshow: 'Bild füllt jede Höhe, Seitenverhältnis der Fotos',
+    slideshow: 'Bild füllt jede Höhe, Seitenverhältnis der Fotos; Layout "viewer" braucht zusätzlich eine Leiste (ca. 34 px)',
     feed: 'Artikel entstehen erst zur Laufzeit aus den Feeds; Liste/Karten scrollen. "ticker" braucht eine Zeile (h 3), "single" etwa h 6',
     map: 'Karte füllt jede Höhe',
     group: 'Höhe ergibt sich aus den Kindern (groupRows)',

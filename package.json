@@ -53,6 +53,7 @@
     "test:fs-media": "node tools/tests/fs-media.mjs",
     "test:slideshow-order": "node tools/tests/slideshow-order.mjs",
     "test:slideshow-widget": "node tools/tests/slideshow-widget.mjs",
+    "test:slideshow-viewer": "node tools/tests/slideshow-viewer.mjs",
     "test:feed-proxy": "node tools/tests/feed-proxy.mjs",
     "test:proxy-guard": "node tools/tests/proxy-guard.mjs",
     "test:proxy-jar": "node tools/tests/proxy-jar.mjs",
