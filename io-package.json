@@ -1,7 +1,7 @@
 {
   "common": {
     "name": "aura",
-    "version": "1.9.2",
+    "version": "1.10.0",
     "readme": "https://hdering.github.io/ioBroker.aura/",
     "titleLang": {
       "en": "Aura",
@@ -171,6 +171,19 @@
       }
     ],
     "news": {
+      "1.10.0": {
+        "en": "🐛 Bug fix: AI/MCP - the datapoint check no longer reports the condition placeholders `{dp}` and `{list:...}` as missing datapoints (#1045)\n🌟 New feature: Slideshow - new layout \"Viewer\" to browse a folder by hand (e.g. camera recordings): arrows above or below the picture, counter, play/pause, skip 10 s, seek bar and mute for videos, newest first, keyboard arrows and fullscreen (#1044)",
+        "de": "🐛 Fehlerbehebung: AI/MCP – Die Datenpunktprüfung meldet die Bedingungsplatzhalter `{dp}` und `{list:...}` nicht mehr als fehlende Datenpunkte (#1045)\n🌟 Neue Funktion: Diashow – neues Layout „Viewer“ zum manuellen Durchsuchen eines Ordners (z. B. Kameraaufnahmen): Pfeile über oder unter dem Bild, Zähler, Wiedergabe/Pause, 10 Sekunden überspringen, Suchleiste und Stummschaltung für Videos, Neueste zuerst, Tastaturpfeile und Vollbild (#1044)",
+        "ru": "🐛 Исправление ошибки: AI/MCP — проверка точек данных больше не сообщает о заполнителях условий `{dp}` и `{list:...}` как об отсутствующих точках данных (#1045).\n🌟 Новая функция: Слайд-шоу — новый макет «Просмотр» для просмотра папки вручную (например, записи с камеры): стрелки над или под изображением, счетчик, воспроизведение/пауза, пропуск 10 секунд, полоса поиска и отключение звука для видео, сначала самые новые, стрелки на клавиатуре и полноэкранный режим (#1044).",
+        "pt": "🐛 Correção de erro: AI/MCP - a verificação de ponto de dados não informa mais os espaços reservados de condição `{dp}` e `{list:...}` como pontos de dados ausentes (#1045)\n🌟 Novo recurso: Apresentação de slides - novo layout \"Visualizador\" para navegar manualmente em uma pasta (por exemplo, gravações da câmera): setas acima ou abaixo da imagem, contador, reproduzir/pausar, pular 10 s, barra de busca e silenciar vídeos, mais recentes primeiro, setas do teclado e tela cheia (#1044)",
+        "nl": "🐛 Bugfix: AI/MCP - de datapuntcontrole rapporteert niet langer de voorwaarde-placeholders `{dp}` en `{list:...}` als ontbrekende datapunten (#1045)\n🌟 Nieuwe functie: Slideshow - nieuwe lay-out \"Viewer\" om handmatig door een map te bladeren (bijv. camera-opnamen): pijlen boven of onder de afbeelding, teller, afspelen/pauzeren, 10 s overslaan, zoekbalk en dempen voor video's, nieuwste eerst, toetsenbordpijlen en volledig scherm (#1044)",
+        "fr": "🐛 Correction de bug: AI/MCP - la vérification des points de données ne signale plus les espaces réservés de condition `{dp}` et `{list:...}` comme points de données manquants (#1045)\n🌟 Nouvelle fonctionnalité: Diaporama - nouvelle disposition \"Viewer\" pour parcourir manuellement un dossier (par exemple, enregistrements de caméra) : flèches au-dessus ou en dessous de l'image, compteur, lecture/pause, sauter 10 s, barre de recherche et sourdine pour les vidéos, la plus récente en premier, flèches du clavier et plein écran (#1044)",
+        "it": "🐛 Correzione di bug: AI/MCP: il controllo del punto dati non segnala più i segnaposto delle condizioni `{dp}` e `{list:...}` come punti dati mancanti (#1045)\n🌟 Nuova funzione: Presentazione - nuovo layout \"Visualizzatore\" per sfogliare manualmente una cartella (ad es. registrazioni della fotocamera): frecce sopra o sotto l'immagine, contatore, riproduci/pausa, salta 10 s, barra di ricerca e disattiva audio per i video, prima il più recente, frecce della tastiera e schermo intero (#1044)",
+        "es": "🐛 Corrección de error: AI/MCP: la verificación de puntos de datos ya no informa los marcadores de posición de condición `{dp}` y `{list:...}` como puntos de datos faltantes (#1045)\n🌟 Nueva función: Presentación de diapositivas: nuevo diseño \"Visor\" para explorar una carpeta manualmente (por ejemplo, grabaciones de cámara): flechas encima o debajo de la imagen, contador, reproducir/pausar, saltar 10 s, barra de búsqueda y silenciar videos, los más nuevos primero, flechas del teclado y pantalla completa (#1044)",
+        "pl": "🐛 Poprawka błędu: AI/MCP – sprawdzanie punktów danych nie zgłasza już symboli zastępczych warunków `{dp}` i `{list:...}` jako brakujących punktów danych (#1045)\n🌟 Nowa funkcja: Pokaz slajdów - nowy układ „Przeglądarka” do ręcznego przeglądania folderów (np. nagrań z kamer): strzałki nad lub pod zdjęciem, licznik, odtwarzanie/pauza, pomijanie 10 s, pasek wyszukiwania i wyciszanie filmów, najpierw najnowsze, strzałki na klawiaturze i pełny ekran (#1044)",
+        "uk": "🐛 Виправлення помилки: AI/MCP – перевірка точки даних більше не повідомляє про заповнювачі умов `{dp}` і `{list:...}` як про відсутні точки даних (#1045)\n🌟 Нова функція: Слайд-шоу — новий макет «Перегляд» для перегляду папок вручну (наприклад, записів камери): стрілки над або під зображенням, лічильник, відтворення/пауза, пропуск 10 с, панель пошуку та вимкнення звуку для відео, спочатку найновіші, стрілки клавіатури та повний екран (#1044)",
+        "zh-cn": "🐛 错误修复: AI/MCP - 数据点检查不再将条件占位符 `{dp}` 和 `{list:...}` 报告为缺失数据点 (#1045)\n🌟 新功能: 幻灯片 - 新布局“查看器”可手动浏览文件夹（例如相机录制）：图片上方或下方的箭头、计数器、播放/暂停、跳过 10 秒、搜索栏和视频静音、最新的优先、键盘箭头和全屏 (#1044)"
+      },
       "1.9.2": {
         "en": "Release v1.9.2",
         "de": "Veröffentlichung v1.9.2",

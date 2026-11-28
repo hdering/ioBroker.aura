@@ -1,6 +1,6 @@
 {
   "name": "iobroker.aura",
-  "version": "1.9.2",
+  "version": "1.10.0",
   "description": "Modern visualization dashboard for ioBroker",
   "author": "hdering <aura@dering-online.de>",
   "main": "main.js",
