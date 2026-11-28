@@ -1,7 +1,7 @@
 {
   "$meta": {
     "name": "AURA widget schema",
-    "auraVersion": "1.9.0",
+    "auraVersion": "1.9.2",
     "generator": "tools/schema/gen-widget-schema.mjs",
     "purpose": "Describes every AURA widget type so a JSON widget/tab config can be generated and pasted into the dashboard editor (\"Widget importieren\").",
     "usage": [
@@ -7316,6 +7316,13 @@
         "name",
         "date",
         "nameDate"
+      ]
+    },
+    "SlideshowNavPosition": {
+      "type": "string",
+      "enum": [
+        "bottom",
+        "top"
       ]
     },
     "FeedSource": {
@@ -21904,7 +21911,8 @@
         "h": 8
       },
       "layouts": [
-        "default"
+        "default",
+        "viewer"
       ],
       "conditionSlots": [
         "icon",
@@ -21962,7 +21970,7 @@
         "controls": {
           "type": "boolean",
           "default": true,
-          "description": "Bedienung: Wischen oder Tippen am linken/rechten Rand blättert, Tippen in die Mitte hält an. Für den Einsatz als Bildschirmschoner (Ruhezustand-Popup) auf false setzen — dort beendet jede Berührung ohnehin den Ruhezustand."
+          "description": "Bedienung: Wischen oder Tippen am linken/rechten Rand blättert, Tippen in die Mitte hält an. Für den Einsatz als Bildschirmschoner (Ruhezustand-Popup) auf false setzen — dort beendet jede Berührung ohnehin den Ruhezustand. Im Layout \"viewer\" startet/stoppt Tippen in die Mitte ein Video; die Pfeiltasten der Leiste bleiben auch mit false."
         },
         "fillTab": {
           "type": "boolean",
@@ -21997,13 +22005,23 @@
         "intervalSec": {
           "type": "number",
           "default": 10,
-          "description": "Anzeigedauer je Bild in Sekunden (mindestens 2)."
+          "description": "Anzeigedauer je Bild in Sekunden (mindestens 2). Nicht im Layout \"viewer\" (kein Timer)."
+        },
+        "navPosition": {
+          "type": "string",
+          "ref": "SlideshowNavPosition",
+          "enum": [
+            "bottom",
+            "top"
+          ],
+          "description": "Nur Layout \"viewer\": Leiste mit den Pfeilen (links zurück, rechts vor), Zähler \"12 / 57\" und bei Videos Wiedergabe/Pause, ±10 s, Positionsregler, Zeit und Ton – unter (\"bottom\") oder über (\"top\") dem Bild. Die Leiste braucht etwa 34 px.",
+          "default": "bottom"
         },
         "order": {
           "type": "string",
           "ref": "SlideshowOrder",
           "default": "random",
-          "description": "Reihenfolge. \"random\" = gemischt, jede Datei einmal pro Runde, keine Wiederholung an der Rundengrenze. \"dateDesc\"/\"dateAsc\" = nach Aufnahmedatum (EXIF bzw. mp4-Erstellzeit, sonst Dateidatum). \"name\" = Dateiname, Zahlen natürlich sortiert."
+          "description": "Reihenfolge. Im Layout \"viewer\" ist der Standard \"dateDesc\" (neueste zuerst). \"random\" = gemischt, jede Datei einmal pro Runde, keine Wiederholung an der Rundengrenze. \"dateDesc\"/\"dateAsc\" = nach Aufnahmedatum (EXIF bzw. mp4-Erstellzeit, sonst Dateidatum). \"name\" = Dateiname, Zahlen natürlich sortiert."
         },
         "recursive": {
           "type": "boolean",
@@ -22019,13 +22037,13 @@
           "type": "string",
           "ref": "SlideshowCaption",
           "default": "none",
-          "description": "Beschriftung unten: \"none\", \"name\" (Dateiname), \"date\" (Aufnahmedatum) oder \"nameDate\"."
+          "description": "Beschriftung unten: \"none\", \"name\" (Dateiname), \"date\" (Aufnahmedatum) oder \"nameDate\". Im Layout \"viewer\" mit Uhrzeit (Sekunden) – Kameraaufnahmen eines Tages unterscheiden sich nur darin."
         },
         "transition": {
           "type": "string",
           "ref": "SlideshowTransition",
           "default": "fadeBlack",
-          "description": "Übergang: \"fadeBlack\" Schwarzblende (über die Hintergrundfarbe), \"fade\" Überblenden, \"slide\" Schieben, \"pageTurn\" Umblättern, \"none\" harter Schnitt. Bei prefers-reduced-motion werden \"slide\" und \"pageTurn\" zum Überblenden (gleiche Dauer); Blenden bleiben wie eingestellt."
+          "description": "Übergang. Im Layout \"viewer\" ist der Standard \"none\" (Blättern ohne Verzögerung). \"fadeBlack\" Schwarzblende (über die Hintergrundfarbe), \"fade\" Überblenden, \"slide\" Schieben, \"pageTurn\" Umblättern, \"none\" harter Schnitt. Bei prefers-reduced-motion werden \"slide\" und \"pageTurn\" zum Überblenden (gleiche Dauer); Blenden bleiben wie eingestellt."
         },
         "transitionMs": {
           "type": "number",
@@ -22039,7 +22057,7 @@
             "interval"
           ],
           "default": "full",
-          "description": "\"full\" = Video bis zum Ende, dann weiter; \"interval\" = nur intervalSec lang."
+          "description": "\"full\" = Video bis zum Ende, dann weiter; \"interval\" = nur intervalSec lang. Nicht im Layout \"viewer\": dort startet ein Video erst auf Tippen und bleibt am Ende stehen."
         },
         "videoSound": {
           "type": "boolean",
