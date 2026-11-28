@@ -439,6 +439,41 @@ check('a datapoint one level down is checked too, placeholders are not', () => {
     assert.deepEqual(validateWidget(templated, schema, { knownDatapoints: known }).errors, []);
 });
 
+check('condition source tokens {dp} / {list:…} are not datapoint ids (#1045)', () => {
+    const known = new Set(['zigbee.0.temp']);
+    const tile = (ref) => ({
+        id: 't',
+        type: 'value',
+        title: 'T',
+        datapoint: 'zigbee.0.temp',
+        layout: 'custom',
+        gridPos: { x: 0, y: 0, w: 6, h: 4 },
+        options: {
+            customGrid: {
+                cols: 1,
+                rows: 1,
+                cells: [
+                    {
+                        type: 'dp',
+                        dpId: 'zigbee.0.temp',
+                        conditions: [{ id: 'c1', clauses: [{ datapoint: ref, operator: '>', value: '20' }] }],
+                    },
+                ],
+            },
+        },
+    });
+    for (const ref of ['{dp}', '{list:sum}']) {
+        assert.deepEqual(validateWidget(tile(ref), schema, { knownDatapoints: known }).errors, [], ref);
+        const audit = auditDashboard({
+            places: [{ where: 'X', widgets: [tile(ref)] }],
+            schema,
+            knownDatapoints: known,
+        });
+        assert.ok(!audit.findings.some((f) => f.id === 'dead-datapoints'), ref);
+    }
+    assert.ok(hasError(validateWidget(tile('erfunden.0.dp'), schema, { knownDatapoints: known }), /erfunden\.0\.dp/));
+});
+
 check('the widget datapoint of a device card child may be a placeholder', () => {
     const known = new Set(['hm-rpc.0.LEQ1.1.STATE']);
     // aura_write_group on a devicecard def: the children read {{dp}} and
