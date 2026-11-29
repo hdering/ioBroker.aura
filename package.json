@@ -543,7 +543,7 @@
     "@iconify/react": "^6.0.2",
     "@iobroker/adapter-dev": "^1.5.0",
     "@iobroker/eslint-config": "^2.3.4",
-    "@iobroker/testing": "^6.3.1",
+    "@iobroker/testing": "^6.3.4",
     "@modelcontextprotocol/sdk": "^1.30.0",
     "@tsconfig/node22": "^22.0.5",
     "@types/leaflet": "^1.9.12",
