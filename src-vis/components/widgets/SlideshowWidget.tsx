@@ -26,6 +26,7 @@ import {
     Minimize2,
     Pause,
     Play,
+    RefreshCw,
     RotateCcw,
     RotateCw,
     Volume2,
@@ -109,7 +110,10 @@ const fileUrl = (p: string) => auraUrl(`/fs/read?path=${encodeURIComponent(p)}`)
 
 type ListError = 'forbidden' | 'notFound' | 'failed';
 
-/** The media list of a folder, re-read every `rescanMs` (sooner while dates are pending). */
+/**
+ * The media list of a folder, re-read every `rescanMs` (sooner while dates are pending).
+ * `reload()` reads it at once, outside the cycle (viewer button, #1044); the cycle restarts from there.
+ */
 function useMediaList(folder: string, recursive: boolean, rescanMs: number) {
     const [state, setState] = useState<{ items: MediaItem[] | null; error: ListError | null; truncated: boolean }>({
         items: null,
@@ -117,6 +121,8 @@ function useMediaList(folder: string, recursive: boolean, rescanMs: number) {
         truncated: false,
     });
     const sigRef = useRef<string | null>(null);
+    const loadRef = useRef<(() => Promise<void>) | null>(null);
+    const [reloading, setReloading] = useState(false);
 
     useEffect(() => {
         sigRef.current = null;
@@ -125,6 +131,7 @@ function useMediaList(folder: string, recursive: boolean, rescanMs: number) {
         let stopped = false;
         let timer: ReturnType<typeof setTimeout> | undefined;
         const load = async () => {
+            clearTimeout(timer);
             let next = rescanMs;
             try {
                 const res = await fetch(
@@ -152,14 +159,23 @@ function useMediaList(folder: string, recursive: boolean, rescanMs: number) {
             }
             if (!stopped) timer = setTimeout(load, next);
         };
+        loadRef.current = load;
         void load();
         return () => {
             stopped = true;
             clearTimeout(timer);
+            if (loadRef.current === load) loadRef.current = null;
         };
     }, [folder, recursive, rescanMs]);
 
-    return state;
+    const reload = useCallback(() => {
+        const load = loadRef.current;
+        if (!load) return;
+        setReloading(true);
+        void load().finally(() => setReloading(false));
+    }, []);
+
+    return { ...state, reload, reloading };
 }
 
 /** Decode an image before it is shown; false = broken or too slow. */
@@ -821,6 +837,18 @@ export function SlideshowWidget({ config, editMode }: WidgetProps) {
                     </span>
                 )}
             </div>
+            <button
+                type="button"
+                className={navBtnCls}
+                style={navBtnSty}
+                disabled={editMode || !folder || list.reloading}
+                title={t('slideshow.refresh')}
+                aria-label={t('slideshow.refresh')}
+                data-aura-slideshow-refresh={list.reloading ? 'loading' : ''}
+                onClick={list.reload}
+            >
+                <RefreshCw size={14} className={list.reloading ? 'animate-spin' : undefined} />
+            </button>
             {canFullscreen && (
                 <button
                     type="button"

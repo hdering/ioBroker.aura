@@ -6,7 +6,8 @@
 // Server mocked like slideshow-widget.mjs. Checked: no automatic stepping,
 // newest first by default, arrows and counter, the bar above or below the
 // picture, caption with the time, keyboard arrows, a video that waits for the
-// user (play/pause, ±10 s, seek, mute) and does not move on at its end, and the
+// user (play/pause, ±10 s, seek, mute) and does not move on at its end, the
+// refresh button re-reading the folder outside the cycle, and the
 // settings dialog greying out what only the running show uses.
 import { chromium } from 'playwright';
 
@@ -24,7 +25,11 @@ const svg = (name, i) =>
 // Capture times: c is the newest.
 const DAY = Date.UTC(2026, 10, 27, 14, 5, 9);
 const img = (name, time) => ({ path: `/cam/${name}`, name, kind: 'image', size: 100, time, dateSource: 'mtime' });
-const server = { items: [img('a.svg', DAY - 3000), img('b.svg', DAY - 2000), img('c.svg', DAY)], video: null };
+const server = {
+    items: [img('a.svg', DAY - 3000), img('b.svg', DAY - 2000), img('c.svg', DAY)],
+    video: null,
+    mediaCalls: 0,
+};
 
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, ignoreHTTPSErrors: true });
@@ -32,13 +37,14 @@ const page = await ctx.newPage();
 const pageErrors = [];
 page.on('pageerror', (e) => pageErrors.push(e.message));
 
-await page.route('**/fs/media?**', (route) =>
-    route.fulfill({
+await page.route('**/fs/media?**', (route) => {
+    server.mediaCalls++;
+    return route.fulfill({
         status: 200,
         contentType: 'application/json',
         body: JSON.stringify({ path: '/cam', items: server.items, truncated: false, pending: 0 }),
-    }),
-);
+    });
+});
 await page.route('**/fs/read?**', (route) => {
     const name = (new URL(route.request().url()).searchParams.get('path') ?? '').split('/').pop();
     if (name.endsWith('.webm') && server.video) {
@@ -113,6 +119,23 @@ await W('vw-1').locator('[data-aura-slideshow-next]').focus();
 await page.keyboard.press('ArrowRight');
 check('arrow key steps while the widget has focus', await waitShown('vw-1', 'b.svg', 3000), await shown('vw-1'));
 check('no pause marker in the viewer', (await W('vw-1').locator('.aura-slideshow-paused').count()) === 0);
+
+// ── refresh button: re-read the folder at once (rescanMin is 30 by default) ──
+{
+    const before = server.mediaCalls;
+    const saved = server.items;
+    server.items = [...saved, img('d.svg', DAY + 1000)];
+    await W('vw-1').locator('[data-aura-slideshow-refresh]').click();
+    let ok = false;
+    for (let i = 0; i < 40 && !ok; i++) {
+        ok = /\/\s*4/.test((await counter('vw-1')) ?? '');
+        if (!ok) await page.waitForTimeout(100);
+    }
+    check('refresh button reads the folder again', server.mediaCalls > before, `${before} -> ${server.mediaCalls}`);
+    check('refresh: new file counted', ok, await counter('vw-1'));
+    check('refresh: stays on the file on screen', (await shown('vw-1')) === 'b.svg', await shown('vw-1'));
+    server.items = saved;
+}
 
 // ── bar on top ──────────────────────────────────────────────────────────────
 await mount('vw-top', { folder: '/cam', navPosition: 'top' });

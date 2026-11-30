@@ -1871,6 +1871,7 @@ export const en: Record<TranslationKey, string> = {
     'slideshow.seek': 'Position in the video',
     'slideshow.mute': 'Mute',
     'slideshow.unmute': 'Unmute',
+    'slideshow.refresh': 'Re-read folder now',
     'slideshow.fullscreen': 'Fullscreen',
     'slideshow.exitFullscreen': 'Exit fullscreen',
 

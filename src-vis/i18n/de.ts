@@ -1891,6 +1891,7 @@ export const de = {
     'slideshow.seek': 'Position im Video',
     'slideshow.mute': 'Ton aus',
     'slideshow.unmute': 'Ton an',
+    'slideshow.refresh': 'Ordner jetzt neu lesen',
     'slideshow.fullscreen': 'Vollbild',
     'slideshow.exitFullscreen': 'Vollbild beenden',
 

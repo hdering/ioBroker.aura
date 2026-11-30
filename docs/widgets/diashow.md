@@ -46,6 +46,7 @@ Im Bearbeiten-Dialog über 📂 neben **Ordner**: hineinklicken bis zum gewünsc
 | --- | --- |
 | Leiste | ◀ · Zähler `12 / 57` · ▶, unter dem Bild (`navPosition: top` = darüber) |
 | Video | ▶/⏸ · 10 s zurück · Positionsregler · 10 s vor · Zeit · Ton an/aus |
+| Aktualisieren | ⟳ in der Leiste liest den Ordner sofort neu, unabhängig von `rescanMin` |
 | Vollbild | Knopf in der Leiste (wo der Browser es kann) |
 | Tastatur | ← / → blättern, Leertaste startet/hält das Video |
 | Standard | `order: dateDesc` (neueste zuerst), `transition: none` |
