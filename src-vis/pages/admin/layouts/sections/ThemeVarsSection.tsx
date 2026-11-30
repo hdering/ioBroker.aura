@@ -1,7 +1,7 @@
 import { useThemeStore } from '../../../../store/themeStore';
 import { useLayoutSetting } from '../shared/useLayoutSetting';
 import { ResetDefaultsButton } from '../shared/ResetDefaultsButton';
-import { OVERRIDE_ROW_STYLE } from '../shared/SettingControls';
+import { AutoGrowTextarea, OVERRIDE_ROW_STYLE } from '../shared/SettingControls';
 import { OVERRIDE_COLOR, OVERRIDE_TINT } from '../shared/scopeBands';
 import { BrightnessTabs, useHalfThemeId } from '../shared/BrightnessTabs';
 import { useEditBrightness } from '../shared/editBrightness';
@@ -328,22 +328,39 @@ export function ThemeVarsSection({ contextId }: ThemeVarsSectionProps) {
                                                     }}
                                                 />
                                             )}
-                                            <input
-                                                type="text"
+                                            {/* Wraps and grows so long preset values (gradients,
+                                                shadows) stay fully readable (#1055). */}
+                                            <AutoGrowTextarea
                                                 data-aura-theme-var={key}
                                                 value={custom ?? ''}
                                                 placeholder={base}
-                                                onChange={(e) => {
-                                                    if (e.target.value) setThemeVar(key, e.target.value);
+                                                fitPlaceholder
+                                                onChange={(v) => {
+                                                    if (v) setThemeVar(key, v);
                                                     else clearThemeVar(key);
                                                 }}
-                                                className="flex-1 min-w-0 text-xs rounded-lg px-2 py-2 focus:outline-none font-mono"
+                                                className="flex-1 min-w-0 text-xs rounded-lg px-2 py-2 focus:outline-none font-mono [overflow-wrap:anywhere]"
                                                 style={{
                                                     background: 'var(--app-bg)',
                                                     color: custom ? 'var(--text-primary)' : 'var(--text-secondary)',
                                                     border: `1px solid ${custom ? 'var(--accent)' : 'var(--app-border)'}`,
                                                 }}
                                             />
+                                            {/* Take the preset's value over as a starting point instead of
+                                                retyping it (#1055). */}
+                                            {!custom && base && (
+                                                <button
+                                                    type="button"
+                                                    data-aura-theme-var-edit={key}
+                                                    onClick={() => setThemeVar(key, base)}
+                                                    title={t('theme.vars.editBase')}
+                                                    aria-label={t('theme.vars.editBase')}
+                                                    className="text-xs hover:opacity-70 shrink-0"
+                                                    style={{ color: 'var(--text-secondary)' }}
+                                                >
+                                                    ✎
+                                                </button>
+                                            )}
                                             {custom && (
                                                 <button
                                                     onClick={() => clearThemeVar(key)}

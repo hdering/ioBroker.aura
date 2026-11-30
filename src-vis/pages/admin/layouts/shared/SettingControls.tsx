@@ -162,29 +162,55 @@ export function Card({ title, children }: { title: string; children: React.React
 }
 
 // A single-line-looking textarea that grows in height as more lines are typed,
-// so multi-line (HTML) templates stay fully visible while editing.
+// so multi-line (HTML) templates stay fully visible while editing. With
+// `fitPlaceholder` an empty field also grows to show its whole placeholder
+// (theme presets' long gradient values, #1055).
 export function AutoGrowTextarea({
     value,
     onChange,
     placeholder,
     className,
     style,
+    fitPlaceholder,
+    ...rest
 }: {
     value: string;
     onChange: (v: string) => void;
     placeholder?: string;
     className?: string;
     style?: React.CSSProperties;
-}) {
+    fitPlaceholder?: boolean;
+} & Omit<
+    React.TextareaHTMLAttributes<HTMLTextAreaElement>,
+    'value' | 'onChange' | 'placeholder' | 'className' | 'style'
+>) {
     const ref = useRef<HTMLTextAreaElement>(null);
     useEffect(() => {
         const el = ref.current;
         if (!el) return;
-        el.style.height = 'auto';
-        el.style.height = `${el.scrollHeight}px`;
-    }, [value]);
+        const fit = () => {
+            el.style.height = 'auto';
+            // An empty textarea's scrollHeight ignores the placeholder: measure it as text.
+            const measurePlaceholder = fitPlaceholder && !value && !!placeholder;
+            if (measurePlaceholder) el.value = placeholder;
+            el.style.height = `${el.scrollHeight}px`;
+            if (measurePlaceholder) el.value = '';
+        };
+        fit();
+        // The wrap depends on the width: re-fit when the column resizes.
+        if (typeof ResizeObserver === 'undefined') return;
+        let lastWidth = el.clientWidth;
+        const ro = new ResizeObserver(() => {
+            if (el.clientWidth === lastWidth) return;
+            lastWidth = el.clientWidth;
+            fit();
+        });
+        ro.observe(el);
+        return () => ro.disconnect();
+    }, [value, placeholder, fitPlaceholder]);
     return (
         <textarea
+            {...rest}
             ref={ref}
             rows={1}
             value={value}

@@ -1014,6 +1014,7 @@ export const en: Record<TranslationKey, string> = {
 
     'theme.vars.title': 'Customize CSS Variables',
     'theme.vars.copyName': 'Copy variable name',
+    'theme.vars.editBase': 'Take over the theme value to edit it',
     'theme.vars.app': 'App',
     'theme.vars.widget': 'Widget Card',
     'theme.vars.text': 'Text',

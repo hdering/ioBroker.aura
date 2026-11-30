@@ -193,6 +193,43 @@ check(
     groupOrder.join(' | '),
 );
 
+// ── Lange Werte bleiben lesbar und bearbeitbar (#1055) ───────────────────────
+// Ein Verlauf als Hintergrund war im einzeiligen Feld abgeschnitten, und der
+// geerbte Wert stand nur im Platzhalter — bearbeiten hieß: alles neu tippen.
+const LONG_BG =
+    'radial-gradient(circle at 12% 18%, rgba(59,130,246,0.24) 0%, transparent 42%), radial-gradient(circle at 88% 80%, rgba(16,185,129,0.18) 0%, transparent 40%), #0b1220';
+await varsCard.locator('[data-aura-brightness="base"]').click();
+await page.waitForTimeout(200);
+const bgField = varsCard.locator('[data-aura-theme-var="--app-bg"]');
+const oneLine = (await bgField.boundingBox())?.height ?? 0;
+await bgField.fill(LONG_BG);
+await page.waitForTimeout(300);
+const grown = (await bgField.boundingBox())?.height ?? 0;
+check(
+    'ein langer eigener Wert bricht um statt abgeschnitten zu werden',
+    grown > oneLine * 1.8,
+    `${oneLine} → ${grown}`,
+);
+await varsCard.locator('[data-aura-brightness="dark"]').click();
+await page.waitForTimeout(300);
+const phHeight = (await bgField.boundingBox())?.height ?? 0;
+check(
+    'auch der geerbte Wert (Platzhalter) ist vollständig sichtbar',
+    phHeight > oneLine * 1.8,
+    `${oneLine} → ${phHeight}`,
+);
+await varsCard.locator('[data-aura-theme-var-edit="--app-bg"]').click();
+await page.waitForTimeout(300);
+check('der Stift übernimmt den geerbten Wert ins Feld', (await bgField.inputValue()) === LONG_BG);
+s = await stored();
+check('… und speichert ihn als eigenen Wert der Hälfte', s.customVarsDark?.['--app-bg'] === LONG_BG);
+await bgField.fill('');
+await varsCard.locator('[data-aura-brightness="base"]').click();
+await page.waitForTimeout(200);
+await bgField.fill('');
+await varsCard.locator('[data-aura-brightness="dark"]').click();
+await page.waitForTimeout(200);
+
 // ── Beide Hell/Dunkel-Schalter meinen dieselbe Hälfte ────────────────────────
 // Oben (Presets) und unten (Variablen) standen unabhängig voneinander — wer oben
 // umschaltete, bearbeitete unten weiter die andere Hälfte.

@@ -1024,6 +1024,7 @@ export const de = {
 
     'theme.vars.title': 'CSS-Variablen anpassen',
     'theme.vars.copyName': 'Variablennamen kopieren',
+    'theme.vars.editBase': 'Wert des Themes übernehmen und bearbeiten',
     'theme.vars.app': 'App',
     'theme.vars.widget': 'Widget-Karte',
     'theme.vars.text': 'Text',
