@@ -2836,7 +2836,12 @@ export const EXTRA_OPTIONS = {
     },
     image: { ...FILL_TAB_OPTION },
     slideshow: { ...FILL_TAB_OPTION },
-    html: { ...HTML_INTERACTION_MODE_OPTION, ...EMBED_MOBILE_HEIGHT_OPTIONS, ...AUTO_HEIGHT_OPTION },
+    html: {
+        ...HTML_INTERACTION_MODE_OPTION,
+        ...EMBED_MOBILE_HEIGHT_OPTIONS,
+        ...AUTO_HEIGHT_OPTION,
+        ...FILL_TAB_OPTION,
+    },
     calendar: {
         ...AUTO_HEIGHT_OPTION,
         // Read inside getMultiDayMode(options), i.e. through a parameter rather

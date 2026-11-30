@@ -1403,6 +1403,7 @@ export const en: Record<TranslationKey, string> = {
         'The mirror always takes the width and height of its source – resize the source and the mirror follows. Off = a size of its own. Fit height to content takes precedence.',
     'wf.edit.autoHeightNoScripts':
         'The sandbox does not allow scripts – the HTML cannot report its height. Add allow-scripts to the custom sandbox flags.',
+    'wf.edit.autoHeightFillTab': 'The widget fills the whole tab – its height follows the tab, not the content.',
     'wf.edit.defaultCollapsed': 'Collapsed by default',
     'wf.edit.defaultCollapsedHint':
         'The widget initially shows only icon and title; a tap expands the content and the widgets below move up. While expanded, the fold button sits in the chosen corner.',

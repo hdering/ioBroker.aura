@@ -1,4 +1,4 @@
-// „Tab ausfüllen“ für iFrame, Bild und Diashow (#865).
+// „Tab ausfüllen“ für iFrame, Bild, Diashow (#865) und HTML (#1050).
 //
 // Laufzeit: Ein Widget mit fillTab liegt als Overlay über dem ganzen Tab, nicht
 // im Raster — seine Kachel ist so groß wie der Tab-Bereich.
@@ -32,6 +32,7 @@ const TYPES = [
     { type: 'iframe', options: { iframeUrl: 'about:blank' } },
     { type: 'image', options: { imageUrl: SVG } },
     { type: 'slideshow', options: { folder: '/nirgends' } },
+    { type: 'html', options: { htmlContent: '<b>Hallo</b>' } },
 ];
 
 const LAYOUT = {

@@ -87,8 +87,10 @@ export function usesContentAutoHeight(w?: WidgetConfig): boolean {
         const src = liveMirrorSource(w);
         return !!src && usesContentAutoHeight(mirrorAutoHeightView(w, src));
     }
+    // A fill-tab widget is stretched over the tab (or popup) — no content height to follow.
     return (
         w.options?.autoHeight === true &&
+        w.options?.fillTab !== true &&
         supportsAutoHeight(w.type, w.layout) &&
         (w.type !== 'html' || htmlCanReportHeight(w.options))
     );

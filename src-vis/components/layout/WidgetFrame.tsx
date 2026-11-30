@@ -10383,10 +10383,12 @@ function WidgetFrameInner({
                                     {supportsAutoHeight(autoHeightCfg.type, autoHeightCfg.layout) && (
                                         <Unavailable
                                             reason={
-                                                autoHeightCfg.type === 'html' &&
-                                                !htmlCanReportHeight(autoHeightCfg.options)
-                                                    ? t('wf.edit.autoHeightNoScripts')
-                                                    : undefined
+                                                autoHeightCfg.options?.fillTab === true
+                                                    ? t('wf.edit.autoHeightFillTab')
+                                                    : autoHeightCfg.type === 'html' &&
+                                                        !htmlCanReportHeight(autoHeightCfg.options)
+                                                      ? t('wf.edit.autoHeightNoScripts')
+                                                      : undefined
                                             }
                                         >
                                             <div className="h-px" style={{ background: 'var(--app-border)' }} />
@@ -22001,6 +22003,21 @@ function WidgetFrameInner({
                                     );
                                 })()}
                         </SettingsSection>
+                        {/* The HTML widget is a flat type — its "Tab ausfüllen" sits in an own
+                            "Optik" section, where the iFrame keeps it (#1050). */}
+                        {config.type === 'html' && (
+                            <ConfigSection title={t('cfg.section.look')} sectionKey="look">
+                                <FillTabToggle
+                                    config={config}
+                                    set={(patch) =>
+                                        onConfigChange({
+                                            ...config,
+                                            options: { ...(config.options ?? {}), ...patch },
+                                        })
+                                    }
+                                />
+                            </ConfigSection>
+                        )}
                         {/* Status datapoints close the dialog for every widget — the widget's own settings come first. */}
                         {renderStatusSection()}
                     </div>
