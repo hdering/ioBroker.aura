@@ -3412,6 +3412,31 @@ class Aura extends utils.Adapter {
     }
 
     /**
+     * Client ids for the per-minute idle ticks, read at most every 10 minutes.
+     * The ticks used `getStatesAsync('clients.*.idle.*')`: a wildcard in the middle
+     * of the id makes js-controller enumerate every object in the database (a full
+     * SCAN), several times a minute — on jsonl installs that alone is a steady load
+     * on the controller. Clients registering or being deleted drop the cache.
+     */
+    async _cachedClientIds() {
+        const c = this._clientIdCache;
+        if (c && Date.now() - c.at < 10 * 60 * 1000) return c.ids;
+        const ids = await this._listClientIds();
+        this._clientIdCache = { ids, at: Date.now() };
+        return ids;
+    }
+
+    /** Reads the given relative ids of every client in one states-DB request. */
+    async _readClientStates(suffixes) {
+        const ids = [];
+        for (const cId of await this._cachedClientIds()) {
+            for (const s of suffixes) ids.push(`${this.namespace}.clients.${cId}.${s}`);
+        }
+        if (!ids.length) return {};
+        return (await this.getForeignStatesAsync(ids)) || {};
+    }
+
+    /**
      * Create the per-client object tree. Idempotent, and called from the register relay,
      * the resolution relay (every connect) and the startup backfill alike, so a client
      * always ends up with the full tree even if one of those paths never ran.
@@ -3419,6 +3444,7 @@ class Aura extends utils.Adapter {
      */
     async _ensureClientTree(cId, displayName) {
         const base = `clients.${cId}`;
+        if (this._clientIdCache && !this._clientIdCache.ids.includes(cId)) this._clientIdCache = null;
         // navigate.url is the sentinel: it is created together with the rest of the tree
         // and never on its own. Datapoints added later need their own backfill.
         if (await this.getObjectAsync(`${base}.navigate.url`)) return false;
@@ -3562,6 +3588,7 @@ class Aura extends utils.Adapter {
      * work" (#624). Children go first so no parent is removed while it still has any.
      */
     async _deleteClientTree(cId) {
+        this._clientIdCache = null;
         const base = `${this.namespace}.clients.${cId}`;
         const ids = new Set([base]);
         for (const type of ['state', 'channel', 'folder', 'device']) {
@@ -4385,8 +4412,10 @@ class Aura extends utils.Adapter {
     async _idleReturnTick() {
         const ids = [`${this.namespace}.idleReturn.snoozeMinutes`];
         try {
-            const perClient = await this.getStatesAsync(`${this.namespace}.clients.*.idleReturn.snoozeMinutes`);
-            ids.push(...Object.keys(perClient || {}));
+            const perClient = await this._readClientStates(['idleReturn.snoozeMinutes']);
+            for (const [fullId, st] of Object.entries(perClient)) {
+                if (st) ids.push(fullId);
+            }
         } catch {
             /* no client has the datapoint yet */
         }
@@ -4421,13 +4450,11 @@ class Aura extends utils.Adapter {
      */
     async _updateIdleSummary() {
         const prefix = `${this.namespace}.clients.`;
-        const [idleStates, seenStates] = await Promise.all([
-            this.getStatesAsync('clients.*.idle.*'),
-            this.getStatesAsync('clients.*.info.lastSeen'),
-        ]);
+        const idleStates = await this._readClientStates(['idle.enabled', 'idle.active', 'info.lastSeen']);
         const now = Date.now();
         let inUse = 0;
-        for (const [fullId, seen] of Object.entries(seenStates || {})) {
+        for (const [fullId, seen] of Object.entries(idleStates)) {
+            if (!fullId.endsWith('.info.lastSeen')) continue;
             const cId = fullId.slice(prefix.length).split('.')[0];
             if (!seen || !(now - Number(seen.val) < IDLE_CLIENT_ONLINE_MS)) continue;
             const enabled = idleStates[`${prefix}${cId}.idle.enabled`];

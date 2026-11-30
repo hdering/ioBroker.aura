@@ -403,6 +403,50 @@ const FULL_TREE = [
         console.log('✓ the first device token owns the client id (#844)');
     }
 
+    // ── Idle ticks read explicit ids — a mid-id wildcard is a full object SCAN ──
+    {
+        const a = makeAdapter({ 'clients.c1': channel('c1'), 'clients.c2': channel('c2') });
+        a.getStatesAsync = async (pattern) => {
+            throw new Error(`pattern read ${pattern} must not be used by the idle ticks`);
+        };
+        const now = Date.now();
+        const st = {
+            'aura.0.clients.c1.info.lastSeen': { val: now },
+            'aura.0.clients.c1.idle.active': { val: false },
+            'aura.0.clients.c2.info.lastSeen': { val: now },
+            'aura.0.clients.c2.idle.active': { val: true },
+            'aura.0.clients.c2.idleReturn.snoozeMinutes': { val: 5 },
+        };
+        let views = 0;
+        const view = a.getObjectViewAsync;
+        a.getObjectViewAsync = (...args) => {
+            views++;
+            return view(...args);
+        };
+        a.getForeignStatesAsync = async (ids) => {
+            assert.ok(Array.isArray(ids), 'idle ticks pass an id list');
+            return Object.fromEntries(ids.map((id) => [id, st[id] || null]));
+        };
+        a.getForeignStateAsync = async (id) => st[id] || null;
+        const written = {};
+        a.setForeignStateAsync = async (id, v) => {
+            written[id] = v.val;
+        };
+        a.setStateChangedAsync = async (id, v) => {
+            written[id] = v.val;
+        };
+        await a._updateIdleSummary();
+        await a._idleReturnTick();
+        await a._updateIdleSummary();
+        assert.strictEqual(written['idle.inUse'], 1, 'one client in use');
+        assert.strictEqual(written['idle.allIdle'], false);
+        assert.strictEqual(written['aura.0.clients.c2.idleReturn.snoozeMinutes'], 4, 'snooze counts down');
+        assert.strictEqual(views, 1, 'client ids are listed once and cached');
+        await a._deleteClientTree('c1');
+        assert.strictEqual(a._clientIdCache, null, 'deleting a client drops the cache');
+        console.log('✓ idle ticks read explicit client ids, no wildcard scans');
+    }
+
     console.log('\nAll client-tree tests passed.');
 })().catch((e) => {
     console.error(e);

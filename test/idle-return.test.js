@@ -70,6 +70,18 @@ function makeAdapter() {
         for (const [id, st] of states) if (re.test(id)) out[id] = st;
         return out;
     };
+    a.getForeignStatesAsync = async (ids) => Object.fromEntries(ids.map((id) => [id, states.get(full(id)) || null]));
+    // The client channels (aura.0.clients.<id>) — every client that has a state here.
+    a.getObjectViewAsync = async (_design, type, params) => {
+        const ids = new Set();
+        if (type === 'channel') {
+            for (const id of [...states.keys(), ...[...objects.keys()].map(full)]) {
+                const m = /^aura\.0\.clients\.([^.]+)\./.exec(id);
+                if (m) ids.add(`aura.0.clients.${m[1]}`);
+            }
+        }
+        return { rows: [...ids].filter((id) => id >= params.startkey && id <= params.endkey).map((id) => ({ id })) };
+    };
     return a;
 }
 
