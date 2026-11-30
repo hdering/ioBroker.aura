@@ -1,24 +1,43 @@
 import { useEffect } from 'react';
 import { Sun, Moon, Circle } from 'lucide-react';
 import { useThemeStore } from '../../../../store/themeStore';
-import { useThemeModeStore } from '../../../../utils/themeModeCache';
+import { resolveScopedThemeId, useThemeModeStore } from '../../../../utils/themeModeCache';
+import type { LayoutSettings } from '../../../../store/dashboardStore';
 import { getTheme } from '../../../../themes';
 import type { VarScope } from '../../../../utils/themeVars';
 import { browserBrightness, useEditBrightness } from './editBrightness';
 import { useT } from '../../../../i18n';
 
 /**
- * Two brightnesses are in play on this installation.
+ * A light AND a dark theme are actually showing on this installation right now:
+ * the theme follows the browser, or a dark/light mode is set.
  *
- * True while the theme follows the browser or a dark/light-mode datapoint is
- * set — the two cases where one installation shows a light AND a dark theme, so
- * "which one am I editing?" is a real question. With neither, there is exactly
- * one theme and the extra control would only be noise.
+ * Only decides where the Design page OPENS (the visible half instead of the
+ * shared set). The Hell/Dunkel tabs themselves are always offered (#1048): the
+ * admin browser cannot know whether a tablet elsewhere has the mode datapoint
+ * set, so hiding them on that guess left the halves unreachable.
  */
 export function useHasTwoBrightnesses(): boolean {
     const followBrowser = useThemeStore((s) => s.followBrowser);
     const mode = useThemeModeStore((s) => s.mode);
     return followBrowser || mode !== null;
+}
+
+/**
+ * The design a half (or the shared choice) of a scope stands for — the same
+ * resolution the frontend applies (#1048).
+ *
+ * `base` is the scope's single design. `light`/`dark` is what the frontend shows
+ * when that brightness is asked for: the scope's own half, its single design if
+ * that already has the polarity, otherwise the global pair.
+ */
+export function useHalfThemeId(scope: VarScope, ls: LayoutSettings | undefined): string {
+    const themeId = useThemeStore((s) => s.themeId);
+    const followBrowser = useThemeStore((s) => s.followBrowser);
+    const darkId = useThemeStore((s) => s.browserDarkThemeId);
+    const lightId = useThemeStore((s) => s.browserLightThemeId);
+    if (scope === 'base') return ls?.themeId ?? themeId;
+    return resolveScopedThemeId({ globalId: themeId, darkId, lightId, want: scope, scopes: [ls], followBrowser });
 }
 
 /**

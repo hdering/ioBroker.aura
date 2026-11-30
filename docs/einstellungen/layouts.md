@@ -80,23 +80,30 @@ Links der Baum **Global → Layout → Bereich**, rechts drei Zeilen mit den Gru
 
 Preset wählen (Dark, Hell, Lovelace, AMOLED, Glass, Material 3, Catppuccin, Liquid Glass …) und einzelne CSS-Variablen feinjustieren (App, Widget-Karte, Text, Akzentfarben).
 
-Welches Design das Frontend zeigt, entscheidet diese Reihenfolge:
+### Hell/Dunkel-Umschaltung
 
-| Vorrang | Quelle                             |                                                                                                                                                                                                  |
-| ------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1       | `aura.0.config.themeMode.frontend` | Hell/Dunkel-Modus (auch der Button im Header). Ersetzt nur Designs der anderen Helligkeit — durch das unter „Theme folgt Browser" eingestellte Hell- bzw. Dunkel-Theme. Leerer Wert = kein Modus |
-| 2       | Theme folgt Browser                | Überschreibt alle Presets, global wie pro Layout und Bereich                                                                                                                                     |
-| 3       | Bereich → Layout → Global          | Geltungsbereich links; der engste gesetzte Wert gewinnt                                                                                                                                          |
+Eigene Gruppe **Hell/Dunkel-Kopplung** in der Zeile „Global“. Legt fest, was zwischen hell und dunkel umschaltet:
 
-Der Knopf im Header schreibt diesen Datenpunkt, er gilt also für alle Geräte. Gemeint ist „jetzt bitte das
+| Quelle     |                                                                                                                                      |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Fest       | Keine Umschaltung, es gilt das gewählte Design. `themeMode.frontend` wird ignoriert, der Sonne/Mond-Knopf im Header ist ausgeblendet |
+| Datenpunkt | `aura.0.config.themeMode.frontend` (`dark`/`light`, leer = aus) bzw. der Sonne/Mond-Knopf im Header. Standard                        |
+| Browser    | Hell/Dunkel-Einstellung des Geräts. Datenpunkt und Knopf schalten vorübergehend um, bis das System wieder wechselt                    |
+
+Der Knopf im Header schreibt den Datenpunkt, er gilt also für alle Geräte. Gemeint ist „jetzt bitte das
 andere“, kein Dauerzustand: wechselt das System selbst die Helligkeit, oder drückt man den Knopf zurück auf
 das, was ohnehin angezeigt würde, wird der Datenpunkt geleert und die Automatik übernimmt wieder.
 
+### Welches Design angezeigt wird
+
+| Helligkeit verlangt? | Design                                                                                                                       |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| nein                 | Reiter „Gemeinsam“: Bereich → Layout → Global, der engste gesetzte Wert gewinnt                                               |
+| ja (Hell/Dunkel)     | je Ebene (Bereich, dann Layout): eigene Hälfte, sonst „Gemeinsam“ mit passender Helligkeit; zuletzt das globale Hell-/Dunkel-Paar |
+
 ### Hell und Dunkel getrennt einstellen
 
-Eigene Gruppe **Hell/Dunkel-Kopplung** in der Zeile „Global“.
-
-Sobald „Theme folgt Browser" aktiv ist (oder `themeMode.frontend` einen Modus setzt), zeigt dieselbe Installation zwei Designs. Preset-Raster und Variablen-Editor bekommen dann oben rechts einen Umschalter.
+Preset-Raster und Variablen-Editor haben oben rechts einen Umschalter — global wie pro Layout und Bereich.
 
 | Reiter    |                                                                          |
 | --------- | ------------------------------------------------------------------------ |
@@ -104,13 +111,13 @@ Sobald „Theme folgt Browser" aktiv ist (oder `themeMode.frontend` einen Modus 
 | Hell      | Gilt nur, solange ein helles Theme angezeigt wird                         |
 | Dunkel    | Gilt nur, solange ein dunkles Theme angezeigt wird                        |
 
-Im Preset-Raster bestimmt der Reiter, welche Hälfte des Paares das angeklickte Design wird. Im Variablen-Editor überschreiben die Werte auf „Hell"/„Dunkel" den gemeinsamen Wert; das Feld zeigt den geerbten Wert als Platzhalter. Ein Punkt am Reiter markiert Hälften, die etwas enthalten.
+Im Preset-Raster bestimmt der Reiter, welche Hälfte des Paares das angeklickte Design wird (bei „Fest“ gibt es nur ein Design). Im Variablen-Editor überschreiben die Werte auf „Hell"/„Dunkel" den gemeinsamen Wert; das Feld zeigt den geerbten Wert als Platzhalter. Ein Punkt am Reiter markiert Hälften, die etwas enthalten.
 
 ### Meine Themes
 
 Eigene Gruppe **Meine Themes** in der Zeile „Global“.
 
-Eigene Themes sind ein eingebautes Preset plus die angepassten Variablen. Gespeicherte Themes stehen überall zur Auswahl: im Preset-Raster, als Hell- oder Dunkel-Hälfte von „Theme folgt Browser" und in jeder Layout- oder Bereichs-Überschreibung.
+Eigene Themes sind ein eingebautes Preset plus die angepassten Variablen. Gespeicherte Themes stehen überall zur Auswahl: im Preset-Raster, als Hell- oder Dunkel-Hälfte und in jeder Layout- oder Bereichs-Überschreibung.
 
 | Aktion                   |                                                                                     |
 | ------------------------ | ----------------------------------------------------------------------------------- |

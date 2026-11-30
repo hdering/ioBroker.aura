@@ -6,7 +6,7 @@ import { resolveThemeVars } from '../../../../utils/themeVars';
 import { parseThemeFile, serializeThemes, uniqueThemeName } from '../../../../utils/themeIo';
 import { getTheme, type UserTheme } from '../../../../themes';
 import { browserBrightness, useEditBrightness } from '../shared/editBrightness';
-import { useHasTwoBrightnesses } from '../shared/BrightnessTabs';
+import { useHalfThemeId } from '../shared/BrightnessTabs';
 import { useT } from '../../../../i18n';
 
 /**
@@ -23,6 +23,7 @@ export function MyThemesSection() {
     const userThemes = useThemeStore((s) => s.userThemes);
     const themeId = useThemeStore((s) => s.themeId);
     const followBrowser = useThemeStore((s) => s.followBrowser);
+    const brightnessSource = useThemeStore((s) => s.brightnessSource);
     const browserLightThemeId = useThemeStore((s) => s.browserLightThemeId);
     const browserDarkThemeId = useThemeStore((s) => s.browserDarkThemeId);
     const addUserTheme = useThemeStore((s) => s.addUserTheme);
@@ -34,8 +35,10 @@ export function MyThemesSection() {
     const mode = useThemeModeStore((s) => s.mode);
     // Which half the page is working on — the same choice the preset grid and the
     // variable editor show (#640).
-    const twoBrightnesses = useHasTwoBrightnesses();
     const scope = useEditBrightness((s) => s.scope);
+    // The half's design as the frontend resolves it — the tabs are always on
+    // offer now (#1048), also where only one brightness is showing.
+    const pickedThemeId = useHalfThemeId(scope, undefined);
 
     const [confirmId, setConfirmId] = useState<string | null>(null);
     const [note, setNote] = useState<string | null>(null);
@@ -50,17 +53,15 @@ export function MyThemesSection() {
      * page decides now; only with no half chosen (the shared set, or a single
      * design) does the rendered theme still have the say.
      */
-    const picked = twoBrightnesses && scope !== 'base' ? scope : null;
-    const saveTargetId = picked
-        ? picked === 'dark'
-            ? browserDarkThemeId
-            : browserLightThemeId
-        : resolveThemeModeId(
-              followBrowser ? (browserBrightness() === 'dark' ? browserDarkThemeId : browserLightThemeId) : themeId,
-              mode,
-              browserDarkThemeId,
-              browserLightThemeId,
-          );
+    const saveTargetId =
+        scope !== 'base'
+            ? pickedThemeId
+            : resolveThemeModeId(
+                  followBrowser ? (browserBrightness() === 'dark' ? browserDarkThemeId : browserLightThemeId) : themeId,
+                  mode,
+                  browserDarkThemeId,
+                  browserLightThemeId,
+              );
     const saveTarget = getTheme(saveTargetId);
 
     function saveCurrent() {
@@ -196,7 +197,7 @@ export function MyThemesSection() {
             </div>
             <p className="text-xs mb-4 leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
                 {t('theme.user.desc')}
-                {twoBrightnesses && (
+                {brightnessSource !== 'fixed' && (
                     <>
                         {' '}
                         <span data-aura-save-target style={{ color: 'var(--text-primary)' }}>

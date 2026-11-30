@@ -951,9 +951,10 @@ export const de = {
     'theme.preset.desc':
         'Ein Preset setzt alle Design-Variablen auf einmal: Seiten- und Karten-Hintergründe, Rahmen, Schatten, Eckenradius, Textfarben sowie die Akzentfarben (Blau/Grün/Gelb/Rot) der Widgets. Die farbigen Punkte zeigen die Karten- und Akzentfarben des jeweiligen Themes. Nach der Auswahl eines Presets kannst du einzelne Variablen unten weiter anpassen.',
 
-    'theme.preset.browserActive':
-        'Das Theme folgt der Browser-Einstellung (Hell/Dunkel). Solange das aktiv ist, wird die Preset-Auswahl bei jedem Laden überschrieben — auch Überschreibungen pro Layout oder Bereich.',
-    'theme.preset.browserAction': 'Einstellung öffnen',
+    'theme.preset.lightDesc':
+        'Design, solange Hell angezeigt wird (Datenpunkt, Sonne/Mond-Knopf oder Browser). Ohne eigene Wahl gilt das Design von „Gemeinsam“, falls es hell ist, sonst das helle Design darüber.',
+    'theme.preset.darkDesc':
+        'Design, solange Dunkel angezeigt wird (Datenpunkt, Sonne/Mond-Knopf oder Browser). Ohne eigene Wahl gilt das Design von „Gemeinsam“, falls es dunkel ist, sonst das dunkle Design darüber.',
     'theme.preset.pairDesc':
         'Das Theme folgt dem Browser: hier wählst du je ein Design für Hell und für Dunkel. Der Reiter oben rechts bestimmt, welche der beiden Hälften du gerade bearbeitest — eigene Themes stehen genauso zur Auswahl wie die eingebauten.',
     'theme.preset.modeDark':
@@ -961,12 +962,23 @@ export const de = {
     'theme.preset.modeLight':
         'Hell-Modus ist über {ns}.config.themeMode.frontend aktiv. Dunkle Designs werden im Frontend deshalb durch „{theme}“ ersetzt.',
     'theme.preset.modeAction': 'Modus zurücksetzen',
-    'theme.browserSync.title': 'Theme folgt Browser',
-    'theme.browserSync.subtitle': 'Wechselt automatisch je nach System-Einstellung (Hell/Dunkel)',
     'theme.browserSync.darkTheme': 'Dunkel-Theme',
     'theme.browserSync.lightTheme': 'Hell-Theme',
-    'theme.browserSync.overrides':
-        'Solange das aktiv ist, werden alle Theme-Presets ignoriert — global wie pro Layout und Bereich.',
+    'theme.source.title': 'Hell/Dunkel-Umschaltung',
+    'theme.source.subtitle': 'Was das Frontend zwischen hell und dunkel umschaltet',
+    'theme.source.fixed': 'Fest',
+    'theme.source.datapoint': 'Datenpunkt',
+    'theme.source.browser': 'Browser',
+    'theme.source.fixedDesc':
+        'Keine Umschaltung: Es gilt das gewählte Design. Der Datenpunkt wird ignoriert, der Sonne/Mond-Knopf im Header ist ausgeblendet.',
+    'theme.source.datapointDesc':
+        'Umschalten über {dp} (dark/light, leer = aus) oder den Sonne/Mond-Knopf im Header. Ohne Wert gilt das gewählte Design.',
+    'theme.source.browserDesc':
+        'Folgt der Hell/Dunkel-Einstellung des jeweiligen Geräts. Datenpunkt und Sonne/Mond-Knopf schalten vorübergehend um, bis das System wieder wechselt.',
+    'theme.source.modeDark': 'Der Datenpunkt steht gerade auf Dunkel.',
+    'theme.source.modeLight': 'Der Datenpunkt steht gerade auf Hell.',
+    'theme.source.pairHint':
+        'Globale Designs je Helligkeit. Layouts und Bereiche können unter Design → Theme ein eigenes Paar wählen.',
 
     'theme.scope.base': 'Gemeinsam',
     'theme.scope.light': 'Hell',
@@ -977,10 +989,12 @@ export const de = {
         'Gilt nur, solange ein helles Theme angezeigt wird („{theme}“). Für beide Helligkeiten „Gemeinsam“ wählen.',
     'theme.scope.darkHint':
         'Gilt nur, solange ein dunkles Theme angezeigt wird („{theme}“). Für beide Helligkeiten „Gemeinsam“ wählen.',
+    'theme.scope.fixedHint':
+        'Die Hell/Dunkel-Umschaltung steht auf „Fest“ — diese Werte greifen nur, wo ein Design dieser Helligkeit gewählt ist.',
 
     'theme.user.title': 'Meine Themes',
     'theme.user.desc':
-        'Ein eigenes Theme ist ein eingebautes Preset plus deine angepassten Variablen. Gespeicherte Themes stehen überall zur Auswahl: im Preset-Raster, bei „Theme folgt Browser“ für Hell und Dunkel und in jeder Layout- oder Bereichs-Überschreibung.',
+        'Ein eigenes Theme ist ein eingebautes Preset plus deine angepassten Variablen. Gespeicherte Themes stehen überall zur Auswahl: im Preset-Raster, für Hell und Dunkel und in jeder Layout- oder Bereichs-Überschreibung.',
     'theme.user.empty': 'Noch keine eigenen Themes. Passe die Variablen unten an und speichere den Stand.',
     'theme.user.saveCurrent': 'Aktuellen Stand speichern',
     'theme.user.savesDark':

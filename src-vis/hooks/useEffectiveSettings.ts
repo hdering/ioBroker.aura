@@ -5,7 +5,12 @@ import { useThemeStore } from '../store/themeStore';
 import type { FrontendSettings } from '../store/configStore';
 import type { LayoutSettings } from '../store/dashboardStore';
 import type { ThemeVars } from '../themes';
-import { resolveThemeModeId, useThemeModeStore } from '../utils/themeModeCache';
+import {
+    resolveScopedThemeId,
+    resolveThemeModeId,
+    useThemeModeStore,
+    useWantedBrightness,
+} from '../utils/themeModeCache';
 import { resolveThemeVars, type VarSets } from '../utils/themeVars';
 
 // ── 3-level keys: overridable per layout AND per section (section wins) ──────
@@ -153,22 +158,21 @@ export function useGlobalThemeId(): string {
     return resolveThemeModeId(themeId, mode, darkId, lightId);
 }
 
-/** Effective theme ID: global → layout → section (falls back up the chain). */
+/**
+ * Effective theme ID: global → layout → section (falls back up the chain), with
+ * the brightness asked for by the mode datapoint or the browser applied.
+ */
 export function useEffectiveThemeId(layoutId?: string, sectionId?: string): string {
     const globalId = useThemeStore((s) => s.themeId);
     const followBrowser = useThemeStore((s) => s.followBrowser);
     const darkId = useThemeStore((s) => s.browserDarkThemeId);
     const lightId = useThemeStore((s) => s.browserLightThemeId);
-    const mode = useThemeModeStore((s) => s.mode);
+    const want = useWantedBrightness();
     const ls = useLayoutSettingsObj(layoutId);
     const ss = useSectionSettingsObj(layoutId, sectionId);
-    // When followBrowser is active, the global themeId is already managed by the
-    // browser-sync effect — overrides must not fight it (the admin greys the
-    // preset pickers out and says so).
-    const base = followBrowser ? globalId : (ss?.themeId ?? ls?.themeId ?? globalId);
-    // The dark/light mode datapoint wins over the design, but only when the
-    // design has the wrong polarity — a dark design stays put in dark mode.
-    return resolveThemeModeId(base, mode, darkId, lightId);
+    // Each scope may carry its own light/dark pair (#1048) — also while the theme
+    // follows the browser, where layout designs used to be ignored entirely.
+    return resolveScopedThemeId({ globalId, darkId, lightId, want, scopes: [ss, ls], followBrowser });
 }
 
 /** True when a scope carries own theme variables of any brightness. */

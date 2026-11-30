@@ -3,7 +3,7 @@ import { useLayoutSetting } from '../shared/useLayoutSetting';
 import { ResetDefaultsButton } from '../shared/ResetDefaultsButton';
 import { OVERRIDE_ROW_STYLE } from '../shared/SettingControls';
 import { OVERRIDE_COLOR, OVERRIDE_TINT } from '../shared/scopeBands';
-import { BrightnessTabs, useHasTwoBrightnesses } from '../shared/BrightnessTabs';
+import { BrightnessTabs, useHalfThemeId } from '../shared/BrightnessTabs';
 import { useEditBrightness } from '../shared/editBrightness';
 import { getTheme, ELEMENT_VAR_FALLBACKS, type ThemeVars, type AllVars } from '../../../../themes';
 import { hasVars, VAR_SET_KEYS, type VarScope, type VarSets } from '../../../../utils/themeVars';
@@ -164,23 +164,18 @@ interface ThemeVarsSectionProps {
 
 export function ThemeVarsSection({ contextId }: ThemeVarsSectionProps) {
     const t = useT();
-    const { themeId, customVars, customVarsLight, customVarsDark, setCustomVar, clearCustomVar, resetCustom } =
-        useThemeStore();
-    const browserLightThemeId = useThemeStore((s) => s.browserLightThemeId);
-    const browserDarkThemeId = useThemeStore((s) => s.browserDarkThemeId);
+    const { customVars, customVarsLight, customVarsDark, setCustomVar, clearCustomVar, resetCustom } = useThemeStore();
+    const brightnessSource = useThemeStore((s) => s.brightnessSource);
     const { ls, setPatch } = useLayoutSetting(contextId);
 
-    // Which half is being edited (#640). Only offered while two brightnesses are
-    // actually in play - with a single fixed design there is nothing to choose
-    // and the shared set is the only sensible target. The choice is shared with
-    // the preset grid and with "save the current look", so the whole page works
-    // on the same half.
-    const twoBrightnesses = useHasTwoBrightnesses();
+    // Which half is being edited (#640). Always offered (#1048): the halves are
+    // stored and applied whatever this admin browser knows about the mode, and
+    // hiding the tabs left them reachable only by switching the browser sync on
+    // and off again. The choice is shared with the preset grid and with "save
+    // the current look", so the whole page works on the same half.
     const scope = useEditBrightness((s) => s.scope);
     const setScope = useEditBrightness((s) => s.setScope);
-    const activeScope: VarScope = twoBrightnesses ? scope : 'base';
-
-    const effectiveThemeId = ls?.themeId ?? themeId;
+    const activeScope: VarScope = scope;
     // A scope that has no set of its own starts from the inherited one - same as
     // before, now once per half.
     const sets: VarSets = {
@@ -195,9 +190,8 @@ export function ThemeVarsSection({ contextId }: ThemeVarsSectionProps) {
     // The values shown behind the fields belong to the theme this half applies
     // to: editing the dark half against the light theme's palette would show
     // placeholders the user never gets to see.
-    const activeTheme = getTheme(
-        activeScope === 'light' ? browserLightThemeId : activeScope === 'dark' ? browserDarkThemeId : effectiveThemeId,
-    );
+    // In a layout/section that is the scope's own half design (#1048).
+    const activeTheme = getTheme(useHalfThemeId(activeScope, ls));
 
     const ownSets: VarSets = contextId
         ? { base: ls?.customVars, light: ls?.customVarsLight, dark: ls?.customVarsDark }
@@ -243,22 +237,27 @@ export function ThemeVarsSection({ contextId }: ThemeVarsSectionProps) {
                     {t('theme.vars.title')}
                 </h2>
                 <div className="flex items-center gap-3 flex-wrap">
-                    {twoBrightnesses && <BrightnessTabs value={scope} onChange={setScope} filled={filledScopes} />}
+                    <BrightnessTabs value={scope} onChange={setScope} filled={filledScopes} />
                     <ResetDefaultsButton onReset={resetAllVars} disabled={!hasCustomVars} scoped={contextId !== null} />
                 </div>
             </div>
-            {twoBrightnesses && (
-                <p className="text-xs mb-4 leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                    {t(
-                        activeScope === 'base'
-                            ? 'theme.scope.baseHint'
-                            : activeScope === 'light'
-                              ? 'theme.scope.lightHint'
-                              : 'theme.scope.darkHint',
-                        { theme: activeTheme.name },
-                    )}
-                </p>
-            )}
+            <p
+                data-aura-brightness-hint
+                className="text-xs mb-4 leading-relaxed"
+                style={{ color: 'var(--text-secondary)' }}
+            >
+                {t(
+                    activeScope === 'base'
+                        ? 'theme.scope.baseHint'
+                        : activeScope === 'light'
+                          ? 'theme.scope.lightHint'
+                          : 'theme.scope.darkHint',
+                    { theme: activeTheme.name },
+                )}
+                {/* A fixed brightness never switches — a half then only applies to
+                    designs of that brightness picked somewhere (#1048). */}
+                {activeScope !== 'base' && brightnessSource === 'fixed' && ` ${t('theme.scope.fixedHint')}`}
+            </p>
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-x-6 gap-y-5">
                 {VAR_GROUPS.map(({ labelKey, keys }) => (
                     <div key={labelKey}>

@@ -1,88 +1,98 @@
-import { useNavigate } from 'react-router-dom';
 import { useThemeStore } from '../../../../store/themeStore';
 import { OverrideField } from '../shared/SettingControls';
 import { OverrideState } from '../shared/OverrideState';
 import { useLayoutSetting } from '../shared/useLayoutSetting';
 import { ResetDefaultsButton } from '../shared/ResetDefaultsButton';
 import { InactiveNotice } from '../shared/InactiveNotice';
-import { BrightnessTabs, useShownBrightness } from '../shared/BrightnessTabs';
+import { BrightnessTabs, useHalfThemeId, useShownBrightness } from '../shared/BrightnessTabs';
 import { useEditBrightness } from '../shared/editBrightness';
 import { useThemeModeDp } from '../../../../hooks/useThemeModeDp';
 import { useAllThemes } from '../../../../hooks/useAllThemes';
-import { BROWSER_SYNC_ANCHOR } from './BrowserThemeSyncSection';
 import { DEFAULT_THEME_ID, getTheme, isUserThemeId, type Theme } from '../../../../themes';
+import type { VarScope } from '../../../../utils/themeVars';
 import { useT } from '../../../../i18n';
 
 interface ThemePresetSectionProps {
     contextId: string | null;
 }
 
+/** The layout/section field that holds a half's design (#1048). */
+const HALF_KEY = { light: 'themeIdLight', dark: 'themeIdDark' } as const;
+
 export function ThemePresetSection({ contextId }: ThemePresetSectionProps) {
     const t = useT();
-    const navigate = useNavigate();
     const themes = useAllThemes();
     const { themeId, applyThemePreset } = useThemeStore();
-    const followBrowser = useThemeStore((s) => s.followBrowser);
-    const browserDarkThemeId = useThemeStore((s) => s.browserDarkThemeId);
-    const browserLightThemeId = useThemeStore((s) => s.browserLightThemeId);
+    const brightnessSource = useThemeStore((s) => s.brightnessSource);
     const setBrowserDarkThemeId = useThemeStore((s) => s.setBrowserDarkThemeId);
     const setBrowserLightThemeId = useThemeStore((s) => s.setBrowserLightThemeId);
     const { ls, setPatch, clear } = useLayoutSetting(contextId);
     const { mode, clear: clearMode } = useThemeModeDp();
 
-    // While the theme follows the browser, the global scope no longer picks ONE
-    // design — it picks the pair. The grid stays usable and writes to whichever
-    // half this tab shows (#640); before, it was greyed out and the pair could
-    // only be changed through two dropdowns that offered built-ins only.
-    const pairMode = followBrowser && contextId === null;
-    // The half is shared with the variable editor and with "save the current look"
-    // below, so the page never works on two halves at once. Until something is
-    // picked the scope is the shared set, which is no half at all - the grid then
-    // starts on the one this browser would show.
-    const scope = useEditBrightness((s) => s.scope);
+    // Which designs this scope can pick (#1048):
+    // - a fixed brightness has one design per scope, nothing to split;
+    // - globally, while the browser decides, the single design is rewritten on
+    //   every load — only the pair means anything there;
+    // - otherwise the single design plus one per brightness. Globally the pair is
+    //   the one the mode datapoint swaps in; in a layout/section it is the
+    //   scope's own pair, which before could not be set at all.
+    const scopes: VarScope[] =
+        brightnessSource === 'fixed'
+            ? ['base']
+            : contextId === null && brightnessSource === 'browser'
+              ? ['light', 'dark']
+              : ['base', 'light', 'dark'];
+    // The half is shared with the variable editor and with "save the current
+    // look", so the page never works on two halves at once. Where the shared set
+    // is not on offer here, the grid shows the half this browser would show.
+    const editScope = useEditBrightness((s) => s.scope);
     const setScope = useEditBrightness((s) => s.setScope);
-    const fallbackScope = useShownBrightness();
-    const pairScope: 'light' | 'dark' = scope === 'base' ? fallbackScope : scope;
-    const setPairScope = (s: 'light' | 'dark') => setScope(s);
+    const shownBrightness = useShownBrightness();
+    const scope: VarScope = scopes.includes(editScope) ? editScope : scopes.includes('base') ? 'base' : shownBrightness;
+    const half = scope === 'base' ? null : scope;
 
-    const effectiveThemeId = pairMode
-        ? pairScope === 'dark'
-            ? browserDarkThemeId
-            : browserLightThemeId
-        : (ls?.themeId ?? themeId);
-    const canReset = contextId ? ls?.themeId !== undefined : themeId !== DEFAULT_THEME_ID;
+    const effectiveThemeId = useHalfThemeId(scope, ls);
+    // What this scope itself stores for the visible choice (marked in the grid).
+    const ownKey = half ? HALF_KEY[half] : 'themeId';
+    const ownValue = contextId ? ls?.[ownKey] : undefined;
+    const canReset = contextId ? ownValue !== undefined : !half && themeId !== DEFAULT_THEME_ID;
 
-    // A scoped override really is ignored while the browser sync runs — say so
-    // and point at the switch instead of letting the user click a choice that
-    // never shows up in the frontend (#573).
-    const scopedAndInert = followBrowser && contextId !== null;
-    const jumpToBrowserSync = () => {
-        if (contextId) navigate('/admin/design?ctx=global&tab=theme');
-        window.setTimeout(
-            () => document.getElementById(BROWSER_SYNC_ANCHOR)?.scrollIntoView({ behavior: 'smooth', block: 'center' }),
-            contextId ? 120 : 0,
-        );
-    };
+    // A dark/light-mode datapoint replaces a single design of the opposite
+    // brightness — with the scope's own half, else the global pair. Only worth
+    // mentioning while the shown single design actually clashes with the mode.
+    const replacement = useHalfThemeId(mode ?? 'light', ls);
+    const modeClashes =
+        !half &&
+        brightnessSource === 'datapoint' &&
+        mode !== null &&
+        getTheme(effectiveThemeId).dark !== (mode === 'dark');
 
-    // A dark/light-mode datapoint replaces designs of the opposite brightness
-    // (a dark design stays put in dark mode) — only worth mentioning while the
-    // selected design actually clashes with the mode.
-    const modeTheme = mode === 'dark' ? getTheme(browserDarkThemeId) : getTheme(browserLightThemeId);
-    const modeClashes = mode !== null && getTheme(effectiveThemeId).dark !== (mode === 'dark');
-
-    // In pair mode only designs of the shown brightness can be picked — a light
-    // theme as the dark half would make the sync a no-op.
-    const shown: Theme[] = pairMode ? themes.filter((th) => th.dark === (pairScope === 'dark')) : themes;
+    // A half offers only designs of its brightness — a light theme as the dark
+    // half would make the switch a no-op.
+    const shown: Theme[] = half ? themes.filter((th) => th.dark === (half === 'dark')) : themes;
 
     const pickTheme = (id: string) => {
-        if (pairMode) {
-            if (pairScope === 'dark') setBrowserDarkThemeId(id);
+        if (half) {
+            if (contextId) setPatch({ [HALF_KEY[half]]: id });
+            else if (half === 'dark') setBrowserDarkThemeId(id);
             else setBrowserLightThemeId(id);
             return;
         }
         if (!contextId) applyThemePreset(id);
         else setPatch({ themeId: id, customVars: undefined, customVarsLight: undefined, customVarsDark: undefined });
     };
+
+    const reset = () => {
+        if (contextId) clear(ownKey);
+        else applyThemePreset(DEFAULT_THEME_ID);
+    };
+
+    const desc =
+        contextId === null && brightnessSource === 'browser'
+            ? t('theme.preset.pairDesc')
+            : half
+              ? t(half === 'dark' ? 'theme.preset.darkDesc' : 'theme.preset.lightDesc')
+              : t('theme.preset.desc');
 
     return (
         <div
@@ -95,63 +105,55 @@ export function ThemePresetSection({ contextId }: ThemePresetSectionProps) {
                     {t('theme.preset.title')}
                 </h2>
                 <div className="flex items-center gap-3 flex-wrap">
-                    {pairMode && (
+                    {scopes.length > 1 && (
                         <BrightnessTabs
-                            value={pairScope}
-                            onChange={(s) => setPairScope(s === 'dark' ? 'dark' : 'light')}
-                            scopes={['light', 'dark']}
+                            value={scope}
+                            onChange={setScope}
+                            scopes={scopes}
+                            filled={
+                                contextId
+                                    ? scopes.filter(
+                                          (sc) => ls?.[sc === 'base' ? 'themeId' : HALF_KEY[sc]] !== undefined,
+                                      )
+                                    : []
+                            }
                         />
                     )}
-                    {!pairMode && (
-                        <ResetDefaultsButton
-                            onReset={() => (contextId ? clear('themeId') : applyThemePreset(DEFAULT_THEME_ID))}
-                            disabled={!canReset}
-                            scoped={contextId !== null}
-                        />
+                    {(contextId !== null || !half) && (
+                        <ResetDefaultsButton onReset={reset} disabled={!canReset} scoped={contextId !== null} />
                     )}
                 </div>
             </div>
             <p className="text-xs mb-4 leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                {pairMode ? t('theme.preset.pairDesc') : t('theme.preset.desc')}
+                {desc}
             </p>
-            {scopedAndInert && (
-                <InactiveNotice
-                    text={t('theme.preset.browserActive')}
-                    actionLabel={t('theme.preset.browserAction')}
-                    onAction={jumpToBrowserSync}
-                />
-            )}
-            {!followBrowser && modeClashes && (
+            {modeClashes && (
                 <InactiveNotice
                     text={t(mode === 'dark' ? 'theme.preset.modeDark' : 'theme.preset.modeLight', {
-                        theme: modeTheme.name,
+                        theme: getTheme(replacement).name,
                     })}
                     actionLabel={t('theme.preset.modeAction')}
                     onAction={clearMode}
                 />
             )}
             <OverrideField
-                isOverridden={!pairMode && contextId !== null && ls?.themeId !== undefined}
+                isOverridden={contextId !== null && ownValue !== undefined}
                 info={
-                    pairMode ? undefined : (
+                    contextId === null && half ? undefined : (
                         <OverrideState
                             contextId={contextId}
-                            keys={['themeId']}
+                            keys={[ownKey]}
                             label={t('theme.preset.title')}
                             format={(_, v) => (typeof v === 'string' ? getTheme(v).name : '—')}
                         />
                     )
                 }
             >
-                <div
-                    className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3"
-                    style={scopedAndInert ? { opacity: 0.45, pointerEvents: 'none' } : undefined}
-                >
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
                     {shown.map((theme) => (
                         <button
                             key={theme.id}
                             data-aura-theme-preset={theme.id}
-                            disabled={scopedAndInert}
                             onClick={() => pickTheme(theme.id)}
                             className="rounded-xl p-3 text-left transition-opacity hover:opacity-80 space-y-2.5"
                             style={{

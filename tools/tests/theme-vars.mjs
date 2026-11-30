@@ -29,7 +29,7 @@ await build({
             "export { resolveThemeVars, resolveVar, hasVars, varKeys, VAR_SET_KEYS } from './src-vis/utils/themeVars.ts';",
             "export { serializeThemes, parseThemeFile, uniqueThemeName } from './src-vis/utils/themeIo.ts';",
             "export { THEMES, getTheme, allThemes, themeExists, setUserThemes, materializeUserTheme, isUserThemeId, DEFAULT_THEME_ID } from './src-vis/themes/index.ts';",
-            "export { resolveThemeModeId } from './src-vis/utils/themeModeCache.ts';",
+            "export { resolveThemeModeId, resolveScopedThemeId } from './src-vis/utils/themeResolve.ts';",
         ].join('\n'),
         resolveDir: process.cwd(),
         loader: 'ts',
@@ -58,6 +58,7 @@ const {
     isUserThemeId,
     DEFAULT_THEME_ID,
     resolveThemeModeId,
+    resolveScopedThemeId,
 } = await import(pathToFileURL(bundle).href);
 rmSync(bundle, { force: true });
 
@@ -165,6 +166,41 @@ eq(
 eq('a free name is kept', uniqueThemeName('Nacht', ['Tag']), 'Nacht');
 eq('a taken name is numbered', uniqueThemeName('Nacht', ['Nacht']), 'Nacht 2');
 eq('and keeps counting', uniqueThemeName('Nacht', ['Nacht', 'Nacht 2']), 'Nacht 3');
+
+// ── Light/dark pair per layout / section (#1048) ─────────────────────────────
+{
+    const g = { globalId: 'light', darkId: 'dark', lightId: 'light', followBrowser: false };
+    const r = (want, scopes, extra = {}) => resolveScopedThemeId({ ...g, ...extra, want, scopes });
+    const layout = { themeIdLight: 'catppuccin-latte', themeIdDark: 'catppuccin-mocha' };
+
+    eq('no brightness asked: nearest single design wins', r(null, [{ themeId: 'amoled' }, layout]), 'amoled');
+    eq('no brightness asked: a pair alone changes nothing', r(null, [undefined, layout]), 'light');
+    eq('dark asked: the layout half is used', r('dark', [undefined, layout]), 'catppuccin-mocha');
+    eq('light asked: the layout half is used', r('light', [undefined, layout]), 'catppuccin-latte');
+    eq('a section half beats the layout half', r('dark', [{ themeIdDark: 'amoled' }, layout]), 'amoled');
+    eq(
+        'a section single design of the right polarity beats the layout half',
+        r('dark', [{ themeId: 'amoled' }, layout]),
+        'amoled',
+    );
+    eq(
+        'a section single design of the wrong polarity falls through to the layout half',
+        r('dark', [{ themeId: 'catppuccin-latte' }, layout]),
+        'catppuccin-mocha',
+    );
+    eq('no scope can answer: global design of the right polarity', r('light', [undefined, undefined]), 'light');
+    eq('no scope can answer: global pair steps in', r('dark', [undefined, undefined]), 'dark');
+    eq(
+        'browser decides: the global single design is not a candidate',
+        r('light', [undefined, undefined], { globalId: 'catppuccin-latte', followBrowser: true }),
+        'light',
+    );
+    eq(
+        'browser decides: layout overrides apply (were ignored before)',
+        r('dark', [undefined, layout], { followBrowser: true }),
+        'catppuccin-mocha',
+    );
+}
 
 const failed = results.filter((r) => !r.ok);
 console.log(`\n${results.length - failed.length}/${results.length} checks passed`);

@@ -1,7 +1,9 @@
 import { create } from 'zustand';
-import { getTheme } from '../themes';
+import { useSyncExternalStore } from 'react';
+import { useThemeStore } from '../store/themeStore';
+import type { ThemeMode } from './themeResolve';
 
-export type ThemeMode = 'dark' | 'light';
+export type { ThemeMode } from './themeResolve';
 
 // ── Datapoint-driven dark/light mode ─────────────────────────────────────────
 // `<ns>.config.themeMode.frontend` carries a *mode*, not a theme: it says
@@ -10,15 +12,34 @@ export type ThemeMode = 'dark' | 'light';
 // the mode ever touching the saved themeId — writing it into themeStore used to
 // overwrite the design chosen in the admin, so a device that had ever used the
 // header sun/moon button ignored every theme preset from then on (#573).
+//
+// `rawMode` is what the datapoint says; `mode` is what applies. They differ only
+// while the brightness source is `fixed` (#1048): the datapoint is then ignored,
+// but its value is kept so switching the source back picks it up again without
+// waiting for the next write.
 interface ThemeModeState {
     mode: ThemeMode | null;
+    rawMode: ThemeMode | null;
     setMode: (mode: ThemeMode | null) => void;
+}
+
+function gate(mode: ThemeMode | null): ThemeMode | null {
+    return useThemeStore.getState().brightnessSource === 'fixed' ? null : mode;
 }
 
 export const useThemeModeStore = create<ThemeModeState>((set) => ({
     mode: null,
-    setMode: (mode) => set({ mode }),
+    rawMode: null,
+    setMode: (mode) => set({ rawMode: mode, mode: gate(mode) }),
 }));
+
+// Re-gate whenever the source changes (admin switch, config sync).
+useThemeStore.subscribe((s, prev) => {
+    if (s.brightnessSource === prev.brightnessSource) return;
+    const { rawMode, mode } = useThemeModeStore.getState();
+    const next = gate(rawMode);
+    if (next !== mode) useThemeModeStore.setState({ mode: next });
+});
 
 /** Non-React accessor for the active mode (effects, event handlers, boot code). */
 export const themeModeOverride = {
@@ -30,24 +51,30 @@ export const themeModeOverride = {
     },
 };
 
+export { resolveThemeModeId, resolveScopedThemeId, type ThemeScope } from './themeResolve';
+
+/** The brightness this device's system asks for, live. */
+function subscribeSystem(cb: () => void): () => void {
+    const mq = window.matchMedia?.('(prefers-color-scheme: dark)');
+    mq?.addEventListener('change', cb);
+    return () => mq?.removeEventListener('change', cb);
+}
+export function systemBrightness(): ThemeMode {
+    return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+}
+export function useSystemBrightness(): ThemeMode {
+    return useSyncExternalStore(subscribeSystem, systemBrightness, () => 'light');
+}
+
 /**
- * Resolve a saved theme id against an active dark/light mode.
- *
- * A design whose polarity already matches the requested mode is kept as is — a
- * dark mode does not have to mean the plain `dark` preset. Only when the design
- * has the wrong polarity does the configured counterpart (the same pair the
- * browser sync uses) step in.
+ * The brightness asked for right now: the mode datapoint first, then the browser
+ * while the theme follows it, otherwise none (the design decides).
  */
-export function resolveThemeModeId(
-    themeId: string,
-    mode: ThemeMode | null,
-    darkThemeId: string,
-    lightThemeId: string,
-): string {
-    if (!mode) return themeId;
-    const wantDark = mode === 'dark';
-    if (getTheme(themeId).dark === wantDark) return themeId;
-    return wantDark ? darkThemeId : lightThemeId;
+export function useWantedBrightness(): ThemeMode | null {
+    const mode = useThemeModeStore((s) => s.mode);
+    const followBrowser = useThemeStore((s) => s.followBrowser);
+    const system = useSystemBrightness();
+    return mode ?? (followBrowser ? system : null);
 }
 
 // Last value seen on <ns>.config.themeMode.frontend, remembered per device.
@@ -90,5 +117,5 @@ export function writeCachedThemeMode(mode: ThemeMode | null): void {
  */
 export function applyCachedThemeMode(): void {
     const mode = readCachedThemeMode();
-    if (mode) useThemeModeStore.setState({ mode });
+    if (mode) useThemeModeStore.getState().setMode(mode);
 }

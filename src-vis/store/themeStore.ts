@@ -13,6 +13,18 @@ import {
 } from '../themes';
 import type { VarScope, VarSets } from '../utils/themeVars';
 
+/**
+ * What switches the frontend between light and dark (#1048).
+ *
+ * - `fixed`: nothing — the design decides; the mode datapoint and the header's
+ *   sun/moon button are off.
+ * - `datapoint`: `<ns>.config.themeMode.frontend` (and the header button that
+ *   writes it). What every installation did before this setting existed.
+ * - `browser`: the device's `prefers-color-scheme`; the datapoint still wins
+ *   until the system switches again.
+ */
+export type BrightnessSource = 'fixed' | 'datapoint' | 'browser';
+
 interface ThemeState {
     themeId: string;
     /** Shared overrides — apply to every brightness (this is the historic customVars). */
@@ -24,7 +36,9 @@ interface ThemeState {
     /** Themes the user made themselves (#640). */
     userThemes: UserTheme[];
     adminThemeId: string;
+    /** Kept in step with brightnessSource === 'browser' — older readers (MCP, backups) use it. */
     followBrowser: boolean;
+    brightnessSource: BrightnessSource;
     browserDarkThemeId: string;
     browserLightThemeId: string;
     setTheme: (id: string) => void;
@@ -34,6 +48,7 @@ interface ThemeState {
     resetCustom: (scope?: VarScope) => void;
     setAdminTheme: (id: string) => void;
     setFollowBrowser: (v: boolean) => void;
+    setBrightnessSource: (v: BrightnessSource) => void;
     setBrowserDarkThemeId: (id: string) => void;
     setBrowserLightThemeId: (id: string) => void;
     addUserTheme: (theme: Omit<UserTheme, 'id'>) => string;
@@ -46,6 +61,12 @@ const SET_KEY: Record<VarScope, 'customVars' | 'customVarsLight' | 'customVarsDa
     light: 'customVarsLight',
     dark: 'customVarsDark',
 };
+
+/** A stored source, or the one an older config's followBrowser flag stands for. */
+export function normalizeBrightnessSource(source: unknown, followBrowser: unknown): BrightnessSource {
+    if (source === 'fixed' || source === 'datapoint' || source === 'browser') return source;
+    return followBrowser === true ? 'browser' : 'datapoint';
+}
 
 /** A readable, collision-free id for an own theme. */
 function newUserThemeId(existing: UserTheme[]): string {
@@ -77,6 +98,7 @@ export const useThemeStore = create<ThemeState>()(
             userThemes: [],
             adminThemeId: 'light',
             followBrowser: false,
+            brightnessSource: 'datapoint',
             browserDarkThemeId: 'dark',
             browserLightThemeId: 'light',
             setTheme: (id) => set({ themeId: id }),
@@ -106,7 +128,8 @@ export const useThemeStore = create<ThemeState>()(
                         : { customVars: {}, customVarsLight: {}, customVarsDark: {} },
                 ),
             setAdminTheme: (id) => set({ adminThemeId: id }),
-            setFollowBrowser: (v) => set({ followBrowser: v }),
+            setFollowBrowser: (v) => set({ followBrowser: v, brightnessSource: v ? 'browser' : 'datapoint' }),
+            setBrightnessSource: (v) => set({ brightnessSource: v, followBrowser: v === 'browser' }),
             setBrowserDarkThemeId: (id) => set({ browserDarkThemeId: id }),
             setBrowserLightThemeId: (id) => set({ browserLightThemeId: id }),
             addUserTheme: (theme) => {
@@ -128,7 +151,18 @@ export const useThemeStore = create<ThemeState>()(
                     };
                 }),
         }),
-        { name: 'aura-theme', storage: createJSONStorage(() => managedStorage) },
+        {
+            name: 'aura-theme',
+            storage: createJSONStorage(() => managedStorage),
+            // Configs from before #1048 only know followBrowser. The source is
+            // derived from it so nothing changes for them: "off" meant the mode
+            // datapoint and the header button switch, which is `datapoint`.
+            merge: (persisted, current) => {
+                const p = (persisted ?? {}) as Partial<ThemeState>;
+                const source = normalizeBrightnessSource(p.brightnessSource, p.followBrowser);
+                return { ...current, ...p, brightnessSource: source, followBrowser: source === 'browser' };
+            },
+        },
     ),
 );
 

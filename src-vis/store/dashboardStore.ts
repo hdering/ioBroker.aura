@@ -164,6 +164,10 @@ export function resolveTabBarSettings(
 export interface LayoutSettings {
     // Theme
     themeId?: string;
+    // Design for one brightness only (#1048) — used while the mode datapoint or
+    // the browser asks for that brightness; themeId stays the single choice.
+    themeIdLight?: string;
+    themeIdDark?: string;
     customVars?: Partial<AllVars>;
     // Brightness-specific halves of the same override set (#640) — laid on top
     // of customVars when a light / dark theme is the one being rendered.

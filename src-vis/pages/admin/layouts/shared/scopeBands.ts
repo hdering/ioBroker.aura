@@ -103,7 +103,7 @@ export const TAB_KEYS: Record<SubTab, readonly (keyof LayoutSettings)[]> = {
     ],
     icons: ['iconsOffline'],
     tabbar: ['tabBar'],
-    theme: ['themeId', 'customVars', 'customVarsLight', 'customVarsDark'],
+    theme: ['themeId', 'themeIdLight', 'themeIdDark', 'customVars', 'customVarsLight', 'customVarsDark'],
     typo: ['fontScale', 'gridGap', 'widgetPadding'],
     grid: [
         'gridRowHeight',

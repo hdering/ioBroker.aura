@@ -943,9 +943,10 @@ export const en: Record<TranslationKey, string> = {
     'theme.preset.desc':
         'A preset sets all design variables at once: page and card backgrounds, borders, shadows, corner radius, text colors and the accent colors (blue/green/yellow/red) used by widgets. The colored dots show each theme’s card and accent colors. After picking a preset you can fine-tune individual variables below.',
 
-    'theme.preset.browserActive':
-        'The theme follows the browser setting (light/dark). While that is on, the preset picked here is overwritten on every load — including per-layout and per-section overrides.',
-    'theme.preset.browserAction': 'Open setting',
+    'theme.preset.lightDesc':
+        'Design while light is shown (datapoint, sun/moon button or browser). Without an own pick, the “Shared” design applies if it is light, otherwise the light design from above.',
+    'theme.preset.darkDesc':
+        'Design while dark is shown (datapoint, sun/moon button or browser). Without an own pick, the “Shared” design applies if it is dark, otherwise the dark design from above.',
     'theme.preset.pairDesc':
         'The theme follows the browser: pick one design for light and one for dark. The tab in the top right decides which half you are editing — your own themes can be picked here just like the built-in ones.',
     'theme.preset.modeDark':
@@ -953,12 +954,23 @@ export const en: Record<TranslationKey, string> = {
     'theme.preset.modeLight':
         'Light mode is active via {ns}.config.themeMode.frontend, so dark designs are replaced by “{theme}” in the frontend.',
     'theme.preset.modeAction': 'Reset mode',
-    'theme.browserSync.title': 'Theme follows browser',
-    'theme.browserSync.subtitle': 'Switches automatically with the system setting (light/dark)',
     'theme.browserSync.darkTheme': 'Dark theme',
     'theme.browserSync.lightTheme': 'Light theme',
-    'theme.browserSync.overrides':
-        'While this is on, every theme preset is ignored — globally as well as per layout and per section.',
+    'theme.source.title': 'Light/dark switching',
+    'theme.source.subtitle': 'What switches the frontend between light and dark',
+    'theme.source.fixed': 'Fixed',
+    'theme.source.datapoint': 'Datapoint',
+    'theme.source.browser': 'Browser',
+    'theme.source.fixedDesc':
+        'No switching: the chosen design applies. The datapoint is ignored and the sun/moon button in the header is hidden.',
+    'theme.source.datapointDesc':
+        'Switch via {dp} (dark/light, empty = off) or the sun/moon button in the header. Without a value the chosen design applies.',
+    'theme.source.browserDesc':
+        'Follows the light/dark setting of each device. The datapoint and the sun/moon button switch temporarily until the system changes again.',
+    'theme.source.modeDark': 'The datapoint is currently set to dark.',
+    'theme.source.modeLight': 'The datapoint is currently set to light.',
+    'theme.source.pairHint':
+        'Global designs per brightness. Layouts and sections can pick their own pair under Design → Theme.',
 
     'theme.scope.base': 'Shared',
     'theme.scope.light': 'Light',
@@ -968,10 +980,12 @@ export const en: Record<TranslationKey, string> = {
         'Only applies while a light theme is shown (“{theme}”). Pick “Shared” to set both brightnesses.',
     'theme.scope.darkHint':
         'Only applies while a dark theme is shown (“{theme}”). Pick “Shared” to set both brightnesses.',
+    'theme.scope.fixedHint':
+        'Light/dark switching is set to “Fixed” — these values only apply where a design of this brightness is picked.',
 
     'theme.user.title': 'My themes',
     'theme.user.desc':
-        'An own theme is a built-in preset plus the variables you changed. Saved themes can be picked anywhere: in the preset grid, as the light or dark half of “theme follows browser” and in every layout or section override.',
+        'An own theme is a built-in preset plus the variables you changed. Saved themes can be picked anywhere: in the preset grid, for light and dark and in every layout or section override.',
     'theme.user.empty': 'No own themes yet. Adjust the variables below and save the result.',
     'theme.user.saveCurrent': 'Save current look',
     'theme.user.savesDark': 'Saving captures the dark half ({theme}) — the light/dark choice above and below picks it.',

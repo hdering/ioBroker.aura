@@ -430,6 +430,7 @@ export default function App() {
      * that is configured here. The header button compares against it to decide
      * whether a press forces a mode or hands the brightness back (#640).
      */
+    const brightnessSource = useThemeStore((s) => s.brightnessSource);
     const automaticBrightness = (): ThemeMode => {
         const { followBrowser, themeId: savedThemeId } = useThemeStore.getState();
         if (followBrowser) return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
@@ -737,10 +738,14 @@ export default function App() {
     useEffect(() => {
         const overridden =
             sectionSettings?.themeId !== undefined ||
+            sectionSettings?.themeIdLight !== undefined ||
+            sectionSettings?.themeIdDark !== undefined ||
             sectionSettings?.customVars !== undefined ||
             sectionSettings?.customVarsLight !== undefined ||
             sectionSettings?.customVarsDark !== undefined ||
             layoutSettings?.themeId !== undefined ||
+            layoutSettings?.themeIdLight !== undefined ||
+            layoutSettings?.themeIdDark !== undefined ||
             layoutSettings?.customVars !== undefined ||
             layoutSettings?.customVarsLight !== undefined ||
             layoutSettings?.customVarsDark !== undefined ||
@@ -1762,33 +1767,38 @@ export default function App() {
                                         <Settings size={15} />
                                     </a>
                                 )}
-                                <button
-                                    onClick={() => {
-                                        // Flip the mode only — the design stays whatever the
-                                        // admin configured, so toggling back restores it (#573).
-                                        const nextMode: ThemeMode = currentTheme.dark ? 'light' : 'dark';
-                                        // Toggling back to what would be shown anyway means "let go"
-                                        // rather than "force the same thing": the second press hands
-                                        // the brightness back to the automatic switch instead of
-                                        // pinning it for good on every device (#640).
-                                        if (nextMode === automaticBrightness()) {
-                                            releaseThemeMode();
-                                            return;
-                                        }
-                                        themeModeOverride.value = nextMode;
-                                        writeCachedThemeMode(nextMode);
-                                        setStateDirect(THEME_MODE_DP, nextMode);
-                                    }}
-                                    className="w-8 h-8 flex items-center justify-center rounded-full hover:opacity-80 transition-opacity"
-                                    style={{
-                                        background: 'var(--app-bg)',
-                                        color: 'var(--text-secondary)',
-                                        border: '1px solid var(--app-border)',
-                                    }}
-                                    title={currentTheme.dark ? 'Hell-Modus' : 'Dunkel-Modus'}
-                                >
-                                    {currentTheme.dark ? <Sun size={15} /> : <Moon size={15} />}
-                                </button>
+                                {/* With a fixed brightness (#1048) the button would write a
+                                    datapoint nobody reads — so it is not offered. */}
+                                {brightnessSource !== 'fixed' && (
+                                    <button
+                                        data-aura-brightness-toggle
+                                        onClick={() => {
+                                            // Flip the mode only — the design stays whatever the
+                                            // admin configured, so toggling back restores it (#573).
+                                            const nextMode: ThemeMode = currentTheme.dark ? 'light' : 'dark';
+                                            // Toggling back to what would be shown anyway means "let go"
+                                            // rather than "force the same thing": the second press hands
+                                            // the brightness back to the automatic switch instead of
+                                            // pinning it for good on every device (#640).
+                                            if (nextMode === automaticBrightness()) {
+                                                releaseThemeMode();
+                                                return;
+                                            }
+                                            themeModeOverride.value = nextMode;
+                                            writeCachedThemeMode(nextMode);
+                                            setStateDirect(THEME_MODE_DP, nextMode);
+                                        }}
+                                        className="w-8 h-8 flex items-center justify-center rounded-full hover:opacity-80 transition-opacity"
+                                        style={{
+                                            background: 'var(--app-bg)',
+                                            color: 'var(--text-secondary)',
+                                            border: '1px solid var(--app-border)',
+                                        }}
+                                        title={currentTheme.dark ? 'Hell-Modus' : 'Dunkel-Modus'}
+                                    >
+                                        {currentTheme.dark ? <Sun size={15} /> : <Moon size={15} />}
+                                    </button>
+                                )}
                             </div>
                         </header>
                     )}

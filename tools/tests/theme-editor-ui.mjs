@@ -321,7 +321,9 @@ const modeDp = await startsOn({ colorScheme: 'light', follow: false, themeId: 'l
 check('der Hell/Dunkel-Datenpunkt schlägt den Browser', modeDp === 'dark', String(modeDp));
 
 const single = await startsOn({ colorScheme: 'dark', follow: false, themeId: 'light' });
-check('ohne zweite Helligkeit bleibt es beim gemeinsamen Satz', single === null, String(single));
+// The tabs are always offered now (#1048) — without a visible second brightness
+// the page still opens on the shared set.
+check('ohne zweite Helligkeit startet es beim gemeinsamen Satz', single === 'base', String(single));
 
 await browser.close();
 
