@@ -13,7 +13,14 @@
 //    server-side jar — and the browser's own cookies never reach the target;
 //  - a cross-site request without a key is refused, a key for another origin too;
 //  - on Aura's own port nothing changes (no sandbox, page shares the origin),
-//    except that Aura's and web's cookies no longer go to the target.
+//    except that Aura's and web's cookies no longer go to the target;
+//  - a single-page app like Paperless-ngx (#1047): `<base href="/">`, API URLs
+//    built from `document.baseURI`, router via pushState. WebKit refuses every
+//    path change of a sandboxed document, so the page moves to the path form
+//    (`/aura/proxy/<origin>/<key>/…`) and still finds its route and its API;
+//  - web's login stands in front of /aura/ like in an instance with
+//    authentication: the keyed sub-requests (preflights carry no cookies, SameSite
+//    ones stay home cross-site) pass it as public routes, unkeyed ones do not.
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import http from 'node:http';
@@ -130,6 +137,25 @@ if (img.complete) done(); else { img.onload = done; img.onerror = done; }
 </script></body></html>`);
         return;
     }
+    if (u.pathname === '/dashboard' || u.pathname === '/documents') {
+        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
+        res.end(`<!doctype html><html><head><base href="/"><script src="spa.js"></script></head><body><script>
+var r = { path: location.pathname, spa: window.__spa === 1 };
+var b = document.querySelector('base');
+r.base = b ? b.getAttribute('href') : null;
+var api = document.baseURI + 'api/data';
+r.api = api;
+try { history.pushState({ n: 1 }, '', (r.base || '/') + 'documents'); r.push = 'ok'; } catch (e) { r.push = 'throws ' + e.name; }
+fetch(api, { headers: { Accept: 'application/json; version=9', 'X-CSRFToken': 'x' } })
+  .then(function (x) { return x.json(); }).then(function (j) { r.fetch = j.ok; }, function (e) { r.fetch = 'error ' + e; })
+  .then(function () { return fetch('/report', { method: 'POST', body: JSON.stringify(r) }); });
+</script></body></html>`);
+        return;
+    }
+    if (u.pathname === '/spa.js') {
+        res.writeHead(200, { 'content-type': 'text/javascript' });
+        return res.end('window.__spa=1;');
+    }
     if (u.pathname === '/style.css') {
         res.writeHead(200, { 'content-type': 'text/css' });
         return res.end('body{margin-top:17px}');
@@ -191,15 +217,30 @@ await new Promise((r) => setTimeout(r, 200));
 
 // ── the web adapter with the extension ──────────────────────────────────────
 const app = express();
-app.use(bodyParser.json());
 const web = http.createServer(app);
-new WebExtension(
+// Like web with authentication: the extensions' public paths first, then a login
+// that sends everything without the web session to the login page.
+let publicRoutes = [];
+const gate = { refused: [] };
+app.use((req, res, next) => {
+    const route = publicRoutes.find((r) => req.path === r.path || req.path.startsWith(`${r.path}/`));
+    return route ? route.handler(req, res, next) : next();
+});
+app.use(bodyParser.json());
+app.use((req, res, next) => {
+    if (!req.path.startsWith('/aura/') || /connect\.sid=websession/.test(req.headers.cookie || '')) return next();
+    gate.refused.push(`${req.method} ${req.url}`);
+    res.writeHead(302, { Location: '/login/index.html' });
+    res.end();
+});
+const ext = new WebExtension(
     web,
     { secure: false },
     { host: 'h', log: { info() {}, warn() {}, error() {}, debug() {} } },
     { common: { host: 'h' }, native: { port: auraPort } },
     app,
 );
+publicRoutes = ext.publicRoutes();
 // A page of "another visualisation" on the shared origin.
 app.get('/vis/index.html', (req, res) => {
     res.set('content-type', 'text/html');
@@ -211,7 +252,7 @@ const webOrigin = `http://127.0.0.1:${webPort}`;
 
 const proxyPath = (base) => `${base}proxy?url=${encodeURIComponent(`${siteUrl}/page`)}`;
 
-async function run(name, browserType, origin, base, sandboxed) {
+async function run(name, browserType, origin, base, sandboxed, pagePath = '/page') {
     let browser;
     try {
         browser = await browserType.launch();
@@ -232,13 +273,14 @@ async function run(name, browserType, origin, base, sandboxed) {
     }
     const headers = {};
     page.on('response', (r) => {
-        if (r.url().includes('proxy?url=') && r.url().includes('%2Fpage')) headers.page = r.headers();
+        if (r.url().includes('proxy?url=') && r.url().includes(encodeURIComponent(pagePath)))
+            headers.page = r.headers();
     });
     await page.evaluate(
         (src) => {
             document.getElementById('f').src = src;
         },
-        `${origin}${proxyPath(base)}`,
+        `${origin}${base}proxy?url=${encodeURIComponent(siteUrl + pagePath)}`,
     );
     for (let i = 0; i < 100 && !target.report; i++) await new Promise((r) => setTimeout(r, 100));
     const r = target.report || {};
@@ -257,6 +299,22 @@ async function run(name, browserType, origin, base, sandboxed) {
     );
     const csp = (headers.page && headers.page['content-security-policy']) || '';
     const tag = `${name} ${sandboxed ? '/aura/' : ':8095'}`;
+    if (pagePath !== '/page') {
+        const spaTag = `${tag} SPA`;
+        check(`${spaTag}: report arrived`, !!target.report, JSON.stringify(gate.refused.slice(-3)));
+        check(`${spaTag}: script below <base> loaded`, r.spa === true);
+        // Chromium/Firefox move the document to "/", WebKit only lets it reload in
+        // the path form — either way the router sees a path it knows.
+        check(
+            `${spaTag}: router sees the target's path or the root`,
+            r.path === '/' || /^\/aura\/proxy\/[A-Za-z0-9_-]+\/[A-Za-z0-9_.-]+\/dashboard$/.test(r.path),
+            r.path,
+        );
+        check(`${spaTag}: pushState does not throw`, r.push === 'ok', r.push);
+        check(`${spaTag}: API URL from document.baseURI answered`, r.fetch === true, `${r.fetch} ${r.api}`);
+        await browser.close();
+        return r;
+    }
     if (sandboxed) {
         check(`${tag}: page served with CSP sandbox`, /sandbox/.test(csp) && !/allow-same-origin/.test(csp), csp);
         check(`${tag}: opaque origin`, r.origin === 'null', r.origin);
@@ -286,6 +344,7 @@ async function run(name, browserType, origin, base, sandboxed) {
         check(`${tag}: a cookie set by a later response is kept too`, /later=2/.test(reportCookie), reportCookie);
     }
     await browser.close();
+    return r;
 }
 
 try {
@@ -294,7 +353,15 @@ try {
         ['firefox', firefox],
         ['webkit', webkit],
     ]) {
-        await run(name, bt, webOrigin, '/aura/', true);
+        gate.refused = [];
+        if (!(await run(name, bt, webOrigin, '/aura/', true))) {
+            continue; // browser not installed
+        }
+        check(`${name}: no keyed request stopped at web's login`, gate.refused.length === 0, gate.refused.join(' | '));
+        const r = await run(name, bt, webOrigin, '/aura/', true, '/dashboard');
+        if (name === 'webkit') {
+            check('webkit SPA: moved to the path form', /^\/aura\/proxy\//.test(r?.path || ''), r?.path);
+        }
     }
     await run('chromium', chromium, `http://127.0.0.1:${auraPort}`, '/', false);
 
@@ -306,10 +373,12 @@ try {
                 resolve({ status: res.statusCode, headers: res.headers });
             }).on('error', () => resolve({ status: 0, headers: {} }));
         });
-    const cross = { 'sec-fetch-site': 'cross-site' };
+    const cross = { 'sec-fetch-site': 'cross-site', cookie: 'connect.sid=websession' };
     let res = await get(`${webOrigin}${proxyPath('/aura/')}`, cross);
     check('cross-site without key: refused', res.status === 403, String(res.status));
     res = await get(`${webOrigin}${proxyPath('/aura/')}`);
+    check('without key and without web session: web login', res.status === 302, String(res.status));
+    res = await get(`${webOrigin}${proxyPath('/aura/')}`, { cookie: 'connect.sid=websession' });
     check(
         'same-origin without key: allowed, gets a jar cookie',
         res.status === 200 && /aura_pj=/.test(String(res.headers['set-cookie'])),
@@ -319,6 +388,19 @@ try {
     const goodKey = aura._proxyJar.key(jarId, siteUrl);
     res = await get(`${webOrigin}${proxyPath('/aura/')}&t=${goodKey}`, cross);
     check('cross-site with key: allowed', res.status === 200, String(res.status));
+    res = await get(`${webOrigin}${proxyPath('/aura/')}&t=${goodKey}`, { 'sec-fetch-site': 'cross-site' });
+    check('with key, without web session: passes the login', res.status === 200, String(res.status));
+    const enc = Buffer.from(siteUrl).toString('base64url');
+    res = await get(`${webOrigin}/aura/proxy/${enc}/${goodKey}/page`, { 'sec-fetch-site': 'cross-site' });
+    check('path form with key: allowed', res.status === 200, String(res.status));
+    res = await get(`${webOrigin}/aura/proxy/${enc}/${jarId}.AAAAAAAAAAAAAAAAAAAAAA/page`, {
+        'sec-fetch-site': 'cross-site',
+    });
+    check('path form with a forged key: refused', res.status === 403, String(res.status));
+    res = await get(`${webOrigin}/aura/proxy/${enc}/${jarId}.AAAAAAAAAAAAAAAAAAAAAA/page`, {
+        cookie: 'connect.sid=websession',
+    });
+    check('path form with a forged key, logged in: refused', res.status === 403, String(res.status));
     const otherKey = aura._proxyJar.key(jarId, 'http://192.0.2.1');
     res = await get(`${webOrigin}${proxyPath('/aura/')}&t=${otherKey}`, cross);
     check('cross-site with a key for another origin: refused', res.status === 403, String(res.status));

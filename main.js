@@ -316,6 +316,42 @@ const PROXY_SANDBOX_CSP =
 const PROXY_JAR_COOKIE = 'aura_pj';
 
 /**
+ * Path form of a proxy URL behind the web extension (#1047):
+ * `<base>proxy/<origin, base64url>/<key>/<target path>?<target query>`.
+ *
+ * WebKit lets an opaque-origin (sandboxed) document change only the query and
+ * fragment of its URL with `history.pushState/replaceState`, never the path. So
+ * the `?url=` page cannot move itself to `/` there, a single-page app routes on
+ * `/aura/proxy` (Angular: "/404"), and URLs built from `document.baseURI` land
+ * inside the `url=` parameter. Under the path form the document's path IS the
+ * target's path below a fixed root, `<base href>` maps onto that root, and
+ * relative URLs resolve like on the target itself.
+ */
+const PROXY_PATH_RE = /^\/proxy\/([A-Za-z0-9_-]+)\/([A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{22})(\/[^?#]*)?$/;
+
+/**
+ * @param {string} origin `http(s)://host[:port]`
+ * @returns {string} the origin segment of a path-form proxy URL
+ */
+function encodeProxyOrigin(origin) {
+    return Buffer.from(origin, 'utf8').toString('base64url');
+}
+
+/**
+ * @param {string} seg the origin segment of a path-form proxy URL
+ * @returns {string|null} the http(s) origin, or null for anything else
+ */
+function decodeProxyOrigin(seg) {
+    try {
+        const o = Buffer.from(seg, 'base64url').toString('utf8');
+        const u = new URL(o);
+        return (u.protocol === 'http:' || u.protocol === 'https:') && u.origin === o ? o : null;
+    } catch {
+        return null;
+    }
+}
+
+/**
  * Responses a browser renders as plain media, never as a document that runs
  * script — those keep working unsandboxed (the sound switch reaches into the
  * media document of a proxied video link).
@@ -400,31 +436,53 @@ function sandboxShim(cookies) {
  * @param {string} html the page
  * @param {string} baseUrl the URL it came from
  * @param {string} [base] Aura's path prefix (`/` or `/aura/`)
- * @param {{sign?: (absUrl: string) => string, sandbox?: {cookies: string} | null}} [opts]
+ * @param {{sign?: (absUrl: string) => string, sandbox?: {cookies: string} | null, pathRoot?: string, pathForm?: boolean}} [opts]
  *   `sign` returns the `&t=…` capability key for a target URL (lib/proxyJar.js);
  *   `sandbox` is set when the page is served with `CSP: sandbox` behind the web
  *   extension — it then gets stand-ins for the storage the opaque origin lacks.
+ *   `pathRoot` is the root of the path-form URLs for this target (PROXY_PATH_RE),
+ *   `pathForm` whether the page was requested in that form: its own-origin URLs
+ *   then stay in the path form and its `<base href>` is mapped instead of dropped.
+ *   A `?url=` page with a `pathRoot` moves to the path form where the browser
+ *   refuses to move it to `/` (WebKit in the sandbox, #1047).
  */
 function rewriteHtml(html, baseUrl, base = '/', opts = {}) {
     const proxyPath = `${base}proxy`;
     const proxyWsPath = `${base}proxyws`;
     const sign = opts.sign || (() => '');
+    const targetOrigin = new URL(baseUrl).origin;
+    const pathRoot = opts.pathRoot || '';
+    const pathForm = !!(opts.pathForm && pathRoot);
     function toProxy(url) {
         if (!url) return url;
         const trimmed = url.trim();
         if (/^(data:|javascript:|blob:|mailto:|tel:|#)/.test(trimmed)) return url;
         try {
-            const abs = new URL(trimmed, baseUrl).toString();
+            const u = new URL(trimmed, baseUrl);
+            if (pathForm && u.origin === targetOrigin) return `${pathRoot}${u.pathname}${u.search}${u.hash}`;
+            const abs = u.toString();
             return `${proxyPath}?url=${encodeURIComponent(abs)}${sign(abs)}`;
         } catch {
             return url;
         }
     }
 
+    /** `<base>`: dropped, except a same-origin one in the path form (its href is mapped below). */
+    function keepBase(tag) {
+        if (!pathForm) return '';
+        const m = /\bhref\s*=\s*(["'])([^"']*)\1/i.exec(tag);
+        if (!m) return tag;
+        try {
+            return new URL(m[2].trim(), baseUrl).origin === targetOrigin ? tag : '';
+        } catch {
+            return '';
+        }
+    }
+
     const SKIP_RE = /(<(?:script|style)\b[^>]*>)([\s\S]*?)(<\/(?:script|style)>)/gi;
 
     function rewriteSegment(seg) {
-        let out = seg.replace(/<base\b[^>]*>/gi, '');
+        let out = seg.replace(/<base\b[^>]*>/gi, keepBase);
         out = out.replace(
             /\b(src|href|action)(\s*=\s*)(["'])([^"']*)\3/gi,
             (_, attr, eq, q, url) => `${attr}${eq}${q}${toProxy(url)}${q}`,
@@ -452,29 +510,44 @@ function rewriteHtml(html, baseUrl, base = '/', opts = {}) {
     parts.push(rewriteSegment(html.slice(last)));
     let out = parts.join('');
 
-    const targetOrigin = new URL(baseUrl).origin;
     const tgtNoProto = targetOrigin.replace(/^https?:/, '');
     const wsProto = targetOrigin.startsWith('https:') ? 'wss:' : 'ws:';
     const shim = opts.sandbox ? sandboxShim(opts.sandbox.cookies) : '';
+    const target = new URL(baseUrl);
+    const targetPath = `${target.pathname}${target.search}${target.hash}`;
     const wsSnippet =
         `${shim}<script>(function(){` +
         `var tgt=${JSON.stringify(targetOrigin)},tgtNP=${JSON.stringify(tgtNoProto)},wsp=${JSON.stringify(wsProto)},` +
-        `pp=${JSON.stringify(proxyPath)},pw=${JSON.stringify(proxyWsPath)},tq=${JSON.stringify(sign(baseUrl))};` +
-        `try{history.replaceState(history.state,'','/');}catch(e){}` +
+        `pp=${JSON.stringify(proxyPath)},pw=${JSON.stringify(proxyWsPath)},tq=${JSON.stringify(sign(baseUrl))},` +
+        `pr=${JSON.stringify(pathRoot)},pf=${pathForm ? 'true' : 'false'};` +
+        // Path form: the document already sits at the target's path. Elsewhere it
+        // moves to `/`; where the browser refuses that (WebKit, sandboxed) it
+        // reloads in the path form instead (#1047).
+        `if(!pf){try{history.replaceState(history.state,'','/');}catch(e){` +
+        `if(pr){location.replace(pr+${JSON.stringify(targetPath).replace(/</g, '\\u003c')});return;}}}` +
         `function rw(u){` +
         `try{` +
         `var s=String(u);` +
         `if(s.startsWith(pp))return u;` +
         `if(s.charAt(0)==='/'&&s.charAt(1)!=='/'){` +
-        `return pp+'?url='+encodeURIComponent(tgt+s)+tq;` +
+        `return pf?pr+s:pp+'?url='+encodeURIComponent(tgt+s)+tq;` +
         `}` +
         `var a=new URL(s,location.href);` +
         `if((a.origin===location.origin&&!a.pathname.startsWith(pp))||a.origin===tgt){` +
-        `return pp+'?url='+encodeURIComponent(tgt+a.pathname+a.search+a.hash)+tq;` +
+        `return pf?pr+a.pathname+a.search+a.hash:pp+'?url='+encodeURIComponent(tgt+a.pathname+a.search+a.hash)+tq;` +
         `}` +
         `}catch(e){}` +
         `return u;` +
         `}` +
+        // Path form: router URLs (`/login`, `<base>/dashboard`) go below the root.
+        // WebKit refuses any path change of a sandboxed document — then only the
+        // state is stored and the app goes on without the address changing.
+        `if(pf){['pushState','replaceState'].forEach(function(m){` +
+        `var o=history[m];` +
+        `history[m]=function(st,ti,u){` +
+        `if(u===undefined||u===null)return o.apply(history,arguments);` +
+        `try{return o.call(history,st,ti,rw(String(u)));}catch(e){return o.call(history,st,ti);}` +
+        `};});}` +
         `var _W=window.WebSocket;` +
         `window.WebSocket=function(u,p){` +
         `try{` +
@@ -1924,16 +1997,21 @@ class Aura extends utils.Adapter {
      * @param {string} base Aura's path prefix of this request
      * @returns {{jarId: string|null, sandboxed: boolean, setJarCookie: string|null, keyed: boolean} | null} null = refuse
      */
-    _proxyAccess(req, targetUrl, base) {
+    _proxyAccess(req, targetUrl, base, pathKey = null) {
         const sandboxed = base !== '/';
-        let t = null;
-        try {
-            t = new URL(req.url || '/', 'http://localhost').searchParams.get('t');
-        } catch {
-            /* no key */
+        let t = pathKey;
+        if (!t) {
+            try {
+                t = new URL(req.url || '/', 'http://localhost').searchParams.get('t');
+            } catch {
+                /* no key */
+            }
         }
         const keyed = t ? this._proxyJar.verifyKey(t, targetOrigin(targetUrl)) : null;
         if (keyed) return { jarId: sandboxed ? keyed : null, sandboxed, setJarCookie: null, keyed: true };
+        // The path form exists only with a key; a request that came past web's
+        // login (lib/webExtension.js publicRoutes) only with a valid one.
+        if (pathKey || req.headers['x-aura-public']) return null;
         if (isCrossSite(req)) return null;
         if (!sandboxed) return { jarId: null, sandboxed: false, setJarCookie: null, keyed: false };
         let jarId = this._proxyJar.jarFromCookieValue(readCookie(req, PROXY_JAR_COOKIE));
@@ -1958,6 +2036,27 @@ class Aura extends utils.Adapter {
             const u = new URL(absUrl);
             if (!/^(https?|wss?):$/.test(u.protocol)) return '';
             return `&t=${this._proxyJar.key(jarId, targetOrigin(u))}`;
+        } catch {
+            return '';
+        }
+    }
+
+    /**
+     * Root of the path-form proxy URLs for one target origin (see PROXY_PATH_RE),
+     * '' without a jar (Aura's own port) or for a non-http(s) URL.
+     *
+     * @param {string|null} jarId the page's jar
+     * @param {string} base Aura's path prefix
+     * @param {string|URL} absUrl any URL of the target
+     * @returns {string} `<base>proxy/<origin>/<key>`, without a trailing slash
+     */
+    _proxyPathRoot(jarId, base, absUrl) {
+        if (!jarId) return '';
+        try {
+            const u = absUrl instanceof URL ? absUrl : new URL(absUrl);
+            if (u.protocol !== 'http:' && u.protocol !== 'https:') return '';
+            const origin = targetOrigin(u);
+            return `${base}proxy/${encodeProxyOrigin(origin)}/${this._proxyJar.key(jarId, origin)}`;
         } catch {
             return '';
         }
@@ -2397,8 +2496,21 @@ class Aura extends utils.Adapter {
                 return;
             }
 
-            if (pathname === '/proxy') {
-                const urlParam = parsedUrl.searchParams.get('url');
+            const proxyPathForm = pathname.startsWith('/proxy/') ? PROXY_PATH_RE.exec(pathname) : null;
+            if (pathname === '/proxy' || proxyPathForm) {
+                let urlParam = parsedUrl.searchParams.get('url');
+                /** key of a path-form request, null for `?url=` */
+                let pathKey = null;
+                if (proxyPathForm) {
+                    const origin = decodeProxyOrigin(proxyPathForm[1]);
+                    if (!origin) {
+                        res.writeHead(400);
+                        res.end('Invalid proxy URL');
+                        return;
+                    }
+                    urlParam = origin + (proxyPathForm[3] || '/') + parsedUrl.search;
+                    pathKey = proxyPathForm[2];
+                }
                 if (!urlParam) {
                     res.writeHead(400);
                     res.end('Missing url parameter');
@@ -2419,7 +2531,7 @@ class Aura extends utils.Adapter {
                     res.end('Proxy target not allowed');
                     return;
                 }
-                const access = this._proxyAccess(req, targetUrl, base);
+                const access = this._proxyAccess(req, targetUrl, base, pathKey);
                 if (!access) {
                     res.writeHead(403);
                     res.end('Cross-site request refused');
@@ -2493,7 +2605,15 @@ class Aura extends utils.Adapter {
                     if ([301, 302, 303, 307, 308].includes(st) && proxyRes.headers.location) {
                         const absLocation = new URL(proxyRes.headers.location, targetUrl.toString()).toString();
                         const rh = outHeaders();
-                        rh['location'] = `${base}proxy?url=${encodeURIComponent(absLocation)}${sign(absLocation)}`;
+                        // A path-form page stays in the path form (a login's redirect
+                        // to the app), else WebKit would land on `?url=` again.
+                        const locRoot = pathKey ? this._proxyPathRoot(jarId, base, absLocation) : '';
+                        if (locRoot) {
+                            const lu = new URL(absLocation);
+                            rh['location'] = `${locRoot}${lu.pathname}${lu.search}${lu.hash}`;
+                        } else {
+                            rh['location'] = `${base}proxy?url=${encodeURIComponent(absLocation)}${sign(absLocation)}`;
+                        }
                         res.writeHead(st, rh);
                         res.end();
                         proxyRes.resume();
@@ -2515,6 +2635,8 @@ class Aura extends utils.Adapter {
                                 text = isHtml
                                     ? rewriteHtml(text, targetUrl.toString(), base, {
                                           sign,
+                                          pathRoot: this._proxyPathRoot(jarId, base, targetUrl),
+                                          pathForm: !!pathKey,
                                           sandbox: sandboxed
                                               ? { cookies: jarId ? this._proxyJar.scriptCookies(jarId, targetUrl) : '' }
                                               : null,

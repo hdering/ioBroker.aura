@@ -426,7 +426,20 @@ function upgrade(path) {
         { common: { host: 'host-a' }, native: { port: auraPort } },
         express(),
     );
-    eq('MCP off: no public path', off.publicRoutes(), []);
+    eq(
+        'MCP off: only the keyed proxy is public',
+        off.publicRoutes().map((r) => r.path),
+        ['/aura/proxy'],
+    );
+    // Only a key-shaped `t` or the path form passes; Aura checks the MAC (#1047).
+    const k = 'AAAAAAAAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBB';
+    eq('proxy key: ?url=…&t=', WebExtension.carriesProxyKey(`/proxy?url=x&t=${k}`), true);
+    eq('proxy key: path form', WebExtension.carriesProxyKey(`/proxy/aHR0cDovL3g/${k}/a?b=1`), true);
+    eq('proxy key: path form root', WebExtension.carriesProxyKey(`/proxy/aHR0cDovL3g/${k}`), true);
+    eq('proxy key: none', WebExtension.carriesProxyKey('/proxy?url=x'), false);
+    eq('proxy key: wrong shape', WebExtension.carriesProxyKey('/proxy?url=x&t=abc'), false);
+    eq('proxy key: path form, wrong shape', WebExtension.carriesProxyKey('/proxy/aHR0cDovL3g/abc/a'), false);
+    eq('proxy key: other path', WebExtension.carriesProxyKey(`/fs/roots?t=${k}`), false);
     await off.unload();
 
     const app4 = express();
@@ -451,9 +464,9 @@ function upgrade(path) {
     );
     routes = ext4.publicRoutes();
     eq(
-        'MCP on: /aura/mcp is the only public path',
+        'MCP on: /aura/mcp and the keyed proxy are the public paths',
         routes.map((r) => r.path),
-        ['/aura/mcp'],
+        ['/aura/proxy', '/aura/mcp'],
     );
     const port4 = await listen(web4);
     const req4 = (path, { method = 'GET', headers = {}, body } = {}) =>
