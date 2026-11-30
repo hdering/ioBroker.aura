@@ -21,3 +21,4 @@
 - feat: HTML widget - new "Fill tab" switch under "Look", as with the iFrame: the widget covers the whole tab area (#1050)
 - fix: Popup designer - custom CSS (e.g. a custom font) now also applies to the popup canvas in the admin when "also apply in the editor" is on, as in the dashboard editor (#1052)
 - fix: Less load on large installations, especially with the jsonl database - the idle-state summary and the idle-return countdown no longer scan the whole object database several times a minute
+- fix: Selection - the security prompt now also applies to "Selection" cells in the custom layout: a cell that writes the widget's datapoint asks with the widget's prompt, and every selection cell has its own "Security prompt" switch (#1054)

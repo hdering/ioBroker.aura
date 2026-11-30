@@ -416,8 +416,8 @@ export interface CustomCell {
     buttonWidth?: 'auto' | 'full' | 'uniform'; // 'switch' cell (button mode): 'auto' fits text, 'full' fills cell, 'uniform' matches widest sibling button (default 'auto')
     momentary?: boolean; // 'switch' cell: Taster-Modus — write trueValue on press, falseValue after delay
     momentaryDelay?: number; // 'switch' cell: ms before writing falseValue (default 500)
-    confirmAction?: boolean; // 'switch' cell: require confirmation overlay before toggling
-    confirmText?: string; // 'switch' cell: optional prompt text in confirmation overlay
+    confirmAction?: boolean; // 'switch' / 'input' / 'select' cell: require confirmation before writing
+    confirmText?: string; // 'switch' / 'input' / 'select' cell: optional prompt text in confirmation overlay
     trueValue?: string; // 'switch' cell: payload written when switching ON  (parsed as bool/number/string; default true)
     falseValue?: string; // 'switch' cell: payload written when switching OFF (parsed as bool/number/string; default false)
     // 'datepicker' type

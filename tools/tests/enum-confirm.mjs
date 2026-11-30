@@ -162,6 +162,69 @@ for (const layout of ['compact', 'minimal', 'card', 'custom']) {
     eq(`layout ${layout}: confirming writes the entry`, (await writes()).at(-1)?.val, 1);
 }
 
+// ── 7. Custom grid with a 'select' cell (#1054) ──────────────────────────────
+// The cell writes on its own, outside the widget's pick path. When it writes the
+// widget's datapoint, the widget's security prompt has to hold it as well; a cell
+// on another datapoint follows only its own toggle.
+const OTHER = 'aura-selftest.0.enum-confirm.other';
+const popupText = () =>
+    page.evaluate(() => {
+        const el = document.querySelector('.fixed.z-\\[400\\]');
+        return el ? el.textContent : '';
+    });
+async function showCells(options, cells) {
+    await page.evaluate(
+        ([opts, dp, entries, cs]) => {
+            window.__auraShot.showWidgets([
+                {
+                    id: 'enum-cell',
+                    type: 'enum',
+                    title: 'Betriebsart',
+                    datapoint: dp,
+                    layout: 'custom',
+                    gridPos: { x: 0, y: 0, w: 8, h: 6 },
+                    options: { entries, customGrid: { cols: 1, rows: cs.length, cells: cs }, ...opts },
+                },
+            ]);
+        },
+        [options, DP, ENTRIES, cells],
+    );
+    await page.waitForSelector('.aura-custom-cell-0 button', { timeout: 10000 });
+    await page.evaluate((values) => window.__auraShot.mock(values), { ...VALUES, [OTHER]: 0 });
+    await page.waitForTimeout(500);
+    await writes(true);
+}
+async function pickCell(index, label) {
+    await page.click(`.aura-custom-cell-${index} button`);
+    await page.waitForTimeout(150);
+    await page.click(`.z-\\[9999\\] button:has-text("${label}")`);
+    await page.waitForTimeout(250);
+}
+const selectCell = (dpId, extra = {}) => ({ type: 'select', dpId, entries: ENTRIES, ...extra });
+
+await showCells({ confirmAction: true, confirmText: 'Wirklich umschalten?' }, [selectCell(DP), selectCell(OTHER)]);
+await pickCell(0, 'Kühlen');
+eq('select cell on the widget DP: nothing written while asking', (await writes()).length, 0);
+txt = await popupText();
+check('select cell on the widget DP: widget prompt text shown', txt.includes('Wirklich umschalten?'), txt);
+await page.click('.fixed.z-\\[400\\] button:has-text("Ja")');
+await page.waitForTimeout(250);
+log = await writes();
+eq('select cell: confirming writes once', log.length, 1);
+eq('select cell: and the picked entry', log.at(-1)?.val, 2);
+
+await writes(true);
+await pickCell(1, 'Heizen');
+log = await writes();
+eq('select cell on another DP: writes straight away', log.at(-1)?.id, OTHER);
+
+await showCells({}, [selectCell(OTHER, { confirmAction: true })]);
+await pickCell(0, 'Heizen');
+eq('select cell with its own toggle: nothing written while asking', (await writes()).length, 0);
+await page.click('.fixed.z-\\[400\\] button:has-text("Abbruch")');
+await page.waitForTimeout(250);
+eq('select cell: cancelling writes nothing', (await writes()).length, 0);
+
 check('no page errors', pageErrors.length === 0, pageErrors.join(' | '));
 
 await browser.close();

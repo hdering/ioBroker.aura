@@ -2902,6 +2902,32 @@ export function CustomCellEditor({
                                     </div>
                                 </div>
                             )}
+                            <div className="flex items-center justify-between">
+                                <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                                    Sicherheitsabfrage
+                                </label>
+                                <button
+                                    data-aura-cfg="cell-confirmAction"
+                                    onClick={() => onChange({ confirmAction: cell.confirmAction ? undefined : true })}
+                                    className="relative w-7 h-4 rounded-full transition-colors shrink-0"
+                                    style={{ background: cell.confirmAction ? 'var(--accent)' : 'var(--app-border)' }}
+                                >
+                                    <span
+                                        className="absolute top-0.5 w-3 h-3 bg-white rounded-full shadow transition-transform"
+                                        style={{ left: cell.confirmAction ? '14px' : '2px' }}
+                                    />
+                                </button>
+                            </div>
+                            {cell.confirmAction && (
+                                <input
+                                    type="text"
+                                    value={cell.confirmText ?? ''}
+                                    onChange={(e) => onChange({ confirmText: e.target.value || undefined })}
+                                    placeholder="Abfragetext (optional)"
+                                    className={inputCls}
+                                    style={inputSty}
+                                />
+                            )}
                             {cell.selectDisplay !== 'circle' && (
                                 <div className="flex items-center justify-between">
                                     <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>

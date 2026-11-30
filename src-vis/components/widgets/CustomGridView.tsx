@@ -5,7 +5,7 @@
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useDatapoint } from '../../hooks/useDatapoint';
 import { useIoBroker } from '../../hooks/useIoBroker';
-import { useConfirmAction } from '../../hooks/useConfirmAction';
+import { useConfirmAction, useConfirmGate } from '../../hooks/useConfirmAction';
 import type { WidgetConfig, CustomCell, CustomGrid, CustomGridDef, CellPopupOptions } from '../../types';
 import { resolveImageSource } from '../../utils/assetUrl';
 import { useGlobalSettingsStore } from '../../store/globalSettingsStore';
@@ -1877,6 +1877,7 @@ function SelectCellView({
     rows,
     defaultDecimals,
     globalNumFmt,
+    hostConfirm,
 }: {
     cell: CustomCell;
     index: number;
@@ -1884,8 +1885,16 @@ function SelectCellView({
     rows: number;
     defaultDecimals: number;
     globalNumFmt?: NumberFormat;
+    /** The host widget's own confirmation (prompt text) when this cell writes its main DP (#1054). */
+    hostConfirm?: string;
 }) {
     const { state, value, setValue } = useDatapoint(cell.dpId ?? '');
+    // Security confirmation (#1054): the cell's own toggle, or the host widget's
+    // when the cell writes the widget's datapoint (Auswahlfeld in layout custom).
+    const confirmOn = !!cell.confirmAction || hostConfirm !== undefined;
+    const confirmText = cell.confirmText || hostConfirm || undefined;
+    const gate = useConfirmGate(confirmOn);
+    const anchorRef = useRef<HTMLDivElement | null>(null);
     // Circle display: a second datapoint may take the large line (#864) — only
     // subscribed in that mode, an empty id is a no-op.
     const bigRef =
@@ -1917,13 +1926,27 @@ function SelectCellView({
     const entries: EnumEntry[] = fromJson ? jsonEntries : ((cell.entries as EnumEntry[] | undefined) ?? []);
     const currentStr = value === null || value === undefined ? '' : String(value);
     const current = entries.find((e) => e.value === currentStr);
-    const onPick = (raw: string) => {
+    const writePick = (raw: string) => {
         if (raw === 'true') return setValue(true);
         if (raw === 'false') return setValue(false);
         const n = Number(raw);
         if (raw !== '' && Number.isFinite(n)) return setValue(n);
         setValue(raw);
     };
+    const onPick = (raw: string) => {
+        const entry = entries.find((e) => e.value === raw);
+        gate.guard(() => writePick(raw), entry?.label || raw);
+    };
+    const confirmOverlay = gate.pending && (
+        <ConfirmOverlay
+            popup
+            anchorRef={anchorRef}
+            text={confirmText}
+            detail={gate.detail}
+            onConfirm={gate.confirm}
+            onCancel={gate.cancel}
+        />
+    );
     const hideSelect = cell.hideSelect === true;
     // The closed dropdown already prints the current entry, so the extra label is
     // off by default — but without a dropdown it is all the cell would show.
@@ -1969,7 +1992,8 @@ function SelectCellView({
             if (cell.min !== undefined) next = Math.max(cell.min, next);
             if (cell.max !== undefined) next = Math.min(cell.max, next);
             // Float noise (0.1 + 0.2) must not reach the datapoint.
-            setValue(Number(next.toFixed(10)));
+            const v = Number(next.toFixed(10));
+            gate.guard(() => setValue(v), String(v));
         };
         const itemIcon = Math.round(itemSize * 0.42);
         const items: CircleMenuItem[] = [
@@ -2032,7 +2056,7 @@ function SelectCellView({
                 {...condDisabledProps(cond.disable, `aura-custom-cell-${index}`)}
                 style={{ ...wrapSty, alignItems: 'stretch', padding: 2 }}
             >
-                <div className="w-full h-full min-h-0">
+                <div ref={anchorRef} className="w-full h-full min-h-0">
                     <CircleMenu
                         triggerTitle={label}
                         triggerStyle={{ borderColor: accent }}
@@ -2095,6 +2119,7 @@ function SelectCellView({
                         }
                     />
                 </div>
+                {confirmOverlay}
             </div>
         );
     }
@@ -2116,7 +2141,7 @@ function SelectCellView({
             {...condDisabledProps(cond.disable, `aura-custom-cell-${index}`)}
             style={cell.showLastChange ? { ...wrapSty, flexDirection: 'column' as const, gap: 2 } : wrapSty}
         >
-            <div className="flex items-center gap-1 w-full min-w-0">
+            <div ref={anchorRef} className="flex items-center gap-1 w-full min-w-0">
                 {showLabel && selectedView(true)}
                 <div className="min-w-0" style={{ flex: showLabel ? '0 1 auto' : '1 1 auto' }}>
                     <HtmlSelect
@@ -2142,6 +2167,7 @@ function SelectCellView({
                     />
                 </div>
             </div>
+            {confirmOverlay}
             {lcLine}
         </div>
     );
@@ -2580,6 +2606,11 @@ export function CustomGridView({
                         rows={rows}
                         defaultDecimals={defaultDecimals}
                         globalNumFmt={globalNumFmt}
+                        hostConfirm={
+                            config.options?.confirmAction === true && !!cell.dpId && cell.dpId === config.datapoint
+                                ? ((config.options?.confirmText as string | undefined) ?? '')
+                                : undefined
+                        }
                     />
                 );
             case 'widget':
