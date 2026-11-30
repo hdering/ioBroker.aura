@@ -220,6 +220,17 @@ const sourceShown = async (opts) => {
     await ctx.close();
 }
 
+// A fixed source still offers the halves in the preset grid (they apply once
+// the source switches) — the tabs used to vanish there.
+{
+    const { ctx, page } = await openPage({ path: '/#/admin/design?ctx=layout-default&tab=theme', source: 'fixed' });
+    const presets = page.locator('[data-aura-theme-presets]');
+    await presets.waitFor({ state: 'visible', timeout: 30000 });
+    const tabs = await presets.locator('[data-aura-brightness]').count();
+    check('fixed source: preset grid still offers Gemeinsam/Hell/Dunkel', tabs === 3, String(tabs));
+    await ctx.close();
+}
+
 await browser.close();
 const failed = results.filter((r) => !r.ok);
 console.log(`\n${results.length - failed.length}/${results.length} checks passed`);

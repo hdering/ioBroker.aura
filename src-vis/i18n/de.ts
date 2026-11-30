@@ -955,6 +955,8 @@ export const de = {
         'Design, solange Hell angezeigt wird (Datenpunkt, Sonne/Mond-Knopf oder Browser). Ohne eigene Wahl gilt das Design von „Gemeinsam“, falls es hell ist, sonst das helle Design darüber.',
     'theme.preset.darkDesc':
         'Design, solange Dunkel angezeigt wird (Datenpunkt, Sonne/Mond-Knopf oder Browser). Ohne eigene Wahl gilt das Design von „Gemeinsam“, falls es dunkel ist, sonst das dunkle Design darüber.',
+    'theme.preset.fixedHint':
+        'Die Hell/Dunkel-Umschaltung steht auf „Fest“ — diese Wahl wird gespeichert und wirkt erst mit „Datenpunkt“ oder „Browser“.',
     'theme.preset.pairDesc':
         'Das Theme folgt dem Browser: hier wählst du je ein Design für Hell und für Dunkel. Der Reiter oben rechts bestimmt, welche der beiden Hälften du gerade bearbeitest — eigene Themes stehen genauso zur Auswahl wie die eingebauten.',
     'theme.preset.modeDark':

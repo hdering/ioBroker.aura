@@ -947,6 +947,8 @@ export const en: Record<TranslationKey, string> = {
         'Design while light is shown (datapoint, sun/moon button or browser). Without an own pick, the “Shared” design applies if it is light, otherwise the light design from above.',
     'theme.preset.darkDesc':
         'Design while dark is shown (datapoint, sun/moon button or browser). Without an own pick, the “Shared” design applies if it is dark, otherwise the dark design from above.',
+    'theme.preset.fixedHint':
+        'Light/dark switching is set to “Fixed” — this pick is stored and applies once it is set to “Datapoint” or “Browser”.',
     'theme.preset.pairDesc':
         'The theme follows the browser: pick one design for light and one for dark. The tab in the top right decides which half you are editing — your own themes can be picked here just like the built-in ones.',
     'theme.preset.modeDark':

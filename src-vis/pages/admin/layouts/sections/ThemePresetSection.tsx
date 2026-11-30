@@ -30,18 +30,15 @@ export function ThemePresetSection({ contextId }: ThemePresetSectionProps) {
     const { mode, clear: clearMode } = useThemeModeDp();
 
     // Which designs this scope can pick (#1048):
-    // - a fixed brightness has one design per scope, nothing to split;
     // - globally, while the browser decides, the single design is rewritten on
     //   every load — only the pair means anything there;
     // - otherwise the single design plus one per brightness. Globally the pair is
     //   the one the mode datapoint swaps in; in a layout/section it is the
-    //   scope's own pair, which before could not be set at all.
+    //   scope's own pair, which before could not be set at all. A fixed
+    //   brightness keeps the halves on offer like the variable editor does —
+    //   they are stored and apply once the source switches (hint below).
     const scopes: VarScope[] =
-        brightnessSource === 'fixed'
-            ? ['base']
-            : contextId === null && brightnessSource === 'browser'
-              ? ['light', 'dark']
-              : ['base', 'light', 'dark'];
+        contextId === null && brightnessSource === 'browser' ? ['light', 'dark'] : ['base', 'light', 'dark'];
     // The half is shared with the variable editor and with "save the current
     // look", so the page never works on two halves at once. Where the shared set
     // is not on offer here, the grid shows the half this browser would show.
@@ -126,6 +123,7 @@ export function ThemePresetSection({ contextId }: ThemePresetSectionProps) {
             </div>
             <p className="text-xs mb-4 leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
                 {desc}
+                {half && brightnessSource === 'fixed' && ` ${t('theme.preset.fixedHint')}`}
             </p>
             {modeClashes && (
                 <InactiveNotice
