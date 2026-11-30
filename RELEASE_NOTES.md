@@ -19,3 +19,4 @@
 - fix: iFrame - single-page apps like Paperless-ngx work through the proxy under `/aura/` again: Safari no longer ends on a 404 page after the login, and pages load when the web instance requires a login (#1047)
 - feat: Theme - designs and CSS variables can be set separately for light and dark per layout and section, without switching "follow the browser" on and off; a new light/dark switching setting picks fixed, datapoint or browser ("fixed" hides the sun/moon button). Layout designs now also apply while the theme follows the browser (#1048)
 - feat: HTML widget - new "Fill tab" switch under "Look", as with the iFrame: the widget covers the whole tab area (#1050)
+- fix: Popup designer - custom CSS (e.g. a custom font) now also applies to the popup canvas in the admin when "also apply in the editor" is on, as in the dashboard editor (#1052)

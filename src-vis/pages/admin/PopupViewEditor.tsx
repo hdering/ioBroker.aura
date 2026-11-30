@@ -12,6 +12,7 @@ import {
     DEFAULT_POPUP_BACKGROUND,
 } from '../../store/popupConfigStore';
 import { useEffectiveSettings } from '../../hooks/useEffectiveSettings';
+import { useCustomCss } from '../../hooks/useCustomCss';
 import { WidgetFrame } from '../../components/layout/WidgetFrame';
 import { popupViewFillWidget } from '../../components/widgets/popup/TabEmbedBody';
 import { ImportWidgetDialog } from '../../components/config/ImportWidgetDialog';
@@ -132,6 +133,10 @@ export function PopupViewEditor() {
     const view = views.find((v) => v.id === viewId);
     const previewBgImage = activeBgImage(view?.backgroundImage) ?? activeBgImage(globalPopupBackgroundImage);
     const settings = useEffectiveSettings();
+    // Popups render inside the frontend, where the custom CSS (fonts!) styles them —
+    // the designer shows them the same way, confined to the canvas like the
+    // dashboard editor (#1052, #710).
+    useCustomCss(undefined, undefined, true);
     const cellSize = settings.gridRowHeight ?? 60;
     const snapX = settings.gridSnapX ?? settings.gridRowHeight ?? 60;
     const MARGIN = settings.gridGap ?? DEFAULT_MARGIN;
@@ -614,6 +619,7 @@ export function PopupViewEditor() {
                         ref={containerRefCallback}
                         className="aura-scroll flex-1 overflow-auto p-4"
                         data-aura-scale=""
+                        data-aura-css-scope=""
                         style={
                             {
                                 // Same widgets as in the popup itself, hence the same font
