@@ -545,14 +545,31 @@ let lastConnectAt = 0;
 const PROBE_GRACE_MS = 60 * 1000;
 /** A zombie never answers; a busy ioBroker answers late - give it that time before bouncing. */
 const PROBE_TIMEOUT_MS = 15 * 1000;
+/**
+ * After a long absence a dead socket is the likely case, not a busy ioBroker: iOS
+ * cuts the WebSocket of a home-screen app moments after it goes to the background,
+ * while socket.io keeps reporting `connected`. Waiting the full 15 s there left the
+ * phone on old or empty values for up to 20 s after opening Aura (#1039). A live
+ * socket answers a single getState in milliseconds, so a short wait is enough.
+ */
+const WAKE_PROBE_TIMEOUT_MS = 3 * 1000;
+/** Hidden at least this long counts as a wake-up. */
+const LONG_ABSENCE_MS = 2 * 60 * 1000;
+let lastProbeWasWake = false;
+/** The next socket comes from a wake-up bounce: no web restart to spread the first request against. */
+let skipWarmUpSpread = false;
 
-function checkConnectionAlive(opts?: { ignoreVisibility?: boolean }): void {
+function checkConnectionAlive(opts?: { ignoreVisibility?: boolean; wake?: boolean }): void {
     // Hidden tabs are normally left alone — but a detected freeze/long gap wants
     // the probe regardless, since that is exactly when the socket went stale.
     if (!opts?.ignoreVisibility && typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+    const wake = opts?.wake === true;
     const now = Date.now();
-    if (now - livenessProbeAt < 5000) return;
+    // Several signals arrive together on wake-up (visibilitychange, focus, resume,
+    // pageshow): one probe is enough - unless a wake signal follows a plain one.
+    if (now - livenessProbeAt < 5000 && (lastProbeWasWake || !wake)) return;
     livenessProbeAt = now;
+    lastProbeWasWake = wake;
 
     const s = socket;
     if (!s) return; // nothing mounted yet — getSocket() will connect on demand
@@ -575,10 +592,18 @@ function checkConnectionAlive(opts?: { ignoreVisibility?: boolean }): void {
         answered = true;
         if (socket === s) revalidateStates(s);
     });
-    globalThis.setTimeout(() => {
-        // Still the same socket, still "connected", but no reply: zombie.
-        if (!answered && socket === s) bounceSocket();
-    }, PROBE_TIMEOUT_MS);
+    globalThis.setTimeout(
+        () => {
+            // Still the same socket, still "connected", but no reply: zombie.
+            if (!answered && socket === s) {
+                // Only this device lost its socket - the server did not restart, so
+                // the new one needs no random delay before its first request.
+                skipWarmUpSpread = wake;
+                bounceSocket();
+            }
+        },
+        wake ? WAKE_PROBE_TIMEOUT_MS : PROBE_TIMEOUT_MS,
+    );
 }
 
 // ── Tab-suspend detection ─────────────────────────────────────────────────────
@@ -618,10 +643,22 @@ export function chromiumFlavour(): 'edge' | 'chrome' | null {
 }
 
 if (typeof document !== 'undefined') {
+    let hiddenAt = 0;
     document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') checkConnectionAlive();
+        if (document.visibilityState !== 'visible') {
+            hiddenAt = Date.now();
+            return;
+        }
+        const away = hiddenAt ? Date.now() - hiddenAt : 0;
+        hiddenAt = 0;
+        checkConnectionAlive({ wake: away >= LONG_ABSENCE_MS });
     });
-    window.addEventListener('online', () => checkConnectionAlive({ ignoreVisibility: true }));
+    // Back from the back/forward cache (iOS restores a home-screen app this way too).
+    window.addEventListener('pageshow', (e) => {
+        if (e.persisted) checkConnectionAlive({ ignoreVisibility: true, wake: true });
+    });
+    // A network that comes back is a new one for the socket: the old leg is gone.
+    window.addEventListener('online', () => checkConnectionAlive({ ignoreVisibility: true, wake: true }));
     // A window that only lost the focus (another app, DevTools, an iframe) kept its
     // socket and its stateChanges - nothing to catch up. Probing on every focus
     // re-read every cached datapoint (thousands in the admin) just as the click that
@@ -662,7 +699,7 @@ if (typeof document !== 'undefined') {
             suspendListeners.forEach((fn) => fn(true));
         }
         console.warn('[Aura] the browser suspended this tab (sleeping tabs / tab freezing) — refreshing datapoints');
-        checkConnectionAlive({ ignoreVisibility: true });
+        checkConnectionAlive({ ignoreVisibility: true, wake: true });
     });
 
     // Coarse fallback: a wall-clock gap far beyond the worst-case background
@@ -676,7 +713,7 @@ if (typeof document !== 'undefined') {
         const now = Date.now();
         const gap = now - lastBeat;
         lastBeat = now;
-        if (gap > GAP_THRESHOLD_MS) checkConnectionAlive({ ignoreVisibility: true });
+        if (gap > GAP_THRESHOLD_MS) checkConnectionAlive({ ignoreVisibility: true, wake: true });
     }, HEARTBEAT_MS);
 }
 
@@ -754,7 +791,12 @@ function createSocket(url: string): IoBrokerSocket {
         void gate.then(() => rawEmit(event, ...args));
         return s;
     };
+    // Taken when the socket is created: a wake-up bounce creates exactly this one.
+    let wakeBounceConnect = skipWarmUpSpread;
+    skipWarmUpSpread = false;
     const warmUp = (reconnect: boolean): void => {
+        const spreadFirstRequest = !wakeBounceConnect;
+        wakeBounceConnect = false;
         // Wait for the answer, however slow - only a lost one must not hold back forever.
         globalThis.setTimeout(releaseGate, 120000);
         const ask = (): void => {
@@ -764,7 +806,9 @@ function createSocket(url: string): IoBrokerSocket {
         // first requests, so one of them fills the cache before the next one asks. Two
         // overlapping reads of users and groups are enough for js-controller 7 to empty
         // the cache again and again (ioBroker.js-controller#3648).
-        if (reconnect) globalThis.setTimeout(ask, Math.random() * 2000);
+        // A socket that reconnects after a web restart is the case to spread; the first
+        // connect of a wake-up bounce is one device alone (later reconnects spread again).
+        if (reconnect && spreadFirstRequest) globalThis.setTimeout(ask, Math.random() * 2000);
         else ask();
     };
 

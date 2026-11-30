@@ -1,8 +1,9 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import { Cloud, Loader } from 'lucide-react';
 import type { WidgetProps, CustomGrid } from '../../types';
 import { useDatapoint } from '../../hooks/useDatapoint';
 import { useAdapterWeather } from '../../hooks/useAdapterWeather';
+import { loadWeatherCache, saveWeatherCache } from '../../utils/weatherCache';
 import { useT, type Language } from '../../i18n';
 import { useConfigStore } from '../../store/configStore';
 import { CustomGridView } from './CustomGridView';
@@ -318,8 +319,10 @@ export function WeatherWidget({ config }: WidgetProps) {
         let hasData = false;
         // Retry quickly while we have no data yet (or last fetch failed), so a
         // transient network blip doesn't leave the widget stuck on "no data" until
-        // the next full refresh window.
-        const RETRY_MS = 30_000;
+        // the next full refresh window. A phone waking up often has no network for
+        // its first seconds, so the first retries come fast and then back off (#1039).
+        const RETRY_STEPS_MS = [3_000, 10_000, 30_000];
+        let failures = 0;
         const fetchWeather = async () => {
             let ok = false;
             try {
@@ -347,23 +350,45 @@ export function WeatherWidget({ config }: WidgetProps) {
                 }
             }
             if (!cancelled) {
-                const nextMs = ok && hasData ? refreshMin * 60_000 : RETRY_MS;
+                failures = ok ? 0 : failures + 1;
+                const nextMs =
+                    ok && hasData
+                        ? refreshMin * 60_000
+                        : RETRY_STEPS_MS[Math.min(Math.max(failures - 1, 0), RETRY_STEPS_MS.length - 1)];
                 timer = setTimeout(fetchWeather, nextMs);
             }
         };
+        // Network back (phone woke up, WLAN rejoined): ask now instead of waiting
+        // for the retry or refresh timer.
+        const refetchNow = () => {
+            if (cancelled) return;
+            if (timer) clearTimeout(timer);
+            timer = null;
+            void fetchWeather();
+        };
         setOnlineLoading(true);
         fetchWeather();
+        window.addEventListener('online', refetchNow);
         return () => {
             cancelled = true;
             if (timer) clearTimeout(timer);
+            window.removeEventListener('online', refetchNow);
         };
     }, [lat, lon, refreshMin, forecastDays, showWeather, useAdapter]);
 
     // ── Adapter weather (ioBroker open-meteo-weather.*) ──────────────────────
     const adapter = useAdapterWeather(useAdapter ? adapterPath : '');
 
+    // ── Last forecast of this device, shown until fresh data arrives (#1039) ──
+    const cacheKey = !showWeather ? '' : useAdapter ? `adapter:${adapterPath}` : `online:${lat},${lon},${forecastDays}`;
+    const cachedData = useMemo(() => loadWeatherCache<WeatherData>(cacheKey), [cacheKey]);
+    const liveData: WeatherData | null = useAdapter ? (adapter.data as WeatherData | null) : onlineData;
+    useEffect(() => {
+        if (liveData) saveWeatherCache(cacheKey, liveData);
+    }, [cacheKey, liveData]);
+
     // ── Effective data / loading / error (source-agnostic) ────────────────────
-    const data: WeatherData | null = useAdapter ? (adapter.data as WeatherData | null) : onlineData;
+    const data: WeatherData | null = liveData ?? cachedData;
     const loading: boolean = useAdapter ? adapter.loading : onlineLoading;
     const error: boolean = useAdapter ? adapter.error : onlineError;
 
@@ -374,7 +399,11 @@ export function WeatherWidget({ config }: WidgetProps) {
             return;
         }
         let cancelled = false;
+        let retry: ReturnType<typeof setTimeout> | null = null;
+        let failures = 0;
         const fetchWarnings = async () => {
+            if (retry) clearTimeout(retry);
+            retry = null;
             setWarnLoading(true);
             try {
                 const res = await fetch(`https://api.brightsky.dev/alerts?lat=${lat}&lon=${lon}`);
@@ -385,17 +414,25 @@ export function WeatherWidget({ config }: WidgetProps) {
                     setWarnLoading(false);
                 }
             } catch {
+                // Keep the warnings already shown and try again soon - a failed read
+                // right after waking up used to clear them for a whole refresh window.
+                // A few quick retries only: without internet the regular interval is enough.
                 if (!cancelled) {
-                    setWarnings([]);
                     setWarnLoading(false);
+                    if (failures++ < 3) retry = setTimeout(fetchWarnings, 15_000);
+                    return;
                 }
             }
+            failures = 0;
         };
         fetchWarnings();
         const id = setInterval(fetchWarnings, refreshMin * 60_000);
+        window.addEventListener('online', fetchWarnings);
         return () => {
             cancelled = true;
             clearInterval(id);
+            if (retry) clearTimeout(retry);
+            window.removeEventListener('online', fetchWarnings);
         };
     }, [lat, lon, refreshMin, showWarnings, lang]);
 
