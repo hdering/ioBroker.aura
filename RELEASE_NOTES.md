@@ -14,6 +14,3 @@
 # Long list before a stable release: put a '## Summary' block above an '## All changes' heading
 # (about 10 bullets, same style). The stable release then puts only the summary into the
 # admin news and README; the full list goes to the GitHub release notes. Betas ignore it.
-- fix: Theme editor - long CSS variable values (e.g. gradients) now wrap and stay fully readable, and a pencil button takes the preset value over for editing (#1055)
-- feat: Announcements - a rule can also write its text to datapoints, e.g. a Sonos speaker or SayIt, each with its own volume (`80;Text`), and optionally skip the Aura devices (#1049)
-- feat: AI/MCP - the dashboard overview and the create answers now name the layout, section and tab ids a "jump to tab" click action needs, and a rename can change the slug on request (#1056)
