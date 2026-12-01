@@ -1023,6 +1023,9 @@ export const de = {
     'theme.user.usedBoth': 'Aktiv (hell + dunkel)',
 
     'theme.vars.title': 'CSS-Variablen anpassen',
+    'theme.vars.saveAsTheme': 'Als eigenes Theme speichern',
+    'theme.vars.saveAsThemeHint': '„{theme}“ mit den Variablen dieser Hälfte unter „Meine Themes“ ablegen',
+    'theme.vars.savedAsTheme': '„{name}“ unter „Meine Themes“ gespeichert.',
     'theme.vars.copyName': 'Variablennamen kopieren',
     'theme.vars.editBase': 'Wert des Themes übernehmen und bearbeiten',
     'theme.vars.app': 'App',

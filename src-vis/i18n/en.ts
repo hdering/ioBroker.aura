@@ -1013,6 +1013,9 @@ export const en: Record<TranslationKey, string> = {
     'theme.user.usedBoth': 'Active (light + dark)',
 
     'theme.vars.title': 'Customize CSS Variables',
+    'theme.vars.saveAsTheme': 'Save as own theme',
+    'theme.vars.saveAsThemeHint': 'Store “{theme}” with this half’s variables under “My themes”',
+    'theme.vars.savedAsTheme': '“{name}” saved under “My themes”.',
     'theme.vars.copyName': 'Copy variable name',
     'theme.vars.editBase': 'Take over the theme value to edit it',
     'theme.vars.app': 'App',

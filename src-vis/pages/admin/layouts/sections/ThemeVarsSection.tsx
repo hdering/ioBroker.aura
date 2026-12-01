@@ -1,4 +1,8 @@
-import { useThemeStore } from '../../../../store/themeStore';
+import { useState } from 'react';
+import { Plus } from 'lucide-react';
+import { useThemeStore, snapshotUserTheme } from '../../../../store/themeStore';
+import { resolveThemeVars } from '../../../../utils/themeVars';
+import { uniqueThemeName } from '../../../../utils/themeIo';
 import { useLayoutSetting } from '../shared/useLayoutSetting';
 import { ResetDefaultsButton } from '../shared/ResetDefaultsButton';
 import { AutoGrowTextarea, OVERRIDE_ROW_STYLE } from '../shared/SettingControls';
@@ -218,6 +222,19 @@ export function ThemeVarsSection({ contextId }: ThemeVarsSectionProps) {
         }
     }
 
+    // Save what this card shows as an own theme (#1048). "My themes" is a global
+    // tab and only ever saw the global sets — variables tuned for a layout or a
+    // section could not be kept. The theme is the scope's design for the half
+    // being edited, with that half's variables laid on the shared ones.
+    const addUserTheme = useThemeStore((s) => s.addUserTheme);
+    const [savedNote, setSavedNote] = useState<string | null>(null);
+    function saveAsTheme() {
+        const names = useThemeStore.getState().userThemes.map((th) => th.name);
+        const name = uniqueThemeName(t('theme.user.newName', { theme: activeTheme.name }), names);
+        addUserTheme(snapshotUserTheme(activeTheme.id, resolveThemeVars(activeTheme.dark, sets), name));
+        setSavedNote(t('theme.vars.savedAsTheme', { name }));
+    }
+
     function resetAllVars() {
         if (!contextId) {
             resetCustom();
@@ -238,6 +255,20 @@ export function ThemeVarsSection({ contextId }: ThemeVarsSectionProps) {
                 </h2>
                 <div className="flex items-center gap-3 flex-wrap">
                     <BrightnessTabs value={scope} onChange={setScope} filled={filledScopes} />
+                    <button
+                        data-aura-save-vars-theme
+                        onClick={saveAsTheme}
+                        title={t('theme.vars.saveAsThemeHint', { theme: activeTheme.name })}
+                        className="flex items-center gap-1.5 text-xs rounded-lg px-2.5 py-1.5 hover:opacity-80"
+                        style={{
+                            background: 'var(--app-bg)',
+                            border: '1px solid var(--app-border)',
+                            color: 'var(--text-secondary)',
+                        }}
+                    >
+                        <Plus size={13} />
+                        {t('theme.vars.saveAsTheme')}
+                    </button>
                     <ResetDefaultsButton onReset={resetAllVars} disabled={!hasCustomVars} scoped={contextId !== null} />
                 </div>
             </div>
@@ -258,6 +289,11 @@ export function ThemeVarsSection({ contextId }: ThemeVarsSectionProps) {
                     designs of that brightness picked somewhere (#1048). */}
                 {activeScope !== 'base' && brightnessSource === 'fixed' && ` ${t('theme.scope.fixedHint')}`}
             </p>
+            {savedNote && (
+                <p data-aura-save-vars-note className="text-xs -mt-2 mb-4" style={{ color: 'var(--accent)' }}>
+                    {savedNote}
+                </p>
+            )}
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-x-6 gap-y-5">
                 {VAR_GROUPS.map(({ labelKey, keys }) => (
                     <div key={labelKey}>

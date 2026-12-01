@@ -111,7 +111,7 @@ Preset-Raster und Variablen-Editor haben oben rechts einen Umschalter — global
 | Hell      | Gilt nur, solange ein helles Theme angezeigt wird                         |
 | Dunkel    | Gilt nur, solange ein dunkles Theme angezeigt wird                        |
 
-Im Preset-Raster bestimmt der Reiter, welche Hälfte des Paares das angeklickte Design wird (bei „Fest“ gibt es nur ein Design). Im Variablen-Editor überschreiben die Werte auf „Hell"/„Dunkel" den gemeinsamen Wert; das Feld zeigt den geerbten Wert als Platzhalter. Ein Punkt am Reiter markiert Hälften, die etwas enthalten.
+Im Preset-Raster bestimmt der Reiter, welche Hälfte des Paares das angeklickte Design wird (bei „Fest“ wird die Hälfte gespeichert und wirkt erst mit „Datenpunkt“ oder „Browser“). Im Variablen-Editor überschreiben die Werte auf „Hell"/„Dunkel" den gemeinsamen Wert; das Feld zeigt den geerbten Wert als Platzhalter. Ein Punkt am Reiter markiert Hälften, die etwas enthalten.
 
 ### Meine Themes
 
@@ -122,6 +122,7 @@ Eigene Themes sind ein eingebautes Preset plus die angepassten Variablen. Gespei
 | Aktion                   |                                                                                     |
 | ------------------------ | ----------------------------------------------------------------------------------- |
 | Aktuellen Stand speichern | Legt aus dem gerade angezeigten Design + Variablen ein eigenes Theme an              |
+| Als eigenes Theme speichern | Knopf in „CSS-Variablen anpassen“ — speichert Design + Variablen der gewählten Hälfte, auch eines Layouts oder Bereichs |
 | Hell/Dunkel              | Legt fest, für welche Hälfte des Browser-Syncs das Theme angeboten wird              |
 | Verwenden                | Setzt das Theme global bzw. als passende Hälfte                                      |
 | Duplizieren              | Kopie zum Weiterbauen                                                                |

@@ -231,6 +231,28 @@ const sourceShown = async (opts) => {
     await ctx.close();
 }
 
+// Variables tuned for a layout can be kept as an own theme — "My themes" is a
+// global tab and only ever saw the global sets.
+{
+    const { ctx, page } = await openPage({
+        path: '/#/admin/design?ctx=layout-default&tab=theme',
+        layout: { themeId: 'amoled', customVars: { '--accent': '#ff0000' } },
+    });
+    const vars = page.locator('[data-aura-theme-vars]');
+    await vars.waitFor({ state: 'visible', timeout: 30000 });
+    await vars.locator('[data-aura-brightness="base"]').click();
+    await vars.locator('[data-aura-save-vars-theme]').click();
+    await page.waitForTimeout(400);
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('aura-theme')).state.userThemes ?? []);
+    const th = saved[0];
+    check(
+        'layout variables saved as own theme on the layout design',
+        saved.length === 1 && th.baseId === 'amoled' && th.dark === true && th.vars['--accent'] === '#ff0000',
+        JSON.stringify(th && { baseId: th.baseId, dark: th.dark, accent: th.vars['--accent'] }),
+    );
+    await ctx.close();
+}
+
 await browser.close();
 const failed = results.filter((r) => !r.ok);
 console.log(`\n${results.length - failed.length}/${results.length} checks passed`);
