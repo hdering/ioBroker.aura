@@ -34,6 +34,8 @@ export {
     announcementTextDps,
     renderAnnouncementText,
     announcementPayload,
+    announcementSpeaksOnDevices,
+    announcementOutputValue,
     applyAnnouncementClientEdit,
     mergeAnnouncementConfig,
 } from '../../src-vis/utils/announcements';

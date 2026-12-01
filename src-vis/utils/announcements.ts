@@ -22,6 +22,17 @@ import { SPEECH_TEXT_MAX } from './speech';
  *   [[id]]                value of any datapoint, also [[{{parent}}.TEMP]]
  */
 
+/**
+ * A datapoint the rule writes its text to (#1049) — the TTS state of a speaker
+ * adapter such as `sonos.0.root.<ip>.tts` or `sayit.0.tts.text`.
+ */
+export interface AnnouncementOutput {
+    /** Datapoint id, written without ack. */
+    dp: string;
+    /** 0..100, written in front of the text as `80;Text` (SayIt/Sonos syntax). Absent = text only. */
+    volume?: number;
+}
+
 export interface AnnouncementRule {
     id: string;
     name: string;
@@ -40,6 +51,10 @@ export interface AnnouncementRule {
     text: string;
     /** Devices (aura.0.clients.<id>) that speak it. Empty = every device. */
     clientIds?: string[];
+    /** Datapoints the text is also written to (#1049). Admin only — a dashboard cannot set them. */
+    outputs?: AnnouncementOutput[];
+    /** With `outputs`: no Aura device speaks it, only the datapoints do. */
+    noDevices?: boolean;
     /** 0..100. Absent = the device's speech.volume. */
     volume?: number;
     voice?: string;
@@ -104,6 +119,19 @@ function normClause(raw: unknown): ConditionClause | null {
     return out;
 }
 
+function normOutput(raw: unknown): AnnouncementOutput | null {
+    if (!raw || typeof raw !== 'object') return null;
+    const o = raw as Record<string, unknown>;
+    const dp = str(o.dp, 512).trim();
+    if (!dp) return null;
+    const out: AnnouncementOutput = { dp };
+    const volume = Number(o.volume);
+    if (o.volume !== undefined && o.volume !== null && o.volume !== '' && Number.isFinite(volume)) {
+        out.volume = Math.round(Math.max(0, Math.min(100, volume)));
+    }
+    return out;
+}
+
 function normTime(v: unknown): string | undefined {
     const m = typeof v === 'string' ? HHMM.exec(v.trim()) : null;
     return m ? `${m[1].padStart(2, '0')}:${m[2]}` : undefined;
@@ -130,6 +158,13 @@ export function normalizeAnnouncementRule(raw: unknown): AnnouncementRule | null
     if (r.mode === 'update') rule.mode = 'update';
     const clients = Array.isArray(r.clientIds) ? r.clientIds.map((c) => str(c, 128).trim()).filter(Boolean) : [];
     if (clients.length) rule.clientIds = [...new Set(clients)];
+    const outputs = Array.isArray(r.outputs)
+        ? r.outputs.map(normOutput).filter((o): o is AnnouncementOutput => !!o)
+        : [];
+    if (outputs.length) {
+        rule.outputs = outputs.slice(0, 20);
+        if (r.noDevices === true) rule.noDevices = true;
+    }
     const volume = Number(r.volume);
     if (r.volume !== undefined && r.volume !== null && r.volume !== '' && Number.isFinite(volume)) {
         rule.volume = Math.round(Math.max(0, Math.min(100, volume)));
@@ -296,6 +331,16 @@ export function announcementPayload(rule: AnnouncementRule, text: string): Recor
     return p;
 }
 
+/** Does the rule go to `speech.say` (the Aura devices)? Only not when it has outputs and says so. */
+export function announcementSpeaksOnDevices(rule: Pick<AnnouncementRule, 'outputs' | 'noDevices'>): boolean {
+    return !(rule.noDevices && rule.outputs?.length);
+}
+
+/** The value written to an output datapoint: the text, with `volume;` in front when set. */
+export function announcementOutputValue(output: AnnouncementOutput, text: string): string {
+    return output.volume === undefined ? text : `${output.volume};${text}`;
+}
+
 /** How many rules one device may own — the widget is for a handful, not for bulk. */
 export const ANNOUNCEMENT_MAX_PER_DEVICE = 50;
 
@@ -342,7 +387,17 @@ export function applyAnnouncementClientEdit(
     if (!cur && rules.filter((r) => r.owner === owner).length >= ANNOUNCEMENT_MAX_PER_DEVICE) {
         return { config, error: 'limit' };
     }
-    const rule: AnnouncementRule = { ...next, owner, clientIds: next.clientIds?.length ? next.clientIds : [owner] };
+    // Writing foreign datapoints is the admin's call (#1049): a dashboard keeps what
+    // the admin set and cannot add or change outputs of its own.
+    const rule: AnnouncementRule = {
+        ...next,
+        owner,
+        clientIds: next.clientIds?.length ? next.clientIds : [owner],
+        outputs: cur?.outputs,
+        noDevices: cur?.noDevices,
+    };
+    if (!rule.outputs) delete rule.outputs;
+    if (!rule.noDevices) delete rule.noDevices;
     return {
         config: { ...config, rules: cur ? rules.map((r) => (r.id === rule.id ? rule : r)) : [...rules, rule] },
         rule,

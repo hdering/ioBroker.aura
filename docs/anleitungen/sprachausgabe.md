@@ -129,6 +129,7 @@ Meldungen mit `"speak": true` liest das Gerät vor, das sie anzeigt: Titel, dann
 | Text oder Sounddatei | Gesprochener Text oder eine Datei wie oben |
 | Geräte | Leer = alle |
 | Lautstärke, Stimme | Leer = Einstellung des Geräts |
+| Ausgabe an Datenpunkte | Text zusätzlich in Datenpunkte schreiben, z. B. Sonos oder SayIt — siehe unten |
 | Zeitfenster | Von–bis und Wochentage; `22:00`–`06:00` geht über Mitternacht |
 | Sperre | **Höchstens einmal am Tag** und/oder Mindestabstand in Minuten |
 
@@ -149,6 +150,22 @@ Meldungen mit `"speak": true` liest das Gerät vor, das sie anzeigt: Titel, dann
 | Bedingungen beim Speichern oder Adapterstart schon erfüllt | keine Ansage |
 | **Jetzt testen** | Spricht die Regel sofort, ohne Bedingung und Sperre |
 | Ablage | `aura.0.config.announcements`; letzte Ansage je Regel in `aura.0.speech.announcementLog` |
+
+### Ausgabe an Lautsprecher (Sonos, SayIt …)
+
+**Ausgabe an Datenpunkte**: Der fertige Text wird in jeden eingetragenen Datenpunkt geschrieben (ohne ack).
+
+| Ziel | Datenpunkt |
+| --- | --- |
+| Sonos Küche | `sonos.0.root.192_168_1_10.tts` |
+| SayIt (z. B. Gruppe „ganzes Haus“) | `sayit.0.tts.text` |
+
+| | |
+| --- | --- |
+| Lautstärke je Datenpunkt | `80` → `80;Text`; leer = nur der Text |
+| Nur an die Datenpunkte | Kein Aura-Gerät sagt an; Geräte-Einstellungen sind dann ausgegraut |
+| Bedingungen, Zeitfenster, Sperre | gelten wie für die Geräte |
+| Ansagen aus dem Dashboard-Widget | Datenpunkte nur im Admin einstellbar |
 
 ### Im Dashboard
 

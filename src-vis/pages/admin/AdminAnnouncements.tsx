@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, Copy, Pencil, Plus, Trash2, Volume2, X } from 'lucide-react';
+import { Check, Copy, Database, Pencil, Plus, Trash2, Volume2, X } from 'lucide-react';
 import { docsUrl } from '../../utils/docsUrl';
 import { getStateDirect, sendToDirect, setStateDirectAsync, subscribeStateDirect } from '../../hooks/useIoBroker';
 import { useClientList } from '../../hooks/useClientList';
@@ -14,11 +14,14 @@ import { NS } from '../../utils/namespace';
 import { ClauseList, newClause } from '../../components/config/ConditionEditor';
 import { ConfigModal } from '../../components/config/ConfigModal';
 import { DatapointPicker } from '../../components/config/DatapointPicker';
+import { Unavailable } from '../../components/config/Unavailable';
 import {
     announcementClauses,
+    announcementSpeaksOnDevices,
     mergeAnnouncementConfig,
     parseAnnouncementConfig,
     type AnnouncementConfig,
+    type AnnouncementOutput,
     type AnnouncementRule,
 } from '../../utils/announcements';
 import { ADMIN_PAGE_CLASS, AdminPageTitle, AdminPageSubtitle } from './AdminPageHeader';
@@ -129,7 +132,10 @@ function ruleSummary(rule: AnnouncementRule): string {
     }
     if (rule.oncePerDay) parts.push('1× am Tag');
     if (rule.cooldownMin) parts.push(`alle ${rule.cooldownMin} min`);
-    parts.push(rule.clientIds?.length ? `${rule.clientIds.length} Gerät(e)` : 'alle Geräte');
+    if (announcementSpeaksOnDevices(rule)) {
+        parts.push(rule.clientIds?.length ? `${rule.clientIds.length} Gerät(e)` : 'alle Geräte');
+    }
+    if (rule.outputs?.length) parts.push(`${rule.outputs.length} Datenpunkt(e)`);
     return parts.join(' · ');
 }
 
@@ -172,7 +178,8 @@ function RuleEditModal({
     onClose: () => void;
 }) {
     const clients = useClientList();
-    const [picking, setPicking] = useState(false);
+    /** What the datapoint picker fills: the text, or the output row with this index. */
+    const [picking, setPicking] = useState<'text' | number | null>(null);
     const [testState, setTestState] = useState<{ busy: boolean; result?: string; error?: boolean }>({ busy: false });
 
     const patch = (p: Partial<AnnouncementRule>) => onChange({ ...rule, ...p });
@@ -182,6 +189,11 @@ function RuleEditModal({
         const next = cur.includes(clientId) ? cur.filter((c) => c !== clientId) : [...cur, clientId];
         patch({ clientIds: next.length ? next : undefined });
     };
+    const setOutputs = (next: AnnouncementOutput[]) =>
+        patch({ outputs: next.length ? next : undefined, noDevices: next.length ? rule.noDevices : undefined });
+    const patchOutput = (i: number, p: Partial<AnnouncementOutput>) =>
+        setOutputs((rule.outputs ?? []).map((o, j) => (j === i ? { ...o, ...p } : o)));
+    const devicesOff = !announcementSpeaksOnDevices(rule);
     const toggleDay = (day: number) => {
         const cur = rule.days ?? [];
         const next = cur.includes(day) ? cur.filter((d) => d !== day) : [...cur, day];
@@ -261,7 +273,7 @@ function RuleEditModal({
                         </label>
                         <button
                             type="button"
-                            onClick={() => setPicking(true)}
+                            onClick={() => setPicking('text')}
                             className="text-[11px] px-2 py-0.5 rounded-lg hover:opacity-80"
                             style={{ ...smallBtnStyle, color: 'var(--accent)' }}
                         >
@@ -305,88 +317,180 @@ function RuleEditModal({
                     </div>
                 </div>
 
-                <div>
-                    <label className="text-[11px] mb-1 block" style={labelStyle}>
-                        Geräte (leer = alle)
-                    </label>
-                    {clients.length === 0 ? (
-                        <p className="text-[11px]" style={labelStyle}>
-                            Noch keine Geräte registriert.
-                        </p>
-                    ) : (
-                        <div
-                            className="flex flex-wrap gap-1.5 overflow-y-auto rounded-lg p-1.5"
-                            style={{ maxHeight: 110, border: '1px solid var(--app-border)' }}
-                        >
-                            {clients.map((c) => (
-                                <Chip
-                                    key={c.clientId}
-                                    on={!!rule.clientIds?.includes(c.clientId)}
-                                    onClick={() => toggleClient(c.clientId)}
-                                    title={c.clientId}
-                                >
-                                    {c.name}
-                                    <span className="font-mono opacity-50">{c.clientId.slice(0, 6)}</span>
-                                </Chip>
-                            ))}
-                        </div>
-                    )}
-                </div>
+                <Unavailable
+                    reason={devicesOff ? 'Diese Regel sagt nur über Datenpunkte an, auf keinem Aura-Gerät.' : undefined}
+                    className="space-y-4"
+                >
+                    <div>
+                        <label className="text-[11px] mb-1 block" style={labelStyle}>
+                            Geräte (leer = alle)
+                        </label>
+                        {clients.length === 0 ? (
+                            <p className="text-[11px]" style={labelStyle}>
+                                Noch keine Geräte registriert.
+                            </p>
+                        ) : (
+                            <div
+                                className="flex flex-wrap gap-1.5 overflow-y-auto rounded-lg p-1.5"
+                                style={{ maxHeight: 110, border: '1px solid var(--app-border)' }}
+                            >
+                                {clients.map((c) => (
+                                    <Chip
+                                        key={c.clientId}
+                                        on={!!rule.clientIds?.includes(c.clientId)}
+                                        onClick={() => toggleClient(c.clientId)}
+                                        title={c.clientId}
+                                    >
+                                        {c.name}
+                                        <span className="font-mono opacity-50">{c.clientId.slice(0, 6)}</span>
+                                    </Chip>
+                                ))}
+                            </div>
+                        )}
+                    </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    <div>
-                        <label className="text-[11px] mb-1 block" style={labelStyle}>
-                            Lautstärke % (leer = Einstellung des Geräts)
-                        </label>
-                        <input
-                            type="number"
-                            min={0}
-                            max={100}
-                            value={rule.volume ?? ''}
-                            onChange={(e) =>
-                                patch({
-                                    volume:
-                                        e.target.value === ''
-                                            ? undefined
-                                            : Math.max(0, Math.min(100, Math.round(Number(e.target.value) || 0))),
-                                })
-                            }
-                            className={`${inputCls} font-mono`}
-                            style={inputStyle}
-                        />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label className="text-[11px] mb-1 block" style={labelStyle}>
+                                Lautstärke % (leer = Einstellung des Geräts)
+                            </label>
+                            <input
+                                type="number"
+                                min={0}
+                                max={100}
+                                value={rule.volume ?? ''}
+                                onChange={(e) =>
+                                    patch({
+                                        volume:
+                                            e.target.value === ''
+                                                ? undefined
+                                                : Math.max(0, Math.min(100, Math.round(Number(e.target.value) || 0))),
+                                    })
+                                }
+                                className={`${inputCls} font-mono`}
+                                style={inputStyle}
+                            />
+                        </div>
+                        <div>
+                            <label className="text-[11px] mb-1 block" style={labelStyle}>
+                                Stimme (Name oder Teil davon, leer = Standard)
+                            </label>
+                            <input
+                                type="text"
+                                value={rule.voice ?? ''}
+                                onChange={(e) => patch({ voice: e.target.value || undefined })}
+                                className={inputCls}
+                                style={inputStyle}
+                            />
+                        </div>
                     </div>
-                    <div>
-                        <label className="text-[11px] mb-1 block" style={labelStyle}>
-                            Stimme (Name oder Teil davon, leer = Standard)
+                    <div className="space-y-1.5">
+                        <label className="flex items-center gap-2 text-xs cursor-pointer select-none">
+                            <input
+                                type="checkbox"
+                                checked={!!rule.interrupt}
+                                onChange={(e) => patch({ interrupt: e.target.checked || undefined })}
+                            />
+                            <span style={{ color: 'var(--text-primary)' }}>Laufende Ansage unterbrechen</span>
                         </label>
-                        <input
-                            type="text"
-                            value={rule.voice ?? ''}
-                            onChange={(e) => patch({ voice: e.target.value || undefined })}
-                            className={inputCls}
-                            style={inputStyle}
-                        />
+                        <label className="flex items-center gap-2 text-xs cursor-pointer select-none">
+                            <input
+                                type="checkbox"
+                                checked={!!rule.onlyVisible}
+                                onChange={(e) => patch({ onlyVisible: e.target.checked || undefined })}
+                            />
+                            <span style={{ color: 'var(--text-primary)' }}>
+                                Nur auf Geräten mit eingeschaltetem Display
+                            </span>
+                        </label>
                     </div>
-                </div>
-                <div className="space-y-1.5">
-                    <label className="flex items-center gap-2 text-xs cursor-pointer select-none">
-                        <input
-                            type="checkbox"
-                            checked={!!rule.interrupt}
-                            onChange={(e) => patch({ interrupt: e.target.checked || undefined })}
-                        />
-                        <span style={{ color: 'var(--text-primary)' }}>Laufende Ansage unterbrechen</span>
+                </Unavailable>
+
+                <div data-aura-announcement-outputs="">
+                    <label className="text-[11px] mb-1 block" style={labelStyle}>
+                        Ausgabe an Datenpunkte
                     </label>
-                    <label className="flex items-center gap-2 text-xs cursor-pointer select-none">
-                        <input
-                            type="checkbox"
-                            checked={!!rule.onlyVisible}
-                            onChange={(e) => patch({ onlyVisible: e.target.checked || undefined })}
-                        />
-                        <span style={{ color: 'var(--text-primary)' }}>
-                            Nur auf Geräten mit eingeschaltetem Display
-                        </span>
-                    </label>
+                    <div className="space-y-1.5">
+                        {(rule.outputs ?? []).map((o, i) => (
+                            <div key={i} className="flex items-center gap-1.5">
+                                <input
+                                    type="text"
+                                    value={o.dp}
+                                    onChange={(e) => patchOutput(i, { dp: e.target.value })}
+                                    placeholder="sonos.0.root.192_168_1_10.tts"
+                                    className={`${inputCls} font-mono`}
+                                    style={inputStyle}
+                                    aria-label="Datenpunkt"
+                                />
+                                <button
+                                    type="button"
+                                    onClick={() => setPicking(i)}
+                                    title="Datenpunkt wählen"
+                                    className="shrink-0 p-2 rounded-lg hover:opacity-80"
+                                    style={smallBtnStyle}
+                                >
+                                    <Database size={12} />
+                                </button>
+                                <input
+                                    type="number"
+                                    min={0}
+                                    max={100}
+                                    value={o.volume ?? ''}
+                                    onChange={(e) =>
+                                        patchOutput(i, {
+                                            volume:
+                                                e.target.value === ''
+                                                    ? undefined
+                                                    : Math.max(
+                                                          0,
+                                                          Math.min(100, Math.round(Number(e.target.value) || 0)),
+                                                      ),
+                                        })
+                                    }
+                                    placeholder="Vol. %"
+                                    title="Lautstärke % — steht als 80;Text vor dem Text. Leer = nur der Text."
+                                    className={`${inputCls} font-mono`}
+                                    style={{ ...inputStyle, maxWidth: 84 }}
+                                    aria-label="Lautstärke"
+                                />
+                                <button
+                                    type="button"
+                                    onClick={() => setOutputs((rule.outputs ?? []).filter((_, j) => j !== i))}
+                                    title="Entfernen"
+                                    className="shrink-0 p-2 rounded-lg hover:opacity-80"
+                                    style={{ ...smallBtnStyle, color: 'var(--accent-red)' }}
+                                >
+                                    <Trash2 size={12} />
+                                </button>
+                            </div>
+                        ))}
+                        <button
+                            type="button"
+                            onClick={() => setOutputs([...(rule.outputs ?? []), { dp: '' }])}
+                            className="flex items-center gap-1.5 text-[11px] px-2 py-1 rounded-lg hover:opacity-80"
+                            style={{ ...smallBtnStyle, color: 'var(--accent)' }}
+                        >
+                            <Plus size={11} /> Datenpunkt hinzufügen
+                        </button>
+                    </div>
+                    <Unavailable reason={rule.outputs?.length ? undefined : 'Erst einen Datenpunkt eintragen.'}>
+                        <label className="flex items-center gap-2 text-xs cursor-pointer select-none mt-2">
+                            <input
+                                type="checkbox"
+                                checked={!!rule.noDevices && !!rule.outputs?.length}
+                                onChange={(e) => patch({ noDevices: e.target.checked || undefined })}
+                            />
+                            <span style={{ color: 'var(--text-primary)' }}>
+                                Nur an die Datenpunkte, nicht auf Aura-Geräten ansagen
+                            </span>
+                        </label>
+                    </Unavailable>
+                    <p className="text-[11px] mt-1" style={labelStyle}>
+                        Der fertige Text wird in jeden Datenpunkt geschrieben, z. B. in den TTS-Datenpunkt eines
+                        Sonos-Lautsprechers (<span className="font-mono">sonos.0.root.&lt;IP&gt;.tts</span>) oder von
+                        SayIt (<span className="font-mono">sayit.0.tts.text</span>). Mit Lautstärke steht sie davor:{' '}
+                        <span className="font-mono">80;Text</span>.
+                    </p>
                 </div>
 
                 <div>
@@ -463,15 +567,19 @@ function RuleEditModal({
                 </div>
             </div>
 
-            {picking && (
+            {picking !== null && (
                 <DatapointPicker
-                    currentValue=""
+                    currentValue={picking === 'text' ? '' : (rule.outputs?.[picking]?.dp ?? '')}
                     onSelect={(id) => {
-                        const sep = rule.text && !/\s$/.test(rule.text) ? ' ' : '';
-                        patch({ text: `${rule.text}${sep}[[${id}]]` });
-                        setPicking(false);
+                        if (picking === 'text') {
+                            const sep = rule.text && !/\s$/.test(rule.text) ? ' ' : '';
+                            patch({ text: `${rule.text}${sep}[[${id}]]` });
+                        } else {
+                            patchOutput(picking, { dp: id });
+                        }
+                        setPicking(null);
                     }}
-                    onClose={() => setPicking(false)}
+                    onClose={() => setPicking(null)}
                 />
             )}
         </ConfigModal>

@@ -29,6 +29,18 @@ await page.evaluate(() =>
     localStorage.setItem('aura-auth', JSON.stringify({ state: { sessionActive: true }, version: 0 })),
 );
 await page.goto(`${BASE}/?shot=1#/admin/announcements`, { waitUntil: 'domcontentloaded' });
+// The admin asks for a PIN now; the dev server without an instance takes any.
+const pin = page.locator('input[type="password"]').first();
+await Promise.race([
+    pin.waitFor({ timeout: 60000 }),
+    page.waitForSelector('[data-aura-admin-announcements]', { timeout: 60000 }),
+]);
+if (await pin.isVisible()) {
+    await pin.fill('1234');
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => !location.hash.includes('/login'), null, { timeout: 20000 });
+    await page.goto(`${BASE}/?shot=1#/admin/announcements`, { waitUntil: 'domcontentloaded' });
+}
 await page.waitForSelector('[data-aura-admin-announcements]', { timeout: 90000 });
 await page.waitForFunction(() => !!window.__auraShot, null, { timeout: 30000 });
 await page.evaluate(() => window.__auraShot.mockSendTo({ announcementTest: { ok: true, text: 'Es hat geklingelt' } }));
@@ -84,6 +96,20 @@ try {
     await editor.getByText('Gesprochen: „Es hat geklingelt“').waitFor({ timeout: 5000 });
     check('Jetzt testen shows what was spoken', true);
 
+    // #1049: output datapoints (Sonos, SayIt …).
+    const outputs = editor.locator('[data-aura-announcement-outputs]');
+    const onlyDps = outputs.getByText('Nur an die Datenpunkte');
+    check('"only datapoints" greyed without a datapoint', await outputs.locator('fieldset[disabled]').isVisible());
+    await outputs.getByRole('button', { name: /Datenpunkt hinzufügen/ }).click();
+    await outputs.getByLabel('Datenpunkt', { exact: true }).fill('sonos.0.root.192_168_1_10.tts');
+    await outputs.getByLabel('Lautstärke').fill('80');
+    await onlyDps.click();
+    check(
+        'device settings greyed with only datapoints',
+        await editor.getByText('Diese Regel sagt nur über Datenpunkte').isVisible(),
+    );
+    if (SHOT) await page.screenshot({ path: `${SHOT}/announcement-outputs.png` });
+
     await page.keyboard.press('Escape');
     await editor.waitFor({ state: 'hidden', timeout: 5000 });
 
@@ -92,7 +118,11 @@ try {
     const rowText = await row.first().innerText();
     check(
         'row shows text and summary',
-        /Haustür/.test(rowText) && /06:00–22:00/.test(rowText) && /1× am Tag/.test(rowText),
+        /Haustür/.test(rowText) &&
+            /06:00–22:00/.test(rowText) &&
+            /1× am Tag/.test(rowText) &&
+            /1 Datenpunkt/.test(rowText) &&
+            !/alle Geräte/.test(rowText),
         rowText.replace(/\n/g, ' | '),
     );
     // The save bar stays off under ?shot=1 (markExternalDirty is a no-op there); the

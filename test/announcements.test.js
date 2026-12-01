@@ -11,6 +11,7 @@
  *   - {{value}}, {{name}}, [[id]] in the text; target, volume in the payload
  *   - subscriptions follow the rules
  *   - #918: a dashboard edits only its own rules; the admin's save merges
+ *   - #1049: the text also goes to output datapoints, optionally `volume;text`
  */
 
 const assert = require('assert');
@@ -19,12 +20,19 @@ const shared = require('../lib/shared/auraShared');
 
 function setup(states, opts = {}) {
     const said = [];
+    const written = [];
     const subs = new Set();
     let saved = null;
     let clock = opts.at ?? new Date(2026, 9, 28, 12, 0, 0).getTime();
     const adapter = {
         log: { info() {}, warn() {}, error() {}, debug() {} },
         getForeignStateAsync: async (id) => (id in states ? { val: states[id] } : null),
+        setForeignStateAsync: async (id, st) => {
+            if (id === 'bad.0.tts') {
+                throw new Error('no such state');
+            }
+            written.push([id, st.val, st.ack]);
+        },
     };
     const engine = createAnnouncements(adapter, {
         announce: (p) => said.push(p),
@@ -39,6 +47,7 @@ function setup(states, opts = {}) {
     return {
         engine,
         said,
+        written,
         subs,
         saved: () => saved,
         tick: (ms) => {
@@ -149,6 +158,48 @@ async function feed(env, id, val, rules) {
         assert.deepStrictEqual([...env.subs], []);
     }
 
+    // ── #1049: output datapoints (Sonos, SayIt …) ────────────────────────────
+    {
+        const parsed = shared.parseAnnouncementConfig(
+            cfg(
+                rule({
+                    outputs: [{ dp: ' sonos.0.tts ' }, { dp: '' }, { dp: 'sayit.0.tts.text', volume: 140 }],
+                    noDevices: true,
+                }),
+            ),
+        ).rules[0];
+        assert.deepStrictEqual(parsed.outputs, [{ dp: 'sonos.0.tts' }, { dp: 'sayit.0.tts.text', volume: 100 }]);
+        assert.strictEqual(parsed.noDevices, true);
+        assert.strictEqual(
+            shared.parseAnnouncementConfig(cfg(rule({ noDevices: true }))).rules[0].noDevices,
+            undefined,
+            'noDevices without outputs would silence the rule',
+        );
+
+        const states = { 'hm.0.bell': false };
+        const env = setup(states);
+        const outputs = [{ dp: 'sonos.0.tts', volume: 80 }, { dp: 'bad.0.tts' }, { dp: 'sayit.0.tts.text' }];
+        let rules = cfg(rule({ outputs }));
+        await env.engine.load(rules);
+        await feed(env, 'hm.0.bell', true, rules);
+        assert.strictEqual(env.said.length, 1, 'devices and datapoints together');
+        assert.deepStrictEqual(
+            env.written,
+            [
+                ['sonos.0.tts', '80;Es hat geklingelt', false],
+                ['sayit.0.tts.text', 'Es hat geklingelt', false],
+            ],
+            'a failing output does not stop the others',
+        );
+
+        rules = cfg(rule({ id: 'r2', outputs, noDevices: true }));
+        await env.engine.load(rules);
+        await feed(env, 'hm.0.bell', false, rules);
+        await feed(env, 'hm.0.bell', true, rules);
+        assert.strictEqual(env.said.length, 1, 'noDevices: nothing on speech.say');
+        assert.strictEqual(env.written.length, 4);
+    }
+
     // ── mode update: every press, debounced ───────────────────────────────────
     {
         const env = setup({ 'hm.0.bell': true });
@@ -251,6 +302,25 @@ async function feed(env, id, val, rules) {
         assert.strictEqual(res.rule.owner, 'kueche', 'the owner is not up to the client');
         assert.strictEqual(res.rule.text, 'neu');
         conf = res.config;
+
+        // #1049: outputs are the admin's — a dashboard cannot add them, but keeps them.
+        res = apply(conf, 'kueche', {
+            op: 'upsert',
+            rule: rule({ id: 'k1', text: 'neu', outputs: [{ dp: 'javascript.0.x' }], noDevices: true }),
+        });
+        assert.strictEqual(res.rule.outputs, undefined, 'a dashboard cannot write foreign datapoints');
+        assert.strictEqual(res.rule.noDevices, undefined);
+        const withOut = {
+            rules: res.config.rules.map((r) => (r.id === 'k1' ? { ...r, outputs: [{ dp: 'sonos.0.tts' }] } : r)),
+        };
+        res = apply(withOut, 'kueche', { op: 'upsert', rule: rule({ id: 'k1', text: 'neu' }) });
+        assert.deepStrictEqual(res.rule.outputs, [{ dp: 'sonos.0.tts' }], 'what the admin set stays');
+        conf = {
+            rules: res.config.rules.map((r) => {
+                const { outputs, ...rest } = r;
+                return rest;
+            }),
+        };
 
         assert.strictEqual(apply(conf, 'flur', { op: 'upsert', rule: rule({ id: 'k1' }) }).error, 'forbidden');
         assert.strictEqual(apply(conf, 'flur', { op: 'delete', id: 'k1' }).error, 'forbidden');
