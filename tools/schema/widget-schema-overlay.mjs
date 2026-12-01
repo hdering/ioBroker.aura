@@ -3265,6 +3265,8 @@ export const TYPE_NOTES = {
         '"states", das "enum"-Widget für feste Werte, oder "httpRequest" für einen Webhook. ' +
         'popup-dimmer/-thermostat/-switch/-shutter/-mediaplayer sind Altbestand und werden beim Rendern auf ' +
         'popup-view mit der eingebauten View umgeschrieben; neu immer popup-view mit viewId. ' +
+        'link-tab / link-widget brauchen die Ids (layoutId, sectionId, tabId), nicht die slugs — aura_dashboard ' +
+        'listet sie, aura_create_tab/_section/_layout nennen die neuen. ' +
         'Die url von link-external und popup-iframe darf Platzhalter enthalten: {dp} = Rohwert des eigenen ' +
         'Datenpunkts (bei Listen der angeklickten Zeile, sonst datapoint des Widgets), {adapter.0.id} = Rohwert ' +
         'eines anderen, {dp}#feld = Feld eines JSON-Werts. Ohne Schema wird http:// ergänzt, mit Platzhaltern ' +

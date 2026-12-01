@@ -3614,7 +3614,7 @@ check('aura_dashboard reports tabs, grid and the design width', () => {
     const t = dash.content[0].text;
     // Nested since the section line carries its own markers.
     assert.match(t, /- Wohnzimmer \/ Start/);
-    assert.match(t, /· Licht — 1 Widget/);
+    assert.match(t, /· Licht \(tabId [^)]*\) — 1 Widget/);
     assert.match(t, /Die vorhandenen Widgets nutzen 44 Spalten/);
     assert.match(t, /Zeilenhöhe 20 px/);
 });
@@ -4313,15 +4313,15 @@ const dashBeforePin = adapter.states['config.dashboard'];
 const dashLocked = await client.callTool({ name: 'aura_dashboard', arguments: {} });
 check('aura_dashboard says PIN-protected instead of counting zero widgets', () => {
     const t = dashLocked.content[0].text;
-    assert.match(t, /· Geheim — PIN-geschützt, Inhalt nicht einsehbar/);
+    assert.match(t, /· Geheim \(tabId [^)]*\) — PIN-geschützt, Inhalt nicht einsehbar/);
     // The zero must not appear for a locked view — that is the sentence that read
     // as data loss.
     assert.ok(!/Geheim — 0 Widget\(s\)/.test(t));
     assert.ok(!/Geheim.*endet auf Zeile 0/.test(t));
     // A locked SECTION is labelled at the section line, and its stub tabs say
     // where the lock comes from.
-    assert.match(t, /- Tablet \/ Haupt — PIN-geschützt/);
-    assert.match(t, /· Licht — PIN-geschützt, Inhalt nicht einsehbar \(über den Bereich\)/);
+    assert.match(t, /- Tablet \/ Haupt \(layoutId [^)]*\) — PIN-geschützt/);
+    assert.match(t, /· Licht \(tabId [^)]*\) — PIN-geschützt, Inhalt nicht einsehbar \(über den Bereich\)/);
     // And the answer explains the label once, so nobody has to guess.
     assert.match(t, /ist NICHT leer, und dass hier keine Widgets stehen, ist kein Datenverlust/);
 });
@@ -4435,7 +4435,7 @@ adapter.vault = {
 const dashVault = await client.callTool({ name: 'aura_dashboard', arguments: {} });
 check('a locked tab reports its geometry — how many widgets and where they end', () => {
     const t = dashVault.content[0].text;
-    assert.match(t, /· Geheim — PIN-geschützt, Inhalt nicht einsehbar: 2 Widget\(s\), endet auf Zeile 10/);
+    assert.match(t, /· Geheim \(tabId [^)]*\) — PIN-geschützt, Inhalt nicht einsehbar: 2 Widget\(s\), endet auf Zeile 10/);
     assert.ok(!/über MCP bearbeitbar/.test(t), 'nothing is released yet');
 });
 
@@ -4663,8 +4663,8 @@ check('with a section release the new tab goes into the vault, with its widgets'
 const dashSectionReleased = await client.callTool({ name: 'aura_dashboard', arguments: {} });
 check('aura_dashboard says where a release comes from', () => {
     const t = dashSectionReleased.content[0].text;
-    assert.match(t, /· Bearbeiten — PIN-geschützt.*1 Widget\(s\).*\[über MCP bearbeitbar: Bereich\]/);
-    assert.match(t, /· Geheim — PIN-geschützt.*\[über MCP bearbeitbar: Tab\]/);
+    assert.match(t, /· Bearbeiten \(tabId [^)]*\) — PIN-geschützt.*1 Widget\(s\).*\[über MCP bearbeitbar: Bereich\]/);
+    assert.match(t, /· Geheim \(tabId [^)]*\) — PIN-geschützt.*\[über MCP bearbeitbar: Tab\]/);
 });
 
 const tabNewLocked = await client.callTool({
@@ -4695,7 +4695,7 @@ check('a stub-only tab says it has no vault content', () => {
     assert.match(ghostRead.content[0].text, /keinen Tresor-Inhalt/);
     assert.ok(ghostAdd.isError);
     assert.match(ghostAdd.content[0].text, /keinen Tresor-Inhalt/);
-    assert.match(ghostDash.content[0].text, /· Geist — PIN-geschützt.*kein Tresor-Inhalt/);
+    assert.match(ghostDash.content[0].text, /· Geist \(tabId [^)]*\) — PIN-geschützt.*kein Tresor-Inhalt/);
 });
 
 // With the release back on, the next write takes the stub-only tab into the vault.
@@ -5104,6 +5104,14 @@ check('a tab is created in the named section, with a slug', () => {
     assert.match(created.content[0].text, /slug "garten"/);
     const layouts = JSON.parse(adapter.states['config.dashboard']).state.layouts;
     const tabs = layouts[1].sections[0].tabs;
+    // #1056: the new tab's ids, for a link-tab jump onto it.
+    const newTab = tabs.find((t) => t.slug === 'garten');
+    assert.ok(
+        created.content[0].text.includes(
+            `layoutId "${layouts[1].id}", sectionId "${layouts[1].sections[0].id}", tabId "${newTab.id}"`,
+        ),
+        created.content[0].text,
+    );
     assert.equal(tabs.length, 2);
     assert.equal(tabs[1].name, 'Garten');
     assert.deepEqual(tabs[1].widgets, []);
@@ -6684,6 +6692,41 @@ check('a layout is renamed and keeps its slug too', () => {
     const layouts = JSON.parse(adapter.states['config.dashboard']).state.layouts;
     const l = layouts.find((x) => x.name === 'Wandtablet');
     assert.equal(l.slug, 'tablet');
+});
+
+// #1056: the ids a link-tab click action needs are listed, and the slug can be
+// changed when asked for explicitly.
+check('aura_dashboard lists layout, section and tab ids for link-tab', () => {
+    const t = overview.content[0].text;
+    const layouts = JSON.parse(adapter.states['config.dashboard']).state.layouts;
+    const sec = layouts[0].sections[0];
+    assert.ok(t.includes(`layoutId ${layouts[0].id}, sectionId ${sec.id}`), t);
+    assert.ok(t.includes(`tabId ${sec.tabs[0].id}`), t);
+});
+
+const reslugged = await client.callTool({
+    name: 'aura_rename',
+    arguments: { kind: 'tab', target: 'Raumklima', slug: 'Raum-Klima!' },
+});
+check('aura_rename with slug alone changes the slug and keeps the name', () => {
+    assert.ok(!reslugged.isError, reslugged.content[0].text);
+    const tab = JSON.parse(adapter.states['config.dashboard']).state.layouts[0].sections[0].tabs[1];
+    assert.equal(tab.name, 'Raumklima');
+    assert.equal(tab.slug, 'raum-klima');
+    assert.match(reslugged.content[0].text, /slug ist jetzt "raum-klima" \(vorher "klima"\)/);
+});
+
+const takenSlug = await client.callTool({
+    name: 'aura_rename',
+    arguments: {
+        kind: 'tab',
+        target: 'Raumklima',
+        slug: JSON.parse(adapter.states['config.dashboard']).state.layouts[0].sections[0].tabs[0].slug,
+    },
+});
+check('aura_rename refuses a slug a sibling already has', () => {
+    assert.ok(takenSlug.isError);
+    assert.match(takenSlug.content[0].text, /schon vergeben/);
 });
 
 // ── Deleting ─────────────────────────────────────────────────────────────────

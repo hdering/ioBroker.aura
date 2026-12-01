@@ -186,7 +186,7 @@ angewiesen, das JSON zum manuellen Import anzubieten.
 | `aura_copy_widget`                    | Ein Widget in einen anderen Tab kopieren oder verschieben (`mode:"move"`)                                      | write        |
 | `aura_presets` / `aura_insert_preset` | Widget-Vorlagen auflisten / eine einfügen                                                                      | read / write |
 | `aura_save_preset`                    | Ein vorhandenes Widget als Vorlage sichern                                                                     | write        |
-| `aura_rename`                         | Layout, Bereich, Tab, Popup oder Vorlage umbenennen — der Slug bleibt                                          | rename       |
+| `aura_rename`                         | Layout, Bereich, Tab, Popup oder Vorlage umbenennen — der Slug bleibt, außer `slug` ist angegeben              | rename       |
 | `aura_delete`                         | Widget, Tab, Bereich, Layout, Popup oder Vorlage löschen                                                       | delete       |
 | `aura_backups` / `aura_restore`       | Sicherungen auflisten / eine zurückspielen                                                                     | read / write |
 
