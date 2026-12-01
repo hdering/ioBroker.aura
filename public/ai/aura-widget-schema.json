@@ -1,7 +1,7 @@
 {
   "$meta": {
     "name": "AURA widget schema",
-    "auraVersion": "1.12.0",
+    "auraVersion": "1.12.1",
     "generator": "tools/schema/gen-widget-schema.mjs",
     "purpose": "Describes every AURA widget type so a JSON widget/tab config can be generated and pasted into the dashboard editor (\"Widget importieren\").",
     "usage": [
@@ -26044,7 +26044,7 @@
       "options": {
         "htmlTemplate": {
           "type": "string",
-          "description": "HTML-Vorlage für die Wertanzeige; {value} wird ersetzt."
+          "description": "HTML-Vorlage für die Wertanzeige. {dp} = der formatierte Wert des eigenen Datenpunkts ({dp}#feld bei JSON), {unit} und {color} wie im Widget, {adapter.0.id;round(1)} = Wert eines anderen Datenpunkts, {{ a + b }} = Ausdruck. Ein {value} gibt es nicht."
         },
         "showUnit": {
           "type": "boolean",

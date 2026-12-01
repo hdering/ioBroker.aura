@@ -551,7 +551,7 @@ export const WIDGET_OPTION_NOTES = {
         },
     },
     value: {
-        htmlTemplate: { description: 'HTML-Vorlage für die Wertanzeige; {value} wird ersetzt.' },
+        htmlTemplate: { description: 'HTML-Vorlage für die Wertanzeige. {dp} = der formatierte Wert des eigenen Datenpunkts ({dp}#feld bei JSON), {unit} und {color} wie im Widget, {adapter.0.id;round(1)} = Wert eines anderen Datenpunkts, {{ a + b }} = Ausdruck. Ein {value} gibt es nicht.' },
         valueTimeFormat: { description: 'Zeitstempel statt Zahl darstellen.' },
     },
     image: {
