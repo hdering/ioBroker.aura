@@ -3788,6 +3788,7 @@ export const en: Record<TranslationKey, string> = {
     'hdr.pickHint.title': 'Move the title: tap a place. In row 2 the card gets one row taller.',
     'hdr.pickHint.icon': 'Move the icon: tap one of the marked spots.',
     'hdr.chip.title': 'Title',
+    'hdr.divider': 'Divider',
     'hdr.chip.moveTitle': 'Move the title',
     'hdr.chip.moveIcon': 'Move the icon',
     'hdr.chip.titleHere': 'Title here',

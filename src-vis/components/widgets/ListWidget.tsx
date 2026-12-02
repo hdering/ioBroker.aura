@@ -210,6 +210,7 @@ export interface StaticListOptions
     sumFontSize?: number;
     /** Show divider lines between list entries (standard/compact layouts). Default true. */
     showDividers?: boolean;
+    headerDivider?: boolean; // divider under the header row (default on)
     /** Row spacing in the standard/compact layouts, independent of the text size (#890). Default 'normal'. */
     rowDensity?: ListRowDensity;
     /** Hide the frontend filter chip in the widget header. Default false. */
@@ -1228,7 +1229,9 @@ export function ListWidget({ config, editMode }: WidgetProps) {
         showTitle || showIcon || (opts.showSum && sumInfo) || masterSwitch || hasHeaderItems ? (
             <div
                 className="shrink-0 py-1.5 flex flex-col gap-1"
-                style={{ borderBottom: '1px solid var(--widget-border)' }}
+                style={{
+                    borderBottom: `1px solid ${opts.headerDivider === false ? 'transparent' : 'var(--widget-border)'}`,
+                }}
             >
                 <TitleRow align={titleAlign} className="flex items-center justify-between gap-1.5">
                     {showIcon && (

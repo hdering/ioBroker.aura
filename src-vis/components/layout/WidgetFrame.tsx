@@ -142,6 +142,7 @@ import {
     type IconPlace,
 } from './HeaderSlotsContext';
 import { HeaderItemsEditor } from '../config/HeaderItemsEditor';
+import { LIST_HEADER_TYPES } from './ListHeaderBox';
 import {
     groupBySlot,
     hasExpandedHeaderItems,
@@ -6616,6 +6617,7 @@ const DISPLAY_OPTION_KEYS = [
     'titleAlign',
     'iconPlace',
     'titleRow',
+    'headerDivider',
     'textLines',
     'transparent',
     'transparency',
@@ -10231,6 +10233,7 @@ function WidgetFrameInner({
                                                                         titleAllowed: hdrType !== 'mediaplayer',
                                                                         iconPickable: hdrType !== 'windowcontact',
                                                                         offByDefault: hdrType === 'menu',
+                                                                        dividerAllowed: LIST_HEADER_TYPES.has(hdrType),
                                                                         onChange: (patch) => setO(patch),
                                                                     }}
                                                                     onLayoutChange={(patch) => setO({ ...patch })}

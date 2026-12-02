@@ -18,7 +18,14 @@ import {
 import { CustomGridView } from './CustomGridView';
 import { useContentAutoHeight } from '../../hooks/useContentAutoHeight';
 import { NS } from '../../utils/namespace';
-import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
+import {
+    HeaderGroup,
+    HeaderSlotsInline,
+    HeaderSlotsRow2,
+    TitleRow,
+    useHasHeaderItems,
+} from '../layout/HeaderSlotsContext';
+import { ListHeaderBox, LIST_TITLE_CLS } from '../layout/ListHeaderBox';
 import { auraUrl } from '../../utils/basePath';
 
 // ── CalendarSource ─────────────────────────────────────────────────────────
@@ -918,6 +925,7 @@ export function CalendarWidget({ config, onLastChange }: WidgetProps) {
     const multiCal = sources.length > 1 || new Set(events.map((e) => e.sourceName).filter(Boolean)).size > 1;
     const layout = config.layout ?? 'default';
     const calFontScale = (options.calFontScale as number) ?? 1;
+    const hasHeaderItems = useHasHeaderItems();
     const multiDayMode = getMultiDayMode(options);
     const showSpan = multiDayMode === 'span' || multiDayMode === 'both';
     const showBadge = multiDayMode === 'badge' || multiDayMode === 'both';
@@ -998,32 +1006,34 @@ export function CalendarWidget({ config, onLastChange }: WidgetProps) {
     if (sources.length === 0) {
         return (
             <div ref={measureRef} className={`aura-widget-row flex flex-col ${rootHCls}`}>
-                <HeaderGroup>
-                    {(showTitle || showIcon) && (
-                        <TitleRow align={titleAlign} className="flex items-center gap-1 shrink-0 mb-1 min-w-0">
-                            {showIcon && (
-                                <WidgetIcon
-                                    className="aura-widget-icon"
-                                    size={iconSize}
-                                    style={{ '--aura-icon-color': 'var(--text-secondary)', flexShrink: 0 }}
-                                />
-                            )}
-                            {showTitle && (
-                                <p
-                                    className="aura-widget-title text-xs truncate flex-1 min-w-0"
-                                    style={{
-                                        '--aura-title-color': 'var(--text-secondary)',
-                                        textAlign: titleAlign as React.CSSProperties['textAlign'],
-                                    }}
-                                >
-                                    {config.title}
-                                </p>
-                            )}
-                            <HeaderSlotsInline />
-                        </TitleRow>
-                    )}
-                    <HeaderSlotsRow2 />
-                </HeaderGroup>
+                <ListHeaderBox divider={options.headerDivider !== false} show={showTitle || showIcon || hasHeaderItems}>
+                    <HeaderGroup>
+                        {(showTitle || showIcon) && (
+                            <TitleRow align={titleAlign} className="flex items-center gap-1 shrink-0 min-w-0">
+                                {showIcon && (
+                                    <WidgetIcon
+                                        className="aura-widget-icon"
+                                        size={iconSize}
+                                        style={{ '--aura-icon-color': 'var(--text-secondary)', flexShrink: 0 }}
+                                    />
+                                )}
+                                {showTitle && (
+                                    <p
+                                        className={LIST_TITLE_CLS}
+                                        style={{
+                                            '--aura-title-color': 'var(--text-secondary)',
+                                            textAlign: titleAlign as React.CSSProperties['textAlign'],
+                                        }}
+                                    >
+                                        {config.title}
+                                    </p>
+                                )}
+                                <HeaderSlotsInline />
+                            </TitleRow>
+                        )}
+                        <HeaderSlotsRow2 />
+                    </HeaderGroup>
+                </ListHeaderBox>
                 <div
                     className={`flex flex-col items-center justify-center ${autoHeight ? 'py-4' : 'flex-1'} gap-2 text-center`}
                 >
@@ -1038,32 +1048,33 @@ export function CalendarWidget({ config, onLastChange }: WidgetProps) {
     if (errors.length > 0 && events.length === 0) {
         return (
             <div ref={measureRef} className={`aura-widget-row flex flex-col gap-1.5 ${listRootCls}`}>
-                <div className="flex items-center justify-between shrink-0 gap-1 min-w-0">
-                    <div className="flex items-center gap-1 min-w-0 flex-1">
-                        {showIcon && (
-                            <WidgetIcon
-                                className="aura-widget-icon"
-                                size={iconSize}
-                                style={{ '--aura-icon-color': 'var(--text-secondary)', flexShrink: 0 }}
-                            />
-                        )}
-                        {showTitle && (
-                            <p
-                                className="aura-widget-title font-medium truncate flex-1 min-w-0"
-                                style={{
-                                    '--aura-title-color': 'var(--text-primary)',
-                                    fontSize: fs(11),
-                                    textAlign: titleAlign as React.CSSProperties['textAlign'],
-                                }}
-                            >
-                                {config.title}
-                            </p>
-                        )}
+                <ListHeaderBox divider={options.headerDivider !== false} spaced={false}>
+                    <div className="flex items-center justify-between shrink-0 gap-1 min-w-0">
+                        <div className="flex items-center gap-1 min-w-0 flex-1">
+                            {showIcon && (
+                                <WidgetIcon
+                                    className="aura-widget-icon"
+                                    size={iconSize}
+                                    style={{ '--aura-icon-color': 'var(--text-secondary)', flexShrink: 0 }}
+                                />
+                            )}
+                            {showTitle && (
+                                <p
+                                    className={LIST_TITLE_CLS}
+                                    style={{
+                                        '--aura-title-color': 'var(--text-secondary)',
+                                        textAlign: titleAlign as React.CSSProperties['textAlign'],
+                                    }}
+                                >
+                                    {config.title}
+                                </p>
+                            )}
+                        </div>
+                        <button onClick={fetchEvents} className="hover:opacity-70 shrink-0">
+                            <Spinner loading={loading} />
+                        </button>
                     </div>
-                    <button onClick={fetchEvents} className="hover:opacity-70 shrink-0">
-                        <Spinner loading={loading} />
-                    </button>
-                </div>
+                </ListHeaderBox>
                 <div className={`flex items-start gap-1.5 ${autoHeight ? '' : 'flex-1 overflow-hidden'}`}>
                     <AlertCircle size={13} className="shrink-0 mt-0.5" style={{ color: 'var(--accent-red)' }} />
                     <p className="leading-tight" style={{ color: 'var(--accent-red)', fontSize: fs(10) }}>
@@ -1079,11 +1090,11 @@ export function CalendarWidget({ config, onLastChange }: WidgetProps) {
         <>
             {loading && events.length === 0 ? (
                 <div className={`${emptyCls} flex items-center justify-center`}>
-                    <p style={{ color: 'var(--text-secondary)', fontSize: fs(11) }}>Lädt…</p>
+                    <p style={{ color: 'var(--text-secondary)', fontSize: fs(12) }}>Lädt…</p>
                 </div>
             ) : visibleEvents.length === 0 ? (
                 <div className={`${emptyCls} flex items-center justify-center`}>
-                    <p style={{ color: 'var(--text-secondary)', fontSize: fs(11) }}>
+                    <p style={{ color: 'var(--text-secondary)', fontSize: fs(12) }}>
                         {t('calendar.noDays', { days: daysAhead })}
                     </p>
                 </div>
@@ -1141,7 +1152,7 @@ export function CalendarWidget({ config, onLastChange }: WidgetProps) {
                                         <CalWeek
                                             label={weekLabel(ev.start, t)}
                                             show={weekFirst[idx]}
-                                            fontSize={fs(9)}
+                                            fontSize={fs(10)}
                                             style={{ marginTop: 2 }}
                                         />
                                     )}
@@ -1154,7 +1165,7 @@ export function CalendarWidget({ config, onLastChange }: WidgetProps) {
                                                     className="aura-cal-name"
                                                     style={{
                                                         color: ev.sourceColor,
-                                                        fontSize: fs(9),
+                                                        fontSize: fs(10),
                                                         textAlign: calNameAlign,
                                                     }}
                                                 >
@@ -1166,7 +1177,7 @@ export function CalendarWidget({ config, onLastChange }: WidgetProps) {
                                             style={{
                                                 color: important ? highlightColor : 'var(--text-primary)',
                                                 fontWeight: important || meta.isNext ? 700 : 500,
-                                                fontSize: fs(11),
+                                                fontSize: fs(12),
                                             }}
                                         >
                                             {important && !hideImportantIcon && (
@@ -1191,7 +1202,7 @@ export function CalendarWidget({ config, onLastChange }: WidgetProps) {
                                                                 ? ev.sourceColor
                                                                 : 'var(--text-secondary)',
                                                             fontWeight: meta.isToday ? 500 : 400,
-                                                            fontSize: fs(10),
+                                                            fontSize: fs(11),
                                                         }}
                                                     >
                                                         {formatEventDate(ev, t, showSpan, showEndTime)}
@@ -1202,7 +1213,7 @@ export function CalendarWidget({ config, onLastChange }: WidgetProps) {
                                                         ev={ev}
                                                         t={t}
                                                         color={important ? highlightColor : ev.sourceColor}
-                                                        fontSize={fs(9)}
+                                                        fontSize={fs(10)}
                                                     />
                                                 )}
                                             </div>
@@ -1212,7 +1223,7 @@ export function CalendarWidget({ config, onLastChange }: WidgetProps) {
                                                 <MapPin size={8} style={{ color: 'var(--text-secondary)' }} />
                                                 <p
                                                     className="aura-cal-location truncate"
-                                                    style={{ color: 'var(--text-secondary)', fontSize: fs(9) }}
+                                                    style={{ color: 'var(--text-secondary)', fontSize: fs(10) }}
                                                 >
                                                     {ev.location}
                                                 </p>
@@ -1231,11 +1242,11 @@ export function CalendarWidget({ config, onLastChange }: WidgetProps) {
         <>
             {loading && events.length === 0 ? (
                 <div className={`${emptyCls} flex items-center justify-center`}>
-                    <p style={{ color: 'var(--text-secondary)', fontSize: fs(11) }}>{t('calendar.loading')}</p>
+                    <p style={{ color: 'var(--text-secondary)', fontSize: fs(12) }}>{t('calendar.loading')}</p>
                 </div>
             ) : visibleEvents.length === 0 ? (
                 <div className={`${emptyCls} flex items-center justify-center`}>
-                    <p style={{ color: 'var(--text-secondary)', fontSize: fs(11) }}>{t('calendar.noEvents')}</p>
+                    <p style={{ color: 'var(--text-secondary)', fontSize: fs(12) }}>{t('calendar.noEvents')}</p>
                 </div>
             ) : (
                 <div className={`${listFillCls} flex flex-col gap-0.5`}>
@@ -1286,7 +1297,7 @@ export function CalendarWidget({ config, onLastChange }: WidgetProps) {
                                         <CalWeek
                                             label={weekLabel(ev.start, t)}
                                             show={weekFirst[idx]}
-                                            fontSize={fs(9)}
+                                            fontSize={fs(10)}
                                         />
                                     )}
                                     {showCalName && ev.showSourceName && ev.sourceName && (
@@ -1294,7 +1305,7 @@ export function CalendarWidget({ config, onLastChange }: WidgetProps) {
                                             name={ev.sourceName}
                                             allNames={calNames}
                                             color={ev.sourceColor}
-                                            fontSize={fs(9)}
+                                            fontSize={fs(10)}
                                             widthPercent={calNameWidth}
                                             align={calNameAlign}
                                         />
@@ -1304,7 +1315,7 @@ export function CalendarWidget({ config, onLastChange }: WidgetProps) {
                                         style={{
                                             color: important ? highlightColor : 'var(--text-primary)',
                                             fontWeight: important || meta.isNext ? 700 : 500,
-                                            fontSize: fs(11),
+                                            fontSize: fs(12),
                                         }}
                                     >
                                         {important && !hideImportantIcon && (
@@ -1324,7 +1335,7 @@ export function CalendarWidget({ config, onLastChange }: WidgetProps) {
                                             ev={ev}
                                             t={t}
                                             color={important ? highlightColor : ev.sourceColor}
-                                            fontSize={fs(9)}
+                                            fontSize={fs(10)}
                                         />
                                     )}
                                     {showDate && (
@@ -1333,7 +1344,7 @@ export function CalendarWidget({ config, onLastChange }: WidgetProps) {
                                             style={{
                                                 color: meta.isToday ? ev.sourceColor : 'var(--text-secondary)',
                                                 fontWeight: meta.isNext ? 600 : 400,
-                                                fontSize: fs(10),
+                                                fontSize: fs(11),
                                             }}
                                         >
                                             {formatEventDate(ev, t, showSpan, showEndTime)}
@@ -1623,32 +1634,34 @@ export function CalendarWidget({ config, onLastChange }: WidgetProps) {
     if (layout === 'minimal') {
         return (
             <div ref={measureRef} className={`aura-widget-row flex flex-col ${rootHCls}`}>
-                <HeaderGroup>
-                    {(showTitle || showIcon) && (
-                        <TitleRow align={titleAlign} className="flex items-center gap-1 shrink-0 mb-1 min-w-0">
-                            {showIcon && (
-                                <WidgetIcon
-                                    className="aura-widget-icon"
-                                    size={iconSize}
-                                    style={{ '--aura-icon-color': 'var(--text-secondary)', flexShrink: 0 }}
-                                />
-                            )}
-                            {showTitle && (
-                                <p
-                                    className="aura-widget-title text-xs truncate flex-1 min-w-0"
-                                    style={{
-                                        '--aura-title-color': 'var(--text-secondary)',
-                                        textAlign: titleAlign as React.CSSProperties['textAlign'],
-                                    }}
-                                >
-                                    {config.title}
-                                </p>
-                            )}
-                            <HeaderSlotsInline />
-                        </TitleRow>
-                    )}
-                    <HeaderSlotsRow2 />
-                </HeaderGroup>
+                <ListHeaderBox divider={options.headerDivider !== false} show={showTitle || showIcon || hasHeaderItems}>
+                    <HeaderGroup>
+                        {(showTitle || showIcon) && (
+                            <TitleRow align={titleAlign} className="flex items-center gap-1 shrink-0 min-w-0">
+                                {showIcon && (
+                                    <WidgetIcon
+                                        className="aura-widget-icon"
+                                        size={iconSize}
+                                        style={{ '--aura-icon-color': 'var(--text-secondary)', flexShrink: 0 }}
+                                    />
+                                )}
+                                {showTitle && (
+                                    <p
+                                        className={LIST_TITLE_CLS}
+                                        style={{
+                                            '--aura-title-color': 'var(--text-secondary)',
+                                            textAlign: titleAlign as React.CSSProperties['textAlign'],
+                                        }}
+                                    >
+                                        {config.title}
+                                    </p>
+                                )}
+                                <HeaderSlotsInline />
+                            </TitleRow>
+                        )}
+                        <HeaderSlotsRow2 />
+                    </HeaderGroup>
+                </ListHeaderBox>
                 {renderMinimalCount()}
             </div>
         );
@@ -1664,6 +1677,79 @@ export function CalendarWidget({ config, onLastChange }: WidgetProps) {
         return (
             <div ref={measureRef} className={`aura-widget-row flex flex-col ${rootHCls}`}>
                 {/* header row */}
+                <ListHeaderBox divider={options.headerDivider !== false} spaced={false}>
+                    <div className="flex items-center justify-between shrink-0 gap-1 min-w-0">
+                        <div className="flex items-center gap-1 min-w-0 flex-1">
+                            {showIcon && (
+                                <WidgetIcon
+                                    className="aura-widget-icon"
+                                    size={iconSize}
+                                    style={{ '--aura-icon-color': 'var(--text-secondary)', flexShrink: 0 }}
+                                />
+                            )}
+                            {showTitle && (
+                                <p
+                                    className={LIST_TITLE_CLS}
+                                    style={{
+                                        '--aura-title-color': 'var(--text-secondary)',
+                                        textAlign: titleAlign as React.CSSProperties['textAlign'],
+                                    }}
+                                >
+                                    {config.title}
+                                </p>
+                            )}
+                        </div>
+                        <button onClick={fetchEvents} className="hover:opacity-70 shrink-0">
+                            <Spinner loading={loading} />
+                        </button>
+                    </div>
+                </ListHeaderBox>
+
+                {renderCardBody()}
+            </div>
+        );
+    }
+
+    // ── AGENDA ───────────────────────────────────────────────────────────────
+    if (layout === 'agenda') {
+        return (
+            <div ref={measureRef} className={`aura-widget-row flex flex-col gap-1 ${eventRootCls}`} style={agendaBleed}>
+                <ListHeaderBox divider={options.headerDivider !== false} spaced={false}>
+                    <div className="flex items-center justify-between shrink-0 gap-1 min-w-0">
+                        <div className="flex items-center gap-1 min-w-0 flex-1">
+                            {showIcon && (
+                                <WidgetIcon
+                                    className="aura-widget-icon"
+                                    size={iconSize}
+                                    style={{ '--aura-icon-color': 'var(--text-secondary)', flexShrink: 0 }}
+                                />
+                            )}
+                            {showTitle && (
+                                <p
+                                    className={LIST_TITLE_CLS}
+                                    style={{
+                                        '--aura-title-color': 'var(--text-secondary)',
+                                        textAlign: titleAlign as React.CSSProperties['textAlign'],
+                                    }}
+                                >
+                                    {config.title}
+                                </p>
+                            )}
+                        </div>
+                        <button onClick={fetchEvents} className="hover:opacity-70 shrink-0">
+                            <Spinner loading={loading} />
+                        </button>
+                    </div>
+                </ListHeaderBox>
+                {renderAgendaList()}
+            </div>
+        );
+    }
+
+    // ── DEFAULT ──────────────────────────────────────────────────────────────
+    return (
+        <div ref={measureRef} className={`aura-widget-row flex flex-col gap-1.5 ${eventRootCls}`}>
+            <ListHeaderBox divider={options.headerDivider !== false} spaced={false}>
                 <div className="flex items-center justify-between shrink-0 gap-1 min-w-0">
                     <div className="flex items-center gap-1 min-w-0 flex-1">
                         {showIcon && (
@@ -1675,10 +1761,9 @@ export function CalendarWidget({ config, onLastChange }: WidgetProps) {
                         )}
                         {showTitle && (
                             <p
-                                className="aura-widget-title truncate flex-1 min-w-0"
+                                className={LIST_TITLE_CLS}
                                 style={{
                                     '--aura-title-color': 'var(--text-secondary)',
-                                    fontSize: fs(11),
                                     textAlign: titleAlign as React.CSSProperties['textAlign'],
                                 }}
                             >
@@ -1690,76 +1775,7 @@ export function CalendarWidget({ config, onLastChange }: WidgetProps) {
                         <Spinner loading={loading} />
                     </button>
                 </div>
-
-                {renderCardBody()}
-            </div>
-        );
-    }
-
-    // ── AGENDA ───────────────────────────────────────────────────────────────
-    if (layout === 'agenda') {
-        return (
-            <div ref={measureRef} className={`aura-widget-row flex flex-col gap-1 ${eventRootCls}`} style={agendaBleed}>
-                <div className="flex items-center justify-between shrink-0 mb-0.5 gap-1 min-w-0">
-                    <div className="flex items-center gap-1 min-w-0 flex-1">
-                        {showIcon && (
-                            <WidgetIcon
-                                className="aura-widget-icon"
-                                size={iconSize}
-                                style={{ '--aura-icon-color': 'var(--text-secondary)', flexShrink: 0 }}
-                            />
-                        )}
-                        {showTitle && (
-                            <p
-                                className="aura-widget-title font-medium truncate flex-1 min-w-0"
-                                style={{
-                                    '--aura-title-color': 'var(--text-secondary)',
-                                    fontSize: fs(11),
-                                    textAlign: titleAlign as React.CSSProperties['textAlign'],
-                                }}
-                            >
-                                {config.title}
-                            </p>
-                        )}
-                    </div>
-                    <button onClick={fetchEvents} className="hover:opacity-70 shrink-0">
-                        <Spinner loading={loading} />
-                    </button>
-                </div>
-                {renderAgendaList()}
-            </div>
-        );
-    }
-
-    // ── DEFAULT ──────────────────────────────────────────────────────────────
-    return (
-        <div ref={measureRef} className={`aura-widget-row flex flex-col gap-1.5 ${eventRootCls}`}>
-            <div className="flex items-center justify-between shrink-0 gap-1 min-w-0">
-                <div className="flex items-center gap-1 min-w-0 flex-1">
-                    {showIcon && (
-                        <WidgetIcon
-                            className="aura-widget-icon"
-                            size={iconSize}
-                            style={{ '--aura-icon-color': 'var(--text-secondary)', flexShrink: 0 }}
-                        />
-                    )}
-                    {showTitle && (
-                        <p
-                            className="aura-widget-title font-medium truncate flex-1 min-w-0"
-                            style={{
-                                '--aura-title-color': 'var(--text-secondary)',
-                                fontSize: fs(11),
-                                textAlign: titleAlign as React.CSSProperties['textAlign'],
-                            }}
-                        >
-                            {config.title}
-                        </p>
-                    )}
-                </div>
-                <button onClick={fetchEvents} className="hover:opacity-70 shrink-0">
-                    <Spinner loading={loading} />
-                </button>
-            </div>
+            </ListHeaderBox>
 
             {renderDefaultList()}
         </div>

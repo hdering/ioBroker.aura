@@ -3823,6 +3823,7 @@ export const de = {
     'hdr.pickHint.title': 'Titel verschieben: einen Platz antippen. In Zeile 2 wird die Karte eine Zeile höher.',
     'hdr.pickHint.icon': 'Icon verschieben: eine der markierten Stellen antippen.',
     'hdr.chip.title': 'Titel',
+    'hdr.divider': 'Trennlinie',
     'hdr.chip.moveTitle': 'Titel verschieben',
     'hdr.chip.moveIcon': 'Icon verschieben',
     'hdr.chip.titleHere': 'Titel hierher',

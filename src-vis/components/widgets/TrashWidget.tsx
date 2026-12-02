@@ -22,7 +22,14 @@ import { DatapointPicker } from '../config/DatapointPicker';
 import { ColorPicker } from '../common/ColorPicker';
 import type { WidgetProps, WidgetConfig } from '../../types';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
-import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
+import {
+    HeaderGroup,
+    HeaderSlotsInline,
+    HeaderSlotsRow2,
+    TitleRow,
+    useHasHeaderItems,
+} from '../layout/HeaderSlotsContext';
+import { ListHeaderBox, LIST_TITLE_CLS } from '../layout/ListHeaderBox';
 
 // ── Icon registry ──────────────────────────────────────────────────────────
 
@@ -132,36 +139,39 @@ export function TrashWidget({ config }: WidgetProps) {
     const iconSize = (opts.iconSize as number) || 20;
     const titleAlign = (opts.titleAlign as string) ?? 'left';
     const WidgetIcon = getWidgetIcon(opts.icon as string | undefined, Truck);
+    const hasHeaderItems = useHasHeaderItems();
 
     if (bins.length === 0) {
         return (
             <div className="aura-widget-row flex flex-col h-full">
-                <HeaderGroup>
-                    {(showTitle || showIcon) && (
-                        <TitleRow align={titleAlign} className="flex items-center gap-1 shrink-0 mb-1 min-w-0">
-                            {showIcon && (
-                                <WidgetIcon
-                                    className="aura-widget-icon"
-                                    size={iconSize}
-                                    style={{ '--aura-icon-color': 'var(--text-secondary)', flexShrink: 0 }}
-                                />
-                            )}
-                            {showTitle && (
-                                <p
-                                    className="aura-widget-title text-xs truncate flex-1 min-w-0"
-                                    style={{
-                                        '--aura-title-color': 'var(--text-secondary)',
-                                        textAlign: titleAlign as React.CSSProperties['textAlign'],
-                                    }}
-                                >
-                                    {config.title}
-                                </p>
-                            )}
-                            <HeaderSlotsInline />
-                        </TitleRow>
-                    )}
-                    <HeaderSlotsRow2 />
-                </HeaderGroup>
+                <ListHeaderBox divider={opts.headerDivider !== false} show={showTitle || showIcon || hasHeaderItems}>
+                    <HeaderGroup>
+                        {(showTitle || showIcon) && (
+                            <TitleRow align={titleAlign} className="flex items-center gap-1 shrink-0 min-w-0">
+                                {showIcon && (
+                                    <WidgetIcon
+                                        className="aura-widget-icon"
+                                        size={iconSize}
+                                        style={{ '--aura-icon-color': 'var(--text-secondary)', flexShrink: 0 }}
+                                    />
+                                )}
+                                {showTitle && (
+                                    <p
+                                        className={LIST_TITLE_CLS}
+                                        style={{
+                                            '--aura-title-color': 'var(--text-secondary)',
+                                            textAlign: titleAlign as React.CSSProperties['textAlign'],
+                                        }}
+                                    >
+                                        {config.title}
+                                    </p>
+                                )}
+                                <HeaderSlotsInline />
+                            </TitleRow>
+                        )}
+                        <HeaderSlotsRow2 />
+                    </HeaderGroup>
+                </ListHeaderBox>
                 <div
                     className="flex flex-col items-center justify-center flex-1 gap-2"
                     style={{ color: 'var(--text-secondary)' }}
@@ -177,32 +187,34 @@ export function TrashWidget({ config }: WidgetProps) {
 
     return (
         <div className="aura-widget-row flex flex-col h-full">
-            <HeaderGroup>
-                {(showTitle || showIcon) && (
-                    <TitleRow align={titleAlign} className="flex items-center gap-1 shrink-0 mb-1 min-w-0">
-                        {showIcon && (
-                            <WidgetIcon
-                                className="aura-widget-icon"
-                                size={iconSize}
-                                style={{ '--aura-icon-color': 'var(--text-secondary)', flexShrink: 0 }}
-                            />
-                        )}
-                        {showTitle && (
-                            <p
-                                className="aura-widget-title text-xs truncate flex-1 min-w-0"
-                                style={{
-                                    '--aura-title-color': 'var(--text-secondary)',
-                                    textAlign: titleAlign as React.CSSProperties['textAlign'],
-                                }}
-                            >
-                                {config.title}
-                            </p>
-                        )}
-                        <HeaderSlotsInline />
-                    </TitleRow>
-                )}
-                <HeaderSlotsRow2 />
-            </HeaderGroup>
+            <ListHeaderBox divider={opts.headerDivider !== false} show={showTitle || showIcon || hasHeaderItems}>
+                <HeaderGroup>
+                    {(showTitle || showIcon) && (
+                        <TitleRow align={titleAlign} className="flex items-center gap-1 shrink-0 min-w-0">
+                            {showIcon && (
+                                <WidgetIcon
+                                    className="aura-widget-icon"
+                                    size={iconSize}
+                                    style={{ '--aura-icon-color': 'var(--text-secondary)', flexShrink: 0 }}
+                                />
+                            )}
+                            {showTitle && (
+                                <p
+                                    className={LIST_TITLE_CLS}
+                                    style={{
+                                        '--aura-title-color': 'var(--text-secondary)',
+                                        textAlign: titleAlign as React.CSSProperties['textAlign'],
+                                    }}
+                                >
+                                    {config.title}
+                                </p>
+                            )}
+                            <HeaderSlotsInline />
+                        </TitleRow>
+                    )}
+                    <HeaderSlotsRow2 />
+                </HeaderGroup>
+            </ListHeaderBox>
             <div className="flex-1 flex flex-wrap items-start justify-center gap-4 content-start min-h-0">
                 {bins.map((bin) => (
                     <BinDisplay key={bin.id} bin={bin} size={binSize} />

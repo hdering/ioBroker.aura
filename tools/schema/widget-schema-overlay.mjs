@@ -25,6 +25,7 @@ export const KEY_DESCRIPTIONS = {
     icon: 'Icon: Lucide-Name ("Lightbulb"), Iconify-ID ("mdi:garage") oder Datei eines installierten ioBroker-Icon-Adapters ("iob:<adapter>/<pfad>", z. B. "iob:icons-mfd-svg/light_light_dim_100.svg"; Endung "#original" behält die Farben einer SVG, "#tint" färbt ein einfarbiges PNG in der Icon-Farbe ein; sonst hat ein PNG seine eigenen Farben). Leer = Standard-Icon des Typs.',
     iconSize: 'Icongröße in px.',
     titleAlign: 'Ausrichtung des Titels: left, center oder right.',
+    headerDivider: 'Trennlinie unter der Kopfzeile (Listen, Müllabfuhr, Kalender). Standard an; false blendet sie aus, der Platz bleibt.',
     titlePosition: 'Position der Titelzeile im Widget.',
     contentPosition:
         'Position des Inhalts in der Karte als Zweibuchstaben-Code aus Zeile (t/c/b) und Spalte (l/c/r), z. B. "cc" = zentriert.',
@@ -2510,8 +2511,9 @@ export const WIDGET_OPTION_NOTES = {
         dateFormat: { description: 'Datumsformat der Abholtermine.' },
         binSize: { description: 'Größe einer Tonnenkachel in px.' },
         listBinSize: { description: 'Größe einer Tonnenkachel im Listenlayout in px.' },
-        nameFontSize: { description: 'Schriftgröße des Tonnennamens in px. 0 = automatisch.' },
-        daysFontSize: { description: 'Schriftgröße der Tagesangabe in px. 0 = automatisch.' },
+        nameFontSize: { description: 'Schriftgröße des Tonnennamens in px. Leer = 12 (Layouts list/compact, wie die Liste) bzw. 10.' },
+        daysFontSize: { description: 'Schriftgröße der Tagesangabe in px. Leer = 12 (Layouts list/compact) bzw. 10.' },
+        dateFontSize: { description: 'Schriftgröße des Datums in px. Leer = 11 (Layouts list/compact) bzw. 9.' },
     },
     carousel: {
         items: { description: 'Die Elemente des Karussells.' },

@@ -250,6 +250,7 @@ export interface AutoListOptions
     sumFontSize?: number;
     /** Show divider lines between list entries (standard/compact layouts). Default true. */
     showDividers?: boolean;
+    headerDivider?: boolean; // divider under the header row (default on)
     /** Row spacing in the standard/compact layouts, independent of the text size (#890). Default 'normal'. */
     rowDensity?: ListRowDensity;
     /** Show last-change timestamp under every entry (global toggle — dynamic list has no per-DP config). */
@@ -1614,7 +1615,9 @@ export function AutoListWidget({ config, editMode, onConfigChange }: WidgetProps
         showTitle || showIcon || (opts.showSum && sumInfo) || masterSwitch || hasHeaderItems ? (
             <div
                 className="shrink-0 py-1.5 flex flex-col gap-1"
-                style={{ borderBottom: '1px solid var(--widget-border)' }}
+                style={{
+                    borderBottom: `1px solid ${opts.headerDivider === false ? 'transparent' : 'var(--widget-border)'}`,
+                }}
             >
                 <TitleRow align={titleAlign} className="flex items-center justify-between gap-1.5">
                     <div className="flex items-center gap-1.5 min-w-0 flex-1">

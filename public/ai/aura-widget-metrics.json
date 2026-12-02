@@ -2,7 +2,7 @@
   "$meta": {
     "name": "AURA widget height metrics",
     "generator": "tools/schema/measure-widget-metrics.mjs",
-    "measured": "2026-11-26",
+    "measured": "2026-12-02",
     "reference": {
       "fontScale": 1,
       "widgetPaddingPx": 16

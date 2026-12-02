@@ -177,6 +177,8 @@ export interface HeaderHeadProps {
     iconPickable: boolean;
     /** Own colour / size for title and icon (not on a group — its children would inherit them). */
     styleAllowed?: boolean;
+    /** The widget draws a divider under its header (list-like widgets): option headerDivider. */
+    dividerAllowed?: boolean;
     /** Title and symbol stay off until switched on (the menu had no header before #949). */
     offByDefault?: boolean;
     /** Writes plain widget options: showIcon, icon, iconSize, iconColor, showTitle, titleColor, titleSize. */
@@ -300,6 +302,21 @@ function HeadRows({
                                 autoText={t('common.auto')}
                             />
                         )
+                    }
+                />
+            )}
+            {head.dividerAllowed && (
+                <SettingsLine
+                    data-head-divider=""
+                    label={t('hdr.divider')}
+                    toggle={
+                        <Toggle
+                            on={o.headerDivider !== false}
+                            onFlip={() =>
+                                head.onChange({ headerDivider: o.headerDivider === false ? undefined : false })
+                            }
+                            attr="divider"
+                        />
                     }
                 />
             )}

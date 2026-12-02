@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Truck, CalendarCheck2, Database } from 'lucide-react';
 import { useDatapoint } from '../../hooks/useDatapoint';
+import { ListHeaderBox, LIST_TITLE_CLS } from '../layout/ListHeaderBox';
 import { DatapointPicker } from '../config/DatapointPicker';
 import type { WidgetProps, WidgetConfig } from '../../types';
 import { TRASH_ICON_OPTIONS, ICON_MAP } from './TrashWidget';
@@ -281,6 +282,13 @@ function BinLine({
     );
 }
 
+// Row text of the list-like layouts matches the static list (12 px); the bins keep their small captions.
+function defaultFontSizes(layout: string): { name: number; days: number; date: number } {
+    return layout === 'list' || layout === 'compact'
+        ? { name: 12, days: 12, date: 11 }
+        : { name: 10, days: 10, date: 9 };
+}
+
 // ── Shared title row ───────────────────────────────────────────────────────
 
 function TitleRow({
@@ -299,26 +307,28 @@ function TitleRow({
     showIcon: boolean;
 }) {
     return (
-        <div className="flex items-center gap-1 shrink-0 mb-1 min-w-0">
-            {showIcon && (
-                <TitleIcon
-                    className="aura-widget-icon"
-                    size={iconSize}
-                    style={{ '--aura-icon-color': 'var(--text-secondary)', flexShrink: 0 }}
-                />
-            )}
-            {showTitle && (
-                <p
-                    className="aura-widget-title text-xs truncate flex-1 min-w-0"
-                    style={{
-                        '--aura-title-color': 'var(--text-secondary)',
-                        textAlign: titleAlign as React.CSSProperties['textAlign'],
-                    }}
-                >
-                    {config.title}
-                </p>
-            )}
-        </div>
+        <ListHeaderBox divider={config.options?.headerDivider !== false}>
+            <div className="flex items-center gap-1 shrink-0 min-w-0">
+                {showIcon && (
+                    <TitleIcon
+                        className="aura-widget-icon"
+                        size={iconSize}
+                        style={{ '--aura-icon-color': 'var(--text-secondary)', flexShrink: 0 }}
+                    />
+                )}
+                {showTitle && (
+                    <p
+                        className={LIST_TITLE_CLS}
+                        style={{
+                            '--aura-title-color': 'var(--text-secondary)',
+                            textAlign: titleAlign as React.CSSProperties['textAlign'],
+                        }}
+                    >
+                        {config.title}
+                    </p>
+                )}
+            </div>
+        </ListHeaderBox>
     );
 }
 
@@ -341,9 +351,10 @@ export function TrashScheduleWidget({ config }: WidgetProps) {
     const dateFormat = (o.dateFormat as string | undefined) ?? 'dd.MM.';
     const layout = (config.layout as string | undefined) ?? 'default';
     const dotSize = (o.dotSize as number | undefined) ?? 12;
-    const nameFontSize = (o.nameFontSize as number | undefined) ?? 10;
-    const daysFontSize = (o.daysFontSize as number | undefined) ?? 10;
-    const dateFontSize = (o.dateFontSize as number | undefined) ?? 9;
+    const fontDef = defaultFontSizes(layout);
+    const nameFontSize = (o.nameFontSize as number | undefined) ?? fontDef.name;
+    const daysFontSize = (o.daysFontSize as number | undefined) ?? fontDef.days;
+    const dateFontSize = (o.dateFontSize as number | undefined) ?? fontDef.date;
     const binSizeOpt = o.binSize as number | undefined;
     const listBinSize = (o.listBinSize as number | undefined) ?? 36;
     const maxEntries = (o.maxEntries as number | undefined) ?? 0;
@@ -545,9 +556,10 @@ export function TrashScheduleConfig({
     const dotSize = (o.dotSize as number | undefined) ?? 12;
     const layout = (config.layout as string | undefined) ?? 'default';
     const dateFormat = (o.dateFormat as string | undefined) ?? 'dd.MM.';
-    const nameFontSize = (o.nameFontSize as number | undefined) ?? 10;
-    const daysFontSize = (o.daysFontSize as number | undefined) ?? 10;
-    const dateFontSize = (o.dateFontSize as number | undefined) ?? 9;
+    const fontDef = defaultFontSizes(layout);
+    const nameFontSize = (o.nameFontSize as number | undefined) ?? fontDef.name;
+    const daysFontSize = (o.daysFontSize as number | undefined) ?? fontDef.days;
+    const dateFontSize = (o.dateFontSize as number | undefined) ?? fontDef.date;
     const binSizeOpt = (o.binSize as number | undefined) ?? 0;
     const listBinSize = (o.listBinSize as number | undefined) ?? 36;
     const maxEntries = (o.maxEntries as number | undefined) ?? 0;
