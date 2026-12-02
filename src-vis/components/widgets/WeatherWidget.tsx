@@ -288,8 +288,16 @@ export function WeatherWidget({ config }: WidgetProps) {
     // before scaling instead of going into the scaled baseline.
     const gapExtraPx = forecastRowGap > 0 && fcRows > 1 ? (fcRows - 1) * (forecastRowGap - 0.375) * 16 : 0;
     const warnReserve = showWarnings ? 110 : 0; // ≈ room for two compact alert boxes
-    const baseContentH = Math.max(60, titleRowH + headerH + fcRows * 22 + warnReserve + 8);
-    const scaleW = size.w / 260;
+    // compact and minimal draw neither the title row nor the forecast: their own
+    // block is the baseline (compact one line, tight line height, ≈ 24 px; minimal symbol over temperature
+    // ≈ 92 px in a ≈ 120 px column). With the default baseline both sat at the 0.55 floor.
+    const baseContentH =
+        layout === 'compact'
+            ? 24
+            : layout === 'minimal'
+              ? 92 + warnReserve
+              : Math.max(60, titleRowH + headerH + fcRows * 22 + warnReserve + 8);
+    const scaleW = size.w / (layout === 'minimal' ? 120 : 260);
     const scaleH = Math.max(1, size.h - gapExtraPx) / baseContentH;
     const scaleCap = showWarnings ? 1.5 : 2.4; // keep the weather block from eating the warnings' space
     const scaleAuto = Math.max(0.55, Math.min(scaleCap, Math.min(scaleW, scaleH)));
@@ -755,11 +763,14 @@ export function WeatherWidget({ config }: WidgetProps) {
             <span style={{ fontSize: fs(1.4), lineHeight: 1, flexShrink: 0 }}>{info.emoji}</span>
             <span
                 className="font-bold tabular-nums shrink-0"
-                style={{ color: 'var(--text-primary)', fontSize: fs(1.25) }}
+                style={{ color: 'var(--text-primary)', fontSize: fs(1.25), lineHeight: 1.2 }}
             >
                 {tempStr}
             </span>
-            <span className="flex-1 truncate min-w-0" style={{ color: 'var(--text-secondary)', fontSize: fs(0.75) }}>
+            <span
+                className="flex-1 truncate min-w-0"
+                style={{ color: 'var(--text-secondary)', fontSize: fs(0.75), lineHeight: 1.2 }}
+            >
                 {info.desc}
                 {locationName ? ` · ${locationName}` : ''}
             </span>
