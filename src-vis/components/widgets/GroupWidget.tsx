@@ -40,7 +40,7 @@ import {
     withContentHeights,
 } from '../../utils/groupLayout';
 import { clearResizeSize, showResizeSize } from '../../utils/resizeSizeBadge';
-import { ContentAutoHeightBlockedContext } from '../../hooks/useContentAutoHeight';
+import { ContentAutoHeightBlockedContext, StackedLayoutContext } from '../../hooks/useContentAutoHeight';
 import { mirrorAutoHeightView, stacksToContent, usesContentAutoHeight } from '../../utils/autoHeight';
 import { findDashboardWidget, mirrorTargetWidgetId } from '../../utils/mirrorSource';
 import { useDashboardStore } from '../../store/dashboardStore';
@@ -792,133 +792,136 @@ export function GroupWidget({ config, editMode, onConfigChange }: WidgetProps) {
     });
 
     return (
-        <div
-            className={`aura-widget-row relative flex flex-col h-full ${isCollapsed ? 'justify-center' : ''}`}
-            {...dragHandlers}
-        >
-            {isDragOver && (
-                <div
-                    className="nodrag pointer-events-none absolute inset-0 z-20 rounded-[inherit] border-2 border-dashed flex items-center justify-center"
-                    style={{
-                        borderColor: 'var(--accent)',
-                        background: 'color-mix(in srgb, var(--accent) 10%, transparent)',
-                    }}
-                >
-                    <p className="text-sm font-medium" style={{ color: 'var(--accent)' }}>
-                        {t('group.dropHere')}
-                    </p>
-                </div>
-            )}
-            {titleBar}
-
-            {/* Inner scrollable grid area – stop propagation so outer RGL doesn't
-          intercept drags meant for the inner grid */}
+        // A grid, not a stack: children keep their designed rows even on the phone (#1053).
+        <StackedLayoutContext.Provider value={false}>
             <div
-                ref={containerRef}
-                // `filled` groups: no CSS padding — the equal margin on all four sides
-                // comes from RGL containerPadding (GROUP_GAP) with the children scaled
-                // to fill, so the box hugs its rows without an extra empty row.
-                // Overflow hidden in BOTH views: the box is derived from the children,
-                // so the grid itself always fits, but a child whose own content needs
-                // more room than its cell (a widget at 1-2 grid rows, or a small row
-                // height) spills past it — WidgetFrame is deliberately overflow-visible
-                // for badges. In the editor that spill used to raise the group's
-                // scrollbar while the frontend clipped it, so the two views disagreed.
-                // autoShrink keeps the classic p-1 inset and its scroll behaviour.
-                // `nodrag` in the editor: touch drags reach the outer grid through
-                // native listeners that stopPropagation cannot stop, so a child's grip
-                // must also be a cancel area for the group's own item (#699).
-                className={`flex-1 min-h-0 ${filled ? 'p-0 overflow-hidden' : 'overflow-auto p-1'} ${editMode ? 'nodrag' : ''}`}
-                style={isCollapsed ? { display: 'none' } : undefined}
-                onMouseDown={editMode ? (e) => e.stopPropagation() : undefined}
-                onPointerDown={editMode ? (e) => e.stopPropagation() : undefined}
+                className={`aura-widget-row relative flex flex-col h-full ${isCollapsed ? 'justify-center' : ''}`}
+                {...dragHandlers}
             >
-                {width > 0 && !isCollapsed && (
-                    <ReactGridLayout
-                        layout={layout}
-                        cols={cols}
-                        rowHeight={rowHeight}
-                        width={width}
-                        isDraggable={gridEdit.editable}
-                        isResizable={gridEdit.editable}
-                        compactType={editMode ? 'vertical' : null}
-                        draggableCancel=".nodrag"
-                        draggableHandle={gridEdit.draggableHandle}
-                        onDragStart={(_l, _o, _n, _p, e) => gridEdit.onInteractStart(e)}
-                        onDrag={(_l, _o, _n, _p, e, node) => gridEdit.onInteract(e, node)}
-                        onResizeStart={(_l, _o, _n, _p, e) => gridEdit.onInteractStart(e)}
-                        onDragStop={(newLayout, _o, _n, _p, e) => {
-                            if (!editMode || !gridEdit.mayPersist(e)) return;
-                            let changed = false;
-                            const updated = children.map((c) => {
-                                const pos = newLayout.find((l) => l.i === c.id);
-                                if (!pos) return c;
-                                // A derived (auto-height) h is never written back.
-                                const h = usesContentAutoHeight(c) ? c.gridPos.h : pos.h;
-                                if (
-                                    pos.x === c.gridPos.x &&
-                                    pos.y === c.gridPos.y &&
-                                    pos.w === c.gridPos.w &&
-                                    h === c.gridPos.h
-                                )
-                                    return c;
-                                changed = true;
-                                return { ...c, gridPos: { x: pos.x, y: pos.y, w: pos.w, h } };
-                            });
-                            if (changed) {
-                                setChildren(updated);
-                                shrinkToFit(updated);
-                            }
+                {isDragOver && (
+                    <div
+                        className="nodrag pointer-events-none absolute inset-0 z-20 rounded-[inherit] border-2 border-dashed flex items-center justify-center"
+                        style={{
+                            borderColor: 'var(--accent)',
+                            background: 'color-mix(in srgb, var(--accent) 10%, transparent)',
                         }}
-                        onResize={(_l, _o, newItem, _p, e, node) => {
-                            gridEdit.onInteract(e, node);
-                            showResizeSize(node, newItem);
-                        }}
-                        onResizeStop={(newLayout, _o, _n, _p, e, node) => {
-                            clearResizeSize(node);
-                            if (!editMode || !gridEdit.mayPersist(e)) return;
-                            let changed = false;
-                            const updated = children.map((c) => {
-                                const pos = newLayout.find((l) => l.i === c.id);
-                                if (!pos) return c;
-                                // A derived (auto-height) h is never written back.
-                                const h = usesContentAutoHeight(c) ? c.gridPos.h : pos.h;
-                                if (
-                                    pos.x === c.gridPos.x &&
-                                    pos.y === c.gridPos.y &&
-                                    pos.w === c.gridPos.w &&
-                                    h === c.gridPos.h
-                                )
-                                    return c;
-                                changed = true;
-                                return { ...c, gridPos: { x: pos.x, y: pos.y, w: pos.w, h } };
-                            });
-                            if (changed) {
-                                setChildren(updated);
-                                shrinkToFit(updated);
-                            }
-                        }}
-                        margin={filled ? [pitch.gap, pitch.gap] : [gridGap, gridGap]}
-                        containerPadding={filled ? [pitch.inset, pitch.inset] : [0, 0]}
                     >
-                        {gridChildren.map((child) => (
-                            <div key={child.id}>
-                                <WidgetFrame
-                                    config={child}
-                                    editMode={editMode}
-                                    onRemove={removeChild}
-                                    onConfigChange={changeChild}
-                                    onDuplicate={duplicatorOf(child.id)}
-                                    inGroup
-                                />
-                            </div>
-                        ))}
-                    </ReactGridLayout>
+                        <p className="text-sm font-medium" style={{ color: 'var(--accent)' }}>
+                            {t('group.dropHere')}
+                        </p>
+                    </div>
                 )}
+                {titleBar}
 
-                {children.length === 0 && !editMode && <GroupEmptyState loading={isLoading} />}
+                {/* Inner scrollable grid area – stop propagation so outer RGL doesn't
+          intercept drags meant for the inner grid */}
+                <div
+                    ref={containerRef}
+                    // `filled` groups: no CSS padding — the equal margin on all four sides
+                    // comes from RGL containerPadding (GROUP_GAP) with the children scaled
+                    // to fill, so the box hugs its rows without an extra empty row.
+                    // Overflow hidden in BOTH views: the box is derived from the children,
+                    // so the grid itself always fits, but a child whose own content needs
+                    // more room than its cell (a widget at 1-2 grid rows, or a small row
+                    // height) spills past it — WidgetFrame is deliberately overflow-visible
+                    // for badges. In the editor that spill used to raise the group's
+                    // scrollbar while the frontend clipped it, so the two views disagreed.
+                    // autoShrink keeps the classic p-1 inset and its scroll behaviour.
+                    // `nodrag` in the editor: touch drags reach the outer grid through
+                    // native listeners that stopPropagation cannot stop, so a child's grip
+                    // must also be a cancel area for the group's own item (#699).
+                    className={`flex-1 min-h-0 ${filled ? 'p-0 overflow-hidden' : 'overflow-auto p-1'} ${editMode ? 'nodrag' : ''}`}
+                    style={isCollapsed ? { display: 'none' } : undefined}
+                    onMouseDown={editMode ? (e) => e.stopPropagation() : undefined}
+                    onPointerDown={editMode ? (e) => e.stopPropagation() : undefined}
+                >
+                    {width > 0 && !isCollapsed && (
+                        <ReactGridLayout
+                            layout={layout}
+                            cols={cols}
+                            rowHeight={rowHeight}
+                            width={width}
+                            isDraggable={gridEdit.editable}
+                            isResizable={gridEdit.editable}
+                            compactType={editMode ? 'vertical' : null}
+                            draggableCancel=".nodrag"
+                            draggableHandle={gridEdit.draggableHandle}
+                            onDragStart={(_l, _o, _n, _p, e) => gridEdit.onInteractStart(e)}
+                            onDrag={(_l, _o, _n, _p, e, node) => gridEdit.onInteract(e, node)}
+                            onResizeStart={(_l, _o, _n, _p, e) => gridEdit.onInteractStart(e)}
+                            onDragStop={(newLayout, _o, _n, _p, e) => {
+                                if (!editMode || !gridEdit.mayPersist(e)) return;
+                                let changed = false;
+                                const updated = children.map((c) => {
+                                    const pos = newLayout.find((l) => l.i === c.id);
+                                    if (!pos) return c;
+                                    // A derived (auto-height) h is never written back.
+                                    const h = usesContentAutoHeight(c) ? c.gridPos.h : pos.h;
+                                    if (
+                                        pos.x === c.gridPos.x &&
+                                        pos.y === c.gridPos.y &&
+                                        pos.w === c.gridPos.w &&
+                                        h === c.gridPos.h
+                                    )
+                                        return c;
+                                    changed = true;
+                                    return { ...c, gridPos: { x: pos.x, y: pos.y, w: pos.w, h } };
+                                });
+                                if (changed) {
+                                    setChildren(updated);
+                                    shrinkToFit(updated);
+                                }
+                            }}
+                            onResize={(_l, _o, newItem, _p, e, node) => {
+                                gridEdit.onInteract(e, node);
+                                showResizeSize(node, newItem);
+                            }}
+                            onResizeStop={(newLayout, _o, _n, _p, e, node) => {
+                                clearResizeSize(node);
+                                if (!editMode || !gridEdit.mayPersist(e)) return;
+                                let changed = false;
+                                const updated = children.map((c) => {
+                                    const pos = newLayout.find((l) => l.i === c.id);
+                                    if (!pos) return c;
+                                    // A derived (auto-height) h is never written back.
+                                    const h = usesContentAutoHeight(c) ? c.gridPos.h : pos.h;
+                                    if (
+                                        pos.x === c.gridPos.x &&
+                                        pos.y === c.gridPos.y &&
+                                        pos.w === c.gridPos.w &&
+                                        h === c.gridPos.h
+                                    )
+                                        return c;
+                                    changed = true;
+                                    return { ...c, gridPos: { x: pos.x, y: pos.y, w: pos.w, h } };
+                                });
+                                if (changed) {
+                                    setChildren(updated);
+                                    shrinkToFit(updated);
+                                }
+                            }}
+                            margin={filled ? [pitch.gap, pitch.gap] : [gridGap, gridGap]}
+                            containerPadding={filled ? [pitch.inset, pitch.inset] : [0, 0]}
+                        >
+                            {gridChildren.map((child) => (
+                                <div key={child.id}>
+                                    <WidgetFrame
+                                        config={child}
+                                        editMode={editMode}
+                                        onRemove={removeChild}
+                                        onConfigChange={changeChild}
+                                        onDuplicate={duplicatorOf(child.id)}
+                                        inGroup
+                                    />
+                                </div>
+                            ))}
+                        </ReactGridLayout>
+                    )}
+
+                    {children.length === 0 && !editMode && <GroupEmptyState loading={isLoading} />}
+                </div>
+                {offScreenHidden}
             </div>
-            {offScreenHidden}
-        </div>
+        </StackedLayoutContext.Provider>
     );
 }

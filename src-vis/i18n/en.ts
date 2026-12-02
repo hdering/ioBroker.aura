@@ -1404,6 +1404,10 @@ export const en: Record<TranslationKey, string> = {
         'The widget grows as tall as its content instead of filling a fixed height. The set height is then overridden and can no longer be changed by hand.',
     'wf.edit.autoHeightMirrorHint':
         "The mirror grows as tall as the source's content. Without its own setting it follows the source – turn it off to give the mirror a height of its own.",
+    'wf.edit.autoHeightMobile': 'Fit to content on phone/tablet',
+    'wf.edit.autoHeightMobileHint':
+        'Only in the stacked phone and tablet view the widget grows as tall as its content. On the desktop it keeps the set height to line up with its neighbours.',
+    'wf.edit.autoHeightMobileCovered': 'The height already follows the content everywhere.',
     'mirror.sizeFromSource': 'Same size as source',
     'mirror.sizeFromSourceHint':
         'The mirror always takes the width and height of its source – resize the source and the mirror follows. Off = a size of its own. Fit height to content takes precedence.',

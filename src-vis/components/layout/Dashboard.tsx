@@ -34,6 +34,7 @@ import { ActiveLayoutContext } from '../../contexts/ActiveLayoutContext';
 import { ViewVisibleContext } from '../../contexts/ViewVisibleContext';
 import { ActiveSectionContext } from '../../contexts/ActiveSectionContext';
 import { DashboardMobileContext } from '../../contexts/DashboardMobileContext';
+import { StackedLayoutContext } from '../../hooks/useContentAutoHeight';
 import type { WidgetConfig } from '../../types';
 import type { Tab } from '../../store/dashboardStore';
 import { useT } from '../../i18n';
@@ -752,234 +753,245 @@ export function Dashboard({
         return (
             <>
                 <DashboardMobileContext.Provider value={true}>
-                    <ActiveLayoutContext.Provider value={effectiveLayoutId}>
-                        <ActiveSectionContext.Provider value={section?.id}>
-                            <div className="flex-1 min-h-0 relative">
-                                {renderFillTabOverlays()}
-                                <div
-                                    ref={containerRefCallback}
-                                    className="aura-scroll aura-scroll-touch absolute inset-0 overflow-auto p-2"
-                                    style={scrollerStyle}
-                                >
-                                    {/* Reflow-hidden widgets from all tabs stay mounted so conditions keep
+                    {/* Phone/tablet stack: `autoHeightMobile` widgets take their content height (#1053). */}
+                    <StackedLayoutContext.Provider value={true}>
+                        <ActiveLayoutContext.Provider value={effectiveLayoutId}>
+                            <ActiveSectionContext.Provider value={section?.id}>
+                                <div className="flex-1 min-h-0 relative">
+                                    {renderFillTabOverlays()}
+                                    <div
+                                        ref={containerRefCallback}
+                                        className="aura-scroll aura-scroll-touch absolute inset-0 overflow-auto p-2"
+                                        style={scrollerStyle}
+                                    >
+                                        {/* Reflow-hidden widgets from all tabs stay mounted so conditions keep
                                         evaluating, but are not rendered: off-screen they kept on laying out
                                         and animating, whatever tab is shown. */}
-                                    <div style={{ display: 'none' }}>
-                                        {tabs.flatMap((tab) =>
-                                            (tab.widgets ?? [])
-                                                .filter((w) => reflowHiddenIds.has(rid(w.id)))
-                                                .map((w) => (
-                                                    <WidgetFrame
-                                                        key={w.id}
-                                                        config={w}
-                                                        editMode={false}
-                                                        onRemove={removeWidget}
-                                                        onConfigChange={handleConfigChange}
-                                                    />
-                                                )),
-                                        )}
-                                    </div>
-                                    {/* Mount-on-visit: tabs are rendered the first time the user activates
-              them, and stay mounted afterwards (so iframe widgets keep state).
-              Unvisited tabs are skipped entirely so their widgets don't pull in
-              lazy chunks (echarts, recharts) on initial load. */}
-                                    {tabs
-                                        .filter((tab) => mountedTabIds.has(tab.id))
-                                        .map((tab) => {
-                                            const isActive = tab.id === activeTabId;
-                                            const tabWidgets = (tab.widgets ?? []).filter(
-                                                (w) => !reflowHiddenIds.has(rid(w.id)) && !fillTabIds.has(w.id),
-                                            );
-                                            const bands = flowBands(
-                                                tabWidgets,
-                                                flowMode,
-                                                flowCols,
-                                                fillByHeight
-                                                    ? {
-                                                          fill: flowFill,
-                                                          heightOf: flowHeightOf,
-                                                          gap: MARGIN,
-                                                          reduced: flowReduced,
-                                                      }
-                                                    : { reduced: flowReduced },
-                                            );
-                                            // One box per widget — the same height rules whether it sits in the phone
-                                            // stack, a tablet column or a full-width band; `span` only feeds the test hook.
-                                            const renderBox = (w: WidgetConfig, span: number) => {
-                                                // A mirror renders its SOURCE inside, so the auto-height
-                                                // decision must follow the source's type/layout — otherwise a
-                                                // mirror of a group gets a fixed gridPos.h box on mobile and
-                                                // its stacked children only scroll instead of showing in full
-                                                // (issue #513). Same source resolution as the desktop branch.
-                                                const mirrorSrc = widgetById.get(mirrorTargetWidgetId(w) ?? '');
-                                                const ew = mirrorSrc ?? w;
-                                                // Group, media player, stacking weather layouts and content
-                                                // auto-height size to their content (utils/autoHeight).
-                                                // A mirror's own autoHeight may differ from the source's (#1041).
-                                                const autoHeight =
-                                                    frameCollapsedNow(w, ew) ||
-                                                    stacksToContent(mirrorSrc ? mirrorAutoHeightView(w, mirrorSrc) : w);
-                                                // The section title draws no card and clips nothing, so with a
-                                                // small row count its text sticks out of the box above and below
-                                                // (centered). On the desktop grid that overflow is simply
-                                                // visible; the mobile stack lives in a scroller, so the topmost
-                                                // widget loses everything above the scroll box — the title looked
-                                                // cut off by the tab bar. Grow the box to the text instead
-                                                // of shrinking a deliberately tall header: minHeight, not height.
-                                                //
-                                                // Not `height + min-height: fit-content` any more: the header's
-                                                // row is h-full, and as a GRID item the percentage resolves
-                                                // against the specified 20 px while the intrinsic size is being
-                                                // computed — so "fit-content" was 20 px and the text stuck out
-                                                // again (the flex stack treated the percentage as auto). The box
-                                                // is therefore its own single-cell grid with only a min-height:
-                                                // its height is the taller of grid rows and content, the frame
-                                                // is stretched to it, and inside a stretched grid item h-full is
-                                                // definite again, so a deliberately tall header stays centred.
-                                                const growToContent = ew.type === 'header';
-                                                const boxHeight = w.gridPos.h * cellSize + (w.gridPos.h - 1) * MARGIN;
-                                                // An embedded page fills the frame's width and keeps its own
-                                                // proportions, so a frame drawn wide on the desktop grid but
-                                                // stacked into the narrow mobile column showed the content
-                                                // small and centred in a tall empty box (issue #645). Hand the
-                                                // box the desktop aspect ratio instead of the raw row count:
-                                                // maxHeight keeps it from ever growing past the stored height,
-                                                // minHeight catches the wide-and-flat case.
-                                                // Responsive pages (Grafana) reflow instead of scaling and
-                                                // got squashed to a strip by that ratio (#772) — the widget
-                                                // picks rows or a fixed px height instead.
-                                                const embedHeight = EMBED_TYPES.has(ew.type)
-                                                    ? resolveEmbedMobileHeight(ew.options)
-                                                    : undefined;
-                                                const keepsAspect = embedHeight?.mode === 'aspect';
-                                                const desktopWidth = Math.max(
-                                                    1,
-                                                    w.gridPos.w * snapX + (w.gridPos.w - 1) * MARGIN,
-                                                );
-                                                const boxStyle = autoHeight
-                                                    ? undefined
-                                                    : growToContent
-                                                      ? {
-                                                            display: 'grid',
-                                                            minHeight: boxHeight,
-                                                        }
-                                                      : keepsAspect
-                                                        ? {
-                                                              aspectRatio: `${desktopWidth} / ${boxHeight}`,
-                                                              maxHeight: boxHeight,
-                                                              minHeight: Math.min(boxHeight, EMBED_MOBILE_MIN_H),
-                                                          }
-                                                        : embedHeight?.mode === 'px'
-                                                          ? { height: embedHeight.px }
-                                                          : {
-                                                                // 'panels' is a fixed-viewport carousel: its
-                                                                // slide track is absolutely positioned, so with
-                                                                // auto height the flex-1 viewport collapses to 0
-                                                                // (only title + dots show). It needs a definite
-                                                                // height like a normal widget — unlike group/
-                                                                // mediaplayer which size to their stacked content.
-                                                                height: boxHeight,
-                                                            };
-                                                return (
-                                                    <div
-                                                        key={w.id}
-                                                        data-aura-widget={w.id}
-                                                        data-aura-widget-type={w.type}
-                                                        data-aura-widget-rows={w.gridPos.h}
-                                                        data-aura-flow-span={span}
-                                                        style={boxStyle}
-                                                    >
+                                        <div style={{ display: 'none' }}>
+                                            {tabs.flatMap((tab) =>
+                                                (tab.widgets ?? [])
+                                                    .filter((w) => reflowHiddenIds.has(rid(w.id)))
+                                                    .map((w) => (
                                                         <WidgetFrame
+                                                            key={w.id}
                                                             config={w}
-                                                            editMode={editMode}
+                                                            editMode={false}
                                                             onRemove={removeWidget}
                                                             onConfigChange={handleConfigChange}
                                                         />
+                                                    )),
+                                            )}
+                                        </div>
+                                        {/* Mount-on-visit: tabs are rendered the first time the user activates
+              them, and stay mounted afterwards (so iframe widgets keep state).
+              Unvisited tabs are skipped entirely so their widgets don't pull in
+              lazy chunks (echarts, recharts) on initial load. */}
+                                        {tabs
+                                            .filter((tab) => mountedTabIds.has(tab.id))
+                                            .map((tab) => {
+                                                const isActive = tab.id === activeTabId;
+                                                const tabWidgets = (tab.widgets ?? []).filter(
+                                                    (w) => !reflowHiddenIds.has(rid(w.id)) && !fillTabIds.has(w.id),
+                                                );
+                                                const bands = flowBands(
+                                                    tabWidgets,
+                                                    flowMode,
+                                                    flowCols,
+                                                    fillByHeight
+                                                        ? {
+                                                              fill: flowFill,
+                                                              heightOf: flowHeightOf,
+                                                              gap: MARGIN,
+                                                              reduced: flowReduced,
+                                                          }
+                                                        : { reduced: flowReduced },
+                                                );
+                                                // One box per widget — the same height rules whether it sits in the phone
+                                                // stack, a tablet column or a full-width band; `span` only feeds the test hook.
+                                                const renderBox = (w: WidgetConfig, span: number) => {
+                                                    // A mirror renders its SOURCE inside, so the auto-height
+                                                    // decision must follow the source's type/layout — otherwise a
+                                                    // mirror of a group gets a fixed gridPos.h box on mobile and
+                                                    // its stacked children only scroll instead of showing in full
+                                                    // (issue #513). Same source resolution as the desktop branch.
+                                                    const mirrorSrc = widgetById.get(mirrorTargetWidgetId(w) ?? '');
+                                                    const ew = mirrorSrc ?? w;
+                                                    // Group, media player, stacking weather layouts and content
+                                                    // auto-height size to their content (utils/autoHeight).
+                                                    // A mirror's own autoHeight may differ from the source's (#1041).
+                                                    const autoHeight =
+                                                        frameCollapsedNow(w, ew) ||
+                                                        stacksToContent(
+                                                            mirrorSrc ? mirrorAutoHeightView(w, mirrorSrc) : w,
+                                                        );
+                                                    // The section title draws no card and clips nothing, so with a
+                                                    // small row count its text sticks out of the box above and below
+                                                    // (centered). On the desktop grid that overflow is simply
+                                                    // visible; the mobile stack lives in a scroller, so the topmost
+                                                    // widget loses everything above the scroll box — the title looked
+                                                    // cut off by the tab bar. Grow the box to the text instead
+                                                    // of shrinking a deliberately tall header: minHeight, not height.
+                                                    //
+                                                    // Not `height + min-height: fit-content` any more: the header's
+                                                    // row is h-full, and as a GRID item the percentage resolves
+                                                    // against the specified 20 px while the intrinsic size is being
+                                                    // computed — so "fit-content" was 20 px and the text stuck out
+                                                    // again (the flex stack treated the percentage as auto). The box
+                                                    // is therefore its own single-cell grid with only a min-height:
+                                                    // its height is the taller of grid rows and content, the frame
+                                                    // is stretched to it, and inside a stretched grid item h-full is
+                                                    // definite again, so a deliberately tall header stays centred.
+                                                    const growToContent = ew.type === 'header';
+                                                    const boxHeight =
+                                                        w.gridPos.h * cellSize + (w.gridPos.h - 1) * MARGIN;
+                                                    // An embedded page fills the frame's width and keeps its own
+                                                    // proportions, so a frame drawn wide on the desktop grid but
+                                                    // stacked into the narrow mobile column showed the content
+                                                    // small and centred in a tall empty box (issue #645). Hand the
+                                                    // box the desktop aspect ratio instead of the raw row count:
+                                                    // maxHeight keeps it from ever growing past the stored height,
+                                                    // minHeight catches the wide-and-flat case.
+                                                    // Responsive pages (Grafana) reflow instead of scaling and
+                                                    // got squashed to a strip by that ratio (#772) — the widget
+                                                    // picks rows or a fixed px height instead.
+                                                    const embedHeight = EMBED_TYPES.has(ew.type)
+                                                        ? resolveEmbedMobileHeight(ew.options)
+                                                        : undefined;
+                                                    const keepsAspect = embedHeight?.mode === 'aspect';
+                                                    const desktopWidth = Math.max(
+                                                        1,
+                                                        w.gridPos.w * snapX + (w.gridPos.w - 1) * MARGIN,
+                                                    );
+                                                    const boxStyle = autoHeight
+                                                        ? undefined
+                                                        : growToContent
+                                                          ? {
+                                                                display: 'grid',
+                                                                minHeight: boxHeight,
+                                                            }
+                                                          : keepsAspect
+                                                            ? {
+                                                                  aspectRatio: `${desktopWidth} / ${boxHeight}`,
+                                                                  maxHeight: boxHeight,
+                                                                  minHeight: Math.min(boxHeight, EMBED_MOBILE_MIN_H),
+                                                              }
+                                                            : embedHeight?.mode === 'px'
+                                                              ? { height: embedHeight.px }
+                                                              : {
+                                                                    // 'panels' is a fixed-viewport carousel: its
+                                                                    // slide track is absolutely positioned, so with
+                                                                    // auto height the flex-1 viewport collapses to 0
+                                                                    // (only title + dots show). It needs a definite
+                                                                    // height like a normal widget — unlike group/
+                                                                    // mediaplayer which size to their stacked content.
+                                                                    height: boxHeight,
+                                                                };
+                                                    return (
+                                                        <div
+                                                            key={w.id}
+                                                            data-aura-widget={w.id}
+                                                            data-aura-widget-type={w.type}
+                                                            data-aura-widget-rows={w.gridPos.h}
+                                                            data-aura-flow-span={span}
+                                                            style={boxStyle}
+                                                        >
+                                                            <WidgetFrame
+                                                                config={w}
+                                                                editMode={editMode}
+                                                                onRemove={removeWidget}
+                                                                onConfigChange={handleConfigChange}
+                                                            />
+                                                        </div>
+                                                    );
+                                                };
+                                                return (
+                                                    <div
+                                                        key={tab.id}
+                                                        data-tab={tab.slug}
+                                                        data-aura-tab-id={tab.id}
+                                                        className={`aura-tab aura-tab-${tab.slug}`}
+                                                        style={{ display: isActive ? undefined : 'none' }}
+                                                    >
+                                                        <TabChainProvider tabId={tab.id}>
+                                                            <ViewVisibleContext.Provider value={!inactive && isActive}>
+                                                                {isActive && tabWidgets.length === 0 ? (
+                                                                    <div
+                                                                        className="flex flex-col items-center justify-center flex-1 h-64 space-y-2"
+                                                                        style={{ color: 'var(--text-secondary)' }}
+                                                                    >
+                                                                        <EmptyTabNotice readonly={readonly} />
+                                                                    </div>
+                                                                ) : (
+                                                                    <div
+                                                                        data-aura-flow-cols={flowCols}
+                                                                        className="flex flex-col"
+                                                                        style={{ gap: MARGIN }}
+                                                                    >
+                                                                        {bands.map((band, bi) =>
+                                                                            band.kind === 'full' ? (
+                                                                                renderBox(band.widget, flowCols)
+                                                                            ) : (
+                                                                                <div
+                                                                                    key={`band-${bi}`}
+                                                                                    data-aura-flow-band={bi}
+                                                                                    data-aura-flow-band-cols={
+                                                                                        band.columns.length
+                                                                                    }
+                                                                                    data-aura-flow-band-slots={
+                                                                                        band.slots
+                                                                                    }
+                                                                                    style={{
+                                                                                        display: 'grid',
+                                                                                        // A block may have its own column count and shares (#851).
+                                                                                        // A compact block (#939) keeps the column width of the
+                                                                                        // full count and is centred.
+                                                                                        gridTemplateColumns: band.slots
+                                                                                            ? `repeat(${band.columns.length}, calc((100% - ${(band.slots - 1) * MARGIN}px) / ${band.slots}))`
+                                                                                            : flowGridTemplate(
+                                                                                                  band.columns.length,
+                                                                                                  band.widths,
+                                                                                              ),
+                                                                                        justifyContent: band.slots
+                                                                                            ? 'center'
+                                                                                            : undefined,
+                                                                                        gap: MARGIN,
+                                                                                        alignItems: 'start',
+                                                                                    }}
+                                                                                >
+                                                                                    {band.columns.map((col, ci) => (
+                                                                                        <div
+                                                                                            key={ci}
+                                                                                            data-aura-flow-col={ci}
+                                                                                            className="flex flex-col min-w-0"
+                                                                                            style={{ gap: MARGIN }}
+                                                                                        >
+                                                                                            {col.map((w) =>
+                                                                                                renderBox(w, 1),
+                                                                                            )}
+                                                                                        </div>
+                                                                                    ))}
+                                                                                </div>
+                                                                            ),
+                                                                        )}
+                                                                    </div>
+                                                                )}
+                                                            </ViewVisibleContext.Provider>
+                                                        </TabChainProvider>
                                                     </div>
                                                 );
-                                            };
-                                            return (
-                                                <div
-                                                    key={tab.id}
-                                                    data-tab={tab.slug}
-                                                    data-aura-tab-id={tab.id}
-                                                    className={`aura-tab aura-tab-${tab.slug}`}
-                                                    style={{ display: isActive ? undefined : 'none' }}
-                                                >
-                                                    <TabChainProvider tabId={tab.id}>
-                                                        <ViewVisibleContext.Provider value={!inactive && isActive}>
-                                                            {isActive && tabWidgets.length === 0 ? (
-                                                                <div
-                                                                    className="flex flex-col items-center justify-center flex-1 h-64 space-y-2"
-                                                                    style={{ color: 'var(--text-secondary)' }}
-                                                                >
-                                                                    <EmptyTabNotice readonly={readonly} />
-                                                                </div>
-                                                            ) : (
-                                                                <div
-                                                                    data-aura-flow-cols={flowCols}
-                                                                    className="flex flex-col"
-                                                                    style={{ gap: MARGIN }}
-                                                                >
-                                                                    {bands.map((band, bi) =>
-                                                                        band.kind === 'full' ? (
-                                                                            renderBox(band.widget, flowCols)
-                                                                        ) : (
-                                                                            <div
-                                                                                key={`band-${bi}`}
-                                                                                data-aura-flow-band={bi}
-                                                                                data-aura-flow-band-cols={
-                                                                                    band.columns.length
-                                                                                }
-                                                                                data-aura-flow-band-slots={band.slots}
-                                                                                style={{
-                                                                                    display: 'grid',
-                                                                                    // A block may have its own column count and shares (#851).
-                                                                                    // A compact block (#939) keeps the column width of the
-                                                                                    // full count and is centred.
-                                                                                    gridTemplateColumns: band.slots
-                                                                                        ? `repeat(${band.columns.length}, calc((100% - ${(band.slots - 1) * MARGIN}px) / ${band.slots}))`
-                                                                                        : flowGridTemplate(
-                                                                                              band.columns.length,
-                                                                                              band.widths,
-                                                                                          ),
-                                                                                    justifyContent: band.slots
-                                                                                        ? 'center'
-                                                                                        : undefined,
-                                                                                    gap: MARGIN,
-                                                                                    alignItems: 'start',
-                                                                                }}
-                                                                            >
-                                                                                {band.columns.map((col, ci) => (
-                                                                                    <div
-                                                                                        key={ci}
-                                                                                        data-aura-flow-col={ci}
-                                                                                        className="flex flex-col min-w-0"
-                                                                                        style={{ gap: MARGIN }}
-                                                                                    >
-                                                                                        {col.map((w) =>
-                                                                                            renderBox(w, 1),
-                                                                                        )}
-                                                                                    </div>
-                                                                                ))}
-                                                                            </div>
-                                                                        ),
-                                                                    )}
-                                                                </div>
-                                                            )}
-                                                        </ViewVisibleContext.Provider>
-                                                    </TabChainProvider>
-                                                </div>
-                                            );
-                                        })}
+                                            })}
+                                    </div>
+                                    {!embedded && coarsePointer && !hideGridScrollbar && (
+                                        <TouchScrollbar
+                                            target={scrollEl}
+                                            revision={`${activeTabId}|${containerWidth}`}
+                                        />
+                                    )}
+                                    {resolutionOverlay}
                                 </div>
-                                {!embedded && coarsePointer && !hideGridScrollbar && (
-                                    <TouchScrollbar target={scrollEl} revision={`${activeTabId}|${containerWidth}`} />
-                                )}
-                                {resolutionOverlay}
-                            </div>
-                        </ActiveSectionContext.Provider>
-                    </ActiveLayoutContext.Provider>
+                            </ActiveSectionContext.Provider>
+                        </ActiveLayoutContext.Provider>
+                    </StackedLayoutContext.Provider>
                 </DashboardMobileContext.Provider>
                 {overlays}
             </>

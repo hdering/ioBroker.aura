@@ -80,12 +80,23 @@ function canReportHeight(w: WidgetConfig): boolean {
  */
 export function mirrorAutoHeightView(mirror: WidgetConfig, src: WidgetConfig): WidgetConfig {
     const autoHeight = mirrorAutoHeight(mirror.options?.autoHeight, src);
-    return { ...src, id: mirror.id, gridPos: mirror.gridPos, options: { ...src.options, autoHeight } };
+    const autoHeightMobile = mirrorAutoHeight(mirror.options?.autoHeightMobile, src, 'autoHeightMobile');
+    return {
+        ...src,
+        id: mirror.id,
+        gridPos: mirror.gridPos,
+        options: { ...src.options, autoHeight, autoHeightMobile },
+    };
 }
 
-/** The mirror's effective `autoHeight`: its own when set, else the source's. */
-export function mirrorAutoHeight(own: unknown, src: WidgetConfig): boolean {
-    return typeof own === 'boolean' ? own : src.options?.autoHeight === true;
+/** The mirror's effective `autoHeight` (or `autoHeightMobile`, #1053): its own when
+ *  set, else the source's. */
+export function mirrorAutoHeight(
+    own: unknown,
+    src: WidgetConfig,
+    key: 'autoHeight' | 'autoHeightMobile' = 'autoHeight',
+): boolean {
+    return typeof own === 'boolean' ? own : src.options?.[key] === true;
 }
 
 /** The live source of a widget mirror (not a tab mirror, never another mirror). */
@@ -98,16 +109,19 @@ export function liveMirrorSource(w: WidgetConfig): WidgetConfig | undefined {
 
 /** The widget publishes its content height to autoHeightStore and the Dashboard sizes
  *  the grid item to it instead of the stored gridPos.h. A widget mirror follows its
- *  source's content (mirrorAutoHeightView). */
-export function usesContentAutoHeight(w?: WidgetConfig): boolean {
+ *  source's content (mirrorAutoHeightView).
+ *  `stacked`: the widget sits in the phone/tablet stack (StackedLayoutContext), where
+ *  `autoHeightMobile` asks for the content height too while the desktop grid keeps
+ *  the designed size (#1053). */
+export function usesContentAutoHeight(w?: WidgetConfig, stacked = false): boolean {
     if (!w) return false;
     if (w.type === 'mirror') {
         const src = liveMirrorSource(w);
-        return !!src && usesContentAutoHeight(mirrorAutoHeightView(w, src));
+        return !!src && usesContentAutoHeight(mirrorAutoHeightView(w, src), stacked);
     }
     // A fill-tab widget is stretched over the tab (or popup) — no content height to follow.
     return (
-        w.options?.autoHeight === true &&
+        (w.options?.autoHeight === true || (stacked && w.options?.autoHeightMobile === true)) &&
         w.options?.fillTab !== true &&
         supportsAutoHeight(w.type, w.layout) &&
         canReportHeight(w)
@@ -136,6 +150,6 @@ export function stacksToContent(w: WidgetConfig): boolean {
         isGroupType(w.type) ||
         w.type === 'mediaplayer' ||
         (w.type === 'weather' && layout !== 'custom' && layout !== 'minimal' && layout !== 'compact') ||
-        usesContentAutoHeight(w)
+        usesContentAutoHeight(w, true)
     );
 }

@@ -509,6 +509,11 @@
       "default": false,
       "description": "Höhe automatisch an Inhalt anpassen: das Widget wird so hoch wie seine Zeilen/Einträge, gridPos.h wird dann ignoriert – auch als Kind einer Gruppe, die dann mitwächst. Nicht im Layout custom (Meldungen/Dynamische Liste: auch nicht count). Adapter-Logs: Höhe wächst bis visibleLimit Zeilen. HTML: das Dokument im iframe meldet seine Höhe selbst (auch bei htmlApi false), braucht eine Sandbox mit Skripten; hat Vorrang vor mobileHeight. Web-Komponente: nur wenn ihr Manifest size.autoHeight: true angibt (sonst wirkungslos) - Aura setzt dann autoHeight am Element und misst es."
     },
+    "autoHeightMobile": {
+      "type": "boolean",
+      "default": false,
+      "description": "Höhe nur im gestapelten Handy-/Tablet-Fluss an den Inhalt anpassen; im Desktop-Raster bleibt gridPos.h (z. B. Listen, die am PC zur Optik höher gezogen sind und auf dem Handy sonst Leerraum zeigen, #1053). Dieselben Typen/Layouts wie autoHeight; überflüssig, wenn autoHeight true ist. In einer Gruppe nur, wenn die Gruppe auf dem Handy stapelt (nicht keepGrid)."
+    },
     "fontSize": {
       "type": "number",
       "default": 12,
@@ -7411,6 +7416,7 @@
       ],
       "commonOptions": [
         "autoHeight",
+        "autoHeightMobile",
         "badges",
         "bgImage",
         "clickAction",
@@ -8255,6 +8261,7 @@
       ],
       "commonOptions": [
         "autoHeight",
+        "autoHeightMobile",
         "badges",
         "bgImage",
         "clickAction",
@@ -8361,6 +8368,7 @@
       ],
       "commonOptions": [
         "autoHeight",
+        "autoHeightMobile",
         "badges",
         "bgImage",
         "clickAction",
@@ -9903,6 +9911,7 @@
       ],
       "commonOptions": [
         "autoHeight",
+        "autoHeightMobile",
         "badges",
         "batteryDp",
         "batteryLowThreshold",
@@ -16167,6 +16176,7 @@
       ],
       "commonOptions": [
         "autoHeight",
+        "autoHeightMobile",
         "badges",
         "bgImage",
         "clickAction",
@@ -16384,6 +16394,7 @@
       ],
       "commonOptions": [
         "autoHeight",
+        "autoHeightMobile",
         "badges",
         "batteryDp",
         "batteryLowThreshold",
@@ -17274,6 +17285,7 @@
       ],
       "commonOptions": [
         "autoHeight",
+        "autoHeightMobile",
         "badges",
         "bgImage",
         "clickAction",
@@ -18782,6 +18794,7 @@
       ],
       "commonOptions": [
         "autoHeight",
+        "autoHeightMobile",
         "badges",
         "bgImage",
         "clickAction",
@@ -20292,6 +20305,7 @@
       ],
       "commonOptions": [
         "autoHeight",
+        "autoHeightMobile",
         "badges",
         "bgImage",
         "clickAction",
@@ -20448,6 +20462,10 @@
           "type": "boolean",
           "description": "Widget-Spiegel: Höhe an den Inhalt der Quelle anpassen, wie autoHeight der Quelle (nur wenn deren Typ es kann). Leer = wie die Quelle, true/false = nur für den Spiegel an/aus – false lässt den Spiegel bei seinem gridPos.h, auch wenn die Quelle mitwächst. Nicht beim Tab-Spiegel."
         },
+        "autoHeightMobile": {
+          "type": "boolean",
+          "description": "Widget-Spiegel: wie autoHeightMobile der Quelle, nur im Handy-/Tablet-Fluss. Leer = wie die Quelle, true/false = nur für den Spiegel an/aus."
+        },
         "sizeFromSource": {
           "type": "boolean",
           "default": false,
@@ -20594,6 +20612,7 @@
       ],
       "commonOptions": [
         "autoHeight",
+        "autoHeightMobile",
         "badges",
         "bgImage",
         "clickAction",
@@ -22663,6 +22682,7 @@
       ],
       "commonOptions": [
         "autoHeight",
+        "autoHeightMobile",
         "badges",
         "bgImage",
         "clickAction",
@@ -26401,6 +26421,7 @@
       ],
       "commonOptions": [
         "autoHeight",
+        "autoHeightMobile",
         "badges",
         "bgImage",
         "clickAction",

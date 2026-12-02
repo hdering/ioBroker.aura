@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import type { WidgetConfig, ClickAction, PopupCountdownPosition } from '../../../types';
 import { usePortalTarget } from '../../../contexts/PortalTargetContext';
+import { StackedLayoutContext } from '../../../hooks/useContentAutoHeight';
 import { useT } from '../../../i18n';
 import {
     usePopupConfigStore,
@@ -412,109 +413,112 @@ function PopupDialog({ onClose, custom, ...initial }: Props) {
     })();
 
     return createPortal(
-        <div
-            data-aura-click-popup={custom ? undefined : action.kind}
-            {...custom?.attrs}
-            className={`fixed inset-0 flex items-center justify-center z-[300] ${fullscreen ? 'p-0' : 'p-4'}`}
-            style={{ background: `rgba(0,0,0,${backdropDim / 100})` }}
-            onClick={onClose}
-        >
+        // The popup sizes its own content — the phone stack's autoHeightMobile is not meant here.
+        <StackedLayoutContext.Provider value={false}>
             <div
-                role={custom ? 'dialog' : undefined}
-                aria-modal={custom ? true : undefined}
-                aria-label={custom ? title || undefined : undefined}
-                className={`relative flex flex-col overflow-hidden ${fullscreen ? '' : 'rounded-2xl shadow-2xl'}`}
-                style={{
-                    background,
-                    ...(backgroundImage ? BG_IMAGE_HOST_STYLE : {}),
-                    border: fullscreen ? 'none' : `1px solid ${DEFAULT_POPUP_BORDER}`,
-                    // Element opacity (not just a translucent surface) so the embedded
-                    // widgets — which paint their own --widget-bg cards — turn see-through
-                    // together with the dialog chrome instead of staying solid.
-                    opacity: transparency > 0 ? 1 - transparency / 100 : undefined,
-                    visibility: held ? 'hidden' : undefined,
-                    ...(fullscreen
-                        ? { width: '100vw', height: '100dvh' }
-                        : {
-                              width: isIframe
-                                  ? undefined
-                                  : customWidth
-                                    ? `min(calc(100vw - 16px), ${customWidth}px)`
-                                    : undefined,
-                              maxWidth: isIframe ? undefined : customWidth ? undefined : autoMaxWidth,
-                              maxHeight: isIframe
-                                  ? undefined
-                                  : customHeight
-                                    ? `min(85dvh, ${customHeight}px)`
-                                    : '85dvh',
-                              height:
-                                  (sizedView || customFills) && customHeight
-                                      ? `min(85dvh, ${customHeight}px)`
-                                      : undefined,
-                          }),
-                }}
-                onClick={(e) => e.stopPropagation()}
-                onPointerDown={armTimer}
-                onPointerMove={effectiveAutoCloseSec > 0 ? armTimer : undefined}
-                onKeyDown={armTimer}
+                data-aura-click-popup={custom ? undefined : action.kind}
+                {...custom?.attrs}
+                className={`fixed inset-0 flex items-center justify-center z-[300] ${fullscreen ? 'p-0' : 'p-4'}`}
+                style={{ background: `rgba(0,0,0,${backdropDim / 100})` }}
+                onClick={onClose}
             >
-                {backgroundImage && <BackgroundImageLayer image={backgroundImage} />}
-                {/* Close button — always absolute top-right of popup */}
-                <button
-                    type="button"
-                    onClick={onClose}
-                    title={t('common.close')}
-                    aria-label={t('common.close')}
-                    className="absolute top-2.5 right-2.5 z-20 w-7 h-7 flex items-center justify-center rounded-lg hover:opacity-70 transition-opacity"
+                <div
+                    role={custom ? 'dialog' : undefined}
+                    aria-modal={custom ? true : undefined}
+                    aria-label={custom ? title || undefined : undefined}
+                    className={`relative flex flex-col overflow-hidden ${fullscreen ? '' : 'rounded-2xl shadow-2xl'}`}
                     style={{
-                        color: 'var(--text-secondary)',
-                        background: 'var(--app-bg)',
-                        border: `1px solid ${DEFAULT_POPUP_BORDER}`,
+                        background,
+                        ...(backgroundImage ? BG_IMAGE_HOST_STYLE : {}),
+                        border: fullscreen ? 'none' : `1px solid ${DEFAULT_POPUP_BORDER}`,
+                        // Element opacity (not just a translucent surface) so the embedded
+                        // widgets — which paint their own --widget-bg cards — turn see-through
+                        // together with the dialog chrome instead of staying solid.
+                        opacity: transparency > 0 ? 1 - transparency / 100 : undefined,
+                        visibility: held ? 'hidden' : undefined,
+                        ...(fullscreen
+                            ? { width: '100vw', height: '100dvh' }
+                            : {
+                                  width: isIframe
+                                      ? undefined
+                                      : customWidth
+                                        ? `min(calc(100vw - 16px), ${customWidth}px)`
+                                        : undefined,
+                                  maxWidth: isIframe ? undefined : customWidth ? undefined : autoMaxWidth,
+                                  maxHeight: isIframe
+                                      ? undefined
+                                      : customHeight
+                                        ? `min(85dvh, ${customHeight}px)`
+                                        : '85dvh',
+                                  height:
+                                      (sizedView || customFills) && customHeight
+                                          ? `min(85dvh, ${customHeight}px)`
+                                          : undefined,
+                              }),
                     }}
+                    onClick={(e) => e.stopPropagation()}
+                    onPointerDown={armTimer}
+                    onPointerMove={effectiveAutoCloseSec > 0 ? armTimer : undefined}
+                    onKeyDown={armTimer}
                 >
-                    <X size={13} />
-                </button>
-
-                {countdown && <PopupCountdown position={countdown} deadlineRef={deadlineRef} />}
-
-                {/* Optional title header — keeps clear of a countdown in a top corner */}
-                {!hideTitle && title && (
-                    <div
-                        className={`shrink-0 py-3 ${countdown === 'top-left' ? 'pl-20' : 'pl-5'} ${countdown === 'top-right' ? 'pr-28' : 'pr-12'}`}
-                        style={{ borderBottom: `1px solid ${DEFAULT_POPUP_BORDER}` }}
+                    {backgroundImage && <BackgroundImageLayer image={backgroundImage} />}
+                    {/* Close button — always absolute top-right of popup */}
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        title={t('common.close')}
+                        aria-label={t('common.close')}
+                        className="absolute top-2.5 right-2.5 z-20 w-7 h-7 flex items-center justify-center rounded-lg hover:opacity-70 transition-opacity"
+                        style={{
+                            color: 'var(--text-secondary)',
+                            background: 'var(--app-bg)',
+                            border: `1px solid ${DEFAULT_POPUP_BORDER}`,
+                        }}
                     >
-                        <span className="font-semibold text-sm" style={{ color: 'var(--text-primary)' }}>
-                            {custom ? title : <DynamicTitle text={title} />}
-                        </span>
-                    </div>
-                )}
+                        <X size={13} />
+                    </button>
 
-                {/* Body */}
-                {/* Centering uses margin:auto (not flex items-/justify-center) so a popup
+                    {countdown && <PopupCountdown position={countdown} deadlineRef={deadlineRef} />}
+
+                    {/* Optional title header — keeps clear of a countdown in a top corner */}
+                    {!hideTitle && title && (
+                        <div
+                            className={`shrink-0 py-3 ${countdown === 'top-left' ? 'pl-20' : 'pl-5'} ${countdown === 'top-right' ? 'pr-28' : 'pr-12'}`}
+                            style={{ borderBottom: `1px solid ${DEFAULT_POPUP_BORDER}` }}
+                        >
+                            <span className="font-semibold text-sm" style={{ color: 'var(--text-primary)' }}>
+                                {custom ? title : <DynamicTitle text={title} />}
+                            </span>
+                        </div>
+                    )}
+
+                    {/* Body */}
+                    {/* Centering uses margin:auto (not flex items-/justify-center) so a popup
                     view taller/wider than the viewport stays fully scrollable. Flex
                     alignment centers overflowing content and clips its top/left edge
                     beyond the scroll origin, hiding the first widgets unreachably.
                     scrollbar-gutter reserves a dedicated lane for the vertical scrollbar
                     (both-edges keeps the content centered) so a long popup-view's scrollbar
                     no longer overlaps the rightmost widgets. */}
-                <div
-                    ref={scrollRef}
-                    className="overflow-auto flex"
-                    style={{
-                        flex: isIframe && !fillBody ? 'none' : '1 1 auto',
-                        minHeight: 0,
-                        scrollbarGutter: !isIframe && scrolls ? 'stable both-edges' : undefined,
-                    }}
-                >
                     <div
-                        key={swapped?.n ?? 0}
-                        className={fillBody ? 'w-full h-full' : custom && customWidth ? 'w-full' : 'm-auto'}
+                        ref={scrollRef}
+                        className="overflow-auto flex"
+                        style={{
+                            flex: isIframe && !fillBody ? 'none' : '1 1 auto',
+                            minHeight: 0,
+                            scrollbarGutter: !isIframe && scrolls ? 'stable both-edges' : undefined,
+                        }}
                     >
-                        <PopupLayerContext.Provider value={layer}>{body}</PopupLayerContext.Provider>
+                        <div
+                            key={swapped?.n ?? 0}
+                            className={fillBody ? 'w-full h-full' : custom && customWidth ? 'w-full' : 'm-auto'}
+                        >
+                            <PopupLayerContext.Provider value={layer}>{body}</PopupLayerContext.Provider>
+                        </div>
                     </div>
                 </div>
             </div>
-        </div>,
+        </StackedLayoutContext.Provider>,
         portalTarget,
     );
 }

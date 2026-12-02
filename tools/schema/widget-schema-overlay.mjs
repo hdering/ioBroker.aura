@@ -64,6 +64,11 @@ export const KEY_DESCRIPTIONS = {
         'Höhe wächst bis visibleLimit Zeilen. HTML: das Dokument im iframe meldet seine Höhe selbst (auch bei ' +
         'htmlApi false), braucht eine Sandbox mit Skripten; hat Vorrang vor mobileHeight. Web-Komponente: nur wenn ihr ' +
         'Manifest size.autoHeight: true angibt (sonst wirkungslos) - Aura setzt dann autoHeight am Element und misst es.',
+    autoHeightMobile:
+        'Höhe nur im gestapelten Handy-/Tablet-Fluss an den Inhalt anpassen; im Desktop-Raster bleibt gridPos.h ' +
+        '(z. B. Listen, die am PC zur Optik höher gezogen sind und auf dem Handy sonst Leerraum zeigen, #1053). ' +
+        'Dieselben Typen/Layouts wie autoHeight; überflüssig, wenn autoHeight true ist. In einer Gruppe nur, ' +
+        'wenn die Gruppe auf dem Handy stapelt (nicht keepGrid).',
     confirmAction: 'Vor dem Schalten eine Rückfrage anzeigen.',
     confirmText: 'Text der Rückfrage. Leer = Standardtext.',
     batteryDp: 'Datenpunkt für den Batteriestatus (Badge in der Ecke).',
@@ -719,6 +724,11 @@ export const WIDGET_OPTION_NOTES = {
                 'gridPos.w/h werden ignoriert, im Editor nicht separat skalierbar), Position bleibt die eigene. ' +
                 'Größe also an der Quelle ändern. autoHeight hat Vorrang vor der Höhe. Nur auf Tab-Ebene, nicht ' +
                 'als Kind einer Gruppe.',
+        },
+        autoHeightMobile: {
+            description:
+                'Widget-Spiegel: wie autoHeightMobile der Quelle, nur im Handy-/Tablet-Fluss. Leer = wie die ' +
+                'Quelle, true/false = nur für den Spiegel an/aus.',
         },
         autoHeight: {
             description:
@@ -2667,7 +2677,11 @@ export const WIDGET_OPTION_NOTES = {
 
 // Read through hooks/useContentAutoHeight → utils/autoHeight, not off the widget's
 // own options binding. Offered for utils/autoHeight AUTO_HEIGHT_TYPES only.
-const AUTO_HEIGHT_OPTION = { autoHeight: { type: 'boolean', default: false } };
+const AUTO_HEIGHT_OPTION = {
+    autoHeight: { type: 'boolean', default: false },
+    // Only in the phone/tablet stack (StackedLayoutContext, #1053).
+    autoHeightMobile: { type: 'boolean', default: false },
+};
 
 // Read by the Dashboard's mobile flow (utils/embedMobileHeight), not by the widget (#772).
 const EMBED_MOBILE_HEIGHT_OPTIONS = {
@@ -2827,6 +2841,7 @@ export const EXTRA_OPTIONS = {
     // Read by utils/autoHeight usesContentAutoHeight via the source (#1041).
     mirror: {
         autoHeight: { type: 'boolean' },
+        autoHeightMobile: { type: 'boolean' },
         // Read in utils/mirrorSource withSourceSize (Dashboard), not by the widget.
         sizeFromSource: { type: 'boolean', default: false },
     },

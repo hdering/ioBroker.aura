@@ -58,12 +58,20 @@ function WidgetMirror({ config, editMode, onLastChange }: WidgetProps) {
     // source, otherwise on/off for the mirror alone. Its height reports under the
     // mirror's id (ContentAutoHeightIdContext), never over the source's.
     const mirrorAuto = config.options?.autoHeight;
+    const mirrorAutoMobile = config.options?.autoHeightMobile;
     // Header options the mirror set itself (#1042) lie on top of the source's.
     const shownTarget = useMemo(() => {
         if (!target || target.type === 'mirror') return target;
         const headed = withMirrorHead(target, config);
-        return { ...headed, options: { ...headed.options, autoHeight: mirrorAutoHeight(mirrorAuto, target) } };
-    }, [target, mirrorAuto, config]);
+        return {
+            ...headed,
+            options: {
+                ...headed.options,
+                autoHeight: mirrorAutoHeight(mirrorAuto, target),
+                autoHeightMobile: mirrorAutoHeight(mirrorAutoMobile, target, 'autoHeightMobile'),
+            },
+        };
+    }, [target, mirrorAuto, mirrorAutoMobile, config]);
 
     if (!targetId) {
         return editMode ? (
@@ -113,8 +121,10 @@ function WidgetMirror({ config, editMode, onLastChange }: WidgetProps) {
                 // The body saw the mirror's autoHeight and header options — the source keeps its own.
                 onOptionsChange={(options) => {
                     const next = { ...stripMirrorHead(options, target, config) };
-                    if (target.options && 'autoHeight' in target.options) next.autoHeight = target.options.autoHeight;
-                    else delete next.autoHeight;
+                    for (const k of ['autoHeight', 'autoHeightMobile'] as const) {
+                        if (target.options && k in target.options) next[k] = target.options[k];
+                        else delete next[k];
+                    }
                     updateWidget(target.id, { options: next });
                 }}
                 // Let the mirror's frame overlay show the source's last-change

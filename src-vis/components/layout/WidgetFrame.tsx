@@ -6642,6 +6642,7 @@ const DISPLAY_OPTION_KEYS = [
     'lastChangeSource',
     'lastChangeDatapoint',
     'autoHeight',
+    'autoHeightMobile',
 ] as const;
 
 // Picker targets that read and write one plain option key. Shared by the picker's
@@ -6923,6 +6924,9 @@ function WidgetFrameInner({
     const autoHeightOn = autoHeightSrc
         ? mirrorAutoHeight(config.options?.autoHeight, autoHeightSrc)
         : config.options?.autoHeight === true;
+    const autoHeightMobileOn = autoHeightSrc
+        ? mirrorAutoHeight(config.options?.autoHeightMobile, autoHeightSrc, 'autoHeightMobile')
+        : config.options?.autoHeightMobile === true;
     // Inside a device card every child exists once per card under the same id — the
     // runtime registries below key on `rid` so the copies don't share a verdict (#743).
     const runtimeScope = useRuntimeScope();
@@ -10441,6 +10445,42 @@ function WidgetFrameInner({
                                                         : 'wf.edit.autoHeightHint',
                                                 )}
                                             </p>
+                                            {/* Content height only in the phone/tablet stack: the desktop
+                                                keeps the size drawn to match its neighbours (#1053). */}
+                                            <Unavailable
+                                                reason={autoHeightOn ? t('wf.edit.autoHeightMobileCovered') : undefined}
+                                            >
+                                                <div className="flex items-center justify-between">
+                                                    <label
+                                                        className="text-[11px]"
+                                                        style={{ color: 'var(--text-secondary)' }}
+                                                    >
+                                                        {t('wf.edit.autoHeightMobile')}
+                                                    </label>
+                                                    <button
+                                                        onClick={() => setO({ autoHeightMobile: !autoHeightMobileOn })}
+                                                        className="relative w-9 h-5 rounded-full transition-colors"
+                                                        style={{
+                                                            background:
+                                                                autoHeightMobileOn || autoHeightOn
+                                                                    ? 'var(--accent)'
+                                                                    : 'var(--app-border)',
+                                                        }}
+                                                        data-auto-height-mobile-option=""
+                                                    >
+                                                        <span
+                                                            className="absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform"
+                                                            style={{
+                                                                left:
+                                                                    autoHeightMobileOn || autoHeightOn ? '18px' : '2px',
+                                                            }}
+                                                        />
+                                                    </button>
+                                                </div>
+                                                <p className="text-[10px]" style={{ color: 'var(--text-secondary)' }}>
+                                                    {t('wf.edit.autoHeightMobileHint')}
+                                                </p>
+                                            </Unavailable>
                                         </Unavailable>
                                     )}
                                     {/* Collapsible widget (issue #676). A group keeps the chevron in

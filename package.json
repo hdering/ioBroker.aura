@@ -427,6 +427,7 @@
     "test:nav-chip-theme": "node tools/tests/nav-chip-theme.mjs",
     "test:calendar-auto-height": "node tools/tests/calendar-auto-height.mjs",
     "test:auto-height": "node tools/tests/auto-height-unified.mjs",
+    "test:auto-height-mobile": "node tools/tests/auto-height-mobile.mjs",
     "test:group-child-auto-height": "node tools/tests/group-child-auto-height.mjs",
     "test:group-child-auto-height-stretch": "node tools/tests/group-child-auto-height-stretch.mjs",
     "test:calendar-custom-editor": "node tools/tests/calendar-custom-editor.mjs",

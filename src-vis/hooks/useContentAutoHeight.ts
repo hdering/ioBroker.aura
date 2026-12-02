@@ -13,6 +13,13 @@ import { usesContentAutoHeight } from '../utils/autoHeight';
 export const ContentAutoHeightBlockedContext = createContext(false);
 
 /**
+ * True where the widgets below sit in a stack that takes their content height — the
+ * Dashboard's phone/tablet flow and a group's stacked form there. A group drawn as a
+ * grid inside it resets it. Turns on `autoHeightMobile` (#1053).
+ */
+export const StackedLayoutContext = createContext(false);
+
+/**
  * Id the widgets below report their content height under instead of their own — set
  * by a widget mirror (#1041): its body is the source's config (source id), but the
  * height belongs to the mirror's grid item, and the source measures apart from it.
@@ -31,7 +38,8 @@ export function useContentAutoHeight(config: WidgetConfig): {
 } {
     const popupAuto = usePopupAutoHeight();
     const blocked = useContext(ContentAutoHeightBlockedContext);
-    const on = !blocked && usesContentAutoHeight(config);
+    const stacked = useContext(StackedLayoutContext);
+    const on = !blocked && usesContentAutoHeight(config, stacked);
     // Inside an auto-height popup the dialog measures the embedded copy itself, and
     // reporting there would resize the dashboard item too.
     const measureOn = on && !popupAuto;
