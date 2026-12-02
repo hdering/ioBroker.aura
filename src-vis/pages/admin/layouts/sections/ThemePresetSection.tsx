@@ -7,6 +7,7 @@ import { InactiveNotice } from '../shared/InactiveNotice';
 import { BrightnessTabs, useHalfThemeId, useShownBrightness } from '../shared/BrightnessTabs';
 import { useEditBrightness } from '../shared/editBrightness';
 import { useThemeModeDp } from '../../../../hooks/useThemeModeDp';
+import { useEffectiveBrightnessSource } from '../../../../hooks/useEffectiveSettings';
 import { useAllThemes } from '../../../../hooks/useAllThemes';
 import { DEFAULT_THEME_ID, getTheme, isUserThemeId, type Theme } from '../../../../themes';
 import type { VarScope } from '../../../../utils/themeVars';
@@ -23,10 +24,11 @@ export function ThemePresetSection({ contextId }: ThemePresetSectionProps) {
     const t = useT();
     const themes = useAllThemes();
     const { themeId, applyThemePreset } = useThemeStore();
-    const brightnessSource = useThemeStore((s) => s.brightnessSource);
     const setBrowserDarkThemeId = useThemeStore((s) => s.setBrowserDarkThemeId);
     const setBrowserLightThemeId = useThemeStore((s) => s.setBrowserLightThemeId);
-    const { ls, setPatch, clear } = useLayoutSetting(contextId);
+    const { ls, setPatch, clear, layoutId, sectionId } = useLayoutSetting(contextId);
+    // The source in effect for this scope — a layout may keep its own (#1063).
+    const brightnessSource = useEffectiveBrightnessSource(layoutId, sectionId);
     const { mode, clear: clearMode } = useThemeModeDp();
 
     // Which designs this scope can pick (#1048):

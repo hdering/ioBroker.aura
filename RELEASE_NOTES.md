@@ -22,3 +22,4 @@
 - feat: Web component - new option "Fit height to content": the tile grows and shrinks with components that support it (manifest size.autoHeight), e.g. when a section of the component is expanded (#1061)
 - fix: Thermostat / Climate - the + and − of the step buttons sit in the middle of the button again instead of near its bottom edge, also in the dial and custom layouts
 - fix: Weather - the compact and minimal layouts fill their tile again instead of shrinking to a tiny size (they were sized as if they drew the title row and the forecast)
+- feat: Design - each layout or section can now have its own light/dark switching (Design > Theme); set a layout to "Fixed" to keep it dark while the other layouts follow the datapoint or the browser (#1063)

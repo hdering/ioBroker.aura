@@ -168,6 +168,10 @@ export interface LayoutSettings {
     // the browser asks for that brightness; themeId stays the single choice.
     themeIdLight?: string;
     themeIdDark?: string;
+    // What switches this layout/section between light and dark (#1063) — the
+    // global setting's values; `fixed` keeps the scope on its design while the
+    // rest of the dashboard follows the datapoint or the browser.
+    brightnessSource?: 'fixed' | 'datapoint' | 'browser';
     customVars?: Partial<AllVars>;
     // Brightness-specific halves of the same override set (#640) — laid on top
     // of customVars when a light / dark theme is the one being rendered.

@@ -94,6 +94,10 @@ Der Knopf im Header schreibt den Datenpunkt, er gilt also für alle Geräte. Gem
 andere“, kein Dauerzustand: wechselt das System selbst die Helligkeit, oder drückt man den Knopf zurück auf
 das, was ohnehin angezeigt würde, wird der Datenpunkt geleert und die Automatik übernimmt wieder.
 
+**Pro Layout/Bereich:** Gruppe **Theme** → Karte **Hell/Dunkel-Umschaltung** überschreibt die Quelle für diese
+Ebene. Beispiel: Layout „Wandtablet“ auf **Fest** + Design „Dunkel“ unter „Gemeinsam“ → bleibt dunkel, die
+übrigen Layouts folgen weiter Datenpunkt bzw. Browser. Der Sonne/Mond-Knopf fehlt dann in diesem Layout.
+
 ### Welches Design angezeigt wird
 
 | Helligkeit verlangt? | Design                                                                                                                       |

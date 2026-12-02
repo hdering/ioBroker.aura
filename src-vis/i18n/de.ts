@@ -981,6 +981,10 @@ export const de = {
     'theme.source.modeLight': 'Der Datenpunkt steht gerade auf Hell.',
     'theme.source.pairHint':
         'Globale Designs je Helligkeit. Layouts und Bereiche können unter Design → Theme ein eigenes Paar wählen.',
+    'theme.source.scopeDesc':
+        'Eigene Umschaltung für diese Ebene. „Fest“ hält sie auf ihrem Design („Gemeinsam“ unten), während der Rest dem Datenpunkt oder dem Browser folgt.',
+    'theme.source.globalHint':
+        'Gilt für alle Layouts ohne eigene Wahl — einzelne Layouts und Bereiche stellen das unter Design → Theme um.',
 
     'theme.scope.base': 'Gemeinsam',
     'theme.scope.light': 'Hell',

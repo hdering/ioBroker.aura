@@ -973,6 +973,10 @@ export const en: Record<TranslationKey, string> = {
     'theme.source.modeLight': 'The datapoint is currently set to light.',
     'theme.source.pairHint':
         'Global designs per brightness. Layouts and sections can pick their own pair under Design → Theme.',
+    'theme.source.scopeDesc':
+        'Own switching for this level. "Fixed" keeps it on its design ("Shared" below) while the rest follows the datapoint or the browser.',
+    'theme.source.globalHint':
+        'Applies to every layout without its own choice — single layouts and sections change it under Design → Theme.',
 
     'theme.scope.base': 'Shared',
     'theme.scope.light': 'Light',

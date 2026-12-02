@@ -61,9 +61,11 @@ interface OverrideStateProps {
     label: string;
     /** Formats a value for the "abweichend in …" text and the dialog (unit, an/aus …). */
     format?: ValueFormatter;
+    /** The global value when it lives outside configStore.frontend (e.g. the theme store). */
+    globalValue?: unknown;
 }
 
-export function OverrideState({ contextId, keys, label, format }: OverrideStateProps) {
+export function OverrideState({ contextId, keys, label, format, globalValue }: OverrideStateProps) {
     const t = useT();
     const layouts = useDashboardStore((s) => s.layouts);
     const clearLayoutSettings = useDashboardStore((s) => s.clearLayoutSettings);
@@ -172,6 +174,7 @@ export function OverrideState({ contextId, keys, label, format }: OverrideStateP
                     keys={keys}
                     fmt={fmt}
                     threeLevel={threeLevel}
+                    globalOverride={globalValue}
                     scope={scope}
                     layouts={layouts}
                     onClearAt={clearAt}
@@ -189,19 +192,31 @@ interface LevelsDialogProps {
     keys: readonly Key[];
     fmt: ValueFormatter;
     threeLevel: boolean;
+    globalOverride?: unknown;
     scope: ScopeRef;
     layouts: DashboardLayout[];
     onClearAt: (layout: DashboardLayout, section?: Section) => void;
     onClose: () => void;
 }
 
-function LevelsDialog({ label, keys, fmt, threeLevel, scope, layouts, onClearAt, onClose }: LevelsDialogProps) {
+function LevelsDialog({
+    label,
+    keys,
+    fmt,
+    threeLevel,
+    globalOverride,
+    scope,
+    layouts,
+    onClearAt,
+    onClose,
+}: LevelsDialogProps) {
     const t = useT();
     const target = usePortalTarget();
     const frontend = useConfigStore((s) => s.frontend) as unknown as Record<string, unknown>;
     useEscapeLayer(onClose);
 
     const globalValue = (() => {
+        if (globalOverride !== undefined) return fmt(keys[0], globalOverride);
         const k = keys.find((key) => frontend[key] !== undefined);
         return k ? fmt(k, frontend[k]) : undefined;
     })();

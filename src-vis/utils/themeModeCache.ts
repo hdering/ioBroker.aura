@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { useSyncExternalStore } from 'react';
 import { useThemeStore } from '../store/themeStore';
-import type { ThemeMode } from './themeResolve';
+import { wantedBrightness, type BrightnessSourceValue, type ThemeMode } from './themeResolve';
 
 export type { ThemeMode } from './themeResolve';
 
@@ -51,7 +51,13 @@ export const themeModeOverride = {
     },
 };
 
-export { resolveThemeModeId, resolveScopedThemeId, type ThemeScope } from './themeResolve';
+export {
+    resolveThemeModeId,
+    resolveScopedThemeId,
+    effectiveBrightnessSource,
+    wantedBrightness,
+    type ThemeScope,
+} from './themeResolve';
 
 /** The brightness this device's system asks for, live. */
 function subscribeSystem(cb: () => void): () => void {
@@ -69,12 +75,15 @@ export function useSystemBrightness(): ThemeMode {
 /**
  * The brightness asked for right now: the mode datapoint first, then the browser
  * while the theme follows it, otherwise none (the design decides).
+ *
+ * `source` is the brightness source in effect where it is asked — a layout or
+ * section may set its own (#1063); without one the global source applies.
  */
-export function useWantedBrightness(): ThemeMode | null {
-    const mode = useThemeModeStore((s) => s.mode);
-    const followBrowser = useThemeStore((s) => s.followBrowser);
+export function useWantedBrightness(source?: BrightnessSourceValue): ThemeMode | null {
+    const rawMode = useThemeModeStore((s) => s.rawMode);
+    const globalSource = useThemeStore((s) => s.brightnessSource);
     const system = useSystemBrightness();
-    return mode ?? (followBrowser ? system : null);
+    return wantedBrightness(source ?? globalSource, rawMode, system);
 }
 
 // Last value seen on <ns>.config.themeMode.frontend, remembered per device.

@@ -26,6 +26,38 @@ export function resolveThemeModeId(
     return wantDark ? darkThemeId : lightThemeId;
 }
 
+/** What switches light/dark — see BrightnessSource in themeStore (#1048). */
+export type BrightnessSourceValue = 'fixed' | 'datapoint' | 'browser';
+
+/**
+ * The brightness source in effect for a layout/section (#1063): the nearest
+ * scope that sets its own, else the global one. Lets one layout stay on its
+ * design while the others follow the mode datapoint or the browser.
+ */
+export function effectiveBrightnessSource(
+    global: BrightnessSourceValue,
+    scopes: (Pick<LayoutSettings, 'brightnessSource'> | undefined)[],
+): BrightnessSourceValue {
+    for (const s of scopes) if (s?.brightnessSource) return s.brightnessSource;
+    return global;
+}
+
+/**
+ * The brightness asked for under a source: none while fixed, the mode
+ * datapoint's value, and with `browser` the datapoint first, then the system.
+ * `rawMode` is the datapoint's value even while the global source ignores it —
+ * a scope may still listen to it.
+ */
+export function wantedBrightness(
+    source: BrightnessSourceValue,
+    rawMode: ThemeMode | null,
+    system: ThemeMode,
+): ThemeMode | null {
+    if (source === 'fixed') return null;
+    if (source === 'browser') return rawMode ?? system;
+    return rawMode;
+}
+
 /** The theme fields a layout or section may carry. */
 export type ThemeScope = Pick<LayoutSettings, 'themeId' | 'themeIdLight' | 'themeIdDark'> | undefined;
 

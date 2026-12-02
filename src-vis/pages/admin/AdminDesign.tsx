@@ -24,6 +24,7 @@ import { useStartBrightness } from './layouts/shared/BrightnessTabs';
 import { ThemePresetSection } from './layouts/sections/ThemePresetSection';
 import { ThemeVarsSection } from './layouts/sections/ThemeVarsSection';
 import { BrowserThemeSyncSection } from './layouts/sections/BrowserThemeSyncSection';
+import { ScopeBrightnessSourceSection } from './layouts/sections/ScopeBrightnessSourceSection';
 import { MyThemesSection } from './layouts/sections/MyThemesSection';
 import { BehaviorSection } from './layouts/sections/BehaviorSection';
 import { TypographySpacingSection } from './layouts/sections/TypographySpacingSection';
@@ -70,6 +71,7 @@ function ActiveSection({ subTab, contextId }: { subTab: SubTab; contextId: strin
         case 'theme':
             return (
                 <div className="space-y-6">
+                    {contextId && <ScopeBrightnessSourceSection contextId={contextId} />}
                     <ThemePresetSection contextId={contextId} />
                     <ThemeVarsSection contextId={contextId} />
                 </div>

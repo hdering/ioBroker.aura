@@ -6,6 +6,7 @@ import type { FrontendSettings } from '../store/configStore';
 import type { LayoutSettings } from '../store/dashboardStore';
 import type { ThemeVars } from '../themes';
 import {
+    effectiveBrightnessSource,
     resolveScopedThemeId,
     resolveThemeModeId,
     useThemeModeStore,
@@ -165,15 +166,33 @@ export function useGlobalThemeId(): string {
  */
 export function useEffectiveThemeId(layoutId?: string, sectionId?: string): string {
     const globalId = useThemeStore((s) => s.themeId);
-    const followBrowser = useThemeStore((s) => s.followBrowser);
     const darkId = useThemeStore((s) => s.browserDarkThemeId);
     const lightId = useThemeStore((s) => s.browserLightThemeId);
-    const want = useWantedBrightness();
+    const source = useEffectiveBrightnessSource(layoutId, sectionId);
+    const want = useWantedBrightness(source);
     const ls = useLayoutSettingsObj(layoutId);
     const ss = useSectionSettingsObj(layoutId, sectionId);
     // Each scope may carry its own light/dark pair (#1048) — also while the theme
     // follows the browser, where layout designs used to be ignored entirely.
-    return resolveScopedThemeId({ globalId, darkId, lightId, want, scopes: [ss, ls], followBrowser });
+    return resolveScopedThemeId({
+        globalId,
+        darkId,
+        lightId,
+        want,
+        scopes: [ss, ls],
+        followBrowser: source === 'browser',
+    });
+}
+
+/**
+ * What switches light/dark for this layout/section (#1063): its own source if
+ * it (or, for a section, its layout) sets one, else the global one.
+ */
+export function useEffectiveBrightnessSource(layoutId?: string, sectionId?: string) {
+    const global = useThemeStore((s) => s.brightnessSource);
+    const ls = useLayoutSettingsObj(layoutId);
+    const ss = useSectionSettingsObj(layoutId, sectionId);
+    return effectiveBrightnessSource(global, [ss, ls]);
 }
 
 /** True when a scope carries own theme variables of any brightness. */

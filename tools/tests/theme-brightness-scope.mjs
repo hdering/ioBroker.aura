@@ -6,6 +6,7 @@
 // A: the Hell/Dunkel tabs of the variable editor are always offered.
 // B: a layout can carry its own light/dark design pair, also while the theme
 //    follows the browser (layout designs used to be ignored then).
+// D: a layout can keep its own source (#1063), e.g. stay dark while the rest switches.
 // C: one setting says what switches brightness (fixed / datapoint / browser);
 //    "fixed" ignores the mode datapoint and hides the header sun/moon button.
 //
@@ -160,6 +161,58 @@ const pair = { themeIdLight: 'catppuccin-latte', themeIdDark: 'catppuccin-mocha'
 {
     const r = await render({ themeId: 'light', mode: 'dark' });
     check('old config without a source keeps the datapoint working', r.bg === BG.dark, r.bg);
+}
+
+// ── D: own source per layout (#1063) ─────────────────────────────────────────
+{
+    const r = await render({
+        themeId: 'light',
+        mode: 'light',
+        source: 'datapoint',
+        layout: { brightnessSource: 'fixed', themeId: 'dark' },
+    });
+    check('layout fixed: stays dark while the datapoint says light', r.bg === BG.dark, r.bg);
+    check('layout fixed: no sun/moon button in that layout', r.toggle === 0, String(r.toggle));
+}
+{
+    const r = await render({
+        themeId: 'dark',
+        mode: 'light',
+        follow: true,
+        source: 'browser',
+        prefersDark: false,
+        layout: { brightnessSource: 'fixed', themeId: 'dark' },
+    });
+    check('layout fixed: stays dark while the browser asks for light', r.bg === BG.dark, r.bg);
+}
+{
+    const r = await render({
+        themeId: 'light',
+        mode: 'dark',
+        source: 'fixed',
+        layout: { brightnessSource: 'datapoint' },
+    });
+    check('layout datapoint under a fixed global: the mode applies', r.bg === BG.dark, r.bg);
+    check('layout datapoint under a fixed global: sun/moon button shown', r.toggle === 1, String(r.toggle));
+}
+{
+    const { ctx, page } = await openPage({ path: '/#/admin/design?ctx=layout-default&tab=theme' });
+    const card = page.locator('[data-aura-scope-brightness-source]');
+    await card.waitFor({ state: 'visible', timeout: 30000 });
+    const inherited = await card.getAttribute('data-aura-scope-brightness-source');
+    check('layout card shows the inherited source', inherited === 'datapoint', String(inherited));
+    await card.locator('[data-aura-scope-brightness-option="fixed"]').click();
+    await page.waitForTimeout(400);
+    const settings = await page.evaluate(
+        () => JSON.parse(localStorage.getItem('aura-dashboard')).state.layouts[0].settings ?? {},
+    );
+    const global = await page.evaluate(() => JSON.parse(localStorage.getItem('aura-theme')).state);
+    check(
+        'picking "fixed" on a layout writes only the layout setting',
+        settings.brightnessSource === 'fixed' && global.brightnessSource !== 'fixed',
+        JSON.stringify({ layout: settings.brightnessSource, global: global.brightnessSource }),
+    );
+    await ctx.close();
 }
 
 // ── Admin ────────────────────────────────────────────────────────────────────

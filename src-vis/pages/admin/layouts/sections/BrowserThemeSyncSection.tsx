@@ -92,6 +92,9 @@ export function BrowserThemeSyncSection() {
             <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
                 {t(descKey, { dp: `${NS}.config.themeMode.frontend` })}
             </p>
+            <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                {t('theme.source.globalHint')}
+            </p>
             {brightnessSource !== 'fixed' && mode !== null && (
                 <div className="flex items-center gap-2 flex-wrap text-xs" style={{ color: 'var(--accent-yellow)' }}>
                     <span>{t(mode === 'dark' ? 'theme.source.modeDark' : 'theme.source.modeLight')}</span>

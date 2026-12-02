@@ -46,7 +46,12 @@ import {
     syncIdleReturnDps,
     useIdleReturnStore,
 } from './store/idleReturnStore';
-import { useEffectiveThemeId, useEffectiveCustomVars, useEffectiveSettings } from './hooks/useEffectiveSettings';
+import {
+    useEffectiveBrightnessSource,
+    useEffectiveThemeId,
+    useEffectiveCustomVars,
+    useEffectiveSettings,
+} from './hooks/useEffectiveSettings';
 import { useSwipeNavigation } from './hooks/useSwipeNavigation';
 import { useIconPreload } from './hooks/useIconPreload';
 import { useIdleStateDp, restartIdleState } from './hooks/useIdleStateDp';
@@ -431,10 +436,15 @@ export default function App() {
      * that is configured here. The header button compares against it to decide
      * whether a press forces a mode or hands the brightness back (#640).
      */
-    const brightnessSource = useThemeStore((s) => s.brightnessSource);
+    // The source in effect HERE — a layout/section may keep its own (#1063).
+    const brightnessSource = useEffectiveBrightnessSource(layout?.id, section?.id);
+    const brightnessSourceRef = useRef(brightnessSource);
+    brightnessSourceRef.current = brightnessSource;
     const automaticBrightness = (): ThemeMode => {
-        const { followBrowser, themeId: savedThemeId } = useThemeStore.getState();
-        if (followBrowser) return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        const { themeId: savedThemeId } = useThemeStore.getState();
+        if (brightnessSource === 'browser') {
+            return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
         return getTheme(section?.settings?.themeId ?? layout?.settings?.themeId ?? savedThemeId).dark
             ? 'dark'
             : 'light';
@@ -741,6 +751,10 @@ export default function App() {
             sectionSettings?.themeId !== undefined ||
             sectionSettings?.themeIdLight !== undefined ||
             sectionSettings?.themeIdDark !== undefined ||
+            // An own brightness source changes the design without any own
+            // theme field (#1063) — :root still shows the global brightness.
+            sectionSettings?.brightnessSource !== undefined ||
+            layoutSettings?.brightnessSource !== undefined ||
             sectionSettings?.customVars !== undefined ||
             sectionSettings?.customVarsLight !== undefined ||
             sectionSettings?.customVarsDark !== undefined ||
@@ -851,7 +865,12 @@ export default function App() {
         // every device reads, one press used to disable the automatic switch
         // everywhere until someone cleared it in the admin (#640).
         const onSystemChange = () => {
-            if (useThemeStore.getState().followBrowser && themeModeOverride.value) releaseThemeMode();
+            // rawMode, not the gated mode: with a fixed global source a layout of
+            // its own following the browser still has a forced mode to let go.
+            const followsSystem = useThemeStore.getState().followBrowser || brightnessSourceRef.current === 'browser';
+            if (followsSystem && useThemeModeStore.getState().rawMode) {
+                releaseThemeMode();
+            }
             applyIfFollowing();
         };
         applyIfFollowing();

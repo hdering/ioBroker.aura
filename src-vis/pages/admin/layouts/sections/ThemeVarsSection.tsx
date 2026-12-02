@@ -4,6 +4,7 @@ import { useThemeStore, snapshotUserTheme } from '../../../../store/themeStore';
 import { resolveThemeVars } from '../../../../utils/themeVars';
 import { uniqueThemeName } from '../../../../utils/themeIo';
 import { useLayoutSetting } from '../shared/useLayoutSetting';
+import { useEffectiveBrightnessSource } from '../../../../hooks/useEffectiveSettings';
 import { ResetDefaultsButton } from '../shared/ResetDefaultsButton';
 import { AutoGrowTextarea, OVERRIDE_ROW_STYLE } from '../shared/SettingControls';
 import { OVERRIDE_COLOR, OVERRIDE_TINT } from '../shared/scopeBands';
@@ -169,8 +170,8 @@ interface ThemeVarsSectionProps {
 export function ThemeVarsSection({ contextId }: ThemeVarsSectionProps) {
     const t = useT();
     const { customVars, customVarsLight, customVarsDark, setCustomVar, clearCustomVar, resetCustom } = useThemeStore();
-    const brightnessSource = useThemeStore((s) => s.brightnessSource);
-    const { ls, setPatch } = useLayoutSetting(contextId);
+    const { ls, setPatch, layoutId, sectionId } = useLayoutSetting(contextId);
+    const brightnessSource = useEffectiveBrightnessSource(layoutId, sectionId);
 
     // Which half is being edited (#640). Always offered (#1048): the halves are
     // stored and applied whatever this admin browser knows about the mode, and
