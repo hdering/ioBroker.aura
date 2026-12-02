@@ -36,6 +36,7 @@ import {
     type ClimateEnumEntry,
 } from '../../utils/climateProfiles';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
+import { useScaledPx } from '../../contexts/UiScaleContext';
 
 // ── helpers ────────────────────────────────────────────────────────────────
 
@@ -268,7 +269,7 @@ export function AirControlWidget({ config }: WidgetProps) {
     const showOutside = o.showOutside !== false;
     const titleAlign = (o.titleAlign as string) ?? 'left';
     const Icon = getWidgetIcon(o.icon as string | undefined, AirVent);
-    const iconSize = (o.iconSize as number) || 20;
+    const iconSize = useScaledPx((o.iconSize as number) || 20);
     const { defaultDecimals, numberFormat: globalNumFmt } = useGlobalSettingsStore();
     const decimals = (o.decimals as number) ?? defaultDecimals;
     const numFmt = (o.numberFormat as NumberFormat | undefined) ?? globalNumFmt;
@@ -362,7 +363,7 @@ export function AirControlWidget({ config }: WidgetProps) {
                         {hasError && <AlertTriangle size={13} style={{ color: 'var(--accent-red, #ef4444)' }} />}
                         {powerDp && (
                             <button
-                                className="aura-widget-action nodrag flex items-center justify-center rounded-lg active:scale-95 transition-all"
+                                className="aura-widget-action aura-ui-zoom nodrag flex items-center justify-center rounded-lg active:scale-95 transition-all"
                                 onClick={(e) => {
                                     e.stopPropagation();
                                     setState(powerDp, !isOn);
@@ -408,7 +409,7 @@ export function AirControlWidget({ config }: WidgetProps) {
                     >
                         <button
                             onClick={() => setTarget(target - step)}
-                            className="w-8 h-8 rounded-lg flex items-center justify-center hover:opacity-70 active:scale-95 transition-all"
+                            className="aura-ui-zoom w-8 h-8 rounded-lg flex items-center justify-center hover:opacity-70 active:scale-95 transition-all"
                             style={{ background: 'var(--app-border)', color: 'var(--text-primary)' }}
                         >
                             <Minus size={16} />
@@ -421,7 +422,7 @@ export function AirControlWidget({ config }: WidgetProps) {
                         </span>
                         <button
                             onClick={() => setTarget(target + step)}
-                            className="w-8 h-8 rounded-lg flex items-center justify-center hover:opacity-70 active:scale-95 transition-all"
+                            className="aura-ui-zoom w-8 h-8 rounded-lg flex items-center justify-center hover:opacity-70 active:scale-95 transition-all"
                             style={{ background: 'var(--app-border)', color: 'var(--text-primary)' }}
                         >
                             <Plus size={16} />

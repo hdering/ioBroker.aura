@@ -4,6 +4,7 @@ import { BarChart2, Maximize2, X } from 'lucide-react';
 import type { WidgetProps } from '../../types';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
+import { useScaledPx } from '../../contexts/UiScaleContext';
 
 function getIoBrokerBase(): string {
     const injected = (window as unknown as { __AURA_SOCKET_URL__?: string }).__AURA_SOCKET_URL__;
@@ -24,7 +25,7 @@ export function EChartsPresetWidget({ config, editMode, onNeedsActionButton }: W
     const manualBase = (opts.baseUrl as string | undefined)?.replace(/\/$/, '');
     const showTitle = opts.showTitle !== false;
     const showIcon = opts.showIcon !== false;
-    const iconSize = (opts.iconSize as number) || 20;
+    const iconSize = useScaledPx((opts.iconSize as number) || 20);
     const titleAlign = (opts.titleAlign as string) ?? 'left';
     const WidgetIcon = getWidgetIcon(opts.icon as string | undefined, BarChart2);
 

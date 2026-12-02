@@ -25,6 +25,7 @@ import {
     setpointPresetText as presetText,
 } from './SetpointCircle';
 import type { CircleDirection } from './CircleMenu';
+import { scalePx, useScaledPx, useUiScale } from '../../contexts/UiScaleContext';
 
 // ── helpers ────────────────────────────────────────────────────────────────
 
@@ -128,6 +129,14 @@ export function implicitThermostatStatusDp(mainDp: string | undefined): string {
 
 // ── main widget ────────────────────────────────────────────────────────────
 
+/** The +/− buttons: a 32 px square that grows with the font scale like its glyph (text-lg). */
+const PLUS_MINUS_STYLE: React.CSSProperties = {
+    width: 'calc(2rem * var(--font-scale, 1))',
+    height: 'calc(2rem * var(--font-scale, 1))',
+    background: 'var(--app-border)',
+    color: 'var(--text-primary)',
+};
+
 export function ThermostatWidget({ config }: WidgetProps) {
     const t = useT();
     const actualDpId = (config.options?.actualDatapoint as string) || '';
@@ -158,7 +167,8 @@ export function ThermostatWidget({ config }: WidgetProps) {
     const showIcon = o.showIcon !== false;
     const titleAlign = (o.titleAlign as string) ?? 'left';
     const ThermoIcon = getWidgetIcon(o.icon as string | undefined, Thermometer);
-    const iconSize = (o.iconSize as number) || 20;
+    const iconSize = useScaledPx((o.iconSize as number) || 20);
+    const uiScale = useUiScale();
     const { defaultDecimals, numberFormat: globalNumFmt } = useGlobalSettingsStore();
     const decimals = (o.decimals as number) ?? defaultDecimals;
     const numFmt = (o.numberFormat as NumberFormat | undefined) ?? globalNumFmt;
@@ -235,8 +245,8 @@ export function ThermostatWidget({ config }: WidgetProps) {
                     e.stopPropagation();
                     setTemp(target + step);
                 }}
-                className="w-8 h-8 rounded-lg font-bold text-lg hover:opacity-70 focus:outline-none active:scale-95 transition-all"
-                style={{ background: 'var(--app-border)', color: 'var(--text-primary)' }}
+                className="rounded-lg font-bold text-lg hover:opacity-70 focus:outline-none active:scale-95 transition-all"
+                style={PLUS_MINUS_STYLE}
             >
                 +
             </button>
@@ -245,8 +255,8 @@ export function ThermostatWidget({ config }: WidgetProps) {
                     e.stopPropagation();
                     setTemp(target - step);
                 }}
-                className="w-8 h-8 rounded-lg font-bold text-lg hover:opacity-70 focus:outline-none active:scale-95 transition-all"
-                style={{ background: 'var(--app-border)', color: 'var(--text-primary)' }}
+                className="rounded-lg font-bold text-lg hover:opacity-70 focus:outline-none active:scale-95 transition-all"
+                style={PLUS_MINUS_STYLE}
             >
                 −
             </button>
@@ -537,17 +547,17 @@ export function ThermostatWidget({ config }: WidgetProps) {
                 hidden: o.circleHidden,
                 center: o.circleCenter !== false,
                 direction: (o.circleDirection as CircleDirection) || 'auto',
-                itemSize: (o.circleItemSize as number) || 48,
+                itemSize: scalePx((o.circleItemSize as number) || 48, uiScale),
                 keepOpen: !!o.circleKeepOpen,
                 shade: o.circleShade !== false,
-                triggerSize: (o.circleTriggerSize as number) || undefined,
+                triggerSize: o.circleTriggerSize ? scalePx(o.circleTriggerSize as number, uiScale) : undefined,
             }}
             items={setpointCircleItems({
                 controls: showControls,
                 presets: showPresets ? presets : [],
                 target,
                 step,
-                itemSize: (o.circleItemSize as number) || 48,
+                itemSize: scalePx((o.circleItemSize as number) || 48, uiScale),
                 setTemp,
             })}
             title={displayTitle}

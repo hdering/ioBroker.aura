@@ -41,6 +41,7 @@ import type { WidgetProps } from '../../types';
 import { useWebComponentValue } from '../../hooks/useWebComponentValue';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
 import { useWebComponentDialogs } from './WebComponentDialog';
+import { useScaledPx } from '../../contexts/UiScaleContext';
 
 const FILL = { display: 'block', width: '100%', height: '100%' } as const;
 /** The component takes no clicks: the widget's click action (if any) answers */
@@ -60,7 +61,7 @@ export function WebComponentWidget({ config, editMode }: WidgetProps) {
     const tag = typeof opts.wcTag === 'string' ? opts.wcTag : '';
     const showTitle = opts.showTitle !== false;
     const showIcon = opts.showIcon !== false;
-    const iconSize = (opts.iconSize as number) || 20;
+    const iconSize = useScaledPx((opts.iconSize as number) || 20);
     // does the component take clicks? If not, a click is the widget's (its click action, if set)
     const click = webComponentClick(opts.wcClick);
     const inert = !editMode && click === 'off';

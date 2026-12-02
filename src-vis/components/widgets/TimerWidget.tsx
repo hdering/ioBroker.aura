@@ -50,6 +50,7 @@ import { CustomGridView } from './CustomGridView';
 import { saveAll, saveToIoBroker } from '../../store/persistManager';
 import { NS } from '../../utils/namespace';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
+import { useScaledPx } from '../../contexts/UiScaleContext';
 
 /**
  * Flush the dashboard config to ioBroker immediately after a user edit.
@@ -433,11 +434,11 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
           )
         : null;
     const titleAlign = (o.titleAlign as string) ?? 'left';
-    const iconSize = (o.iconSize as number) || 20;
+    const iconSize = useScaledPx((o.iconSize as number) || 20);
     const WidgetIcon = getWidgetIcon(o.icon as string | undefined, Timer);
     const addIconName = o.addIcon as string | undefined;
     const AddIcon = getWidgetIcon(addIconName, Plus);
-    const addIconSize = (o.addIconSize as number) || 16;
+    const addIconSize = useScaledPx((o.addIconSize as number) || 16);
     const useAddIcon = !!addIconName;
     const posClass = contentPositionClass(o.contentPosition as string | undefined);
 

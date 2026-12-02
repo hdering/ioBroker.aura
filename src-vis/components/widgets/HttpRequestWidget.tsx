@@ -9,6 +9,7 @@ import { ConfirmOverlay } from './ConfirmOverlay';
 import { CustomGridView } from './CustomGridView';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
 import { auraUrl } from '../../utils/basePath';
+import { useScaledPx } from '../../contexts/UiScaleContext';
 
 type RequestStatus = 'idle' | 'loading' | 'ok' | 'error';
 
@@ -30,7 +31,7 @@ export function HttpRequestWidget({ config }: WidgetProps) {
     const showTitle = o.showTitle !== false;
     const showIcon = o.showIcon !== false;
     const titleAlign = (o.titleAlign as string) ?? 'left';
-    const iconSize = (o.iconSize as number) || 32;
+    const iconSize = useScaledPx((o.iconSize as number) || 32);
 
     const [status, setStatus] = useState<RequestStatus>('idle');
     const [statusText, setStatusText] = useState('');

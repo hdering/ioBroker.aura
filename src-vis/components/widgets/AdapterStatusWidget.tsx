@@ -12,6 +12,7 @@ import type { WidgetProps, ioBrokerState, ioBrokerObject } from '../../types';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { NS } from '../../utils/namespace';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
+import { useScaledPx } from '../../contexts/UiScaleContext';
 
 // ── Types ───────────────────────────────────────────────────────────────────
 
@@ -298,7 +299,7 @@ export function AdapterStatusWidget({ config }: WidgetProps) {
     const showTitle = o.showTitle !== false;
     const showIcon = o.showIcon !== false;
     const titleAlign = (o.titleAlign as 'left' | 'center' | 'right') ?? 'left';
-    const iconSize = (o.iconSize as number) || 20;
+    const iconSize = useScaledPx((o.iconSize as number) || 20);
     const allowRestart = !!o.allowRestart;
     const allowUpdate = !!o.allowUpdate;
     const showVersion = o.showVersion !== false;
@@ -312,7 +313,7 @@ export function AdapterStatusWidget({ config }: WidgetProps) {
     // Unset = text-xs (follows the global font scale); set = fixed px (#971).
     const fontSizePx = Number(o.fontSize) > 0 ? Math.max(8, Math.min(32, Number(o.fontSize))) : null;
     const bodyFontSize = fontSizePx ? `${fontSizePx}px` : 'calc(0.75rem * var(--font-scale, 1))';
-    const buttonSize = Math.max(10, Math.min(48, Number(o.buttonSize) || DEFAULT_BUTTON_SIZE));
+    const buttonSize = useScaledPx(Math.max(10, Math.min(48, Number(o.buttonSize) || DEFAULT_BUTTON_SIZE)));
 
     const { connected } = useIoBroker();
 

@@ -18,6 +18,7 @@ import { formatNum, type NumberFormat } from '../../utils/formatValue';
 import { useGlobalSettingsStore } from '../../store/globalSettingsStore';
 import type { WidgetProps } from '../../types';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
+import { useScaledPx } from '../../contexts/UiScaleContext';
 
 /** Cap for a reported content height — a runaway page must not stretch the grid endlessly. */
 const MAX_CONTENT_H = 20000;
@@ -41,7 +42,7 @@ export function HtmlWidget({ config, onNeedsActionButton }: WidgetProps) {
     const apiEnabled = opts.htmlApi !== false && sandboxAllowsScripts(sandboxAttr);
     const showTitle = opts.showTitle !== false;
     const showIcon = opts.showIcon !== false;
-    const iconSize = (opts.iconSize as number) || 20;
+    const iconSize = useScaledPx((opts.iconSize as number) || 20);
     const titleAlign = (opts.titleAlign as string) ?? 'left';
     const WidgetIcon = getWidgetIcon(opts.icon as string | undefined, Code2);
     // "Höhe automatisch an Inhalt anpassen" (#884): the frame reports its document

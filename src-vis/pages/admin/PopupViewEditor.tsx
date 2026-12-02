@@ -38,6 +38,7 @@ import { useSuperAdmin } from '../../hooks/useSuperAdmin';
 import type { WidgetConfig } from '../../types';
 import { useGridEditInteraction } from '../../hooks/useGridEditInteraction';
 import { TouchArrangeToggle } from '../../components/layout/TouchArrangeToggle';
+import { UiScaleContext } from '../../contexts/UiScaleContext';
 
 const DEFAULT_MARGIN = 10;
 
@@ -628,70 +629,74 @@ export function PopupViewEditor() {
                             } as React.CSSProperties
                         }
                     >
-                        {widgets.length === 0 ? (
-                            <div
-                                className="flex items-center justify-center h-48 text-sm"
-                                style={{ color: 'var(--text-secondary)' }}
-                            >
-                                Noch keine Widgets — füge oben welche hinzu.
-                            </div>
-                        ) : fillWidget ? (
-                            <RenderTransformContext.Provider value={renderTransform}>
-                                <SharedTemplateContext.Provider value="template">
-                                    <div className="h-full" data-aura-popup-fill="">
-                                        <WidgetFrame
-                                            config={fillWidget}
-                                            editMode
-                                            onRemove={(id) => removeWidgetFromView(viewId, id)}
-                                            onConfigChange={(cfg) => updateWidgetInView(viewId, cfg.id, cfg)}
-                                            onCopy={(copy) => addWidgetToView(viewId, copy)}
-                                        />
-                                    </div>
-                                </SharedTemplateContext.Provider>
-                            </RenderTransformContext.Provider>
-                        ) : (
-                            containerWidth > 0 && (
+                        <UiScaleContext.Provider value={settings.fontScale ?? 1}>
+                            {widgets.length === 0 ? (
+                                <div
+                                    className="flex items-center justify-center h-48 text-sm"
+                                    style={{ color: 'var(--text-secondary)' }}
+                                >
+                                    Noch keine Widgets — füge oben welche hinzu.
+                                </div>
+                            ) : fillWidget ? (
                                 <RenderTransformContext.Provider value={renderTransform}>
                                     <SharedTemplateContext.Provider value="template">
-                                        <ReactGridLayout
-                                            className="layout"
-                                            layout={layout}
-                                            cols={cols}
-                                            rowHeight={cellSize}
-                                            width={containerWidth}
-                                            isDraggable={gridEdit.editable}
-                                            isResizable={gridEdit.editable}
-                                            draggableCancel=".nodrag"
-                                            draggableHandle={gridEdit.draggableHandle}
-                                            onDragStart={(_l, _o, _n, _p, e) => gridEdit.onInteractStart(e)}
-                                            onDrag={(_l, _o, _n, _p, e, node) => gridEdit.onInteract(e, node)}
-                                            onResizeStart={(_l, _o, _n, _p, e) => gridEdit.onInteractStart(e)}
-                                            onResize={(_l, _o, _n, _p, e, node) => gridEdit.onInteract(e, node)}
-                                            onDragStop={(nl, _o, _n, _p, e) => gridEdit.mayPersist(e) && syncLayout(nl)}
-                                            onResizeStop={(nl, _o, _n, _p, e) =>
-                                                gridEdit.mayPersist(e) && syncLayout(nl)
-                                            }
-                                            margin={[MARGIN, MARGIN]}
-                                            containerPadding={[0, 0]}
-                                        >
-                                            {widgets.map((w) => (
-                                                <div key={w.id}>
-                                                    <WidgetFrame
-                                                        config={w}
-                                                        editMode
-                                                        onRemove={(id) => removeWidgetFromView(viewId, id)}
-                                                        onConfigChange={(cfg) =>
-                                                            updateWidgetInView(viewId, cfg.id, cfg)
-                                                        }
-                                                        onCopy={(copy) => addWidgetToView(viewId, copy)}
-                                                    />
-                                                </div>
-                                            ))}
-                                        </ReactGridLayout>
+                                        <div className="h-full" data-aura-popup-fill="">
+                                            <WidgetFrame
+                                                config={fillWidget}
+                                                editMode
+                                                onRemove={(id) => removeWidgetFromView(viewId, id)}
+                                                onConfigChange={(cfg) => updateWidgetInView(viewId, cfg.id, cfg)}
+                                                onCopy={(copy) => addWidgetToView(viewId, copy)}
+                                            />
+                                        </div>
                                     </SharedTemplateContext.Provider>
                                 </RenderTransformContext.Provider>
-                            )
-                        )}
+                            ) : (
+                                containerWidth > 0 && (
+                                    <RenderTransformContext.Provider value={renderTransform}>
+                                        <SharedTemplateContext.Provider value="template">
+                                            <ReactGridLayout
+                                                className="layout"
+                                                layout={layout}
+                                                cols={cols}
+                                                rowHeight={cellSize}
+                                                width={containerWidth}
+                                                isDraggable={gridEdit.editable}
+                                                isResizable={gridEdit.editable}
+                                                draggableCancel=".nodrag"
+                                                draggableHandle={gridEdit.draggableHandle}
+                                                onDragStart={(_l, _o, _n, _p, e) => gridEdit.onInteractStart(e)}
+                                                onDrag={(_l, _o, _n, _p, e, node) => gridEdit.onInteract(e, node)}
+                                                onResizeStart={(_l, _o, _n, _p, e) => gridEdit.onInteractStart(e)}
+                                                onResize={(_l, _o, _n, _p, e, node) => gridEdit.onInteract(e, node)}
+                                                onDragStop={(nl, _o, _n, _p, e) =>
+                                                    gridEdit.mayPersist(e) && syncLayout(nl)
+                                                }
+                                                onResizeStop={(nl, _o, _n, _p, e) =>
+                                                    gridEdit.mayPersist(e) && syncLayout(nl)
+                                                }
+                                                margin={[MARGIN, MARGIN]}
+                                                containerPadding={[0, 0]}
+                                            >
+                                                {widgets.map((w) => (
+                                                    <div key={w.id}>
+                                                        <WidgetFrame
+                                                            config={w}
+                                                            editMode
+                                                            onRemove={(id) => removeWidgetFromView(viewId, id)}
+                                                            onConfigChange={(cfg) =>
+                                                                updateWidgetInView(viewId, cfg.id, cfg)
+                                                            }
+                                                            onCopy={(copy) => addWidgetToView(viewId, copy)}
+                                                        />
+                                                    </div>
+                                                ))}
+                                            </ReactGridLayout>
+                                        </SharedTemplateContext.Provider>
+                                    </RenderTransformContext.Provider>
+                                )
+                            )}
+                        </UiScaleContext.Provider>
                     </div>
                 </div>
             </div>

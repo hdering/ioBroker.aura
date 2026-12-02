@@ -500,6 +500,13 @@ iframe {
 [data-aura-scale] .leading-loose {
     line-height: 2;
 }
+/* Controls drawn purely from Tailwind sizes (slide toggles, checkboxes) follow the
+   font scale as a whole — track, thumb and its travel together. They hold no text,
+   so nothing is scaled twice. Icons and px-sized buttons scale in JS instead
+   (contexts/UiScaleContext). */
+[data-aura-scale] .aura-ui-zoom {
+    zoom: var(--font-scale, 1);
+}
 /* A widget layout that caps its own text against the card height (the `minimal`
    value card, ValueWidget) turns its row into a size container, so its children can
    size themselves in cqh. Without the container the cap would silently fall back to

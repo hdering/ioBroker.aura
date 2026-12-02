@@ -34,6 +34,7 @@ import { loadConfigUntilComplete } from './utils/configLoader';
 import { Dashboard } from './components/layout/Dashboard';
 import { RenderProbe } from './components/layout/RenderProbe';
 import { FocusedWidgetContext } from './contexts/FocusedWidgetContext';
+import { UiScaleContext } from './contexts/UiScaleContext';
 import { TabBar } from './components/layout/TabBar';
 import { LayoutDrawer } from './components/layout/LayoutDrawer';
 import { MenuItemView } from './components/layout/MenuItemView';
@@ -1645,46 +1646,23 @@ export default function App() {
             className={`aura-page${layout?.slug ? ` aura-page-${layout.slug}` : ''}${activeTabSlug ? ` aura-${activeTabSlug}` : ''} h-full flex flex-col overflow-hidden`}
             style={{ background: 'var(--app-bg)', color: 'var(--text-primary)' }}
         >
-            <ConnectionIndicator showBadge={showBadge} offline={connectionLostSince !== null} />
-            <TabSleepHint />
-            {connectionLostSince !== null && <ConnectionLostBanner since={connectionLostSince} />}
-            {showClientIdBadge && <ClientIdBadge />}
-            <DpPopupTriggers layoutId={layout?.id} tabId={activeTabId} />
-            <ToastLayer scope={messageScope} />
-            <SpeechOutput scope={messageScope} clientReady={clientIdPinned} />
-            {drawerFloating && (
-                <LayoutDrawer
-                    activeLayoutId={layout?.id}
-                    activeSectionId={section?.id}
-                    activeTabId={activeTabId}
-                    tabsMode={drawerTabsMode}
-                    floating
-                    size={drawerSize}
-                    autoHide={drawerAutoHide}
-                    showTitle={drawerShowTitle}
-                    drawerTitle={drawerTitle}
-                    onTitleClick={drawerTitleClick}
-                    titleMarginTop={drawerTitleMarginTop}
-                    titleMarginBottom={drawerTitleMarginBottom}
-                    entryStyle={drawerEntryStyle}
-                    entryHeight={drawerEntryHeight}
-                    indicatorStyle={drawerIndicatorStyle}
-                    fontSize={drawerFontSize}
-                    iconSize={drawerIconSize}
-                    items={drawerItems}
-                />
-            )}
-            <div className={drawerSidebar ? 'flex-1 min-h-0 flex' : 'contents'}>
-                {drawerSidebar && (
+            <UiScaleContext.Provider value={effectiveSettings.fontScale ?? 1}>
+                <ConnectionIndicator showBadge={showBadge} offline={connectionLostSince !== null} />
+                <TabSleepHint />
+                {connectionLostSince !== null && <ConnectionLostBanner since={connectionLostSince} />}
+                {showClientIdBadge && <ClientIdBadge />}
+                <DpPopupTriggers layoutId={layout?.id} tabId={activeTabId} />
+                <ToastLayer scope={messageScope} />
+                <SpeechOutput scope={messageScope} clientReady={clientIdPinned} />
+                {drawerFloating && (
                     <LayoutDrawer
                         activeLayoutId={layout?.id}
                         activeSectionId={section?.id}
                         activeTabId={activeTabId}
                         tabsMode={drawerTabsMode}
-                        variant="sidebar"
-                        width={drawerWidth}
-                        topOffset={effectiveSettings.layoutDrawerTopOffset ?? 0}
-                        bottomOffset={effectiveSettings.layoutDrawerBottomOffset ?? 0}
+                        floating
+                        size={drawerSize}
+                        autoHide={drawerAutoHide}
                         showTitle={drawerShowTitle}
                         drawerTitle={drawerTitle}
                         onTitleClick={drawerTitleClick}
@@ -1698,159 +1676,187 @@ export default function App() {
                         items={drawerItems}
                     />
                 )}
-                <div className={drawerSidebar ? 'flex-1 min-w-0 flex flex-col' : 'contents'}>
-                    {effectiveSettings.showHeader && (
-                        <header
-                            className="aura-header flex items-center justify-between px-4 sm:px-6 py-4 shrink-0"
-                            style={{ background: 'var(--app-surface)', borderBottom: '1px solid var(--app-border)' }}
-                        >
-                            <div className="flex items-center gap-3 min-w-0">
-                                {drawerEnabled && !drawerSidebar && !drawerInTabBar && !drawerBar && (
-                                    <LayoutDrawer
-                                        activeLayoutId={layout?.id}
-                                        activeSectionId={section?.id}
-                                        activeTabId={activeTabId}
-                                        tabsMode={drawerTabsMode}
-                                        size={drawerSize}
-                                        showTitle={drawerShowTitle}
-                                        drawerTitle={drawerTitle}
-                                        onTitleClick={drawerTitleClick}
-                                        titleMarginTop={drawerTitleMarginTop}
-                                        titleMarginBottom={drawerTitleMarginBottom}
-                                        entryStyle={drawerEntryStyle}
-                                        entryHeight={drawerEntryHeight}
-                                        indicatorStyle={drawerIndicatorStyle}
-                                        fontSize={drawerFontSize}
-                                        iconSize={drawerIconSize}
-                                        items={drawerItems}
-                                    />
-                                )}
-                                <h1 className="aura-titel text-xl font-bold tracking-tight truncate">
-                                    {headerTitleClick ? (
-                                        <button
-                                            type="button"
-                                            onClick={headerTitleClick}
-                                            className="block max-w-full truncate text-left cursor-pointer"
-                                            data-title-action=""
-                                        >
-                                            {effectiveSettings.headerTitle || 'Aura'}
-                                        </button>
-                                    ) : (
-                                        effectiveSettings.headerTitle || 'Aura'
-                                    )}
-                                </h1>
-                                {headerLeftItems.map((it) => (
-                                    <div key={it.id} className="shrink-0 flex items-center self-stretch">
-                                        <MenuItemView item={it} variant="bar" />
-                                    </div>
-                                ))}
-                            </div>
-                            <div className="flex items-center gap-3">
-                                {headerRightItems.map((it) => (
-                                    <div key={it.id} className="shrink-0 flex items-center self-stretch">
-                                        <MenuItemView item={it} variant="bar" />
-                                    </div>
-                                ))}
-                                {showBadge && <ConnectionBadge />}
-                                {effectiveSettings.showMessageBell && <MessageBell />}
-                                {effectiveSettings.showAdminLink && (
-                                    <a
-                                        href="#/admin"
-                                        className="w-8 h-8 flex items-center justify-center rounded-full hover:opacity-80 transition-opacity"
-                                        style={{
-                                            background: 'var(--app-bg)',
-                                            color: 'var(--text-secondary)',
-                                            border: '1px solid var(--app-border)',
-                                        }}
-                                        title="Admin"
-                                    >
-                                        <Settings size={15} />
-                                    </a>
-                                )}
-                                {/* With a fixed brightness (#1048) the button would write a
-                                    datapoint nobody reads — so it is not offered. */}
-                                {brightnessSource !== 'fixed' && (
-                                    <button
-                                        data-aura-brightness-toggle
-                                        onClick={() => {
-                                            // Flip the mode only — the design stays whatever the
-                                            // admin configured, so toggling back restores it (#573).
-                                            const nextMode: ThemeMode = currentTheme.dark ? 'light' : 'dark';
-                                            // Toggling back to what would be shown anyway means "let go"
-                                            // rather than "force the same thing": the second press hands
-                                            // the brightness back to the automatic switch instead of
-                                            // pinning it for good on every device (#640).
-                                            if (nextMode === automaticBrightness()) {
-                                                releaseThemeMode();
-                                                return;
-                                            }
-                                            themeModeOverride.value = nextMode;
-                                            writeCachedThemeMode(nextMode);
-                                            setStateDirect(THEME_MODE_DP, nextMode);
-                                        }}
-                                        className="w-8 h-8 flex items-center justify-center rounded-full hover:opacity-80 transition-opacity"
-                                        style={{
-                                            background: 'var(--app-bg)',
-                                            color: 'var(--text-secondary)',
-                                            border: '1px solid var(--app-border)',
-                                        }}
-                                        title={currentTheme.dark ? 'Hell-Modus' : 'Dunkel-Modus'}
-                                    >
-                                        {currentTheme.dark ? <Sun size={15} /> : <Moon size={15} />}
-                                    </button>
-                                )}
-                            </div>
-                        </header>
+                <div className={drawerSidebar ? 'flex-1 min-h-0 flex' : 'contents'}>
+                    {drawerSidebar && (
+                        <LayoutDrawer
+                            activeLayoutId={layout?.id}
+                            activeSectionId={section?.id}
+                            activeTabId={activeTabId}
+                            tabsMode={drawerTabsMode}
+                            variant="sidebar"
+                            width={drawerWidth}
+                            topOffset={effectiveSettings.layoutDrawerTopOffset ?? 0}
+                            bottomOffset={effectiveSettings.layoutDrawerBottomOffset ?? 0}
+                            showTitle={drawerShowTitle}
+                            drawerTitle={drawerTitle}
+                            onTitleClick={drawerTitleClick}
+                            titleMarginTop={drawerTitleMarginTop}
+                            titleMarginBottom={drawerTitleMarginBottom}
+                            entryStyle={drawerEntryStyle}
+                            entryHeight={drawerEntryHeight}
+                            indicatorStyle={drawerIndicatorStyle}
+                            fontSize={drawerFontSize}
+                            iconSize={drawerIconSize}
+                            items={drawerItems}
+                        />
                     )}
-                    {drawerBarTop && sectionMenuBar}
-                    {!tabBarAtBottom && tabBarNode}
-                    <div
-                        ref={swipeHostRef}
-                        className="flex-1 min-h-0 flex flex-col relative"
-                        style={pageBgImage ? BG_IMAGE_HOST_STYLE : undefined}
-                    >
-                        {/* Behind the dashboard's scroller, not inside it: the image stays
+                    <div className={drawerSidebar ? 'flex-1 min-w-0 flex flex-col' : 'contents'}>
+                        {effectiveSettings.showHeader && (
+                            <header
+                                className="aura-header flex items-center justify-between px-4 sm:px-6 py-4 shrink-0"
+                                style={{
+                                    background: 'var(--app-surface)',
+                                    borderBottom: '1px solid var(--app-border)',
+                                }}
+                            >
+                                <div className="flex items-center gap-3 min-w-0">
+                                    {drawerEnabled && !drawerSidebar && !drawerInTabBar && !drawerBar && (
+                                        <LayoutDrawer
+                                            activeLayoutId={layout?.id}
+                                            activeSectionId={section?.id}
+                                            activeTabId={activeTabId}
+                                            tabsMode={drawerTabsMode}
+                                            size={drawerSize}
+                                            showTitle={drawerShowTitle}
+                                            drawerTitle={drawerTitle}
+                                            onTitleClick={drawerTitleClick}
+                                            titleMarginTop={drawerTitleMarginTop}
+                                            titleMarginBottom={drawerTitleMarginBottom}
+                                            entryStyle={drawerEntryStyle}
+                                            entryHeight={drawerEntryHeight}
+                                            indicatorStyle={drawerIndicatorStyle}
+                                            fontSize={drawerFontSize}
+                                            iconSize={drawerIconSize}
+                                            items={drawerItems}
+                                        />
+                                    )}
+                                    <h1 className="aura-titel text-xl font-bold tracking-tight truncate">
+                                        {headerTitleClick ? (
+                                            <button
+                                                type="button"
+                                                onClick={headerTitleClick}
+                                                className="block max-w-full truncate text-left cursor-pointer"
+                                                data-title-action=""
+                                            >
+                                                {effectiveSettings.headerTitle || 'Aura'}
+                                            </button>
+                                        ) : (
+                                            effectiveSettings.headerTitle || 'Aura'
+                                        )}
+                                    </h1>
+                                    {headerLeftItems.map((it) => (
+                                        <div key={it.id} className="shrink-0 flex items-center self-stretch">
+                                            <MenuItemView item={it} variant="bar" />
+                                        </div>
+                                    ))}
+                                </div>
+                                <div className="flex items-center gap-3">
+                                    {headerRightItems.map((it) => (
+                                        <div key={it.id} className="shrink-0 flex items-center self-stretch">
+                                            <MenuItemView item={it} variant="bar" />
+                                        </div>
+                                    ))}
+                                    {showBadge && <ConnectionBadge />}
+                                    {effectiveSettings.showMessageBell && <MessageBell />}
+                                    {effectiveSettings.showAdminLink && (
+                                        <a
+                                            href="#/admin"
+                                            className="w-8 h-8 flex items-center justify-center rounded-full hover:opacity-80 transition-opacity"
+                                            style={{
+                                                background: 'var(--app-bg)',
+                                                color: 'var(--text-secondary)',
+                                                border: '1px solid var(--app-border)',
+                                            }}
+                                            title="Admin"
+                                        >
+                                            <Settings size={15} />
+                                        </a>
+                                    )}
+                                    {/* With a fixed brightness (#1048) the button would write a
+                                    datapoint nobody reads — so it is not offered. */}
+                                    {brightnessSource !== 'fixed' && (
+                                        <button
+                                            data-aura-brightness-toggle
+                                            onClick={() => {
+                                                // Flip the mode only — the design stays whatever the
+                                                // admin configured, so toggling back restores it (#573).
+                                                const nextMode: ThemeMode = currentTheme.dark ? 'light' : 'dark';
+                                                // Toggling back to what would be shown anyway means "let go"
+                                                // rather than "force the same thing": the second press hands
+                                                // the brightness back to the automatic switch instead of
+                                                // pinning it for good on every device (#640).
+                                                if (nextMode === automaticBrightness()) {
+                                                    releaseThemeMode();
+                                                    return;
+                                                }
+                                                themeModeOverride.value = nextMode;
+                                                writeCachedThemeMode(nextMode);
+                                                setStateDirect(THEME_MODE_DP, nextMode);
+                                            }}
+                                            className="w-8 h-8 flex items-center justify-center rounded-full hover:opacity-80 transition-opacity"
+                                            style={{
+                                                background: 'var(--app-bg)',
+                                                color: 'var(--text-secondary)',
+                                                border: '1px solid var(--app-border)',
+                                            }}
+                                            title={currentTheme.dark ? 'Hell-Modus' : 'Dunkel-Modus'}
+                                        >
+                                            {currentTheme.dark ? <Sun size={15} /> : <Moon size={15} />}
+                                        </button>
+                                    )}
+                                </div>
+                            </header>
+                        )}
+                        {drawerBarTop && sectionMenuBar}
+                        {!tabBarAtBottom && tabBarNode}
+                        <div
+                            ref={swipeHostRef}
+                            className="flex-1 min-h-0 flex flex-col relative"
+                            style={pageBgImage ? BG_IMAGE_HOST_STYLE : undefined}
+                        >
+                            {/* Behind the dashboard's scroller, not inside it: the image stays
                             put while the widgets scroll over it (#442). Not behind a PIN
                             prompt — the tab is not open yet. */}
-                        {pageBgImage && <BackgroundImageLayer image={pageBgImage} />}
-                        {pinTarget && (
-                            <PinPrompt
-                                key={pinTarget.key}
-                                scope={pinTarget.scope}
-                                name={pinTarget.name}
-                                pinLength={promptPinLength}
-                                onUnlock={handlePinUnlock}
-                                onCancel={pinEscape ? () => goToView(pinEscape) : undefined}
-                            />
-                        )}
-                        <FocusedWidgetContext.Provider value={focusWidgetId}>
-                            {/* One dashboard per visited section, in one keyed list so
+                            {pageBgImage && <BackgroundImageLayer image={pageBgImage} />}
+                            {pinTarget && (
+                                <PinPrompt
+                                    key={pinTarget.key}
+                                    scope={pinTarget.scope}
+                                    name={pinTarget.name}
+                                    pinLength={promptPinLength}
+                                    onUnlock={handlePinUnlock}
+                                    onCancel={pinEscape ? () => goToView(pinEscape) : undefined}
+                                />
+                            )}
+                            <FocusedWidgetContext.Provider value={focusWidgetId}>
+                                {/* One dashboard per visited section, in one keyed list so
                                 React keeps each instance across a section switch. */}
-                            {dashboardViews.map((v) => (
-                                <div key={v.id} style={{ display: v.active ? 'contents' : 'none' }}>
-                                    <Dashboard
-                                        readonly={!shotEditMode}
-                                        editMode={v.active && shotEditMode}
-                                        inactive={!v.active}
-                                        viewTabs={v.tabs}
-                                        viewActiveTabId={v.activeTabId}
-                                        layoutId={layout?.id}
-                                        sectionId={v.id}
-                                    />
-                                </div>
-                            ))}
-                            {/* Measures a tab NOBODY has open, off-screen, when the
+                                {dashboardViews.map((v) => (
+                                    <div key={v.id} style={{ display: v.active ? 'contents' : 'none' }}>
+                                        <Dashboard
+                                            readonly={!shotEditMode}
+                                            editMode={v.active && shotEditMode}
+                                            inactive={!v.active}
+                                            viewTabs={v.tabs}
+                                            viewActiveTabId={v.activeTabId}
+                                            layoutId={layout?.id}
+                                            sectionId={v.id}
+                                        />
+                                    </div>
+                                ))}
+                                {/* Measures a tab NOBODY has open, off-screen, when the
                                 adapter asks for it (aura_rendered probe:true). Until
                                 this existed, the one tool that can say what a widget
                                 really measures had no answer for a tab that had just
                                 been built — the model had to ask a human to open it. */}
-                            {!pinTarget && <RenderProbe activeTabId={activeTabId} />}
-                        </FocusedWidgetContext.Provider>
+                                {!pinTarget && <RenderProbe activeTabId={activeTabId} />}
+                            </FocusedWidgetContext.Provider>
+                        </div>
+                        {tabBarAtBottom && tabBarNode}
+                        {drawerBarBottom && sectionMenuBar}
                     </div>
-                    {tabBarAtBottom && tabBarNode}
-                    {drawerBarBottom && sectionMenuBar}
                 </div>
-            </div>
+            </UiScaleContext.Provider>
         </div>
     );
 }

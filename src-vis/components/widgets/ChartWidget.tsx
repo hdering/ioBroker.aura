@@ -13,7 +13,6 @@ import {
 } from 'recharts';
 import { TrendingUp, BarChart2, Loader } from 'lucide-react';
 import { useIoBroker } from '../../hooks/useIoBroker';
-import { useConfigStore } from '../../store/configStore';
 import { useChartHistory, type ChartTimeRange, RANGE_LABELS, TOTAL_FLOOR_MS } from '../../hooks/useChartHistory';
 import {
     parseRangeChips,
@@ -41,6 +40,7 @@ import {
     chartControlsBelow,
 } from './ChartNavBar';
 import { HistoryErrorNote } from './HistoryErrorNote';
+import { useScaledPx, useUiScale } from '../../contexts/UiScaleContext';
 
 const PRESET_RANGES: ChartTimeRange[] = ['1h', '6h', '24h', '7d', '30d'];
 
@@ -66,12 +66,13 @@ function formatLabel(ts: number): string {
 
 export function ChartWidget({ config, editMode }: WidgetProps) {
     const { subscribe, connected } = useIoBroker();
-    const fontScale = useConfigStore((s) => s.frontend.fontScale ?? 1);
+    // Scoped (layout/section) font scale, like the text-* classes around it.
+    const fontScale = useUiScale();
 
     const o = config.options ?? {};
     const showTitle = o.showTitle !== false;
     const showIcon = o.showIcon !== false;
-    const iconSize = (o.iconSize as number) || 20;
+    const iconSize = useScaledPx((o.iconSize as number) || 20);
     const { defaultDecimals, numberFormat: globalNumFmt } = useGlobalSettingsStore();
     const decimals = (o.decimals as number) ?? defaultDecimals;
     const numFmt = (o.numberFormat as NumberFormat | undefined) ?? globalNumFmt;

@@ -9,6 +9,7 @@ import { CustomGridView } from './CustomGridView';
 import { ConfirmOverlay } from './ConfirmOverlay';
 import { controlValueTransform } from '../../utils/valueTransform';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
+import { useScaledPx } from '../../contexts/UiScaleContext';
 
 type SubmitMode = 'live' | 'submit';
 
@@ -41,7 +42,7 @@ export function InputWidget({ config }: WidgetProps) {
     // Where the input field sits horizontally within its cell. Only visible when the field
     // has a fixed width (see inputWidth) — a full-width field fills the cell regardless.
     const fieldAlign = (o.fieldAlign as 'left' | 'right' | 'center') ?? 'left';
-    const iconSize = (o.iconSize as number) || 20;
+    const iconSize = useScaledPx((o.iconSize as number) || 20);
     // Fixed input field width in px, independent of the cell width. Undefined = fill the
     // cell (default). When set, the field keeps this width and the submit button sits
     // directly next to it instead of being pushed to the far edge.

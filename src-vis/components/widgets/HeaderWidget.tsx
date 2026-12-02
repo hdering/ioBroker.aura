@@ -8,6 +8,7 @@ import { extractTemplateDpRefs, renderTemplate } from '../../utils/htmlTemplate'
 import { formatNum } from '../../utils/formatValue';
 import { useGlobalSettingsStore } from '../../store/globalSettingsStore';
 import type { WidgetConfig } from '../../types';
+import { useScaledPx } from '../../contexts/UiScaleContext';
 
 interface Props {
     config: WidgetConfig;
@@ -19,7 +20,7 @@ export function HeaderWidget({ config }: Props) {
     const showTitle = opts.showTitle !== false;
     const showSubtitle = opts.showSubtitle !== false;
     const showIcon = opts.showIcon !== false;
-    const iconSize = (opts.iconSize as number) || 20;
+    const iconSize = useScaledPx((opts.iconSize as number) || 20);
     const titleAlign = (opts.titleAlign as string) ?? 'left';
     const WidgetIcon = getWidgetIcon(opts.icon as string | undefined, Heading2);
     const layout = config.layout ?? 'default';

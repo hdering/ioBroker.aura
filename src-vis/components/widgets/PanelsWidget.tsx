@@ -21,6 +21,7 @@ import { useDatapoint } from '../../hooks/useDatapoint';
 import { isScreenshotMode } from '../../store/persistManager';
 import { publishPanelSlides, panelActiveStateId } from '../../utils/publishPanelState';
 import { copyWidget } from '../../utils/widgetCopy';
+import { useScaledPx } from '../../contexts/UiScaleContext';
 
 const SWIPE_THRESHOLD = 60; // px — minimum drag distance to trigger slide change
 // px the pointer must travel before a swipe takes over. Below this we never
@@ -74,7 +75,7 @@ export function PanelsWidget({ config, editMode, onConfigChange }: WidgetProps) 
     const showTitle = o.showTitle !== false;
     const showIcon = o.showIcon !== false;
     const titleAlign = (o.titleAlign as string | undefined) ?? 'left';
-    const iconSize = (o.iconSize as number | undefined) || 20;
+    const iconSize = useScaledPx((o.iconSize as number | undefined) || 20);
     const WidgetIcon = getWidgetIcon(o.icon as string | undefined, GalleryThumbnails);
     const loop = !!o.loop;
     const showDots = o.showDots !== false;

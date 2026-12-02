@@ -18,6 +18,7 @@ import {
     getWcCfg,
 } from '../../utils/windowContact';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
+import { useScaledPx } from '../../contexts/UiScaleContext';
 
 // The window-contact presets/helpers moved to utils/windowContact so the list
 // widgets can reuse them without importing this widget. Re-exported for the
@@ -78,7 +79,7 @@ export function WindowContactWidget({ config }: WidgetProps) {
     const showIcon = o.showIcon !== false;
     const titleAlign = (o.titleAlign as string) ?? 'left';
     const showLabel = o.showLabel !== false;
-    const iconSize = (o.iconSize as number) || 20;
+    const iconSize = useScaledPx((o.iconSize as number) || 20);
 
     const cfg = getWcCfg(o, state);
     // A condition rule may replace the state text ("Anzeige überschreiben").

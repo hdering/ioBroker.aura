@@ -10,6 +10,7 @@ import { useT } from '../../i18n';
 import { ConfigSection, SubGroup } from '../config/ConfigSection';
 import { VisibleFieldsSection } from '../config/VisibleFieldsSection';
 import { Unavailable } from '../config/Unavailable';
+import { useScaledPx } from '../../contexts/UiScaleContext';
 
 // ── Data model from trashschedule JSON DP ─────────────────────────────────
 
@@ -341,7 +342,7 @@ export function TrashScheduleWidget({ config }: WidgetProps) {
     const TitleIcon = getWidgetIcon(o.icon as string | undefined, CalendarCheck2);
     const showTitle = o.showTitle !== false;
     const showIcon = o.showIcon !== false;
-    const iconSize = (o.iconSize as number) || 20;
+    const iconSize = useScaledPx((o.iconSize as number) || 20);
     const titleAlign = (o.titleAlign as string) ?? 'left';
     const hiddenNames = (o.hiddenNames as string[] | undefined) ?? [];
     const iconMap = (o.iconMap as Record<string, string> | undefined) ?? {};

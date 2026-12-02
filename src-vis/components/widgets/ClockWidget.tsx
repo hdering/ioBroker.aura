@@ -10,6 +10,7 @@ import { useDatapoint } from '../../hooks/useDatapoint';
 import { parseTimeValue, formatRelative } from '../../utils/parseTimeValue';
 import { pad, isoWeek, formatHM, applyTimeFormat, TIME_DASH } from '../../utils/timeDisplay';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
+import { useScaledPx } from '../../contexts/UiScaleContext';
 
 type TFn = ReturnType<typeof useT>;
 
@@ -69,7 +70,7 @@ export function ClockWidget({ config }: WidgetProps) {
     const showSeconds = Boolean(opts.showSeconds);
     const showTitle = opts.showTitle !== false;
     const showIcon = opts.showIcon !== false;
-    const iconSize = (opts.iconSize as number) || 20;
+    const iconSize = useScaledPx((opts.iconSize as number) || 20);
     const titleAlign = (opts.titleAlign as string) ?? 'left';
     const WidgetIcon = getWidgetIcon(opts.icon as string | undefined, Clock);
     const dateLength = (opts.dateLength as 'short' | 'long') ?? 'short';

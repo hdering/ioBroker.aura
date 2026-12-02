@@ -80,6 +80,7 @@
     "test:countdown-ui": "node tools/tests/countdown-widget.mjs",
     "test:countdown-trigger-ui": "node tools/tests/countdown-trigger-ui.mjs",
     "test:countdown-font-sizes": "node tools/tests/countdown-font-sizes.mjs",
+    "test:ui-scale-controls": "node tools/tests/ui-scale-controls.mjs",
     "test:edit-history": "node tools/tests/edit-history.mjs",
     "test:touch-arrange": "node tools/tests/touch-arrange.mjs",
     "test:edit-history-ui": "node tools/tests/edit-history-ui.mjs",

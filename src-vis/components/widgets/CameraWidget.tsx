@@ -30,6 +30,7 @@ import {
 } from '../../utils/iframeInteraction';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
 import { usePopupLayer } from '../../contexts/PopupLayerContext';
+import { useScaledPx } from '../../contexts/UiScaleContext';
 
 // ── Exported types (used by WidgetFrame config) ───────────────────────────────
 
@@ -982,7 +983,7 @@ export function CameraWidget({ config, editMode, onNeedsActionButton }: WidgetPr
     const customSlots = (opts.customSlots as CameraSlot[]) ?? [];
     const showTitle = opts.showTitle !== false;
     const showIcon = opts.showIcon !== false;
-    const iconSize = (opts.iconSize as number) || 20;
+    const iconSize = useScaledPx((opts.iconSize as number) || 20);
     const titleAlign = (opts.titleAlign as string) ?? 'left';
     const WidgetIcon = getWidgetIcon(opts.icon as string | undefined, Camera);
     const layout = config.layout ?? 'minimal';

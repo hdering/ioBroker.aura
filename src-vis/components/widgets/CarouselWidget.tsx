@@ -25,6 +25,7 @@ import { WidgetClickPopup } from './popup/WidgetClickPopup';
 import type { WidgetProps, ClickAction } from '../../types';
 import { lastChangeTs } from '../../utils/subDpStamp';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
+import { useScaledPx } from '../../contexts/UiScaleContext';
 
 export type CarouselItem = {
     id: string;
@@ -99,7 +100,7 @@ export function CarouselWidget({ config, editMode }: WidgetProps) {
     const runNavigation = useRunNavigationAction();
 
     const WidgetIcon = getWidgetIcon(o.icon as string | undefined, GalleryHorizontal);
-    const iconSize = (o.iconSize as number) || 20;
+    const iconSize = useScaledPx((o.iconSize as number) || 20);
     const showTitle = o.showTitle !== false;
     const showIcon = o.showIcon !== false;
     const titleAlign = (o.titleAlign as string) ?? 'left';

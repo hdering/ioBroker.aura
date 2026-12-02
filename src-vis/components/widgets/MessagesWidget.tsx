@@ -10,6 +10,7 @@ import { useT } from '../../i18n';
 import type { AuraMessage, MessageSeverity, WidgetProps } from '../../types';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
 import { useContentAutoHeight } from '../../hooks/useContentAutoHeight';
+import { useScaledPx } from '../../contexts/UiScaleContext';
 
 const ALL_SEVERITIES: MessageSeverity[] = ['error', 'warning', 'success', 'info'];
 
@@ -49,7 +50,7 @@ export function MessagesWidget({ config }: WidgetProps) {
     const showTitle = o.showTitle !== false;
     const showIcon = o.showIcon !== false;
     const titleAlign = (o.titleAlign as 'left' | 'center' | 'right') ?? 'left';
-    const iconSize = (o.iconSize as number) || 20;
+    const iconSize = useScaledPx((o.iconSize as number) || 20);
 
     // Filters — the widget's configured defaults; the severity pills are live.
     const configuredSeverities = useMemo(

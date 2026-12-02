@@ -18,6 +18,7 @@ import { TILT_SLIDER_WIDTH, TiltButton, TiltPopover, TiltSlider, TiltStepButtons
 import { clampPct, rawToTiltPct, tiltPctToRaw, tiltRange } from '../../utils/shutterTilt';
 import { shutterCommands } from '../../utils/shutterCommand';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
+import { scalePx, useScaledPx, useUiScale } from '../../contexts/UiScaleContext';
 
 const BTN_GAP = 4; // gap-1
 const MIN_ICON = 8;
@@ -364,9 +365,12 @@ export function ShutterWidget({ config }: WidgetProps) {
     const showControls = opts.showControls !== false;
     const showSlider = opts.showSlider !== false;
     const showIcon = opts.showIcon !== false;
-    const iconSize = (opts.iconSize as number) || 20;
-    const valueSize = (opts.valueSize as number) || 20;
-    const buttonSize = (opts.buttonSize as number) || 14;
+    const iconSize = useScaledPx((opts.iconSize as number) || 20);
+    const valueSize = useScaledPx((opts.valueSize as number) || 20);
+    const buttonSize = useScaledPx((opts.buttonSize as number) || 14);
+    const circleItemSize = useScaledPx((opts.circleItemSize as number) || 48);
+    const uiScale = useUiScale();
+    const circleTriggerSize = opts.circleTriggerSize ? scalePx(opts.circleTriggerSize as number, uiScale) : undefined;
     const sliderHeight = (opts.sliderHeight as number) || 6;
 
     // Slider mirrors the displayed value: left=low%, right=high%
@@ -673,7 +677,7 @@ export function ShutterWidget({ config }: WidgetProps) {
             color: `var(--blind-${dir}-color, var(--text-primary))`,
             border: `1px solid var(--blind-${dir}-border, var(--app-border))`,
         });
-        const itemIcon = Math.round(((opts.circleItemSize as number) || 48) * 0.42);
+        const itemIcon = Math.round(circleItemSize * 0.42);
         // Own icon of the round button; without one the widget icon, else the shutter graphic.
         const circleIconName = opts.circleIcon as string | undefined;
         const TriggerIcon = circleIconName ? getWidgetIcon(circleIconName, Square) : CustomIcon;
@@ -726,10 +730,10 @@ export function ShutterWidget({ config }: WidgetProps) {
                 triggerStyle={{ borderColor: accentColor }}
                 items={applyCircleOrder(items, opts.circleOrder, opts.circleHidden)}
                 direction={(opts.circleDirection as CircleDirection) || 'auto'}
-                itemSize={(opts.circleItemSize as number) || 48}
+                itemSize={circleItemSize}
                 keepOpen={!!opts.circleKeepOpen}
                 shade={opts.circleShade !== false}
-                triggerSize={(opts.circleTriggerSize as number) || undefined}
+                triggerSize={circleTriggerSize}
                 trigger={
                     <>
                         {showIcon &&

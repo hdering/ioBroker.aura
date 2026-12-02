@@ -24,6 +24,7 @@ import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
 import { AnnouncementEditModal } from './AnnouncementEditModal';
 import { ANNOUNCEMENTS_STATE, editAnnouncement, testAnnouncement } from './announcementsApi';
+import { useScaledPx } from '../../contexts/UiScaleContext';
 
 /** The widget's `triggers` option, cleaned: entries with a datapoint, no duplicates. */
 export function cleanAnnouncementTriggers(raw: unknown): AnnouncementTriggerDef[] {
@@ -60,7 +61,7 @@ export function AnnouncementsWidget({ config }: WidgetProps) {
     const showTitle = o.showTitle !== false;
     const showIcon = o.showIcon !== false;
     const titleAlign = (o.titleAlign as 'left' | 'center' | 'right') ?? 'left';
-    const iconSize = (o.iconSize as number) || 20;
+    const iconSize = useScaledPx((o.iconSize as number) || 20);
     const scope = o.scope === 'device' ? 'device' : 'own';
     const allowCreate = o.allowCreate !== false;
     const allowEdit = o.allowEdit !== false;

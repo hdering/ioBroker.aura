@@ -30,6 +30,7 @@ import {
     useHasHeaderItems,
 } from '../layout/HeaderSlotsContext';
 import { ListHeaderBox, LIST_TITLE_CLS } from '../layout/ListHeaderBox';
+import { useScaledPx } from '../../contexts/UiScaleContext';
 
 // ── Icon registry ──────────────────────────────────────────────────────────
 
@@ -136,7 +137,7 @@ export function TrashWidget({ config }: WidgetProps) {
     const bins: TrashBin[] = (opts.bins as TrashBin[]) ?? [];
     const showTitle = opts.showTitle !== false;
     const showIcon = opts.showIcon !== false;
-    const iconSize = (opts.iconSize as number) || 20;
+    const iconSize = useScaledPx((opts.iconSize as number) || 20);
     const titleAlign = (opts.titleAlign as string) ?? 'left';
     const WidgetIcon = getWidgetIcon(opts.icon as string | undefined, Truck);
     const hasHeaderItems = useHasHeaderItems();

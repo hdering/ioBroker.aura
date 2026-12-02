@@ -6,6 +6,7 @@ import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { ConfirmOverlay } from './ConfirmOverlay';
 import type { WidgetProps } from '../../types';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
+import { useScaledPx } from '../../contexts/UiScaleContext';
 
 export type ChipItem = {
     id: string;
@@ -28,7 +29,7 @@ export function ChipsWidget({ config }: WidgetProps) {
     const [pendingChip, setPendingChip] = useState<ChipItem | null>(null);
 
     const WidgetIcon = getWidgetIcon(config.options?.icon as string | undefined, Tag);
-    const iconSize = (o.iconSize as number) || 20;
+    const iconSize = useScaledPx((o.iconSize as number) || 20);
     const showTitle = o.showTitle !== false;
     const showIcon = o.showIcon !== false;
     const titleAlign = (o.titleAlign as string) ?? 'left';

@@ -22,6 +22,7 @@ import { auraUrl } from '../../utils/basePath';
 import { useViewVisible } from '../../contexts/ViewVisibleContext';
 import { useInWidgetFullscreen } from '../../contexts/WidgetFullscreenContext';
 import { useIframeCoveredByFullscreen } from '../../store/fullscreenIframeStore';
+import { useScaledPx } from '../../contexts/UiScaleContext';
 
 const LOAD_TIMEOUT_MS = 8000;
 
@@ -62,7 +63,7 @@ export function IframeWidget({ config, onNeedsActionButton }: WidgetProps) {
     const startMuted = (opts.iframeMuted as boolean) ?? false;
     const showTitle = opts.showTitle !== false;
     const showIcon = opts.showIcon !== false;
-    const iconSize = (opts.iconSize as number) || 20;
+    const iconSize = useScaledPx((opts.iconSize as number) || 20);
     const titleAlign = (opts.titleAlign as string) ?? 'left';
     const WidgetIcon = getWidgetIcon(opts.icon as string | undefined, MonitorDot);
 

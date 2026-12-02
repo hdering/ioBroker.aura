@@ -1078,7 +1078,7 @@ export const en: Record<TranslationKey, string> = {
 
     'theme.typography.title': 'Typography',
     'theme.typography.subtitle':
-        'Scales all text sizes in the frontend proportionally. The admin interface remains unchanged.',
+        'Scales text, icons and controls (buttons, toggles) in the frontend proportionally. The admin interface remains unchanged.',
     'theme.typography.fontSize': 'Font Size',
     'theme.typography.reference': 'Size reference at {percent} %',
     'theme.typography.example': 'Example',

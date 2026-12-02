@@ -106,6 +106,7 @@ import type { ValueTransformSettings } from '../../utils/valueTransform';
 import { applyListDisplay } from '../../utils/listDisplayDefaults';
 import { compactCellPadY, standardRowPadY, type ListRowDensity } from '../../utils/listDensity';
 import { HeaderSlotsInline, HeaderSlotsRow2, TitleRow, useHasHeaderItems } from '../layout/HeaderSlotsContext';
+import { useScaledPx } from '../../contexts/UiScaleContext';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -1562,7 +1563,7 @@ export function AutoListWidget({ config, editMode, onConfigChange }: WidgetProps
     const showTitle = opts.showTitle !== false;
     const hasHeaderItems = useHasHeaderItems();
     const showIcon = o.showIcon !== false;
-    const iconSize = (o.iconSize as number) || 20;
+    const iconSize = useScaledPx((o.iconSize as number) || 20);
     const titleAlign = (o.titleAlign as string) ?? 'left';
     const showCount = opts.showCount !== false;
     const showLastChange = !!o.showLastChange;

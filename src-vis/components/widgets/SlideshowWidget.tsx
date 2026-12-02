@@ -49,6 +49,7 @@ import {
     type SlideshowOrder,
     type SlideshowPosition,
 } from './slideshowOrder';
+import { useScaledPx } from '../../contexts/UiScaleContext';
 
 export type SlideshowTransition = 'none' | 'fade' | 'fadeBlack' | 'slide' | 'pageTurn';
 export type SlideshowCaption = 'none' | 'name' | 'date' | 'nameDate';
@@ -316,7 +317,7 @@ export function SlideshowWidget({ config, editMode }: WidgetProps) {
 
     const showTitle = o.showTitle !== false;
     const showIcon = o.showIcon !== false;
-    const iconSize = (o.iconSize as number) || 20;
+    const iconSize = useScaledPx((o.iconSize as number) || 20);
     const titleAlign = (o.titleAlign as string) ?? 'left';
     const WidgetIcon = getWidgetIcon(o.icon as string | undefined, Images);
 

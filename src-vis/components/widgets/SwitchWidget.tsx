@@ -14,6 +14,7 @@ import { useStatusFields } from '../../hooks/useStatusFields';
 import { ConfirmOverlay } from './ConfirmOverlay';
 import { CheckboxControl } from './CheckboxControl';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
+import { useScaledPx } from '../../contexts/UiScaleContext';
 
 function parseVal(raw: string | undefined, fallback: boolean): boolean | number | string {
     if (raw === undefined || raw === '') return fallback;
@@ -73,7 +74,7 @@ export function SwitchWidget({ config }: WidgetProps) {
     const showLabel = o.showLabel !== false;
     const showIcon = o.showIcon !== false;
 
-    const iconSize = (o.iconSize as number) || 20;
+    const iconSize = useScaledPx((o.iconSize as number) || 20);
     const { battery, reach, batteryIcon, reachIcon, statusBadges, statusItemCells } = useStatusFields(config);
 
     // Icon-/Bild-Modus statt Schiebeschalter
@@ -91,7 +92,7 @@ export function SwitchWidget({ config }: WidgetProps) {
     const OffIconComp = getWidgetIcon(o.offIcon as string | undefined, WidgetIcon);
     const StateIcon = isOn ? OnIconComp : OffIconComp;
     const stateColor = isOn ? onColor : offColor;
-    const controlIconSize = (o.controlIconSize as number) || 28;
+    const controlIconSize = useScaledPx((o.controlIconSize as number) || 28);
     const onImage = o.onImage as string | undefined;
     const offImage = o.offImage as string | undefined;
     const stateImage = isOn ? onImage : offImage;
@@ -131,7 +132,7 @@ export function SwitchWidget({ config }: WidgetProps) {
     );
 
     // Button mode: per-state caption and colours, falling back to the state text and the accent.
-    const buttonPad = (o.buttonSize as number) ?? 4;
+    const buttonPad = useScaledPx((o.buttonSize as number) ?? 4);
     const buttonCaption =
         ((isOn ? o.onText : o.offText) as string | undefined) || valueTextOverride(config) || (isOn ? 'AN' : 'AUS');
     const buttonControl = (extraClass = '') => (
@@ -163,7 +164,7 @@ export function SwitchWidget({ config }: WidgetProps) {
         ) : (
             <button
                 onClick={handleToggle}
-                className="aura-widget-action nodrag relative w-12 h-6 rounded-full transition-colors duration-200 focus:outline-none"
+                className="aura-widget-action aura-ui-zoom nodrag relative shrink-0 w-12 h-6 rounded-full transition-colors duration-200 focus:outline-none"
                 style={{
                     background: isOn
                         ? 'var(--switch-bg, var(--accent-green))'
@@ -243,7 +244,7 @@ export function SwitchWidget({ config }: WidgetProps) {
                             ) : (
                                 <button
                                     onClick={handleToggle}
-                                    className="aura-widget-action nodrag relative w-10 h-5 rounded-full transition-colors focus:outline-none"
+                                    className="aura-widget-action aura-ui-zoom nodrag relative shrink-0 w-10 h-5 rounded-full transition-colors focus:outline-none"
                                     style={{
                                         background: isOn
                                             ? 'var(--switch-bg, var(--accent))'
@@ -352,7 +353,7 @@ export function SwitchWidget({ config }: WidgetProps) {
                 ) : (
                     <button
                         onClick={handleToggle}
-                        className="aura-widget-action relative w-11 h-6 rounded-full transition-colors duration-200 shrink-0 focus:outline-none"
+                        className="aura-widget-action aura-ui-zoom relative w-11 h-6 rounded-full transition-colors duration-200 shrink-0 focus:outline-none"
                         style={{
                             background: isOn
                                 ? 'var(--switch-bg, var(--accent-green))'
@@ -431,7 +432,7 @@ export function SwitchWidget({ config }: WidgetProps) {
                 ) : (
                     <button
                         onClick={handleToggle}
-                        className={`aura-widget-action relative w-12 h-6 rounded-full transition-colors duration-200 focus:outline-none ${!showLabel ? 'ml-auto' : ''}`}
+                        className={`aura-widget-action aura-ui-zoom relative shrink-0 w-12 h-6 rounded-full transition-colors duration-200 focus:outline-none ${!showLabel ? 'ml-auto' : ''}`}
                         style={{
                             background: isOn
                                 ? 'var(--switch-bg, var(--accent-green))'

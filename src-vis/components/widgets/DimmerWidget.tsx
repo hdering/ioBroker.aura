@@ -14,6 +14,7 @@ import { useStatusFields } from '../../hooks/useStatusFields';
 import { evaluateClause } from '../../utils/conditionEval';
 import { controlValueTransform } from '../../utils/valueTransform';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
+import { useScaledPx } from '../../contexts/UiScaleContext';
 
 function parseVal(raw: string | undefined, fallback: boolean): boolean | number | string {
     if (raw === undefined || raw === '') return fallback;
@@ -49,7 +50,7 @@ export function DimmerWidget({ config }: WidgetProps) {
     const showToggle = o.showToggle !== false;
     const showIcon = o.showIcon !== false;
     const sendOnRelease = o.sendOnRelease !== false;
-    const iconSize = (o.iconSize as number) || 20;
+    const iconSize = useScaledPx((o.iconSize as number) || 20);
     const barStyle = !!o.barStyle;
     const barSize = (o.barSize as number) ?? 100;
     const controlMode = (o.controlMode as string) ?? 'toggle';
@@ -60,7 +61,7 @@ export function DimmerWidget({ config }: WidgetProps) {
     const offColor = (o.offColor as string) || 'var(--text-secondary)';
     const OnIconComp = useMemo(() => getWidgetIcon(o.onIcon as string | undefined, Power), [o.onIcon]);
     const OffIconComp = useMemo(() => getWidgetIcon(o.offIcon as string | undefined, Power), [o.offIcon]);
-    const controlIconSize = (o.controlIconSize as number) || 28;
+    const controlIconSize = useScaledPx((o.controlIconSize as number) || 28);
 
     const [dragValue, setDragValue] = useState<number | null>(null);
     const displayLevel = dragValue ?? level;
@@ -148,7 +149,7 @@ export function DimmerWidget({ config }: WidgetProps) {
     const sliderToggleBtn = (
         <button
             onClick={handleToggle}
-            className="aura-widget-action nodrag relative w-11 h-6 rounded-full transition-colors duration-200 shrink-0 focus:outline-none"
+            className="aura-widget-action aura-ui-zoom nodrag relative w-11 h-6 rounded-full transition-colors duration-200 shrink-0 focus:outline-none"
             style={{
                 background: isOn ? 'var(--switch-bg, var(--accent-green))' : 'var(--switch-off-bg, var(--app-border))',
                 border: '1px solid var(--switch-border, transparent)',

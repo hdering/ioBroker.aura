@@ -6,6 +6,7 @@ import type { WidgetConfig } from '../../../types';
 import { ShutterViz } from '../ShutterViz';
 import { clampPct, rawToTiltPct, tiltPctToRaw, tiltRange } from '../../../utils/shutterTilt';
 import { shutterCommands } from '../../../utils/shutterCommand';
+import { scalePx, useUiScale } from '../../../contexts/UiScaleContext';
 
 interface Props {
     widget: WidgetConfig;
@@ -15,6 +16,7 @@ const POPUP_SLAT_COLOR = 'color-mix(in srgb, var(--text-secondary) 30%, transpar
 
 export function ShutterPopupBody({ widget }: Props) {
     const opts = widget.options ?? {};
+    const uiScale = useUiScale();
     const actualPositionDp = opts.actualPositionDp as string | undefined;
     const tiltDp = opts.tiltDp as string | undefined;
     const actualTiltDp = opts.actualTiltDp as string | undefined;
@@ -76,6 +78,8 @@ export function ShutterPopupBody({ widget }: Props) {
         background: 'var(--app-bg)',
         color: 'var(--text-secondary)',
         border: '1px solid var(--app-border)',
+        width: scalePx(48, uiScale),
+        height: scalePx(48, uiScale),
     };
 
     const quickBtn = (p: number, current: number, onPick: () => void) => (
@@ -119,24 +123,24 @@ export function ShutterPopupBody({ widget }: Props) {
                 <div className="flex flex-col items-center gap-3">
                     <button
                         onClick={openFully}
-                        className="w-12 h-12 flex items-center justify-center rounded-xl hover:opacity-80 transition-opacity"
+                        className="flex items-center justify-center rounded-xl hover:opacity-80 transition-opacity"
                         style={btnStyle}
                     >
-                        <ChevronUp size={22} />
+                        <ChevronUp size={scalePx(22, uiScale)} />
                     </button>
                     <button
                         onClick={stop}
-                        className="w-12 h-12 flex items-center justify-center rounded-xl hover:opacity-80 transition-opacity"
+                        className="flex items-center justify-center rounded-xl hover:opacity-80 transition-opacity"
                         style={btnStyle}
                     >
-                        <Square size={18} />
+                        <Square size={scalePx(18, uiScale)} />
                     </button>
                     <button
                         onClick={closeFully}
-                        className="w-12 h-12 flex items-center justify-center rounded-xl hover:opacity-80 transition-opacity"
+                        className="flex items-center justify-center rounded-xl hover:opacity-80 transition-opacity"
                         style={btnStyle}
                     >
-                        <ChevronDown size={22} />
+                        <ChevronDown size={scalePx(22, uiScale)} />
                     </button>
                 </div>
             </div>

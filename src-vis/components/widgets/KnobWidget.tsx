@@ -11,6 +11,7 @@ import { StatusBadges } from './StatusBadges';
 import { useStatusFields } from '../../hooks/useStatusFields';
 import { controlValueTransform } from '../../utils/valueTransform';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
+import { useScaledPx } from '../../contexts/UiScaleContext';
 
 export type KnobPointerStyle = 'line' | 'circle' | 'arrow';
 export type KnobDialStyle = 'bogen' | 'skala' | 'endless';
@@ -115,7 +116,7 @@ export function KnobWidget({ config }: WidgetProps) {
     const showTitle = o.showTitle !== false;
     const showIcon = o.showIcon !== false;
     const readOnly = !!o.readOnly;
-    const iconSize = (o.iconSize as number) || 18;
+    const iconSize = useScaledPx((o.iconSize as number) || 18);
     const WidgetIcon = getWidgetIcon(o.icon as string | undefined, Gauge);
 
     // Layouts:

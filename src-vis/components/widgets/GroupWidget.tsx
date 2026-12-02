@@ -51,6 +51,7 @@ import { copyWidget } from '../../utils/widgetCopy';
 import { hasExpandedHeaderItems } from '../../utils/headerItems';
 import { HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
 import { useGridEditInteraction } from '../../hooks/useGridEditInteraction';
+import { useScaledPx } from '../../contexts/UiScaleContext';
 
 function mobileSort(children: WidgetConfig[]): WidgetConfig[] {
     return [...children].sort((a, b) => {
@@ -236,7 +237,7 @@ export function GroupWidget({ config, editMode, onConfigChange }: WidgetProps) {
     }, [config.id, linkGroup, linkMode, setCollapseLink]);
     const isCollapsed = collapsible && collapsed;
     const showIcon = config.options?.showIcon !== false;
-    const iconSize = (config.options?.iconSize as number | undefined) || 20;
+    const iconSize = useScaledPx((config.options?.iconSize as number | undefined) || 20);
     const WidgetIcon = getWidgetIcon(config.options?.icon as string | undefined, Layers);
     // The children's pitch MUST match the one the Dashboard used to size this
     // group's outer box (groupRows), and that one comes from the *effective*

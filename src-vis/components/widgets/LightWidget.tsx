@@ -10,6 +10,7 @@ import { StatusBadges } from './StatusBadges';
 import { CustomGridView } from './CustomGridView';
 import { useStatusFields } from '../../hooks/useStatusFields';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
+import { useScaledPx } from '../../contexts/UiScaleContext';
 
 // ── Color math helpers ────────────────────────────────────────────────────────
 
@@ -446,7 +447,7 @@ export function LightWidget({ config, onConfigChange }: WidgetProps) {
     const statusAlign = (o.statusAlign as string) ?? 'left';
     const showPalette = o.showPalette !== false;
     const showIcon = o.showIcon !== false;
-    const iconSize = (o.iconSize as number) || 20;
+    const iconSize = useScaledPx((o.iconSize as number) || 20);
     const paletteSwatchPx = (() => {
         const raw = o.paletteSize;
         if (typeof raw === 'number' && Number.isFinite(raw)) return clamp(Math.round(raw), 12, 96);

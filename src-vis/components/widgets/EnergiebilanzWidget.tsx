@@ -31,6 +31,7 @@ import {
     chartControlSize,
     chartControlsBelow,
 } from './ChartNavBar';
+import { useScaledPx } from '../../contexts/UiScaleContext';
 
 /** Presets offered by the frontend range selector (custom handled separately). */
 const PRESET_RANGES: EChartTimeRange[] = ['1h', '6h', '24h', '7d', '30d'];
@@ -337,7 +338,7 @@ export function EnergiebilanzWidget({ config, editMode }: WidgetProps) {
     const range = nav.range;
     // Honor the shared "Darstellung" appearance controls (icon, hide icon, icon size, align).
     const showIcon = o.showIcon !== false;
-    const iconSize = (o.iconSize as number) || 18;
+    const iconSize = useScaledPx((o.iconSize as number) || 18);
     const titleAlign = (o.titleAlign as 'left' | 'center' | 'right') ?? 'left';
     const WidgetIcon = getWidgetIcon(o.icon, PieChartIcon);
 

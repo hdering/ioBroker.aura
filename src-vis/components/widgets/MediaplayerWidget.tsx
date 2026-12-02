@@ -27,6 +27,7 @@ import { useDashboardMobile } from '../../contexts/DashboardMobileContext';
 import { resolveImageSource } from '../../utils/assetUrl';
 import { isPlaybackActive } from '../../utils/mediaPlayback';
 import { MarqueeText } from './MarqueeText';
+import { useScaledPx } from '../../contexts/UiScaleContext';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -94,7 +95,7 @@ function IconBtn({
     return (
         <button
             onClick={onClick}
-            className={`aura-widget-action relative ${pad} rounded-full hover:opacity-80 transition-opacity`}
+            className={`aura-widget-action aura-ui-zoom relative ${pad} rounded-full hover:opacity-80 transition-opacity`}
             aria-pressed={active}
             style={{
                 background: active ? 'color-mix(in srgb, var(--accent) 13%, transparent)' : 'var(--app-bg)',
@@ -154,7 +155,7 @@ function PlayPauseBtn({ playing, onClick }: { playing: boolean; onClick: () => v
     return (
         <button
             onClick={onClick}
-            className="aura-widget-action p-2.5 rounded-full hover:opacity-80 transition-opacity"
+            className="aura-widget-action aura-ui-zoom p-2.5 rounded-full hover:opacity-80 transition-opacity"
             style={{ background: 'var(--accent)', color: '#fff', border: 'none' }}
         >
             <Icon size={18} fill="currentColor" />
@@ -376,7 +377,7 @@ export function MediaplayerWidget({ config }: WidgetProps) {
 
     const showIcon = o.showIcon !== false;
     const WidgetIcon = getWidgetIcon(o.icon as string | undefined, Music);
-    const iconSize = (o.iconSize as number) || 20;
+    const iconSize = useScaledPx((o.iconSize as number) || 20);
 
     // Rows of the fixed layouts, also handed to the custom grid (#768).
     // Default: cover filling the row height, track info and controls beside it.

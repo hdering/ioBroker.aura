@@ -13,6 +13,7 @@ import type { WidgetProps, ioBrokerState, ioBrokerObject } from '../../types';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { NS } from '../../utils/namespace';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
+import { useScaledPx } from '../../contexts/UiScaleContext';
 
 // ── Types ───────────────────────────────────────────────────────────────────
 
@@ -184,7 +185,7 @@ function ScriptRow({
                 <button
                     onClick={runToggle}
                     disabled={busy}
-                    className="shrink-0 p-1 rounded transition-opacity"
+                    className="aura-ui-zoom shrink-0 p-1 rounded transition-opacity"
                     style={{
                         color: enabled ? '#ef4444' : '#22c55e',
                         opacity: busy ? 0.5 : 1,
@@ -211,7 +212,7 @@ export function ScriptStatusWidget({ config }: WidgetProps) {
     const showTitle = o.showTitle !== false;
     const showIcon = o.showIcon !== false;
     const titleAlign = (o.titleAlign as 'left' | 'center' | 'right') ?? 'left';
-    const iconSize = (o.iconSize as number) || 20;
+    const iconSize = useScaledPx((o.iconSize as number) || 20);
     const showEngine = o.showEngine !== false;
     const showSearch = o.showSearch !== false;
     const showFilter = o.showFilter !== false;

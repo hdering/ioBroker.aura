@@ -52,6 +52,7 @@ import { usePortalTarget } from '../../contexts/PortalTargetContext';
 import { Dashboard } from '../../components/layout/Dashboard';
 import { LayoutDrawer } from '../../components/layout/LayoutDrawer';
 import { FocusedWidgetContext } from '../../contexts/FocusedWidgetContext';
+import { UiScaleContext } from '../../contexts/UiScaleContext';
 import { useConfigStore } from '../../store/configStore';
 import { useCustomJs } from '../../hooks/useCustomJs';
 import { useCustomCss } from '../../hooks/useCustomCss';
@@ -2288,13 +2289,15 @@ export function AdminEditor() {
                     }
                 >
                     {editorBgImage && <BackgroundImageLayer image={editorBgImage} />}
-                    {activeLink ? (
-                        <LinkedTabCanvas target={activeLink} />
-                    ) : (
-                        <FocusedWidgetContext.Provider value={focusedWidgetId}>
-                            <Dashboard editMode={true} />
-                        </FocusedWidgetContext.Provider>
-                    )}
+                    <UiScaleContext.Provider value={editorSettings.fontScale ?? 1}>
+                        {activeLink ? (
+                            <LinkedTabCanvas target={activeLink} />
+                        ) : (
+                            <FocusedWidgetContext.Provider value={focusedWidgetId}>
+                                <Dashboard editMode={true} />
+                            </FocusedWidgetContext.Provider>
+                        )}
+                    </UiScaleContext.Provider>
                 </div>
                 {orderPanel === 'mobile' &&
                     (mobileCols > 1 ? (

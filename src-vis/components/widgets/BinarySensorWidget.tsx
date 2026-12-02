@@ -8,6 +8,7 @@ import { StatusBadges } from './StatusBadges';
 import { CustomGridView } from './CustomGridView';
 import { useStatusFields } from '../../hooks/useStatusFields';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
+import { useScaledPx } from '../../contexts/UiScaleContext';
 
 // Preset configurations per sensor sub-type
 export const BINARY_SENSOR_PRESETS: Record<
@@ -70,7 +71,7 @@ export function BinarySensorWidget({ config }: WidgetProps) {
     const showIcon = opts.showIcon !== false;
     const titleAlign = (opts.titleAlign as string) ?? 'left';
     const showLabel = opts.showLabel !== false;
-    const iconSize = (opts.iconSize as number) || 20;
+    const iconSize = useScaledPx((opts.iconSize as number) || 20);
 
     const { battery, reach, batteryIcon, reachIcon, statusBadges, statusItemCells } = useStatusFields(config);
 

@@ -24,6 +24,7 @@ import {
 } from './enumEntry';
 import { CircleMenu, type CircleDirection, type CircleMenuItem } from './CircleMenu';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
+import { scalePx, useScaledPx, useUiScale } from '../../contexts/UiScaleContext';
 
 function parseValue(raw: string): boolean | number | string {
     if (raw === 'true') return true;
@@ -52,7 +53,8 @@ export function EnumWidget({ config }: WidgetProps) {
     // How the current selection is rendered: plain text, icon + text, or icon only.
     const entryDisplay = (o.entryDisplay as EnumEntryDisplay | undefined) ?? 'text';
     const titleAlign = (o.titleAlign as string) ?? 'left';
-    const iconSize = (o.iconSize as number) || 20;
+    const iconSize = useScaledPx((o.iconSize as number) || 20);
+    const uiScale = useUiScale();
     const confirmAction = !!o.confirmAction;
     const confirmText = (o.confirmText as string) ?? '';
     // Size and width of the dropdown (#679). Without them the control keeps the
@@ -161,7 +163,7 @@ export function EnumWidget({ config }: WidgetProps) {
     // ── Circle menu (#815) as a reusable element: the circle layout and the
     // custom grid's 'circle-menu' component (#838).
     const renderCircle = (below?: React.ReactNode) => {
-        const itemSize = (o.circleItemSize as number) || 48;
+        const itemSize = scalePx((o.circleItemSize as number) || 48, uiScale);
         const accent = currentColor ?? 'var(--accent)';
         const items: CircleMenuItem[] = entries.map((e) => {
             const active = current?.value === e.value;
@@ -196,7 +198,7 @@ export function EnumWidget({ config }: WidgetProps) {
                 itemSize={itemSize}
                 keepOpen={!!o.circleKeepOpen}
                 shade={o.circleShade !== false}
-                triggerSize={(o.circleTriggerSize as number) || undefined}
+                triggerSize={o.circleTriggerSize ? scalePx(o.circleTriggerSize as number, uiScale) : undefined}
                 trigger={
                     <>
                         {TriggerIcon && <TriggerIcon className="aura-widget-icon" style={iconStyle} />}

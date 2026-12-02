@@ -23,6 +23,7 @@ import { sortJsonRows, usableJsonSortRules, type JsonSortRule } from '../../util
 import type { NumberFormat } from '../../utils/formatValue';
 import { resolveAssetUrl, proxifyIfMixed, resolveHtmlAssets, resolveImageSource } from '../../utils/assetUrl';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
+import { useScaledPx } from '../../contexts/UiScaleContext';
 
 // ── Column definition (stored in options.columns) ─────────────────────────────
 export interface JsonColumnDef {
@@ -284,7 +285,7 @@ export function JsonTableWidget({ config, editMode }: WidgetProps) {
     const maxRows = (opts.maxRows as number) ?? 0;
     const showTitle = opts.showTitle !== false;
     const showIcon = opts.showIcon !== false;
-    const iconSize = (opts.iconSize as number) || 20;
+    const iconSize = useScaledPx((opts.iconSize as number) || 20);
     const titleAlign = (opts.titleAlign as string) ?? 'left';
     const WidgetIcon = getWidgetIcon(opts.icon as string | undefined, Table2);
     const adminBaseUrl = useConfigStore((s) => effectiveAdminBaseUrl(s.frontend.adminBaseUrl));

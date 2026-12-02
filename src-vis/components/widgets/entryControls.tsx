@@ -719,7 +719,7 @@ export function SwitchControl({
         <button
             ref={anchorRef}
             onClick={onClick}
-            className={`shrink-0 relative w-9 h-[18px] rounded-full transition-colors ${writable ? '' : 'pointer-events-none'}`}
+            className={`aura-ui-zoom shrink-0 relative w-9 h-[18px] rounded-full transition-colors ${writable ? '' : 'pointer-events-none'}`}
             style={{ background: active ? activeColor : 'var(--app-border)' }}
             aria-pressed={active}
             aria-label={label}

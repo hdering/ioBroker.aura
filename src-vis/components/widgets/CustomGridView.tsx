@@ -2,6 +2,7 @@
  * Shared custom-grid layout renderer used by all widgets that support layout='custom'.
  * Default 3×3 grid, but parameterized via CustomGridDef for arbitrary cols/rows (used by Universal Widget).
  */
+import { scalePx, useUiScale } from '../../contexts/UiScaleContext';
 import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useDatapoint } from '../../hooks/useDatapoint';
 import { useIoBroker } from '../../hooks/useIoBroker';
@@ -226,6 +227,9 @@ export function normalizeGrid(raw: unknown, fallback?: CustomGrid | CustomGridDe
 
 // ── Style helpers ─────────────────────────────────────────────────────────────
 
+/** An own px size of a cell, following the dashboard's font scale like the text-* classes do. */
+const fsPx = (px: number) => `calc(${px}px * var(--font-scale, 1))`;
+
 function cellTextStyle(cell: CustomCell, defaultColor: string, cond?: CellCondResult): React.CSSProperties {
     const wrap = cell.wrap === true;
     // A matched per-cell condition overrides the static color/bold/italic.
@@ -233,7 +237,7 @@ function cellTextStyle(cell: CustomCell, defaultColor: string, cond?: CellCondRe
     const italic = cond?.italic ?? cell.italic;
     const fontSize = cond?.fontSize ?? cell.fontSize;
     return {
-        fontSize: fontSize ? `${fontSize}px` : undefined,
+        fontSize: fontSize ? fsPx(fontSize) : undefined,
         fontWeight: bold ? 'bold' : undefined,
         fontStyle: italic ? 'italic' : undefined,
         color: cond?.color || cell.color || defaultColor,
@@ -632,9 +636,9 @@ function ComponentCellView({
                 <div
                     style={{
                         // Components that size themselves (e.g. +/− buttons) may follow it.
-                        '--aura-cell-size': `${size}px`,
-                        width: size,
-                        height: size,
+                        '--aura-cell-size': fsPx(size),
+                        width: fsPx(size),
+                        height: fsPx(size),
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -781,6 +785,7 @@ function SwitchCellView({
     rows: number;
     uniformCh?: number;
 }) {
+    const uiScale = useUiScale();
     const own = useDatapoint(cell.dpId ?? '');
     const setValue = own.setValue;
     // Split command/status devices (MQTT plugs: writes land on cmnd.POWER, the real state
@@ -824,7 +829,7 @@ function SwitchCellView({
         <LastChangeLine lc={lastChangeTs(state, cell.lastChangeSource)} fmt={cell.lastChangeFormat ?? 'relative'} />
     );
     if (cell.controlMode === 'button') {
-        const pad = cell.buttonSize ?? 8;
+        const pad = scalePx(cell.buttonSize ?? 8, uiScale);
         const label = switchButtonLabel(cell, on);
         // Per-state colours win over the state-independent base colour, which in turn
         // falls back to the theme accent / white.
@@ -851,7 +856,7 @@ function SwitchCellView({
                         border: 'none',
                         cursor: 'pointer',
                         padding: `${pad}px ${pad * 2}px`,
-                        fontSize: btnFontSize ? `${btnFontSize}px` : undefined,
+                        fontSize: btnFontSize ? fsPx(btnFontSize) : undefined,
                         fontWeight: (cond.bold ?? cell.bold) ? 'bold' : undefined,
                         fontStyle: (cond.italic ?? cell.italic) ? 'italic' : undefined,
                         textAlign: 'center',
@@ -881,7 +886,7 @@ function SwitchCellView({
             cond.color ||
             (on ? cell.trueColor || cell.color || 'var(--accent-green)' : cell.falseColor || 'var(--text-secondary)');
         const Icon = getWidgetIcon(cond.icon || iconName, HelpCircle);
-        const size = cell.fontSize ?? 28;
+        const size = scalePx(cell.fontSize ?? 28, uiScale);
         const image = cell.controlMode === 'image' ? (on ? cell.trueImage : cell.falseImage || cell.trueImage) : '';
         return (
             <div {...condDisabledProps(cond.disable, `aura-custom-cell-${index}`)} style={wrap}>
@@ -948,8 +953,8 @@ function SwitchCellView({
                 onClick={handleClick}
                 className="nodrag relative rounded-full transition-colors"
                 style={{
-                    width: 44,
-                    height: 24,
+                    width: scalePx(44, uiScale),
+                    height: scalePx(24, uiScale),
                     background: on ? cell.color || 'var(--accent)' : 'var(--app-border)',
                     border: 'none',
                     cursor: 'pointer',
@@ -957,8 +962,13 @@ function SwitchCellView({
                 aria-label={cell.text || 'toggle'}
             >
                 <span
-                    className="absolute top-0.5 bg-white rounded-full shadow transition-transform"
-                    style={{ width: 20, height: 20, left: on ? '22px' : '2px' }}
+                    className="absolute bg-white rounded-full shadow transition-transform"
+                    style={{
+                        top: scalePx(2, uiScale),
+                        width: scalePx(20, uiScale),
+                        height: scalePx(20, uiScale),
+                        left: on ? scalePx(22, uiScale) : scalePx(2, uiScale),
+                    }}
                 />
             </button>
             {pending && (
@@ -1266,7 +1276,7 @@ function ButtonCellView({ cell, index, cols, rows }: { cell: CustomCell; index: 
                     color: '#fff',
                     border: 'none',
                     cursor: 'pointer',
-                    fontSize: (cond.fontSize ?? cell.fontSize) ? `${cond.fontSize ?? cell.fontSize}px` : undefined,
+                    fontSize: (cond.fontSize ?? cell.fontSize) ? fsPx((cond.fontSize ?? cell.fontSize)!) : undefined,
                     fontWeight: (cond.bold ?? cell.bold) ? 'bold' : undefined,
                     fontStyle: (cond.italic ?? cell.italic) ? 'italic' : undefined,
                 }}
@@ -1298,10 +1308,11 @@ function IconCellView({
     /** The widget's own datapoint — a static icon has none, so `{dp}` means this. */
     mainDpId?: string;
 }) {
+    const uiScale = useUiScale();
     const { state: mainState } = useDatapoint(mainDpId ?? '');
     const cond = useCellConditionStyle(cell, mainState?.val, mainDpId);
     const Icon = getWidgetIcon(cond.icon || cell.iconName, HelpCircle);
-    const size = cell.fontSize ?? 28;
+    const size = scalePx(cell.fontSize ?? 28, uiScale);
     const wrapSty = withCondBg(cellWrapStyle(cell, index, cols, rows), cond);
     if (cond.hide) return <div className={`aura-custom-cell-${index}`} style={wrapSty} />;
     return (
@@ -1323,6 +1334,7 @@ function StateIconCellView({
     cols: number;
     rows: number;
 }) {
+    const uiScale = useUiScale();
     const { state, value } = useDatapoint(cell.dpId ?? '');
     const cond = useCellConditionStyle(cell, value);
     // 'boolean' mode (default): truthy coercion. 'condition' mode: shared operator engine
@@ -1335,7 +1347,7 @@ function StateIconCellView({
     // A matched per-cell condition can override the icon symbol and/or its color.
     const color = cond.color || baseColor;
     const Icon = getWidgetIcon(cond.icon || iconName, HelpCircle);
-    const size = cell.fontSize ?? 28;
+    const size = scalePx(cell.fontSize ?? 28, uiScale);
     const wrapSty = withCondBg(cellWrapStyle(cell, index, cols, rows), cond);
     if (cond.hide) return <div className={`aura-custom-cell-${index}`} style={wrapSty} />;
     return (
@@ -1371,6 +1383,7 @@ function StepperCellView({
     defaultDecimals: number;
     globalNumFmt?: NumberFormat;
 }) {
+    const uiScale = useUiScale();
     const { state, value, setValue } = useDatapoint(cell.dpId ?? '');
     const cond = useCellConditionStyle(cell, value);
     if (!cell.dpId) return <div className={`aura-custom-cell-${index}`} style={emptyCellStyle(index, cols)} />;
@@ -1383,7 +1396,8 @@ function StepperCellView({
     const numFmt = cell.numberFormat ?? globalNumFmt;
     const display = Number.isFinite(num) ? formatNum(num, decimals, numFmt) : '–';
     const color = cell.color || 'var(--accent)';
-    const btnSize = cell.fontSize ?? 14;
+    const btnSize = scalePx(cell.fontSize ?? 14, uiScale);
+    const stepBtn = scalePx(22, uiScale);
     const wrapSty = withCondBg(cellWrapStyle(cell, index, cols, rows), cond);
     const change = (delta: number) => {
         const next = Math.max(min, Math.min(max, cur + delta));
@@ -1401,8 +1415,8 @@ function StepperCellView({
                             background: color,
                             color: '#fff',
                             border: 'none',
-                            minWidth: 22,
-                            height: 22,
+                            minWidth: stepBtn,
+                            height: stepBtn,
                             fontSize: btnSize,
                             cursor: 'pointer',
                         }}
@@ -1422,8 +1436,8 @@ function StepperCellView({
                             background: color,
                             color: '#fff',
                             border: 'none',
-                            minWidth: 22,
-                            height: 22,
+                            minWidth: stepBtn,
+                            height: stepBtn,
                             fontSize: btnSize,
                             cursor: 'pointer',
                         }}
@@ -1444,6 +1458,7 @@ function StepperCellView({
 
 /** Free text / number input bound to a DP. Writes live or on Enter / Send / blur. */
 function InputCellView({ cell, index, cols, rows }: { cell: CustomCell; index: number; cols: number; rows: number }) {
+    const uiScale = useUiScale();
     const { state, value, setValue } = useDatapoint(cell.dpId ?? '');
     const cond = useCellConditionStyle(cell, value);
     const containerRef = useRef<HTMLDivElement | null>(null);
@@ -1538,7 +1553,7 @@ function InputCellView({ cell, index, cols, rows }: { cell: CustomCell; index: n
         border: '1px solid var(--app-border)',
         borderRadius: 8,
         padding: '4px 6px',
-        fontSize: (cond.fontSize ?? cell.fontSize) ? `${cond.fontSize ?? cell.fontSize}px` : 12,
+        fontSize: (cond.fontSize ?? cell.fontSize) ? fsPx((cond.fontSize ?? cell.fontSize)!) : fsPx(12),
         fontWeight: (cond.bold ?? cell.bold) ? 'bold' : undefined,
         fontStyle: (cond.italic ?? cell.italic) ? 'italic' : undefined,
         width: '100%',
@@ -1593,7 +1608,7 @@ function InputCellView({ cell, index, cols, rows }: { cell: CustomCell; index: n
                     padding: '4px 6px',
                 }}
             >
-                <Send size={12} />
+                <Send size={scalePx(12, uiScale)} />
             </button>
         ) : null;
 
@@ -1888,6 +1903,7 @@ function SelectCellView({
     /** The host widget's own confirmation (prompt text) when this cell writes its main DP (#1054). */
     hostConfirm?: string;
 }) {
+    const uiScale = useUiScale();
     const { state, value, setValue } = useDatapoint(cell.dpId ?? '');
     // Security confirmation (#1054): the cell's own toggle, or the host widget's
     // when the cell writes the widget's datapoint (Auswahlfeld in layout custom).
@@ -1955,7 +1971,7 @@ function SelectCellView({
     const fallback = currentStr || '–';
     // A matched per-cell condition takes precedence over the entry / cell color.
     const finalColor = cond.color || current?.color || cell.color || 'var(--text-primary)';
-    const iconSize = cell.fontSize ?? 16;
+    const iconSize = scalePx(cell.fontSize ?? 16, uiScale);
 
     const selectedView = (grow: boolean) => (
         <div className="flex items-center gap-1 min-w-0" style={{ flex: grow ? '1 1 auto' : '0 1 auto', minWidth: 0 }}>
@@ -1983,7 +1999,7 @@ function SelectCellView({
     // Circle display (#838): the Auswahlfeld's circle menu inside one cell —
     // every entry a button around the round trigger, optionally − / + steps.
     if (cell.selectDisplay === 'circle') {
-        const itemSize = cell.circleItemSize || 48;
+        const itemSize = scalePx(cell.circleItemSize || 48, uiScale);
         const step = cell.circleStep;
         const num = typeof value === 'number' ? value : Number(currentStr);
         const canStep = !!step && step > 0 && currentStr !== '' && Number.isFinite(num);
@@ -2074,7 +2090,7 @@ function SelectCellView({
                                         style={{
                                             ...lineSty,
                                             color: finalColor,
-                                            fontSize: cell.fontSize ? `${cell.fontSize}px` : '20cqw',
+                                            fontSize: cell.fontSize ? fsPx(cell.fontSize) : '20cqw',
                                             lineHeight: 1.1,
                                         }}
                                     >
@@ -2103,7 +2119,7 @@ function SelectCellView({
                                             className="font-semibold text-center"
                                             style={{
                                                 color: finalColor,
-                                                fontSize: cell.fontSize ? `${cell.fontSize}px` : '16cqw',
+                                                fontSize: cell.fontSize ? fsPx(cell.fontSize) : '16cqw',
                                                 lineHeight: 1.15,
                                                 maxWidth: '80%',
                                                 overflow: 'hidden',
@@ -2160,7 +2176,7 @@ function SelectCellView({
                             // colour/weight/style (it shows the current value).
                             color: cond.color || cell.color || 'var(--text-primary)',
                             fontSize:
-                                (cond.fontSize ?? cell.fontSize) ? `${cond.fontSize ?? cell.fontSize}px` : undefined,
+                                (cond.fontSize ?? cell.fontSize) ? fsPx((cond.fontSize ?? cell.fontSize)!) : undefined,
                             fontWeight: (cond.bold ?? cell.bold) ? 'bold' : undefined,
                             fontStyle: (cond.italic ?? cell.italic) ? 'italic' : undefined,
                         }}
@@ -2288,7 +2304,7 @@ function DatePickerCellView({
         border: '1px solid var(--app-border)',
         borderRadius: 8,
         padding: '4px 6px',
-        fontSize: cell.fontSize ? `${cell.fontSize}px` : 12,
+        fontSize: cell.fontSize ? fsPx(cell.fontSize) : fsPx(12),
         fontWeight: cell.bold ? 'bold' : undefined,
         fontStyle: cell.italic ? 'italic' : undefined,
         colorScheme: 'dark' as never,

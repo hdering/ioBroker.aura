@@ -41,6 +41,7 @@ import {
     type ResolvedZone,
 } from './alarm/alarmModel';
 import { useAlarmAdapterSource, useAlarmManualSource, type PinTarget } from './alarm/useAlarmSource';
+import { useScaledPx } from '../../contexts/UiScaleContext';
 
 export { AlarmConfig } from '../config/AlarmConfig';
 
@@ -144,7 +145,7 @@ export function AlarmWidget({ config, editMode }: WidgetProps) {
     const showTitle = o.showTitle !== false;
     const showIcon = o.showIcon !== false;
     const titleAlign = (o.titleAlign as 'left' | 'center' | 'right') ?? 'left';
-    const iconSize = (o.iconSize as number) || 20;
+    const iconSize = useScaledPx((o.iconSize as number) || 20);
     const showHeader = o.showHeader !== false;
     const showModes = o.showModes !== false;
     const showCountdown = o.showCountdown !== false;

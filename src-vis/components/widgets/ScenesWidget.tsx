@@ -22,6 +22,7 @@ import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../la
 import { SceneEditModal } from './SceneEditModal';
 import { cleanDpPatterns } from '../../utils/dpPatterns';
 import { loadScenes, sceneDeviceName, type SceneInfo, type SceneReply, type SceneStatus } from './scenesApi';
+import { useScaledPx } from '../../contexts/UiScaleContext';
 
 export function ScenesWidget({ config }: WidgetProps) {
     const t = useT();
@@ -31,7 +32,7 @@ export function ScenesWidget({ config }: WidgetProps) {
     const showTitle = o.showTitle !== false;
     const showIcon = o.showIcon !== false;
     const titleAlign = (o.titleAlign as 'left' | 'center' | 'right') ?? 'left';
-    const iconSize = (o.iconSize as number) || 20;
+    const iconSize = useScaledPx((o.iconSize as number) || 20);
     const showForeign = o.showForeignScenes === true;
     const allowEdit = o.allowEdit === true;
     const showDeviceCount = o.showDeviceCount !== false;

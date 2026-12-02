@@ -8,6 +8,7 @@ import { useDateValueFields, type DateValueSettings } from '../common/DateValueF
 import type { DateOutputFormat } from '../../utils/dateValue';
 import { StatusBadges } from './StatusBadges';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
+import { useScaledPx } from '../../contexts/UiScaleContext';
 
 export function DatePickerWidget({ config }: WidgetProps) {
     const o = config.options ?? {};
@@ -26,7 +27,7 @@ export function DatePickerWidget({ config }: WidgetProps) {
     const titleAlign = (o.titleAlign as string) ?? 'left';
     const showCurrent = o.showCurrentValue !== false;
     const layout = config.layout ?? 'default';
-    const iconSize = (o.iconSize as number) || 20;
+    const iconSize = useScaledPx((o.iconSize as number) || 20);
     const defaultIcon = timeOnly ? Clock : showTime ? CalendarClock : CalendarDays;
     const WidgetIcon = getWidgetIcon(o.icon as string | undefined, defaultIcon);
     // Horizontal placement of the input fields (#917); unset keeps each layout's own side.

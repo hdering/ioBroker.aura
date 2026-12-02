@@ -2,13 +2,14 @@ import type { WidgetProps } from '../../types';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { contentPositionClass } from '../../utils/widgetUtils';
 import { CustomGridView } from './CustomGridView';
+import { useScaledPx } from '../../contexts/UiScaleContext';
 
 export function ButtonWidget({ config }: WidgetProps) {
     const o = config.options ?? {};
     const label = (o.buttonLabel as string) || config.title || 'Button';
     const color = (o.buttonColor as string) || 'var(--button-text, var(--accent))';
     const labelColor = 'var(--button-text, var(--text-primary))';
-    const iconSize = (o.iconSize as number) || 28;
+    const iconSize = useScaledPx((o.iconSize as number) || 28);
     const showTitle = o.showTitle !== false;
     const showIcon = o.showIcon !== false;
     const titleAlign = (o.titleAlign as string) ?? 'left';

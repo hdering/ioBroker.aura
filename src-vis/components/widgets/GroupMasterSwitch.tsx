@@ -102,7 +102,7 @@ export function GroupMasterSwitch({
                 e.stopPropagation();
                 onToggle();
             }}
-            className={`aura-widget-action nodrag shrink-0 relative w-9 h-[18px] rounded-full transition-colors ${className}`}
+            className={`aura-widget-action aura-ui-zoom nodrag shrink-0 relative w-9 h-[18px] rounded-full transition-colors ${className}`}
             style={{ background: bg }}
             title={title}
             aria-label={title}

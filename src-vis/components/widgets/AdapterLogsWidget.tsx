@@ -5,6 +5,7 @@ import type { WidgetProps } from '../../types';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
 import { useContentAutoHeight } from '../../hooks/useContentAutoHeight';
+import { useScaledPx } from '../../contexts/UiScaleContext';
 
 // ── Types ───────────────────────────────────────────────────────────────────
 
@@ -63,7 +64,7 @@ export function AdapterLogsWidget({ config }: WidgetProps) {
     const showTitle = o.showTitle !== false;
     const showIcon = o.showIcon !== false;
     const titleAlign = (o.titleAlign as 'left' | 'center' | 'right') ?? 'left';
-    const iconSize = (o.iconSize as number) || 20;
+    const iconSize = useScaledPx((o.iconSize as number) || 20);
     const showSearch = o.showSearch !== false;
     const showFilter = o.showFilter !== false;
     const showControls = o.showControls !== false;

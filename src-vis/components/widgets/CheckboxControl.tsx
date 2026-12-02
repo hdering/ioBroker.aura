@@ -61,7 +61,7 @@ export const CheckboxControl = forwardRef<HTMLButtonElement, CheckboxControlProp
             aria-label={ariaLabel}
             title={title}
             onClick={writable ? onClick : undefined}
-            className={`aura-checkbox ${stateCls} shrink-0 flex items-center justify-center transition-colors ${writable ? '' : 'pointer-events-none'} ${className}`}
+            className={`aura-checkbox aura-ui-zoom ${stateCls} shrink-0 flex items-center justify-center transition-colors ${writable ? '' : 'pointer-events-none'} ${className}`}
             style={{
                 width: size,
                 height: size,

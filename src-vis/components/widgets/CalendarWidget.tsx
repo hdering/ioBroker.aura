@@ -27,6 +27,7 @@ import {
 } from '../layout/HeaderSlotsContext';
 import { ListHeaderBox, LIST_TITLE_CLS } from '../layout/ListHeaderBox';
 import { auraUrl } from '../../utils/basePath';
+import { useScaledPx } from '../../contexts/UiScaleContext';
 
 // ── CalendarSource ─────────────────────────────────────────────────────────
 
@@ -786,7 +787,7 @@ export function CalendarWidget({ config, onLastChange }: WidgetProps) {
 
     const showTitle = options.showTitle !== false;
     const showIcon = options.showIcon !== false;
-    const iconSize = (options.iconSize as number) || 20;
+    const iconSize = useScaledPx((options.iconSize as number) || 20);
     const titleAlign = (options.titleAlign as string) ?? 'left';
     const WidgetIcon = getWidgetIcon(options.icon as string | undefined, CalendarDays);
 

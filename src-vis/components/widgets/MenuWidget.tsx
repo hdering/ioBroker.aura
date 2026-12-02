@@ -18,6 +18,7 @@ import type { WidgetProps } from '../../types';
 import { AuraIcon } from '../common/AuraIcon';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
+import { useScaledPx } from '../../contexts/UiScaleContext';
 
 type MenuMode = 'section' | 'tab' | 'overview';
 type MenuVariant = 'hbar' | 'vlist' | 'grid' | 'pills';
@@ -89,7 +90,7 @@ export function MenuWidget({ config, editMode }: WidgetProps) {
     const indicatorStyle = (o.indicatorStyle as IndicatorStyle) ?? 'underline';
     const showIcons = o.showIcons !== false;
     const showLabels = o.showLabels !== false;
-    const iconSize = (o.iconSize as number) || 18;
+    const iconSize = useScaledPx((o.iconSize as number) || 18);
     const gap = (o.gap as number) ?? 6;
     const align = (o.align as 'start' | 'center' | 'end') ?? 'start';
     const gridCols = Math.max(1, (o.gridCols as number) || 3);

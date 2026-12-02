@@ -31,6 +31,7 @@ import {
     type FeedItem,
     type ParsedFeed,
 } from './feedParse';
+import { useScaledPx } from '../../contexts/UiScaleContext';
 
 export type FeedDateMode = 'none' | 'relative' | 'time' | 'dateTime';
 export type FeedOpenMode = 'auto' | 'popup' | 'newTab' | 'none';
@@ -315,7 +316,7 @@ export function FeedWidget({ config, editMode, onLastChange }: WidgetProps) {
 
     const showTitle = o.showTitle !== false;
     const showIcon = o.showIcon !== false;
-    const iconSize = (o.iconSize as number) || 20;
+    const iconSize = useScaledPx((o.iconSize as number) || 20);
     const titleAlign = (o.titleAlign as string) ?? 'left';
     const WidgetIcon = getWidgetIcon(o.icon as string | undefined, Newspaper);
 

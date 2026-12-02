@@ -1088,7 +1088,7 @@ export const de = {
 
     'theme.typography.title': 'Typografie',
     'theme.typography.subtitle':
-        'Skaliert alle Textgrößen im Frontend proportional. Die Admin-Oberfläche bleibt unverändert.',
+        'Skaliert Texte, Symbole und Bedienelemente (Tasten, Schalter) im Frontend proportional. Die Admin-Oberfläche bleibt unverändert.',
     'theme.typography.fontSize': 'Schriftgröße',
     'theme.typography.reference': 'Größen-Referenz bei {percent} %',
     'theme.typography.example': 'Beispiel',

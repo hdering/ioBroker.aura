@@ -42,6 +42,7 @@ import { formatCountdown, formatPreset } from '../../utils/countdownFormat';
 import { CountdownDurationModal } from './CountdownDurationModal';
 import { CustomGridView } from './CustomGridView';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
+import { useScaledPx } from '../../contexts/UiScaleContext';
 
 type Phase = 'idle' | 'running' | 'paused' | 'ended' | 'unknown';
 
@@ -132,7 +133,7 @@ export function CountdownWidget({ config, editMode, onConfigChange }: WidgetProp
     const showTitle = o.showTitle !== false;
     const showIcon = o.showIcon !== false;
     const titleAlign = (o.titleAlign as string) ?? 'left';
-    const iconSize = asNumber(o.iconSize) || 18;
+    const iconSize = useScaledPx(asNumber(o.iconSize) || 18);
     const WidgetIcon = getWidgetIcon(o.icon as string | undefined, Hourglass);
     const posClass = contentPositionClass(o.contentPosition as string | undefined);
     const layout = config.layout ?? 'default';

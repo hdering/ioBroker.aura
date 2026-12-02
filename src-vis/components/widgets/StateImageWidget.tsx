@@ -10,6 +10,7 @@ import { StatusBadges } from './StatusBadges';
 import { CustomGridView } from './CustomGridView';
 import { useStatusFields } from '../../hooks/useStatusFields';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
+import { useScaledPx } from '../../contexts/UiScaleContext';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -67,7 +68,7 @@ export function StateImageWidget({ config }: WidgetProps) {
     const showIcon = opts.showIcon !== false;
     const titleAlign = (opts.titleAlign as string) ?? 'left';
     const showLabel = opts.showLabel !== false;
-    const iconSize = (opts.iconSize as number) || 48;
+    const iconSize = useScaledPx((opts.iconSize as number) || 48);
 
     const trueCfg: StateCfg = {
         type: (opts.trueType as 'icon' | 'base64') ?? 'icon',

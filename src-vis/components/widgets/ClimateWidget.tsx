@@ -14,7 +14,6 @@ import {
 import { Thermometer, Loader, BarChart2 } from 'lucide-react';
 import { useDatapoint } from '../../hooks/useDatapoint';
 import { useIoBroker } from '../../hooks/useIoBroker';
-import { useConfigStore } from '../../store/configStore';
 import { type ChartTimeRange, RANGE_LABELS } from '../../hooks/useChartHistory';
 import { useAutoHistoryInstances, useMultiSeriesData, type EChartSeriesConfig } from '../../hooks/useMultiSeriesData';
 import { useTemplateValues } from '../../hooks/useTemplateValues';
@@ -51,6 +50,7 @@ import {
 import { ClimateMetricGrid, ClimateMetricPrimary, ClimateMetricValue } from './ClimateMetricChips';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
 import { unitSpanMs, type RangeUnit } from '../../utils/rangeChips';
+import { scalePx, useScaledPx, useUiScale } from '../../contexts/UiScaleContext';
 
 const PRESET_RANGES: ChartTimeRange[] = ['1h', '6h', '24h', '7d', '30d'];
 
@@ -98,7 +98,8 @@ function ComfortBadge({ temp, humidity }: { temp: number | null; humidity: numbe
 
 export function ClimateWidget({ config }: WidgetProps) {
     const { subscribe, connected, setState } = useIoBroker();
-    const fontScale = useConfigStore((s) => s.frontend.fontScale ?? 1);
+    // Scoped (layout/section) font scale, like the text-* classes around it.
+    const fontScale = useUiScale();
 
     const o = config.options ?? {};
     const showTitle = o.showTitle !== false;
@@ -124,7 +125,7 @@ export function ClimateWidget({ config }: WidgetProps) {
     const pressureDecimals = (o.pressureDecimals as number | undefined) ?? 0;
     const lineColor = (o.lineColor as string | undefined) ?? 'var(--accent)';
     const showIcon = o.showIcon !== false;
-    const iconSize = (o.iconSize as number) || 20;
+    const iconSize = useScaledPx((o.iconSize as number) || 20);
     const titleAlign = (o.titleAlign as string) ?? 'left';
     const historyInstance = o.historyInstance as string | undefined;
     // Popup opened with {{parent}} datapoints from a trigger without a history instance
@@ -524,17 +525,17 @@ export function ClimateWidget({ config }: WidgetProps) {
                     hidden: o.circleHidden,
                     center: o.circleCenter !== false,
                     direction: (o.circleDirection as CircleDirection) || 'auto',
-                    itemSize: (o.circleItemSize as number) || 48,
+                    itemSize: scalePx((o.circleItemSize as number) || 48, fontScale),
                     keepOpen: !!o.circleKeepOpen,
                     shade: o.circleShade !== false,
-                    triggerSize: (o.circleTriggerSize as number) || undefined,
+                    triggerSize: o.circleTriggerSize ? scalePx(o.circleTriggerSize as number, fontScale) : undefined,
                 }}
                 items={setpointCircleItems({
                     controls: true,
                     presets,
                     target,
                     step,
-                    itemSize: (o.circleItemSize as number) || 48,
+                    itemSize: scalePx((o.circleItemSize as number) || 48, fontScale),
                     setTemp,
                 })}
                 title={config.title || 'Soll'}

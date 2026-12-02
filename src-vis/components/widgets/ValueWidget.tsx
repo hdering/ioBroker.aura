@@ -21,6 +21,7 @@ import { useTemplateStates } from '../../hooks/useTemplateValues';
 import { useTemplateSpecials } from '../../hooks/useTemplateSpecials';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
 import { AccentBar } from './AccentBar';
+import { useScaledPx } from '../../contexts/UiScaleContext';
 
 export function ValueWidget({ config }: WidgetProps) {
     const t = useT();
@@ -44,7 +45,7 @@ export function ValueWidget({ config }: WidgetProps) {
     // the time display, where a unit behind "14:32" would be nonsense.
     const valueOverride = valueTextOverride(config);
     const showUnit = o.showUnit !== false && valueOverride === undefined;
-    const iconSize = (o.iconSize as number) || 20;
+    const iconSize = useScaledPx((o.iconSize as number) || 20);
     const valueFontSize = Number(o.valueFontSize) || 0;
     const valueSizeStyle = valueFontSize > 0 ? { fontSize: `${valueFontSize}px`, lineHeight: 1.1 } : undefined;
     const valueSizeCls = valueFontSize > 0 ? '' : 'text-xl';

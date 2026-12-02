@@ -22,6 +22,7 @@ import { useGroupDefsStore } from '../../store/groupDefsStore';
 import { NS } from '../../utils/namespace';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
 import type { WidgetProps, WidgetConfig } from '../../types';
+import { useScaledPx } from '../../contexts/UiScaleContext';
 
 // ── Metric catalogue ──────────────────────────────────────────────────────────
 //
@@ -175,7 +176,7 @@ export function LoadTimesWidget({ config, editMode }: WidgetProps) {
     const o = config.options ?? {};
     const showTitle = o.showTitle !== false;
     const showIcon = o.showIcon !== false;
-    const iconSize = (o.iconSize as number) || 20;
+    const iconSize = useScaledPx((o.iconSize as number) || 20);
     const titleAlign = (o.titleAlign as 'left' | 'center' | 'right') ?? 'left';
     const showLegend = o.showLegend !== false;
     const showThresholds = o.showThresholds !== false;

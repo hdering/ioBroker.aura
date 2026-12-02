@@ -10,6 +10,7 @@ import { StatusBadges } from './StatusBadges';
 import { useStatusFields } from '../../hooks/useStatusFields';
 import { controlValueTransform } from '../../utils/valueTransform';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
+import { useScaledPx } from '../../contexts/UiScaleContext';
 
 type SliderAction = {
     id: string;
@@ -54,7 +55,7 @@ export function SliderWidget({ config }: WidgetProps) {
     // well would only say the same thing twice.
     const showMinMax = !!o.showMinMax && !showScale;
     const showIcon = o.showIcon !== false;
-    const iconSize = (o.iconSize as number) || 20;
+    const iconSize = useScaledPx((o.iconSize as number) || 20);
     const actions = (o.actions as SliderAction[] | undefined) ?? [];
     const titleAlign = (o.titleAlign as string) ?? 'left';
     const WidgetIcon = getWidgetIcon(o.icon as string | undefined, SlidersHorizontal);

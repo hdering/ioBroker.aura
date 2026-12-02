@@ -48,7 +48,8 @@ interface Props {
     className?: string;
 }
 
-const cmdBtnCls = 'nodrag shrink-0 flex items-center justify-center rounded transition-colors disabled:opacity-30';
+const cmdBtnCls =
+    'aura-ui-zoom nodrag shrink-0 flex items-center justify-center rounded transition-colors disabled:opacity-30';
 const cmdBtnStyle: CSSProperties = {
     background: 'var(--app-bg)',
     color: 'var(--text-secondary)',

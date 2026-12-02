@@ -9,13 +9,14 @@ import type { WidgetProps } from '../../types';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { CustomGridView, DEFAULT_UNIVERSAL_GRID } from './CustomGridView';
 import { TitleRow } from '../layout/HeaderSlotsContext';
+import { useScaledPx } from '../../contexts/UiScaleContext';
 
 export function UniversalWidget({ config }: WidgetProps) {
     const o = config.options ?? {};
     const showTitle = o.showTitle !== false;
     const showIcon = o.showIcon !== false;
     const titleAlign = (o.titleAlign as string) ?? 'left';
-    const iconSize = (o.iconSize as number) || 20;
+    const iconSize = useScaledPx((o.iconSize as number) || 20);
     const Icon = getWidgetIcon(o.icon as string | undefined, LayoutGrid);
     const hasHeader = (showTitle && config.title) || showIcon;
 

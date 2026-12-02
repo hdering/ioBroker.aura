@@ -23,6 +23,7 @@ import { sortJsonRows, usableJsonSortRules, type JsonSortRule } from '../../util
 import { parseCommonStates, parseValueLabels } from '../../utils/chartAxis';
 import { unitSpanMs, type RangeUnit } from '../../utils/rangeChips';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
+import { useScaledPx } from '../../contexts/UiScaleContext';
 
 export type HistoryTableRange = '1h' | '6h' | '24h' | '7d' | '30d' | 'custom';
 export const HISTORY_TABLE_RANGES: HistoryTableRange[] = ['1h', '6h', '24h', '7d', '30d', 'custom'];
@@ -132,7 +133,7 @@ export function HistoryTableWidget({ config, editMode }: WidgetProps) {
     const o = config.options ?? {};
     const showTitle = o.showTitle !== false;
     const showIcon = o.showIcon !== false;
-    const iconSize = (o.iconSize as number) || 20;
+    const iconSize = useScaledPx((o.iconSize as number) || 20);
     const titleAlign = (o.titleAlign as string) ?? 'left';
     const WidgetIcon = getWidgetIcon(o.icon as string | undefined, History);
 
