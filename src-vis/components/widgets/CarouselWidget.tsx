@@ -25,7 +25,7 @@ import { WidgetClickPopup } from './popup/WidgetClickPopup';
 import type { WidgetProps, ClickAction } from '../../types';
 import { lastChangeTs } from '../../utils/subDpStamp';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
-import { useScaledPx } from '../../contexts/UiScaleContext';
+import { scalePx, useScaledPx, useUiScale } from '../../contexts/UiScaleContext';
 
 export type CarouselItem = {
     id: string;
@@ -101,6 +101,7 @@ export function CarouselWidget({ config, editMode }: WidgetProps) {
 
     const WidgetIcon = getWidgetIcon(o.icon as string | undefined, GalleryHorizontal);
     const iconSize = useScaledPx((o.iconSize as number) || 20);
+    const uiScale = useUiScale();
     const showTitle = o.showTitle !== false;
     const showIcon = o.showIcon !== false;
     const titleAlign = (o.titleAlign as string) ?? 'left';
@@ -482,14 +483,17 @@ export function CarouselWidget({ config, editMode }: WidgetProps) {
     };
 
     // ── Style maths ─────────────────────────────────────────────────────────────
-    const h =
+    // Chip height (and with it text, padding, icon) follows the dashboard font scale.
+    const h = scalePx(
         typeof chipSizeRaw === 'number'
             ? Math.max(16, Math.min(500, chipSizeRaw))
             : chipSizeRaw === 'sm'
               ? 28
               : chipSizeRaw === 'lg'
                 ? 42
-                : 36;
+                : 36,
+        uiScale,
+    );
     const fs = `${Math.round(h * 0.35)}px`;
     const px = `${Math.round(h * 0.4)}px`;
     const iconSz = Math.round(h * 0.4);

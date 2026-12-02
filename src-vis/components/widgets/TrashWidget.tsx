@@ -95,8 +95,9 @@ function BinDisplay({ bin, size }: { bin: TrashBin; size: number }) {
     // Icon size must be an integer – fractional SVG dimensions cause blurriness
     const iconPx = Math.round(size / 2);
 
+    // Circle, glyph and caption are all px-sized: zoomed as one with the font scale.
     return (
-        <div className="flex flex-col items-center gap-1.5">
+        <div className="aura-ui-zoom flex flex-col items-center gap-1.5">
             <div
                 className="rounded-full flex items-center justify-center"
                 style={{

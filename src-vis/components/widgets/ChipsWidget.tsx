@@ -6,7 +6,7 @@ import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { ConfirmOverlay } from './ConfirmOverlay';
 import type { WidgetProps } from '../../types';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
-import { useScaledPx } from '../../contexts/UiScaleContext';
+import { scalePx, useScaledPx, useUiScale } from '../../contexts/UiScaleContext';
 
 export type ChipItem = {
     id: string;
@@ -30,6 +30,7 @@ export function ChipsWidget({ config }: WidgetProps) {
 
     const WidgetIcon = getWidgetIcon(config.options?.icon as string | undefined, Tag);
     const iconSize = useScaledPx((o.iconSize as number) || 20);
+    const uiScale = useUiScale();
     const showTitle = o.showTitle !== false;
     const showIcon = o.showIcon !== false;
     const titleAlign = (o.titleAlign as string) ?? 'left';
@@ -74,14 +75,17 @@ export function ChipsWidget({ config }: WidgetProps) {
         return checkValue == compareTo;
     };
 
-    const h =
+    // Chip height (and with it text, padding, icon) follows the dashboard font scale.
+    const h = scalePx(
         typeof chipSizeRaw === 'number'
             ? Math.max(16, Math.min(500, chipSizeRaw))
             : chipSizeRaw === 'sm'
               ? 28
               : chipSizeRaw === 'lg'
                 ? 42
-                : 34;
+                : 34,
+        uiScale,
+    );
     const fs = `${Math.round(h * 0.35)}px`;
     const px = `${Math.round(h * 0.35)}px`;
     const iconSz = Math.round(h * 0.38);

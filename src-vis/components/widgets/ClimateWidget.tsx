@@ -50,7 +50,7 @@ import {
 import { ClimateMetricGrid, ClimateMetricPrimary, ClimateMetricValue } from './ClimateMetricChips';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
 import { unitSpanMs, type RangeUnit } from '../../utils/rangeChips';
-import { scalePx, useScaledPx, useUiScale } from '../../contexts/UiScaleContext';
+import { scalePx, useFontScale, useScaledPx, useUiScale } from '../../contexts/UiScaleContext';
 
 const PRESET_RANGES: ChartTimeRange[] = ['1h', '6h', '24h', '7d', '30d'];
 
@@ -99,7 +99,8 @@ function ComfortBadge({ temp, humidity }: { temp: number | null; humidity: numbe
 export function ClimateWidget({ config }: WidgetProps) {
     const { subscribe, connected, setState } = useIoBroker();
     // Scoped (layout/section) font scale, like the text-* classes around it.
-    const fontScale = useUiScale();
+    const fontScale = useFontScale();
+    const uiScale = useUiScale();
 
     const o = config.options ?? {};
     const showTitle = o.showTitle !== false;
@@ -472,10 +473,16 @@ export function ClimateWidget({ config }: WidgetProps) {
         </div>
     );
 
-    const stepButton = (dir: 1 | -1, cls = 'w-6 h-6 rounded text-sm') => (
+    // Square in rem that grows with the font scale, like the glyph (text-sm / text-lg) inside.
+    const stepButton = (dir: 1 | -1, cls = 'rounded text-sm', rem = 1.5) => (
         <button
             className={`aura-widget-action nodrag ${cls} font-bold hover:opacity-70 active:scale-95 transition-all`}
-            style={{ background: 'var(--app-border)', color: 'var(--text-primary)' }}
+            style={{
+                width: `calc(${rem}rem * var(--ui-scale, var(--font-scale, 1)))`,
+                height: `calc(${rem}rem * var(--ui-scale, var(--font-scale, 1)))`,
+                background: 'var(--app-border)',
+                color: 'var(--text-primary)',
+            }}
             title={dir > 0 ? 'Wärmer' : 'Kälter'}
             onClick={(e) => {
                 e.stopPropagation();
@@ -525,17 +532,17 @@ export function ClimateWidget({ config }: WidgetProps) {
                     hidden: o.circleHidden,
                     center: o.circleCenter !== false,
                     direction: (o.circleDirection as CircleDirection) || 'auto',
-                    itemSize: scalePx((o.circleItemSize as number) || 48, fontScale),
+                    itemSize: scalePx((o.circleItemSize as number) || 48, uiScale),
                     keepOpen: !!o.circleKeepOpen,
                     shade: o.circleShade !== false,
-                    triggerSize: o.circleTriggerSize ? scalePx(o.circleTriggerSize as number, fontScale) : undefined,
+                    triggerSize: o.circleTriggerSize ? scalePx(o.circleTriggerSize as number, uiScale) : undefined,
                 }}
                 items={setpointCircleItems({
                     controls: true,
                     presets,
                     target,
                     step,
-                    itemSize: scalePx((o.circleItemSize as number) || 48, fontScale),
+                    itemSize: scalePx((o.circleItemSize as number) || 48, uiScale),
                     setTemp,
                 })}
                 title={config.title || 'Soll'}
@@ -750,8 +757,8 @@ export function ClimateWidget({ config }: WidgetProps) {
                         actual: actualBlock,
                         'main-values': <div className="aura-widget-value">{mainValues}</div>,
                         'secondary-values': secondaryValues,
-                        'btn-plus': targetControl ? stepButton(1, 'w-8 h-8 rounded-lg text-lg') : null,
-                        'btn-minus': targetControl ? stepButton(-1, 'w-8 h-8 rounded-lg text-lg') : null,
+                        'btn-plus': targetControl ? stepButton(1, 'rounded-lg text-lg', 2) : null,
+                        'btn-minus': targetControl ? stepButton(-1, 'rounded-lg text-lg', 2) : null,
                         presets: presetButtons,
                         'circle-menu': circleMenu,
                         metrics: gridMetrics.length > 0 ? <div className="w-full">{metricGrid}</div> : null,

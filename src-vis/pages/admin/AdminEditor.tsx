@@ -52,7 +52,7 @@ import { usePortalTarget } from '../../contexts/PortalTargetContext';
 import { Dashboard } from '../../components/layout/Dashboard';
 import { LayoutDrawer } from '../../components/layout/LayoutDrawer';
 import { FocusedWidgetContext } from '../../contexts/FocusedWidgetContext';
-import { UiScaleContext } from '../../contexts/UiScaleContext';
+import { ScaleProvider, effectiveControlScale } from '../../contexts/UiScaleContext';
 import { useConfigStore } from '../../store/configStore';
 import { useCustomJs } from '../../hooks/useCustomJs';
 import { useCustomCss } from '../../hooks/useCustomCss';
@@ -2284,12 +2284,13 @@ export function AdminEditor() {
                     style={
                         {
                             '--font-scale': String(editorSettings.fontScale ?? 1),
+                            '--ui-scale': String(effectiveControlScale(editorSettings)),
                             ...(editorBgImage ? BG_IMAGE_HOST_STYLE : {}),
                         } as React.CSSProperties
                     }
                 >
                     {editorBgImage && <BackgroundImageLayer image={editorBgImage} />}
-                    <UiScaleContext.Provider value={editorSettings.fontScale ?? 1}>
+                    <ScaleProvider settings={editorSettings}>
                         {activeLink ? (
                             <LinkedTabCanvas target={activeLink} />
                         ) : (
@@ -2297,7 +2298,7 @@ export function AdminEditor() {
                                 <Dashboard editMode={true} />
                             </FocusedWidgetContext.Provider>
                         )}
-                    </UiScaleContext.Provider>
+                    </ScaleProvider>
                 </div>
                 {orderPanel === 'mobile' &&
                     (mobileCols > 1 ? (

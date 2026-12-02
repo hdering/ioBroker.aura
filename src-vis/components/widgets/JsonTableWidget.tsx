@@ -23,7 +23,7 @@ import { sortJsonRows, usableJsonSortRules, type JsonSortRule } from '../../util
 import type { NumberFormat } from '../../utils/formatValue';
 import { resolveAssetUrl, proxifyIfMixed, resolveHtmlAssets, resolveImageSource } from '../../utils/assetUrl';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
-import { useScaledPx } from '../../contexts/UiScaleContext';
+import { useFontScaledPx, useScaledPx } from '../../contexts/UiScaleContext';
 
 // ── Column definition (stored in options.columns) ─────────────────────────────
 export interface JsonColumnDef {
@@ -280,7 +280,7 @@ export function JsonTableWidget({ config, editMode }: WidgetProps) {
     // Pinning needs an opaque background, otherwise the rows scroll through it visibly.
     const footerStickyOn = ((opts.footerSticky as boolean) ?? true) && !transparent;
     const showSearch = (opts.showSearch as boolean) ?? false;
-    const fontSize = (opts.fontSize as number) ?? 12;
+    const fontSize = useFontScaledPx((opts.fontSize as number) ?? 12);
     const sortable = (opts.sortable as boolean) ?? false;
     const maxRows = (opts.maxRows as number) ?? 0;
     const showTitle = opts.showTitle !== false;

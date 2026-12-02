@@ -93,7 +93,7 @@ import {
 import { effectiveSortRules, makeSortComparator, type ListSortOptions } from '../../utils/listSort';
 import { compactCellPadY, standardRowPadY, type ListRowDensity } from '../../utils/listDensity';
 import { HeaderSlotsInline, HeaderSlotsRow2, TitleRow, useHasHeaderItems } from '../layout/HeaderSlotsContext';
-import { useScaledPx } from '../../contexts/UiScaleContext';
+import { scalePx, useScaledPx, useUiScale } from '../../contexts/UiScaleContext';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -501,7 +501,7 @@ function EntryValueBody({
                 <button
                     ref={confirmAnchorRef}
                     onClick={writable ? guardWrite(onClick) : undefined}
-                    className="shrink-0 flex items-center justify-center"
+                    className="aura-ui-zoom shrink-0 flex items-center justify-center"
                     style={{
                         color: active ? activeColor : inactiveColor,
                         cursor: writable ? 'pointer' : 'default',
@@ -1163,6 +1163,7 @@ export function ListWidget({ config, editMode }: WidgetProps) {
     const hasHeaderItems = useHasHeaderItems();
     const showIcon = o.showIcon !== false;
     const iconSize = useScaledPx((o.iconSize as number) || 20);
+    const uiScale = useUiScale();
     const titleAlign = (o.titleAlign as string) ?? 'left';
     const showCount = opts.showCount !== false;
     const showLastChange = !!o.showLastChange;
@@ -1368,7 +1369,7 @@ export function ListWidget({ config, editMode }: WidgetProps) {
                                 (rc?.row?.bg ??
                                     (eOn ? entry.activeBg || globalActiveBg : entry.inactiveBg || globalInactiveBg)) ||
                                 'var(--app-bg)';
-                            const entryIconSize = cIcon.iconSize ?? entry.iconSize ?? 11;
+                            const entryIconSize = scalePx(cIcon.iconSize ?? entry.iconSize ?? 11, uiScale);
                             const entryFontSize = entry.fontSize;
                             const lcTs = entry.showLastChange
                                 ? lastChangeTs(states[entry.id], entry.lastChangeSource)
@@ -1506,7 +1507,7 @@ export function ListWidget({ config, editMode }: WidgetProps) {
                             const stateBg =
                                 rc?.row?.bg ??
                                 (eOn ? entry.activeBg || globalActiveBg : entry.inactiveBg || globalInactiveBg);
-                            const entryIconSize = cIcon.iconSize ?? entry.iconSize ?? 11;
+                            const entryIconSize = scalePx(cIcon.iconSize ?? entry.iconSize ?? 11, uiScale);
                             const entryFontSize = entry.fontSize;
                             const lcTs = entry.showLastChange
                                 ? lastChangeTs(states[entry.id], entry.lastChangeSource)
@@ -1746,7 +1747,7 @@ export function ListWidget({ config, editMode }: WidgetProps) {
                                       : null;
                             const clickable = writable && !roleDisplay && !forceValue && (forceSwitch || isBoolLike);
 
-                            const entryIconSize = cIcon.iconSize ?? entry.iconSize ?? 11;
+                            const entryIconSize = scalePx(cIcon.iconSize ?? entry.iconSize ?? 11, uiScale);
                             const entryFontSize = entry.fontSize;
                             const lcTs = entry.showLastChange
                                 ? lastChangeTs(states[entry.id], entry.lastChangeSource)
@@ -1887,7 +1888,7 @@ export function ListWidget({ config, editMode }: WidgetProps) {
                             rc?.row?.bg ??
                             (eOn ? entry.activeBg || globalActiveBg : entry.inactiveBg || globalInactiveBg);
 
-                        const entryIconSize = cIcon.iconSize ?? entry.iconSize ?? 13;
+                        const entryIconSize = scalePx(cIcon.iconSize ?? entry.iconSize ?? 13, uiScale);
                         const entryFontSize = entry.fontSize;
                         const lcTs = entry.showLastChange ? lastChangeTs(states[entry.id], entry.lastChangeSource) : 0;
                         const rowProps = rowPopup.row(

@@ -1088,8 +1088,14 @@ export const de = {
 
     'theme.typography.title': 'Typografie',
     'theme.typography.subtitle':
-        'Skaliert Texte, Symbole und Bedienelemente (Tasten, Schalter) im Frontend proportional. Die Admin-Oberfläche bleibt unverändert.',
+        'Skaliert Texte sowie Symbole und Bedienelemente (Tasten, Schalter) im Frontend — gemeinsam oder getrennt. Die Admin-Oberfläche bleibt unverändert.',
     'theme.typography.fontSize': 'Schriftgröße',
+    'theme.typography.controlSize': 'Symbole & Bedienelemente',
+    'theme.typography.controlFollows':
+        'Folgt der Schriftgröße. Ein eigener Wert skaliert Tasten, Schalter, Symbole und Regler unabhängig von der Schrift.',
+    'theme.typography.controlOwn':
+        'Eigener Wert: Tasten, Schalter, Symbole und Regler skalieren unabhängig von der Schrift.',
+    'theme.typography.controlLink': '↺ An Schriftgröße koppeln',
     'theme.typography.reference': 'Größen-Referenz bei {percent} %',
     'theme.typography.example': 'Beispiel',
     'theme.typography.reset': 'Zurücksetzen (100 %)',

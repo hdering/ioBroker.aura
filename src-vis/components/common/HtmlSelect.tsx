@@ -8,6 +8,7 @@
  * PortalDropdown in WidgetFrame.tsx. Each option supplies a precomputed
  * `content` node so this component stays agnostic of how labels are rendered.
  */
+import { useScaledPx } from '../../contexts/UiScaleContext';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChevronDown } from 'lucide-react';
@@ -85,6 +86,7 @@ export function HtmlSelect({ entries, value, onPick, fullWidth, placeholder, sty
     const [open, setOpen] = useState(false);
     const anchorRef = useRef<HTMLButtonElement>(null);
     const sz = SIZE[size] ?? SIZE.sm;
+    const chevronPx = useScaledPx(sz.chevron);
 
     const current = entries.find((e) => e.value === value);
 
@@ -115,7 +117,7 @@ export function HtmlSelect({ entries, value, onPick, fullWidth, placeholder, sty
                 )}
             </button>
             <ChevronDown
-                size={sz.chevron}
+                size={chevronPx}
                 className={`absolute ${sz.chevronPos} pointer-events-none`}
                 style={{ color: 'var(--text-secondary)' }}
             />

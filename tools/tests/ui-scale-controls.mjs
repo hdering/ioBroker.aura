@@ -48,8 +48,12 @@ const widgets = [
     },
 ];
 
-async function measure(fontScale) {
-    await page.evaluate((s) => window.__auraShot.setFrontend({ fontScale: s }), fontScale);
+async function measure(fontScale, controlScale) {
+    // controlScale unset = controls follow the font scale
+    await page.evaluate(
+        ([f, c]) => window.__auraShot.setFrontend({ fontScale: f, controlScale: c ?? undefined }),
+        [fontScale, controlScale ?? null],
+    );
     await page.evaluate((ws) => {
         window.__auraShot.mock({ '0_userdata.0.uiScale.shutter': 40, '0_userdata.0.uiScale.switch': true });
         window.__auraShot.showWidgets(ws);
@@ -63,12 +67,14 @@ async function measure(fontScale) {
         const btn = shutter.querySelector('.aura-widget-action button');
         const btnSvg = btn.querySelector('svg');
         const icon = shutter.querySelector('.aura-widget-icon');
+        const title = shutter.querySelector('.aura-widget-title');
         const sw = document.querySelector('[data-aura-widget="w-ui-scale-switch"] button.aura-ui-zoom');
         const r = (el) => el.getBoundingClientRect();
         return {
             btnH: r(btn).height,
             btnSvg: r(btnSvg).width,
             icon: r(icon).width,
+            titlePx: parseFloat(getComputedStyle(title).fontSize),
             toggleW: sw ? r(sw).width : null,
             toggleH: sw ? r(sw).height : null,
         };
@@ -92,6 +98,28 @@ check(
     'scale 1.5: toggle grows as a whole',
     big.toggleW !== null && near(big.toggleW, 72, 1) && near(big.toggleH, 36, 1),
     `${big.toggleW}×${big.toggleH}`,
+);
+
+// ── Separate factors: controls on their own, text on its own ────────────────
+const ctlOnly = await measure(1, 1.5);
+check('controls 1.5 / font 1: button icon 21 px', near(ctlOnly.btnSvg, 21, 0.5), `${ctlOnly.btnSvg}`);
+check('controls 1.5 / font 1: toggle 72×36', near(ctlOnly.toggleW, 72, 1), `${ctlOnly.toggleW}×${ctlOnly.toggleH}`);
+check(
+    'controls 1.5 / font 1: title text stays',
+    near(ctlOnly.titlePx, one.titlePx, 0.1),
+    `${one.titlePx} → ${ctlOnly.titlePx}`,
+);
+const fontOnly = await measure(1.5, 1);
+check('font 1.5 / controls 1: button icon stays 14 px', near(fontOnly.btnSvg, 14, 0.5), `${fontOnly.btnSvg}`);
+check(
+    'font 1.5 / controls 1: toggle stays 48×24',
+    near(fontOnly.toggleW, 48, 1),
+    `${fontOnly.toggleW}×${fontOnly.toggleH}`,
+);
+check(
+    'font 1.5 / controls 1: title text grows',
+    near(fontOnly.titlePx, one.titlePx * 1.5, 0.2),
+    `${one.titlePx} → ${fontOnly.titlePx}`,
 );
 
 check('no page errors', pageErrors.length === 0, pageErrors.join(' | '));

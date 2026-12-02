@@ -5,7 +5,7 @@ import type { WidgetProps } from '../../types';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
 import { useContentAutoHeight } from '../../hooks/useContentAutoHeight';
-import { useScaledPx } from '../../contexts/UiScaleContext';
+import { useFontScaledPx, useScaledPx } from '../../contexts/UiScaleContext';
 
 // ── Types ───────────────────────────────────────────────────────────────────
 
@@ -74,7 +74,7 @@ export function AdapterLogsWidget({ config }: WidgetProps) {
     const bufferSize = Math.max(50, Math.min(5000, (o.bufferSize as number) || DEFAULT_BUFFER));
     const visibleLimit = Math.max(20, Math.min(bufferSize, (o.visibleLimit as number) || DEFAULT_VISIBLE));
     const newestFirst = o.newestFirst !== false;
-    const fontSize = Math.max(8, Math.min(24, Number(o.fontSize) || DEFAULT_FONT_SIZE));
+    const fontSize = useFontScaledPx(Math.max(8, Math.min(24, Number(o.fontSize) || DEFAULT_FONT_SIZE)));
     const defaultLevels = (() => {
         const raw = o.levels as Severity[] | undefined;
         if (Array.isArray(raw) && raw.length > 0)

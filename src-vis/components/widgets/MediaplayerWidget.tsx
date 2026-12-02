@@ -197,7 +197,7 @@ function ChipRow({ chips, onTrigger }: { chips: MediaChip[]; onTrigger: (chip: M
                     <button
                         key={chip.id}
                         onClick={() => onTrigger(chip)}
-                        className="flex items-center gap-1.5 px-3 py-1.5 rounded-full whitespace-nowrap hover:opacity-80 transition-opacity shrink-0"
+                        className="aura-ui-zoom flex items-center gap-1.5 px-3 py-1.5 rounded-full whitespace-nowrap hover:opacity-80 transition-opacity shrink-0"
                         style={{
                             background: 'var(--app-bg)',
                             color: 'var(--text-primary)',

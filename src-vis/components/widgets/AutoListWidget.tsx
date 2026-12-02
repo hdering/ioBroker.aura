@@ -106,7 +106,7 @@ import type { ValueTransformSettings } from '../../utils/valueTransform';
 import { applyListDisplay } from '../../utils/listDisplayDefaults';
 import { compactCellPadY, standardRowPadY, type ListRowDensity } from '../../utils/listDensity';
 import { HeaderSlotsInline, HeaderSlotsRow2, TitleRow, useHasHeaderItems } from '../layout/HeaderSlotsContext';
-import { useScaledPx } from '../../contexts/UiScaleContext';
+import { scalePx, useScaledPx, useUiScale } from '../../contexts/UiScaleContext';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -1564,6 +1564,7 @@ export function AutoListWidget({ config, editMode, onConfigChange }: WidgetProps
     const hasHeaderItems = useHasHeaderItems();
     const showIcon = o.showIcon !== false;
     const iconSize = useScaledPx((o.iconSize as number) || 20);
+    const uiScale = useUiScale();
     const titleAlign = (o.titleAlign as string) ?? 'left';
     const showCount = opts.showCount !== false;
     const showLastChange = !!o.showLastChange;
@@ -1955,7 +1956,10 @@ export function AutoListWidget({ config, editMode, onConfigChange }: WidgetProps
                                     // list-wide default (tab "Icon").
                                     const iconName = cIcon.icon ?? entry.icon ?? opts.entryIcon;
                                     const EntryIcon = iconName && !cIcon.hide ? getWidgetIcon(iconName, null!) : null;
-                                    const entryIconSize = cIcon.iconSize ?? entry.iconSize ?? opts.entryIconSize ?? 13;
+                                    const entryIconSize = scalePx(
+                                        cIcon.iconSize ?? entry.iconSize ?? opts.entryIconSize ?? 13,
+                                        uiScale,
+                                    );
                                     const label = getLabel(entry);
                                     const isRight = i % 2 === 1;
                                     const eOn = isActive(val);
@@ -2107,7 +2111,10 @@ export function AutoListWidget({ config, editMode, onConfigChange }: WidgetProps
                                     // list-wide default (tab "Icon").
                                     const iconName = cIcon.icon ?? entry.icon ?? opts.entryIcon;
                                     const EntryIcon = iconName && !cIcon.hide ? getWidgetIcon(iconName, null!) : null;
-                                    const entryIconSize = cIcon.iconSize ?? entry.iconSize ?? opts.entryIconSize ?? 13;
+                                    const entryIconSize = scalePx(
+                                        cIcon.iconSize ?? entry.iconSize ?? opts.entryIconSize ?? 13,
+                                        uiScale,
+                                    );
                                     const label = getLabel(entry);
                                     const writable = entry.writable !== false;
                                     // Rich controls have no compact pill form — show their value, no toggle.
@@ -2362,7 +2369,10 @@ export function AutoListWidget({ config, editMode, onConfigChange }: WidgetProps
                                 // list-wide default (tab "Icon").
                                 const iconName = cIcon.icon ?? entry.icon ?? opts.entryIcon;
                                 const EntryIcon = iconName && !cIcon.hide ? getWidgetIcon(iconName, null!) : null;
-                                const entryIconSize = cIcon.iconSize ?? entry.iconSize ?? opts.entryIconSize ?? 13;
+                                const entryIconSize = scalePx(
+                                    cIcon.iconSize ?? entry.iconSize ?? opts.entryIconSize ?? 13,
+                                    uiScale,
+                                );
                                 const label = getLabel(entry);
                                 const roomLabel = entry.rooms?.join(', ');
                                 const eOn = isActive(val);

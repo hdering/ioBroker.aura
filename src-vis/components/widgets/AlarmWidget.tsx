@@ -41,7 +41,7 @@ import {
     type ResolvedZone,
 } from './alarm/alarmModel';
 import { useAlarmAdapterSource, useAlarmManualSource, type PinTarget } from './alarm/useAlarmSource';
-import { useScaledPx } from '../../contexts/UiScaleContext';
+import { useScaledPx, useUiScale } from '../../contexts/UiScaleContext';
 
 export { AlarmConfig } from '../config/AlarmConfig';
 
@@ -161,7 +161,8 @@ export function AlarmWidget({ config, editMode }: WidgetProps) {
     const requireArmPin = o.requirePinForArm === true;
     const panicConfirm = o.panicConfirm !== false;
     const compactMode = o.compactMode === true;
-    const sizeScale = Math.max(0.5, Math.min(2.5, (o.sizeScale as number) ?? 1));
+    // Own size factor times the dashboard font scale: every size below is inline px.
+    const sizeScale = Math.max(0.5, Math.min(2.5, (o.sizeScale as number) ?? 1)) * useUiScale();
     // Legacy per-button switches (before the mode list) — still honoured in adapter mode.
     const legacyModes = {
         showModeOff: o.showModeOff,

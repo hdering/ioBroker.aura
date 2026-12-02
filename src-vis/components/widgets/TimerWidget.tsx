@@ -604,7 +604,7 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
         <button
             onClick={interactive ? toggleMaster : undefined}
             disabled={!interactive}
-            className="nodrag relative w-10 h-5 rounded-full transition-colors shrink-0"
+            className="nodrag aura-ui-zoom relative w-10 h-5 rounded-full transition-colors shrink-0"
             style={{
                 background: masterEnabled ? 'var(--accent-green)' : 'var(--app-border)',
                 cursor: interactive ? 'pointer' : 'default',
@@ -850,7 +850,7 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
         <button
             onClick={interactive ? toggleMaster : undefined}
             disabled={!interactive}
-            className="nodrag relative w-8 h-4 rounded-full transition-colors shrink-0"
+            className="nodrag aura-ui-zoom relative w-8 h-4 rounded-full transition-colors shrink-0"
             style={{
                 background: masterEnabled ? 'var(--accent-green)' : 'var(--app-border)',
                 cursor: interactive ? 'pointer' : 'default',

@@ -76,7 +76,8 @@ function fitDigitPx(w: number, h: number, chars: number): number {
     return Math.max(12, Math.min(160, Math.floor(Math.min(byWidth, byHeight))));
 }
 
-const btnBase = 'nodrag flex items-center justify-center rounded-full transition-opacity disabled:opacity-40';
+const btnBase =
+    'nodrag aura-ui-zoom flex items-center justify-center rounded-full transition-opacity disabled:opacity-40';
 // Literal class names so Tailwind's scanner sees them (a template `w-${n}` would not be generated).
 const BTN_SIZE: Record<number, string> = { 7: 'w-7 h-7', 8: 'w-8 h-8', 9: 'w-9 h-9' };
 const btnStyle: React.CSSProperties = {

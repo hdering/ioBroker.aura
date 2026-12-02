@@ -1010,6 +1010,12 @@ sehen die Zahlen aus, als kämen sie direkt aus der Messung, und auf diesem
 Dashboard taten sie das nicht. `aura_dashboard` nennt sie ebenfalls, gleich neben
 dem Raster.
 
+**Symbole & Bedienelemente** (`controlScale`, Drei-Ebenen-Schlüssel, leer = folgt
+`fontScale`) skalieren Icons, Tasten, Schalter, Chips und Regler. Gemessen wird
+mit beiden Faktoren gemeinsam; `presentation.controlScale` wird nur durchgereicht.
+Weicht er von `fontScale` ab, sagt `aura_measure` das im Kopf — die Höhen von
+Widgets, deren Höhe an einem Bedienelement hängt, sind dann nicht exakt.
+
 **Und die Trennzeile hatte nie eine Überschrift.** Beim Nachrechnen des Befunds
 blieben je Trenner rund 9 px offen. Der Messstand setzte `name` auf seine Trenner
 — `SectionBreak` liest aber `dividerLabel`. Gemessen war also immer die nackte

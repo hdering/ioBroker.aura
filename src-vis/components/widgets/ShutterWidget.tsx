@@ -18,7 +18,7 @@ import { TILT_SLIDER_WIDTH, TiltButton, TiltPopover, TiltSlider, TiltStepButtons
 import { clampPct, rawToTiltPct, tiltPctToRaw, tiltRange } from '../../utils/shutterTilt';
 import { shutterCommands } from '../../utils/shutterCommand';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
-import { scalePx, useScaledPx, useUiScale } from '../../contexts/UiScaleContext';
+import { scalePx, useFontScaledPx, useScaledPx, useUiScale } from '../../contexts/UiScaleContext';
 
 const BTN_GAP = 4; // gap-1
 const MIN_ICON = 8;
@@ -366,7 +366,7 @@ export function ShutterWidget({ config }: WidgetProps) {
     const showSlider = opts.showSlider !== false;
     const showIcon = opts.showIcon !== false;
     const iconSize = useScaledPx((opts.iconSize as number) || 20);
-    const valueSize = useScaledPx((opts.valueSize as number) || 20);
+    const valueSize = useFontScaledPx((opts.valueSize as number) || 20);
     const buttonSize = useScaledPx((opts.buttonSize as number) || 14);
     const circleItemSize = useScaledPx((opts.circleItemSize as number) || 48);
     const uiScale = useUiScale();

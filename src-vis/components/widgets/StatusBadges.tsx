@@ -151,7 +151,7 @@ export function StatusDot({ color, title, children }: { color: string; title?: s
     return (
         <span
             title={title}
-            className="flex items-center justify-center rounded-full"
+            className="flex items-center justify-center rounded-full aura-ui-zoom"
             style={{
                 width: DOT_SIZE,
                 height: DOT_SIZE,
@@ -197,7 +197,7 @@ export function StatusValuePill({
     return (
         <span
             title={title}
-            className="flex items-center gap-0.5 rounded-full whitespace-nowrap tabular-nums"
+            className="flex items-center gap-0.5 rounded-full whitespace-nowrap tabular-nums aura-ui-zoom"
             style={{
                 height: DOT_SIZE,
                 padding: '0 6px',

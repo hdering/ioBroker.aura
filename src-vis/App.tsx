@@ -34,7 +34,7 @@ import { loadConfigUntilComplete } from './utils/configLoader';
 import { Dashboard } from './components/layout/Dashboard';
 import { RenderProbe } from './components/layout/RenderProbe';
 import { FocusedWidgetContext } from './contexts/FocusedWidgetContext';
-import { UiScaleContext } from './contexts/UiScaleContext';
+import { ScaleProvider, effectiveControlScale } from './contexts/UiScaleContext';
 import { TabBar } from './components/layout/TabBar';
 import { LayoutDrawer } from './components/layout/LayoutDrawer';
 import { MenuItemView } from './components/layout/MenuItemView';
@@ -1644,9 +1644,16 @@ export default function App() {
             data-aura-scale=""
             data-aura-offline={connectionLostSince !== null ? '' : undefined}
             className={`aura-page${layout?.slug ? ` aura-page-${layout.slug}` : ''}${activeTabSlug ? ` aura-${activeTabSlug}` : ''} h-full flex flex-col overflow-hidden`}
-            style={{ background: 'var(--app-bg)', color: 'var(--text-primary)' }}
+            style={
+                {
+                    background: 'var(--app-bg)',
+                    color: 'var(--text-primary)',
+                    // Effective (scoped) control scale for CSS-sized controls (aura-ui-zoom, slider thumb).
+                    '--ui-scale': String(effectiveControlScale(effectiveSettings)),
+                } as React.CSSProperties
+            }
         >
-            <UiScaleContext.Provider value={effectiveSettings.fontScale ?? 1}>
+            <ScaleProvider settings={effectiveSettings}>
                 <ConnectionIndicator showBadge={showBadge} offline={connectionLostSince !== null} />
                 <TabSleepHint />
                 {connectionLostSince !== null && <ConnectionLostBanner since={connectionLostSince} />}
@@ -1856,7 +1863,7 @@ export default function App() {
                         {drawerBarBottom && sectionMenuBar}
                     </div>
                 </div>
-            </UiScaleContext.Provider>
+            </ScaleProvider>
         </div>
     );
 }

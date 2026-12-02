@@ -10,7 +10,7 @@ import { useT } from '../../i18n';
 import { ConfigSection, SubGroup } from '../config/ConfigSection';
 import { VisibleFieldsSection } from '../config/VisibleFieldsSection';
 import { Unavailable } from '../config/Unavailable';
-import { useScaledPx } from '../../contexts/UiScaleContext';
+import { scalePx, useFontScale, useScaledPx, useUiScale } from '../../contexts/UiScaleContext';
 
 // ── Data model from trashschedule JSON DP ─────────────────────────────────
 
@@ -343,6 +343,8 @@ export function TrashScheduleWidget({ config }: WidgetProps) {
     const showTitle = o.showTitle !== false;
     const showIcon = o.showIcon !== false;
     const iconSize = useScaledPx((o.iconSize as number) || 20);
+    const uiScale = useUiScale();
+    const fontScale = useFontScale();
     const titleAlign = (o.titleAlign as string) ?? 'left';
     const hiddenNames = (o.hiddenNames as string[] | undefined) ?? [];
     const iconMap = (o.iconMap as Record<string, string> | undefined) ?? {};
@@ -352,13 +354,13 @@ export function TrashScheduleWidget({ config }: WidgetProps) {
     const showDot = (o.showDot as boolean | undefined) ?? true;
     const dateFormat = (o.dateFormat as string | undefined) ?? 'dd.MM.';
     const layout = (config.layout as string | undefined) ?? 'default';
-    const dotSize = (o.dotSize as number | undefined) ?? 12;
+    const dotSize = scalePx((o.dotSize as number | undefined) ?? 12, uiScale);
     const fontDef = defaultFontSizes(layout);
-    const nameFontSize = (o.nameFontSize as number | undefined) ?? fontDef.name;
-    const daysFontSize = (o.daysFontSize as number | undefined) ?? fontDef.days;
-    const dateFontSize = (o.dateFontSize as number | undefined) ?? fontDef.date;
+    const nameFontSize = scalePx((o.nameFontSize as number | undefined) ?? fontDef.name, fontScale);
+    const daysFontSize = scalePx((o.daysFontSize as number | undefined) ?? fontDef.days, fontScale);
+    const dateFontSize = scalePx((o.dateFontSize as number | undefined) ?? fontDef.date, fontScale);
     const binSizeOpt = o.binSize as number | undefined;
-    const listBinSize = (o.listBinSize as number | undefined) ?? 36;
+    const listBinSize = scalePx((o.listBinSize as number | undefined) ?? 36, uiScale);
     const maxEntries = (o.maxEntries as number | undefined) ?? 0;
     const valign = (o.valign as string | undefined) ?? 'middle';
 
@@ -498,8 +500,10 @@ export function TrashScheduleWidget({ config }: WidgetProps) {
     }
 
     // ── DEFAULT layout ────────────────────────────────────────────────────────
-    const binSize =
-        binSizeOpt && binSizeOpt > 0 ? binSizeOpt : visible.length <= 2 ? 72 : visible.length <= 4 ? 58 : 44;
+    const binSize = scalePx(
+        binSizeOpt && binSizeOpt > 0 ? binSizeOpt : visible.length <= 2 ? 72 : visible.length <= 4 ? 58 : 44,
+        uiScale,
+    );
 
     return (
         <div className="aura-widget-row flex flex-col h-full">

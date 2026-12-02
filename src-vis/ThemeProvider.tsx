@@ -14,6 +14,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     const lightVars = useThemeStore((s) => s.customVarsLight);
     const darkVars = useThemeStore((s) => s.customVarsDark);
     const fontScale = useConfigStore((s) => s.frontend.fontScale ?? 1);
+    const controlScale = useConfigStore((s) => s.frontend.controlScale);
     // Global theme with the dark/light-mode datapoint applied — the saved
     // themeId itself is never rewritten by the mode (#573).
     const theme = getTheme(useGlobalThemeId());
@@ -46,6 +47,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         });
         appliedRef.current = applied;
         root.style.setProperty('--font-scale', String(fontScale));
+        // Unset = controls follow the font scale (index.css: var(--ui-scale, var(--font-scale))).
+        if (controlScale !== undefined) root.style.setProperty('--ui-scale', String(controlScale));
+        else root.style.removeProperty('--ui-scale');
         root.classList.toggle('dark', theme.dark);
         // Match native form-control chrome to the theme (like AdminLayout does).
         // Without this, dark themes keep color-scheme:light, so a native
@@ -67,7 +71,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
         // The variables are in the DOM now — whoever has to read one in
         // JavaScript (a canvas colour) can do it from here on (store/themeEpoch).
         bumpThemeEpoch();
-    }, [theme, customVars, fontScale]);
+    }, [theme, customVars, fontScale, controlScale]);
 
     return <>{children}</>;
 }

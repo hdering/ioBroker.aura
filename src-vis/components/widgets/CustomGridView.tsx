@@ -436,7 +436,7 @@ function formatLastChange(lc: number, fmt: 'relative' | 'time' | 'datetime'): st
 }
 
 const lcStyle: React.CSSProperties = {
-    fontSize: '9px',
+    fontSize: fsPx(9),
     color: 'var(--text-secondary)',
     opacity: 0.65,
     lineHeight: 1,

@@ -448,13 +448,15 @@ export function LightWidget({ config, onConfigChange }: WidgetProps) {
     const showPalette = o.showPalette !== false;
     const showIcon = o.showIcon !== false;
     const iconSize = useScaledPx((o.iconSize as number) || 20);
-    const paletteSwatchPx = (() => {
-        const raw = o.paletteSize;
-        if (typeof raw === 'number' && Number.isFinite(raw)) return clamp(Math.round(raw), 12, 96);
-        if (raw === 'sm') return 22;
-        if (raw === 'lg') return 48;
-        return 32;
-    })();
+    const paletteSwatchPx = useScaledPx(
+        (() => {
+            const raw = o.paletteSize;
+            if (typeof raw === 'number' && Number.isFinite(raw)) return clamp(Math.round(raw), 12, 96);
+            if (raw === 'sm') return 22;
+            if (raw === 'lg') return 48;
+            return 32;
+        })(),
+    );
     const colorWheelMaxPx = (() => {
         const raw = o.colorWheelSize;
         if (typeof raw === 'number' && Number.isFinite(raw)) return clamp(Math.round(raw), 80, 400);
@@ -893,7 +895,7 @@ export function LightWidget({ config, onConfigChange }: WidgetProps) {
                 {tbs.length > 1 && (
                     <div className="flex justify-center shrink-0">
                         <div
-                            className="inline-flex items-center gap-1 rounded-full p-1"
+                            className="aura-ui-zoom inline-flex items-center gap-1 rounded-full p-1"
                             style={{ background: 'var(--app-bg)', border: '1px solid var(--app-border)' }}
                         >
                             {tbs.map((t) => {

@@ -38,7 +38,7 @@ import { useSuperAdmin } from '../../hooks/useSuperAdmin';
 import type { WidgetConfig } from '../../types';
 import { useGridEditInteraction } from '../../hooks/useGridEditInteraction';
 import { TouchArrangeToggle } from '../../components/layout/TouchArrangeToggle';
-import { UiScaleContext } from '../../contexts/UiScaleContext';
+import { ScaleProvider, effectiveControlScale } from '../../contexts/UiScaleContext';
 
 const DEFAULT_MARGIN = 10;
 
@@ -626,10 +626,11 @@ export function PopupViewEditor() {
                                 // Same widgets as in the popup itself, hence the same font
                                 // scale — an unscaled preview lies about what fits (#668).
                                 '--font-scale': String(settings.fontScale ?? 1),
+                                '--ui-scale': String(effectiveControlScale(settings)),
                             } as React.CSSProperties
                         }
                     >
-                        <UiScaleContext.Provider value={settings.fontScale ?? 1}>
+                        <ScaleProvider settings={settings}>
                             {widgets.length === 0 ? (
                                 <div
                                     className="flex items-center justify-center h-48 text-sm"
@@ -696,7 +697,7 @@ export function PopupViewEditor() {
                                     </RenderTransformContext.Provider>
                                 )
                             )}
-                        </UiScaleContext.Provider>
+                        </ScaleProvider>
                     </div>
                 </div>
             </div>

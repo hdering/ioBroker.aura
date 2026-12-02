@@ -135,6 +135,12 @@ Eigene Themes sind ein eingebautes Preset plus die angepassten Variablen. Gespei
 
 Schriftart, Schriftgrößen und Abstände.
 
+| Option                       |                                                                              |
+| ---------------------------- | ---------------------------------------------------------------------------- |
+| Schriftgröße                 | Alle Texte im Frontend                                                       |
+| Symbole & Bedienelemente     | Tasten, Schalter, Symbole, Regler — leer = folgt der Schriftgröße           |
+| Abstand / Innenabstand       | Lücke zwischen den Widgets, Rand innerhalb der Karte                         |
+
 ## Grid & Mobile
 
 ![](./assets/layouts-grid.png)

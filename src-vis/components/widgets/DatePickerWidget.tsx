@@ -8,7 +8,7 @@ import { useDateValueFields, type DateValueSettings } from '../common/DateValueF
 import type { DateOutputFormat } from '../../utils/dateValue';
 import { StatusBadges } from './StatusBadges';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
-import { useScaledPx } from '../../contexts/UiScaleContext';
+import { useFontScaledPx, useScaledPx } from '../../contexts/UiScaleContext';
 
 export function DatePickerWidget({ config }: WidgetProps) {
     const o = config.options ?? {};
@@ -50,7 +50,7 @@ export function DatePickerWidget({ config }: WidgetProps) {
 
     // Field text size/colour are configurable (#696) — the custom-layout datepicker
     // cell always had them, the widget was stuck at the 12px default.
-    const fieldFontSize = Number(o.fontSize) > 0 ? Number(o.fontSize) : 12;
+    const fieldFontSize = useFontScaledPx(Number(o.fontSize) > 0 ? Number(o.fontSize) : 12);
     const inputSty: React.CSSProperties = {
         background: 'var(--app-bg)',
         color: (o.textColor as string) || 'var(--text-primary)',

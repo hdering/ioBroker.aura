@@ -42,6 +42,8 @@ export interface FrontendSettings {
     tabBar: TabBarSettings;
     wizardMaxDatapoints: number;
     fontScale: number;
+    /** Size factor of icons and controls (buttons, toggles, chips). Unset = follows fontScale. */
+    controlScale?: number;
     mobileBreakpoint: number;
     /** Columns of the phone flow below mobileBreakpoint (1 = the classic single-column stack). */
     mobileCols: number;

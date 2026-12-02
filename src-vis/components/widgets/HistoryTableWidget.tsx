@@ -23,7 +23,7 @@ import { sortJsonRows, usableJsonSortRules, type JsonSortRule } from '../../util
 import { parseCommonStates, parseValueLabels } from '../../utils/chartAxis';
 import { unitSpanMs, type RangeUnit } from '../../utils/rangeChips';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
-import { useScaledPx } from '../../contexts/UiScaleContext';
+import { useFontScaledPx, useScaledPx } from '../../contexts/UiScaleContext';
 
 export type HistoryTableRange = '1h' | '6h' | '24h' | '7d' | '30d' | 'custom';
 export const HISTORY_TABLE_RANGES: HistoryTableRange[] = ['1h', '6h', '24h', '7d', '30d', 'custom'];
@@ -160,7 +160,7 @@ export function HistoryTableWidget({ config, editMode }: WidgetProps) {
     const sortable = o.sortable === true;
     const showHeader = o.showHeader !== false;
     const striped = o.striped !== false;
-    const fs = (o.fontSize as number) ?? 12;
+    const fs = useFontScaledPx((o.fontSize as number) ?? 12);
 
     const { defaultDecimals, numberFormat: globalNumFmt } = useGlobalSettingsStore();
     const decimals = o.decimals as number | undefined;

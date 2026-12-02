@@ -1078,8 +1078,13 @@ export const en: Record<TranslationKey, string> = {
 
     'theme.typography.title': 'Typography',
     'theme.typography.subtitle':
-        'Scales text, icons and controls (buttons, toggles) in the frontend proportionally. The admin interface remains unchanged.',
+        'Scales text as well as icons and controls (buttons, toggles) in the frontend — together or separately. The admin interface remains unchanged.',
     'theme.typography.fontSize': 'Font Size',
+    'theme.typography.controlSize': 'Icons & controls',
+    'theme.typography.controlFollows':
+        'Follows the font size. An own value scales buttons, toggles, icons and sliders independently of the text.',
+    'theme.typography.controlOwn': 'Own value: buttons, toggles, icons and sliders scale independently of the text.',
+    'theme.typography.controlLink': '↺ Link to font size',
     'theme.typography.reference': 'Size reference at {percent} %',
     'theme.typography.example': 'Example',
     'theme.typography.reset': 'Reset (100 %)',

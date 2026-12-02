@@ -18,6 +18,7 @@
  *   - input     → free text / number entry, like the standalone Eingabefeld widget
  *   - select    → dropdown of value→label entries, like the Auswahlfeld widget
  */
+import { scalePx, useUiScale } from '../../contexts/UiScaleContext';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { ChevronUp, ChevronDown, Square, Minus, Plus, Send, Power, Lock, LockOpen } from 'lucide-react';
 import type { ioBrokerState, ConditionOperator } from '../../types';
@@ -773,8 +774,12 @@ export function ShutterControl({
     /** Card layouts stack vertically: the position slider fills the cell. */
     card?: boolean;
 }) {
+    const uiScale = useUiScale();
     // The entry's own button size wins over the caller's default (#943).
-    const size = entry.shutterButtonSize && entry.shutterButtonSize > 0 ? entry.shutterButtonSize : sizeProp;
+    const size = scalePx(
+        entry.shutterButtonSize && entry.shutterButtonSize > 0 ? entry.shutterButtonSize : sizeProp,
+        uiScale,
+    );
     const iconSize = Math.round(size * 0.5);
     const read = (dp?: string): ioBrokerState['val'] | undefined => (dp && dpStates ? dpStates[dp]?.val : undefined);
 
@@ -1006,7 +1011,7 @@ export function StepperControl({
     setState,
     decimals = 0,
     numFmt,
-    size = 24,
+    size: sizeProp = 24,
     valueColor,
     cond,
 }: {
@@ -1021,6 +1026,7 @@ export function StepperControl({
     /** Row condition for this value — a rule beats the threshold colour. */
     cond?: ElementCondResult;
 }) {
+    const size = scalePx(sizeProp, useUiScale());
     const read = readStepperValue(val, entry);
     const cur = read ?? 0;
     const shown = read === undefined ? undefined : showStepperValue(read, entry);
@@ -1513,6 +1519,7 @@ export function StateDisplay({
     /** Row condition for this value — a rule beats the mapping's own colour. */
     cond?: ElementCondResult;
 }) {
+    const iconPx = scalePx(14, useUiScale());
     const match = matchStateMap(entry.states, val);
     const color = cond?.color || match?.color || 'var(--text-secondary)';
     const label =
@@ -1524,7 +1531,7 @@ export function StateDisplay({
             className="aura-state-display shrink-0 flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full"
             style={{ background: `color-mix(in srgb, ${color} 18%, transparent)`, color, ...condTextStyle(cond) }}
         >
-            {Icon && <Icon size={14} />}
+            {Icon && <Icon size={iconPx} />}
             {match?.render ? (
                 <EnumEntryLabel
                     entry={{
@@ -1605,6 +1612,7 @@ export function ContactDisplay({
     /** Row condition for this value — a rule beats the contact's own colour. */
     cond?: ElementCondResult;
 }) {
+    const iconPx = scalePx(14, useUiScale());
     const { label, color: stateColor, icon } = resolveContactDisplay(entry, val);
     const color = cond?.color || stateColor;
     const Icon = icon ? getWidgetIcon(icon, null) : null;
@@ -1616,7 +1624,7 @@ export function ContactDisplay({
                 className="flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full"
                 style={{ background: `color-mix(in srgb, ${color} 18%, transparent)`, color, ...condTextStyle(cond) }}
             >
-                {Icon && <Icon size={14} />}
+                {Icon && <Icon size={iconPx} />}
                 {label}
             </span>
         </span>
@@ -1629,7 +1637,7 @@ export function ContactLockBadge({ locked }: { locked: boolean }) {
     const LockIcon = locked ? Lock : LockOpen;
     return (
         <span
-            className="aura-contact-lock flex items-center justify-center rounded-full shrink-0"
+            className="aura-contact-lock aura-ui-zoom flex items-center justify-center rounded-full shrink-0"
             title={locked ? 'Abgeschlossen' : 'Offen'}
             style={{
                 width: 18,
@@ -1924,7 +1932,7 @@ export function InputControl({
                     disabled={!dirty}
                     title="Senden"
                     aria-label="Senden"
-                    className={`${btnCls} disabled:opacity-40`}
+                    className={`${btnCls} aura-ui-zoom disabled:opacity-40`}
                     style={{
                         ...btnStyle,
                         width: 26,
@@ -1962,6 +1970,7 @@ export function MomentaryButton({
     setState: SetState;
     icon?: string;
 }) {
+    const iconPx = scalePx(13, useUiScale());
     const pendingRef = useRef(false);
     const btnRef = useRef<HTMLButtonElement>(null);
     const pulse = parseWrite(entry.pulseValue, true);
@@ -1989,7 +1998,7 @@ export function MomentaryButton({
                 className="shrink-0 flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-lg transition-transform active:scale-95"
                 style={{ background: 'var(--accent)', color: '#fff', border: 'none', cursor: 'pointer' }}
             >
-                {Icon && <Icon size={13} />}
+                {Icon && <Icon size={iconPx} />}
                 {entry.pulseLabel || 'Auslösen'}
             </button>
             {pending && (

@@ -222,7 +222,7 @@ export function SliderWidget({ config }: WidgetProps) {
                             type="button"
                             onClick={() => triggerAction(a)}
                             title={a.label ?? a.icon}
-                            className="nodrag p-1.5 rounded-full hover:opacity-80 transition-opacity"
+                            className="nodrag aura-ui-zoom p-1.5 rounded-full hover:opacity-80 transition-opacity"
                             style={{
                                 background: 'var(--app-bg)',
                                 color: 'var(--text-secondary)',

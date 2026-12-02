@@ -501,11 +501,11 @@ iframe {
     line-height: 2;
 }
 /* Controls drawn purely from Tailwind sizes (slide toggles, checkboxes) follow the
-   font scale as a whole — track, thumb and its travel together. They hold no text,
+   control scale (--ui-scale, unset = the font scale) as a whole — track, thumb and its travel together. They hold no text,
    so nothing is scaled twice. Icons and px-sized buttons scale in JS instead
    (contexts/UiScaleContext). */
 [data-aura-scale] .aura-ui-zoom {
-    zoom: var(--font-scale, 1);
+    zoom: var(--ui-scale, var(--font-scale, 1));
 }
 /* A widget layout that caps its own text against the card height (the `minimal`
    value card, ValueWidget) turns its row into a size container, so its children can
@@ -871,6 +871,17 @@ input[type='range']::-moz-range-thumb {
     background: var(--slider-thumb-color, var(--accent, #3b82f6));
     cursor: pointer;
 }
+/* The thumb is a control: it grows with the dashboard's font scale, centred on
+   the unchanged 6 px track (margin = (6 − thumb) / 2). */
+[data-aura-scale] input[type='range']::-webkit-slider-thumb {
+    width: calc(16px * var(--ui-scale, var(--font-scale, 1)));
+    height: calc(16px * var(--ui-scale, var(--font-scale, 1)));
+    margin-top: calc(3px - 8px * var(--ui-scale, var(--font-scale, 1)));
+}
+[data-aura-scale] input[type='range']::-moz-range-thumb {
+    width: calc(16px * var(--ui-scale, var(--font-scale, 1)));
+    height: calc(16px * var(--ui-scale, var(--font-scale, 1)));
+}
 
 /* ── Date/time fields ────────────────────────────────────────────────────────
    Chromium paints its own picker button into date/time inputs, Firefox paints
@@ -919,6 +930,9 @@ input[type='range']::-moz-range-thumb {
 }
 
 /* Arbitrary px sizes used in some widgets */
+[data-aura-scale] .text-\[8px\] {
+    font-size: calc(8px * var(--font-scale, 1));
+}
 [data-aura-scale] .text-\[9px\] {
     font-size: calc(9px * var(--font-scale, 1));
 }

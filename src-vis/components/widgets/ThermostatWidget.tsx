@@ -129,10 +129,16 @@ export function implicitThermostatStatusDp(mainDp: string | undefined): string {
 
 // ── main widget ────────────────────────────────────────────────────────────
 
+/** A square of `rem` rem that grows with the font scale like the glyph inside it. */
+const scaledSquare = (rem: number): React.CSSProperties => ({
+    width: `calc(${rem}rem * var(--ui-scale, var(--font-scale, 1)))`,
+    height: `calc(${rem}rem * var(--ui-scale, var(--font-scale, 1)))`,
+});
+
 /** The +/− buttons: a 32 px square that grows with the font scale like its glyph (text-lg). */
 const PLUS_MINUS_STYLE: React.CSSProperties = {
-    width: 'calc(2rem * var(--font-scale, 1))',
-    height: 'calc(2rem * var(--font-scale, 1))',
+    width: 'calc(2rem * var(--ui-scale, var(--font-scale, 1)))',
+    height: 'calc(2rem * var(--ui-scale, var(--font-scale, 1)))',
     background: 'var(--app-border)',
     color: 'var(--text-primary)',
 };
@@ -733,15 +739,23 @@ export function ThermostatWidget({ config }: WidgetProps) {
                         <div className="aura-widget-action flex gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
                             <button
                                 onClick={() => setTemp(target - step)}
-                                className="w-6 h-6 rounded font-bold text-sm hover:opacity-70 active:scale-95 transition-all"
-                                style={{ background: 'var(--app-border)', color: 'var(--text-primary)' }}
+                                className="rounded font-bold text-sm hover:opacity-70 active:scale-95 transition-all"
+                                style={{
+                                    ...scaledSquare(1.5),
+                                    background: 'var(--app-border)',
+                                    color: 'var(--text-primary)',
+                                }}
                             >
                                 −
                             </button>
                             <button
                                 onClick={() => setTemp(target + step)}
-                                className="w-6 h-6 rounded font-bold text-sm hover:opacity-70 active:scale-95 transition-all"
-                                style={{ background: 'var(--app-border)', color: 'var(--text-primary)' }}
+                                className="rounded font-bold text-sm hover:opacity-70 active:scale-95 transition-all"
+                                style={{
+                                    ...scaledSquare(1.5),
+                                    background: 'var(--app-border)',
+                                    color: 'var(--text-primary)',
+                                }}
                             >
                                 +
                             </button>
@@ -786,15 +800,23 @@ export function ThermostatWidget({ config }: WidgetProps) {
                         <div className="aura-widget-action flex gap-2 mt-1" onClick={(e) => e.stopPropagation()}>
                             <button
                                 onClick={() => setTemp(target - step)}
-                                className="w-8 h-8 rounded-full font-bold hover:opacity-70 active:scale-95 transition-all"
-                                style={{ background: 'var(--app-border)', color: 'var(--text-primary)' }}
+                                className="rounded-full font-bold hover:opacity-70 active:scale-95 transition-all"
+                                style={{
+                                    ...scaledSquare(2),
+                                    background: 'var(--app-border)',
+                                    color: 'var(--text-primary)',
+                                }}
                             >
                                 −
                             </button>
                             <button
                                 onClick={() => setTemp(target + step)}
-                                className="w-8 h-8 rounded-full font-bold hover:opacity-70 active:scale-95 transition-all"
-                                style={{ background: 'var(--app-border)', color: 'var(--text-primary)' }}
+                                className="rounded-full font-bold hover:opacity-70 active:scale-95 transition-all"
+                                style={{
+                                    ...scaledSquare(2),
+                                    background: 'var(--app-border)',
+                                    color: 'var(--text-primary)',
+                                }}
                             >
                                 +
                             </button>

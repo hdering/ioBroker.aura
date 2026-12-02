@@ -43,6 +43,7 @@ export function InputWidget({ config }: WidgetProps) {
     // has a fixed width (see inputWidth) — a full-width field fills the cell regardless.
     const fieldAlign = (o.fieldAlign as 'left' | 'right' | 'center') ?? 'left';
     const iconSize = useScaledPx((o.iconSize as number) || 20);
+    const sendIconPx = useScaledPx(14);
     // Fixed input field width in px, independent of the cell width. Undefined = fill the
     // cell (default). When set, the field keeps this width and the submit button sits
     // directly next to it instead of being pushed to the far edge.
@@ -218,7 +219,7 @@ export function InputWidget({ config }: WidgetProps) {
                     border: `1px solid ${dirty ? 'var(--accent)' : 'var(--app-border)'}`,
                 }}
             >
-                <Send size={14} />
+                <Send size={sendIconPx} />
             </button>
         );
     };

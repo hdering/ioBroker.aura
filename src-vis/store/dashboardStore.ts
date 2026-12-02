@@ -183,6 +183,7 @@ export interface LayoutSettings {
     customJSInEditor?: boolean;
     // Typography
     fontScale?: number;
+    controlScale?: number;
     // Spacing (Theme section)
     gridGap?: number;
     widgetPadding?: number;

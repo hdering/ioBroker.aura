@@ -22,6 +22,7 @@ const LAYOUT_FRONTEND_KEYS: (keyof LayoutSettings & keyof FrontendSettings)[] = 
     'customJSEnabled',
     'customJSInEditor',
     'fontScale',
+    'controlScale',
     'gridRowHeight',
     'gridSnapX',
     'gridGap',

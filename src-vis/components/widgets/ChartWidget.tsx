@@ -40,7 +40,7 @@ import {
     chartControlsBelow,
 } from './ChartNavBar';
 import { HistoryErrorNote } from './HistoryErrorNote';
-import { useScaledPx, useUiScale } from '../../contexts/UiScaleContext';
+import { useFontScale, useScaledPx } from '../../contexts/UiScaleContext';
 
 const PRESET_RANGES: ChartTimeRange[] = ['1h', '6h', '24h', '7d', '30d'];
 
@@ -67,7 +67,7 @@ function formatLabel(ts: number): string {
 export function ChartWidget({ config, editMode }: WidgetProps) {
     const { subscribe, connected } = useIoBroker();
     // Scoped (layout/section) font scale, like the text-* classes around it.
-    const fontScale = useUiScale();
+    const fontScale = useFontScale();
 
     const o = config.options ?? {};
     const showTitle = o.showTitle !== false;

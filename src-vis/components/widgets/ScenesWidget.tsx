@@ -22,7 +22,7 @@ import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../la
 import { SceneEditModal } from './SceneEditModal';
 import { cleanDpPatterns } from '../../utils/dpPatterns';
 import { loadScenes, sceneDeviceName, type SceneInfo, type SceneReply, type SceneStatus } from './scenesApi';
-import { useScaledPx } from '../../contexts/UiScaleContext';
+import { scalePx, useScaledPx, useUiScale } from '../../contexts/UiScaleContext';
 
 export function ScenesWidget({ config }: WidgetProps) {
     const t = useT();
@@ -33,6 +33,7 @@ export function ScenesWidget({ config }: WidgetProps) {
     const showIcon = o.showIcon !== false;
     const titleAlign = (o.titleAlign as 'left' | 'center' | 'right') ?? 'left';
     const iconSize = useScaledPx((o.iconSize as number) || 20);
+    const uiScale = useUiScale();
     const showForeign = o.showForeignScenes === true;
     const allowEdit = o.allowEdit === true;
     const showDeviceCount = o.showDeviceCount !== false;
@@ -135,7 +136,9 @@ export function ScenesWidget({ config }: WidgetProps) {
             }
             data-testid="scenes-hint"
         >
-            {warn && <AlertTriangle size={13} className="shrink-0 mt-0.5" style={{ color: '#f59e0b' }} />}
+            {warn && (
+                <AlertTriangle size={scalePx(13, uiScale)} className="shrink-0 mt-0.5" style={{ color: '#f59e0b' }} />
+            )}
             <span className="flex-1 break-words">{text}</span>
         </div>
     );
@@ -152,7 +155,7 @@ export function ScenesWidget({ config }: WidgetProps) {
                 title={t('scenes.edit')}
                 data-testid="scene-edit"
             >
-                <MoreHorizontal size={16} />
+                <MoreHorizontal size={scalePx(16, uiScale)} />
             </button>
         ) : null;
 
@@ -205,13 +208,13 @@ export function ScenesWidget({ config }: WidgetProps) {
                                 tabIndex={0}
                                 onClick={() => trigger(s)}
                                 onKeyDown={(e) => e.key === 'Enter' && trigger(s)}
-                                className="aura-scene relative flex flex-col items-center justify-center gap-1 rounded-lg px-2 py-2 min-h-[72px] cursor-pointer text-center"
-                                style={activeStyle(active)}
+                                className="aura-scene relative flex flex-col items-center justify-center gap-1 rounded-lg px-2 py-2 cursor-pointer text-center"
+                                style={{ ...activeStyle(active), minHeight: scalePx(72, uiScale) }}
                                 data-active={active || undefined}
                                 data-testid="scene"
                             >
                                 <Clapperboard
-                                    size={20}
+                                    size={scalePx(20, uiScale)}
                                     style={{ color: active ? 'var(--accent)' : 'var(--text-secondary)' }}
                                 />
                                 <span
