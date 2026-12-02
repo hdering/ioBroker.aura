@@ -132,7 +132,9 @@ export function BinarySensorWidget({ config }: WidgetProps) {
                     <Icon
                         className="aura-widget-icon"
                         size={iconSize}
-                        style={{ '--aura-icon-color': isActive ? '#fff' : color }}
+                        // A flex-col child: without this a short card squeezes the
+                        // icon flat instead of the card showing it needs more rows.
+                        style={{ '--aura-icon-color': isActive ? '#fff' : color, flexShrink: 0 }}
                     />
                 )}
                 <div className="text-center">
@@ -205,7 +207,11 @@ export function BinarySensorWidget({ config }: WidgetProps) {
                 style={{ position: 'relative' }}
             >
                 {showIcon && (
-                    <Icon className="aura-widget-icon" size={iconSize} style={{ '--aura-icon-color': color }} />
+                    <Icon
+                        className="aura-widget-icon"
+                        size={iconSize}
+                        style={{ '--aura-icon-color': color, flexShrink: 0 }}
+                    />
                 )}
                 {showLabel && (
                     <span className="aura-widget-value text-xl font-bold" style={{ color }}>
