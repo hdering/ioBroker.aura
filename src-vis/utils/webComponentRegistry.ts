@@ -41,6 +41,7 @@ import {
     type RepoWebComponent,
 } from './webComponentHost';
 import { NS } from './namespace';
+import { setWebComponentCaps } from './webComponentCaps';
 
 let catalog: Promise<LoadedWebComponent[]> | null = null;
 const catalogListeners = new Set<() => void>();
@@ -62,11 +63,13 @@ async function readCatalog(): Promise<{ list: LoadedWebComponent[]; complete: bo
         .map((obj) => ({ _id: obj._id, common: obj.common ?? {} }));
     if (!instances.length) {
         catalogLoaded = [];
+        setWebComponentCaps([]);
         return { list: [], complete: false };
     }
     const sources = versionedSources(getWebComponentSources(instances, document.baseURI));
     const loaded = await loadWebComponents(sources, { log: console });
     catalogLoaded = mergeCatalog(loaded.map(versionedModule), catalogLoaded, (tag) => !!customElements.get(tag));
+    setWebComponentCaps(catalogLoaded);
     return { list: catalogLoaded, complete: loaded.length >= sources.length };
 }
 

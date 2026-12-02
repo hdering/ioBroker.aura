@@ -4,13 +4,15 @@ import { sandboxAllowsScripts } from './htmlBridge';
 import { isGroupType } from './groupTypes';
 import { findDashboardWidget, mirrorTargetWidgetId } from './mirrorSource';
 import { useDashboardStore } from '../store/dashboardStore';
+import { webComponentSupportsAutoHeight } from './webComponentCaps';
 
 /**
  * Widget types that offer "Höhe automatisch an Inhalt anpassen" (option `autoHeight`).
  * Only types whose content length varies with the data — rows, entries, events. Types
  * that scale their content to the box (gauges, charts, buttons, media) have no natural
  * height to follow, so the option is not offered there. `html` reports the height of
- * its sandboxed document from inside the frame (utils/htmlBridge, #884).
+ * its sandboxed document from inside the frame (utils/htmlBridge, #884). `webcomponent`
+ * only when the component's manifest declares `size.autoHeight` (#1061).
  */
 export const AUTO_HEIGHT_TYPES: ReadonlySet<string> = new Set([
     'list',
@@ -24,6 +26,7 @@ export const AUTO_HEIGHT_TYPES: ReadonlySet<string> = new Set([
     'scenes',
     'announcements',
     'html',
+    'webcomponent',
 ]);
 
 /** Types whose 'count' layout just centres one number in the box. The status
@@ -50,6 +53,21 @@ export function htmlCanReportHeight(options?: Record<string, unknown>): boolean 
         'standard',
     );
     return sandboxAllowsScripts(attr);
+}
+
+/** A web component grows with its content only when its manifest says it can
+ *  (`size.autoHeight: true`, #1061): otherwise it fills the host's box with size
+ *  containment and has no height of its own to measure. */
+export function webComponentCanReportHeight(options?: Record<string, unknown>): boolean {
+    return webComponentSupportsAutoHeight(options?.wcTag, options?.wcAdapter);
+}
+
+/** Whether the type can report its content height with these options (HTML: scripts
+ *  allowed, web component: declared in its manifest). */
+function canReportHeight(w: WidgetConfig): boolean {
+    if (w.type === 'html') return htmlCanReportHeight(w.options);
+    if (w.type === 'webcomponent') return webComponentCanReportHeight(w.options);
+    return true;
 }
 
 /**
@@ -92,15 +110,18 @@ export function usesContentAutoHeight(w?: WidgetConfig): boolean {
         w.options?.autoHeight === true &&
         w.options?.fillTab !== true &&
         supportsAutoHeight(w.type, w.layout) &&
-        (w.type !== 'html' || htmlCanReportHeight(w.options))
+        canReportHeight(w)
     );
 }
 
 /** Whether an auto-height popup cell grows the widget to its content. The HTML widget
- *  only when its own option asks for it: its markup is usually drawn for a fixed box,
- *  and before #884 it always kept its designed height there. */
+ *  and the web component only when their own option asks for it: their content is
+ *  usually drawn for a fixed box, and before #884/#1061 they always kept their
+ *  designed height there. */
 export function followsPopupAutoHeight(w: WidgetConfig): boolean {
-    return w.type === 'html' ? usesContentAutoHeight(w) : supportsAutoHeight(w.type, w.layout);
+    return w.type === 'html' || w.type === 'webcomponent'
+        ? usesContentAutoHeight(w)
+        : supportsAutoHeight(w.type, w.layout);
 }
 
 /** Whether a widget stacked into the phone column takes its content height instead

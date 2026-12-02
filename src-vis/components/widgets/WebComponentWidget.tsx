@@ -42,10 +42,18 @@ import { useWebComponentValue } from '../../hooks/useWebComponentValue';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
 import { useWebComponentDialogs } from './WebComponentDialog';
 import { useScaledPx } from '../../contexts/UiScaleContext';
+import { useContentAutoHeight } from '../../hooks/useContentAutoHeight';
+import { webComponentCanReportHeight } from '../../utils/autoHeight';
 
 const FILL = { display: 'block', width: '100%', height: '100%' } as const;
 /** The component takes no clicks: the widget's click action (if any) answers */
 const INERT = { ...FILL, pointerEvents: 'none' } as const;
+/** Under autoHeight (#1061) the element takes its natural height: no height:100% */
+const NATURAL = { display: 'block', width: '100%' } as const;
+/** The event a component may fire with its own height (`{ height }`, ioBroker/web-components#8) */
+const RESIZE_EVENT = 'iob-resize';
+/** Cap for a reported height — a runaway component must not stretch the grid endlessly */
+const MAX_CONTENT_H = 20000;
 
 type Status = 'loading' | 'ready' | 'missing' | 'failed' | 'unset';
 
@@ -71,6 +79,12 @@ export function WebComponentWidget({ config, editMode }: WidgetProps) {
 
     const { components, loading } = useWebComponentCatalog();
     const component = findWebComponent(components, tag, opts.wcAdapter);
+    // "Höhe automatisch an Inhalt anpassen" (#1061): only for a component whose manifest
+    // declares size.autoHeight. Aura sets `autoHeight` on the element, which then drops
+    // height:100% and scales by its width; the widget's root is measured like a list's.
+    const contentAuto = useContentAutoHeight(config);
+    const fit = contentAuto.fit && !!component && webComponentCanReportHeight(opts);
+    const measureRef = contentAuto.measureRef;
     const known = component ? undefined : findKnownWebComponent(tag, opts.wcAdapter);
     const lang = useConfigStore((s) => s.frontend.language ?? 'de');
     // in the editor, a component that is neither installed nor known: its name from the repository
@@ -150,6 +164,37 @@ export function WebComponentWidget({ config, editMode }: WidgetProps) {
     useLayoutEffect(() => {
         if (status === 'ready' && elRef.current) elRef.current.editMode = editMode;
     }, [status, editMode]);
+
+    // autoHeight: set only once it is on - a host that never sets it keeps every component as before.
+    // Remembered per element (a component may have a getter): false only for one that got true.
+    const autoSetRef = useRef<Element | null>(null);
+    useLayoutEffect(() => {
+        const el = elRef.current as (WebComponentElement & { autoHeight?: boolean }) | null;
+        if (status !== 'ready' || !el) return;
+        if (fit) {
+            el.autoHeight = true;
+            autoSetRef.current = el;
+        } else if (autoSetRef.current === el) {
+            el.autoHeight = false;
+            autoSetRef.current = null;
+        }
+    }, [status, fit]);
+
+    // iob-resize: a component that knows its height better than a measurement (during an
+    // animation) reports it - the element then takes exactly that height
+    const [reportedH, setReportedH] = useState<number | null>(null);
+    useEffect(() => {
+        const el = elRef.current;
+        setReportedH(null);
+        if (status !== 'ready' || !el || !fit) return;
+        const onResize = (event: Event): void => {
+            const h = (event as CustomEvent<{ height?: unknown } | null>).detail?.height;
+            if (typeof h !== 'number' || !Number.isFinite(h)) return;
+            setReportedH(Math.min(MAX_CONTENT_H, Math.max(0, Math.round(h))));
+        };
+        el.addEventListener(RESIZE_EVENT, onResize);
+        return () => el.removeEventListener(RESIZE_EVENT, onResize);
+    }, [status, fit, tag]);
 
     // theme: Aura's variables as they apply to this widget (a section may have its own theme)
     const themeEpoch = useThemeEpoch();
@@ -231,7 +276,15 @@ export function WebComponentWidget({ config, editMode }: WidgetProps) {
         // inert: no pointer, no focus, no keys - the frame's click action gets the click
         body = createElement(component.manifest.tag, {
             ref: elRef,
-            style: inert ? INERT : FILL,
+            style: fit
+                ? {
+                      ...NATURAL,
+                      ...(reportedH != null ? { height: reportedH } : {}),
+                      ...(inert ? { pointerEvents: 'none' as const } : {}),
+                  }
+                : inert
+                  ? INERT
+                  : FILL,
             ...(inert ? { inert: '' } : {}),
         });
     } else if (editMode || status === 'unset') {
@@ -261,7 +314,7 @@ export function WebComponentWidget({ config, editMode }: WidgetProps) {
                     : t('common.loading');
         body = (
             <div
-                className="h-full flex items-center justify-center text-center text-xs px-2"
+                className={`${fit ? 'py-4' : 'h-full'} flex items-center justify-center text-center text-xs px-2`}
                 style={{ color: 'var(--text-secondary)' }}
             >
                 {text}
@@ -272,7 +325,7 @@ export function WebComponentWidget({ config, editMode }: WidgetProps) {
     }
 
     return (
-        <div className="aura-widget-row flex flex-col h-full">
+        <div ref={measureRef} className={`aura-widget-row flex flex-col ${fit ? '' : 'h-full'}`}>
             <HeaderGroup>
                 {(showTitle || showIcon) && (
                     <TitleRow align={titleAlign} className="flex items-center gap-1 shrink-0 mb-1 min-w-0">
@@ -311,7 +364,7 @@ export function WebComponentWidget({ config, editMode }: WidgetProps) {
                 // the component answers its clicks itself: the frame's click action stays quiet
                 data-no-popup={!editMode && click === 'component' ? '' : undefined}
                 data-wc-click={click}
-                className="aura-widget-value relative flex-1 min-h-0"
+                className={`aura-widget-value relative ${fit ? '' : 'flex-1 min-h-0'}`}
                 style={{ color: 'var(--text-primary)' }}
             >
                 {body}

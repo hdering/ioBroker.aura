@@ -53,7 +53,12 @@ import { verticalCompact } from '../../utils/gridCompact';
 import { groupRows, isFramelessGroup, withContentHeights } from '../../utils/groupLayout';
 import { CARD_PAD_MAX, cardPadding } from '../../utils/cardPadding';
 import { useAutoHeightStore } from '../../store/autoHeightStore';
-import { htmlCanReportHeight, mirrorAutoHeight, supportsAutoHeight } from '../../utils/autoHeight';
+import {
+    htmlCanReportHeight,
+    mirrorAutoHeight,
+    supportsAutoHeight,
+    webComponentCanReportHeight,
+} from '../../utils/autoHeight';
 import { Unavailable } from '../config/Unavailable';
 import { ContentAutoHeightBlockedContext } from '../../hooks/useContentAutoHeight';
 import { TOUCH_DRAG_HANDLE } from '../../hooks/useGridEditInteraction';
@@ -10399,7 +10404,10 @@ function WidgetFrameInner({
                                                     : autoHeightCfg.type === 'html' &&
                                                         !htmlCanReportHeight(autoHeightCfg.options)
                                                       ? t('wf.edit.autoHeightNoScripts')
-                                                      : undefined
+                                                      : autoHeightCfg.type === 'webcomponent' &&
+                                                          !webComponentCanReportHeight(autoHeightCfg.options)
+                                                        ? t('wf.edit.autoHeightWcUnsupported')
+                                                        : undefined
                                             }
                                         >
                                             <div className="h-px" style={{ background: 'var(--app-border)' }} />

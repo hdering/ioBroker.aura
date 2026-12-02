@@ -1427,6 +1427,8 @@ export const de = {
         'Der Spiegel übernimmt immer Breite und Höhe der Quelle – wird sie größer gezogen, wächst er mit. Aus = eigene Größe. Höhe nach Inhalt hat Vorrang.',
     'wf.edit.autoHeightNoScripts':
         'Die Sandbox erlaubt keine Skripte – das HTML kann seine Höhe nicht melden. Bei eigenen Sandbox-Flags allow-scripts ergänzen.',
+    'wf.edit.autoHeightWcUnsupported':
+        'Diese Komponente kann ihre Höhe nicht nach dem Inhalt richten – ihr Manifest gibt size.autoHeight nicht an.',
     'wf.edit.autoHeightFillTab': 'Das Widget füllt den ganzen Tab – die Höhe folgt dem Tab, nicht dem Inhalt.',
     'wf.edit.defaultCollapsed': 'Standardmäßig eingeklappt',
     'wf.edit.defaultCollapsedHint':

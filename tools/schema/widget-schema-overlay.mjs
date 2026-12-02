@@ -62,7 +62,8 @@ export const KEY_DESCRIPTIONS = {
         'Höhe automatisch an Inhalt anpassen: das Widget wird so hoch wie seine Zeilen/Einträge, gridPos.h wird ' +
         'dann ignoriert – auch als Kind einer Gruppe, die dann mitwächst. Nicht im Layout custom (Meldungen/Dynamische Liste: auch nicht count). Adapter-Logs: ' +
         'Höhe wächst bis visibleLimit Zeilen. HTML: das Dokument im iframe meldet seine Höhe selbst (auch bei ' +
-        'htmlApi false), braucht eine Sandbox mit Skripten; hat Vorrang vor mobileHeight.',
+        'htmlApi false), braucht eine Sandbox mit Skripten; hat Vorrang vor mobileHeight. Web-Komponente: nur wenn ihr ' +
+        'Manifest size.autoHeight: true angibt (sonst wirkungslos) - Aura setzt dann autoHeight am Element und misst es.',
     confirmAction: 'Vor dem Schalten eine Rückfrage anzeigen.',
     confirmText: 'Text der Rückfrage. Leer = Standardtext.',
     batteryDp: 'Datenpunkt für den Batteriestatus (Badge in der Ecke).',
@@ -2822,6 +2823,7 @@ export const EXTRA_OPTIONS = {
     historytable: { ...AUTO_HEIGHT_OPTION },
     scenes: { ...AUTO_HEIGHT_OPTION },
     announcements: { ...AUTO_HEIGHT_OPTION },
+    webcomponent: { ...AUTO_HEIGHT_OPTION },
     // Read by utils/autoHeight usesContentAutoHeight via the source (#1041).
     mirror: {
         autoHeight: { type: 'boolean' },

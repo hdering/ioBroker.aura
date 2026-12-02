@@ -63,6 +63,7 @@ Adressen von Manifest und Modul, damit keine alte Datei aus dem Browser-Cache ko
 | `wcIconSource` | Icon aus | `aura` (Standard) = Widget-Icon · `component` = Bild der Komponente bzw. ihres Manifests |
 | `wcClick` | Klick auf die Komponente | `off` · `component` — siehe [Klick](#klick) |
 | `wcValueDp` | Wert-Datenpunkt | Datenpunkt für den Wert, den die Komponente bearbeitet — siehe [Wert-Datenpunkt](#wert-datenpunkt); leer = keiner |
+| `autoHeight` | Höhe automatisch an Inhalt anpassen (Darstellung) | Kachel wächst und schrumpft mit dem Inhalt der Komponente — nur bei Komponenten, deren Manifest `size.autoHeight` angibt; sonst ausgegraut |
 
 Unter der Auswahl zeigt der Editor die Einstellungen der gewählten Komponente: Textfelder,
 Zahlen, Schalter, Farben, Auswahllisten, Datenpunkte, Objekte und Adapter-Instanzen — so, wie
@@ -131,7 +132,9 @@ Feld nicht — dann leer lassen. Für Entwickler: Das sind die Eigenschaft `valu
   [Dialoge](#dialoge).
 - **Nicht installiert:** Fehlt die Komponente (Adapter entfernt), bleibt das Widget im
   Dashboard leer; im Bearbeitungsmodus steht ein Hinweis.
-- **Größe:** Die Komponente füllt die ganze Widget-Fläche.
+- **Größe:** Die Komponente füllt die ganze Widget-Fläche. Mit **Höhe automatisch an Inhalt
+  anpassen** folgt die Kachel der Höhe der Komponente — klappt sie etwas auf, rücken die Widgets
+  darunter nach.
 - **Datenpunkt-Muster:** Abonniert eine Komponente Datenpunkte mit `*` (z. B. alle Zustände
   unter `assistant-satellite.0.*`), bekommt sie jede Änderung eines passenden Datenpunkts
   sofort mit — ohne regelmäßig neu zu suchen.
@@ -174,7 +177,14 @@ Eigenschaft `dialogs`: `openDialog()` der Basisklasse öffnet damit den Aura-Dia
 Element-Dialog schließt mit dem Ereignis `iob-dialog-close`. Mit dem Ereignis `iob-header`
 (`detail: { title?, icon? }`, `bubbles`, `composed`; bei jeder Änderung erneut) oder der
 Eigenschaft `header` meldet eine Komponente Namen und Bild für die Titelzeile — Vorschlag, noch
-nicht Teil des Pakets. Aura lädt das Manifest
+nicht Teil des Pakets. Gibt das Manifest `size: { …, autoHeight: true }` an, bietet Aura **Höhe
+automatisch an Inhalt anpassen** an; ist sie eingeschaltet, setzt Aura die Eigenschaft
+`autoHeight = true` am Element (sonst nie). Die Komponente nimmt dann ihre natürliche Höhe (kein
+`height: 100%`, kein eigenes Scrollen, Skalierung nur nach der Breite: `container-type: inline-size`,
+`cqi`); Aura misst das Element. Optional meldet sie ihre Höhe mit dem Ereignis `iob-resize`
+(`detail: { height }`), etwa während einer Animation — Vorschlag
+([ioBroker/web-components#8](https://github.com/ioBroker/web-components/issues/8)), noch nicht Teil des
+Pakets. Aura lädt das Manifest
 und das Modul über `/adapter/<adapter>/…`; Komponenten mit React importieren
 `/lib/esm/react-19.js` bzw. `react-18.js` — beides liefert unter `/aura/` der web-Adapter (ab 9.2.0; bei älteren
 liefert Aura es selbst), am veralteten eigenen Port Aura.
