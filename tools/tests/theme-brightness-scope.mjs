@@ -197,11 +197,11 @@ const pair = { themeIdLight: 'catppuccin-latte', themeIdDark: 'catppuccin-mocha'
 }
 {
     const { ctx, page } = await openPage({ path: '/#/admin/design?ctx=layout-default&tab=theme' });
-    const card = page.locator('[data-aura-scope-brightness-source]');
+    const card = page.locator('[data-aura-brightness-source]');
     await card.waitFor({ state: 'visible', timeout: 30000 });
-    const inherited = await card.getAttribute('data-aura-scope-brightness-source');
+    const inherited = await card.getAttribute('data-aura-brightness-source');
     check('layout card shows the inherited source', inherited === 'datapoint', String(inherited));
-    await card.locator('[data-aura-scope-brightness-option="fixed"]').click();
+    await card.locator('[data-aura-brightness-source-option="fixed"]').click();
     await page.waitForTimeout(400);
     const settings = await page.evaluate(
         () => JSON.parse(localStorage.getItem('aura-dashboard')).state.layouts[0].settings ?? {},
@@ -217,7 +217,7 @@ const pair = { themeIdLight: 'catppuccin-latte', themeIdDark: 'catppuccin-mocha'
 
 // ── Admin ────────────────────────────────────────────────────────────────────
 const sourceShown = async (opts) => {
-    const { ctx, page } = await openPage({ ...opts, path: '/#/admin/design?ctx=global&tab=sync' });
+    const { ctx, page } = await openPage({ ...opts, path: '/#/admin/design?ctx=global&tab=theme' });
     const card = page.locator('[data-aura-brightness-source]');
     await card.waitFor({ state: 'visible', timeout: 30000 });
     const v = await card.getAttribute('data-aura-brightness-source');

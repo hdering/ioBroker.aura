@@ -51,7 +51,7 @@ Alles, was für alle Layouts gilt, zuerst in der Zeile **Global** setzen. Abweic
 | --- | --- | --- |
 | Sprache | Einstellungen → Sprache | Deutsch oder Englisch, gilt für Admin und Frontend |
 | Theme | Frontend-Design → Theme & CSS-Vars | Ein Preset wählen (Dark, Hell, Glass, Material 3 …); Feinschliff über CSS-Variablen später |
-| Hell/Dunkel | Frontend-Design → Hell/Dunkel-Kopplung | Quelle **Browser**, wenn Geräte automatisch umschalten sollen; **Fest** für nur ein Design |
+| Hell/Dunkel | Frontend-Design → Theme & CSS-Vars → Hell/Dunkel-Umschaltung | Quelle **Browser**, wenn Geräte automatisch umschalten sollen; **Fest** für nur ein Design |
 | Typografie & Spacing | Frontend-Design → Typografie & Spacing | Schriftgröße und Abstände auf dem Zielgerät beurteilen, nicht am PC |
 | Werte & Formatierung | Frontend-Design → Werte & Formatierung | Dezimalstellen und 1000er-Trennzeichen einmal global; pro Widget nur die Ausnahme |
 | Automatisch speichern | Einstellungen → Editor | Für den Anfang an; sonst `Strg+S` nicht vergessen |

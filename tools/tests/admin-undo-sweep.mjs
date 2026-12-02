@@ -30,7 +30,6 @@ const PAGES = [
     '#/admin/widgets',
     '#/admin/layouts',
     '#/admin/design?tab=values',
-    '#/admin/design?tab=sync',
     '#/admin/design?tab=mythemes',
     '#/admin/design?tab=behavior',
     '#/admin/design?tab=icons',

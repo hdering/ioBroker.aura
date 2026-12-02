@@ -60,7 +60,7 @@ Links der Baum **Global → Layout → Bereich**, rechts drei Zeilen mit den Gru
 
 | Zeile                     | Gruppen                                                                    | Abweichen dürfen      |
 | ------------------------- | -------------------------------------------------------------------------- | --------------------- |
-| Global                    | Werte & Formatierung, Hell/Dunkel-Kopplung, Meine Themes, Verhalten        | niemand               |
+| Global                    | Werte & Formatierung, Meine Themes, Verhalten                              | niemand               |
 | Global → Layout           | Header, Bereichs-Menü, Icons                                               | Layouts               |
 | Global → Layout → Bereich | Tab-Leiste, Theme & CSS-Vars, Typografie & Spacing, Grid & Mobile, Hilfslinien & Auflösung, Navigation | Layouts und Bereiche |
 
@@ -82,7 +82,8 @@ Preset wählen (Dark, Hell, Lovelace, AMOLED, Glass, Material 3, Catppuccin, Liq
 
 ### Hell/Dunkel-Umschaltung
 
-Eigene Gruppe **Hell/Dunkel-Kopplung** in der Zeile „Global“. Legt fest, was zwischen hell und dunkel umschaltet:
+Erste Karte in **Theme & CSS-Vars**, auf jeder Ebene. Legt fest, was zwischen hell und dunkel umschaltet — global für
+alle, auf einem Layout/Bereich nur für diese Ebene:
 
 | Quelle     |                                                                                                                                      |
 | ---------- | ------------------------------------------------------------------------------------------------------------------------------------ |
@@ -94,9 +95,9 @@ Der Knopf im Header schreibt den Datenpunkt, er gilt also für alle Geräte. Gem
 andere“, kein Dauerzustand: wechselt das System selbst die Helligkeit, oder drückt man den Knopf zurück auf
 das, was ohnehin angezeigt würde, wird der Datenpunkt geleert und die Automatik übernimmt wieder.
 
-**Pro Layout/Bereich:** Gruppe **Theme** → Karte **Hell/Dunkel-Umschaltung** überschreibt die Quelle für diese
-Ebene. Beispiel: Layout „Wandtablet“ auf **Fest** + Design „Dunkel“ unter „Gemeinsam“ → bleibt dunkel, die
-übrigen Layouts folgen weiter Datenpunkt bzw. Browser. Der Sonne/Mond-Knopf fehlt dann in diesem Layout.
+Beispiel: Layout „Wandtablet“ auf **Fest** + Design „Dunkel“ unter „Gemeinsam“ → bleibt dunkel, die übrigen
+Layouts folgen weiter Datenpunkt bzw. Browser. Der Sonne/Mond-Knopf fehlt dann in diesem Layout. Die Designs je
+Helligkeit stehen direkt darunter in der Design-Auswahl (Reiter Hell/Dunkel).
 
 ### Welches Design angezeigt wird
 

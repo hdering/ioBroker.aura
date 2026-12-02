@@ -1,101 +1,108 @@
 import { Lock, Monitor, ToggleRight } from 'lucide-react';
 import { useThemeStore, type BrightnessSource } from '../../../../store/themeStore';
-import { useAllThemes } from '../../../../hooks/useAllThemes';
+import { useEffectiveBrightnessSource } from '../../../../hooks/useEffectiveSettings';
 import { useThemeModeDp } from '../../../../hooks/useThemeModeDp';
+import { OverrideField } from '../shared/SettingControls';
+import { OverrideState } from '../shared/OverrideState';
+import { useLayoutSetting } from '../shared/useLayoutSetting';
 import { NS } from '../../../../utils/namespace';
 import { useT } from '../../../../i18n';
 
-/** Anchor id so other cards can point the user at this switch. */
-export const BROWSER_SYNC_ANCHOR = 'browser-theme-sync';
-
 /**
- * What switches the frontend between light and dark (#1048).
+ * What switches the frontend between light and dark (#1048) — one card at the
+ * top of the Theme tab, on every scope (#1063).
  *
- * This used to be one switch, "follow the browser", while the mode datapoint
- * and the header's sun/moon button worked on the side with no setting of their
- * own — so the admin could not say which of the three was in charge, and hid the
- * light/dark editors unless the browser switch was on.
+ * Globally it is the dashboard-wide setting; on a layout or section it is an
+ * override of it, typically „Fest“ so that one layout stays on its design while
+ * the others follow the mode datapoint or the browser. The designs per
+ * brightness live right below in the preset grid (Hell/Dunkel tabs) — this card
+ * used to carry a second picker for the global pair on a tab of its own, which
+ * left the same setting in two places.
  */
-export function BrowserThemeSyncSection() {
+export function BrowserThemeSyncSection({ contextId }: { contextId: string | null }) {
     const t = useT();
-    const themes = useAllThemes();
-    const {
-        brightnessSource,
-        browserDarkThemeId,
-        browserLightThemeId,
-        setBrightnessSource,
-        setBrowserDarkThemeId,
-        setBrowserLightThemeId,
-    } = useThemeStore();
+    const globalSource = useThemeStore((s) => s.brightnessSource);
+    const setBrightnessSource = useThemeStore((s) => s.setBrightnessSource);
+    const { ls, layoutId, sectionId, setPatch } = useLayoutSetting(contextId);
+    const effective = useEffectiveBrightnessSource(layoutId, sectionId);
     const { mode, clear: clearMode } = useThemeModeDp();
+    const scoped = contextId !== null;
+    const own = ls?.brightnessSource;
 
-    const selSty = {
-        background: 'var(--app-bg)',
-        color: 'var(--text-primary)',
-        border: '1px solid var(--app-border)',
-        borderRadius: 8,
-        padding: '4px 8px',
-        fontSize: 12,
+    const label: Record<BrightnessSource, string> = {
+        fixed: t('theme.source.fixed'),
+        datapoint: t('theme.source.datapoint'),
+        browser: t('theme.source.browser'),
     };
-
-    const options: { id: BrightnessSource; icon: React.ReactNode; label: string }[] = [
-        { id: 'fixed', icon: <Lock size={13} />, label: t('theme.source.fixed') },
-        { id: 'datapoint', icon: <ToggleRight size={13} />, label: t('theme.source.datapoint') },
-        { id: 'browser', icon: <Monitor size={13} />, label: t('theme.source.browser') },
+    const options: { id: BrightnessSource; icon: React.ReactNode }[] = [
+        { id: 'fixed', icon: <Lock size={13} /> },
+        { id: 'datapoint', icon: <ToggleRight size={13} /> },
+        { id: 'browser', icon: <Monitor size={13} /> },
     ];
     const descKey =
-        brightnessSource === 'fixed'
+        effective === 'fixed'
             ? 'theme.source.fixedDesc'
-            : brightnessSource === 'browser'
+            : effective === 'browser'
               ? 'theme.source.browserDesc'
               : 'theme.source.datapointDesc';
 
+    const pick = (id: BrightnessSource) => (scoped ? setPatch({ brightnessSource: id }) : setBrightnessSource(id));
+
     return (
         <div
-            id={BROWSER_SYNC_ANCHOR}
-            data-aura-brightness-source={brightnessSource}
-            className="rounded-xl p-4 space-y-3"
+            data-aura-brightness-source={effective}
+            className="rounded-xl p-6 space-y-3"
             style={{ background: 'var(--app-surface)', border: '1px solid var(--app-border)' }}
         >
             <div>
-                <p className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>
+                <h2 className="font-semibold" style={{ color: 'var(--text-primary)' }}>
                     {t('theme.source.title')}
-                </p>
+                </h2>
                 <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                    {t('theme.source.subtitle')}
+                    {t(scoped ? 'theme.source.scopeDesc' : 'theme.source.subtitle')}
                 </p>
             </div>
-            <div
-                className="inline-flex flex-wrap rounded-lg p-0.5 gap-0.5"
-                style={{ background: 'var(--app-bg)', border: '1px solid var(--app-border)' }}
+            <OverrideField
+                isOverridden={own !== undefined}
+                info={
+                    <OverrideState
+                        contextId={contextId}
+                        keys={['brightnessSource']}
+                        label={t('theme.source.title')}
+                        globalValue={globalSource}
+                        format={(_, v) => (typeof v === 'string' ? (label[v as BrightnessSource] ?? v) : '—')}
+                    />
+                }
             >
-                {options.map((o) => (
-                    <button
-                        key={o.id}
-                        data-aura-brightness-source-option={o.id}
-                        aria-pressed={brightnessSource === o.id}
-                        onClick={() => setBrightnessSource(o.id)}
-                        className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors"
-                        style={{
-                            background:
-                                brightnessSource === o.id
-                                    ? 'color-mix(in srgb, var(--accent) 18%, transparent)'
-                                    : 'transparent',
-                            color: brightnessSource === o.id ? 'var(--accent)' : 'var(--text-secondary)',
-                        }}
-                    >
-                        {o.icon}
-                        {o.label}
-                    </button>
-                ))}
-            </div>
+                <div
+                    className="inline-flex flex-wrap rounded-lg p-0.5 gap-0.5"
+                    style={{ background: 'var(--app-bg)', border: '1px solid var(--app-border)' }}
+                >
+                    {options.map((o) => (
+                        <button
+                            key={o.id}
+                            data-aura-brightness-source-option={o.id}
+                            aria-pressed={effective === o.id}
+                            onClick={() => pick(o.id)}
+                            className="flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-colors"
+                            style={{
+                                background:
+                                    effective === o.id
+                                        ? 'color-mix(in srgb, var(--accent) 18%, transparent)'
+                                        : 'transparent',
+                                color: effective === o.id ? 'var(--accent)' : 'var(--text-secondary)',
+                            }}
+                        >
+                            {o.icon}
+                            {label[o.id]}
+                        </button>
+                    ))}
+                </div>
+            </OverrideField>
             <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
                 {t(descKey, { dp: `${NS}.config.themeMode.frontend` })}
             </p>
-            <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                {t('theme.source.globalHint')}
-            </p>
-            {brightnessSource !== 'fixed' && mode !== null && (
+            {effective !== 'fixed' && mode !== null && (
                 <div className="flex items-center gap-2 flex-wrap text-xs" style={{ color: 'var(--accent-yellow)' }}>
                     <span>{t(mode === 'dark' ? 'theme.source.modeDark' : 'theme.source.modeLight')}</span>
                     <button
@@ -106,53 +113,6 @@ export function BrowserThemeSyncSection() {
                         {t('theme.preset.modeAction')}
                     </button>
                 </div>
-            )}
-            {brightnessSource !== 'fixed' && (
-                <>
-                    <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                        {t('theme.source.pairHint')}
-                    </p>
-                    <div className="flex gap-3 flex-wrap">
-                        <div className="flex-1 min-w-0">
-                            <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                                {t('theme.browserSync.lightTheme')}
-                            </label>
-                            <select
-                                value={browserLightThemeId}
-                                style={selSty}
-                                className="w-full focus:outline-none"
-                                onChange={(e) => setBrowserLightThemeId(e.target.value)}
-                            >
-                                {themes
-                                    .filter((th) => !th.dark)
-                                    .map((th) => (
-                                        <option key={th.id} value={th.id}>
-                                            {th.name}
-                                        </option>
-                                    ))}
-                            </select>
-                        </div>
-                        <div className="flex-1 min-w-0">
-                            <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                                {t('theme.browserSync.darkTheme')}
-                            </label>
-                            <select
-                                value={browserDarkThemeId}
-                                style={selSty}
-                                className="w-full focus:outline-none"
-                                onChange={(e) => setBrowserDarkThemeId(e.target.value)}
-                            >
-                                {themes
-                                    .filter((th) => th.dark)
-                                    .map((th) => (
-                                        <option key={th.id} value={th.id}>
-                                            {th.name}
-                                        </option>
-                                    ))}
-                            </select>
-                        </div>
-                    </div>
-                </>
             )}
         </div>
     );

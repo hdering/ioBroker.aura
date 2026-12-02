@@ -13,7 +13,6 @@ import {
     Globe2,
     Layers,
     Lock,
-    SunMoon,
     SwatchBook,
     MousePointerClick,
     ArrowUpLeft,
@@ -33,7 +32,6 @@ export type { SubTab };
 
 export const TAB_LABEL_KEY: Record<SubTab, TranslationKey> = {
     values: 'layouts.subtab.values',
-    sync: 'layouts.subtab.sync',
     mythemes: 'layouts.subtab.mythemes',
     behavior: 'layouts.subtab.behavior',
     header: 'layouts.subtab.header',
@@ -49,7 +47,6 @@ export const TAB_LABEL_KEY: Record<SubTab, TranslationKey> = {
 
 const TAB_ICON: Record<SubTab, React.ElementType> = {
     values: Hash,
-    sync: SunMoon,
     mythemes: SwatchBook,
     behavior: MousePointerClick,
     header: PanelTop,

@@ -104,7 +104,6 @@ await shotPage('layouts-bereich');
 // ── 6. Design: three bands (Global · Global → Layout · Global → Layout → Bereich) ──
 for (const tab of [
     'values',
-    'sync',
     'mythemes',
     'behavior',
     'header',

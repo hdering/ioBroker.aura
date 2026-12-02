@@ -24,7 +24,6 @@ import { useStartBrightness } from './layouts/shared/BrightnessTabs';
 import { ThemePresetSection } from './layouts/sections/ThemePresetSection';
 import { ThemeVarsSection } from './layouts/sections/ThemeVarsSection';
 import { BrowserThemeSyncSection } from './layouts/sections/BrowserThemeSyncSection';
-import { ScopeBrightnessSourceSection } from './layouts/sections/ScopeBrightnessSourceSection';
 import { MyThemesSection } from './layouts/sections/MyThemesSection';
 import { BehaviorSection } from './layouts/sections/BehaviorSection';
 import { TypographySpacingSection } from './layouts/sections/TypographySpacingSection';
@@ -42,15 +41,14 @@ import { ADMIN_PAGE_CLASS, AdminPageTitle, AdminPageSubtitle } from './AdminPage
 
 // ── ActiveSection ─────────────────────────────────────────────────────────────
 // One card (group) per tab. The global-only groups that used to hide inside
-// other tabs (browser sync, my themes, wizard limit, optimistic updates) are
-// tabs of their own now — the first band of the row.
+// other tabs (my themes, wizard limit, optimistic updates) are tabs of their
+// own now — the first band of the row. The light/dark switching sits on top of
+// the Theme tab on every scope (#1063), not on a global tab of its own.
 
 function ActiveSection({ subTab, contextId }: { subTab: SubTab; contextId: string | null }) {
     switch (subTab) {
         case 'values':
             return <ValueFormatSection />;
-        case 'sync':
-            return <BrowserThemeSyncSection />;
         case 'mythemes':
             return <MyThemesSection />;
         case 'behavior':
@@ -71,7 +69,7 @@ function ActiveSection({ subTab, contextId }: { subTab: SubTab; contextId: strin
         case 'theme':
             return (
                 <div className="space-y-6">
-                    {contextId && <ScopeBrightnessSourceSection contextId={contextId} />}
+                    <BrowserThemeSyncSection contextId={contextId} />
                     <ThemePresetSection contextId={contextId} />
                     <ThemeVarsSection contextId={contextId} />
                 </div>

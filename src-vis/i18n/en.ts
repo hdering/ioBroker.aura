@@ -744,7 +744,6 @@ export const en: Record<TranslationKey, string> = {
     'design.title': 'Frontend Design',
     'design.subtitle':
         'Global applies everywhere · layouts and sections may deviate as far as the chain in their row reaches.',
-    'layouts.subtab.sync': 'Light/Dark Sync',
     'layouts.subtab.mythemes': 'My Themes',
     'layouts.subtab.behavior': 'Behavior',
     'design.band.global': 'Global',
@@ -956,8 +955,6 @@ export const en: Record<TranslationKey, string> = {
     'theme.preset.modeLight':
         'Light mode is active via {ns}.config.themeMode.frontend, so dark designs are replaced by “{theme}” in the frontend.',
     'theme.preset.modeAction': 'Reset mode',
-    'theme.browserSync.darkTheme': 'Dark theme',
-    'theme.browserSync.lightTheme': 'Light theme',
     'theme.source.title': 'Light/dark switching',
     'theme.source.subtitle': 'What switches the frontend between light and dark',
     'theme.source.fixed': 'Fixed',
@@ -971,12 +968,8 @@ export const en: Record<TranslationKey, string> = {
         'Follows the light/dark setting of each device. The datapoint and the sun/moon button switch temporarily until the system changes again.',
     'theme.source.modeDark': 'The datapoint is currently set to dark.',
     'theme.source.modeLight': 'The datapoint is currently set to light.',
-    'theme.source.pairHint':
-        'Global designs per brightness. Layouts and sections can pick their own pair under Design → Theme.',
     'theme.source.scopeDesc':
         'Own switching for this level. "Fixed" keeps it on its design ("Shared" below) while the rest follows the datapoint or the browser.',
-    'theme.source.globalHint':
-        'Applies to every layout without its own choice — single layouts and sections change it under Design → Theme.',
 
     'theme.scope.base': 'Shared',
     'theme.scope.light': 'Light',

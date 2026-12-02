@@ -1,6 +1,6 @@
 // The Design page's three bands: how deep a group of settings may be overridden.
 //
-//   global  → set once, never overridden (values & formatting, browser sync, …)
+//   global  → set once, never overridden (values & formatting, my themes, …)
 //   layout  → global → layout (header, section menu, icon source)
 //   section → global → layout → section (theme, typography, grid, …)
 //
@@ -11,7 +11,6 @@ import type { LayoutSettings } from '../../../../store/dashboardStore';
 
 export type SubTab =
     | 'values'
-    | 'sync'
     | 'mythemes'
     | 'behavior'
     | 'header'
@@ -32,7 +31,7 @@ export const BAND_ORDER: readonly Band[] = ['global', 'layout', 'section'];
 export const BAND_INDEX: Record<Band, number> = { global: 0, layout: 1, section: 2 };
 
 export const BAND_TABS: Record<Band, readonly SubTab[]> = {
-    global: ['values', 'sync', 'mythemes', 'behavior'],
+    global: ['values', 'mythemes', 'behavior'],
     layout: ['header', 'menu', 'icons'],
     section: ['tabbar', 'theme', 'typo', 'grid', 'guidelines', 'nav'],
 };
@@ -55,7 +54,6 @@ export function isTabLocked(tab: SubTab, level: ScopeLevel): boolean {
  */
 export const TAB_KEYS: Record<SubTab, readonly (keyof LayoutSettings)[]> = {
     values: [],
-    sync: [],
     mythemes: [],
     behavior: [],
     header: [

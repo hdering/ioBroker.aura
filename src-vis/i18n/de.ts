@@ -750,7 +750,6 @@ export const de = {
     'design.title': 'Frontend-Design',
     'design.subtitle':
         'Global gilt überall · Layouts und Bereiche dürfen abweichen, so weit die Kette in der Zeile reicht.',
-    'layouts.subtab.sync': 'Hell/Dunkel-Kopplung',
     'layouts.subtab.mythemes': 'Meine Themes',
     'layouts.subtab.behavior': 'Verhalten',
     'design.band.global': 'Global',
@@ -964,8 +963,6 @@ export const de = {
     'theme.preset.modeLight':
         'Hell-Modus ist über {ns}.config.themeMode.frontend aktiv. Dunkle Designs werden im Frontend deshalb durch „{theme}“ ersetzt.',
     'theme.preset.modeAction': 'Modus zurücksetzen',
-    'theme.browserSync.darkTheme': 'Dunkel-Theme',
-    'theme.browserSync.lightTheme': 'Hell-Theme',
     'theme.source.title': 'Hell/Dunkel-Umschaltung',
     'theme.source.subtitle': 'Was das Frontend zwischen hell und dunkel umschaltet',
     'theme.source.fixed': 'Fest',
@@ -979,12 +976,8 @@ export const de = {
         'Folgt der Hell/Dunkel-Einstellung des jeweiligen Geräts. Datenpunkt und Sonne/Mond-Knopf schalten vorübergehend um, bis das System wieder wechselt.',
     'theme.source.modeDark': 'Der Datenpunkt steht gerade auf Dunkel.',
     'theme.source.modeLight': 'Der Datenpunkt steht gerade auf Hell.',
-    'theme.source.pairHint':
-        'Globale Designs je Helligkeit. Layouts und Bereiche können unter Design → Theme ein eigenes Paar wählen.',
     'theme.source.scopeDesc':
         'Eigene Umschaltung für diese Ebene. „Fest“ hält sie auf ihrem Design („Gemeinsam“ unten), während der Rest dem Datenpunkt oder dem Browser folgt.',
-    'theme.source.globalHint':
-        'Gilt für alle Layouts ohne eigene Wahl — einzelne Layouts und Bereiche stellen das unter Design → Theme um.',
 
     'theme.scope.base': 'Gemeinsam',
     'theme.scope.light': 'Hell',
