@@ -12,6 +12,7 @@ import {
     Legend,
 } from 'recharts';
 import { Thermometer, Loader, BarChart2 } from 'lucide-react';
+import { StepSign } from '../common/StepSign';
 import { useDatapoint } from '../../hooks/useDatapoint';
 import { useIoBroker } from '../../hooks/useIoBroker';
 import { type ChartTimeRange, RANGE_LABELS } from '../../hooks/useChartHistory';
@@ -476,7 +477,7 @@ export function ClimateWidget({ config }: WidgetProps) {
     // Square in rem that grows with the font scale, like the glyph (text-sm / text-lg) inside.
     const stepButton = (dir: 1 | -1, cls = 'rounded text-sm', rem = 1.5) => (
         <button
-            className={`aura-widget-action nodrag ${cls} font-bold hover:opacity-70 active:scale-95 transition-all`}
+            className={`aura-widget-action nodrag flex items-center justify-center ${cls} hover:opacity-70 active:scale-95 transition-all`}
             style={{
                 width: `calc(${rem}rem * var(--ui-scale, var(--font-scale, 1)))`,
                 height: `calc(${rem}rem * var(--ui-scale, var(--font-scale, 1)))`,
@@ -484,12 +485,13 @@ export function ClimateWidget({ config }: WidgetProps) {
                 color: 'var(--text-primary)',
             }}
             title={dir > 0 ? 'Wärmer' : 'Kälter'}
+            aria-label={dir > 0 ? '+' : '−'}
             onClick={(e) => {
                 e.stopPropagation();
                 setTemp(target + dir * step);
             }}
         >
-            {dir > 0 ? '+' : '−'}
+            <StepSign dir={dir} rem={rem} />
         </button>
     );
 

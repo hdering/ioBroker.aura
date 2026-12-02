@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Thermometer, Flame, Wind, Snowflake } from 'lucide-react';
+import { Thermometer, Flame, Wind, Snowflake, Plus, Minus } from 'lucide-react';
 import { useDatapoint } from '../../hooks/useDatapoint';
 import { useReadBackDatapoint } from '../../hooks/useReadBackDatapoint';
 import { useIoBroker } from '../../hooks/useIoBroker';
@@ -26,6 +26,7 @@ import {
 } from './SetpointCircle';
 import type { CircleDirection } from './CircleMenu';
 import { scalePx, useScaledPx, useUiScale } from '../../contexts/UiScaleContext';
+import { StepSign } from '../common/StepSign';
 
 // ── helpers ────────────────────────────────────────────────────────────────
 
@@ -251,20 +252,22 @@ export function ThermostatWidget({ config }: WidgetProps) {
                     e.stopPropagation();
                     setTemp(target + step);
                 }}
-                className="rounded-lg font-bold text-lg hover:opacity-70 focus:outline-none active:scale-95 transition-all"
+                className="flex items-center justify-center rounded-lg hover:opacity-70 focus:outline-none active:scale-95 transition-all"
                 style={PLUS_MINUS_STYLE}
+                aria-label="+"
             >
-                +
+                <StepSign dir={1} rem={2} />
             </button>
             <button
                 onClick={(e) => {
                     e.stopPropagation();
                     setTemp(target - step);
                 }}
-                className="rounded-lg font-bold text-lg hover:opacity-70 focus:outline-none active:scale-95 transition-all"
+                className="flex items-center justify-center rounded-lg hover:opacity-70 focus:outline-none active:scale-95 transition-all"
                 style={PLUS_MINUS_STYLE}
+                aria-label="−"
             >
-                −
+                <StepSign dir={-1} rem={2} />
             </button>
         </div>
     );
@@ -502,8 +505,8 @@ export function ThermostatWidget({ config }: WidgetProps) {
                 {showControls &&
                     (
                         [
-                            { key: 'minus', x: 74, label: '−', delta: -step },
-                            { key: 'plus', x: 126, label: '+', delta: step },
+                            { key: 'minus', x: 74, delta: -step },
+                            { key: 'plus', x: 126, delta: step },
                         ] as const
                     ).map((b) => (
                         <g
@@ -527,17 +530,13 @@ export function ThermostatWidget({ config }: WidgetProps) {
                                 stroke="var(--app-border)"
                                 strokeWidth={1.5}
                             />
-                            <text
-                                x={b.x}
-                                y={160}
-                                textAnchor="middle"
-                                dominantBaseline="central"
-                                fontSize={22}
-                                fill="var(--text-primary)"
+                            <path
+                                d={`M${b.x - 7} 160h14${b.delta > 0 ? `M${b.x} 153v14` : ''}`}
+                                stroke="var(--text-primary)"
+                                strokeWidth={2.5}
+                                strokeLinecap="round"
                                 pointerEvents="none"
-                            >
-                                {b.label}
-                            </text>
+                            />
                         </g>
                     ))}
             </svg>
@@ -635,7 +634,7 @@ export function ThermostatWidget({ config }: WidgetProps) {
                                 style={btnSty}
                                 onClick={() => setTemp(target + step)}
                             >
-                                +
+                                <Plus size="55%" strokeWidth={3} aria-hidden />
                             </button>
                         ),
                         'btn-minus': (
@@ -644,7 +643,7 @@ export function ThermostatWidget({ config }: WidgetProps) {
                                 style={btnSty}
                                 onClick={() => setTemp(target - step)}
                             >
-                                −
+                                <Minus size="55%" strokeWidth={3} aria-hidden />
                             </button>
                         ),
                         // Round variants — the minimal layout's buttons.
@@ -654,7 +653,7 @@ export function ThermostatWidget({ config }: WidgetProps) {
                                 style={{ ...btnSty, borderRadius: '50%' }}
                                 onClick={() => setTemp(target + step)}
                             >
-                                +
+                                <Plus size="55%" strokeWidth={3} aria-hidden />
                             </button>
                         ),
                         'btn-minus-round': (
@@ -663,7 +662,7 @@ export function ThermostatWidget({ config }: WidgetProps) {
                                 style={{ ...btnSty, borderRadius: '50%' }}
                                 onClick={() => setTemp(target - step)}
                             >
-                                −
+                                <Minus size="55%" strokeWidth={3} aria-hidden />
                             </button>
                         ),
                         // "Ist: 20,5°C" as the default layout draws it — label grey, reading in
@@ -739,25 +738,27 @@ export function ThermostatWidget({ config }: WidgetProps) {
                         <div className="aura-widget-action flex gap-1 shrink-0" onClick={(e) => e.stopPropagation()}>
                             <button
                                 onClick={() => setTemp(target - step)}
-                                className="rounded font-bold text-sm hover:opacity-70 active:scale-95 transition-all"
+                                className="flex items-center justify-center rounded hover:opacity-70 active:scale-95 transition-all"
                                 style={{
                                     ...scaledSquare(1.5),
                                     background: 'var(--app-border)',
                                     color: 'var(--text-primary)',
                                 }}
+                                aria-label="−"
                             >
-                                −
+                                <StepSign dir={-1} rem={1.5} />
                             </button>
                             <button
                                 onClick={() => setTemp(target + step)}
-                                className="rounded font-bold text-sm hover:opacity-70 active:scale-95 transition-all"
+                                className="flex items-center justify-center rounded hover:opacity-70 active:scale-95 transition-all"
                                 style={{
                                     ...scaledSquare(1.5),
                                     background: 'var(--app-border)',
                                     color: 'var(--text-primary)',
                                 }}
+                                aria-label="+"
                             >
-                                +
+                                <StepSign dir={1} rem={1.5} />
                             </button>
                         </div>
                     )}
@@ -800,25 +801,27 @@ export function ThermostatWidget({ config }: WidgetProps) {
                         <div className="aura-widget-action flex gap-2 mt-1" onClick={(e) => e.stopPropagation()}>
                             <button
                                 onClick={() => setTemp(target - step)}
-                                className="rounded-full font-bold hover:opacity-70 active:scale-95 transition-all"
+                                className="flex items-center justify-center rounded-full hover:opacity-70 active:scale-95 transition-all"
                                 style={{
                                     ...scaledSquare(2),
                                     background: 'var(--app-border)',
                                     color: 'var(--text-primary)',
                                 }}
+                                aria-label="−"
                             >
-                                −
+                                <StepSign dir={-1} rem={2} />
                             </button>
                             <button
                                 onClick={() => setTemp(target + step)}
-                                className="rounded-full font-bold hover:opacity-70 active:scale-95 transition-all"
+                                className="flex items-center justify-center rounded-full hover:opacity-70 active:scale-95 transition-all"
                                 style={{
                                     ...scaledSquare(2),
                                     background: 'var(--app-border)',
                                     color: 'var(--text-primary)',
                                 }}
+                                aria-label="+"
                             >
-                                +
+                                <StepSign dir={1} rem={2} />
                             </button>
                         </div>
                     )}

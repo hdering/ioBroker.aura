@@ -170,11 +170,11 @@ for (const layout of ['compact', 'minimal']) {
 
 // ── Thermostat ───────────────────────────────────────────────────────────────
 await thermostat('default', {});
-await click('.aura-widget-action button:has-text("+")');
+await click('.aura-widget-action button[aria-label="+"]');
 eq('thermostat, option off: + writes at once', (await writes()).at(-1)?.val, 20.5);
 
 await thermostat('default', { confirmAction: true });
-await click('.aura-widget-action button:has-text("+")');
+await click('.aura-widget-action button[aria-label="+"]');
 eq('thermostat: + asks first, nothing written', (await writes()).length, 0);
 txt = await overlayText();
 check('thermostat: overlay names the setpoint', /20[.,]50? °C/.test(txt), txt);
@@ -183,19 +183,19 @@ log = await writes();
 eq('thermostat: confirming writes 20.5 once', `${log.length}:${log.at(-1)?.id}=${log.at(-1)?.val}`, `1:${setDp}=20.5`);
 
 await writes(true);
-await click('.aura-widget-action button:has-text("−")');
+await click('.aura-widget-action button[aria-label="−"]');
 await answer('Abbruch');
 eq('thermostat: cancel writes nothing', (await writes()).length, 0);
 
 await thermostat('default', { confirmAction: true, confirmText: 'Heizung wirklich verstellen?' });
-await click('.aura-widget-action button:has-text("+")');
+await click('.aura-widget-action button[aria-label="+"]');
 txt = await overlayText();
 check('thermostat: custom prompt shown', txt.includes('Heizung wirklich verstellen?'), txt);
 await answer('Abbruch');
 
 for (const layout of ['compact', 'minimal']) {
     await thermostat(layout, { confirmAction: true });
-    await click('button:has-text("+")');
+    await click('button[aria-label="+"]');
     check(`thermostat ${layout}: overlay appears`, (await overlayText()).includes('Ja'));
     await answer('Ja');
     eq(`thermostat ${layout}: confirm writes 20.5`, (await writes()).at(-1)?.val, 20.5);
