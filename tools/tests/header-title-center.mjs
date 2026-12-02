@@ -675,6 +675,36 @@ for (const [type, opts] of [
     await page.evaluate(() => window.__auraShot.setEditMode(false));
 }
 
+// ── Darstellung: a new widget carries its type's icon — that is no change ───
+{
+    const id = `tc-${++seq}`;
+    const typeIcon = 'Zap'; // switch's iconName in widgetRegistry — what "add widget" writes
+    const fresh = { id, type: 'switch', title: 'Neu', datapoint: 'demo.sw', layout: 'default' };
+    await page.evaluate(
+        ([w]) => {
+            window.__auraShot.showWidgets([w], { editMode: true });
+            window.__auraShot.setEditMode(true);
+        },
+        [{ ...fresh, gridPos: { x: 0, y: 0, w: 8, h: 6 }, options: { icon: typeIcon, showIcon: true } }],
+    );
+    await page.waitForTimeout(600);
+    await page.locator(`[data-aura-widget="${id}"]`).hover();
+    await page.locator('.aura-edit-chrome button').first().click();
+    await page.locator('button:text-is("Bearbeiten")').click();
+    const dlg = page.locator('.aura-widget-edit-modal');
+    await dlg.waitFor({ timeout: 10000 });
+    const reset = dlg.locator('[data-display-reset]');
+    // showIcon is a real change; with it the reset must put the type icon back.
+    check('Darstellung: reset shown for showIcon', (await reset.count()) === 1);
+    await reset.click();
+    await page.waitForTimeout(300);
+    const o = await page.evaluate((wid) => window.__auraShot.widgetOptions(wid), id);
+    check('Darstellung: reset keeps the type icon', o?.icon === typeIcon, String(o?.icon));
+    check('Darstellung: only the type icon left — no reset offered', (await reset.count()) === 0);
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => window.__auraShot.setEditMode(false));
+}
+
 // ── Editor: a fixed layout keeps its symbol, the dialog says so ─────────────
 {
     const id = `tc-${++seq}`;

@@ -10112,6 +10112,7 @@ function WidgetFrameInner({
               (VIS_FIELDS_PER_TYPE) sit in the widget-specific block below. */}
                     {(() => {
                         const o = config.options ?? {};
+                        const typeIconName = WIDGET_BY_TYPE[config.type as WidgetType]?.iconName;
                         const setO = (patch: Record<string, unknown>) =>
                             onConfigChange({ ...config, options: { ...o, ...patch } });
                         const fsOn = fullscreenWidgetOn(config.type, o);
@@ -10132,12 +10133,19 @@ function WidgetFrameInner({
                                     <div className="flex items-center gap-2">
                                         {/* Like Erweitert: back to the type's defaults. The header
                                             items themselves stay — they are content, not looks. */}
-                                        {DISPLAY_OPTION_KEYS.some((k) => o[k] !== undefined) && (
+                                        {/* A new widget is created with its type's icon written into
+                                            options.icon — that is the default, not a change, and the
+                                            reset puts it back instead of falling to the widget's own
+                                            fallback symbol. */}
+                                        {DISPLAY_OPTION_KEYS.some(
+                                            (k) => o[k] !== undefined && !(k === 'icon' && o[k] === typeIconName),
+                                        ) && (
                                             <button
                                                 onClick={(e) => {
                                                     e.preventDefault();
                                                     const rest = { ...o };
                                                     for (const k of DISPLAY_OPTION_KEYS) delete rest[k];
+                                                    if (typeIconName) rest.icon = typeIconName;
                                                     onConfigChange({ ...config, options: rest });
                                                 }}
                                                 className="text-[10px] hover:opacity-70"
