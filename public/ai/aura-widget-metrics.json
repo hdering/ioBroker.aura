@@ -1494,6 +1494,18 @@
       "minRowsDefaultGrid": 3,
       "fontScalePx": 40,
       "atWidthPx": 160,
+      "variants": {
+        "card": {
+          "minPx": 92,
+          "minRowsDefaultGrid": 4,
+          "fontScalePx": 53.3
+        },
+        "minimal": {
+          "minPx": 100,
+          "minRowsDefaultGrid": 4,
+          "fontScalePx": 66.7
+        }
+      },
       "modifiers": [
         {
           "key": "headerRow2",

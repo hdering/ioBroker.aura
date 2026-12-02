@@ -1054,6 +1054,13 @@ const MIN_NOTES = {
  * without a card, all within 2 px of the number the type already carries.
  */
 const MIN_VARIANTS = {
+    // card and minimal stack icon, title and state in one centred column — taller
+    // than the default row. The tile is drawn inside the padding, so content that
+    // spills into the padding already looks cut off: `pad` is the hard limit.
+    binarysensor: [
+        { layout: 'card', hard: 'pad' },
+        { layout: 'minimal', hard: 'pad' },
+    ],
     header: [
         {
             layout: 'framed',
