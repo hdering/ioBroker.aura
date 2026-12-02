@@ -36,6 +36,90 @@
     "note": "rows × rowHeight + (rows − 1) × gap = px. Row height and gap come from aura_dashboard."
   },
   "counted": {
+    "climate": {
+      "item": "Zusatzwert-Zeile",
+      "basePx": 70,
+      "perItemPx": 20.3,
+      "offLinePx": 1,
+      "fontScalePx": {
+        "basePx": 53.3,
+        "perItemPx": 19
+      },
+      "atWidthPx": 200,
+      "measured": [
+        {
+          "n": 0,
+          "px": 70
+        },
+        {
+          "n": 2,
+          "px": 112
+        },
+        {
+          "n": 4,
+          "px": 152
+        },
+        {
+          "n": 6,
+          "px": 192
+        }
+      ],
+      "modifiers": [
+        {
+          "key": "targetControl",
+          "label": "Soll bedienbar (targetControl mit targetDatapoint, Schnellwahl-Zeile)",
+          "when": {
+            "all": [
+              {
+                "path": "targetControl",
+                "equals": true
+              },
+              {
+                "path": "targetDatapoint",
+                "nonEmpty": true
+              }
+            ]
+          },
+          "basePx": 44,
+          "perItemPx": 0,
+          "fontScalePx": {
+            "basePx": 26.7,
+            "perItemPx": 0
+          }
+        },
+        {
+          "key": "headerRow2",
+          "label": "zweite Kopfzeile (headerItems auf r2-*, titleRow 2 oder iconPlace r2-*)",
+          "when": {
+            "any": [
+              {
+                "path": "headerItems[].slot",
+                "startsWith": "r2-"
+              },
+              {
+                "path": "titleRow",
+                "equals": 2
+              },
+              {
+                "path": "iconPlace",
+                "startsWith": "r2-"
+              }
+            ]
+          },
+          "basePx": 20,
+          "perItemPx": 0,
+          "fontScalePx": {
+            "basePx": 13.3,
+            "perItemPx": 0
+          }
+        }
+      ],
+      "notIncluded": [
+        "gezählt werden nur die Werte mit slot \"grid\" (die Vorgabe). Ohne metricColumns brechen sie um — die Rechnung nimmt dann eine Zeile je Wert an und liegt eher zu hoch als zu niedrig",
+        "Werte mit slot \"secondary\" stapeln sich in der rechten Spalte, slot \"primary\" steht neben der Temperatur — beide sind hier nicht mitgezählt",
+        "das Verlaufsdiagramm (showChart mit historyInstance) füllt den Rest der Karte und braucht zusätzliche Höhe"
+      ]
+    },
     "list": {
       "item": "Zeile",
       "basePx": 66,
@@ -116,14 +200,14 @@
             "shutter": {
               "label": "Rollladen",
               "perItemPx": 10,
-              "addPx": 5.3,
-              "fontScalePx": 0
+              "addPx": 10,
+              "fontScalePx": 38.7
             },
             "stepper": {
               "label": "+/−",
               "perItemPx": 8,
-              "addPx": 3.3,
-              "fontScalePx": 0
+              "addPx": 8,
+              "fontScalePx": 35.3
             },
             "buttons": {
               "label": "Tasten",
@@ -153,7 +237,7 @@
               "label": "Eingabefeld",
               "perItemPx": 10,
               "addPx": 10,
-              "fontScalePx": 27.7
+              "fontScalePx": 37.7
             },
             "select": {
               "label": "Auswahlfeld",
@@ -278,14 +362,14 @@
             "shutter": {
               "label": "Rollladen",
               "perItemPx": 5,
-              "addPx": 2.4,
-              "fontScalePx": 0
+              "addPx": 5,
+              "fontScalePx": 13.3
             },
             "stepper": {
               "label": "+/−",
               "perItemPx": 4,
-              "addPx": 1.4,
-              "fontScalePx": 0
+              "addPx": 4,
+              "fontScalePx": 11
             },
             "buttons": {
               "label": "Tasten",
@@ -314,8 +398,8 @@
             "input": {
               "label": "Eingabefeld",
               "perItemPx": 5,
-              "addPx": 4.4,
-              "fontScalePx": 0
+              "addPx": 5,
+              "fontScalePx": 12
             },
             "select": {
               "label": "Auswahlfeld",
@@ -668,14 +752,14 @@
         "shutter": {
           "label": "Rollladen",
           "perItemPx": 10,
-          "addPx": 5.3,
-          "fontScalePx": 0
+          "addPx": 10,
+          "fontScalePx": 26.7
         },
         "stepper": {
           "label": "+/−",
           "perItemPx": 8,
-          "addPx": 3.3,
-          "fontScalePx": 0
+          "addPx": 8,
+          "fontScalePx": 23.3
         },
         "buttons": {
           "label": "Tasten",
@@ -705,7 +789,7 @@
           "label": "Eingabefeld",
           "perItemPx": 10,
           "addPx": 10,
-          "fontScalePx": 15.7
+          "fontScalePx": 25.7
         },
         "select": {
           "label": "Auswahlfeld",
@@ -741,8 +825,8 @@
       "basePx": 82,
       "perItemPx": 23,
       "fontScalePx": {
-        "basePx": 20,
-        "perItemPx": 0
+        "basePx": 46.7,
+        "perItemPx": 23.3
       },
       "atWidthPx": 240,
       "measured": [
@@ -782,7 +866,7 @@
           "basePx": 20,
           "perItemPx": 0,
           "fontScalePx": {
-            "basePx": 20,
+            "basePx": 13.3,
             "perItemPx": 0
           }
         }
@@ -822,8 +906,8 @@
           "basePx": 38,
           "perItemPx": 4,
           "fontScalePx": {
-            "basePx": 20,
-            "perItemPx": -13.3
+            "basePx": 16.7,
+            "perItemPx": 0
           }
         },
         {
@@ -929,6 +1013,58 @@
           "perItemPx": 0,
           "fontScalePx": {
             "basePx": 20,
+            "perItemPx": 0
+          }
+        }
+      ]
+    },
+    "historytable": {
+      "item": "Tabellenzeile",
+      "basePx": 82,
+      "perItemPx": 23,
+      "fontScalePx": {
+        "basePx": 46.7,
+        "perItemPx": 23.3
+      },
+      "atWidthPx": 160,
+      "measured": [
+        {
+          "n": 2,
+          "px": 128
+        },
+        {
+          "n": 4,
+          "px": 174
+        },
+        {
+          "n": 8,
+          "px": 266
+        }
+      ],
+      "modifiers": [
+        {
+          "key": "headerRow2",
+          "label": "zweite Kopfzeile (headerItems auf r2-*, titleRow 2 oder iconPlace r2-*)",
+          "when": {
+            "any": [
+              {
+                "path": "headerItems[].slot",
+                "startsWith": "r2-"
+              },
+              {
+                "path": "titleRow",
+                "equals": 2
+              },
+              {
+                "path": "iconPlace",
+                "startsWith": "r2-"
+              }
+            ]
+          },
+          "basePx": 20,
+          "perItemPx": 0,
+          "fontScalePx": {
+            "basePx": 13.3,
             "perItemPx": 0
           }
         }
@@ -1086,90 +1222,6 @@
         "custom"
       ]
     },
-    "climate": {
-      "item": "Zusatzwert-Zeile",
-      "basePx": 70,
-      "perItemPx": 20.3,
-      "offLinePx": 1,
-      "fontScalePx": {
-        "basePx": 6.7,
-        "perItemPx": -1
-      },
-      "atWidthPx": 200,
-      "measured": [
-        {
-          "n": 0,
-          "px": 70
-        },
-        {
-          "n": 2,
-          "px": 112
-        },
-        {
-          "n": 4,
-          "px": 152
-        },
-        {
-          "n": 6,
-          "px": 192
-        }
-      ],
-      "modifiers": [
-        {
-          "key": "targetControl",
-          "label": "Soll bedienbar (targetControl mit targetDatapoint, Schnellwahl-Zeile)",
-          "when": {
-            "all": [
-              {
-                "path": "targetControl",
-                "equals": true
-              },
-              {
-                "path": "targetDatapoint",
-                "nonEmpty": true
-              }
-            ]
-          },
-          "basePx": 44,
-          "perItemPx": 0,
-          "fontScalePx": {
-            "basePx": 13.3,
-            "perItemPx": 0
-          }
-        },
-        {
-          "key": "headerRow2",
-          "label": "zweite Kopfzeile (headerItems auf r2-*, titleRow 2 oder iconPlace r2-*)",
-          "when": {
-            "any": [
-              {
-                "path": "headerItems[].slot",
-                "startsWith": "r2-"
-              },
-              {
-                "path": "titleRow",
-                "equals": 2
-              },
-              {
-                "path": "iconPlace",
-                "startsWith": "r2-"
-              }
-            ]
-          },
-          "basePx": 20,
-          "perItemPx": 0,
-          "fontScalePx": {
-            "basePx": 13.3,
-            "perItemPx": 0
-          }
-        }
-      ],
-      "notIncluded": [
-        "gezählt werden nur die Werte mit slot \"grid\" (die Vorgabe). Ohne metricColumns brechen sie um — die Rechnung nimmt dann eine Zeile je Wert an und liegt eher zu hoch als zu niedrig",
-        "Werte mit slot \"secondary\" stapeln sich in der rechten Spalte, slot \"primary\" steht neben der Temperatur — beide sind hier nicht mitgezählt",
-        "das Verlaufsdiagramm (showChart mit historyInstance) füllt den Rest der Karte und braucht zusätzliche Höhe"
-      ]
-    },
     "statusoverview": {
       "item": "Zeile",
       "basePx": 98,
@@ -1251,60 +1303,6 @@
               "px": 490
             }
           ]
-        },
-        "card": {
-          "label": "Layout \"card\"",
-          "basePx": 53,
-          "perItemPx": 54.3,
-          "fontScalePx": {
-            "basePx": 30,
-            "perItemPx": 45.7
-          },
-          "measured": [
-            {
-              "n": 2,
-              "px": 162
-            },
-            {
-              "n": 8,
-              "px": 488
-            }
-          ],
-          "tiles": {
-            "tilePx": 48.5,
-            "nameLinePx": 12.5,
-            "gapPx": 6,
-            "chromePx": 60,
-            "insetPx": 34,
-            "nameInsetPx": 28,
-            "charPx": 4.85,
-            "fontScalePx": {
-              "tilePx": 26.5,
-              "nameLinePx": 12.5,
-              "chromePx": 16.7,
-              "nameInsetPx": 16.7,
-              "charPx": 4.85
-            },
-            "atWidthPx": 120,
-            "measured": [
-              {
-                "lines": 1,
-                "px": 48.5
-              },
-              {
-                "lines": 2,
-                "px": 61
-              },
-              {
-                "lines": 3,
-                "px": 73.5
-              },
-              {
-                "lines": 4,
-                "px": 86
-              }
-            ]
-          }
         },
         "minimal": {
           "label": "Layout \"minimal\"",
@@ -1456,58 +1454,6 @@
         "px": 20.5,
         "fontScalePx": 0
       }
-    },
-    "historytable": {
-      "item": "Tabellenzeile",
-      "basePx": 82,
-      "perItemPx": 23,
-      "fontScalePx": {
-        "basePx": 6.7,
-        "perItemPx": 0
-      },
-      "atWidthPx": 160,
-      "measured": [
-        {
-          "n": 2,
-          "px": 128
-        },
-        {
-          "n": 4,
-          "px": 174
-        },
-        {
-          "n": 8,
-          "px": 266
-        }
-      ],
-      "modifiers": [
-        {
-          "key": "headerRow2",
-          "label": "zweite Kopfzeile (headerItems auf r2-*, titleRow 2 oder iconPlace r2-*)",
-          "when": {
-            "any": [
-              {
-                "path": "headerItems[].slot",
-                "startsWith": "r2-"
-              },
-              {
-                "path": "titleRow",
-                "equals": 2
-              },
-              {
-                "path": "iconPlace",
-                "startsWith": "r2-"
-              }
-            ]
-          },
-          "basePx": 20,
-          "perItemPx": 0,
-          "fontScalePx": {
-            "basePx": 13.3,
-            "perItemPx": 0
-          }
-        }
-      ]
     }
   },
   "minimum": {
@@ -1610,9 +1556,88 @@
       "notIncluded": [
         "gemessen mit vier Einträgen. Das Karussell rollt waagerecht, die Höhe hängt nicht an der Anzahl"
       ],
-      "fontScalePx": 20,
+      "fontScalePx": 60,
       "atWidthPx": 120,
       "modifiers": [
+        {
+          "key": "headerRow2",
+          "label": "zweite Kopfzeile (headerItems auf r2-*, titleRow 2 oder iconPlace r2-*)",
+          "when": {
+            "any": [
+              {
+                "path": "headerItems[].slot",
+                "startsWith": "r2-"
+              },
+              {
+                "path": "titleRow",
+                "equals": 2
+              },
+              {
+                "path": "iconPlace",
+                "startsWith": "r2-"
+              }
+            ]
+          },
+          "basePx": 20,
+          "fontScalePx": {
+            "basePx": 13.3
+          }
+        }
+      ]
+    },
+    "chart": {
+      "minPx": 146,
+      "minRowsDefaultGrid": 6,
+      "usablePx": 244,
+      "usableRowsDefaultGrid": 9,
+      "fontScalePx": 46.7,
+      "atWidthPx": 240,
+      "modifiers": [
+        {
+          "key": "rangeChipSize=md",
+          "label": "Zeitraum-Chips mittel (rangeChipSize md)",
+          "when": {
+            "path": "rangeChipSize",
+            "equals": "md"
+          },
+          "basePx": 10
+        },
+        {
+          "key": "navSize=md",
+          "label": "Blätter-Leiste mittel (navSize md)",
+          "when": {
+            "path": "navSize",
+            "equals": "md"
+          },
+          "basePx": -14,
+          "fontScalePx": {
+            "basePx": 73.3
+          }
+        },
+        {
+          "key": "rangeChipSize=lg",
+          "label": "Zeitraum-Chips groß (rangeChipSize lg)",
+          "when": {
+            "path": "rangeChipSize",
+            "equals": "lg"
+          },
+          "basePx": 36,
+          "fontScalePx": {
+            "basePx": 173.3
+          }
+        },
+        {
+          "key": "navSize=lg",
+          "label": "Blätter-Leiste groß (navSize lg)",
+          "when": {
+            "path": "navSize",
+            "equals": "lg"
+          },
+          "basePx": 38,
+          "fontScalePx": {
+            "basePx": -6.7
+          }
+        },
         {
           "key": "headerRow2",
           "label": "zweite Kopfzeile (headerItems auf r2-*, titleRow 2 oder iconPlace r2-*)",
@@ -1645,7 +1670,7 @@
       "notIncluded": [
         "gemessen mit vier Chips in einer Reihe. Mehr Chips als in eine Reihe passen brechen um (wrapCols)"
       ],
-      "fontScalePx": 20,
+      "fontScalePx": 53.3,
       "atWidthPx": 200,
       "modifiers": [
         {
@@ -1669,7 +1694,7 @@
           },
           "basePx": 20,
           "fontScalePx": {
-            "basePx": 13.3
+            "basePx": 13.4
           }
         }
       ]
@@ -1744,7 +1769,7 @@
       "notIncluded": [
         "gemessen mit den Standard-Schriftgrößen (presetFontSize/stateFontSize 10 px). Größere Werte machen die Chip-Zeile bzw. die Titelzeile höher - die Höhe dann am Ergebnis prüfen"
       ],
-      "fontScalePx": 13.3,
+      "fontScalePx": 53.3,
       "atWidthPx": 120,
       "modifiers": [
         {
@@ -1756,7 +1781,7 @@
           },
           "basePx": 50,
           "fontScalePx": {
-            "basePx": 113.4
+            "basePx": 106.7
           }
         },
         {
@@ -1780,7 +1805,7 @@
           },
           "basePx": 20,
           "fontScalePx": {
-            "basePx": 20
+            "basePx": 13.4
           }
         }
       ]
@@ -1791,7 +1816,7 @@
       "notIncluded": [
         "gemessen mit der Standard-Schriftgröße der Eingabefelder (fontSize leer = 12 px). Eine größere fontSize macht die Felder höher — die Höhe dann am Ergebnis prüfen"
       ],
-      "fontScalePx": 33.3,
+      "fontScalePx": 53.3,
       "atWidthPx": 200,
       "modifiers": [
         {
@@ -1883,7 +1908,7 @@
               }
             ]
           },
-          "basePx": 0
+          "basePx": 20
         },
         {
           "key": "intervalChips",
@@ -1900,10 +1925,7 @@
               }
             ]
           },
-          "basePx": 40,
-          "fontScalePx": {
-            "basePx": 13.3
-          }
+          "basePx": 24
         },
         {
           "key": "rangeChipSize=md",
@@ -2229,6 +2251,38 @@
         }
       ]
     },
+    "historytable": {
+      "minPx": 174,
+      "minRowsDefaultGrid": 7,
+      "fontScalePx": 140,
+      "atWidthPx": 160,
+      "modifiers": [
+        {
+          "key": "headerRow2",
+          "label": "zweite Kopfzeile (headerItems auf r2-*, titleRow 2 oder iconPlace r2-*)",
+          "when": {
+            "any": [
+              {
+                "path": "headerItems[].slot",
+                "startsWith": "r2-"
+              },
+              {
+                "path": "titleRow",
+                "equals": 2
+              },
+              {
+                "path": "iconPlace",
+                "startsWith": "r2-"
+              }
+            ]
+          },
+          "basePx": 20,
+          "fontScalePx": {
+            "basePx": 13.3
+          }
+        }
+      ]
+    },
     "httpRequest": {
       "minPx": 96,
       "minRowsDefaultGrid": 4,
@@ -2296,7 +2350,7 @@
     "jsontable": {
       "minPx": 266,
       "minRowsDefaultGrid": 10,
-      "fontScalePx": 20,
+      "fontScalePx": 233.3,
       "atWidthPx": 240,
       "modifiers": [
         {
@@ -2320,7 +2374,7 @@
           },
           "basePx": 20,
           "fontScalePx": {
-            "basePx": 20
+            "basePx": 13.4
           }
         }
       ]
@@ -2614,6 +2668,41 @@
         }
       ]
     },
+    "statusoverview": {
+      "minPx": 194,
+      "minRowsDefaultGrid": 7,
+      "notIncluded": [
+        "gemessen mit vier Zeilen EINER Kategorie (maxRows 4). Die Zeilen dieses Widgets entstehen erst zur Laufzeit — mit maxRows steht die Zeilenzahl fest und aura_measure rechnet genau: siehe counted.statusoverview"
+      ],
+      "fontScalePx": 186.7,
+      "atWidthPx": 120,
+      "modifiers": [
+        {
+          "key": "headerRow2",
+          "label": "zweite Kopfzeile (headerItems auf r2-*, titleRow 2 oder iconPlace r2-*)",
+          "when": {
+            "any": [
+              {
+                "path": "headerItems[].slot",
+                "startsWith": "r2-"
+              },
+              {
+                "path": "titleRow",
+                "equals": 2
+              },
+              {
+                "path": "iconPlace",
+                "startsWith": "r2-"
+              }
+            ]
+          },
+          "basePx": 20,
+          "fontScalePx": {
+            "basePx": 13.3
+          }
+        }
+      ]
+    },
     "switch": {
       "minPx": 68,
       "minRowsDefaultGrid": 3,
@@ -2820,81 +2909,6 @@
           "basePx": 20,
           "fontScalePx": {
             "basePx": 20
-          }
-        }
-      ]
-    },
-    "chart": {
-      "minPx": 146,
-      "minRowsDefaultGrid": 6,
-      "usablePx": 244,
-      "usableRowsDefaultGrid": 9,
-      "fontScalePx": 46.7,
-      "atWidthPx": 240
-    },
-    "statusoverview": {
-      "minPx": 194,
-      "minRowsDefaultGrid": 7,
-      "notIncluded": [
-        "gemessen mit vier Zeilen EINER Kategorie (maxRows 4). Die Zeilen dieses Widgets entstehen erst zur Laufzeit — mit maxRows steht die Zeilenzahl fest und aura_measure rechnet genau: siehe counted.statusoverview"
-      ],
-      "fontScalePx": 186.7,
-      "atWidthPx": 120,
-      "modifiers": [
-        {
-          "key": "headerRow2",
-          "label": "zweite Kopfzeile (headerItems auf r2-*, titleRow 2 oder iconPlace r2-*)",
-          "when": {
-            "any": [
-              {
-                "path": "headerItems[].slot",
-                "startsWith": "r2-"
-              },
-              {
-                "path": "titleRow",
-                "equals": 2
-              },
-              {
-                "path": "iconPlace",
-                "startsWith": "r2-"
-              }
-            ]
-          },
-          "basePx": 20,
-          "fontScalePx": {
-            "basePx": 13.3
-          }
-        }
-      ]
-    },
-    "historytable": {
-      "minPx": 174,
-      "minRowsDefaultGrid": 7,
-      "fontScalePx": 6.7,
-      "atWidthPx": 160,
-      "modifiers": [
-        {
-          "key": "headerRow2",
-          "label": "zweite Kopfzeile (headerItems auf r2-*, titleRow 2 oder iconPlace r2-*)",
-          "when": {
-            "any": [
-              {
-                "path": "headerItems[].slot",
-                "startsWith": "r2-"
-              },
-              {
-                "path": "titleRow",
-                "equals": 2
-              },
-              {
-                "path": "iconPlace",
-                "startsWith": "r2-"
-              }
-            ]
-          },
-          "basePx": 20,
-          "fontScalePx": {
-            "basePx": 13.3
           }
         }
       ]
