@@ -9,6 +9,7 @@ import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { useT } from '../../i18n';
 import { ConfigSection, SubGroup } from '../config/ConfigSection';
 import { VisibleFieldsSection } from '../config/VisibleFieldsSection';
+import { Unavailable } from '../config/Unavailable';
 
 // ── Data model from trashschedule JSON DP ─────────────────────────────────
 
@@ -358,6 +359,7 @@ export function TrashScheduleWidget({ config }: WidgetProps) {
     const binSizeOpt = o.binSize as number | undefined;
     const listBinSize = (o.listBinSize as number | undefined) ?? 36;
     const maxEntries = (o.maxEntries as number | undefined) ?? 0;
+    const valign = (o.valign as string | undefined) ?? 'middle';
 
     const all = parseEntries(value);
 
@@ -433,22 +435,27 @@ export function TrashScheduleWidget({ config }: WidgetProps) {
                         showIcon={showIcon}
                     />
                 )}
-                <div className="flex-1 flex flex-col gap-1.5 overflow-y-auto min-h-0 justify-center">
-                    {visible.map((entry) => (
-                        <BinLine
-                            key={entry.name}
-                            entry={entry}
-                            showDot={showDot}
-                            showNames={showNames}
-                            showDays={showDays}
-                            showDate={showDate}
-                            dateFormat={dateFormat}
-                            nameFontSize={nameFontSize}
-                            daysFontSize={daysFontSize}
-                            dateFontSize={dateFontSize}
-                            dotSize={dotSize}
-                        />
-                    ))}
+                {/* Auto margins instead of justify-content: an overflowing list stays scrollable from its first entry. */}
+                <div className="flex-1 flex flex-col overflow-y-auto min-h-0">
+                    <div
+                        className={`flex flex-col gap-1.5 ${valign === 'top' ? '' : valign === 'bottom' ? 'mt-auto' : 'my-auto'}`}
+                    >
+                        {visible.map((entry) => (
+                            <BinLine
+                                key={entry.name}
+                                entry={entry}
+                                showDot={showDot}
+                                showNames={showNames}
+                                showDays={showDays}
+                                showDate={showDate}
+                                dateFormat={dateFormat}
+                                nameFontSize={nameFontSize}
+                                daysFontSize={daysFontSize}
+                                dateFontSize={dateFontSize}
+                                dotSize={dotSize}
+                            />
+                        ))}
+                    </div>
                 </div>
             </div>
         );
@@ -798,6 +805,23 @@ export function TrashScheduleConfig({
                     </SubGroup>
                 </ConfigSection>
                 <ConfigSection title={t('cfg.section.look')} sectionKey="look">
+                    <Unavailable reason={layout === 'compact' ? undefined : 'Nur im Layout „Kompakt“'}>
+                        <div>
+                            <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
+                                Vertikale Position
+                            </label>
+                            <select
+                                value={(o.valign as string | undefined) ?? 'middle'}
+                                onChange={(e) => setO({ valign: e.target.value })}
+                                className={iCls}
+                                style={{ ...iSty, cursor: 'pointer' }}
+                            >
+                                <option value="top">Oben</option>
+                                <option value="middle">Mitte</option>
+                                <option value="bottom">Unten</option>
+                            </select>
+                        </div>
+                    </Unavailable>
                     <SubGroup title="Icon-Größen">
                         <div>
                             <div className="flex items-center justify-between mb-1">

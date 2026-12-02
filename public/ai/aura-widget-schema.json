@@ -25396,6 +25396,11 @@
           "default": true,
           "description": "Tonnennamen anzeigen."
         },
+        "valign": {
+          "type": "string",
+          "default": "middle",
+          "description": "Vertikale Position der Einträge im Layout compact, wenn das Widget höher ist als die Liste: top, middle (Standard) oder bottom."
+        },
         "windowColor": {
           "type": "string",
           "description": "Farbe des Fenster-Badges bei offenem Fenster. Leer = var(--badge-warn) (orange).",
