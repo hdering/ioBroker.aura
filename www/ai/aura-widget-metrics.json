@@ -2,7 +2,7 @@
   "$meta": {
     "name": "AURA widget height metrics",
     "generator": "tools/schema/measure-widget-metrics.mjs",
-    "measured": "2026-11-26",
+    "measured": "2026-12-02",
     "reference": {
       "fontScale": 1,
       "widgetPaddingPx": 16
@@ -42,8 +42,8 @@
       "perItemPx": 20.3,
       "offLinePx": 1,
       "fontScalePx": {
-        "basePx": 6.7,
-        "perItemPx": -1
+        "basePx": 53.3,
+        "perItemPx": 19
       },
       "atWidthPx": 200,
       "measured": [
@@ -83,7 +83,7 @@
           "basePx": 44,
           "perItemPx": 0,
           "fontScalePx": {
-            "basePx": 13.3,
+            "basePx": 26.7,
             "perItemPx": 0
           }
         },
@@ -125,8 +125,8 @@
       "basePx": 66,
       "perItemPx": 33,
       "fontScalePx": {
-        "basePx": 0,
-        "perItemPx": 16.3
+        "basePx": 23.3,
+        "perItemPx": 15.7
       },
       "atWidthPx": 200,
       "measured": [
@@ -153,7 +153,7 @@
           "basePx": 75,
           "perItemPx": 64.7,
           "fontScalePx": {
-            "basePx": 0,
+            "basePx": 23.3,
             "perItemPx": 27.7
           },
           "measured": [
@@ -194,26 +194,26 @@
             "datepicker": {
               "label": "Datumswähler",
               "perItemPx": 16,
-              "addPx": 11,
+              "addPx": 11.3,
               "fontScalePx": 0
             },
             "shutter": {
               "label": "Rollladen",
               "perItemPx": 10,
-              "addPx": 5,
-              "fontScalePx": 0
+              "addPx": 10,
+              "fontScalePx": 38.7
             },
             "stepper": {
               "label": "+/−",
               "perItemPx": 8,
-              "addPx": 3,
-              "fontScalePx": 0
+              "addPx": 8,
+              "fontScalePx": 35.3
             },
             "buttons": {
               "label": "Tasten",
               "perItemPx": 6.3,
               "addPx": 6.3,
-              "fontScalePx": 29
+              "fontScalePx": 30
             },
             "momentary": {
               "label": "Taster",
@@ -237,7 +237,7 @@
               "label": "Eingabefeld",
               "perItemPx": 10,
               "addPx": 10,
-              "fontScalePx": 27.7
+              "fontScalePx": 37.7
             },
             "select": {
               "label": "Auswahlfeld",
@@ -270,7 +270,11 @@
                 "minimal"
               ],
               "basePx": 0,
-              "perItemPx": 19
+              "perItemPx": 19,
+              "fontScalePx": {
+                "basePx": -10,
+                "perItemPx": 0
+              }
             },
             {
               "key": "lastChangePerEntry",
@@ -282,7 +286,7 @@
               "basePx": 0,
               "perItemPx": 21.3,
               "fontScalePx": {
-                "basePx": 0,
+                "basePx": -6.7,
                 "perItemPx": 14.7
               }
             },
@@ -299,7 +303,7 @@
               "basePx": 0,
               "perItemPx": 21.3,
               "fontScalePx": {
-                "basePx": 0,
+                "basePx": -6.7,
                 "perItemPx": 14.7
               }
             }
@@ -311,7 +315,7 @@
           "perItemPx": 14.7,
           "columns": 2,
           "fontScalePx": {
-            "basePx": -6.7,
+            "basePx": 13.3,
             "perItemPx": 8.7
           },
           "measured": [
@@ -328,8 +332,8 @@
             "switch": {
               "label": "Schalter",
               "perItemPx": 1,
-              "addPx": 0,
-              "fontScalePx": 0
+              "addPx": 1,
+              "fontScalePx": 8.7
             },
             "slider": {
               "label": "Schieberegler",
@@ -352,20 +356,20 @@
             "datepicker": {
               "label": "Datumswähler",
               "perItemPx": 8,
-              "addPx": 5,
+              "addPx": 5.4,
               "fontScalePx": 0
             },
             "shutter": {
               "label": "Rollladen",
               "perItemPx": 5,
-              "addPx": 2,
-              "fontScalePx": 0
+              "addPx": 5,
+              "fontScalePx": 13.3
             },
             "stepper": {
               "label": "+/−",
               "perItemPx": 4,
-              "addPx": 1,
-              "fontScalePx": 0
+              "addPx": 4,
+              "fontScalePx": 11
             },
             "buttons": {
               "label": "Tasten",
@@ -376,44 +380,44 @@
             "momentary": {
               "label": "Taster",
               "perItemPx": 4,
-              "addPx": 4,
-              "fontScalePx": 7.7
+              "addPx": 3.4,
+              "fontScalePx": 0
             },
             "states": {
               "label": "Wertzuordnung",
               "perItemPx": 2,
-              "addPx": 2,
-              "fontScalePx": 7.7
+              "addPx": 1.4,
+              "fontScalePx": 0
             },
             "contact": {
               "label": "Fenster-/Türkontakt",
               "perItemPx": 2,
-              "addPx": 2,
-              "fontScalePx": 7.7
+              "addPx": 1.4,
+              "fontScalePx": 0
             },
             "input": {
               "label": "Eingabefeld",
               "perItemPx": 5,
               "addPx": 5,
-              "fontScalePx": 7.7
+              "fontScalePx": 12
             },
             "select": {
               "label": "Auswahlfeld",
               "perItemPx": 7,
-              "addPx": 7,
-              "fontScalePx": 7.7
+              "addPx": 6.4,
+              "fontScalePx": 0
             },
             "divider": {
               "label": "Trennzeile",
               "perItemPx": 16.7,
               "addPx": 16.7,
-              "fontScalePx": 10.9
+              "fontScalePx": 8.7
             },
             "dividerHeading": {
               "label": "Trennzeile mit Überschrift",
               "perItemPx": 28.7,
               "addPx": 28.7,
-              "fontScalePx": 10.9
+              "fontScalePx": 8.7
             }
           },
           "modifiers": [
@@ -430,7 +434,7 @@
               "basePx": 0,
               "perItemPx": 7.6,
               "fontScalePx": {
-                "basePx": 10,
+                "basePx": 13.3,
                 "perItemPx": 0
               }
             },
@@ -492,8 +496,8 @@
           "basePx": 75,
           "perItemPx": 32.7,
           "fontScalePx": {
-            "basePx": 6.7,
-            "perItemPx": 15.3
+            "basePx": 20,
+            "perItemPx": 16.7
           },
           "measured": [
             {
@@ -615,7 +619,11 @@
             ]
           },
           "basePx": -34,
-          "perItemPx": 0
+          "perItemPx": 0,
+          "fontScalePx": {
+            "basePx": -20,
+            "perItemPx": 0
+          }
         },
         {
           "key": "noTitle",
@@ -634,6 +642,34 @@
           },
           "basePx": 0,
           "perItemPx": 0
+        },
+        {
+          "key": "rowDensityCompact",
+          "label": "Zeilenabstand kompakt (rowDensity: compact)",
+          "when": {
+            "path": "rowDensity",
+            "equals": "compact"
+          },
+          "notForVariants": [
+            "card",
+            "minimal"
+          ],
+          "basePx": 0,
+          "perItemPx": -8
+        },
+        {
+          "key": "rowDensityComfortable",
+          "label": "Zeilenabstand großzügig (rowDensity: comfortable)",
+          "when": {
+            "path": "rowDensity",
+            "equals": "comfortable"
+          },
+          "notForVariants": [
+            "card",
+            "minimal"
+          ],
+          "basePx": 0,
+          "perItemPx": 8
         },
         {
           "key": "groupSwitch",
@@ -677,45 +713,17 @@
           "basePx": 20,
           "perItemPx": 0,
           "fontScalePx": {
-            "basePx": 20,
+            "basePx": 13.3,
             "perItemPx": 0
           }
-        },
-        {
-          "key": "rowDensityCompact",
-          "label": "Zeilenabstand kompakt (rowDensity: compact)",
-          "when": {
-            "path": "rowDensity",
-            "equals": "compact"
-          },
-          "notForVariants": [
-            "card",
-            "minimal"
-          ],
-          "basePx": 0,
-          "perItemPx": -8
-        },
-        {
-          "key": "rowDensityComfortable",
-          "label": "Zeilenabstand großzügig (rowDensity: comfortable)",
-          "when": {
-            "path": "rowDensity",
-            "equals": "comfortable"
-          },
-          "notForVariants": [
-            "card",
-            "minimal"
-          ],
-          "basePx": 0,
-          "perItemPx": 8
         }
       ],
       "rowTypes": {
         "switch": {
           "label": "Schalter",
           "perItemPx": 2,
-          "addPx": 0,
-          "fontScalePx": 0
+          "addPx": 2,
+          "fontScalePx": 17.7
         },
         "slider": {
           "label": "Schieberegler",
@@ -744,20 +752,20 @@
         "shutter": {
           "label": "Rollladen",
           "perItemPx": 10,
-          "addPx": 5.3,
-          "fontScalePx": 0
+          "addPx": 10,
+          "fontScalePx": 26.7
         },
         "stepper": {
           "label": "+/−",
           "perItemPx": 8,
-          "addPx": 3.3,
-          "fontScalePx": 0
+          "addPx": 8,
+          "fontScalePx": 23.3
         },
         "buttons": {
           "label": "Tasten",
           "perItemPx": 6.7,
           "addPx": 6.7,
-          "fontScalePx": 15.3
+          "fontScalePx": 16.7
         },
         "momentary": {
           "label": "Taster",
@@ -781,7 +789,7 @@
           "label": "Eingabefeld",
           "perItemPx": 10,
           "addPx": 10,
-          "fontScalePx": 15.7
+          "fontScalePx": 25.7
         },
         "select": {
           "label": "Auswahlfeld",
@@ -817,10 +825,208 @@
       "basePx": 82,
       "perItemPx": 23,
       "fontScalePx": {
-        "basePx": 6.7,
-        "perItemPx": 0
+        "basePx": 46.7,
+        "perItemPx": 23.3
       },
       "atWidthPx": 240,
+      "measured": [
+        {
+          "n": 2,
+          "px": 128
+        },
+        {
+          "n": 4,
+          "px": 174
+        },
+        {
+          "n": 8,
+          "px": 266
+        }
+      ],
+      "modifiers": [
+        {
+          "key": "headerRow2",
+          "label": "zweite Kopfzeile (headerItems auf r2-*, titleRow 2 oder iconPlace r2-*)",
+          "when": {
+            "any": [
+              {
+                "path": "headerItems[].slot",
+                "startsWith": "r2-"
+              },
+              {
+                "path": "titleRow",
+                "equals": 2
+              },
+              {
+                "path": "iconPlace",
+                "startsWith": "r2-"
+              }
+            ]
+          },
+          "basePx": 20,
+          "perItemPx": 0,
+          "fontScalePx": {
+            "basePx": 13.3,
+            "perItemPx": 0
+          }
+        }
+      ]
+    },
+    "scenes": {
+      "item": "Szene",
+      "basePx": 56,
+      "perItemPx": 38,
+      "fontScalePx": {
+        "basePx": 20,
+        "perItemPx": 20
+      },
+      "atWidthPx": 160,
+      "measured": [
+        {
+          "n": 1,
+          "px": 94
+        },
+        {
+          "n": 3,
+          "px": 170
+        },
+        {
+          "n": 6,
+          "px": 284
+        }
+      ],
+      "modifiers": [
+        {
+          "key": "allowEdit",
+          "label": "Zeile „+ Neue Szene“ (allowEdit: true)",
+          "when": {
+            "path": "allowEdit",
+            "equals": true
+          },
+          "basePx": 38,
+          "perItemPx": 4,
+          "fontScalePx": {
+            "basePx": 16.7,
+            "perItemPx": 0
+          }
+        },
+        {
+          "key": "headerRow2",
+          "label": "zweite Kopfzeile (headerItems auf r2-*, titleRow 2 oder iconPlace r2-*)",
+          "when": {
+            "any": [
+              {
+                "path": "headerItems[].slot",
+                "startsWith": "r2-"
+              },
+              {
+                "path": "titleRow",
+                "equals": 2
+              },
+              {
+                "path": "iconPlace",
+                "startsWith": "r2-"
+              }
+            ]
+          },
+          "basePx": 20,
+          "perItemPx": 0,
+          "fontScalePx": {
+            "basePx": 20,
+            "perItemPx": 0
+          }
+        }
+      ]
+    },
+    "announcements": {
+      "item": "Ansage",
+      "basePx": 94,
+      "perItemPx": 54,
+      "fontScalePx": {
+        "basePx": 103.3,
+        "perItemPx": 36
+      },
+      "atWidthPx": 160,
+      "measured": [
+        {
+          "n": 1,
+          "px": 148
+        },
+        {
+          "n": 3,
+          "px": 256
+        },
+        {
+          "n": 6,
+          "px": 418
+        }
+      ],
+      "modifiers": [
+        {
+          "key": "allowCreate",
+          "label": "ohne Zeile „+ Neue Ansage“ (allowCreate: false)",
+          "when": {
+            "path": "allowCreate",
+            "equals": false
+          },
+          "basePx": -38,
+          "perItemPx": 0,
+          "fontScalePx": {
+            "basePx": -80,
+            "perItemPx": 0
+          }
+        },
+        {
+          "key": "showSummary",
+          "label": "ohne zweite Zeile je Ansage (showSummary: false)",
+          "when": {
+            "path": "showSummary",
+            "equals": false
+          },
+          "basePx": 0,
+          "perItemPx": -13.2,
+          "fontScalePx": {
+            "basePx": 0,
+            "perItemPx": -25.3
+          }
+        },
+        {
+          "key": "headerRow2",
+          "label": "zweite Kopfzeile (headerItems auf r2-*, titleRow 2 oder iconPlace r2-*)",
+          "when": {
+            "any": [
+              {
+                "path": "headerItems[].slot",
+                "startsWith": "r2-"
+              },
+              {
+                "path": "titleRow",
+                "equals": 2
+              },
+              {
+                "path": "iconPlace",
+                "startsWith": "r2-"
+              }
+            ]
+          },
+          "basePx": 20,
+          "perItemPx": 0,
+          "fontScalePx": {
+            "basePx": 20,
+            "perItemPx": 0
+          }
+        }
+      ]
+    },
+    "historytable": {
+      "item": "Tabellenzeile",
+      "basePx": 82,
+      "perItemPx": 23,
+      "fontScalePx": {
+        "basePx": 46.7,
+        "perItemPx": 23.3
+      },
+      "atWidthPx": 160,
       "measured": [
         {
           "n": 2,
@@ -869,7 +1075,7 @@
       "basePx": 92,
       "perItemPx": 17,
       "fontScalePx": {
-        "basePx": 0,
+        "basePx": 13.3,
         "perItemPx": 0
       },
       "atWidthPx": 200,
@@ -893,7 +1099,7 @@
           "basePx": 92,
           "perItemPx": 17,
           "fontScalePx": {
-            "basePx": 0,
+            "basePx": 13.3,
             "perItemPx": 0
           },
           "measured": [
@@ -917,7 +1123,11 @@
             "equals": false
           },
           "basePx": -6,
-          "perItemPx": -17
+          "perItemPx": -17,
+          "fontScalePx": {
+            "basePx": 13.3,
+            "perItemPx": 0
+          }
         },
         {
           "key": "noHeader",
@@ -935,7 +1145,11 @@
             ]
           },
           "basePx": -30,
-          "perItemPx": 0
+          "perItemPx": 0,
+          "fontScalePx": {
+            "basePx": -13.3,
+            "perItemPx": 0
+          }
         },
         {
           "key": "rainAmount",
@@ -969,7 +1183,7 @@
           "basePx": 20,
           "perItemPx": 0,
           "fontScalePx": {
-            "basePx": 23.3,
+            "basePx": 13.3,
             "perItemPx": 0
           }
         }
@@ -1089,60 +1303,6 @@
               "px": 490
             }
           ]
-        },
-        "card": {
-          "label": "Layout \"card\"",
-          "basePx": 53,
-          "perItemPx": 54.3,
-          "fontScalePx": {
-            "basePx": 30,
-            "perItemPx": 45.7
-          },
-          "measured": [
-            {
-              "n": 2,
-              "px": 162
-            },
-            {
-              "n": 8,
-              "px": 488
-            }
-          ],
-          "tiles": {
-            "tilePx": 48.5,
-            "nameLinePx": 12.5,
-            "gapPx": 6,
-            "chromePx": 60,
-            "insetPx": 34,
-            "nameInsetPx": 28,
-            "charPx": 4.85,
-            "fontScalePx": {
-              "tilePx": 26.5,
-              "nameLinePx": 12.5,
-              "chromePx": 16.7,
-              "nameInsetPx": 16.7,
-              "charPx": 4.85
-            },
-            "atWidthPx": 120,
-            "measured": [
-              {
-                "lines": 1,
-                "px": 48.5
-              },
-              {
-                "lines": 2,
-                "px": 61
-              },
-              {
-                "lines": 3,
-                "px": 73.5
-              },
-              {
-                "lines": 4,
-                "px": 86
-              }
-            ]
-          }
         },
         "minimal": {
           "label": "Layout \"minimal\"",
@@ -1294,211 +1454,13 @@
         "px": 20.5,
         "fontScalePx": 0
       }
-    },
-    "historytable": {
-      "item": "Tabellenzeile",
-      "basePx": 82,
-      "perItemPx": 23,
-      "fontScalePx": {
-        "basePx": 6.7,
-        "perItemPx": 0
-      },
-      "atWidthPx": 160,
-      "measured": [
-        {
-          "n": 2,
-          "px": 128
-        },
-        {
-          "n": 4,
-          "px": 174
-        },
-        {
-          "n": 8,
-          "px": 266
-        }
-      ],
-      "modifiers": [
-        {
-          "key": "headerRow2",
-          "label": "zweite Kopfzeile (headerItems auf r2-*, titleRow 2 oder iconPlace r2-*)",
-          "when": {
-            "any": [
-              {
-                "path": "headerItems[].slot",
-                "startsWith": "r2-"
-              },
-              {
-                "path": "titleRow",
-                "equals": 2
-              },
-              {
-                "path": "iconPlace",
-                "startsWith": "r2-"
-              }
-            ]
-          },
-          "basePx": 20,
-          "perItemPx": 0,
-          "fontScalePx": {
-            "basePx": 13.3,
-            "perItemPx": 0
-          }
-        }
-      ]
-    },
-    "scenes": {
-      "item": "Szene",
-      "basePx": 56,
-      "perItemPx": 38,
-      "fontScalePx": {
-        "basePx": 6.7,
-        "perItemPx": 20
-      },
-      "atWidthPx": 160,
-      "measured": [
-        {
-          "n": 1,
-          "px": 94
-        },
-        {
-          "n": 3,
-          "px": 170
-        },
-        {
-          "n": 6,
-          "px": 284
-        }
-      ],
-      "modifiers": [
-        {
-          "key": "allowEdit",
-          "label": "Zeile „+ Neue Szene“ (allowEdit: true)",
-          "when": {
-            "path": "allowEdit",
-            "equals": true
-          },
-          "basePx": 38,
-          "perItemPx": 4,
-          "fontScalePx": {
-            "basePx": 13.3,
-            "perItemPx": -13.3
-          }
-        },
-        {
-          "key": "headerRow2",
-          "label": "zweite Kopfzeile (headerItems auf r2-*, titleRow 2 oder iconPlace r2-*)",
-          "when": {
-            "any": [
-              {
-                "path": "headerItems[].slot",
-                "startsWith": "r2-"
-              },
-              {
-                "path": "titleRow",
-                "equals": 2
-              },
-              {
-                "path": "iconPlace",
-                "startsWith": "r2-"
-              }
-            ]
-          },
-          "basePx": 20,
-          "perItemPx": 0,
-          "fontScalePx": {
-            "basePx": 13.3,
-            "perItemPx": 0
-          }
-        }
-      ]
-    },
-    "announcements": {
-      "item": "Ansage",
-      "basePx": 94,
-      "perItemPx": 54,
-      "fontScalePx": {
-        "basePx": 90,
-        "perItemPx": 36
-      },
-      "atWidthPx": 160,
-      "measured": [
-        {
-          "n": 1,
-          "px": 148
-        },
-        {
-          "n": 3,
-          "px": 256
-        },
-        {
-          "n": 6,
-          "px": 418
-        }
-      ],
-      "modifiers": [
-        {
-          "key": "allowCreate",
-          "label": "ohne Zeile „+ Neue Ansage“ (allowCreate: false)",
-          "when": {
-            "path": "allowCreate",
-            "equals": false
-          },
-          "basePx": -38,
-          "perItemPx": 0,
-          "fontScalePx": {
-            "basePx": -86.7,
-            "perItemPx": 0
-          }
-        },
-        {
-          "key": "showSummary",
-          "label": "ohne zweite Zeile je Ansage (showSummary: false)",
-          "when": {
-            "path": "showSummary",
-            "equals": false
-          },
-          "basePx": 0,
-          "perItemPx": -13.2,
-          "fontScalePx": {
-            "basePx": 0,
-            "perItemPx": -25.3
-          }
-        },
-        {
-          "key": "headerRow2",
-          "label": "zweite Kopfzeile (headerItems auf r2-*, titleRow 2 oder iconPlace r2-*)",
-          "when": {
-            "any": [
-              {
-                "path": "headerItems[].slot",
-                "startsWith": "r2-"
-              },
-              {
-                "path": "titleRow",
-                "equals": 2
-              },
-              {
-                "path": "iconPlace",
-                "startsWith": "r2-"
-              }
-            ]
-          },
-          "basePx": 20,
-          "perItemPx": 0,
-          "fontScalePx": {
-            "basePx": 13.3,
-            "perItemPx": 0
-          }
-        }
-      ]
     }
   },
   "minimum": {
-    "binarysensor": {
-      "minPx": 68,
-      "minRowsDefaultGrid": 3,
-      "fontScalePx": 26.7,
+    "announcements": {
+      "minPx": 92,
+      "minRowsDefaultGrid": 4,
+      "fontScalePx": 120,
       "atWidthPx": 160,
       "modifiers": [
         {
@@ -1522,7 +1484,51 @@
           },
           "basePx": 20,
           "fontScalePx": {
-            "basePx": 13.3
+            "basePx": 20
+          }
+        }
+      ]
+    },
+    "binarysensor": {
+      "minPx": 68,
+      "minRowsDefaultGrid": 3,
+      "fontScalePx": 40,
+      "atWidthPx": 160,
+      "variants": {
+        "card": {
+          "minPx": 92,
+          "minRowsDefaultGrid": 4,
+          "fontScalePx": 53.3
+        },
+        "minimal": {
+          "minPx": 100,
+          "minRowsDefaultGrid": 4,
+          "fontScalePx": 66.7
+        }
+      },
+      "modifiers": [
+        {
+          "key": "headerRow2",
+          "label": "zweite Kopfzeile (headerItems auf r2-*, titleRow 2 oder iconPlace r2-*)",
+          "when": {
+            "any": [
+              {
+                "path": "headerItems[].slot",
+                "startsWith": "r2-"
+              },
+              {
+                "path": "titleRow",
+                "equals": 2
+              },
+              {
+                "path": "iconPlace",
+                "startsWith": "r2-"
+              }
+            ]
+          },
+          "basePx": 20,
+          "fontScalePx": {
+            "basePx": 20
           }
         }
       ]
@@ -1562,7 +1568,7 @@
       "notIncluded": [
         "gemessen mit vier Einträgen. Das Karussell rollt waagerecht, die Höhe hängt nicht an der Anzahl"
       ],
-      "fontScalePx": 6.7,
+      "fontScalePx": 60,
       "atWidthPx": 120,
       "modifiers": [
         {
@@ -1597,16 +1603,53 @@
       "usablePx": 244,
       "usableRowsDefaultGrid": 9,
       "fontScalePx": 46.7,
-      "atWidthPx": 240
-    },
-    "chips": {
-      "minPx": 78,
-      "minRowsDefaultGrid": 3,
-      "notIncluded": [
-        "gemessen mit vier Chips in einer Reihe. Mehr Chips als in eine Reihe passen brechen um (wrapCols)"
-      ],
-      "atWidthPx": 200,
+      "atWidthPx": 240,
       "modifiers": [
+        {
+          "key": "rangeChipSize=md",
+          "label": "Zeitraum-Chips mittel (rangeChipSize md)",
+          "when": {
+            "path": "rangeChipSize",
+            "equals": "md"
+          },
+          "basePx": 10
+        },
+        {
+          "key": "navSize=md",
+          "label": "Blätter-Leiste mittel (navSize md)",
+          "when": {
+            "path": "navSize",
+            "equals": "md"
+          },
+          "basePx": -14,
+          "fontScalePx": {
+            "basePx": 73.3
+          }
+        },
+        {
+          "key": "rangeChipSize=lg",
+          "label": "Zeitraum-Chips groß (rangeChipSize lg)",
+          "when": {
+            "path": "rangeChipSize",
+            "equals": "lg"
+          },
+          "basePx": 36,
+          "fontScalePx": {
+            "basePx": 173.3
+          }
+        },
+        {
+          "key": "navSize=lg",
+          "label": "Blätter-Leiste groß (navSize lg)",
+          "when": {
+            "path": "navSize",
+            "equals": "lg"
+          },
+          "basePx": 38,
+          "fontScalePx": {
+            "basePx": -6.7
+          }
+        },
         {
           "key": "headerRow2",
           "label": "zweite Kopfzeile (headerItems auf r2-*, titleRow 2 oder iconPlace r2-*)",
@@ -1633,10 +1676,13 @@
         }
       ]
     },
-    "climate": {
-      "minPx": 70,
+    "chips": {
+      "minPx": 78,
       "minRowsDefaultGrid": 3,
-      "fontScalePx": 6.7,
+      "notIncluded": [
+        "gemessen mit vier Chips in einer Reihe. Mehr Chips als in eine Reihe passen brechen um (wrapCols)"
+      ],
+      "fontScalePx": 53.3,
       "atWidthPx": 200,
       "modifiers": [
         {
@@ -1660,7 +1706,39 @@
           },
           "basePx": 20,
           "fontScalePx": {
-            "basePx": 13.3
+            "basePx": 13.4
+          }
+        }
+      ]
+    },
+    "climate": {
+      "minPx": 70,
+      "minRowsDefaultGrid": 3,
+      "fontScalePx": 53.3,
+      "atWidthPx": 200,
+      "modifiers": [
+        {
+          "key": "headerRow2",
+          "label": "zweite Kopfzeile (headerItems auf r2-*, titleRow 2 oder iconPlace r2-*)",
+          "when": {
+            "any": [
+              {
+                "path": "headerItems[].slot",
+                "startsWith": "r2-"
+              },
+              {
+                "path": "titleRow",
+                "equals": 2
+              },
+              {
+                "path": "iconPlace",
+                "startsWith": "r2-"
+              }
+            ]
+          },
+          "basePx": 20,
+          "fontScalePx": {
+            "basePx": 13.4
           }
         }
       ]
@@ -1668,7 +1746,7 @@
     "clock": {
       "minPx": 56,
       "minRowsDefaultGrid": 3,
-      "fontScalePx": 20,
+      "fontScalePx": 40,
       "atWidthPx": 160,
       "modifiers": [
         {
@@ -1692,7 +1770,54 @@
           },
           "basePx": 20,
           "fontScalePx": {
-            "basePx": 20
+            "basePx": 13.3
+          }
+        }
+      ]
+    },
+    "countdown": {
+      "minPx": 116,
+      "minRowsDefaultGrid": 5,
+      "notIncluded": [
+        "gemessen mit den Standard-Schriftgrößen (presetFontSize/stateFontSize 10 px). Größere Werte machen die Chip-Zeile bzw. die Titelzeile höher - die Höhe dann am Ergebnis prüfen"
+      ],
+      "fontScalePx": 53.3,
+      "atWidthPx": 120,
+      "modifiers": [
+        {
+          "key": "presets",
+          "label": "Vorgaben-Chips (presets)",
+          "when": {
+            "path": "presets",
+            "nonEmpty": true
+          },
+          "basePx": 50,
+          "fontScalePx": {
+            "basePx": 106.7
+          }
+        },
+        {
+          "key": "headerRow2",
+          "label": "zweite Kopfzeile (headerItems auf r2-*, titleRow 2 oder iconPlace r2-*)",
+          "when": {
+            "any": [
+              {
+                "path": "headerItems[].slot",
+                "startsWith": "r2-"
+              },
+              {
+                "path": "titleRow",
+                "equals": 2
+              },
+              {
+                "path": "iconPlace",
+                "startsWith": "r2-"
+              }
+            ]
+          },
+          "basePx": 20,
+          "fontScalePx": {
+            "basePx": 13.4
           }
         }
       ]
@@ -1703,7 +1828,39 @@
       "notIncluded": [
         "gemessen mit der Standard-Schriftgröße der Eingabefelder (fontSize leer = 12 px). Eine größere fontSize macht die Felder höher — die Höhe dann am Ergebnis prüfen"
       ],
-      "fontScalePx": 20,
+      "fontScalePx": 53.3,
+      "atWidthPx": 200,
+      "modifiers": [
+        {
+          "key": "headerRow2",
+          "label": "zweite Kopfzeile (headerItems auf r2-*, titleRow 2 oder iconPlace r2-*)",
+          "when": {
+            "any": [
+              {
+                "path": "headerItems[].slot",
+                "startsWith": "r2-"
+              },
+              {
+                "path": "titleRow",
+                "equals": 2
+              },
+              {
+                "path": "iconPlace",
+                "startsWith": "r2-"
+              }
+            ]
+          },
+          "basePx": 20,
+          "fontScalePx": {
+            "basePx": 20
+          }
+        }
+      ]
+    },
+    "dimmer": {
+      "minPx": 88,
+      "minRowsDefaultGrid": 4,
+      "fontScalePx": 46.7,
       "atWidthPx": 200,
       "modifiers": [
         {
@@ -1732,44 +1889,12 @@
         }
       ]
     },
-    "dimmer": {
-      "minPx": 88,
-      "minRowsDefaultGrid": 4,
-      "fontScalePx": 26.7,
-      "atWidthPx": 200,
-      "modifiers": [
-        {
-          "key": "headerRow2",
-          "label": "zweite Kopfzeile (headerItems auf r2-*, titleRow 2 oder iconPlace r2-*)",
-          "when": {
-            "any": [
-              {
-                "path": "headerItems[].slot",
-                "startsWith": "r2-"
-              },
-              {
-                "path": "titleRow",
-                "equals": 2
-              },
-              {
-                "path": "iconPlace",
-                "startsWith": "r2-"
-              }
-            ]
-          },
-          "basePx": 20,
-          "fontScalePx": {
-            "basePx": 20
-          }
-        }
-      ]
-    },
     "echart": {
       "minPx": 58,
       "minRowsDefaultGrid": 3,
       "usablePx": 222,
       "usableRowsDefaultGrid": 8,
-      "fontScalePx": 20,
+      "fontScalePx": 40,
       "atWidthPx": 240,
       "modifiers": [
         {
@@ -1795,10 +1920,7 @@
               }
             ]
           },
-          "basePx": 20,
-          "fontScalePx": {
-            "basePx": 13.3
-          }
+          "basePx": 20
         },
         {
           "key": "intervalChips",
@@ -1815,10 +1937,7 @@
               }
             ]
           },
-          "basePx": 24,
-          "fontScalePx": {
-            "basePx": 13.3
-          }
+          "basePx": 24
         },
         {
           "key": "rangeChipSize=md",
@@ -1827,7 +1946,10 @@
             "path": "rangeChipSize",
             "equals": "md"
           },
-          "basePx": 6
+          "basePx": 6,
+          "fontScalePx": {
+            "basePx": -6.7
+          }
         },
         {
           "key": "navSize=md",
@@ -1836,7 +1958,10 @@
             "path": "navSize",
             "equals": "md"
           },
-          "basePx": 10
+          "basePx": 10,
+          "fontScalePx": {
+            "basePx": 80
+          }
         },
         {
           "key": "rangeChipSize=lg",
@@ -1887,7 +2012,7 @@
         "Zeitbereichs-Umschalter (visibleRanges/rangeChips) und eine umbrechende Legende kommen oben drauf; die Blätter-Leiste (dayNav) sitzt in derselben Zeile, bei lockRange bildet sie sie allein",
         "gemessen mit den Standard-Schriftgrößen. Größere barTitleFontSize/totalFontSize/legendFontSize machen Titel und Legende höher - die Höhe dann am Ergebnis prüfen"
       ],
-      "fontScalePx": 20,
+      "fontScalePx": 26.7,
       "atWidthPx": 160,
       "modifiers": [
         {
@@ -1924,7 +2049,10 @@
             "path": "navSize",
             "equals": "lg"
           },
-          "basePx": 102
+          "basePx": 102,
+          "fontScalePx": {
+            "basePx": -126.7
+          }
         },
         {
           "key": "headerRow2",
@@ -1947,7 +2075,7 @@
           },
           "basePx": 20,
           "fontScalePx": {
-            "basePx": 13.3
+            "basePx": 20
           }
         }
       ]
@@ -1955,7 +2083,7 @@
     "enum": {
       "minPx": 74,
       "minRowsDefaultGrid": 3,
-      "fontScalePx": 20,
+      "fontScalePx": 33.3,
       "atWidthPx": 160,
       "modifiers": [
         {
@@ -1965,7 +2093,10 @@
             "path": "selectSize",
             "equals": "md"
           },
-          "basePx": 8
+          "basePx": 8,
+          "fontScalePx": {
+            "basePx": 6.7
+          }
         },
         {
           "key": "selectSize=lg",
@@ -1974,7 +2105,10 @@
             "path": "selectSize",
             "equals": "lg"
           },
-          "basePx": 16
+          "basePx": 16,
+          "fontScalePx": {
+            "basePx": 6.7
+          }
         },
         {
           "key": "headerRow2",
@@ -1997,7 +2131,7 @@
           },
           "basePx": 20,
           "fontScalePx": {
-            "basePx": 13.3
+            "basePx": 20
           }
         }
       ]
@@ -2005,6 +2139,7 @@
     "fill": {
       "minPx": 60,
       "minRowsDefaultGrid": 3,
+      "fontScalePx": 20,
       "atWidthPx": 160,
       "modifiers": [
         {
@@ -2036,6 +2171,7 @@
     "gauge": {
       "minPx": 162,
       "minRowsDefaultGrid": 6,
+      "fontScalePx": 20,
       "atWidthPx": 160,
       "modifiers": [
         {
@@ -2127,10 +2263,10 @@
         }
       ]
     },
-    "httpRequest": {
-      "minPx": 96,
-      "minRowsDefaultGrid": 4,
-      "fontScalePx": 20,
+    "historytable": {
+      "minPx": 174,
+      "minRowsDefaultGrid": 7,
+      "fontScalePx": 140,
       "atWidthPx": 160,
       "modifiers": [
         {
@@ -2159,10 +2295,170 @@
         }
       ]
     },
+    "httpRequest": {
+      "minPx": 96,
+      "minRowsDefaultGrid": 4,
+      "fontScalePx": 53.3,
+      "atWidthPx": 160,
+      "modifiers": [
+        {
+          "key": "headerRow2",
+          "label": "zweite Kopfzeile (headerItems auf r2-*, titleRow 2 oder iconPlace r2-*)",
+          "when": {
+            "any": [
+              {
+                "path": "headerItems[].slot",
+                "startsWith": "r2-"
+              },
+              {
+                "path": "titleRow",
+                "equals": 2
+              },
+              {
+                "path": "iconPlace",
+                "startsWith": "r2-"
+              }
+            ]
+          },
+          "basePx": 20,
+          "fontScalePx": {
+            "basePx": 13.4
+          }
+        }
+      ]
+    },
     "input": {
       "minPx": 76,
       "minRowsDefaultGrid": 3,
-      "fontScalePx": 20,
+      "fontScalePx": 40,
+      "atWidthPx": 200,
+      "modifiers": [
+        {
+          "key": "headerRow2",
+          "label": "zweite Kopfzeile (headerItems auf r2-*, titleRow 2 oder iconPlace r2-*)",
+          "when": {
+            "any": [
+              {
+                "path": "headerItems[].slot",
+                "startsWith": "r2-"
+              },
+              {
+                "path": "titleRow",
+                "equals": 2
+              },
+              {
+                "path": "iconPlace",
+                "startsWith": "r2-"
+              }
+            ]
+          },
+          "basePx": 20,
+          "fontScalePx": {
+            "basePx": 13.3
+          }
+        }
+      ]
+    },
+    "jsontable": {
+      "minPx": 266,
+      "minRowsDefaultGrid": 10,
+      "fontScalePx": 233.3,
+      "atWidthPx": 240,
+      "modifiers": [
+        {
+          "key": "headerRow2",
+          "label": "zweite Kopfzeile (headerItems auf r2-*, titleRow 2 oder iconPlace r2-*)",
+          "when": {
+            "any": [
+              {
+                "path": "headerItems[].slot",
+                "startsWith": "r2-"
+              },
+              {
+                "path": "titleRow",
+                "equals": 2
+              },
+              {
+                "path": "iconPlace",
+                "startsWith": "r2-"
+              }
+            ]
+          },
+          "basePx": 20,
+          "fontScalePx": {
+            "basePx": 13.4
+          }
+        }
+      ]
+    },
+    "knob": {
+      "minPx": 58,
+      "minRowsDefaultGrid": 3,
+      "fontScalePx": 13.3,
+      "atWidthPx": 120,
+      "modifiers": [
+        {
+          "key": "headerRow2",
+          "label": "zweite Kopfzeile (headerItems auf r2-*, titleRow 2 oder iconPlace r2-*)",
+          "when": {
+            "any": [
+              {
+                "path": "headerItems[].slot",
+                "startsWith": "r2-"
+              },
+              {
+                "path": "titleRow",
+                "equals": 2
+              },
+              {
+                "path": "iconPlace",
+                "startsWith": "r2-"
+              }
+            ]
+          },
+          "basePx": 20,
+          "fontScalePx": {
+            "basePx": 13.4
+          }
+        }
+      ]
+    },
+    "light": {
+      "minPx": 78,
+      "minRowsDefaultGrid": 3,
+      "fontScalePx": 40,
+      "atWidthPx": 160,
+      "modifiers": [
+        {
+          "key": "headerRow2",
+          "label": "zweite Kopfzeile (headerItems auf r2-*, titleRow 2 oder iconPlace r2-*)",
+          "when": {
+            "any": [
+              {
+                "path": "headerItems[].slot",
+                "startsWith": "r2-"
+              },
+              {
+                "path": "titleRow",
+                "equals": 2
+              },
+              {
+                "path": "iconPlace",
+                "startsWith": "r2-"
+              }
+            ]
+          },
+          "basePx": 20,
+          "fontScalePx": {
+            "basePx": 20
+          }
+        }
+      ]
+    },
+    "list": {
+      "minPx": 198,
+      "minRowsDefaultGrid": 7,
+      "fontScalePx": 80,
       "atWidthPx": 200,
       "modifiers": [
         {
@@ -2191,141 +2487,13 @@
         }
       ]
     },
-    "jsontable": {
-      "minPx": 266,
-      "minRowsDefaultGrid": 10,
-      "fontScalePx": 6.7,
-      "atWidthPx": 240,
-      "modifiers": [
-        {
-          "key": "headerRow2",
-          "label": "zweite Kopfzeile (headerItems auf r2-*, titleRow 2 oder iconPlace r2-*)",
-          "when": {
-            "any": [
-              {
-                "path": "headerItems[].slot",
-                "startsWith": "r2-"
-              },
-              {
-                "path": "titleRow",
-                "equals": 2
-              },
-              {
-                "path": "iconPlace",
-                "startsWith": "r2-"
-              }
-            ]
-          },
-          "basePx": 20,
-          "fontScalePx": {
-            "basePx": 13.3
-          }
-        }
-      ]
-    },
-    "knob": {
-      "minPx": 58,
-      "minRowsDefaultGrid": 3,
-      "fontScalePx": 6.7,
-      "atWidthPx": 120,
-      "modifiers": [
-        {
-          "key": "headerRow2",
-          "label": "zweite Kopfzeile (headerItems auf r2-*, titleRow 2 oder iconPlace r2-*)",
-          "when": {
-            "any": [
-              {
-                "path": "headerItems[].slot",
-                "startsWith": "r2-"
-              },
-              {
-                "path": "titleRow",
-                "equals": 2
-              },
-              {
-                "path": "iconPlace",
-                "startsWith": "r2-"
-              }
-            ]
-          },
-          "basePx": 20,
-          "fontScalePx": {
-            "basePx": 13.3
-          }
-        }
-      ]
-    },
-    "light": {
-      "minPx": 78,
-      "minRowsDefaultGrid": 3,
-      "fontScalePx": 26.7,
-      "atWidthPx": 160,
-      "modifiers": [
-        {
-          "key": "headerRow2",
-          "label": "zweite Kopfzeile (headerItems auf r2-*, titleRow 2 oder iconPlace r2-*)",
-          "when": {
-            "any": [
-              {
-                "path": "headerItems[].slot",
-                "startsWith": "r2-"
-              },
-              {
-                "path": "titleRow",
-                "equals": 2
-              },
-              {
-                "path": "iconPlace",
-                "startsWith": "r2-"
-              }
-            ]
-          },
-          "basePx": 20,
-          "fontScalePx": {
-            "basePx": 13.3
-          }
-        }
-      ]
-    },
-    "list": {
-      "minPx": 198,
-      "minRowsDefaultGrid": 7,
-      "fontScalePx": 66.7,
-      "atWidthPx": 200,
-      "modifiers": [
-        {
-          "key": "headerRow2",
-          "label": "zweite Kopfzeile (headerItems auf r2-*, titleRow 2 oder iconPlace r2-*)",
-          "when": {
-            "any": [
-              {
-                "path": "headerItems[].slot",
-                "startsWith": "r2-"
-              },
-              {
-                "path": "titleRow",
-                "equals": 2
-              },
-              {
-                "path": "iconPlace",
-                "startsWith": "r2-"
-              }
-            ]
-          },
-          "basePx": 20,
-          "fontScalePx": {
-            "basePx": 13.3
-          }
-        }
-      ]
-    },
     "mediaplayer": {
       "minPx": 142,
       "minRowsDefaultGrid": 6,
       "notIncluded": [
         "gemessen mit Titel, Interpret, Abspielzustand, Lautstärke und den vier Tasten. Cover, Chips und die Fortschrittsleiste ändern die Höhe"
       ],
-      "fontScalePx": 66.7,
+      "fontScalePx": 106.7,
       "atWidthPx": 280,
       "modifiers": [
         {
@@ -2363,10 +2531,42 @@
         }
       ]
     },
+    "scenes": {
+      "minPx": 170,
+      "minRowsDefaultGrid": 6,
+      "fontScalePx": 80,
+      "atWidthPx": 160,
+      "modifiers": [
+        {
+          "key": "headerRow2",
+          "label": "zweite Kopfzeile (headerItems auf r2-*, titleRow 2 oder iconPlace r2-*)",
+          "when": {
+            "any": [
+              {
+                "path": "headerItems[].slot",
+                "startsWith": "r2-"
+              },
+              {
+                "path": "titleRow",
+                "equals": 2
+              },
+              {
+                "path": "iconPlace",
+                "startsWith": "r2-"
+              }
+            ]
+          },
+          "basePx": 20,
+          "fontScalePx": {
+            "basePx": 20
+          }
+        }
+      ]
+    },
     "shutter": {
       "minPx": 114,
       "minRowsDefaultGrid": 5,
-      "fontScalePx": 40,
+      "fontScalePx": 53.3,
       "atWidthPx": 160,
       "modifiers": [
         {
@@ -2378,7 +2578,7 @@
           },
           "basePx": 60,
           "fontScalePx": {
-            "basePx": 26.7
+            "basePx": 33.4
           }
         },
         {
@@ -2402,7 +2602,7 @@
           },
           "basePx": 20,
           "fontScalePx": {
-            "basePx": 13.3
+            "basePx": 13.4
           }
         }
       ]
@@ -2451,7 +2651,7 @@
     "stateimage": {
       "minPx": 96,
       "minRowsDefaultGrid": 4,
-      "fontScalePx": 20,
+      "fontScalePx": 66.7,
       "atWidthPx": 160,
       "modifiers": [
         {
@@ -2480,11 +2680,14 @@
         }
       ]
     },
-    "switch": {
-      "minPx": 68,
-      "minRowsDefaultGrid": 3,
-      "fontScalePx": 26.7,
-      "atWidthPx": 160,
+    "statusoverview": {
+      "minPx": 194,
+      "minRowsDefaultGrid": 7,
+      "notIncluded": [
+        "gemessen mit vier Zeilen EINER Kategorie (maxRows 4). Die Zeilen dieses Widgets entstehen erst zur Laufzeit — mit maxRows steht die Zeilenzahl fest und aura_measure rechnet genau: siehe counted.statusoverview"
+      ],
+      "fontScalePx": 186.7,
+      "atWidthPx": 120,
       "modifiers": [
         {
           "key": "headerRow2",
@@ -2512,10 +2715,42 @@
         }
       ]
     },
+    "switch": {
+      "minPx": 68,
+      "minRowsDefaultGrid": 3,
+      "fontScalePx": 40,
+      "atWidthPx": 160,
+      "modifiers": [
+        {
+          "key": "headerRow2",
+          "label": "zweite Kopfzeile (headerItems auf r2-*, titleRow 2 oder iconPlace r2-*)",
+          "when": {
+            "any": [
+              {
+                "path": "headerItems[].slot",
+                "startsWith": "r2-"
+              },
+              {
+                "path": "titleRow",
+                "equals": 2
+              },
+              {
+                "path": "iconPlace",
+                "startsWith": "r2-"
+              }
+            ]
+          },
+          "basePx": 20,
+          "fontScalePx": {
+            "basePx": 20
+          }
+        }
+      ]
+    },
     "thermostat": {
       "minPx": 144,
       "minRowsDefaultGrid": 6,
-      "fontScalePx": 20,
+      "fontScalePx": 100,
       "atWidthPx": 200,
       "modifiers": [
         {
@@ -2562,75 +2797,8 @@
     "value": {
       "minPx": 72,
       "minRowsDefaultGrid": 3,
-      "fontScalePx": 26.7,
+      "fontScalePx": 46.7,
       "atWidthPx": 160,
-      "modifiers": [
-        {
-          "key": "headerRow2",
-          "label": "zweite Kopfzeile (headerItems auf r2-*, titleRow 2 oder iconPlace r2-*)",
-          "when": {
-            "any": [
-              {
-                "path": "headerItems[].slot",
-                "startsWith": "r2-"
-              },
-              {
-                "path": "titleRow",
-                "equals": 2
-              },
-              {
-                "path": "iconPlace",
-                "startsWith": "r2-"
-              }
-            ]
-          },
-          "basePx": 20,
-          "fontScalePx": {
-            "basePx": 20
-          }
-        }
-      ]
-    },
-    "windowcontact": {
-      "minPx": 68,
-      "minRowsDefaultGrid": 3,
-      "fontScalePx": 26.7,
-      "atWidthPx": 160,
-      "modifiers": [
-        {
-          "key": "headerRow2",
-          "label": "zweite Kopfzeile (headerItems auf r2-*, titleRow 2 oder iconPlace r2-*)",
-          "when": {
-            "any": [
-              {
-                "path": "headerItems[].slot",
-                "startsWith": "r2-"
-              },
-              {
-                "path": "titleRow",
-                "equals": 2
-              },
-              {
-                "path": "iconPlace",
-                "startsWith": "r2-"
-              }
-            ]
-          },
-          "basePx": 20,
-          "fontScalePx": {
-            "basePx": 13.3
-          }
-        }
-      ]
-    },
-    "statusoverview": {
-      "minPx": 194,
-      "minRowsDefaultGrid": 7,
-      "notIncluded": [
-        "gemessen mit vier Zeilen EINER Kategorie (maxRows 4). Die Zeilen dieses Widgets entstehen erst zur Laufzeit — mit maxRows steht die Zeilenzahl fest und aura_measure rechnet genau: siehe counted.statusoverview"
-      ],
-      "fontScalePx": 186.7,
-      "atWidthPx": 120,
       "modifiers": [
         {
           "key": "headerRow2",
@@ -2664,55 +2832,9 @@
       "notIncluded": [
         "gemessen mit fünf Vorhersagetagen (der Standard). Mit bekanntem forecastDays rechnet aura_measure genau: siehe counted.weather"
       ],
+      "fontScalePx": 6.7,
       "atWidthPx": 200,
       "modifiers": [
-        {
-          "key": "headerRow2",
-          "label": "zweite Kopfzeile (headerItems auf r2-*, titleRow 2 oder iconPlace r2-*)",
-          "when": {
-            "any": [
-              {
-                "path": "headerItems[].slot",
-                "startsWith": "r2-"
-              },
-              {
-                "path": "titleRow",
-                "equals": 2
-              },
-              {
-                "path": "iconPlace",
-                "startsWith": "r2-"
-              }
-            ]
-          },
-          "basePx": 20,
-          "fontScalePx": {
-            "basePx": 13.3
-          }
-        }
-      ]
-    },
-    "countdown": {
-      "minPx": 116,
-      "minRowsDefaultGrid": 5,
-      "notIncluded": [
-        "gemessen mit den Standard-Schriftgrößen (presetFontSize/stateFontSize 10 px). Größere Werte machen die Chip-Zeile bzw. die Titelzeile höher - die Höhe dann am Ergebnis prüfen"
-      ],
-      "fontScalePx": 6.7,
-      "atWidthPx": 120,
-      "modifiers": [
-        {
-          "key": "presets",
-          "label": "Vorgaben-Chips (presets)",
-          "when": {
-            "path": "presets",
-            "nonEmpty": true
-          },
-          "basePx": 50,
-          "fontScalePx": {
-            "basePx": 113.3
-          }
-        },
         {
           "key": "headerRow2",
           "label": "zweite Kopfzeile (headerItems auf r2-*, titleRow 2 oder iconPlace r2-*)",
@@ -2739,11 +2861,11 @@
         }
       ]
     },
-    "historytable": {
-      "minPx": 174,
-      "minRowsDefaultGrid": 7,
-      "fontScalePx": 6.7,
-      "atWidthPx": 160,
+    "webcomponent": {
+      "minPx": 36,
+      "minRowsDefaultGrid": 2,
+      "fontScalePx": 20,
+      "atWidthPx": 200,
       "modifiers": [
         {
           "key": "headerRow2",
@@ -2764,17 +2886,17 @@
               }
             ]
           },
-          "basePx": 20,
+          "basePx": 24,
           "fontScalePx": {
             "basePx": 13.3
           }
         }
       ]
     },
-    "scenes": {
-      "minPx": 170,
-      "minRowsDefaultGrid": 6,
-      "fontScalePx": 66.7,
+    "windowcontact": {
+      "minPx": 68,
+      "minRowsDefaultGrid": 3,
+      "fontScalePx": 40,
       "atWidthPx": 160,
       "modifiers": [
         {
@@ -2798,39 +2920,7 @@
           },
           "basePx": 20,
           "fontScalePx": {
-            "basePx": 13.3
-          }
-        }
-      ]
-    },
-    "announcements": {
-      "minPx": 92,
-      "minRowsDefaultGrid": 4,
-      "fontScalePx": 106.7,
-      "atWidthPx": 160,
-      "modifiers": [
-        {
-          "key": "headerRow2",
-          "label": "zweite Kopfzeile (headerItems auf r2-*, titleRow 2 oder iconPlace r2-*)",
-          "when": {
-            "any": [
-              {
-                "path": "headerItems[].slot",
-                "startsWith": "r2-"
-              },
-              {
-                "path": "titleRow",
-                "equals": 2
-              },
-              {
-                "path": "iconPlace",
-                "startsWith": "r2-"
-              }
-            ]
-          },
-          "basePx": 20,
-          "fontScalePx": {
-            "basePx": 13.3
+            "basePx": 20
           }
         }
       ]
@@ -2840,8 +2930,11 @@
     "iframe": "zeigt eine fremde Seite — die Höhe bestimmt der Inhalt, nicht das Widget",
     "camera": "Videostream, Seitenverhältnis der Kamera",
     "image": "Höhe folgt dem Bild",
+    "slideshow": "Bild füllt jede Höhe, Seitenverhältnis der Fotos; Layout \"viewer\" braucht zusätzlich eine Leiste (ca. 34 px)",
+    "feed": "Artikel entstehen erst zur Laufzeit aus den Feeds; Liste/Karten scrollen. \"ticker\" braucht eine Zeile (h 3), \"single\" etwa h 6",
     "map": "Karte füllt jede Höhe",
     "group": "Höhe ergibt sich aus den Kindern (groupRows)",
+    "devicecard": "Höhe ergibt sich aus den Kindern (wie group, groupRows)",
     "panels": "Höhe ergibt sich aus den Kindern",
     "universal": "Höhe ergibt sich aus den Kindern",
     "mirror": "spiegelt ein anderes Widget",
@@ -2860,9 +2953,6 @@
     "loadtimes": "Zeilen entstehen erst zur Laufzeit",
     "menu": "Höhe folgt den Menüeinträgen des Dashboards",
     "html": "freies HTML",
-    "adapterstatus": "Zeilen entstehen erst zur Laufzeit",
-    "devicecard": "Höhe ergibt sich aus den Kindern (wie group, groupRows)",
-    "slideshow": "Bild füllt jede Höhe, Seitenverhältnis der Fotos; Layout \"viewer\" braucht zusätzlich eine Leiste (ca. 34 px)",
-    "feed": "Artikel entstehen erst zur Laufzeit aus den Feeds; Liste/Karten scrollen. \"ticker\" braucht eine Zeile (h 3), \"single\" etwa h 6"
+    "adapterstatus": "Zeilen entstehen erst zur Laufzeit"
   }
 }
