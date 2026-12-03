@@ -1,7 +1,7 @@
 {
   "$meta": {
     "name": "AURA widget schema",
-    "auraVersion": "1.14.0",
+    "auraVersion": "1.14.1",
     "generator": "tools/schema/gen-widget-schema.mjs",
     "purpose": "Describes every AURA widget type so a JSON widget/tab config can be generated and pasted into the dashboard editor (\"Widget importieren\").",
     "usage": [
@@ -23273,6 +23273,13 @@
             "card",
             "minimal",
             "count"
+          ]
+        },
+        "markSnoozed": {
+          "type": "boolean",
+          "description": "Mit „Später“ zurückgestellte Einträge kennzeichnen: Chip „später · bis <Datum>“ hinter dem Namen, grauer Punkt (Standard false). Ohne die Option steht „zurückgestellt bis …“ nur im Merk-Hinweis der zweiten Zeile. Braucht die Merkliste (latchBattery/latchUnreach/latchAlarm).",
+          "onlyLayouts": [
+            "twoline"
           ]
         },
         "maxAgeDays": {

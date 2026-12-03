@@ -1140,6 +1140,16 @@ export const WIDGET_OPTION_NOTES = {
             'allClearText',
         ].map((k) => [k, { onlyLayouts: ['default', 'compact', 'table', 'twoline', 'card', 'minimal', 'count'] }]),
         [
+            'markSnoozed',
+            {
+                onlyLayouts: ['twoline'],
+                description:
+                    'Mit „Später“ zurückgestellte Einträge kennzeichnen: Chip „später · bis <Datum>“ hinter dem ' +
+                    'Namen, grauer Punkt (Standard false). Ohne die Option steht „zurückgestellt bis …“ nur im ' +
+                    'Merk-Hinweis der zweiten Zeile. Braucht die Merkliste (latchBattery/latchUnreach/latchAlarm).',
+            },
+        ],
+        [
             'categoryCount',
             {
                 onlyLayouts: ['default', 'table', 'twoline'],

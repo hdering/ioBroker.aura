@@ -185,7 +185,8 @@ Diese vier setzt jedes Widget selbst — sie sind der Weg, Titel, Icon oder Wert
 | `.aura-map-pin` | Markierung im Karten-Widget |
 | `.aura-msg-html` | HTML-Inhalt einer Meldung (Titel und Text) |
 | `.aura-html-fill` | HTML-Zelle der JSON-Tabelle mit `Breite füllen` |
-| `.aura-status-row-2l` | Statusübersicht: Zeile im Layout „Zweizeilig“ (`twoline`); `data-latch` trägt `active` · `muted` |
+| `.aura-status-row-2l` | Statusübersicht: Zeile im Layout „Zweizeilig“ (`twoline`); `data-latch` trägt `active` · `muted`, `data-snoozed` bei zurückgestellten Einträgen |
+| `.aura-status-2l-snoozed` | Statusübersicht: Chip „später · bis …“ hinter dem Namen (Option „Zurückgestellte kennzeichnen“) |
 | `.aura-status-action` · `.aura-status-action-lg` | Statusübersicht: Knopf am Zeilenende, große Form der zweizeiligen Zeile |
 | `.aura-status-action-ack` · `-snooze` · `-ignore` · `-unignore` | Statusübersicht: die einzelnen Merklisten-Knöpfe (Gewechselt/Quittieren, Später, Ignorieren, Aufnehmen) |
 | `.aura-status-history-row` · `.aura-status-history-reason` | Statusübersicht: Zeile im Layout „Zuletzt gewechselt“ (`history`), `data-reason` trägt `ack` · `auto`; Kennzeichen „per Knopf“/„automatisch“ |

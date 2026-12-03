@@ -284,6 +284,8 @@ export interface StatusOverviewOptions extends RowPopupOptions {
     latchRecheckDays?: number;
     /** How long "Später" puts an entry back, in days (default 2). */
     latchSnoozeDays?: number;
+    /** Zweizeilig: mark an entry put back with "Später" — chip "später · bis …" behind the name, grey dot (default false). */
+    markSnoozed?: boolean;
     /** Batteries: close automatically when the voltage (OPERATING_VOLTAGE) or the percent value clearly jumps up (default false). */
     latchAutoClose?: boolean;
     /** Ask before "Gewechselt"/"Quittieren" — the first tap arms the button, the second closes (default true). */

@@ -15,6 +15,7 @@ import {
     Hand,
     Zap,
     RotateCcw,
+    Clock,
     type LucideIcon,
 } from 'lucide-react';
 import type { WidgetProps, ioBrokerState } from '../../types';
@@ -1533,7 +1534,11 @@ function StatusOverviewLive({ config, editMode }: WidgetProps) {
     // Dot · name on line 1 · reading and facts muted on line 2 · touch buttons on the
     // right. No tinted background and no muting of quiet entries: line 2 says it.
     const twoLine = layout === 'twoline';
+    /** Option markSnoozed: an entry put back with "Später" carries a chip and a grey dot. */
+    const snoozedMark = (item: StatusItem) =>
+        opts.markSnoozed && !item.ignored && item.latch?.snoozedUntil ? item.latch.snoozedUntil : null;
     const dotColorFor = (item: StatusItem) => {
+        if (snoozedMark(item)) return 'var(--text-secondary)';
         if (item.severity === 'ok') return 'var(--accent-green, #22c55e)';
         const own = opts.categoryColors?.[item.category];
         if (own) return own;
@@ -1644,10 +1649,18 @@ function StatusOverviewLive({ config, editMode }: WidgetProps) {
                 aria-hidden
             />
         );
+        const snoozedUntil = snoozedMark(item);
         const textsOf = (slot: StatusRowSlot) =>
             shownParts
                 .filter((p) => p.slot === slot && p.key !== 'name' && p.key !== 'icon')
-                .map((p) => partText(item, p.key))
+                .map((p) =>
+                    // The chip says "bis …" already — not twice in the facts.
+                    snoozedUntil && p.key === 'facts'
+                        ? latchFacts(item, false, true)
+                              .filter((f) => !f.startsWith('zurückgestellt bis'))
+                              .join(' · ') || null
+                        : partText(item, p.key),
+                )
                 .filter(Boolean)
                 .join(' · ');
         const iconSlot = shownParts.find((p) => p.key === 'icon')?.slot;
@@ -1662,6 +1675,7 @@ function StatusOverviewLive({ config, editMode }: WidgetProps) {
                 className="aura-status-row-2l flex items-center gap-x-3 gap-y-2 flex-wrap min-w-0"
                 data-latch={item.latch ? (isMuted(item) ? 'muted' : 'active') : undefined}
                 data-ignored={item.ignored ? '' : undefined}
+                data-snoozed={snoozedUntil ? '' : undefined}
                 style={{
                     padding: '8px 0',
                     borderTop: first ? undefined : '1px solid var(--widget-border)',
@@ -1673,6 +1687,20 @@ function StatusOverviewLive({ config, editMode }: WidgetProps) {
                 <div className="min-w-0" style={{ flex: '1 1 10rem' }}>
                     <div className="text-sm font-semibold break-words" style={{ color: 'var(--text-primary)' }}>
                         {labelFor(item)}
+                        {snoozedUntil && (
+                            <span
+                                className="aura-status-2l-snoozed ml-1.5 inline-flex items-center gap-1 rounded-full px-1.5 align-middle text-xs font-medium whitespace-nowrap"
+                                title={`Mit „Später“ zurückgestellt bis ${formatDay(snoozedUntil)}`}
+                                style={{
+                                    color: 'var(--text-secondary)',
+                                    border: '1px solid var(--widget-border)',
+                                    lineHeight: 1.5,
+                                }}
+                            >
+                                <Clock size={11} aria-hidden />
+                                später · bis {formatDay(snoozedUntil)}
+                            </span>
+                        )}
                         {line1 && (
                             <span
                                 className="aura-status-2l-line1 ml-1.5 text-xs font-normal"

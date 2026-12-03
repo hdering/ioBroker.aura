@@ -355,7 +355,10 @@ const ACTION = {
         (await latchSum.textContent()).includes('Batterien: an'),
         await latchSum.textContent(),
     );
-    check('shared latch settings usable', (await card.locator('.aura-cfg-unavailable').count()) === 0);
+    check(
+        'shared latch settings usable',
+        (await card.locator('.aura-cfg-unavailable:not([data-mark-snoozed] *)').count()) === 0,
+    );
     check(
         'shared latch settings appear',
         (await dlg.locator('label:text-is("Nachkontrolle nach Schließen (Tage)")').count()) === 1,
@@ -600,6 +603,34 @@ const rows2 = (page) =>
         !snoozed?.buttons.some((b) => b.text.includes('später')),
         JSON.stringify(snoozed?.buttons),
     );
+    check('twoline: no snooze chip without markSnoozed', (await page.locator('.aura-status-2l-snoozed').count()) === 0);
+    await ctx.close();
+}
+{
+    // Option markSnoozed: chip "später · bis …" behind the name, grey dot, no "zurückgestellt bis" twice.
+    const now = Date.now();
+    const list = [{ ...LIST[0], snoozedUntil: now + 2 * DAY }, LIST[1]];
+    const { ctx, page } = await open({ latchBattery: true, markSnoozed: true }, list, 'twoline', 1400, 16);
+    const r = await page.$$eval('.aura-status-row-2l', (rows) =>
+        rows.map((row) => ({
+            snoozed: row.hasAttribute('data-snoozed'),
+            chip: row.querySelector('.aura-status-2l-snoozed')?.textContent ?? null,
+            sub: row.querySelector('.aura-status-2l-sub')?.textContent ?? '',
+            dot: getComputedStyle(row.querySelector('.aura-status-dot')).backgroundColor,
+        })),
+    );
+    const marked = r.filter((x) => x.snoozed);
+    check('markSnoozed: exactly the snoozed row marked', marked.length === 1, JSON.stringify(r));
+    check(
+        'markSnoozed: chip says until when',
+        /^später · bis \d\d\.\d\d\./.test(marked[0]?.chip ?? ''),
+        marked[0]?.chip,
+    );
+    check('markSnoozed: line 2 does not repeat it', !(marked[0]?.sub ?? '').includes('zurückgestellt'), marked[0]?.sub);
+    const other = r.find((x) => !x.snoozed);
+    check('markSnoozed: other row has no chip', other?.chip === null);
+    check('markSnoozed: snoozed dot differs from live dot', marked[0]?.dot !== other?.dot, JSON.stringify(r));
+    if (process.env.AURA_SHOT_DIR) await page.screenshot({ path: `${process.env.AURA_SHOT_DIR}/twoline-snoozed.png` });
     await ctx.close();
 }
 {

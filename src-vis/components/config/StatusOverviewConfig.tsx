@@ -1068,6 +1068,17 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
                             onChange={(v) => set({ latchConfirm: v ? undefined : false })}
                             label="Vor „Gewechselt“/„Quittieren“ zweimal tippen"
                         />
+                        <div data-mark-snoozed>
+                            <Unavailable
+                                reason={config.layout === 'twoline' ? undefined : 'Nur im Layout „Zweizeilig“'}
+                            >
+                                <Toggle
+                                    checked={!!o.markSnoozed}
+                                    onChange={(v) => set({ markSnoozed: v || undefined })}
+                                    label="Zurückgestellte kennzeichnen („später · bis …“)"
+                                />
+                            </Unavailable>
+                        </div>
                     </div>
                 </Unavailable>
             </SubGroup>
