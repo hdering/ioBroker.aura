@@ -33,6 +33,9 @@ import { useT, t } from '../../i18n';
 import { ColorPicker } from '../common/ColorPicker';
 import { ConfigModal } from './ConfigModal';
 import { MessageBuilder, emptyDraft } from './MessageBuilder';
+import { EffectPicker } from './EffectPicker';
+import { CARD_EFFECTS, ELEMENT_EFFECTS, type NavEffect } from '../../utils/condEffects';
+
 import {
     useRuleReorder,
     RuleDragHandle,
@@ -40,6 +43,9 @@ import {
     type RuleReorderProps,
     type RuleDragProps,
 } from './ruleReorder';
+
+/** A tab / section entry draws only these — glow and shake belong to a widget card. */
+const NAV_EFFECTS: NavEffect[] = ['pulse', 'blink', 'border'];
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -1054,6 +1060,19 @@ function ElementBlock({
                                     />
                                 </div>
                             )}
+                            <LabeledRow label={t('cond.partEffect')}>
+                                <EffectPicker
+                                    effect={e.effect}
+                                    speed={e.effectSpeed}
+                                    effects={ELEMENT_EFFECTS}
+                                    iconOnly={isIcon}
+                                    onChange={(effect, effectSpeed) =>
+                                        set({ effect: effect as ConditionElement['effect'], effectSpeed })
+                                    }
+                                    className="text-[10px] rounded px-1.5 py-1 focus:outline-none"
+                                    style={inputStyle}
+                                />
+                            </LabeledRow>
                         </>
                     )}
                 </div>
@@ -1234,23 +1253,26 @@ function ConditionRule({
                             >
                                 {t('cond.effect')}
                             </p>
-                            <select
-                                value={condition.effect ?? 'none'}
-                                onChange={(e) =>
-                                    onChange({ ...condition, effect: e.target.value as WidgetCondition['effect'] })
+                            {/* A tab / section entry knows the three effects it always had —
+                                glow and shake are drawn on a widget card only. */}
+                            <EffectPicker
+                                effect={condition.effect}
+                                speed={condition.effectSpeed}
+                                effects={nav ? NAV_EFFECTS : CARD_EFFECTS}
+                                onChange={(effect, effectSpeed) =>
+                                    onChange({
+                                        ...condition,
+                                        effect: (effect ?? 'none') as WidgetCondition['effect'],
+                                        effectSpeed,
+                                    })
                                 }
-                                className="w-full text-[11px] rounded-lg px-2 py-1.5 focus:outline-none"
+                                className="text-[11px] rounded-lg px-2 py-1.5 focus:outline-none"
                                 style={inputStyle}
-                            >
-                                <option value="none">{t('cond.noEffect')}</option>
-                                <option value="pulse">{t('cond.pulse')}</option>
-                                <option value="blink">{t('cond.blink')}</option>
-                                <option value="border">{t('cond.borderPulse')}</option>
-                            </select>
-                            {/* Only this effect has a ring to colour. */}
-                            {condition.effect === 'border' && (
+                            />
+                            {/* Only these effects have a ring to colour. */}
+                            {(condition.effect === 'border' || condition.effect === 'glow') && (
                                 <ColorField
-                                    label={t('cond.ringColor')}
+                                    label={condition.effect === 'glow' ? t('cond.glowColor') : t('cond.ringColor')}
                                     value={condition.style.ringColor}
                                     compact
                                     onChange={(v) => setStyle({ ringColor: v })}

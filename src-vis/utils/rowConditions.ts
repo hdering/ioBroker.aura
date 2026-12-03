@@ -3,6 +3,7 @@ import { isResolvedDpId } from './subDpTemplate';
 import { evaluateClause, OWN_DP_TOKEN } from './conditionEval';
 import { combineClauseHits } from './clauseLogic';
 import type { ElementConditionRule, ElementConditionTarget } from '../types';
+import { elementAnimation, type ElementEffect, type EffectSpeed } from './condEffects';
 
 /**
  * Conditional formatting for the rows of a list (issue #572).
@@ -33,7 +34,8 @@ export interface ElementCondResult {
     /** Text size in px; undefined = the size the row renders the part at. */
     fontSize?: number;
     text?: string;
-    effect?: 'pulse' | 'blink';
+    effect?: ElementEffect;
+    effectSpeed?: EffectSpeed;
     hide?: boolean;
     /** Greyed out and not operable (issue #889) — only read on 'row' and 'value'. */
     disable?: boolean;
@@ -110,7 +112,11 @@ function applyEffects(into: ElementCondResult, rule: ElementConditionRule): void
     if (rule.iconSize !== undefined) into.iconSize = rule.iconSize;
     if (rule.fontSize !== undefined) into.fontSize = rule.fontSize;
     if (rule.text !== undefined && rule.text !== '') into.text = rule.text;
-    if (rule.effect && rule.effect !== 'none') into.effect = rule.effect;
+    // Speed belongs to the effect it came with — a later rule's effect brings its own.
+    if (rule.effect && rule.effect !== 'none') {
+        into.effect = rule.effect;
+        into.effectSpeed = rule.effectSpeed;
+    }
     // Hiding is absorbing — a later rule never brings the element back.
     if (rule.hide) into.hide = true;
     // So is disabling: one rule that locks the element keeps it locked.
@@ -204,9 +210,10 @@ export function partOf(
         italic: row.italic,
         fontSize: row.fontSize,
         effect: row.effect,
+        effectSpeed: row.effectSpeed,
         ...(target === 'icon' ? { icon: row.icon, iconColor: row.iconColor, iconSize: row.iconSize } : null),
     };
-    return own ? { ...base, ...stripUndefined(own) } : base;
+    return own ? withOwnSpeed({ ...base, ...stripUndefined(own) }, own) : base;
 }
 
 /**
@@ -221,7 +228,13 @@ export function elementOf(res: RowCondResult | undefined): ElementCondResult {
     const row = res.row;
     const own = res.value;
     if (!row) return own ?? {};
-    return own ? { ...row, ...stripUndefined(own) } : row;
+    return own ? withOwnSpeed({ ...row, ...stripUndefined(own) }, own) : row;
+}
+
+/** An effect of the part keeps its own speed — "normal" (undefined) must not inherit the row's. */
+function withOwnSpeed(merged: ElementCondResult, own: ElementCondResult): ElementCondResult {
+    if (own.effect) merged.effectSpeed = own.effectSpeed;
+    return merged;
 }
 
 function stripUndefined(o: ElementCondResult): ElementCondResult {
@@ -236,9 +249,7 @@ function stripUndefined(o: ElementCondResult): ElementCondResult {
  * along instead of threading a className through a dozen components.
  */
 export function condAnimation(part: ElementCondResult | undefined): string | undefined {
-    if (part?.effect === 'pulse') return 'auraCondPulse 1.5s ease-in-out infinite';
-    if (part?.effect === 'blink') return 'blink 1s step-end infinite';
-    return undefined;
+    return elementAnimation(part?.effect, part?.effectSpeed);
 }
 
 /**

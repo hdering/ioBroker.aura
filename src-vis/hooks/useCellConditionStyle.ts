@@ -5,6 +5,7 @@ import { evaluateClause } from '../utils/conditionEval';
 import { combineClauseHits } from '../utils/clauseLogic';
 import { OWN_DP_TOKEN } from '../utils/conditionSources';
 import type { CustomCell, CellConditionRule } from '../types';
+import type { ElementEffect, EffectSpeed } from '../utils/condEffects';
 
 // Per-cell conditional formatting for the Universal Widget's custom grid.
 //
@@ -29,7 +30,8 @@ export interface CellCondResult {
     fontSize?: number;
     /** Replaces the cell's text — the same effect a list row's value has. */
     text?: string;
-    effect?: 'pulse' | 'blink';
+    effect?: ElementEffect;
+    effectSpeed?: EffectSpeed;
     hide?: boolean;
     /** Greyed out and not operable (issue #889). */
     disable?: boolean;
@@ -90,7 +92,10 @@ function evalRules(
         if (rule.iconColor) merged.iconColor = rule.iconColor;
         if (rule.fontSize !== undefined) merged.fontSize = rule.fontSize;
         if (rule.text !== undefined && rule.text !== '') merged.text = rule.text;
-        if (rule.effect && rule.effect !== 'none') merged.effect = rule.effect;
+        if (rule.effect && rule.effect !== 'none') {
+            merged.effect = rule.effect;
+            merged.effectSpeed = rule.effectSpeed;
+        }
         if (rule.hide) merged.hide = true;
         if (rule.disable) merged.disable = true;
     }

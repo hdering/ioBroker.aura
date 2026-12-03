@@ -30,6 +30,7 @@ import type { BadgeCorner, BadgeSize } from '../../types';
 import type { ResolvedBadge } from '../../hooks/useBadges';
 import { AuraIcon } from '../common/AuraIcon';
 import { ResizablePopover, usePanelWidth } from '../common/ResizablePopover';
+import { navEffectStyle } from '../../utils/condEffects';
 
 interface TabBarProps {
     readonly?: boolean;
@@ -370,7 +371,7 @@ export function TabBar({
     const renderTabs = () =>
         tabs.map((tab, idx) => (
             <TabConditionWrapper key={tab.id} tab={tab}>
-                {({ cssVars, bold, italic, effect, hidden, disabled }) => {
+                {({ cssVars, bold, italic, effect, effectSpeed, hidden, disabled }) => {
                     // Frontend or readonly preview: hide disabled / hidden / condition-hidden tabs
                     // (hidden tabs stay reachable via their direct slug URL — they are only
                     //  removed from the tab bar, not from the layout)
@@ -405,12 +406,7 @@ export function TabBar({
                                 ...ts,
                                 opacity: baseOpacity,
                                 ...(isDragTarget ? { boxShadow: '-2px 0 0 0 var(--accent)' } : {}),
-                                animation:
-                                    !editMode && effect === 'pulse'
-                                        ? 'tabPulse 1.5s ease-in-out infinite'
-                                        : !editMode && effect === 'blink'
-                                          ? 'tabBlink 1s step-end infinite'
-                                          : undefined,
+                                ...(editMode ? null : navEffectStyle(effect, effectSpeed)),
                             }}
                             onDragOver={
                                 editMode && !readonly

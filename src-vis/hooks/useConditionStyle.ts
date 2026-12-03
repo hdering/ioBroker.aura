@@ -19,6 +19,7 @@ import { freezeDraftTokens, resolveDraftForRow } from '../utils/notifyTemplate';
 import { isScreenshotMode } from '../store/persistManager';
 import { EMPTY_SET } from '../utils/conditionSet';
 import type { WidgetCondition, ConditionStyle, ConditionSet, ConditionPart, ConditionElement } from '../types';
+import type { CardEffect, ElementEffect, EffectSpeed } from '../utils/condEffects';
 
 // ── Debug logging ─────────────────────────────────────────────────────────────
 // End-user opt-in. Enable from DevTools console:
@@ -189,7 +190,9 @@ export interface ConditionResult {
     italic: boolean;
     /** Per-element appearance, keyed by element. */
     parts: Partial<Record<ConditionPart, ElementLook>>;
-    effect: 'pulse' | 'blink' | 'border' | null;
+    effect: CardEffect | null;
+    /** Speed of the card effect; undefined = normal. */
+    effectSpeed?: EffectSpeed;
     hidden: boolean; // widget should be hidden
     reflow: boolean; // remove from grid so others slide up
     /** Greyed out and not operable while a rule with `disableWidget` matches. */
@@ -206,6 +209,9 @@ export interface ElementLook {
     /** Text size in px — rides the same class + variable channel as `color`. */
     fontSize?: number;
     hide?: boolean;
+    /** Animation on this element alone — see utils/condEffects. */
+    effect?: ElementEffect;
+    effectSpeed?: EffectSpeed;
 }
 
 const EMPTY_PARTS: Partial<Record<ConditionPart, ElementLook>> = {};
@@ -280,7 +286,8 @@ function computeResult(
     let bold = false;
     let italic = false;
     let parts: Partial<Record<ConditionPart, ElementLook>> | null = null;
-    let effect: 'pulse' | 'blink' | 'border' | null = null;
+    let effect: CardEffect | null = null;
+    let effectSpeed: EffectSpeed | undefined;
     let hidden = false;
     let reflow = false;
     let disabled = false;
@@ -308,12 +315,19 @@ function computeResult(
                 if (el.italic !== undefined) look.italic = el.italic;
                 if (el.fontSize !== undefined) look.fontSize = el.fontSize;
                 if (el.show === false) look.hide = true;
+                if (el.effect && el.effect !== 'none') {
+                    look.effect = el.effect;
+                    look.effectSpeed = el.effectSpeed;
+                }
                 if (Object.keys(look).length) {
                     parts ??= {};
                     Object.assign((parts[part] ??= {}), look);
                 }
             }
-            if (cond.effect && cond.effect !== 'none') effect = cond.effect as 'pulse' | 'blink' | 'border';
+            if (cond.effect && cond.effect !== 'none') {
+                effect = cond.effect;
+                effectSpeed = cond.effectSpeed;
+            }
             // Absorbing like hiding: any matching rule that disables wins.
             if (cond.disableWidget) disabled = true;
         }
@@ -330,6 +344,7 @@ function computeResult(
         italic,
         parts: parts ?? EMPTY_PARTS,
         effect,
+        effectSpeed,
         hidden,
         reflow,
         disabled,
@@ -566,6 +581,7 @@ export function useConditionStyle(
             setResult((prev) => {
                 if (
                     prev.effect === next.effect &&
+                    prev.effectSpeed === next.effectSpeed &&
                     prev.bold === next.bold &&
                     prev.italic === next.italic &&
                     JSON.stringify(prev.parts) === JSON.stringify(next.parts) &&

@@ -1193,6 +1193,8 @@ check('conditions.elements has a shape now, keys and fields included', () => {
     assert.deepEqual(Object.keys(schema.types.ConditionElement.fields).sort(), [
         'bold',
         'color',
+        'effect',
+        'effectSpeed',
         'fontSize',
         'icon',
         'iconSize',

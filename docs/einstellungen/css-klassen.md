@@ -208,12 +208,13 @@ Setzt eine [Bedingung](./editor) einen Effekt, landet die passende Klasse auf de
 | Selektor | trifft |
 | --- | --- |
 | `.aura-cond-bold` · `.aura-cond-italic` | ganze Karte fett bzw. kursiv |
-| `.aura-cond-ring` | Rahmeneffekt |
+| `.aura-cond-ring` · `.aura-cond-glow` | Rahmeneffekt bzw. Leuchten (Farbe `--cond-ring`) |
+| `.aura-cond-fx-pulse` · `.aura-cond-fx-blink` · `.aura-cond-fx-shake` | Pulsieren, Blinken, Wackeln der Karte (Dauerfaktor `--aura-fx-speed`) |
 | `.aura-cond-disabled` · `.aura-cond-disabled-veil` | deaktivierte Karte bzw. ihre Abdeckung (Aussehen über `--widget-disabled-*`) |
 | `.aura-cond-el-disabled` · `.aura-tab-cond-disabled` | per Bedingung deaktivierte Zeile/Wert/Zelle bzw. deaktivierter Tab |
-| `.aura-cond-title-*` | Titel: `-color`, `-bold`, `-italic`, `-size`, `-hide` |
-| `.aura-cond-icon-*` | Icon: `-color`, `-hide` |
-| `.aura-cond-value-*` | Wert: `-color`, `-bold`, `-italic`, `-size`, `-hide` |
+| `.aura-cond-title-*` | Titel: `-color`, `-bold`, `-italic`, `-size`, `-hide`, `-fx` (Animation `--cond-title-fx`) |
+| `.aura-cond-icon-*` | Icon: `-color`, `-hide`, `-fx` (Animation `--cond-icon-fx`) |
+| `.aura-cond-value-*` | Wert: `-color`, `-bold`, `-italic`, `-size`, `-hide`, `-fx` (Animation `--cond-value-fx`) |
 
 ## Verbindung verloren
 

@@ -6,6 +6,7 @@ import { splitDpRef, resolveDpValue } from '../utils/dpRef';
 import { conditionHides } from '../utils/conditionEval';
 import { evaluateConditionWithSource } from '../utils/conditionSources';
 import type { WidgetCondition, ConditionStyle } from '../types';
+import type { NavEffect, EffectSpeed } from '../utils/condEffects';
 
 function styleToTabVars(style: ConditionStyle): Record<string, string> {
     const v: Record<string, string> = {};
@@ -28,7 +29,8 @@ export interface TabConditionResult {
     cssVars: Record<string, string>;
     bold: boolean;
     italic: boolean;
-    effect: 'pulse' | 'blink' | 'border' | null;
+    effect: NavEffect | null;
+    effectSpeed?: EffectSpeed;
     hidden: boolean;
     /** Greyed out and not clickable while a rule with `disableWidget` matches (issue #889). */
     disabled: boolean;
@@ -85,7 +87,8 @@ export function useTabConditionStyle(rawConditions?: WidgetCondition[]): TabCond
             const merged: Record<string, string> = {};
             let bold = false;
             let italic = false;
-            let effect: 'pulse' | 'blink' | 'border' | null = null;
+            let effect: NavEffect | null = null;
+            let effectSpeed: EffectSpeed | undefined;
             let hidden = false;
             let disabled = false;
 
@@ -98,7 +101,11 @@ export function useTabConditionStyle(rawConditions?: WidgetCondition[]): TabCond
                     Object.assign(merged, styleToTabVars(cond.style));
                     if (cond.style.bold !== undefined) bold = cond.style.bold;
                     if (cond.style.italic !== undefined) italic = cond.style.italic;
-                    if (cond.effect && cond.effect !== 'none') effect = cond.effect as 'pulse' | 'blink' | 'border';
+                    // glow / shake are card effects; the tab editor does not offer them.
+                    if (cond.effect === 'pulse' || cond.effect === 'blink' || cond.effect === 'border') {
+                        effect = cond.effect;
+                        effectSpeed = cond.effectSpeed;
+                    }
                     if (cond.disableWidget) disabled = true;
                 }
                 if (conditionHides(cond, matched)) hidden = true;
@@ -106,6 +113,7 @@ export function useTabConditionStyle(rawConditions?: WidgetCondition[]): TabCond
             setResult((prev) => {
                 if (
                     prev.effect === effect &&
+                    prev.effectSpeed === effectSpeed &&
                     prev.bold === bold &&
                     prev.italic === italic &&
                     prev.hidden === hidden &&
@@ -113,7 +121,7 @@ export function useTabConditionStyle(rawConditions?: WidgetCondition[]): TabCond
                     JSON.stringify(prev.cssVars) === JSON.stringify(merged)
                 )
                     return prev;
-                return { cssVars: merged, bold, italic, effect, hidden, disabled };
+                return { cssVars: merged, bold, italic, effect, effectSpeed, hidden, disabled };
             });
         };
 

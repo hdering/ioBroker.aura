@@ -353,8 +353,8 @@ Alles unterhalb der Klauseln greift, wenn die Regel zutrifft.
 | Effekt | Wirkung |
 | --- | --- |
 | Stil wenn aktiv | die ganze Karte: Akzent, Hintergrund, Rahmen, Rahmenbreite, Eckenradius, Deckkraft, Text, Text 2, Fett, Kursiv |
-| Elemente | je Element: Sichtbarkeit, Text bzw. Icon, Textgröße, Farbe, Schriftschnitt |
-| Effekt | `Pulsieren` · `Blinken` · `Nur Rand pulsiert` |
+| Elemente | je Element: Sichtbarkeit, Text bzw. Icon, Textgröße, Farbe, Schriftschnitt, Effekt |
+| Effekt | `Pulsieren` · `Blinken` · `Nur Rand pulsiert` · `Leuchten` · `Wackeln` — daneben die Geschwindigkeit (`langsam` · `normal` · `schnell`) |
 | Widget neu laden | Widget wird neu aufgebaut — eingebettete Inhalte laden erneut |
 | Sichtbarkeit steuern | `Ausblenden wenn erfüllt` · `Nur anzeigen wenn erfüllt`, optional mit Nachrücken |
 | Widget deaktivieren | grau hinterlegt, Bedienelemente und Klick-Aktion gesperrt, keine Schreibzugriffe; nur im Frontend |
@@ -372,6 +372,19 @@ Alles unterhalb der Klauseln greift, wenn die Regel zutrifft.
 `Nur Rand pulsiert` lässt den Inhalt lesbar und pulst nur einen Ring um die Karte. Die **Rand-Farbe**
 steht direkt unter der Auswahl; ohne sie nimmt der Ring die Rahmenfarbe der Regel, sonst den Akzent.
 `Pulsieren` und `Blinken` blenden dagegen die ganze Karte ab — also auch das, was sie anzeigt.
+`Leuchten` legt einen ruhigen Schein in der **Leucht-Farbe** um die Karte. Tabs und Bereiche kennen nur
+`Pulsieren` · `Blinken` · `Nur Rand pulsiert`.
+
+| Effekt auf ein Element | Wirkung | Wo |
+| --- | --- | --- |
+| `Pulsieren` · `Blinken` | blendet das Element ab | überall |
+| `Leuchten` | ruhiger Schein in der Farbe des Elements, ohne Bewegung | überall |
+| `Drehen` · `Drehen (gegen Uhrzeigersinn)` | dreht sich fortlaufend — z. B. Lüfter, Pumpe | nur Icon (bzw. Zelle) |
+| `Wenden` | dreht sich um die senkrechte Achse wie eine Münze | nur Icon (bzw. Zelle) |
+| `Wackeln` | kurzes Rütteln, dann Pause | überall |
+
+`Leuchten` hat keine Geschwindigkeit. Mit „Bewegung reduzieren“ im System stehen `Drehen`, `Wenden` und
+`Wackeln` still.
 
 Rahmenbreite, Eckenradius und Deckkraft sind Auswahllisten; ein von Hand eingetragener Wert bleibt
 als zusätzlicher Eintrag stehen. **Deckkraft** blendet die ganze Karte ab, Inhalt eingeschlossen —
@@ -440,7 +453,7 @@ Im Custom-Layout bieten alle wertführenden Zellen Bedingungen, dazu `Titel` · 
 Haupt-Datenpunkt des Widgets oder einen frei angegebenen.
 
 Der Regel-Dialog ist derselbe wie auf Widget-Ebene: links **Stil wenn aktiv** (Textgröße, Textfarbe,
-Hintergrund — nur bei „Ganze Zeile" —, Icon-Farbe, Fett, Kursiv) und darunter **Effekt** (`Pulsieren` · `Blinken`),
+Hintergrund — nur bei „Ganze Zeile" —, Icon-Farbe, Fett, Kursiv) und darunter **Effekt** mit Geschwindigkeit,
 rechts **Element** mit `Wirkt auf` und `Sichtbar` (`unverändert` · `anpassen` · `deaktivieren` · `ausblenden`). Text und
 Icon erscheinen erst bei `anpassen`, damit hinter dem Wort „unverändert" nichts steht, das doch wirkt.
 
@@ -455,7 +468,8 @@ Deaktivieren ist wie Ausblenden absorbierend.
 
 Schriftschnitt und Effekt gibt es auf beiden Ebenen — nur der Umfang unterscheidet sich: Farben und
 Sichtbarkeit wirken auf der Widget-Ebene auf die ganze Karte, auf der Element-Ebene auf genau ein Teil.
-`Nur Rand pulsiert` bleibt der Widget-Ebene vorbehalten: ein Text oder ein Icon hat keinen Rahmen.
+`Nur Rand pulsiert` bleibt der Widget-Ebene vorbehalten: ein Text oder ein Icon hat keinen Rahmen. `Drehen` und
+`Wenden` sind bei `Ganze Zeile`, `Name` und `Wert` ausgegraut.
 
 Eine Regel auf **Ganze Zeile** gibt Textfarbe, Fett/Kursiv und Icon an die Teile weiter; Hintergrund und
 Ausblenden bleiben bei der Zeile. Eine Regel auf einen einzelnen Teil gewinnt gegen die Zeilen-Regel.

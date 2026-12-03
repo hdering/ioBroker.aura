@@ -1,0 +1,189 @@
+// Condition effects glow / spin / shake and their speed (#1065).
+//
+//   AURA_BASE=http://127.0.0.1:5247 node tools/tests/cond-effects.mjs
+//
+// Checks what the browser really computes: the card classes and their durations,
+// the per-element animation a widget rule puts on the icon, and that the moving
+// effects stop under prefers-reduced-motion while the glow stays.
+import { chromium } from 'playwright';
+
+const BASE = process.env.AURA_BASE ?? 'http://localhost:5174';
+
+const results = [];
+const check = (name, ok, detail = '') => {
+    results.push({ name, ok, detail });
+    console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${name}${detail && !ok ? ` — ${detail}` : ''}`);
+};
+
+const on = [{ datapoint: 'demo.0.fan', operator: 'active', value: '' }];
+const widget = (id, x, cond) => ({
+    id,
+    type: 'switch',
+    title: id,
+    datapoint: 'demo.0.fan',
+    gridPos: { x, y: 0, w: 6, h: 3 },
+    options: { conditions: [{ id: `c-${id}`, logic: 'AND', clauses: on, style: {}, ...cond }] },
+});
+
+const WIDGETS = [
+    widget('fx-glow', 0, {
+        effect: 'glow',
+        style: { ringColor: 'rgb(255, 0, 0)' },
+        elements: { icon: { effect: 'spin', effectSpeed: 'fast' } },
+    }),
+    widget('fx-shake', 6, { effect: 'shake', effectSpeed: 'slow', elements: { title: { effect: 'glow' } } }),
+    widget('fx-ring', 12, { effect: 'border', effectSpeed: 'fast' }),
+    widget('fx-pulse', 18, { effect: 'pulse' }),
+];
+
+async function open(reducedMotion) {
+    const ctx = await browser.newContext({ viewport: { width: 1400, height: 700 }, reducedMotion });
+    const page = await ctx.newPage();
+    page.on('pageerror', (e) => pageErrors.push(e.message));
+    await page.goto(`${BASE}/?shot=1`, { waitUntil: 'domcontentloaded', timeout: 90000 });
+    await page.waitForFunction(() => !!window.__auraShot?.ready, { timeout: 30000 });
+    await page.evaluate(() => window.__auraShot.mock({ 'demo.0.fan': true }));
+    await page.evaluate((w) => window.__auraShot.showWidgets(w), WIDGETS);
+    await page.waitForTimeout(800);
+    return page;
+}
+
+const style = (page, sel, pseudo = null) =>
+    page
+        .locator(sel)
+        .first()
+        .evaluate((el, p) => {
+            const cs = getComputedStyle(el, p);
+            return {
+                name: cs.animationName,
+                dur: cs.animationDuration,
+                dir: cs.animationDirection,
+                filter: cs.filter,
+                shadow: cs.boxShadow,
+                cls: el.className?.baseVal ?? el.className,
+            };
+        }, pseudo);
+
+const browser = await chromium.launch();
+const pageErrors = [];
+
+// ── normal motion ──────────────────────────────────────────────────────────
+{
+    const page = await open('no-preference');
+    const glowCard = await style(page, '.aura-widget-fx-glow');
+    check('glow: card class', glowCard.cls.includes('aura-cond-glow'), glowCard.cls);
+    const glowAfter = await style(page, '.aura-widget-fx-glow', '::after');
+    check('glow: halo in the ring colour', glowAfter.shadow.includes('255, 0, 0'), glowAfter.shadow);
+
+    const icon = await style(page, '.aura-widget-fx-glow .aura-widget-icon');
+    check('icon spin: animation', icon.name === 'auraCondSpin', icon.name);
+    check('icon spin: fast = 0.8s', icon.dur === '0.8s', icon.dur);
+
+    const shake = await style(page, '.aura-widget-fx-shake');
+    check('shake: card animation', shake.name === 'auraCondCardShake', shake.name);
+    check('shake: slow = 4s', shake.dur === '4s', shake.dur);
+    const title = await style(page, '.aura-widget-fx-shake .aura-widget-title');
+    check('title glow: drop-shadow filter', title.filter.includes('drop-shadow'), title.filter);
+
+    const ring = await style(page, '.aura-widget-fx-ring', '::after');
+    check('border: ring pulses', ring.name === 'auraCondRingPulse', ring.name);
+    check('border: fast = 0.8s', ring.dur === '0.8s', ring.dur);
+
+    const pulse = await style(page, '.aura-widget-fx-pulse');
+    check('pulse: card animation unchanged at normal speed', pulse.name === 'auraCondPulse' && pulse.dur === '2s');
+    await page.screenshot({ path: 'tools/tests/out/cond-effects.png' });
+    await page.context().close();
+}
+
+// ── reduced motion: movement stops, light stays ────────────────────────────
+{
+    const page = await open('reduce');
+    const icon = await style(page, '.aura-widget-fx-glow .aura-widget-icon');
+    check('reduced motion: icon does not spin', icon.name === 'none', icon.name);
+    const shake = await style(page, '.aura-widget-fx-shake');
+    check('reduced motion: card does not shake', shake.name === 'none', shake.name);
+    const title = await style(page, '.aura-widget-fx-shake .aura-widget-title');
+    check('reduced motion: glow stays', title.filter.includes('drop-shadow'), title.filter);
+    const pulse = await style(page, '.aura-widget-fx-pulse');
+    check('reduced motion: pulse stays', pulse.name === 'auraCondPulse', pulse.name);
+    await page.context().close();
+}
+
+// ── editor: effect + speed are stored, rotations greyed where no icon turns ──
+{
+    const page = await open('no-preference');
+    await page.evaluate(() => window.__auraShot.unfoldSections());
+    await page.evaluate(() => {
+        window.__auraShot.mockServerState({ 'demo.0.fan': true });
+        window.__auraShot.showWidgets(
+            [
+                {
+                    id: 'fx-edit',
+                    type: 'switch',
+                    title: 'Lüfter',
+                    datapoint: 'demo.0.fan',
+                    gridPos: { x: 0, y: 0, w: 8, h: 4 },
+                    options: {
+                        conditions: [
+                            {
+                                id: 'ce',
+                                logic: 'AND',
+                                clauses: [{ datapoint: 'demo.0.fan', operator: 'active', value: '' }],
+                                style: {},
+                            },
+                        ],
+                    },
+                },
+            ],
+            { editMode: true },
+        );
+        window.__auraShot.setEditMode(true);
+    });
+    await page.waitForTimeout(500);
+    await page.locator('.aura-edit-chrome button').first().click();
+    await page.locator('button:has-text("Bedingungen")').first().click();
+    const dlg = page.locator('.aura-widget-edit-modal');
+    await dlg.waitFor({ timeout: 10000 });
+    const card = dlg.locator('.aura-effect-select').first();
+    await card.waitFor({ timeout: 10000 });
+    const cardOpts = await card.locator('option').evaluateAll((os) => os.map((o) => o.value));
+    check(
+        'editor: card offers glow and shake, no rotation',
+        cardOpts.includes('glow') && cardOpts.includes('shake') && !cardOpts.includes('spin'),
+        cardOpts.join(','),
+    );
+    const speed = dlg.locator('.aura-effect-speed').first();
+    check('editor: speed greyed without effect', await speed.isDisabled());
+    await card.selectOption('shake');
+    await speed.selectOption('fast');
+    await page.waitForTimeout(300);
+    const stored = await page.evaluate(() => window.__auraShot.widgetOptions('fx-edit').conditions[0]);
+    check(
+        'editor: effect + speed stored',
+        stored.effect === 'shake' && stored.effectSpeed === 'fast',
+        JSON.stringify(stored),
+    );
+    await card.selectOption('glow');
+    await page.waitForTimeout(300);
+    const glow = await page.evaluate(() => window.__auraShot.widgetOptions('fx-edit').conditions[0]);
+    check(
+        'editor: glow drops the speed',
+        glow.effect === 'glow' && glow.effectSpeed === undefined,
+        JSON.stringify(glow),
+    );
+
+    // Title element: a rotation stays visible but cannot be picked.
+    await dlg.locator('button:has-text("Titel")').first().click();
+    const titleFx = dlg.locator('.aura-effect-select').nth(1);
+    await titleFx.waitFor({ timeout: 5000 });
+    const spinDisabled = await titleFx.locator('option[value="spin"]').evaluate((o) => o.disabled);
+    check('editor: title has spin greyed out', spinDisabled);
+    await page.screenshot({ path: 'tools/tests/out/cond-effects-editor.png' });
+    await page.context().close();
+}
+
+check('no page error', pageErrors.length === 0, pageErrors.join(' | '));
+await browser.close();
+const failed = results.filter((r) => !r.ok);
+console.log(`\n${results.length - failed.length}/${results.length} passed`);
+process.exit(failed.length ? 1 : 0);

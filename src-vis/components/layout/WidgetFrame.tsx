@@ -9,6 +9,7 @@ import React, {
     useContext,
     Suspense,
 } from 'react';
+import { elementAnimation, speedFactor, isMotionEffect, CARD_EFFECT_CLASS } from '../../utils/condEffects';
 import { recordWidgetRender, recordWidgetReady, isWidgetTrackingEnabled } from '../../utils/perfBreakdown';
 import { createPortal } from 'react-dom';
 import { usePortalTarget } from '../../contexts/PortalTargetContext';
@@ -7358,6 +7359,8 @@ function WidgetFrameInner({
                 st.italic ? `aura-cond-${part}-italic` : '',
                 st.fontSize ? `aura-cond-${part}-size` : '',
                 st.hide ? `aura-cond-${part}-hide` : '',
+                st.effect ? `aura-cond-${part}-fx` : '',
+                isMotionEffect(st.effect) ? `aura-cond-${part}-move` : '',
             ].filter(Boolean),
         )
         .join(' ');
@@ -7388,6 +7391,8 @@ function WidgetFrameInner({
             // px, not em: the widget's own size is what the rule replaces, and an em
             // would compound with whatever the parent already scaled.
             ...(st.fontSize ? [[`--cond-${part}-size`, `${st.fontSize}px`]] : []),
+            // The whole animation value, so one CSS rule per element serves every effect.
+            ...(st.effect ? [[`--cond-${part}-fx`, elementAnimation(st.effect, st.effectSpeed)]] : []),
         ]),
     );
 
@@ -7408,8 +7413,13 @@ function WidgetFrameInner({
             // Unless the rule names a ring colour, the ring follows the colours it
             // does set: the border first, then the accent — a rule that flags
             // something usually sets one of the two.
+            // Duration multiplier of the card effects (.aura-cond-fx-* / ring in index.css).
+            '--aura-fx-speed':
+                conditionResult.effect && conditionResult.effectSpeed && conditionResult.effectSpeed !== 'normal'
+                    ? String(speedFactor(conditionResult.effectSpeed))
+                    : undefined,
             '--cond-ring':
-                conditionResult.effect === 'border'
+                conditionResult.effect === 'border' || conditionResult.effect === 'glow'
                     ? (conditionResult.cssVars['--cond-ring'] ??
                       conditionResult.cssVars['--widget-border'] ??
                       conditionResult.cssVars['--accent'] ??
@@ -8582,7 +8592,7 @@ function WidgetFrameInner({
     return (
         <div
             ref={focusRef}
-            className={`aura-widget aura-widget-${config.id} aura-widget-type-${config.type} relative h-full transition-all overflow-visible ${isBareHeader ? 'px-2 py-0' : isNoPad ? 'p-0' : ''} ${editMode ? 'ring-2 ring-accent/40 rounded-xl' : ''} ${!editMode && conditionResult.effect === 'pulse' ? 'animate-pulse' : ''} ${!editMode && conditionResult.effect === 'blink' ? 'animate-[blink_1s_step-end_infinite]' : ''} ${!editMode && conditionResult.effect === 'border' ? 'aura-cond-ring' : ''} ${conditionResult.bold ? 'aura-cond-bold' : ''} ${conditionResult.italic ? 'aura-cond-italic' : ''} ${ownClasses} ${partClasses} ${textLines > 1 ? 'aura-textwrap' : ''} ${isFocused ? 'aura-widget-focused' : ''} ${condDisabled ? 'aura-cond-disabled' : ''} ${isHeaderlessGroup ? 'aura-headerless-group' : ''}`}
+            className={`aura-widget aura-widget-${config.id} aura-widget-type-${config.type} relative h-full transition-all overflow-visible ${isBareHeader ? 'px-2 py-0' : isNoPad ? 'p-0' : ''} ${editMode ? 'ring-2 ring-accent/40 rounded-xl' : ''} ${!editMode && conditionResult.effect ? CARD_EFFECT_CLASS[conditionResult.effect] : ''} ${conditionResult.bold ? 'aura-cond-bold' : ''} ${conditionResult.italic ? 'aura-cond-italic' : ''} ${ownClasses} ${partClasses} ${textLines > 1 ? 'aura-textwrap' : ''} ${isFocused ? 'aura-widget-focused' : ''} ${condDisabled ? 'aura-cond-disabled' : ''} ${isHeaderlessGroup ? 'aura-headerless-group' : ''}`}
             aria-disabled={condDisabled || undefined}
             onClick={handleWidgetClick}
             onContextMenu={

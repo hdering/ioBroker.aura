@@ -939,6 +939,9 @@ export interface ConditionElement {
     italic?: boolean;
     /** Text size in px. undefined = the size the widget renders the element at. */
     fontSize?: number;
+    /** Animation on this element alone. spin / spinCcw / flip turn the icon and are not offered on title or value; glow is a steady halo in the element's colour. */
+    effect?: 'none' | 'pulse' | 'blink' | 'glow' | 'spin' | 'spinCcw' | 'flip' | 'shake';
+    effectSpeed?: 'slow' | 'normal' | 'fast'; // speed of the moving effects; default normal
 }
 
 export interface WidgetCondition {
@@ -949,8 +952,9 @@ export interface WidgetCondition {
     style: ConditionStyle;
     /** What the rule does to the widget's elements while it matches (issue #96). */
     elements?: Partial<Record<ConditionPart, ConditionElement>>;
-    /** `border` pulses the frame alone, so the content stays readable. */
-    effect?: 'none' | 'pulse' | 'blink' | 'border';
+    /** `border` pulses the frame alone, so the content stays readable; `glow` is a steady halo in the ring colour, `shake` jiggles the card (both widget only — a tab or section knows pulse, blink and border). */
+    effect?: 'none' | 'pulse' | 'blink' | 'border' | 'glow' | 'shake';
+    effectSpeed?: 'slow' | 'normal' | 'fast'; // speed of the moving effects (pulse, blink, border, shake); default normal
     // Remount the widget when the rule fires, so embedded content (iframe, camera,
     // image) re-fetches. Rules with a 'changed' clause fire on every change; all
     // others fire on the rising edge of the match (issue #537).
@@ -1009,8 +1013,9 @@ export interface CellConditionRule {
     iconSize?: number; // icon size in px (list rows / second-line datapoints); undefined = the element's configured size
     fontSize?: number; // text size in px; undefined = the size the element is rendered at
     text?: string; // replaces the displayed text ("true" → "ONLINE")
-    /** Same two effects the widget level offers, applied to this element alone. */
-    effect?: 'none' | 'pulse' | 'blink';
+    /** Animation on this element alone. spin / spinCcw / flip turn it and are meant for an icon (target icon, or a cell); glow is a steady halo in the element's colour. */
+    effect?: 'none' | 'pulse' | 'blink' | 'glow' | 'spin' | 'spinCcw' | 'flip' | 'shake';
+    effectSpeed?: 'slow' | 'normal' | 'fast'; // speed of the moving effects; default normal
     hide?: boolean; // blank the element (background is kept)
     disable?: boolean; // grey the element out and block its controls and clicks while the rule matches (target row / value, or a whole cell; never name or icon)
     /**

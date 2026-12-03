@@ -332,6 +332,53 @@ check('isOwnRef: a neighbour', isOwnRef('hm-rpc.0.Thermostat.UNREACH', ROW) === 
     eq('effect: pulse on one part only', condAnimation(res.icon), 'auraCondPulse 1.5s ease-in-out infinite');
     eq('effect: the other parts stay still', condAnimation(partOf(res, 'name')), undefined);
 }
+
+// ── new effects + speed (#1065) ─────────────────────────────────────────────
+{
+    const res = evalRowRules(
+        [rule('r', [clause('{dp}', 'active')], { target: 'icon', effect: 'spin', effectSpeed: 'fast' })],
+        ROW,
+        1,
+        noValues,
+    );
+    eq('spin: fast halves the duration', condAnimation(res.icon), 'auraCondSpin 0.8s linear infinite');
+}
+{
+    const res = evalRowRules(
+        [rule('r', [clause('{dp}', 'active')], { target: 'icon', effect: 'spinCcw', effectSpeed: 'slow' })],
+        ROW,
+        1,
+        noValues,
+    );
+    eq('spinCcw: reversed, slow doubles', condAnimation(res.icon), 'auraCondSpin 3.2s linear infinite reverse');
+}
+{
+    const res = evalRowRules(
+        [rule('r', [clause('{dp}', 'active')], { effect: 'glow', effectSpeed: 'fast' })],
+        ROW,
+        1,
+        noValues,
+    );
+    eq('glow: static, ignores the speed', condAnimation(partOf(res, 'name')), 'auraCondGlow 1s linear infinite');
+}
+{
+    // Row blinks slowly, the value shakes at normal speed: the row's speed must not leak.
+    const res = evalRowRules(
+        [
+            rule('a', [clause('{dp}', 'active')], { effect: 'blink', effectSpeed: 'slow' }),
+            rule('b', [clause('{dp}', 'active')], { target: 'value', effect: 'shake' }),
+        ],
+        ROW,
+        1,
+        noValues,
+    );
+    eq(
+        'speed: part effect keeps its own speed',
+        condAnimation(partOf(res, 'value')),
+        'auraCondShake 2s ease-in-out infinite',
+    );
+    eq('speed: row speed reaches the other parts', condAnimation(partOf(res, 'name')), 'blink 2s step-end infinite');
+}
 {
     const res = evalRowRules([rule('r', [clause('{dp}', 'active')], { effect: 'none' })], ROW, 1, noValues);
     eq('effect: "none" is not an effect', res.row?.effect, undefined);

@@ -204,8 +204,8 @@ iframe {
 }
 
 /* Condition effect on ONE element — a list row, a grid cell, a value in the second
-   line. The widget-level equivalents are Tailwind's animate-pulse and `blink` above;
-   these are applied as an inline animation, so they need a name of their own. */
+   line, a widget's title/icon/value. Applied as an inline animation built by
+   utils/condEffects.ts (name, duration × speed), so they need names of their own. */
 @keyframes auraCondPulse {
     0%,
     100% {
@@ -213,6 +213,130 @@ iframe {
     }
     50% {
         opacity: 0.5;
+    }
+}
+/* "Leuchten" — steady, no movement. A keyframe that never changes, so the glow rides
+   the same `animation` channel as every other element effect. currentColor makes the
+   halo take the colour the rule paints the element in. */
+@keyframes auraCondGlow {
+    from,
+    to {
+        filter: drop-shadow(0 0 2px currentColor) drop-shadow(0 0 6px currentColor);
+    }
+}
+/* "Drehen" — a fan, a pump. Reversed by the animation direction, not a second keyframe. */
+@keyframes auraCondSpin {
+    from {
+        transform: rotate(0deg);
+    }
+    to {
+        transform: rotate(360deg);
+    }
+}
+/* "Wenden" — turning about the vertical axis, like a coin. */
+@keyframes auraCondFlip {
+    from {
+        transform: perspective(200px) rotateY(0deg);
+    }
+    to {
+        transform: perspective(200px) rotateY(360deg);
+    }
+}
+/* "Wackeln" — a short rattle, then a rest: catches the eye without the nerve of a
+   blink. Rotation plus a nudge, so it reads on a bell icon as well as on a text. */
+@keyframes auraCondShake {
+    0%,
+    30%,
+    100% {
+        transform: translateX(0) rotate(0deg);
+    }
+    5% {
+        transform: translateX(-2px) rotate(-10deg);
+    }
+    10% {
+        transform: translateX(2px) rotate(10deg);
+    }
+    15% {
+        transform: translateX(-2px) rotate(-8deg);
+    }
+    20% {
+        transform: translateX(1px) rotate(5deg);
+    }
+    25% {
+        transform: translateX(-1px) rotate(-2deg);
+    }
+}
+/* The card rattles sideways only — a tilted card would overlap its neighbours. */
+@keyframes auraCondCardShake {
+    0%,
+    30%,
+    100% {
+        transform: translateX(0);
+    }
+    5%,
+    15% {
+        transform: translateX(-4px);
+    }
+    10%,
+    20% {
+        transform: translateX(4px);
+    }
+    25% {
+        transform: translateX(-2px);
+    }
+}
+
+/* A widget-level rule's effect on ONE element of the card: the frame root carries
+   the class and the finished animation value (see WidgetFrame partVars). */
+.aura-cond-title-fx .aura-widget-title {
+    animation: var(--cond-title-fx) !important;
+}
+.aura-cond-icon-fx .aura-widget-icon {
+    animation: var(--cond-icon-fx) !important;
+}
+.aura-cond-value-fx .aura-widget-value {
+    animation: var(--cond-value-fx) !important;
+}
+
+/* Card effects. --aura-fx-speed is the duration factor of the rule's speed
+   (langsam 2, schnell 0.5), set on the frame beside the class. */
+.aura-cond-fx-pulse {
+    animation: auraCondPulse calc(2s * var(--aura-fx-speed, 1)) cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+.aura-cond-fx-blink {
+    animation: blink calc(1s * var(--aura-fx-speed, 1)) step-end infinite;
+}
+.aura-cond-fx-shake {
+    animation: auraCondCardShake calc(2s * var(--aura-fx-speed, 1)) ease-in-out infinite;
+}
+/* "Leuchten" on the card: the ring's halo, standing still. */
+.aura-cond-glow {
+    z-index: 1;
+}
+.aura-cond-glow::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    box-shadow:
+        0 0 0 1px var(--cond-ring, var(--accent)),
+        0 0 16px 3px color-mix(in srgb, var(--cond-ring, var(--accent)) 55%, transparent);
+}
+
+/* Movement, not change of colour or light: off for anyone who asked the system for
+   less motion. Pulse, blink and glow stay — they signal without moving anything. */
+@media (prefers-reduced-motion: reduce) {
+    /* Inline element animations. Not on the frame root: its style holds the same
+       names inside --cond-*-fx and would lose its own card effect. */
+    :not(.aura-widget)[style*='auraCondSpin'],
+    :not(.aura-widget)[style*='auraCondFlip'],
+    :not(.aura-widget)[style*='auraCondShake'],
+    .aura-cond-fx-shake,
+    .aura-cond-title-move .aura-widget-title,
+    .aura-cond-icon-move .aura-widget-icon,
+    .aura-cond-value-move .aura-widget-value {
+        animation: none !important;
     }
 }
 
@@ -247,7 +371,7 @@ iframe {
     inset: 0;
     border-radius: inherit;
     pointer-events: none;
-    animation: auraCondRingPulse 1.6s ease-in-out infinite;
+    animation: auraCondRingPulse calc(1.6s * var(--aura-fx-speed, 1)) ease-in-out infinite;
 }
 /* Condition effect "Widget deaktivieren": the card turns grey and nothing inside
    it takes a click — every descendant drops its pointer events, and the veil on

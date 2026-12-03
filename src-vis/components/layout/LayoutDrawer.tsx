@@ -19,6 +19,7 @@ import type { BadgeCorner, BadgeSize } from '../../types';
 import { NAV_ACTIVE, navIcon, navText } from '../../utils/navColors';
 import { SECTION_DRAWER_OVERLAY_W } from '../../utils/menuItems';
 import { AuraIcon } from '../common/AuraIcon';
+import { navEffectStyle } from '../../utils/condEffects';
 
 export type LayoutDrawerSize = 'sm' | 'md' | 'lg';
 
@@ -192,8 +193,7 @@ function conditionEntryStyle(
         out.boxShadow = `inset 0 0 0 1px ${v['--tab-border']}`;
         out.borderRadius = out.borderRadius ?? '0.75rem';
     }
-    if (cond.effect === 'pulse') out.animation = 'tabPulse 1.5s ease-in-out infinite';
-    else if (cond.effect === 'blink') out.animation = 'tabBlink 1s step-end infinite';
+    Object.assign(out, navEffectStyle(cond.effect, cond.effectSpeed));
     if (cond.disabled) out.opacity = 0.45;
     return out;
 }

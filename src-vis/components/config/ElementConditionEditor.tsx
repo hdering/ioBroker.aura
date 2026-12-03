@@ -15,6 +15,8 @@ import {
 import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { OWN_DP_TOKEN } from '../../utils/conditionEval';
 import { ELEMENT_TARGETS } from '../../utils/rowConditions';
+import { ELEMENT_EFFECTS, isIconOnlyEffect } from '../../utils/condEffects';
+import { EffectPicker } from './EffectPicker';
 import type { ElementConditionRule, ElementConditionTarget } from '../../types';
 
 // Conditional formatting of a single element — a custom-grid cell, a list row, or a
@@ -318,23 +320,19 @@ function RuleEditor({
                                 the fields opposite start 64 px in, and the two blocks stop
                                 reading as the same grid. */}
                             <Row label="">
-                                <select
-                                    value={rule.effect ?? 'none'}
-                                    onChange={(e) =>
-                                        update({
-                                            effect:
-                                                e.target.value === 'none'
-                                                    ? undefined
-                                                    : (e.target.value as 'pulse' | 'blink'),
-                                        })
+                                {/* A rotation turns the whole element: only an icon (or a grid
+                                    cell, which is usually one) is offered it. */}
+                                <EffectPicker
+                                    effect={rule.effect}
+                                    speed={rule.effectSpeed}
+                                    effects={ELEMENT_EFFECTS}
+                                    iconOnly={targets.length === 0 || target === 'icon'}
+                                    onChange={(effect, effectSpeed) =>
+                                        update({ effect: effect as ElementConditionRule['effect'], effectSpeed })
                                     }
-                                    className="flex-1 text-[10px] rounded px-1.5 py-1 focus:outline-none min-w-0"
+                                    className="text-[10px] rounded px-1.5 py-1 focus:outline-none"
                                     style={fieldStyle}
-                                >
-                                    <option value="none">Kein Effekt</option>
-                                    <option value="pulse">Pulsieren</option>
-                                    <option value="blink">Blinken</option>
-                                </select>
+                                />
                             </Row>
                         </div>
 
@@ -346,12 +344,17 @@ function RuleEditor({
                                         value={target}
                                         onChange={(e) => {
                                             const next = e.target.value as ElementConditionTarget;
+                                            // A rotation exists for the icon alone — away from it, it goes.
+                                            const fx =
+                                                next !== 'icon' && isIconOnlyEffect(rule.effect)
+                                                    ? { effect: undefined, effectSpeed: undefined }
+                                                    : null;
                                             // Name and icon cannot be locked — a lock picked for the
                                             // row must not linger, unseen, behind the new target.
                                             if (rule.disable && !DISABLE_TARGETS.includes(next)) {
                                                 setModePick(null);
-                                                update({ target: next, disable: undefined });
-                                            } else update({ target: next });
+                                                update({ target: next, disable: undefined, ...fx });
+                                            } else update({ target: next, ...fx });
                                         }}
                                         className="flex-1 text-[10px] rounded px-1.5 py-1 focus:outline-none min-w-0"
                                         style={fieldStyle}

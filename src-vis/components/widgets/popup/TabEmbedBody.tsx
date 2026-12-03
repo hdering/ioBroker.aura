@@ -254,6 +254,7 @@ export function TabEmbedBody({
                 cur.disabled === r.disabled &&
                 !cur.pending === !r.pending &&
                 cur.effect === r.effect &&
+                cur.effectSpeed === r.effectSpeed &&
                 JSON.stringify(cur.cssVars) === JSON.stringify(r.cssVars)
             ) {
                 return prev;

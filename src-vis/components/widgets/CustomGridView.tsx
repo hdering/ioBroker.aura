@@ -39,6 +39,7 @@ import { ConfirmOverlay } from './ConfirmOverlay';
 import { CheckboxControl } from './CheckboxControl';
 import { useRowPopup } from '../../hooks/useRowPopup';
 import type { RowPopupOptions } from '../../utils/rowClickAction';
+import { elementAnimation } from '../../utils/condEffects';
 
 // ── Default grid (title top-left, large value + unit in middle row) ──────────
 
@@ -390,14 +391,9 @@ function emptyCellStyle(index: number, cols: number): React.CSSProperties {
 
 /** Merge a matched per-cell condition's background into the cell wrapper style. */
 function withCondBg(base: React.CSSProperties, cond: CellCondResult, cell?: CustomCell): React.CSSProperties {
-    // Also the single place a cell's pulse/blink is applied: every cell type wraps
+    // Also the single place a cell's effect is applied: every cell type wraps
     // itself with this, so the effect needs no threading through each of them.
-    const animation =
-        cond.effect === 'pulse'
-            ? 'auraCondPulse 1.5s ease-in-out infinite'
-            : cond.effect === 'blink'
-              ? 'blink 1s step-end infinite'
-              : undefined;
+    const animation = elementAnimation(cond.effect, cond.effectSpeed);
     // A hugging cell paints the condition's bg on its label (contentBgStyle), not the cell.
     const bg = cell && hugsContent(cell) ? undefined : cond.bg;
     if (!bg && !animation) return base;
