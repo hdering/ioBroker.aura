@@ -72,6 +72,7 @@ export function EffectPicker({
     iconOnly,
     textOk,
     allowDp = false,
+    ownValue = true,
     onChange,
     className,
     style,
@@ -90,6 +91,8 @@ export function EffectPicker({
     textOk?: boolean;
     /** Offer "aus Datenpunkt" — elements only, the card and the tabs keep the three steps. */
     allowDp?: boolean;
+    /** false = no value of its own (a tab, a section): the speed datapoint has to be named. */
+    ownValue?: boolean;
     onChange: (patch: EffectPatch) => void;
     className?: string;
     style?: React.CSSProperties;
@@ -206,7 +209,7 @@ export function EffectPicker({
                         type="text"
                         value={speedDp ?? ''}
                         onChange={(e) => emit({ effectSpeedDp: e.target.value || undefined })}
-                        placeholder={t('cond.speedDpOwn')}
+                        placeholder={t(ownValue ? 'cond.speedDpOwn' : 'cond.speedDpPick')}
                         title={t('cond.speedDpHint')}
                         className={`aura-effect-speed-dp flex-1 min-w-0 font-mono ${className ?? ''}`}
                         style={style}

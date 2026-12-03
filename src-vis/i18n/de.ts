@@ -2109,6 +2109,8 @@ export const de = {
         'Datenpunkt, dessen Wert die Geschwindigkeit bestimmt — leer = eigener Wert. 0 hält den Effekt an.',
     'cond.speedDpMax': 'Wert für volle Geschwindigkeit (Standard 100) — die Hälfte davon ist „normal“',
     'cond.effectIconOnly': 'nur Icon',
+    'cond.partLabel': 'Beschriftung',
+    'cond.speedDpPick': 'Datenpunkt wählen',
     'cond.effectTextOnly': 'nur Text',
     'cond.effectColor': 'Effekt-Farbe',
     'cond.effectColorSecond': 'zweite Farbe',

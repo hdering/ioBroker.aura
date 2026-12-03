@@ -280,18 +280,30 @@ export function isMotionEffect(e: string | undefined): boolean {
     return e === 'spin' || e === 'spinCcw' || e === 'flip' || e === 'shake' || e === 'heartbeat' || e === 'marquee';
 }
 
-/** Effects a tab or a section entry can carry — the card's minus glow and shake. */
-export type NavEffect = 'pulse' | 'blink' | 'border';
+/** Effects a tab or a section entry can carry — the same as a card's. */
+export type NavEffect = CardEffect;
+
+/**
+ * Effects on a tab's / section entry's label and icon. All element effects but the
+ * flash: an entry has no value of its own whose change it could answer.
+ */
+export const NAV_ELEMENT_EFFECTS: ElementEffect[] = ELEMENT_EFFECTS.filter((e) => e !== 'flash');
+
+/** The entry class of the effects drawn by a pseudo-element or a class animation. */
+export function navEffectClass(effect: NavEffect | null | undefined): string {
+    return effect === 'border' || effect === 'glow' || effect === 'shake' ? CARD_EFFECT_CLASS[effect] : '';
+}
 
 /**
  * The inline style a tab / section entry's effect needs: its own (softer) keyframes
- * for pulse and blink, and the duration factor the ring reads from --aura-fx-speed.
+ * for pulse and blink, and the duration factor the ring and the shake read from
+ * --aura-fx-speed. Glow, ring and shake come as a class — navEffectClass().
  */
 export function navEffectStyle(effect: NavEffect | null, speed?: EffectSpeed): React.CSSProperties {
     const f = speedFactor(speed);
     const out: Record<string, string> = {};
     if (effect === 'pulse') out.animation = `tabPulse ${secs(1.5 * f)} ease-in-out infinite`;
     else if (effect === 'blink') out.animation = `tabBlink ${secs(1 * f)} step-end infinite`;
-    if (effect === 'border' && f !== 1) out['--aura-fx-speed'] = String(f);
+    if ((effect === 'border' || effect === 'shake') && f !== 1) out['--aura-fx-speed'] = String(f);
     return out as React.CSSProperties;
 }

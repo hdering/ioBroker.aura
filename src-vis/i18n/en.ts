@@ -2087,6 +2087,8 @@ export const en: Record<TranslationKey, string> = {
     'cond.speedDpHint': 'Datapoint whose value sets the speed — empty = own value. 0 stops the effect.',
     'cond.speedDpMax': 'Value for full speed (default 100) — half of it is "normal"',
     'cond.effectIconOnly': 'icon only',
+    'cond.partLabel': 'Label',
+    'cond.speedDpPick': 'pick a datapoint',
     'cond.effectTextOnly': 'text only',
     'cond.effectColor': 'Effect colour',
     'cond.effectColorSecond': 'second colour',

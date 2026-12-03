@@ -30,7 +30,7 @@ import type { BadgeCorner, BadgeSize } from '../../types';
 import type { ResolvedBadge } from '../../hooks/useBadges';
 import { AuraIcon } from '../common/AuraIcon';
 import { ResizablePopover, usePanelWidth } from '../common/ResizablePopover';
-import { navEffectStyle } from '../../utils/condEffects';
+import { elementFxStyle, navEffectClass, navEffectStyle } from '../../utils/condEffects';
 
 interface TabBarProps {
     readonly?: boolean;
@@ -371,7 +371,7 @@ export function TabBar({
     const renderTabs = () =>
         tabs.map((tab, idx) => (
             <TabConditionWrapper key={tab.id} tab={tab}>
-                {({ cssVars, bold, italic, effect, effectSpeed, hidden, disabled }) => {
+                {({ cssVars, bold, italic, effect, effectSpeed, parts, hidden, disabled }) => {
                     // Frontend or readonly preview: hide disabled / hidden / condition-hidden tabs
                     // (hidden tabs stay reachable via their direct slug URL — they are only
                     //  removed from the tab bar, not from the layout)
@@ -397,7 +397,7 @@ export function TabBar({
                     // would have moved the dashboard along with it.
                     return (
                         <div
-                            className={`aura-tab-btn${isActive ? ' aura-tab-active' : ''} group relative flex items-center gap-1.5 px-3 cursor-pointer transition-colors whitespace-nowrap select-none ${indicatorStyle === 'underline' ? underlineCls : 'py-1.5'} ${bold ? 'aura-cond-bold' : ''} ${italic ? 'aura-cond-italic' : ''} ${!editMode && effect === 'border' ? 'aura-cond-ring' : ''} ${condLocked ? 'aura-tab-cond-disabled' : ''}`}
+                            className={`aura-tab-btn${isActive ? ' aura-tab-active' : ''} group relative flex items-center gap-1.5 px-3 cursor-pointer transition-colors whitespace-nowrap select-none ${indicatorStyle === 'underline' ? underlineCls : 'py-1.5'} ${bold ? 'aura-cond-bold' : ''} ${italic ? 'aura-cond-italic' : ''} ${editMode ? '' : navEffectClass(effect)} ${condLocked ? 'aura-tab-cond-disabled' : ''}`}
                             aria-disabled={condLocked || undefined}
                             aria-current={isActive ? 'page' : undefined}
                             data-aura-active={isActive || undefined}
@@ -480,6 +480,7 @@ export function TabBar({
                                 <span
                                     data-aura-nav-icon="tab"
                                     style={{
+                                        ...(editMode ? null : elementFxStyle(parts.icon)),
                                         width: tabIconSize,
                                         height: tabIconSize,
                                         flexShrink: 0,
@@ -524,6 +525,7 @@ export function TabBar({
                                 (!readonly || !tab.hideLabel) && (
                                     <span
                                         className="aura-tab-label"
+                                        style={editMode ? undefined : elementFxStyle(parts.title)}
                                         onDoubleClick={(e) => {
                                             if (!readonly) {
                                                 e.stopPropagation();

@@ -34,7 +34,7 @@ import { ColorPicker } from '../common/ColorPicker';
 import { ConfigModal } from './ConfigModal';
 import { MessageBuilder, emptyDraft } from './MessageBuilder';
 import { EffectPicker } from './EffectPicker';
-import { CARD_EFFECTS, ELEMENT_EFFECTS, type NavEffect } from '../../utils/condEffects';
+import { CARD_EFFECTS, ELEMENT_EFFECTS, NAV_ELEMENT_EFFECTS } from '../../utils/condEffects';
 
 import {
     useRuleReorder,
@@ -45,7 +45,6 @@ import {
 } from './ruleReorder';
 
 /** A tab / section entry draws only these — glow and shake belong to a widget card. */
-const NAV_EFFECTS: NavEffect[] = ['pulse', 'blink', 'border'];
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
@@ -922,11 +921,14 @@ function ElementBlock({
     part,
     el,
     current,
+    nav = false,
     onChange,
 }: {
     part: ConditionPart;
     el: ConditionElement | undefined;
     current?: ConditionSetCurrent;
+    /** A tab / section entry: its label and icon take an effect, nothing else (#1065). */
+    nav?: boolean;
     onChange: (next: ConditionElement | undefined) => void;
 }) {
     const t = useT();
@@ -944,6 +946,26 @@ function ElementBlock({
         onChange(Object.keys(next).length ? (next as ConditionElement) : undefined);
     };
 
+    const effectPicker = (
+        <EffectPicker
+            effect={e.effect}
+            speed={e.effectSpeed}
+            speedDp={e.effectSpeedDp}
+            speedMax={e.effectSpeedMax}
+            color={e.effectColor}
+            text={e.effectText}
+            effects={nav ? NAV_ELEMENT_EFFECTS : ELEMENT_EFFECTS}
+            iconOnly={isIcon}
+            textOk={!isIcon}
+            allowDp
+            ownValue={!nav}
+            onChange={(p) => set(p as Partial<ConditionElement>)}
+            className="text-[10px] rounded px-1.5 py-1 focus:outline-none"
+            style={inputStyle}
+        />
+    );
+    const effectRow = <LabeledRow label={t('cond.partEffect')}>{effectPicker}</LabeledRow>;
+
     return (
         <div className="rounded-lg overflow-hidden" style={{ border: '1px solid var(--app-border)' }}>
             <button
@@ -954,7 +976,9 @@ function ElementBlock({
                 <span style={{ color: 'var(--text-secondary)' }}>
                     {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
                 </span>
-                <span className="flex-1 text-left">{PART_LABELS[part]}</span>
+                <span className="flex-1 text-left">
+                    {nav && part === 'title' ? t('cond.partLabel') : PART_LABELS[part]}
+                </span>
                 {touched && (
                     <span
                         className="w-1.5 h-1.5 rounded-full shrink-0"
@@ -962,7 +986,13 @@ function ElementBlock({
                     />
                 )}
             </button>
-            {open && (
+            {open && nav && (
+                <div className="p-2 space-y-1.5" style={{ background: 'var(--app-bg)' }}>
+                    {/* The block holds the effect alone — no label column to squeeze it. */}
+                    {effectPicker}
+                </div>
+            )}
+            {open && !nav && (
                 <div className="p-2 space-y-1.5" style={{ background: 'var(--app-bg)' }}>
                     <TriStateField
                         label={t('cond.elVisible')}
@@ -1060,23 +1090,7 @@ function ElementBlock({
                                     />
                                 </div>
                             )}
-                            <LabeledRow label={t('cond.partEffect')}>
-                                <EffectPicker
-                                    effect={e.effect}
-                                    speed={e.effectSpeed}
-                                    speedDp={e.effectSpeedDp}
-                                    speedMax={e.effectSpeedMax}
-                                    color={e.effectColor}
-                                    text={e.effectText}
-                                    effects={ELEMENT_EFFECTS}
-                                    iconOnly={isIcon}
-                                    textOk={!isIcon}
-                                    allowDp
-                                    onChange={(p) => set(p as Partial<ConditionElement>)}
-                                    className="text-[10px] rounded px-1.5 py-1 focus:outline-none"
-                                    style={inputStyle}
-                                />
-                            </LabeledRow>
+                            {effectRow}
                         </>
                     )}
                 </div>
@@ -1257,12 +1271,10 @@ function ConditionRule({
                             >
                                 {t('cond.effect')}
                             </p>
-                            {/* A tab / section entry knows the three effects it always had —
-                                glow and shake are drawn on a widget card only. */}
                             <EffectPicker
                                 effect={condition.effect}
                                 speed={condition.effectSpeed}
-                                effects={nav ? NAV_EFFECTS : CARD_EFFECTS}
+                                effects={CARD_EFFECTS}
                                 onChange={(p) =>
                                     onChange({
                                         ...condition,
@@ -1284,6 +1296,26 @@ function ConditionRule({
                             )}
                         </div>
 
+                        {/* A tab / section entry: label and icon take an effect of their own. */}
+                        {nav && (
+                            <div className="space-y-1.5">
+                                <p
+                                    className="text-[10px] font-semibold uppercase tracking-wider"
+                                    style={{ color: 'var(--text-secondary)' }}
+                                >
+                                    {t('cond.elements')}
+                                </p>
+                                {(['title', 'icon'] as const).map((part) => (
+                                    <ElementBlock
+                                        key={part}
+                                        part={part}
+                                        el={condition.elements?.[part]}
+                                        nav
+                                        onChange={(next) => setElement(part, next)}
+                                    />
+                                ))}
+                            </div>
+                        )}
                         {/* Override what the widget shows — icon, title, value (issue #96) */}
                         {!nav && slots.length > 0 && (
                             <div className="space-y-1.5">

@@ -372,8 +372,10 @@ Alles unterhalb der Klauseln greift, wenn die Regel zutrifft.
 `Nur Rand pulsiert` lässt den Inhalt lesbar und pulst nur einen Ring um die Karte. Die **Rand-Farbe**
 steht direkt unter der Auswahl; ohne sie nimmt der Ring die Rahmenfarbe der Regel, sonst den Akzent.
 `Pulsieren` und `Blinken` blenden dagegen die ganze Karte ab — also auch das, was sie anzeigt.
-`Leuchten` legt einen ruhigen Schein in der **Leucht-Farbe** um die Karte. Tabs und Bereiche kennen nur
-`Pulsieren` · `Blinken` · `Nur Rand pulsiert`.
+`Leuchten` legt einen ruhigen Schein in der **Leucht-Farbe** um die Karte. Tabs und Bereiche kennen
+dieselben Effekte und unter **Elemente** zusätzlich einen eigenen Effekt für **Beschriftung** und **Icon**
+(alle Element-Effekte außer `Aufblitzen bei Änderung` — ein Tab hat keinen eigenen Wert; eine
+Geschwindigkeit aus einem `Datenpunkt` braucht dort einen ausgewählten Datenpunkt).
 
 | Effekt auf ein Element | Wirkung | Wo |
 | --- | --- | --- |
@@ -395,7 +397,8 @@ steht direkt unter der Auswahl; ohne sie nimmt der Ring die Rahmenfarbe der Rege
 | Wert für volle Geschwindigkeit | Standard `100`; dort läuft der Effekt `schnell`, bei der Hälfte `normal`, darunter langsamer (höchstens 8 × langsamer) |
 | `0` oder kleiner | Effekt hält an |
 
-Nur bei Effekten auf ein Element; Karte, Tabs und Bereiche kennen die drei Stufen.
+Nur bei Effekten auf ein Element (auch Beschriftung und Icon eines Tabs oder Bereichs); die Karte und
+der ganze Tab-/Bereichs-Eintrag kennen die drei Stufen.
 
 `Leuchten` und `Markierung` haben keine Geschwindigkeit. Mit „Bewegung reduzieren“ im System stehen
 `Drehen`, `Wenden`, `Wackeln`, `Herzschlag` und `Lauftext` still.

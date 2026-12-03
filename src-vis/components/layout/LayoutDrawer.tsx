@@ -19,7 +19,7 @@ import type { BadgeCorner, BadgeSize } from '../../types';
 import { NAV_ACTIVE, navIcon, navText } from '../../utils/navColors';
 import { SECTION_DRAWER_OVERLAY_W } from '../../utils/menuItems';
 import { AuraIcon } from '../common/AuraIcon';
-import { navEffectStyle } from '../../utils/condEffects';
+import { elementFxStyle, navEffectClass, navEffectStyle } from '../../utils/condEffects';
 
 export type LayoutDrawerSize = 'sm' | 'md' | 'lg';
 
@@ -217,7 +217,7 @@ function conditionEntryClass(cond: SectionCondition): string {
     return [
         cond.bold ? 'aura-cond-bold' : '',
         cond.italic ? 'aura-cond-italic' : '',
-        cond.effect === 'border' ? 'aura-cond-ring' : '',
+        navEffectClass(cond.effect),
         cond.disabled ? 'aura-section-cond-disabled' : '',
     ]
         .filter(Boolean)
@@ -357,6 +357,7 @@ function DrawerTabEntry({
                     data-aura-nav-icon="tab"
                     className="shrink-0 inline-flex items-center justify-center"
                     style={{
+                        ...elementFxStyle(cond.parts.icon),
                         color:
                             condIcon ??
                             (isActive && indicatorStyle === 'pills'
@@ -367,7 +368,10 @@ function DrawerTabEntry({
                     <AuraIcon icon={tab.icon} width={iconSize} height={iconSize} />
                 </span>
             )}
-            <span className={`truncate ${isActive ? 'font-semibold' : 'font-medium'}`} style={{ fontSize }}>
+            <span
+                className={`truncate ${isActive ? 'font-semibold' : 'font-medium'}`}
+                style={{ fontSize, ...elementFxStyle(cond.parts.title) }}
+            >
                 {tab.name}
             </span>
             {locked && (
@@ -614,6 +618,7 @@ export function LayoutDrawer({
                                         data-aura-nav-icon="section"
                                         className="rounded-lg flex items-center justify-center shrink-0"
                                         style={{
+                                            ...elementFxStyle(cond.parts.icon),
                                             width: iconBox,
                                             height: iconBox,
                                             background: isActive
@@ -632,7 +637,7 @@ export function LayoutDrawer({
                                 {showName && (
                                     <span
                                         className={`truncate ${isActive ? 'font-semibold' : 'font-medium'}`}
-                                        style={{ fontSize }}
+                                        style={{ fontSize, ...elementFxStyle(cond.parts.title) }}
                                     >
                                         {section.name}
                                     </span>
@@ -817,7 +822,7 @@ export function LayoutDrawer({
                                 <span
                                     data-aura-nav-icon="section"
                                     className="shrink-0 inline-flex items-center justify-center"
-                                    style={{ color: condIcon ?? navIcon(isActive) }}
+                                    style={{ ...elementFxStyle(cond.parts.icon), color: condIcon ?? navIcon(isActive) }}
                                 >
                                     {section.icon ? (
                                         <AuraIcon icon={section.icon} width={iconSize} height={iconSize} />
@@ -829,7 +834,7 @@ export function LayoutDrawer({
                             {showName && (
                                 <span
                                     className={`truncate ${isActive ? 'font-semibold' : 'font-medium'}`}
-                                    style={{ fontSize }}
+                                    style={{ fontSize, ...elementFxStyle(cond.parts.title) }}
                                 >
                                     {section.name}
                                 </span>
