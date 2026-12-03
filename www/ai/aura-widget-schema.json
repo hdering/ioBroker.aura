@@ -1,7 +1,7 @@
 {
   "$meta": {
     "name": "AURA widget schema",
-    "auraVersion": "1.13.0",
+    "auraVersion": "1.14.0",
     "generator": "tools/schema/gen-widget-schema.mjs",
     "purpose": "Describes every AURA widget type so a JSON widget/tab config can be generated and pasted into the dashboard editor (\"Widget importieren\").",
     "usage": [
@@ -8799,7 +8799,7 @@
         },
         "publishCount": {
           "type": "boolean",
-          "description": "Inhalt in ioBroker veröffentlichen (#798): aura.0.lists.<widgetId>.count (Anzahl), .items (JSON-Array der angezeigten Zeilen: id, name, room, val, text, unit, lc; Statusübersicht zusätzlich category, severity, latched, since), .text (Zeilen „Raum: Name (Wert)“) und .ts (letzte Änderung). Der Adapter rechnet selbst, auch ohne offenen Browser — für Berichte per Skript (sendTo email/telegram). Freitextsuche und maxRows wirken nicht. Dynamische Liste: Mitglieder aus den gespeicherten entries. Statusübersicht: die Datenpunkte meldet das Widget beim ersten Öffnen nach dem Speichern."
+          "description": "Inhalt in ioBroker veröffentlichen (#798): aura.0.lists.<widgetId>.count (Anzahl), .items (JSON-Array der angezeigten Zeilen: id, name, room, val, text, unit, lc; Statusübersicht zusätzlich category, severity, latched, since, snoozedUntil, hint), .text (Zeilen „Raum: Name (Wert)“) und .ts (letzte Änderung). Statusübersicht: .count zählt wie der Chip nur Zeilen mit hint: true — nicht zurückgestellte („Später“) oder ignorierte. Der Adapter rechnet selbst, auch ohne offenen Browser — für Berichte per Skript (sendTo email/telegram). Freitextsuche und maxRows wirken nicht. Dynamische Liste: Mitglieder aus den gespeicherten entries. Statusübersicht: die Datenpunkte meldet das Widget beim ersten Öffnen nach dem Speichern."
         },
         "publishFilter": {
           "type": "string",
@@ -19124,7 +19124,7 @@
         },
         "publishCount": {
           "type": "boolean",
-          "description": "Inhalt in ioBroker veröffentlichen (#798): aura.0.lists.<widgetId>.count (Anzahl), .items (JSON-Array der angezeigten Zeilen: id, name, room, val, text, unit, lc; Statusübersicht zusätzlich category, severity, latched, since), .text (Zeilen „Raum: Name (Wert)“) und .ts (letzte Änderung). Der Adapter rechnet selbst, auch ohne offenen Browser — für Berichte per Skript (sendTo email/telegram). Freitextsuche und maxRows wirken nicht. Dynamische Liste: Mitglieder aus den gespeicherten entries. Statusübersicht: die Datenpunkte meldet das Widget beim ersten Öffnen nach dem Speichern."
+          "description": "Inhalt in ioBroker veröffentlichen (#798): aura.0.lists.<widgetId>.count (Anzahl), .items (JSON-Array der angezeigten Zeilen: id, name, room, val, text, unit, lc; Statusübersicht zusätzlich category, severity, latched, since, snoozedUntil, hint), .text (Zeilen „Raum: Name (Wert)“) und .ts (letzte Änderung). Statusübersicht: .count zählt wie der Chip nur Zeilen mit hint: true — nicht zurückgestellte („Später“) oder ignorierte. Der Adapter rechnet selbst, auch ohne offenen Browser — für Berichte per Skript (sendTo email/telegram). Freitextsuche und maxRows wirken nicht. Dynamische Liste: Mitglieder aus den gespeicherten entries. Statusübersicht: die Datenpunkte meldet das Widget beim ersten Öffnen nach dem Speichern."
         },
         "publishFilter": {
           "type": "string",
@@ -23308,7 +23308,7 @@
         },
         "publishCount": {
           "type": "boolean",
-          "description": "Inhalt in ioBroker veröffentlichen (#798): aura.0.lists.<widgetId>.count (Anzahl), .items (JSON-Array der angezeigten Zeilen: id, name, room, val, text, unit, lc; Statusübersicht zusätzlich category, severity, latched, since), .text (Zeilen „Raum: Name (Wert)“) und .ts (letzte Änderung). Der Adapter rechnet selbst, auch ohne offenen Browser — für Berichte per Skript (sendTo email/telegram). Freitextsuche und maxRows wirken nicht. Dynamische Liste: Mitglieder aus den gespeicherten entries. Statusübersicht: die Datenpunkte meldet das Widget beim ersten Öffnen nach dem Speichern."
+          "description": "Inhalt in ioBroker veröffentlichen (#798): aura.0.lists.<widgetId>.count (Anzahl), .items (JSON-Array der angezeigten Zeilen: id, name, room, val, text, unit, lc; Statusübersicht zusätzlich category, severity, latched, since, snoozedUntil, hint), .text (Zeilen „Raum: Name (Wert)“) und .ts (letzte Änderung). Statusübersicht: .count zählt wie der Chip nur Zeilen mit hint: true — nicht zurückgestellte („Später“) oder ignorierte. Der Adapter rechnet selbst, auch ohne offenen Browser — für Berichte per Skript (sendTo email/telegram). Freitextsuche und maxRows wirken nicht. Dynamische Liste: Mitglieder aus den gespeicherten entries. Statusübersicht: die Datenpunkte meldet das Widget beim ersten Öffnen nach dem Speichern."
         },
         "rowActions": {
           "type": "array",
