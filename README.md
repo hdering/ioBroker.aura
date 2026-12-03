@@ -171,6 +171,13 @@ So the path of any release is: `-nextN` test build → **Latest** (published, on
 
 _Older releases: see [CHANGELOG_OLD.md](CHANGELOG_OLD.md)._
 
+### 1.14.0 (2026-12-03)
+- 🌟 **New feature:** Icon picker - upload your own icons (SVG, PNG, GIF, WebP) under "Own icons", sorted into folders, and use them in any icon field; they are kept in the instance storage and included in the downloaded backup ([#1064](https://github.com/hdering/ioBroker.aura/issues/1064))
+- 🌟 **New feature:** Conditions - new effects "Glow" (steady halo, no blinking), "Spin" (clockwise or counter-clockwise, e.g. for a fan icon), "Flip" and "Shake", plus a speed setting (slow / normal / fast, or taken from a datapoint - e.g. the fan level sets how fast its icon turns, 0 stops it) for every moving effect; available on widgets, their title / icon / value, list rows and grid cells ([#1065](https://github.com/hdering/ioBroker.aura/issues/1065))
+- 🌟 **New feature:** Conditions - six more effects for a widget's title / value, list rows and grid cells: "Colour change" (alternates with a second colour and stays readable), "Heartbeat", "Highlight" (marker behind the text), "Flash on change" (lights up once whenever the value changes), "Alternating text" (shows a second text in turn, e.g. "fertig!") and "Ticker" (scrolls a text too long for its space); the last two on texts only ([#1065](https://github.com/hdering/ioBroker.aura/issues/1065))
+- 🌟 **New feature:** Conditions of tabs and sections - "Glow" and "Shake" for the whole entry, plus an effect of its own for the label and the icon (every element effect, e.g. a spinning fan icon or an alternating text on the tab) ([#1065](https://github.com/hdering/ioBroker.aura/issues/1065))
+
+
 ### 1.13.0 (2026-12-02)
 - 🌟 **New feature:** Waste collection, waste schedule and calendar now match the static list (bold title, divider line under the header, list-sized row text); the header divider of these widgets and both lists can be switched off in the header dialog
 - 🐛 **Bug fix:** Appearance - a newly added widget no longer shows "Reset" right away, and resetting keeps the widget type's default icon instead of switching to a different one
@@ -255,6 +262,7 @@ Permission is hereby granted, free of charge, to any person obtaining a copy of 
 The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
 
 
 
