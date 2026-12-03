@@ -15,6 +15,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { listIcons } from '@iconify/react';
 import { auraUrl } from '../utils/basePath';
+import { collectErrorLog, collectWebComponents } from '../utils/webComponentDiag';
 
 /** `?diag=1` — also accepted after the hash, since the app is hash-routed and a
  *  pasted link often ends up as `…/#/dashboard?diag=1`. */
@@ -577,6 +578,8 @@ export default function DiagnosticsOverlay(): React.ReactElement | null {
         lines.push('', '— media —', ...collectMedia());
         lines.push('', '— storage —', ...collectStorage());
         lines.push('', '— tabs —', ...collectTabs());
+        lines.push('', '— web components —', ...collectWebComponents());
+        lines.push('', '— errors and warnings since load —', ...collectErrorLog());
         lines.push(...(await collectLoopSuspect(activity.ranked, activity.total, activity.perSecond)));
         setReport(lines.join('\n'));
     }, []);

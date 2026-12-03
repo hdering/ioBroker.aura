@@ -21,6 +21,7 @@ import { publishScrollbarGutter } from './utils/scrollbarGutter';
 import './utils/iconifyLoader';
 import { FEATURES } from './featureFlags';
 import DiagnosticsOverlay from './components/DiagnosticsOverlay';
+import { installDiagErrorLog } from './utils/webComponentDiag';
 
 // Recharts' ResponsiveContainer logs a "width(-1) and height(-1) of chart should be
 // greater than 0" warning when a chart briefly renders inside a hidden tab (container
@@ -34,6 +35,8 @@ console.warn = (...args: unknown[]) => {
 };
 
 installChunkErrorRecovery();
+// errors and warnings since load for the ?diag=1 report (devices without a console)
+installDiagErrorLog();
 
 // react-draggable (twice inside react-grid-layout) marks <body> with a class on every
 // drag start and adds `.react-draggable-transparent-selection *::selection` - a rule

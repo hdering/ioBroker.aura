@@ -44,6 +44,7 @@ import { useWebComponentDialogs } from './WebComponentDialog';
 import { useScaledPx } from '../../contexts/UiScaleContext';
 import { useContentAutoHeight } from '../../hooks/useContentAutoHeight';
 import { webComponentCanReportHeight } from '../../utils/autoHeight';
+import { recordWebComponentMount } from '../../utils/webComponentDiag';
 
 const FILL = { display: 'block', width: '100%', height: '100%' } as const;
 /** The component takes no clicks: the widget's click action (if any) answers */
@@ -115,6 +116,7 @@ export function WebComponentWidget({ config, editMode }: WidgetProps) {
             () => alive && setStatus('ready'),
             (e: unknown) => {
                 if (!alive) return;
+                console.warn(`[webcomponent] <${tag}> failed to load:`, e);
                 setError(e instanceof Error ? e.message : String(e));
                 setStatus('failed');
                 // the browser names neither the file nor the reason: look for it
@@ -164,6 +166,11 @@ export function WebComponentWidget({ config, editMode }: WidgetProps) {
     useLayoutEffect(() => {
         if (status === 'ready' && elRef.current) elRef.current.editMode = editMode;
     }, [status, editMode]);
+
+    // for the diagnostics report: the element's box when it got ready
+    useLayoutEffect(() => {
+        if (status === 'ready' && elRef.current) recordWebComponentMount(elRef.current);
+    }, [status]);
 
     // autoHeight: set only once it is on - a host that never sets it keeps every component as before.
     // Remembered per element (a component may have a getter): false only for one that got true.

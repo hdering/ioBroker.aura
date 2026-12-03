@@ -98,7 +98,7 @@ try {
 
     check('overlay reports when ?diag=1 is in the URL', first.includes('— activity —'));
     check('report names the churn source', /changed most: /.test(first));
-    check('report splits the changes by kind', /kinds: attr \d+, nodes \d+, text \d+/.test(first));
+    check('report splits the changes by kind', /kinds: attr \d+( \([^)]*\))?, nodes \d+, text \d+/.test(first));
     check('armed counters are not flagged as blind', !first.includes('NOT MEASURED'));
     // A quiet page must not dump a configuration nobody asked for.
     check('an idle page prints no loop suspect', !first.includes('— loop suspect —'));
@@ -181,6 +181,54 @@ try {
         'a dominating widget triggers the config dump',
         blamed.includes('— loop suspect —'),
         blamed.split('\n').find((l) => l.includes('stored layout')),
+    );
+    // ── 2b. web components and the error log ─────────────────────────────────
+    // A device without a console (Visu app on iOS 15) showed the components as
+    // empty tiles: the report has to say what the element looks like and what
+    // went wrong, since nothing else can.
+    await page.evaluate(() => {
+        if (!customElements.get('iob-diag-probe')) {
+            customElements.define(
+                'iob-diag-probe',
+                class extends HTMLElement {
+                    connectedCallback() {
+                        this.innerHTML = '<div style="height:40px">QR here</div>';
+                    }
+                },
+            );
+        }
+        const card = document.createElement('div');
+        card.setAttribute('data-aura-widget', 'w-wc');
+        const host = document.createElement('div');
+        host.className = 'aura-widget-value';
+        host.style.cssText = 'width:200px;height:120px';
+        const el = document.createElement('iob-diag-probe');
+        el.style.display = 'block';
+        host.appendChild(el);
+        card.appendChild(host);
+        document.body.appendChild(card);
+        console.warn('[webcomponent] <iob-diag-probe> failed to load:', new Error('probe error'));
+    });
+    await page.getByRole('button', { name: 'Refresh' }).click();
+    await page.waitForFunction(() => (document.querySelector('pre')?.textContent || '').startsWith('measuring'), null, {
+        timeout: 10000,
+    });
+    const wc = await page.waitForFunction(
+        () => {
+            const t = document.querySelector('pre')?.textContent || '';
+            return t.includes('— errors and warnings since load —') ? t : false;
+        },
+        null,
+        { timeout: 30000 },
+    );
+    const wcText = await wc.jsonValue();
+    check('web components section names the element', /<iob-diag-probe> #w-wc defined yes/.test(wcText));
+    check('web component box is reported', /box now 200x\d+, host 200x120/.test(wcText));
+    check('web component content is reported', /text "QR here"/.test(wcText));
+    check('CSS support line is there', /CSS: container-type (yes|NO)/.test(wcText));
+    check(
+        'warnings since load are kept',
+        /warn \[webcomponent\] <iob-diag-probe> failed to load: Error: probe error/.test(wcText),
     );
     await ctx.close();
 
