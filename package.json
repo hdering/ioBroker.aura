@@ -180,6 +180,7 @@
     "test:group-frameless": "node tools/tests/group-frameless.mjs",
     "test:editor-fluid-preview": "node tools/tests/editor-fluid-preview.mjs",
     "test:group-pullout": "node tools/tests/group-pullout.mjs",
+    "test:widget-relocate": "node tools/tests/widget-relocate.mjs",
     "test:group-header-items": "node tools/tests/group-header-items.mjs",
     "test:group-action-header": "node tools/tests/group-action-header.mjs",
     "test:widget-copy": "node tools/tests/widget-copy.mjs",

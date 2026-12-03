@@ -15,3 +15,4 @@
 # (about 10 bullets, same style). The stable release then puts only the summary into the
 # admin news and README; the full list goes to the GitHub release notes. Betas ignore it.
 - feat: Status overview - layout "Two lines" can mark entries put back with "Later" (chip "später · bis …", grey dot), new option `markSnoozed`
+- feat: Editor - "Copy / move …" in the widget menu opens a target picker: move or copy a widget into any group (in any tab or layout, nested ones included), out of a group or to another tab; a group child sent to another tab through the menu is now moved instead of copied (#1066)

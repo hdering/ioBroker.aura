@@ -52,7 +52,22 @@ Ein Schritt: Datenpunkt wählen (Widget-Typ wird automatisch erkannt) oder Typ a
 
 ![](./assets/editor-neues-widget.png)
 
-Jedes Widget bietet über sein Menü (Chevron) `Bearbeiten`, `Bedingungen`, `Klick-Aktion`, `Exportieren`, `Kopieren` und `Löschen`.
+Jedes Widget bietet über sein Menü (Chevron) `Bearbeiten`, `Bedingungen`, `Klick-Aktion`, `Exportieren`, `Hier duplizieren`, `Kopieren / Verschieben …` und `Löschen`.
+
+## Kopieren / Verschieben
+
+![](./assets/editor-kopieren-verschieben.png)
+
+| Element | Wirkung |
+| --- | --- |
+| Hier duplizieren | Kopie an derselben Stelle (Tab bzw. Gruppe), ohne Dialog |
+| Verschieben / Kopieren | Modus des Dialogs; der zuletzt gewählte bleibt |
+| Ziel | jeder Tab (Tab-Ebene) und jede Gruppe in jedem Layout/Bereich, verschachtelte eingerückt, Popup-Views |
+| Ziel suchen | filtert nach Tab- und Gruppennamen |
+| ausgegraut | aktueller Ort (nur beim Verschieben), die Gruppe selbst und ihre Untergruppen, Panels und Gerätekarten |
+| Doppelklick / Enter | führt die Aktion aus |
+
+Die Zielgruppe wächst mit, die verlassene Gruppe schrumpft. Ein Schritt `Rückgängig` macht die ganze Aktion rückgängig.
 
 ## Widget bearbeiten: Aufbau
 

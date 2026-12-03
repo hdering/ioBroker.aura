@@ -67,6 +67,7 @@ import { useAdminPrefsStore } from '../../store/adminPrefsStore';
 import { WidgetWriteLockContext, useWidgetWriteLock } from '../../hooks/widgetWriteLock';
 import { exportWidget } from '../../utils/widgetExportImport';
 import { ExportAnonymizeDialog } from '../config/ExportAnonymizeDialog';
+import { WidgetRelocateDialog } from './WidgetRelocateDialog';
 import { SavePresetDialog } from '../config/SavePresetDialog';
 import { FEATURES } from '../../featureFlags';
 import { unpublishTimerForWidget } from '../../utils/publishTimerConfig';
@@ -334,7 +335,7 @@ import { ClickActionEditor, defaultActionForConfig } from '../config/ClickAction
 import { WidgetClickPopup } from '../widgets/popup/WidgetClickPopup';
 import { useResolvedTitle } from '../widgets/DynamicTitle';
 import { useRunNavigationAction } from '../../contexts/PopupLayerContext';
-import { usePopupConfigStore, BUILTIN_VIEW_IDS } from '../../store/popupConfigStore';
+import { usePopupConfigStore } from '../../store/popupConfigStore';
 import { useWidgetRefreshNonce } from '../../store/widgetRefreshStore';
 
 // Stable empty array – avoids creating a new reference on every render when no conditions are set
@@ -6757,8 +6758,7 @@ function WidgetFrameInner({
     const [popupOpen, setPopupOpen] = useState(false);
     const [idCopied, setIdCopied] = useState(false);
     const [confirmDelete, setConfirmDelete] = useState(false);
-    const [showMoveMenu, setShowMoveMenu] = useState(false);
-    const [showCopyMenu, setShowCopyMenu] = useState(false);
+    const [showRelocate, setShowRelocate] = useState(false);
     const [showGroupTypePicker, setShowGroupTypePicker] = useState(false);
     const [showExportDialog, setShowExportDialog] = useState(false);
     // "Stil kopieren / einfügen" (#654). The editor has no undo, so a paste says
@@ -6777,44 +6777,10 @@ function WidgetFrameInner({
     // Actions only: subscribing to the whole store re-rendered every frame on the
     // tab for every dashboard write — a grid drop, a keystroke in any config panel.
     const addWidgetToLayoutTab = useDashboardStore((s) => s.addWidgetToLayoutTab);
-    const removeWidgetFromLayoutTab = useDashboardStore((s) => s.removeWidgetFromLayoutTab);
     const activeLayoutId = useDashboardStore((s) => s.activeLayoutId);
     // The active tab's id as a primitive. The section object (useActiveSection)
     // changes with every widget edit and would drag every frame along with it.
     const activeTabId = useDashboardStore((s) => activeSectionState(s)?.activeTabId ?? '');
-    // Stable across widget-only mutations: only changes when tabs/sections/layouts are added, removed, or renamed.
-    const moveTargets = useStoreWithEqualityFn(
-        useDashboardStore,
-        (s) => {
-            const aid = s.activeLayoutId;
-            const al = s.layouts.find((l) => l.id === aid);
-            const asid = al?.activeSectionId;
-            const atid = al?.sections.find((sec) => sec.id === asid)?.activeTabId;
-            return s.layouts.flatMap((l) =>
-                l.sections.flatMap((sec) =>
-                    sec.tabs
-                        .filter((t) => !(l.id === aid && sec.id === asid && t.id === atid))
-                        .map((t) => ({
-                            layoutId: l.id,
-                            sectionId: sec.id,
-                            layoutName: l.sections.length > 1 ? `${l.name} · ${sec.name}` : l.name,
-                            tabId: t.id,
-                            tabName: t.name,
-                        })),
-                ),
-            );
-        },
-        (a, b) =>
-            a.length === b.length &&
-            a.every(
-                (ai, i) =>
-                    ai.layoutId === b[i].layoutId &&
-                    ai.sectionId === b[i].sectionId &&
-                    ai.tabId === b[i].tabId &&
-                    ai.layoutName === b[i].layoutName &&
-                    ai.tabName === b[i].tabName,
-            ),
-    );
     // Layout list for pickers that only need to name a layout (messages widget's
     // "only this layout" filter). Identity-only selector so a widget mutation
     // anywhere in the dashboard does not re-render every frame.
@@ -6825,71 +6791,6 @@ function WidgetFrameInner({
             a.length === b.length &&
             a.every((ai, i) => ai.id === b[i].id && ai.slug === b[i].slug && ai.name === b[i].name),
     );
-    // Group targets per layout *section* (not just per layout): sections default to a
-    // single "Dashboard" tab, so a layout with several sections would otherwise render
-    // multiple identically-named tabs under one header with no way to tell them apart.
-    const moveGroupKey = (m: { layoutId: string; sectionId: string }) => `${m.layoutId}::${m.sectionId}`;
-    const moveGroupCount = new Set(moveTargets.map(moveGroupKey)).size;
-
-    const addWidgetToView = usePopupConfigStore((s) => s.addWidgetToView);
-    // Custom (non-builtin) popup views the widget can be copied/moved into. Built-ins
-    // are excluded because they are overwritten on version bumps, so edits would be lost.
-    // Stable across widget-only mutations: only id/name pairs are compared.
-    const popupViewTargets = useStoreWithEqualityFn(
-        usePopupConfigStore,
-        (s) => s.views.filter((v) => !BUILTIN_VIEW_IDS.has(v.id)).map((v) => ({ id: v.id, name: v.name })),
-        (a, b) => a.length === b.length && a.every((ai, i) => ai.id === b[i].id && ai.name === b[i].name),
-    );
-
-    // When the widget can be copied/moved into many tabs, a single-column submenu
-    // grows taller than the viewport. Lay the targets out in a grid whose column
-    // count follows the *busiest* group (a section's tabs, or the popup-view list),
-    // so that group renders its entries side-by-side. Capped at 5 columns.
-    const perGroupTabCount = new Map<string, number>();
-    for (const m of moveTargets) {
-        const k = moveGroupKey(m);
-        perGroupTabCount.set(k, (perGroupTabCount.get(k) ?? 0) + 1);
-    }
-    const widestGroup = Math.max(0, ...perGroupTabCount.values(), popupViewTargets.length);
-    const targetCols = Math.min(5, Math.max(1, widestGroup));
-    const targetGridStyle: React.CSSProperties =
-        targetCols > 1 ? { display: 'grid', gridTemplateColumns: `repeat(${targetCols}, minmax(110px, 1fr))` } : {};
-    // Section header (per layout / popup-views): accent top rule + tint so the groups
-    // visually stand apart from one another in the copy/move submenu. Each distinct
-    // layout gets its own colour so its sections are easy to tell apart at a glance,
-    // while popup-views stay green so the two kinds of target remain distinct.
-    const makeHeaderStyle = (c: string): React.CSSProperties => ({
-        gridColumn: '1 / -1',
-        background: `${c}1a`,
-        color: c,
-        borderTop: `2px solid ${c}`,
-        borderBottom: '1px solid var(--app-border)',
-    });
-    // Palette for distinguishing layouts. First entry is the theme accent so a
-    // single-layout setup looks unchanged; the rest are fixed, theme-independent
-    // hues (green is intentionally omitted — it is reserved for popup views).
-    const LAYOUT_HEADER_COLORS = [
-        'var(--accent)',
-        '#a855f7',
-        '#f97316',
-        '#ec4899',
-        '#14b8a6',
-        '#eab308',
-        '#ef4444',
-        '#6366f1',
-    ];
-    const layoutHeaderColor = new Map<string, string>();
-    for (const m of moveTargets) {
-        if (!layoutHeaderColor.has(m.layoutId)) {
-            layoutHeaderColor.set(
-                m.layoutId,
-                LAYOUT_HEADER_COLORS[layoutHeaderColor.size % LAYOUT_HEADER_COLORS.length],
-            );
-        }
-    }
-    const headerStyleForLayout = (layoutId: string) =>
-        makeHeaderStyle(layoutHeaderColor.get(layoutId) ?? 'var(--accent)');
-    const popupHeaderStyle = makeHeaderStyle('var(--accent-green)');
 
     // Display-only rewrite from the surrounding editor or container (popup-view preview
     // datapoint, device card #743): resolves `{{dp}}` & co. It goes in before the
@@ -6992,8 +6893,6 @@ function WidgetFrameInner({
     const openPanelFor = (panel: typeof openPanel) => {
         if (panel === null) {
             setOpenPanel(null);
-            setShowMoveMenu(false);
-            setShowCopyMenu(false);
             setShowGroupTypePicker(false);
             releasePanel(rid);
         } else {
@@ -9250,7 +9149,6 @@ function WidgetFrameInner({
                 <PortalDropdown
                     anchorRef={menuBtnRef as React.RefObject<HTMLElement>}
                     onClose={() => openPanelFor(null)}
-                    pinLeft={(showCopyMenu || showMoveMenu) && targetCols > 1}
                 >
                     <div className="p-1 flex flex-col gap-0.5 min-w-[170px]">
                         {/* Header-less group: nothing on the box says which level this menu
@@ -9578,7 +9476,8 @@ function WidgetFrameInner({
                             )}
                         </div>
 
-                        {/* Kopieren */}
+                        {/* Kopieren: duplicate in place stays one click; every other target goes
+                            through the „Kopieren / Verschieben …“ picker (#1066). */}
                         {onDuplicate ? (
                             <button
                                 onClick={() => {
@@ -9591,262 +9490,41 @@ function WidgetFrameInner({
                                 <Copy size={13} style={{ color: 'var(--text-secondary)', flexShrink: 0 }} />
                                 {t('wf.menu.duplicateInGroup')}
                             </button>
-                        ) : onCopy ? (
+                        ) : (
                             <button
                                 onClick={() => {
-                                    // Popup-view editor: duplicate within the same popup view only.
-                                    onCopy({
-                                        ...copyWidget(config, freshWidgetId('pw-')),
+                                    const copy = {
+                                        ...copyWidget(config, onCopy ? freshWidgetId('pw-') : undefined),
                                         gridPos: { ...config.gridPos, y: 9999 },
-                                    });
+                                    };
+                                    // Popup-view editor: duplicate within the same popup view only.
+                                    if (onCopy) onCopy(copy);
+                                    else addWidgetToLayoutTab(activeLayoutId, activeTabId, copy);
                                     openPanelFor(null);
                                 }}
                                 className="flex items-center gap-2.5 px-3 py-2 text-sm rounded-md text-left hover:opacity-80 transition-opacity"
                                 style={{ color: 'var(--text-primary)' }}
+                                data-aura-menu-duplicate=""
                             >
                                 <Copy size={13} style={{ color: 'var(--text-secondary)', flexShrink: 0 }} />
-                                {t('wf.menu.copy')}
+                                {t('wf.menu.copyHere')}
                             </button>
-                        ) : (
+                        )}
+
+                        {/* Kopieren / Verschieben … — not in the popup-view editor (single view) */}
+                        {!onCopy && (
                             <button
                                 onClick={() => {
-                                    if (moveTargets.length === 0 && popupViewTargets.length === 0) {
-                                        // No other tabs / popup views – duplicate directly on same tab
-                                        addWidgetToLayoutTab(activeLayoutId, activeTabId, {
-                                            ...copyWidget(config),
-                                            gridPos: { ...config.gridPos, y: 9999 },
-                                        });
-                                        openPanelFor(null);
-                                    } else {
-                                        setShowCopyMenu((v) => !v);
-                                        setShowMoveMenu(false);
-                                    }
+                                    setShowRelocate(true);
+                                    openPanelFor(null);
                                 }}
                                 className="flex items-center gap-2.5 px-3 py-2 text-sm rounded-md text-left hover:opacity-80 transition-opacity"
                                 style={{ color: 'var(--text-primary)' }}
+                                data-aura-menu-relocate=""
                             >
-                                <Copy size={13} style={{ color: 'var(--text-secondary)', flexShrink: 0 }} />
-                                {t('wf.menu.copy')}
-                                {(moveTargets.length > 0 || popupViewTargets.length > 0) && (
-                                    <ChevronDown
-                                        size={11}
-                                        className="ml-auto transition-transform"
-                                        style={{
-                                            color: 'var(--text-secondary)',
-                                            transform: showCopyMenu ? 'rotate(180deg)' : 'none',
-                                        }}
-                                    />
-                                )}
+                                <ArrowRightLeft size={13} style={{ color: 'var(--text-secondary)', flexShrink: 0 }} />
+                                {t('wf.menu.relocate')}
                             </button>
-                        )}
-                        {showCopyMenu && (moveTargets.length > 0 || popupViewTargets.length > 0) && (
-                            <div
-                                className="mx-1 mb-0.5 rounded-md overflow-hidden"
-                                style={{ border: '1px solid var(--app-border)', ...targetGridStyle }}
-                            >
-                                {/* Same tab: duplicate */}
-                                <button
-                                    onClick={() => {
-                                        addWidgetToLayoutTab(activeLayoutId, activeTabId, {
-                                            ...copyWidget(config),
-                                            gridPos: { ...config.gridPos, y: 9999 },
-                                        });
-                                        openPanelFor(null);
-                                    }}
-                                    className="w-full text-left px-3 py-1.5 text-xs hover:opacity-80 transition-opacity"
-                                    style={{
-                                        background: 'var(--accent-yellow)1a',
-                                        color: 'var(--accent-yellow)',
-                                        gridColumn: '1 / -1',
-                                        borderBottom: '1px solid var(--app-border)',
-                                        fontWeight: 500,
-                                    }}
-                                >
-                                    {t('wf.menu.copyHere')}
-                                </button>
-                                {/* Other tabs – grouped by layout, derived from moveTargets (no layouts subscription needed) */}
-                                {[...new Map(moveTargets.map((m) => [moveGroupKey(m), m])).entries()].map(
-                                    ([groupKey, first]) => {
-                                        const targets = moveTargets.filter((m) => moveGroupKey(m) === groupKey);
-                                        const layoutName = first.layoutName;
-                                        return (
-                                            <React.Fragment key={groupKey}>
-                                                {moveGroupCount > 1 && (
-                                                    <p
-                                                        className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider"
-                                                        style={headerStyleForLayout(first.layoutId)}
-                                                    >
-                                                        {layoutName}
-                                                    </p>
-                                                )}
-                                                {targets.map((m) => (
-                                                    <button
-                                                        key={m.tabId}
-                                                        onClick={() => {
-                                                            addWidgetToLayoutTab(m.layoutId, m.tabId, {
-                                                                ...copyWidget(config),
-                                                                gridPos: { ...config.gridPos, y: 9999 },
-                                                            });
-                                                            openPanelFor(null);
-                                                        }}
-                                                        className="w-full text-left px-3 py-1.5 text-xs hover:opacity-80 transition-opacity truncate"
-                                                        style={{
-                                                            background: 'var(--app-bg)',
-                                                            color: 'var(--text-primary)',
-                                                            borderBottom: '1px solid var(--app-border)',
-                                                        }}
-                                                    >
-                                                        {m.tabName}
-                                                    </button>
-                                                ))}
-                                            </React.Fragment>
-                                        );
-                                    },
-                                )}
-                                {/* Popup-Views – copy the widget into a custom popup view */}
-                                {popupViewTargets.length > 0 && (
-                                    <>
-                                        <p
-                                            className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider"
-                                            style={popupHeaderStyle}
-                                        >
-                                            {t('wf.menu.popupViews')}
-                                        </p>
-                                        {popupViewTargets.map((pv) => (
-                                            <button
-                                                key={pv.id}
-                                                onClick={() => {
-                                                    addWidgetToView(pv.id, {
-                                                        ...copyWidget(config, freshWidgetId('pw-')),
-                                                        gridPos: { ...config.gridPos, y: 9999 },
-                                                    });
-                                                    openPanelFor(null);
-                                                }}
-                                                className="w-full text-left px-3 py-1.5 text-xs hover:opacity-80 transition-opacity truncate"
-                                                style={{
-                                                    background: 'var(--app-bg)',
-                                                    color: 'var(--text-primary)',
-                                                    borderBottom: '1px solid var(--app-border)',
-                                                }}
-                                            >
-                                                {pv.name}
-                                            </button>
-                                        ))}
-                                    </>
-                                )}
-                            </div>
-                        )}
-
-                        {/* Verschieben — not available in the popup-view editor (single view) */}
-                        {!onCopy && (moveTargets.length > 0 || popupViewTargets.length > 0) && (
-                            <>
-                                <button
-                                    onClick={() => setShowMoveMenu((v) => !v)}
-                                    className="flex items-center gap-2.5 px-3 py-2 text-sm rounded-md text-left hover:opacity-80 transition-opacity"
-                                    style={{ color: 'var(--text-primary)' }}
-                                >
-                                    <ArrowRightLeft
-                                        size={13}
-                                        style={{ color: 'var(--text-secondary)', flexShrink: 0 }}
-                                    />
-                                    {t('wf.menu.move')}
-                                    <ChevronDown
-                                        size={11}
-                                        className="ml-auto transition-transform"
-                                        style={{
-                                            color: 'var(--text-secondary)',
-                                            transform: showMoveMenu ? 'rotate(180deg)' : 'none',
-                                        }}
-                                    />
-                                </button>
-                                {showMoveMenu && (
-                                    <div
-                                        className="mx-1 mb-0.5 rounded-md overflow-hidden"
-                                        style={{ border: '1px solid var(--app-border)', ...targetGridStyle }}
-                                    >
-                                        {[...new Map(moveTargets.map((m) => [moveGroupKey(m), m])).entries()].map(
-                                            ([groupKey, first]) => {
-                                                const targets = moveTargets.filter((m) => moveGroupKey(m) === groupKey);
-                                                const layoutName = first.layoutName;
-                                                return (
-                                                    <React.Fragment key={groupKey}>
-                                                        {moveGroupCount > 1 && (
-                                                            <p
-                                                                className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider"
-                                                                style={headerStyleForLayout(first.layoutId)}
-                                                            >
-                                                                {layoutName}
-                                                            </p>
-                                                        )}
-                                                        {targets.map((m) => (
-                                                            <button
-                                                                key={m.tabId}
-                                                                onClick={() => {
-                                                                    addWidgetToLayoutTab(m.layoutId, m.tabId, {
-                                                                        ...config,
-                                                                        gridPos: { ...config.gridPos, y: 9999 },
-                                                                    });
-                                                                    removeWidgetFromLayoutTab(
-                                                                        activeLayoutId,
-                                                                        activeTabId,
-                                                                        config.id,
-                                                                    );
-                                                                    openPanelFor(null);
-                                                                }}
-                                                                className="w-full text-left px-3 py-1.5 text-xs hover:opacity-80 transition-opacity truncate"
-                                                                style={{
-                                                                    background: 'var(--app-bg)',
-                                                                    color: 'var(--text-primary)',
-                                                                    borderBottom: '1px solid var(--app-border)',
-                                                                }}
-                                                            >
-                                                                {m.tabName}
-                                                            </button>
-                                                        ))}
-                                                    </React.Fragment>
-                                                );
-                                            },
-                                        )}
-                                        {/* Popup-Views – move the widget into a custom popup view */}
-                                        {popupViewTargets.length > 0 && (
-                                            <>
-                                                <p
-                                                    className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider"
-                                                    style={popupHeaderStyle}
-                                                >
-                                                    {t('wf.menu.popupViews')}
-                                                </p>
-                                                {popupViewTargets.map((pv) => (
-                                                    <button
-                                                        key={pv.id}
-                                                        onClick={() => {
-                                                            addWidgetToView(pv.id, {
-                                                                ...config,
-                                                                id: `pw-${Date.now()}`,
-                                                                gridPos: { ...config.gridPos, y: 9999 },
-                                                            });
-                                                            removeWidgetFromLayoutTab(
-                                                                activeLayoutId,
-                                                                activeTabId,
-                                                                config.id,
-                                                            );
-                                                            openPanelFor(null);
-                                                        }}
-                                                        className="w-full text-left px-3 py-1.5 text-xs hover:opacity-80 transition-opacity truncate"
-                                                        style={{
-                                                            background: 'var(--app-bg)',
-                                                            color: 'var(--text-primary)',
-                                                            borderBottom: '1px solid var(--app-border)',
-                                                        }}
-                                                    >
-                                                        {pv.name}
-                                                    </button>
-                                                ))}
-                                            </>
-                                        )}
-                                    </div>
-                                )}
-                            </>
                         )}
 
                         <div className="h-px my-0.5 mx-1" style={{ background: 'var(--app-border)' }} />
@@ -23003,6 +22681,15 @@ function WidgetFrameInner({
                         </CenteredModal>
                     );
                 })()}
+
+            {/* Kopieren / Verschieben … (#1066) */}
+            {showRelocate && (
+                <WidgetRelocateDialog
+                    widget={config}
+                    inGroup={!!inGroup || !!onDuplicate}
+                    onClose={() => setShowRelocate(false)}
+                />
+            )}
 
             {/* Export (with optional anonymisation) */}
             {showExportDialog && (

@@ -48,6 +48,7 @@ import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { useReflowHiddenIds } from '../../hooks/useConditionStyle';
 import { runtimeId, useRuntimeScope } from '../../contexts/RenderTransformContext';
 import { copyWidget } from '../../utils/widgetCopy';
+import { appendChild } from '../../utils/widgetRelocate';
 import { hasExpandedHeaderItems } from '../../utils/headerItems';
 import { HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
 import { useGridEditInteraction } from '../../hooks/useGridEditInteraction';
@@ -511,22 +512,17 @@ export function GroupWidget({ config, editMode, onConfigChange }: WidgetProps) {
             return;
         }
         const meta = WIDGET_BY_TYPE[bridge.widget.type as WidgetType];
-        const maxY = children.reduce((m, c) => Math.max(m, c.gridPos.y + c.gridPos.h), 0);
-        const next = verticalCompact([
-            ...children,
-            {
-                ...bridge.widget,
-                id: `child-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-                gridPos: {
-                    x: 0,
-                    y: maxY,
-                    // Keep the widget's current size when dropped into a group;
-                    // fall back to the type default only if the source has no size.
-                    w: bridge.widget.gridPos.w ?? meta?.defaultW ?? 2,
-                    h: bridge.widget.gridPos.h ?? meta?.defaultH ?? 2,
-                },
+        // Same placement as the menu's „Kopieren / Verschieben …“ (#1066): bottom of
+        // the group, current size kept — the type default only when it has none.
+        const next = appendChild(children, {
+            ...bridge.widget,
+            id: `child-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+            gridPos: {
+                ...bridge.widget.gridPos,
+                w: bridge.widget.gridPos.w ?? meta?.defaultW ?? 2,
+                h: bridge.widget.gridPos.h ?? meta?.defaultH ?? 2,
             },
-        ]);
+        });
         setChildren(next);
         fitHeightToChildren(next);
         bridge.remove(bridge.widget.id);
