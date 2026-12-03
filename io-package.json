@@ -1,7 +1,7 @@
 {
   "common": {
     "name": "aura",
-    "version": "1.14.0",
+    "version": "1.14.1",
     "readme": "https://hdering.github.io/ioBroker.aura/",
     "titleLang": {
       "en": "Aura",
@@ -171,6 +171,19 @@
       }
     ],
     "news": {
+      "1.14.1": {
+        "en": "🐛 Bug fix: Status overview - the published `count` now matches the widget's chip: snoozed (\"Later\") and excluded entries no longer count, a snooze running out counts again, closed entries are reset to `active: false`, and entries every widget excludes are dropped from the list",
+        "de": "🐛 Fehlerbehebung: Statusübersicht – die veröffentlichten `count` stimmen jetzt mit dem Chip des Widgets überein: zurückgestellte („Später“) und ausgeschlossene Einträge zählen nicht mehr, eine abgelaufene Snooze zählt erneut, geschlossene Einträge werden auf `active: false` zurückgesetzt und Einträge, die jedes Widget ausschließt, werden aus der Liste gelöscht",
+        "ru": "🐛 Исправление ошибки: Обзор статуса — опубликованный `count` теперь соответствует чипу виджета: отложенные («Позже») и исключенные записи больше не учитываются, время повтора, истекающее, снова засчитывается, закрытые записи сбрасываются на `active: false`, а записи, исключенные каждым виджетом, удаляются из списка.",
+        "pt": "🐛 Correção de erro: Visão geral do status - o `count` publicado agora corresponde ao chip do widget: entradas adiadas (\"Mais tarde\") e excluídas não contam mais, uma soneca acabando conta novamente, entradas fechadas são redefinidas para `active: false` e entradas excluídas por cada widget são removidas da lista",
+        "nl": "🐛 Bugfix: Statusoverzicht - de gepubliceerde `count` komt nu overeen met de chip van de widget: gesnoozed (\"Later\") en uitgesloten items tellen niet meer mee, een snooze die bijna op is telt opnieuw, gesloten items worden teruggezet naar `active: false` en items die elke widget uitsluit worden uit de lijst verwijderd",
+        "fr": "🐛 Correction de bug: Aperçu de l'état - le `count` publié correspond désormais à la puce du widget : les entrées répétées (\"Plus tard\") et exclues ne comptent plus, une répétition épuisée compte à nouveau, les entrées fermées sont réinitialisées à `active: false` et les entrées exclues par chaque widget sont supprimées de la liste.",
+        "it": "🐛 Correzione di bug: Panoramica dello stato: il `count` pubblicato ora corrisponde al chip del widget: le voci posticipate (\"Più tardi\") e escluse non contano più, una posticipazione in scadenza conta di nuovo, le voci chiuse vengono reimpostate su `active: false` e le voci escluse da ogni widget vengono eliminate dall'elenco",
+        "es": "🐛 Corrección de error: Descripción general del estado: el `count` publicado ahora coincide con el chip del widget: las entradas pospuestas (\"Más tarde\") y excluidas ya no cuentan, una repetición que se agota cuenta nuevamente, las entradas cerradas se restablecen a `active: false` y las entradas que cada widget excluye se eliminan de la lista",
+        "pl": "🐛 Poprawka błędu: Przegląd statusu - opublikowane `count` jest teraz zgodne z chipem widżetu: odłożone („Później”) i wykluczone wpisy nie są już zliczane, po wyczerpaniu się drzemki liczą się ponownie, zamknięte wpisy są resetowane do `active: false`, a wpisy wykluczone przez każdy widżet są usuwane z listy",
+        "uk": "🐛 Виправлення помилки: Огляд статусу – опублікований `count` тепер відповідає чіпу віджета: відкладені («Пізніше») і виключені записи більше не враховуються, відкладення закінчується враховується знову, закриті записи скидаються до `active: false`, а записи, які виключає кожен віджет, видаляються зі списку",
+        "zh-cn": "🐛 错误修复: 状态概述 - 已发布的 `count` 现在与小部件的芯片相匹配：暂停（“稍后”）和排除的条目不再计数，暂停再次计数，关闭的条目重置为 `active: false`，每个小部件排除的条目将从列表中删除"
+      },
       "1.14.0": {
         "en": "🌟 New feature: Icon picker - upload your own icons (SVG, PNG, GIF, WebP) under \"Own icons\", sorted into folders, and use them in any icon field; they are kept in the instance storage and included in the downloaded backup (#1064)\n🌟 New feature: Conditions - new effects \"Glow\" (steady halo, no blinking), \"Spin\" (clockwise or counter-clockwise, e.g. for a fan icon), \"Flip\" and \"Shake\", plus a speed setting (slow / normal / fast, or taken from a datapoint - e.g. the fan level sets how fast its icon turns, 0 stops it) for every moving effect; available on widgets, their title / icon / value, list rows and grid cells (#1065)\n🌟 New feature: Conditions - six more effects for a widget's title / value, list rows and grid cells: \"Colour change\" (alternates with a second colour and stays readable), \"Heartbeat\", \"Highlight\" (marker behind the text), \"Flash on change\" (lights up once whenever the value changes), \"Alternating text\" (shows a second text in turn, e.g. \"fertig!\") and \"Ticker\" (scrolls a text too long for its space); the last two on texts only (#1065)\n🌟 New feature: Conditions of tabs and sections - \"Glow\" and \"Shake\" for the whole entry, plus an effect of its own for the label and the icon (every element effect, e.g. a spinning fan icon or an alternating text on the tab) (#1065)",
         "de": "🌟 Neue Funktion: Icon-Picker – Laden Sie Ihre eigenen Icons (SVG, PNG, GIF, WebP) unter „Eigene Icons“ hoch, sortiert in Ordner, und verwenden Sie sie in einem beliebigen Icon-Feld; Sie werden im Instanzspeicher aufbewahrt und in das heruntergeladene Backup einbezogen (#1064)\n🌟 Neue Funktion: Bedingungen – neue Effekte „Glühen“ (beständiger Lichthof, kein Blinken), „Drehen“ (im Uhrzeigersinn oder gegen den Uhrzeigersinn, z. B. für ein Lüftersymbol), „Umdrehen“ und „Schütteln“ sowie eine Geschwindigkeitseinstellung (langsam / normal / schnell oder von einem Datenpunkt übernommen – z. B. legt die Lüfterstufe fest, wie schnell sich das Symbol dreht, 0 stoppt es) für jeden sich bewegenden Effekt; Verfügbar für Widgets, deren Titel/Symbol/Wert, Listenzeilen und Rasterzellen (#1065)\n🌟 Neue Funktion: Bedingungen – sechs weitere Effekte für Titel/Wert, Listenzeilen und Rasterzellen eines Widgets: „Farbwechsel“ (wechselt mit einer zweiten Farbe und bleibt lesbar), „Herzschlag“, „Hervorheben“ (Markierung hinter dem Text), „Blitz bei Änderung“ (leuchtet einmal auf, wenn sich der Wert ändert), „Alternierender Text“ (zeigt abwechselnd einen zweiten Text an, z. B. „fertig!“) und „Ticker“ (scrollt einen Text zu lange für seinen Platz); Die letzten beiden beziehen sich nur auf Texte (#1065)\n🌟 Neue Funktion: Bedingungen für Tabs und Abschnitte – „Leuchten“ und „Schütteln“ für den gesamten Eintrag, plus einen eigenen Effekt für die Beschriftung und das Symbol (jeder Elementeffekt, z. B. ein sich drehendes Fächersymbol oder ein abwechselnder Text auf dem Tab) (#1065)",
@@ -248,19 +261,6 @@
         "pl": "🐛 Poprawka błędu: AI/MCP – sprawdzanie punktów danych nie zgłasza już symboli zastępczych warunków `{dp}` i `{list:...}` jako brakujących punktów danych (#1045)\n🌟 Nowa funkcja: Pokaz slajdów - nowy układ „Przeglądarka” do ręcznego przeglądania folderów (np. nagrań z kamer): strzałki nad lub pod zdjęciem, licznik, odtwarzanie/pauza, pomijanie 10 s, pasek wyszukiwania i wyciszanie filmów, najpierw najnowsze, strzałki na klawiaturze i pełny ekran (#1044)",
         "uk": "🐛 Виправлення помилки: AI/MCP – перевірка точки даних більше не повідомляє про заповнювачі умов `{dp}` і `{list:...}` як про відсутні точки даних (#1045)\n🌟 Нова функція: Слайд-шоу — новий макет «Перегляд» для перегляду папок вручну (наприклад, записів камери): стрілки над або під зображенням, лічильник, відтворення/пауза, пропуск 10 с, панель пошуку та вимкнення звуку для відео, спочатку найновіші, стрілки клавіатури та повний екран (#1044)",
         "zh-cn": "🐛 错误修复: AI/MCP - 数据点检查不再将条件占位符 `{dp}` 和 `{list:...}` 报告为缺失数据点 (#1045)\n🌟 新功能: 幻灯片 - 新布局“查看器”可手动浏览文件夹（例如相机录制）：图片上方或下方的箭头、计数器、播放/暂停、跳过 10 秒、搜索栏和视频静音、最新的优先、键盘箭头和全屏 (#1044)"
-      },
-      "1.9.2": {
-        "en": "Release v1.9.2",
-        "de": "Veröffentlichung v1.9.2",
-        "ru": "Релиз v1.9.2",
-        "pt": "Versão v1.9.2",
-        "nl": "Versie v1.9.2",
-        "fr": "Version v1.9.2",
-        "it": "Rilascio v1.9.2",
-        "es": "Versión v1.9.2",
-        "pl": "Wydanie wersji 1.9.2",
-        "uk": "Випуск v1.9.2",
-        "zh-cn": "发布v1.9.2"
       }
     }
   },
