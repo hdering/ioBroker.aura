@@ -70,6 +70,15 @@ export const de = {
     'admin.save.save': 'Speichern',
     'admin.save.saved': 'Alle Änderungen gespeichert',
     'admin.save.autoIn': 'Automatisch in {s}s…',
+    'admin.save.remoteApplied': 'Eine andere Sitzung hat die Konfiguration geändert – die Ansicht ist aktualisiert',
+    'admin.save.remoteHeld': 'Eine andere Sitzung hat inzwischen gespeichert',
+    'admin.save.remoteHeldDetail':
+        'Deine ungespeicherten Änderungen bleiben erhalten. Beim Speichern werden beide zusammengeführt; Verwerfen übernimmt den neuen Stand.',
+    'admin.save.remoteMerged': 'Mit den Änderungen einer anderen Sitzung zusammengeführt',
+    'admin.save.remoteConflicts':
+        '{n} Wert(e) wurden in beiden Sitzungen geändert – deine Werte wurden behalten. Bitte kurz prüfen.',
+    'admin.save.remoteHint': 'Ein anderer Browser, das Frontend oder die KI (MCP) hat die Konfiguration gespeichert.',
+    'admin.save.remoteDismiss': 'Hinweis schließen',
     'admin.history.title': 'Verlauf',
     'admin.history.steps': 'Schritte dieser Sitzung',
     'admin.history.current': 'Aktueller Stand',

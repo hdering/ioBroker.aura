@@ -52,6 +52,7 @@ import { resetEditHistory } from '../../store/editHistory';
 import { restorePersistedHistory } from '../../store/editHistoryPersist';
 import { useEditHistoryLifecycle, useUndoRedoShortcuts, wasSeededDefault } from '../../store/editHistorySetup';
 import { EditHistoryControls } from './EditHistoryControls';
+import { RemoteChangeNotice } from './RemoteChangeNotice';
 import { useGroupStore } from '../../store/groupStore';
 import { useConfigStore } from '../../store/configStore';
 import { usePopupConfigStore } from '../../store/popupConfigStore';
@@ -717,6 +718,8 @@ export function AdminLayout() {
                                 </span>
                             )}
                         </div>
+
+                        <RemoteChangeNotice />
 
                         <main className="aura-scroll flex-1 overflow-auto">
                             <Outlet />

@@ -72,6 +72,15 @@ export const en: Record<TranslationKey, string> = {
     'admin.save.save': 'Save',
     'admin.save.saved': 'All changes saved',
     'admin.save.autoIn': 'Auto-saving in {s}s…',
+    'admin.save.remoteApplied': 'Another session changed the configuration – the view is up to date',
+    'admin.save.remoteHeld': 'Another session saved in the meantime',
+    'admin.save.remoteHeldDetail':
+        'Your unsaved changes are kept. Saving merges both; discarding takes over the new state.',
+    'admin.save.remoteMerged': 'Merged with changes from another session',
+    'admin.save.remoteConflicts':
+        '{n} value(s) were changed in both sessions – yours were kept. Please have a quick look.',
+    'admin.save.remoteHint': 'Another browser, the frontend or the AI (MCP) saved the configuration.',
+    'admin.save.remoteDismiss': 'Close notice',
     'admin.history.title': 'History',
     'admin.history.steps': 'Steps in this session',
     'admin.history.current': 'Current state',

@@ -11,6 +11,10 @@ import {
     discardPendingKey,
     hasDirtyFlag,
     noteSyncedBase,
+    isForeignValue,
+    markRemoteHeld,
+    takeReleasedRemote,
+    subscribeDirty,
     IOBROKER_STATE_MAP,
     isScreenshotMode,
     type SyncStoreKey,
@@ -18,6 +22,7 @@ import {
 import { applyRemote, isRemoteRawSeen, rehydrateAll, rememberRemoteRaw } from '../utils/configLoader';
 import { invalidateHistoryKey } from '../store/editHistory';
 import { carryProtectedContent, requestVaultRefresh } from '../utils/protectedCarryOver';
+import { showRemoteNotice } from '../store/remoteChangeNotice';
 
 /** True when this key's storage copy belongs to an admin with unsaved edits. */
 function adminOwnsStorage(key: SyncStoreKey, readOnly: boolean): boolean {
@@ -124,15 +129,20 @@ export function useConfigSync(
             revalidateItself(stateId);
             return subscribeStateDirect(stateId, (state) => {
                 if (!state?.val || !configLoaded.current) return;
-                if (!ignoreDirty && isPendingInThisTab(key)) return;
                 const incoming = String(state.val);
+                if (!ignoreDirty && isPendingInThisTab(key)) {
+                    holdBack(key, incoming);
+                    return;
+                }
                 // Suppress only the byte-identical echo of our own recent write —
                 // a different value within the TTL is a concurrent write from
                 // another tab/device and MUST be applied (otherwise editing a
                 // widget in one tab right after saving in another tab loses the
                 // change because it falls inside the 5 s window).
                 if (isSavingRecently(key, incoming)) return;
+                const foreign = isForeignValue(key, incoming);
                 if (applyOneState(key, incoming, ignoreDirty)) {
+                    if (!ignoreDirty && foreign && !isSavingRecently(key)) showRemoteNotice('applied');
                     // Hydrated in memory for an admin's key: storage and its flag
                     // stay the admin's; a rehydrate would put that copy back.
                     if (adminOwnsStorage(key, ignoreDirty)) return;
@@ -147,7 +157,21 @@ export function useConfigSync(
                 }
             });
         });
-        return () => unsubs.forEach((u) => u());
+        // A change held back while this tab had unsaved edits: once the edits are
+        // discarded (a save merges it instead), take it over now — the poll will
+        // not fetch a value it has already cached.
+        const unsubDirty = ignoreDirty
+            ? () => {}
+            : subscribeDirty(() => {
+                  const released = takeReleasedRemote();
+                  if (released.length === 0) return;
+                  // After the discard has rehydrated its stores.
+                  queueMicrotask(() => applyReleasedRemote(released));
+              });
+        return () => {
+            unsubs.forEach((u) => u());
+            unsubDirty();
+        };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
 
@@ -177,12 +201,18 @@ export function useConfigSync(
             pollKeys.map((key) =>
                 getStateDirect(IOBROKER_STATE_MAP[key]).then((state) => {
                     if (!state?.val) return null;
-                    if (!ignoreDirty && isPendingInThisTab(key)) return null;
                     const incoming = String(state.val);
+                    if (!ignoreDirty && isPendingInThisTab(key)) {
+                        holdBack(key, incoming);
+                        return null;
+                    }
                     // Same value-aware guard as the subscribe path: only skip if this
                     // is exactly our own recent write echoing back.
                     if (isSavingRecently(key, incoming)) return null;
-                    return applyOneState(key, incoming, ignoreDirty) ? key : null;
+                    const foreign = isForeignValue(key, incoming);
+                    if (!applyOneState(key, incoming, ignoreDirty)) return null;
+                    if (!ignoreDirty && foreign && !isSavingRecently(key)) showRemoteNotice('applied');
+                    return key;
                 }),
             ),
         ).then((results) => {
@@ -219,6 +249,34 @@ export function useConfigSync(
             }
         };
     }, [connected, poll]);
+}
+
+/**
+ * An inbound value this tab cannot take now (it has unsaved edits for the key).
+ * Another session's save is remembered for the discard path and announced; the
+ * echoes of this tab's own save (full or PIN-redacted) are not.
+ */
+export function holdBack(key: SyncStoreKey, incoming: string): void {
+    if (!isForeignValue(key, incoming)) return;
+    markRemoteHeld(key);
+    if (!isSavingRecently(key)) showRemoteNotice('held');
+}
+
+/** Take over the cached server value of held-back keys whose edits are gone. */
+export function applyReleasedRemote(released: string[]): void {
+    let applied = false;
+    for (const key of released as SyncStoreKey[]) {
+        const val = getStateFromCache(IOBROKER_STATE_MAP[key])?.val;
+        if (typeof val !== 'string' || !isForeignValue(key, val)) continue;
+        if (isPendingInThisTab(key)) continue;
+        if (applyOneState(key, val, false)) {
+            rehydrateAll(true);
+            discardPendingKey(key);
+            invalidateHistoryKey(key);
+            applied = true;
+        }
+    }
+    if (applied) showRemoteNotice('applied');
 }
 
 /** info.configRevision → { 'config.dashboard': ts, … }; null when missing or garbled. */

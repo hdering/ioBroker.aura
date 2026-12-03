@@ -12,6 +12,10 @@
 //   C. Same field changed in both sessions: the saving session's value wins.
 //   D. Saving again before the echo of the previous save arrived: the stale cache is
 //      this tab's own predecessor, not another editor's change — nothing reverts.
+// And the hint in the save bar (src-vis/store/remoteChangeNotice.ts):
+//   E. Another session saves while this one edits → "held"; the save → "merged".
+//   F. The echo of this tab's own save never raises a hint.
+//   G. Discarding the edits takes the held-back change over → "applied".
 import { build } from 'esbuild';
 import { pathToFileURL } from 'node:url';
 import { join } from 'node:path';
@@ -69,8 +73,14 @@ await build({
     stdin: {
         contents: `
             export { rehydrateAll } from './src-vis/utils/configLoader.ts';
-            export { applyOneState } from './src-vis/hooks/useConfigSync.ts';
-            export { isPendingInThisTab, saveToIoBroker } from './src-vis/store/persistManager.ts';
+            export { applyOneState, holdBack, applyReleasedRemote } from './src-vis/hooks/useConfigSync.ts';
+            export {
+                isPendingInThisTab,
+                saveToIoBroker,
+                revertAll,
+                takeReleasedRemote,
+            } from './src-vis/store/persistManager.ts';
+            export { getRemoteNotice, clearRemoteNotice } from './src-vis/store/remoteChangeNotice.ts';
             export { useDashboardStore } from './src-vis/store/dashboardStore.ts';
             export { hydrateGroupDefs } from './src-vis/store/groupDefsStore.ts';
             export { markWidgetPresetsHydrated } from './src-vis/store/widgetPresetsStore.ts';
@@ -131,7 +141,10 @@ function serverSays(value) {
 
 /** What useConfigSync's subscription does with an incoming dashboard value. */
 function deliver(mod, value) {
-    if (mod.isPendingInThisTab('aura-dashboard')) return 'skipped (pending)';
+    if (mod.isPendingInThisTab('aura-dashboard')) {
+        mod.holdBack('aura-dashboard', value);
+        return 'skipped (pending)';
+    }
     if (mod.applyOneState('aura-dashboard', value, false)) {
         mod.rehydrateAll(true);
         return 'applied';
@@ -245,6 +258,51 @@ const update = (mod, id, patch) => mod.useDashboardStore.getState().updateWidget
         second && titles(second),
     );
     check('D: third save reverts nothing', third && titles(third) === 'A drei,B eins', third && titles(third));
+}
+
+const kind = (mod) => mod.getRemoteNotice()?.kind ?? 'none';
+
+// ── E: hint while editing, then merged on save ──────────────────────────────
+{
+    const { mod } = await boot();
+    check('E: no hint after the load', kind(mod) === 'none', kind(mod));
+    update(mod, 'a', { title: 'A eins' });
+    const remote = clone(BASE);
+    tabsOf(remote)[0].widgets[1].title = 'B zwei';
+    serverSays(raw(remote));
+    deliver(mod, raw(remote));
+    check('E: "held" while this session edits', kind(mod) === 'held', kind(mod));
+    await save(mod);
+    check('E: "merged" after the save', kind(mod) === 'merged', kind(mod));
+    check('E: nothing left to take over after the save', mod.takeReleasedRemote().length === 0);
+}
+
+// ── F: own echo is no hint ──────────────────────────────────────────────────
+{
+    const { mod } = await boot();
+    update(mod, 'a', { title: 'A eins' });
+    const first = await save(mod);
+    update(mod, 'b', { title: 'B eins' }); // pending again when the echo arrives
+    serverSays(raw(first));
+    deliver(mod, raw(first));
+    check('F: own echo raises no hint', kind(mod) === 'none', kind(mod));
+}
+
+// ── G: discard takes the held-back change over ──────────────────────────────
+{
+    const { mod } = await boot();
+    update(mod, 'a', { title: 'A eins' });
+    const remote = clone(BASE);
+    tabsOf(remote)[0].widgets[1].title = 'B zwei';
+    serverSays(raw(remote));
+    deliver(mod, raw(remote));
+    mod.revertAll([() => mod.useDashboardStore.persist.rehydrate()]);
+    const released = mod.takeReleasedRemote();
+    check('G: discard releases the held key', released.join() === 'aura-dashboard', released.join());
+    mod.applyReleasedRemote(released);
+    const shown = storeState(mod);
+    check("G: store shows session 2's change, not the discarded one", titles(shown) === 'A,B zwei', titles(shown));
+    check('G: "applied" hint', kind(mod) === 'applied', kind(mod));
 }
 
 rmSync(bundle, { force: true });

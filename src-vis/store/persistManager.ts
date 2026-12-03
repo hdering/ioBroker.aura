@@ -13,6 +13,7 @@ import { MAX_BACKUP_COUNT } from './adminPrefsStore';
 import { recordChange, resyncHistoryKey, historyGroup, invalidateHistoryKey } from './editHistory';
 import { mergeConfigRaw, rawFingerprint } from '../utils/configMerge';
 import { carryProtectedContent } from '../utils/protectedCarryOver';
+import { showRemoteNotice } from './remoteChangeNotice';
 
 // Each localStorage key maps to its own ioBroker state (no more single blob).
 // The {NS} prefix resolves to the running instance namespace (aura.0, aura.1…).
@@ -222,6 +223,27 @@ const OWN_WRITES_KEPT = 5;
  *  inbound change). Not for values ignored while the key had unsaved edits. */
 export function noteSyncedBase(key: string, raw: string): void {
     syncedBase.set(key, raw);
+}
+
+/** True when `raw` is neither the value this tab is based on nor one of its own
+ *  writes — i.e. some other session (browser, frontend, MCP) saved it. */
+export function isForeignValue(key: string, raw: string): boolean {
+    if (raw === syncedBase.get(key)) return false;
+    return !ownWrites.get(key)?.includes(rawFingerprint(raw));
+}
+
+// Keys whose inbound change was held back because this tab had unsaved edits.
+// The next save merges it; a discard instead lets useConfigSync apply it, since
+// the poll will not fetch a value it has already cached.
+const heldRemote = new Set<string>();
+export function markRemoteHeld(key: string): void {
+    heldRemote.add(key);
+}
+/** Held keys that no longer have unsaved edits here (taken out of the set). */
+export function takeReleasedRemote(): string[] {
+    const released = [...heldRemote].filter((k) => !isPendingInThisTab(k));
+    released.forEach((k) => heldRemote.delete(k));
+    return released;
 }
 
 function noteOwnWrite(key: string, raw: string): void {
@@ -538,6 +560,7 @@ function mergeConcurrentEdit(key: SyncStoreKey, local: string): string {
     } else {
         console.info(`[persistManager] ${key}: merged with a concurrent save`);
     }
+    showRemoteNotice('merged', merged.conflicts);
     if (merged.raw !== local) adoptMerged(key, merged.raw);
     return merged.raw;
 }
@@ -1117,6 +1140,9 @@ export function saveToIoBroker({
             return;
         }
         // A bootstrap (`all`) seeds an empty ioBroker — nothing to merge with.
+        // A held-back remote value is dealt with here: merged below, or written
+        // over on purpose by a bootstrap — either way not applied later.
+        heldRemote.delete(key);
         const localRaw = getRaw(key);
         const raw = localRaw && !all ? mergeConcurrentEdit(key, localRaw) : localRaw;
         if (raw) {
