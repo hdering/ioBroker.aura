@@ -14,6 +14,8 @@ import {
     clearDirtyFlag,
     hydrateFromValue,
     isScreenshotMode,
+    noteSyncedBase,
+    registerStoreAdopter,
 } from '../store/persistManager';
 import { hydrateGroupDefs, markGroupDefsHydrated } from '../store/groupDefsStore';
 import { hydrateWidgetPresets, markWidgetPresetsHydrated } from '../store/widgetPresetsStore';
@@ -77,6 +79,14 @@ const PERSISTED_STORES: Record<string, { persist: { rehydrate: () => unknown } }
 export function rehydrateOne(key: StoreKey): void {
     void PERSISTED_STORES[key]?.persist.rehydrate();
 }
+
+// A save merged with another editor's: show the merged value (persistManager has
+// already put it into storage for the persisted stores).
+registerStoreAdopter((key, raw) => {
+    if (key === 'aura-group-defs') hydrateGroupDefs(raw);
+    else if (key === 'aura-widget-presets') hydrateWidgetPresets(raw);
+    else rehydrateOne(key);
+});
 
 /**
  * Apply a value pulled from ioBroker. `readOnly` (the frontend) protects an admin
@@ -200,6 +210,7 @@ export async function loadConfigFromIoBroker(
             const raw = String(state.val);
             if (!raw || raw.length < 3) continue;
             if (ignoreDirty) rememberRemoteRaw(key, raw);
+            noteSyncedBase(key, raw);
             const current =
                 key === 'aura-group-defs' || key === 'aura-widget-presets' ? null : localStorage.getItem(key);
             if (current === raw) continue;

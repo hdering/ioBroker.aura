@@ -10,7 +10,9 @@ import {
 import { NS } from '../utils/namespace';
 import { version as appVersion } from '../../package.json';
 import { MAX_BACKUP_COUNT } from './adminPrefsStore';
-import { recordChange, resyncHistoryKey, historyGroup } from './editHistory';
+import { recordChange, resyncHistoryKey, historyGroup, invalidateHistoryKey } from './editHistory';
+import { mergeConfigRaw, rawFingerprint } from '../utils/configMerge';
+import { carryProtectedContent } from '../utils/protectedCarryOver';
 
 // Each localStorage key maps to its own ioBroker state (no more single blob).
 // The {NS} prefix resolves to the running instance namespace (aura.0, aura.1…).
@@ -204,6 +206,53 @@ export function configureBackup(opts: { maxBackups: number }): void {
 const pending = new Map<string, string>();
 const originals = new Map<string, string | null>();
 const subscribers = new Set<() => void>();
+
+// ── Concurrent editors ───────────────────────────────────────────────────────
+// A key with unsaved edits ignores inbound changes, and a save writes the whole
+// blob — so a second editor's save in the meantime was written over (last write
+// won). saveToIoBroker now merges three ways instead: the server value this tab's
+// stores descend from (syncedBase), this tab's value and the server's current one.
+const syncedBase = new Map<string, string>();
+// Fingerprints of this tab's last writes: a server value equal to one of them is
+// our own write (echo not yet arrived, or an older one) — no other editor's change.
+const ownWrites = new Map<string, string[]>();
+const OWN_WRITES_KEPT = 5;
+
+/** The server value this tab's store for `key` now descends from (load, applied
+ *  inbound change). Not for values ignored while the key had unsaved edits. */
+export function noteSyncedBase(key: string, raw: string): void {
+    syncedBase.set(key, raw);
+}
+
+function noteOwnWrite(key: string, raw: string): void {
+    const list = ownWrites.get(key) ?? [];
+    list.push(rawFingerprint(raw));
+    if (list.length > OWN_WRITES_KEPT) list.shift();
+    ownWrites.set(key, list);
+}
+
+// Puts a merged value into the store of a key: RAM-only stores hydrate from it,
+// persisted stores rehydrate from storage. Registered by configLoader, which knows
+// the stores (importing them here would be a cycle).
+let storeAdopter: ((key: SyncStoreKey, raw: string) => void) | null = null;
+export function registerStoreAdopter(fn: (key: SyncStoreKey, raw: string) => void): void {
+    storeAdopter = fn;
+}
+
+/** The dashboard's server copy has PIN-protected views as empty stubs; fill them
+ *  from this tab's content so the redaction does not read as a removal. */
+function fillProtectedStubs(base: unknown, local: unknown, remote: unknown): void {
+    const layoutsOf = (v: unknown): unknown[] | null => {
+        const st = (v as { state?: { layouts?: unknown } } | null)?.state;
+        return st && Array.isArray(st.layouts) ? st.layouts : null;
+    };
+    const localLayouts = layoutsOf(local);
+    if (!localLayouts) return;
+    for (const side of [base, remote]) {
+        const layouts = layoutsOf(side);
+        if (layouts) carryProtectedContent(layouts, localLayouts);
+    }
+}
 
 // External in-memory storage providers (e.g. aura-group-defs which skips localStorage).
 const externalReaders = new Map<string, () => string | null>();
@@ -437,6 +486,60 @@ export function hydrateFromValue(key: string, raw: string, rehydrate: () => void
     }
     // The store now differs from the storage copy on purpose — not an edit.
     resyncHistoryKey(key);
+}
+
+function adoptMerged(key: SyncStoreKey, raw: string): void {
+    withSuppressedDirty(() => {
+        if (key !== 'aura-group-defs' && key !== 'aura-widget-presets') {
+            if (frontendReadOnly && hasDirtyFlag(key)) {
+                // An admin owns the storage copy — hydrate in memory only.
+                hydrationOverride.set(key, raw);
+                try {
+                    storeAdopter?.(key, raw);
+                } finally {
+                    hydrationOverride.delete(key);
+                }
+            } else {
+                try {
+                    localStorage.setItem(key, raw);
+                } catch {
+                    /* quota — the store still gets it below */
+                }
+                storeAdopter?.(key, raw);
+            }
+        } else {
+            storeAdopter?.(key, raw);
+        }
+        // A retry after a lost write must send the merged value, not the old one.
+        const p = pending.get(key);
+        if (p !== undefined && p !== '\x00') pending.set(key, raw);
+    });
+    // The undo steps were recorded against the unmerged state.
+    invalidateHistoryKey(key);
+}
+
+/**
+ * The value to write for `key`: `local` itself, or — when another editor saved
+ * since this tab's base — `local` merged onto that save. The merge is adopted into
+ * the store, so this tab shows what it wrote.
+ */
+function mergeConcurrentEdit(key: SyncStoreKey, local: string): string {
+    const base = syncedBase.get(key) ?? originals.get(key) ?? null;
+    const remote = getStateFromCache(IOBROKER_STATE_MAP[key])?.val;
+    if (!base || typeof remote !== 'string' || remote.length < 3) return local;
+    if (remote === base || remote === local) return local;
+    if (ownWrites.get(key)?.includes(rawFingerprint(remote))) return local;
+    const merged = mergeConfigRaw(base, local, remote, key === 'aura-dashboard' ? fillProtectedStubs : undefined);
+    if (!merged) return local;
+    if (merged.conflicts > 0) {
+        console.warn(
+            `[persistManager] ${key}: merged with a concurrent save — ${merged.conflicts} value(s) changed on both sides, this editor's kept`,
+        );
+    } else {
+        console.info(`[persistManager] ${key}: merged with a concurrent save`);
+    }
+    if (merged.raw !== local) adoptMerged(key, merged.raw);
+    return merged.raw;
 }
 
 // ── The other side: an admin tab next to the frontend ────────────────────────
@@ -1013,7 +1116,9 @@ export function saveToIoBroker({
             clearDirtyFlag(key);
             return;
         }
-        const raw = getRaw(key);
+        // A bootstrap (`all`) seeds an empty ioBroker — nothing to merge with.
+        const localRaw = getRaw(key);
+        const raw = localRaw && !all ? mergeConcurrentEdit(key, localRaw) : localRaw;
         if (raw) {
             // Pre-save value for diffing. First choice is the RAM original captured
             // on edit (most accurate). It is wiped on page reload / adapter restart,
@@ -1031,11 +1136,14 @@ export function saveToIoBroker({
             // below, so the isPending() gate in useConfigSync blocks any inbound
             // value until then.
             savedAtMap.set(key, { ts: now, value: raw });
+            noteOwnWrite(key, raw);
             changedKeys.push(key);
             details.push(...summarizeKeyChange(key, before, raw));
             acks.push(
                 writeStateConfirmed(IOBROKER_STATE_MAP[key], raw).then((ok) => {
                     if (ok) {
+                        // The server holds what this tab holds — the next merge starts here.
+                        noteSyncedBase(key, raw);
                         // Confirmed landed → now safe to drop dirty/pending.
                         clearDirtyFlag(key);
                         pending.delete(key);

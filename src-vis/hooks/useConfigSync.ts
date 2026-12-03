@@ -10,6 +10,7 @@ import {
     storageIsThisTabs,
     discardPendingKey,
     hasDirtyFlag,
+    noteSyncedBase,
     IOBROKER_STATE_MAP,
     isScreenshotMode,
     type SyncStoreKey,
@@ -29,6 +30,9 @@ export function applyOneState(key: SyncStoreKey, raw: string, readOnly: boolean)
     // Screenshot harness owns the config — never let inbound ioBroker state
     // (subscription or poll) overwrite the seeded demo layout.
     if (isScreenshotMode()) return false;
+    // Only reached when the key holds no unsaved edits here: the store takes (or
+    // already shows) this value, so a later save merges against it.
+    noteSyncedBase(key, raw);
 
     if (key === 'aura-group-defs') {
         hydrateGroupDefs(raw);
@@ -159,7 +163,9 @@ export function useConfigSync(
         const revision = parseRevision((await getStateDirect(`${NS}.info.configRevision`))?.val);
         const pollKeys = (Object.keys(IOBROKER_STATE_MAP) as SyncStoreKey[])
             .filter((k) => k !== 'aura-group-defs' && k !== 'aura-widget-presets')
-            .filter((k) => ignoreDirty || !isPendingInThisTab(k))
+            // A key with unsaved edits is still read when the revision says it
+            // changed — not applied, but cached: the save merges against it.
+            .filter((k) => ignoreDirty || !isPendingInThisTab(k) || !!revision)
             .filter((k) => {
                 if (!revision) return true;
                 const id = IOBROKER_STATE_MAP[k];
@@ -171,6 +177,7 @@ export function useConfigSync(
             pollKeys.map((key) =>
                 getStateDirect(IOBROKER_STATE_MAP[key]).then((state) => {
                     if (!state?.val) return null;
+                    if (!ignoreDirty && isPendingInThisTab(key)) return null;
                     const incoming = String(state.val);
                     // Same value-aware guard as the subscribe path: only skip if this
                     // is exactly our own recent write echoing back.
