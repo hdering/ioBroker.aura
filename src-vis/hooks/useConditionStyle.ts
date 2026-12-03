@@ -1,7 +1,7 @@
 import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { useIoBroker, getStateFromCache, readValueDirect } from './useIoBroker';
 import { splitDpRef, resolveDpValue } from '../utils/dpRef';
-import { conditionHides } from '../utils/conditionEval';
+import { conditionHides, OWN_DP_TOKEN } from '../utils/conditionEval';
 import {
     applySourceValues,
     clauseSourceRefs,
@@ -10,6 +10,7 @@ import {
     hasListAnyClause,
     matchingListRefs,
     sourceCtxKey,
+    sourceRefs,
     type DpSourceCtx,
 } from '../utils/conditionSources';
 import { bumpWidgetRefresh } from '../store/widgetRefreshStore';
@@ -19,7 +20,13 @@ import { freezeDraftTokens, resolveDraftForRow } from '../utils/notifyTemplate';
 import { isScreenshotMode } from '../store/persistManager';
 import { EMPTY_SET } from '../utils/conditionSet';
 import type { WidgetCondition, ConditionStyle, ConditionSet, ConditionPart, ConditionElement } from '../types';
-import type { CardEffect, ElementEffect, EffectSpeed } from '../utils/condEffects';
+import {
+    dpSpeedFactor,
+    type CardEffect,
+    type ElementEffect,
+    type EffectSpeed,
+    type ElementSpeed,
+} from '../utils/condEffects';
 
 // ── Debug logging ─────────────────────────────────────────────────────────────
 // End-user opt-in. Enable from DevTools console:
@@ -211,7 +218,9 @@ export interface ElementLook {
     hide?: boolean;
     /** Animation on this element alone — see utils/condEffects. */
     effect?: ElementEffect;
-    effectSpeed?: EffectSpeed;
+    effectSpeed?: ElementSpeed;
+    /** Speed `dp`: the duration factor the datapoint resolved to (0 = stands still). */
+    effectFactor?: number;
 }
 
 const EMPTY_PARTS: Partial<Record<ConditionPart, ElementLook>> = {};
@@ -269,8 +278,24 @@ export function conditionNotifyArmed(): boolean {
 // expanded to the widget's own / list datapoints via the source context.
 function collectUniqueIds(conditions: WidgetCondition[], ctx?: DpSourceCtx): string[] {
     return [
-        ...new Set(conditions.flatMap((c) => c.clauses.flatMap((cl) => clauseSourceRefs(cl, ctx))).filter(Boolean)),
+        ...new Set(
+            conditions
+                .flatMap((c) => [...c.clauses.flatMap((cl) => clauseSourceRefs(cl, ctx)), ...speedRefs(c, ctx)])
+                .filter(Boolean),
+        ),
     ];
+}
+
+/** The datapoint an element effect reads its speed from — empty means the widget's own. */
+function speedRef(el: ConditionElement): string {
+    return el.effectSpeedDp || OWN_DP_TOKEN;
+}
+
+/** Datapoints the element effects of a rule read their speed from (#1065). */
+function speedRefs(c: WidgetCondition, ctx?: DpSourceCtx): string[] {
+    return Object.values(c.elements ?? {}).flatMap((el) =>
+        el?.effectSpeed === 'dp' ? sourceRefs(speedRef(el), ctx) : [],
+    );
 }
 
 function computeResult(
@@ -318,6 +343,11 @@ function computeResult(
                 if (el.effect && el.effect !== 'none') {
                     look.effect = el.effect;
                     look.effectSpeed = el.effectSpeed;
+                    // Tokens ({dp}, {list:sum}) are in `values` too — applySourceValues put them there.
+                    if (el.effectSpeed === 'dp') {
+                        const raw = values.get(speedRef(el));
+                        look.effectFactor = raw === undefined ? undefined : dpSpeedFactor(raw, el.effectSpeedMax);
+                    }
                 }
                 if (Object.keys(look).length) {
                     parts ??= {};

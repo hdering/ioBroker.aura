@@ -5,7 +5,8 @@ import { evaluateClause } from '../utils/conditionEval';
 import { combineClauseHits } from '../utils/clauseLogic';
 import { OWN_DP_TOKEN } from '../utils/conditionSources';
 import type { CustomCell, CellConditionRule } from '../types';
-import type { ElementEffect, EffectSpeed } from '../utils/condEffects';
+import type { ElementEffect, ElementSpeed } from '../utils/condEffects';
+import { ruleSpeedFactor } from '../utils/rowConditions';
 
 // Per-cell conditional formatting for the Universal Widget's custom grid.
 //
@@ -31,7 +32,9 @@ export interface CellCondResult {
     /** Replaces the cell's text — the same effect a list row's value has. */
     text?: string;
     effect?: ElementEffect;
-    effectSpeed?: EffectSpeed;
+    effectSpeed?: ElementSpeed;
+    /** Speed `dp`: the duration factor the datapoint resolved to (0 = stands still). */
+    effectFactor?: number;
     hide?: boolean;
     /** Greyed out and not operable (issue #889). */
     disable?: boolean;
@@ -60,6 +63,7 @@ function foreignRefs(rules: CellConditionRule[], ownDp: string): string[] {
             if (!isOwnRef(cl.datapoint, ownDp)) set.add(cl.datapoint);
             if (cl.valueType === 'datapoint' && !isOwnRef(cl.value, ownDp)) set.add(cl.value);
         }
+        if (rule.effectSpeed === 'dp' && !isOwnRef(rule.effectSpeedDp, ownDp)) set.add(rule.effectSpeedDp!);
     }
     return [...set];
 }
@@ -95,6 +99,7 @@ function evalRules(
         if (rule.effect && rule.effect !== 'none') {
             merged.effect = rule.effect;
             merged.effectSpeed = rule.effectSpeed;
+            merged.effectFactor = ruleSpeedFactor(rule, ownDp, ownValue, values);
         }
         if (rule.hide) merged.hide = true;
         if (rule.disable) merged.disable = true;

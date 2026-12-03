@@ -3,7 +3,7 @@ import { isResolvedDpId } from './subDpTemplate';
 import { evaluateClause, OWN_DP_TOKEN } from './conditionEval';
 import { combineClauseHits } from './clauseLogic';
 import type { ElementConditionRule, ElementConditionTarget } from '../types';
-import { elementAnimation, type ElementEffect, type EffectSpeed } from './condEffects';
+import { dpSpeedFactor, elementAnimation, type ElementEffect, type ElementSpeed } from './condEffects';
 
 /**
  * Conditional formatting for the rows of a list (issue #572).
@@ -35,7 +35,9 @@ export interface ElementCondResult {
     fontSize?: number;
     text?: string;
     effect?: ElementEffect;
-    effectSpeed?: EffectSpeed;
+    effectSpeed?: ElementSpeed;
+    /** Speed `dp`: the duration factor the datapoint resolved to (0 = stands still). */
+    effectFactor?: number;
     hide?: boolean;
     /** Greyed out and not operable (issue #889) — only read on 'row' and 'value'. */
     disable?: boolean;
@@ -83,8 +85,18 @@ export function resolveRuleRefs(rules: ElementConditionRule[] | undefined, rowDp
             changed = true;
             return { ...cl, datapoint: dp, value: val };
         });
+        // The speed datapoint resolves like a clause one — a fan per row reads its own level.
+        let speedDp = rule.effectSpeedDp;
+        if (rule.effectSpeed === 'dp' && speedDp) {
+            const r = subAll(speedDp, map);
+            if (!isResolvedDpId(r)) dropped = true;
+            if (r !== speedDp) {
+                changed = true;
+                speedDp = r;
+            }
+        }
         if (dropped) continue;
-        out.push(changed ? { ...rule, clauses: next } : rule);
+        out.push(changed ? { ...rule, clauses: next, effectSpeedDp: speedDp } : rule);
     }
     return out;
 }
@@ -97,12 +109,32 @@ export function ruleForeignRefs(rules: ElementConditionRule[], ownDp: string): s
             if (!isOwnRef(cl.datapoint, ownDp)) set.add(cl.datapoint);
             if (cl.valueType === 'datapoint' && !isOwnRef(cl.value, ownDp)) set.add(cl.value);
         }
+        if (rule.effectSpeed === 'dp' && !isOwnRef(rule.effectSpeedDp, ownDp)) set.add(rule.effectSpeedDp!);
     }
     set.delete('');
     return [...set];
 }
 
-function applyEffects(into: ElementCondResult, rule: ElementConditionRule): void {
+/** The duration factor of a rule with speed `dp` — empty / {dp} reads the element's own value. */
+export function ruleSpeedFactor(
+    rule: Pick<ElementConditionRule, 'effectSpeed' | 'effectSpeedDp' | 'effectSpeedMax'>,
+    ownDp: string,
+    ownValue: unknown,
+    values: Map<string, unknown>,
+): number | undefined {
+    if (rule.effectSpeed !== 'dp') return undefined;
+    const ref = rule.effectSpeedDp;
+    const raw = isOwnRef(ref, ownDp) ? ownValue : values.get(ref!);
+    return raw === undefined ? undefined : dpSpeedFactor(raw, rule.effectSpeedMax);
+}
+
+function applyEffects(
+    into: ElementCondResult,
+    rule: ElementConditionRule,
+    ownDp: string,
+    ownValue: unknown,
+    values: Map<string, unknown>,
+): void {
     if (rule.color) into.color = rule.color;
     if (rule.bg) into.bg = rule.bg;
     if (rule.bold !== undefined) into.bold = rule.bold;
@@ -116,6 +148,7 @@ function applyEffects(into: ElementCondResult, rule: ElementConditionRule): void
     if (rule.effect && rule.effect !== 'none') {
         into.effect = rule.effect;
         into.effectSpeed = rule.effectSpeed;
+        into.effectFactor = ruleSpeedFactor(rule, ownDp, ownValue, values);
     }
     // Hiding is absorbing — a later rule never brings the element back.
     if (rule.hide) into.hide = true;
@@ -182,7 +215,7 @@ export function evalRowRules(
         if (!ruleMatches(rule, ownDp, ownValue, values)) continue;
         any = true;
         const target = rule.target ?? 'row';
-        applyEffects((out[target] ??= {}), rule);
+        applyEffects((out[target] ??= {}), rule, ownDp, ownValue, values);
     }
     return any ? out : EMPTY_ROW_COND;
 }
@@ -211,6 +244,7 @@ export function partOf(
         fontSize: row.fontSize,
         effect: row.effect,
         effectSpeed: row.effectSpeed,
+        effectFactor: row.effectFactor,
         ...(target === 'icon' ? { icon: row.icon, iconColor: row.iconColor, iconSize: row.iconSize } : null),
     };
     return own ? withOwnSpeed({ ...base, ...stripUndefined(own) }, own) : base;
@@ -233,7 +267,10 @@ export function elementOf(res: RowCondResult | undefined): ElementCondResult {
 
 /** An effect of the part keeps its own speed — "normal" (undefined) must not inherit the row's. */
 function withOwnSpeed(merged: ElementCondResult, own: ElementCondResult): ElementCondResult {
-    if (own.effect) merged.effectSpeed = own.effectSpeed;
+    if (own.effect) {
+        merged.effectSpeed = own.effectSpeed;
+        merged.effectFactor = own.effectFactor;
+    }
     return merged;
 }
 
@@ -249,7 +286,7 @@ function stripUndefined(o: ElementCondResult): ElementCondResult {
  * along instead of threading a className through a dozen components.
  */
 export function condAnimation(part: ElementCondResult | undefined): string | undefined {
-    return elementAnimation(part?.effect, part?.effectSpeed);
+    return elementAnimation(part?.effect, part?.effectSpeed, part?.effectFactor);
 }
 
 /**

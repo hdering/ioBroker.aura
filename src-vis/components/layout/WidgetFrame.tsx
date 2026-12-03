@@ -7392,7 +7392,7 @@ function WidgetFrameInner({
             // would compound with whatever the parent already scaled.
             ...(st.fontSize ? [[`--cond-${part}-size`, `${st.fontSize}px`]] : []),
             // The whole animation value, so one CSS rule per element serves every effect.
-            ...(st.effect ? [[`--cond-${part}-fx`, elementAnimation(st.effect, st.effectSpeed)]] : []),
+            ...(st.effect ? [[`--cond-${part}-fx`, elementAnimation(st.effect, st.effectSpeed, st.effectFactor)]] : []),
         ]),
     );
 

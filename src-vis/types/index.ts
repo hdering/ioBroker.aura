@@ -941,7 +941,9 @@ export interface ConditionElement {
     fontSize?: number;
     /** Animation on this element alone. spin / spinCcw / flip turn the icon and are not offered on title or value; glow is a steady halo in the element's colour. */
     effect?: 'none' | 'pulse' | 'blink' | 'glow' | 'spin' | 'spinCcw' | 'flip' | 'shake';
-    effectSpeed?: 'slow' | 'normal' | 'fast'; // speed of the moving effects; default normal
+    effectSpeed?: 'slow' | 'normal' | 'fast' | 'dp'; // speed of the moving effects; default normal; dp = follows effectSpeedDp
+    effectSpeedDp?: string; // effectSpeed dp: datapoint whose value sets the speed ({dp} = the element's own value); 0 or below stops the effect
+    effectSpeedMax?: number; // effectSpeed dp: value at which the effect runs at full speed (default 100); half of it = normal speed
 }
 
 export interface WidgetCondition {
@@ -1015,7 +1017,9 @@ export interface CellConditionRule {
     text?: string; // replaces the displayed text ("true" → "ONLINE")
     /** Animation on this element alone. spin / spinCcw / flip turn it and are meant for an icon (target icon, or a cell); glow is a steady halo in the element's colour. */
     effect?: 'none' | 'pulse' | 'blink' | 'glow' | 'spin' | 'spinCcw' | 'flip' | 'shake';
-    effectSpeed?: 'slow' | 'normal' | 'fast'; // speed of the moving effects; default normal
+    effectSpeed?: 'slow' | 'normal' | 'fast' | 'dp'; // speed of the moving effects; default normal; dp = follows effectSpeedDp
+    effectSpeedDp?: string; // effectSpeed dp: datapoint whose value sets the speed ({dp} = the element's own value); 0 or below stops the effect
+    effectSpeedMax?: number; // effectSpeed dp: value at which the effect runs at full speed (default 100); half of it = normal speed
     hide?: boolean; // blank the element (background is kept)
     disable?: boolean; // grey the element out and block its controls and clicks while the rule matches (target row / value, or a whole cell; never name or icon)
     /**

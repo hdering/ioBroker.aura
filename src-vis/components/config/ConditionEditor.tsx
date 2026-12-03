@@ -1064,11 +1064,12 @@ function ElementBlock({
                                 <EffectPicker
                                     effect={e.effect}
                                     speed={e.effectSpeed}
+                                    speedDp={e.effectSpeedDp}
+                                    speedMax={e.effectSpeedMax}
                                     effects={ELEMENT_EFFECTS}
                                     iconOnly={isIcon}
-                                    onChange={(effect, effectSpeed) =>
-                                        set({ effect: effect as ConditionElement['effect'], effectSpeed })
-                                    }
+                                    allowDp
+                                    onChange={(p) => set(p as Partial<ConditionElement>)}
                                     className="text-[10px] rounded px-1.5 py-1 focus:outline-none"
                                     style={inputStyle}
                                 />
@@ -1259,11 +1260,11 @@ function ConditionRule({
                                 effect={condition.effect}
                                 speed={condition.effectSpeed}
                                 effects={nav ? NAV_EFFECTS : CARD_EFFECTS}
-                                onChange={(effect, effectSpeed) =>
+                                onChange={(p) =>
                                     onChange({
                                         ...condition,
-                                        effect: (effect ?? 'none') as WidgetCondition['effect'],
-                                        effectSpeed,
+                                        effect: (p.effect ?? 'none') as WidgetCondition['effect'],
+                                        effectSpeed: p.effectSpeed as WidgetCondition['effectSpeed'],
                                     })
                                 }
                                 className="text-[11px] rounded-lg px-2 py-1.5 focus:outline-none"

@@ -383,6 +383,14 @@ steht direkt unter der Auswahl; ohne sie nimmt der Ring die Rahmenfarbe der Rege
 | `Wenden` | dreht sich um die senkrechte Achse wie eine Münze | nur Icon (bzw. Zelle) |
 | `Wackeln` | kurzes Rütteln, dann Pause | überall |
 
+| Geschwindigkeit `Datenpunkt` | Wirkung |
+| --- | --- |
+| Datenpunkt | sein Wert bestimmt das Tempo; leer = eigener Wert, in Listen auch `{{parent}}.…` |
+| Wert für volle Geschwindigkeit | Standard `100`; dort läuft der Effekt `schnell`, bei der Hälfte `normal`, darunter langsamer (höchstens 8 × langsamer) |
+| `0` oder kleiner | Effekt hält an |
+
+Nur bei Effekten auf ein Element; Karte, Tabs und Bereiche kennen die drei Stufen.
+
 `Leuchten` hat keine Geschwindigkeit. Mit „Bewegung reduzieren“ im System stehen `Drehen`, `Wenden` und
 `Wackeln` still.
 

@@ -325,11 +325,12 @@ function RuleEditor({
                                 <EffectPicker
                                     effect={rule.effect}
                                     speed={rule.effectSpeed}
+                                    speedDp={rule.effectSpeedDp}
+                                    speedMax={rule.effectSpeedMax}
                                     effects={ELEMENT_EFFECTS}
                                     iconOnly={targets.length === 0 || target === 'icon'}
-                                    onChange={(effect, effectSpeed) =>
-                                        update({ effect: effect as ElementConditionRule['effect'], effectSpeed })
-                                    }
+                                    allowDp
+                                    onChange={(p) => update(p as Partial<ElementConditionRule>)}
                                     className="text-[10px] rounded px-1.5 py-1 focus:outline-none"
                                     style={fieldStyle}
                                 />

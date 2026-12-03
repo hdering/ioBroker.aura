@@ -886,9 +886,19 @@
           "enum": [
             "slow",
             "normal",
-            "fast"
+            "fast",
+            "dp"
           ],
-          "description": "speed of the moving effects; default normal"
+          "description": "speed of the moving effects; default normal; dp = follows effectSpeedDp"
+        },
+        "effectSpeedDp": {
+          "type": "string",
+          "description": "effectSpeed dp: datapoint whose value sets the speed ({dp} = the element's own value); 0 or below stops the effect",
+          "datapoint": true
+        },
+        "effectSpeedMax": {
+          "type": "number",
+          "description": "effectSpeed dp: value at which the effect runs at full speed (default 100); half of it = normal speed"
         }
       }
     },
@@ -2360,9 +2370,19 @@
           "enum": [
             "slow",
             "normal",
-            "fast"
+            "fast",
+            "dp"
           ],
-          "description": "speed of the moving effects; default normal"
+          "description": "speed of the moving effects; default normal; dp = follows effectSpeedDp"
+        },
+        "effectSpeedDp": {
+          "type": "string",
+          "description": "effectSpeed dp: datapoint whose value sets the speed ({dp} = the element's own value); 0 or below stops the effect",
+          "datapoint": true
+        },
+        "effectSpeedMax": {
+          "type": "number",
+          "description": "effectSpeed dp: value at which the effect runs at full speed (default 100); half of it = normal speed"
         },
         "hide": {
           "type": "boolean",
@@ -4290,9 +4310,19 @@
           "enum": [
             "slow",
             "normal",
-            "fast"
+            "fast",
+            "dp"
           ],
-          "description": "speed of the moving effects; default normal"
+          "description": "speed of the moving effects; default normal; dp = follows effectSpeedDp"
+        },
+        "effectSpeedDp": {
+          "type": "string",
+          "description": "effectSpeed dp: datapoint whose value sets the speed ({dp} = the element's own value); 0 or below stops the effect",
+          "datapoint": true
+        },
+        "effectSpeedMax": {
+          "type": "number",
+          "description": "effectSpeed dp: value at which the effect runs at full speed (default 100); half of it = normal speed"
         },
         "hide": {
           "type": "boolean",

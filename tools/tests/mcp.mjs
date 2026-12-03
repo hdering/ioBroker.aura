@@ -1195,6 +1195,8 @@ check('conditions.elements has a shape now, keys and fields included', () => {
         'color',
         'effect',
         'effectSpeed',
+        'effectSpeedDp',
+        'effectSpeedMax',
         'fontSize',
         'icon',
         'iconSize',

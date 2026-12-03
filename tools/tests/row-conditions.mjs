@@ -379,6 +379,65 @@ check('isOwnRef: a neighbour', isOwnRef('hm-rpc.0.Thermostat.UNREACH', ROW) === 
     );
     eq('speed: row speed reaches the other parts', condAnimation(partOf(res, 'name')), 'blink 2s step-end infinite');
 }
+
+// ── speed from a datapoint (#1065) ──────────────────────────────────────────
+{
+    const spin = (ownValue, extra = {}, values = noValues) =>
+        condAnimation(
+            evalRowRules(
+                [
+                    rule('r', [clause('{dp}', '>=', '0')], {
+                        target: 'icon',
+                        effect: 'spin',
+                        effectSpeed: 'dp',
+                        ...extra,
+                    }),
+                ],
+                ROW,
+                ownValue,
+                values,
+            ).icon,
+        );
+    eq('dp speed: own value 100 = fast', spin(100), 'auraCondSpin 0.8s linear infinite');
+    eq('dp speed: half of max = normal', spin(50), 'auraCondSpin 1.6s linear infinite');
+    eq('dp speed: own max', spin(1200, { effectSpeedMax: 2400 }), 'auraCondSpin 1.6s linear infinite');
+    eq('dp speed: tiny value stays at 8 x normal', spin(1), 'auraCondSpin 12.8s linear infinite');
+    eq('dp speed: 0 stands still', spin(0), 'auraCondSpin 1.6s linear infinite paused');
+    eq(
+        'dp speed: foreign datapoint',
+        spin(0, { effectSpeedDp: 'fan.0.level' }, new Map([['fan.0.level', 100]])),
+        'auraCondSpin 0.8s linear infinite',
+    );
+    eq(
+        'dp speed: foreign value not loaded yet = normal',
+        spin(0, { effectSpeedDp: 'fan.0.level' }),
+        'auraCondSpin 1.6s linear infinite',
+    );
+}
+{
+    const rules = resolveRuleRefs(
+        [
+            rule('r', [clause('{dp}', 'active')], {
+                target: 'icon',
+                effect: 'spin',
+                effectSpeed: 'dp',
+                effectSpeedDp: '{{parent}}.LEVEL',
+            }),
+        ],
+        ROW,
+    );
+    eq('dp speed: {{parent}} resolves per row', rules[0]?.effectSpeedDp, 'hm-rpc.0.Thermostat.LEVEL');
+    eq(
+        'dp speed: the resolved ref is subscribed',
+        ruleForeignRefs(rules, ROW).includes('hm-rpc.0.Thermostat.LEVEL'),
+        true,
+    );
+    eq(
+        'dp speed: own value needs no subscription',
+        ruleForeignRefs([rule('r', [clause('{dp}', 'active')], { effect: 'spin', effectSpeed: 'dp' })], ROW).length,
+        0,
+    );
+}
 {
     const res = evalRowRules([rule('r', [clause('{dp}', 'active')], { effect: 'none' })], ROW, 1, noValues);
     eq('effect: "none" is not an effect', res.row?.effect, undefined);

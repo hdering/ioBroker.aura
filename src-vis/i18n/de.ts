@@ -2097,6 +2097,11 @@ export const de = {
     'cond.speedSlow': 'langsam',
     'cond.speedNormal': 'normal',
     'cond.speedFast': 'schnell',
+    'cond.speedDp': 'Datenpunkt',
+    'cond.speedDpOwn': 'eigener Wert',
+    'cond.speedDpHint':
+        'Datenpunkt, dessen Wert die Geschwindigkeit bestimmt — leer = eigener Wert. 0 hält den Effekt an.',
+    'cond.speedDpMax': 'Wert für volle Geschwindigkeit (Standard 100) — die Hälfte davon ist „normal“',
     'cond.effectIconOnly': 'nur Icon',
     'cond.partEffect': 'Effekt',
     'cond.ringColor': 'Rand-Farbe',

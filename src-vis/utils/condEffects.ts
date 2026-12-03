@@ -52,8 +52,29 @@ const SPECS: Record<ElementEffect, Spec> = {
     shake: { name: 'auraCondShake', seconds: 2, timing: 'ease-in-out' },
 };
 
-export function speedFactor(speed: EffectSpeed | undefined): number {
-    return SPEED_FACTOR[speed ?? 'normal'] ?? 1;
+export function speedFactor(speed: EffectSpeed | ElementSpeed | undefined): number {
+    return SPEED_FACTOR[(speed ?? 'normal') as EffectSpeed] ?? 1;
+}
+
+/** An element effect may also take its speed from a datapoint (#1065: fan level → rotation). */
+export type ElementSpeed = EffectSpeed | 'dp';
+
+/** Value of effectSpeedMax when the rule names none: a percentage. */
+export const DP_SPEED_MAX_DEFAULT = 100;
+/** The slowest a datapoint can make an effect: eight times the normal duration. */
+const DP_SPEED_SLOWEST = 8;
+
+/**
+ * Duration factor for a speed read from a datapoint. Rotations per second follow
+ * the value: `max` runs at "schnell" (0.5), half of it at "normal" (1), less turns
+ * slower down to 8 × normal. 0, a negative value, false or a non-number is 0 —
+ * the effect stands still, so a fan at level 0 does not turn.
+ */
+export function dpSpeedFactor(raw: unknown, max?: number): number {
+    const v = typeof raw === 'boolean' ? (raw ? Infinity : 0) : Number(raw);
+    if (!(v > 0)) return 0;
+    const full = max && max > 0 ? max : DP_SPEED_MAX_DEFAULT;
+    return Math.min(DP_SPEED_SLOWEST, 0.5 / Math.min(1, v / full));
 }
 
 /** `1.5` → `1.5s`, without float noise like `0.8000000001s`. */
@@ -61,12 +82,22 @@ function secs(n: number): string {
     return `${+n.toFixed(3)}s`;
 }
 
-/** The inline `animation` value for an element effect, or undefined for none. */
-export function elementAnimation(effect: string | undefined, speed?: EffectSpeed): string | undefined {
+/**
+ * The inline `animation` value for an element effect, or undefined for none.
+ * `dpFactor` is the factor dpSpeedFactor() resolved for speed `dp` — 0 pauses the
+ * effect where it stands; undefined (value not loaded yet) runs it at normal speed.
+ */
+export function elementAnimation(
+    effect: string | undefined,
+    speed?: ElementSpeed,
+    dpFactor?: number,
+): string | undefined {
     const spec = effect ? SPECS[effect as ElementEffect] : undefined;
     if (!spec) return undefined;
-    const dur = effect === 'glow' ? spec.seconds : spec.seconds * speedFactor(speed);
-    return `${spec.name} ${secs(dur)} ${spec.timing} infinite${spec.reverse ? ' reverse' : ''}`;
+    const factor = speed === 'dp' ? (dpFactor ?? 1) : speedFactor(speed);
+    const dur = effect === 'glow' ? spec.seconds : spec.seconds * (factor || 1);
+    const paused = effect !== 'glow' && speed === 'dp' && dpFactor === 0;
+    return `${spec.name} ${secs(dur)} ${spec.timing} infinite${spec.reverse ? ' reverse' : ''}${paused ? ' paused' : ''}`;
 }
 
 /**

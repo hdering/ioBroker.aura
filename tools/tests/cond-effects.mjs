@@ -109,6 +109,56 @@ const pageErrors = [];
     await page.context().close();
 }
 
+// ── speed from a datapoint: the icon follows the fan level ──────────────────
+{
+    const page = await open('no-preference');
+    await page.evaluate(() => {
+        window.__auraShot.mock({ 'demo.0.fan': true, 'demo.0.level': 100 });
+        window.__auraShot.showWidgets([
+            {
+                id: 'fx-dp',
+                type: 'switch',
+                title: 'Lüfter',
+                datapoint: 'demo.0.fan',
+                gridPos: { x: 0, y: 0, w: 6, h: 3 },
+                options: {
+                    conditions: [
+                        {
+                            id: 'c-dp',
+                            logic: 'AND',
+                            clauses: [{ datapoint: 'demo.0.fan', operator: 'active', value: '' }],
+                            style: {},
+                            elements: {
+                                icon: { effect: 'spin', effectSpeed: 'dp', effectSpeedDp: 'demo.0.level' },
+                            },
+                        },
+                    ],
+                },
+            },
+        ]);
+    });
+    await page.waitForTimeout(800);
+    const icon = () =>
+        page
+            .locator('.aura-widget-fx-dp .aura-widget-icon')
+            .first()
+            .evaluate((el) => {
+                const cs = getComputedStyle(el);
+                return { name: cs.animationName, dur: cs.animationDuration, play: cs.animationPlayState };
+            });
+    let st = await icon();
+    check('dp speed: level 100 = 0.8s', st.name === 'auraCondSpin' && st.dur === '0.8s', JSON.stringify(st));
+    await page.evaluate(() => window.__auraShot.mock({ 'demo.0.level': 25 }));
+    await page.waitForTimeout(400);
+    st = await icon();
+    check('dp speed: level 25 = 3.2s', st.dur === '3.2s', JSON.stringify(st));
+    await page.evaluate(() => window.__auraShot.mock({ 'demo.0.level': 0 }));
+    await page.waitForTimeout(400);
+    st = await icon();
+    check('dp speed: level 0 stops the fan', st.play === 'paused', JSON.stringify(st));
+    await page.context().close();
+}
+
 // ── editor: effect + speed are stored, rotations greyed where no icon turns ──
 {
     const page = await open('no-preference');
@@ -178,7 +228,34 @@ const pageErrors = [];
     await titleFx.waitFor({ timeout: 5000 });
     const spinDisabled = await titleFx.locator('option[value="spin"]').evaluate((o) => o.disabled);
     check('editor: title has spin greyed out', spinDisabled);
+    const cardSpeeds = await dlg
+        .locator('.aura-effect-speed')
+        .first()
+        .locator('option')
+        .evaluateAll((os) => os.map((o) => o.value));
+    check('editor: card speed has no datapoint option', !cardSpeeds.includes('dp'), cardSpeeds.join(','));
+    await titleFx.selectOption('pulse');
+    const titleSpeed = dlg.locator('.aura-effect-speed').nth(1);
+    await titleSpeed.selectOption('dp');
+    await dlg.locator('.aura-effect-speed-dp').first().fill('demo.0.level');
+    await dlg.locator('.aura-effect-speed-max').first().fill('255');
+    await page.waitForTimeout(300);
+    const el = await page.evaluate(() => window.__auraShot.widgetOptions('fx-edit').conditions[0].elements?.title);
+    check(
+        'editor: datapoint speed stored',
+        el?.effectSpeed === 'dp' && el?.effectSpeedDp === 'demo.0.level' && el?.effectSpeedMax === 255,
+        JSON.stringify(el),
+    );
+    await dlg.locator('.aura-effect-speed-dp').first().scrollIntoViewIfNeeded();
     await page.screenshot({ path: 'tools/tests/out/cond-effects-editor.png' });
+    await titleSpeed.selectOption('fast');
+    await page.waitForTimeout(300);
+    const el2 = await page.evaluate(() => window.__auraShot.widgetOptions('fx-edit').conditions[0].elements?.title);
+    check(
+        'editor: leaving dp drops its fields',
+        el2?.effectSpeed === 'fast' && !el2.effectSpeedDp && !el2.effectSpeedMax,
+        JSON.stringify(el2),
+    );
     await page.context().close();
 }
 
