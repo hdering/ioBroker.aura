@@ -699,9 +699,20 @@
             "none",
             "pulse",
             "blink",
-            "border"
+            "border",
+            "glow",
+            "shake"
           ],
-          "description": "`border` pulses the frame alone, so the content stays readable."
+          "description": "`border` pulses the frame alone, so the content stays readable; `glow` is a steady halo in the ring colour, `shake` jiggles the card (both widget only — a tab or section knows pulse, blink and border)."
+        },
+        "effectSpeed": {
+          "type": "string",
+          "enum": [
+            "slow",
+            "normal",
+            "fast"
+          ],
+          "description": "speed of the moving effects (pulse, blink, border, shake); default normal"
         },
         "refreshWidget": {
           "type": "boolean"
@@ -855,6 +866,29 @@
         "fontSize": {
           "type": "number",
           "description": "Text size in px. undefined = the size the widget renders the element at."
+        },
+        "effect": {
+          "type": "string",
+          "enum": [
+            "none",
+            "pulse",
+            "blink",
+            "glow",
+            "spin",
+            "spinCcw",
+            "flip",
+            "shake"
+          ],
+          "description": "Animation on this element alone. spin / spinCcw / flip turn the icon and are not offered on title or value; glow is a steady halo in the element's colour."
+        },
+        "effectSpeed": {
+          "type": "string",
+          "enum": [
+            "slow",
+            "normal",
+            "fast"
+          ],
+          "description": "speed of the moving effects; default normal"
         }
       }
     },
@@ -2312,9 +2346,23 @@
           "enum": [
             "none",
             "pulse",
-            "blink"
+            "blink",
+            "glow",
+            "spin",
+            "spinCcw",
+            "flip",
+            "shake"
           ],
-          "description": "Same two effects the widget level offers, applied to this element alone."
+          "description": "Animation on this element alone. spin / spinCcw / flip turn it and are meant for an icon (target icon, or a cell); glow is a steady halo in the element's colour."
+        },
+        "effectSpeed": {
+          "type": "string",
+          "enum": [
+            "slow",
+            "normal",
+            "fast"
+          ],
+          "description": "speed of the moving effects; default normal"
         },
         "hide": {
           "type": "boolean",
@@ -4228,9 +4276,23 @@
           "enum": [
             "none",
             "pulse",
-            "blink"
+            "blink",
+            "glow",
+            "spin",
+            "spinCcw",
+            "flip",
+            "shake"
           ],
-          "description": "Same two effects the widget level offers, applied to this element alone."
+          "description": "Animation on this element alone. spin / spinCcw / flip turn it and are meant for an icon (target icon, or a cell); glow is a steady halo in the element's colour."
+        },
+        "effectSpeed": {
+          "type": "string",
+          "enum": [
+            "slow",
+            "normal",
+            "fast"
+          ],
+          "description": "speed of the moving effects; default normal"
         },
         "hide": {
           "type": "boolean",
