@@ -78,10 +78,14 @@ const displayKeys = [
         .matchAll(/'([A-Za-z0-9_]+)'/g),
 ].map((m) => m[1]);
 assert.ok(displayKeys.length > 10, `expected DISPLAY_OPTION_KEYS in WidgetFrame, got ${displayKeys.length}`);
+// A key only some types honour (headerDivider: the list-like headers) is listed
+// under those types' own options instead — hoisting it would advertise it to
+// widgets that ignore it. Missing from both is the bug this guards against.
+const inSomeWidget = (k) => Object.values(schema.widgets).some((w) => w.options?.[k]);
 assert.deepStrictEqual(
-    displayKeys.filter((k) => !schema.commonOptions[k]),
+    displayKeys.filter((k) => !schema.commonOptions[k] && !inSomeWidget(k)),
     [],
-    'Darstellung options missing from commonOptions — add them to UNIVERSAL_OPTIONS ' +
+    'Darstellung options missing from the schema — add them to UNIVERSAL_OPTIONS ' +
         '(tools/schema/widget-schema-overlay.mjs) and run: npm run schema',
 );
 
