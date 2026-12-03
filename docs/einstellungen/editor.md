@@ -382,6 +382,12 @@ steht direkt unter der Auswahl; ohne sie nimmt der Ring die Rahmenfarbe der Rege
 | `Drehen` · `Drehen (gegen Uhrzeigersinn)` | dreht sich fortlaufend — z. B. Lüfter, Pumpe | nur Icon (bzw. Zelle) |
 | `Wenden` | dreht sich um die senkrechte Achse wie eine Münze | nur Icon (bzw. Zelle) |
 | `Wackeln` | kurzes Rütteln, dann Pause | überall |
+| `Farbwechsel` | wechselt zwischen eigener Farbe und der **zweiten Farbe** (Standard Rot) — bleibt lesbar | überall |
+| `Herzschlag` | zwei kurze Schläge in der Größe, dann Pause | überall |
+| `Markierung` | Textmarker hinter dem Text in der **Effekt-Farbe** (Standard Gelb), ohne Bewegung | überall |
+| `Aufblitzen bei Änderung` | leuchtet einmal kurz auf, sobald sich der eigene Wert ändert | überall |
+| `Wechseltext` | eigener Text und der eingetragene Text wechseln sich ab | nur Titel, Wert, Name |
+| `Lauftext` | zu langer Text läuft hin und her; passt er, steht er still | nur Titel, Wert, Name |
 
 | Geschwindigkeit `Datenpunkt` | Wirkung |
 | --- | --- |
@@ -391,8 +397,8 @@ steht direkt unter der Auswahl; ohne sie nimmt der Ring die Rahmenfarbe der Rege
 
 Nur bei Effekten auf ein Element; Karte, Tabs und Bereiche kennen die drei Stufen.
 
-`Leuchten` hat keine Geschwindigkeit. Mit „Bewegung reduzieren“ im System stehen `Drehen`, `Wenden` und
-`Wackeln` still.
+`Leuchten` und `Markierung` haben keine Geschwindigkeit. Mit „Bewegung reduzieren“ im System stehen
+`Drehen`, `Wenden`, `Wackeln`, `Herzschlag` und `Lauftext` still.
 
 Rahmenbreite, Eckenradius und Deckkraft sind Auswahllisten; ein von Hand eingetragener Wert bleibt
 als zusätzlicher Eintrag stehen. **Deckkraft** blendet die ganze Karte ab, Inhalt eingeschlossen —

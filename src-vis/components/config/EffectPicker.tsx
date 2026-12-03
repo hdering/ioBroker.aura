@@ -3,14 +3,24 @@ import type React from 'react';
 import { Database } from 'lucide-react';
 import { useT, type TranslationKey } from '../../i18n';
 import { DatapointPicker } from './DatapointPicker';
-import { DP_SPEED_MAX_DEFAULT, effectHasSpeed, isIconOnlyEffect, type ElementSpeed } from '../../utils/condEffects';
+import { ColorPicker } from '../common/ColorPicker';
+import {
+    DP_SPEED_MAX_DEFAULT,
+    EFFECT_COLOR_DEFAULT,
+    effectHasSpeed,
+    effectUsesColor,
+    isIconOnlyEffect,
+    isTextOnlyEffect,
+    type ElementSpeed,
+} from '../../utils/condEffects';
 
 /**
  * Effect + speed of a condition rule (issue #1065) — shared by the widget rules
  * (card and title/icon/value) and the element rules (list row parts, grid cells).
  *
  * Effects the element cannot show stay in the list, greyed, with the reason as a
- * tooltip: a rotation is offered only where an icon turns.
+ * tooltip: a rotation is offered only where an icon turns, the alternating text
+ * and the ticker only where a text is.
  *
  * On an element the speed may come from a datapoint ("aus Datenpunkt"): a fan's
  * level turns its icon faster or slower, 0 stops it.
@@ -26,6 +36,12 @@ const LABEL_KEYS: Record<string, TranslationKey> = {
     spinCcw: 'cond.spinCcw',
     flip: 'cond.flip',
     shake: 'cond.shake',
+    colorBlink: 'cond.colorBlink',
+    heartbeat: 'cond.heartbeat',
+    highlight: 'cond.highlight',
+    flash: 'cond.flash',
+    altText: 'cond.altText',
+    marquee: 'cond.marquee',
 };
 
 const SPEED_KEYS: Record<ElementSpeed, TranslationKey> = {
@@ -41,6 +57,8 @@ export interface EffectPatch {
     effectSpeed: ElementSpeed | undefined;
     effectSpeedDp: string | undefined;
     effectSpeedMax: number | undefined;
+    effectColor: string | undefined;
+    effectText: string | undefined;
 }
 
 export function EffectPicker({
@@ -48,8 +66,11 @@ export function EffectPicker({
     speed,
     speedDp,
     speedMax,
+    color,
+    text,
     effects,
     iconOnly,
+    textOk,
     allowDp = false,
     onChange,
     className,
@@ -59,10 +80,14 @@ export function EffectPicker({
     speed: ElementSpeed | undefined;
     speedDp?: string;
     speedMax?: number;
+    color?: string;
+    text?: string;
     /** The effects this place knows, in menu order ('none' is added in front). */
     effects: readonly string[];
     /** false = the element is no icon: rotations are greyed out. */
     iconOnly?: boolean;
+    /** false = the element is no text (icon, row, cell): alternating text and ticker are greyed out. */
+    textOk?: boolean;
     /** Offer "aus Datenpunkt" — elements only, the card and the tabs keep the three steps. */
     allowDp?: boolean;
     onChange: (patch: EffectPatch) => void;
@@ -74,6 +99,7 @@ export function EffectPicker({
     const cur = effect ?? 'none';
     const hasSpeed = effectHasSpeed(cur);
     const iconReason = t('cond.effectIconOnly');
+    const textReason = t('cond.effectTextOnly');
     const speeds: ElementSpeed[] = allowDp ? ['slow', 'normal', 'fast', 'dp'] : ['slow', 'normal', 'fast'];
     const fromDp = hasSpeed && speed === 'dp';
 
@@ -83,8 +109,13 @@ export function EffectPicker({
             effectSpeed: speed,
             effectSpeedDp: speedDp,
             effectSpeedMax: speedMax,
+            effectColor: color,
+            effectText: text,
             ...next,
         };
+        // Colour and text belong to the effects that use them — a switch drops them.
+        if (!effectUsesColor(merged.effect)) merged.effectColor = undefined;
+        if (merged.effect !== 'altText') merged.effectText = undefined;
         if (merged.effectSpeed !== 'dp') {
             merged.effectSpeedDp = undefined;
             merged.effectSpeedMax = undefined;
@@ -110,11 +141,13 @@ export function EffectPicker({
                     style={style}
                 >
                     {['none', ...effects].map((e) => {
-                        const blocked = iconOnly === false && isIconOnlyEffect(e) && e !== cur;
+                        const noIcon = iconOnly === false && isIconOnlyEffect(e) && e !== cur;
+                        const noText = textOk === false && isTextOnlyEffect(e) && e !== cur;
+                        const reason = noIcon ? iconReason : noText ? textReason : undefined;
                         return (
-                            <option key={e} value={e} disabled={blocked} title={blocked ? iconReason : undefined}>
+                            <option key={e} value={e} disabled={!!reason} title={reason}>
                                 {LABEL_KEYS[e] ? t(LABEL_KEYS[e]) : e}
-                                {blocked ? ` (${iconReason})` : ''}
+                                {reason ? ` (${reason})` : ''}
                             </option>
                         );
                     })}
@@ -138,6 +171,35 @@ export function EffectPicker({
                     ))}
                 </select>
             </div>
+            {(effectUsesColor(cur) || cur === 'altText') && (
+                <div className="flex items-center gap-1.5 min-w-0">
+                    {effectUsesColor(cur) && (
+                        <ColorPicker
+                            value={color ?? EFFECT_COLOR_DEFAULT[cur]}
+                            unset={!color}
+                            onChange={(v) => emit({ effectColor: v || undefined })}
+                            className="aura-effect-color w-6 h-6 rounded cursor-pointer border-0 p-0 shrink-0"
+                            title={t('cond.effectColor')}
+                        />
+                    )}
+                    {effectUsesColor(cur) && (
+                        <span className="text-[10px] truncate" style={{ color: 'var(--text-secondary)' }}>
+                            {t(cur === 'colorBlink' ? 'cond.effectColorSecond' : 'cond.effectColor')}
+                        </span>
+                    )}
+                    {cur === 'altText' && (
+                        <input
+                            type="text"
+                            value={text ?? ''}
+                            onChange={(e) => emit({ effectText: e.target.value || undefined })}
+                            placeholder={t('cond.altTextPlaceholder')}
+                            title={t('cond.altTextHint')}
+                            className={`aura-effect-text flex-1 min-w-0 ${className ?? ''}`}
+                            style={style}
+                        />
+                    )}
+                </div>
+            )}
             {fromDp && (
                 <div className="flex items-center gap-1.5 min-w-0">
                     <input

@@ -908,6 +908,23 @@ export interface ConditionSet {
 /** Which override slots a widget type actually honours — see widgetRegistry. */
 export type ConditionSlot = 'icon' | 'title' | 'value';
 
+/** The animations a rule can put on one element — see utils/condEffects. */
+export type ElementEffectName =
+    | 'none'
+    | 'pulse'
+    | 'blink'
+    | 'colorBlink'
+    | 'heartbeat'
+    | 'glow'
+    | 'highlight'
+    | 'flash'
+    | 'shake'
+    | 'altText'
+    | 'marquee'
+    | 'spin'
+    | 'spinCcw'
+    | 'flip';
+
 /**
  * A single element of a widget: its title, its icon, the value it prints. A rule
  * says per element what should happen to it — everything about one element lives
@@ -939,11 +956,13 @@ export interface ConditionElement {
     italic?: boolean;
     /** Text size in px. undefined = the size the widget renders the element at. */
     fontSize?: number;
-    /** Animation on this element alone. spin / spinCcw / flip turn the icon and are not offered on title or value; glow is a steady halo in the element's colour. */
-    effect?: 'none' | 'pulse' | 'blink' | 'glow' | 'spin' | 'spinCcw' | 'flip' | 'shake';
+    /** Animation on this element alone. spin / spinCcw / flip turn the icon and are not offered on title or value; altText / marquee act on a text and are not offered on the icon. glow is a steady halo in the element's colour, highlight a marker behind the text, colorBlink alternates with effectColor, heartbeat beats in size, flash lights up once whenever the widget's own value changes, altText alternates with effectText, marquee scrolls a text too long for its space. */
+    effect?: ElementEffectName;
     effectSpeed?: 'slow' | 'normal' | 'fast' | 'dp'; // speed of the moving effects; default normal; dp = follows effectSpeedDp
     effectSpeedDp?: string; // effectSpeed dp: datapoint whose value sets the speed ({dp} = the element's own value); 0 or below stops the effect
     effectSpeedMax?: number; // effectSpeed dp: value at which the effect runs at full speed (default 100); half of it = normal speed
+    effectColor?: string; // colour of the effect: second colour of colorBlink (default red), marker of highlight and flash (default yellow)
+    effectText?: string; // altText: the text shown in turn with the element's own
 }
 
 export interface WidgetCondition {
@@ -1015,11 +1034,13 @@ export interface CellConditionRule {
     iconSize?: number; // icon size in px (list rows / second-line datapoints); undefined = the element's configured size
     fontSize?: number; // text size in px; undefined = the size the element is rendered at
     text?: string; // replaces the displayed text ("true" → "ONLINE")
-    /** Animation on this element alone. spin / spinCcw / flip turn it and are meant for an icon (target icon, or a cell); glow is a steady halo in the element's colour. */
-    effect?: 'none' | 'pulse' | 'blink' | 'glow' | 'spin' | 'spinCcw' | 'flip' | 'shake';
+    /** Animation on this element alone. spin / spinCcw / flip turn it and are meant for an icon (target icon, or a cell); altText / marquee act on a text (target name / value, or a cell). glow is a steady halo in the element's colour, highlight a marker behind the text, colorBlink alternates with effectColor, heartbeat beats in size, flash lights up once whenever the element's own value changes, altText alternates with effectText, marquee scrolls a text too long for its space. */
+    effect?: ElementEffectName;
     effectSpeed?: 'slow' | 'normal' | 'fast' | 'dp'; // speed of the moving effects; default normal; dp = follows effectSpeedDp
     effectSpeedDp?: string; // effectSpeed dp: datapoint whose value sets the speed ({dp} = the element's own value); 0 or below stops the effect
     effectSpeedMax?: number; // effectSpeed dp: value at which the effect runs at full speed (default 100); half of it = normal speed
+    effectColor?: string; // colour of the effect: second colour of colorBlink (default red), marker of highlight and flash (default yellow)
+    effectText?: string; // altText: the text shown in turn with the element's own
     hide?: boolean; // blank the element (background is kept)
     disable?: boolean; // grey the element out and block its controls and clicks while the rule matches (target row / value, or a whole cell; never name or icon)
     /**

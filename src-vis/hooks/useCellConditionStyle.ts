@@ -5,7 +5,7 @@ import { evaluateClause } from '../utils/conditionEval';
 import { combineClauseHits } from '../utils/clauseLogic';
 import { OWN_DP_TOKEN } from '../utils/conditionSources';
 import type { CustomCell, CellConditionRule } from '../types';
-import type { ElementEffect, ElementSpeed } from '../utils/condEffects';
+import { flashPhase, type ElementEffect, type ElementSpeed } from '../utils/condEffects';
 import { ruleSpeedFactor } from '../utils/rowConditions';
 
 // Per-cell conditional formatting for the Universal Widget's custom grid.
@@ -35,6 +35,10 @@ export interface CellCondResult {
     effectSpeed?: ElementSpeed;
     /** Speed `dp`: the duration factor the datapoint resolved to (0 = stands still). */
     effectFactor?: number;
+    /** Flash: 0 = no change seen, 1/2 alternate per change. */
+    effectPhase?: number;
+    effectColor?: string;
+    effectText?: string;
     hide?: boolean;
     /** Greyed out and not operable (issue #889). */
     disable?: boolean;
@@ -100,6 +104,9 @@ function evalRules(
             merged.effect = rule.effect;
             merged.effectSpeed = rule.effectSpeed;
             merged.effectFactor = ruleSpeedFactor(rule, ownDp, ownValue, values);
+            merged.effectPhase = rule.effect === 'flash' ? flashPhase(ownDp, ownValue) : undefined;
+            merged.effectColor = rule.effectColor || undefined;
+            merged.effectText = rule.effect === 'altText' ? (rule.effectText ?? '') : undefined;
         }
         if (rule.hide) merged.hide = true;
         if (rule.disable) merged.disable = true;

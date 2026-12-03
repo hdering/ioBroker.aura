@@ -215,6 +215,7 @@ Setzt eine [Bedingung](./editor) einen Effekt, landet die passende Klasse auf de
 | `.aura-cond-title-*` | Titel: `-color`, `-bold`, `-italic`, `-size`, `-hide`, `-fx` (Animation `--cond-title-fx`) |
 | `.aura-cond-icon-*` | Icon: `-color`, `-hide`, `-fx` (Animation `--cond-icon-fx`) |
 | `.aura-cond-value-*` | Wert: `-color`, `-bold`, `-italic`, `-size`, `-hide`, `-fx` (Animation `--cond-value-fx`) |
+| `.aura-cond-{title,icon,value}-fx-<effekt>` | welcher Effekt läuft, z. B. `-fx-marquee`; Farbe/Text in `--cond-<teil>-fx-color` / `-fx-text` |
 
 ## Verbindung verloren
 

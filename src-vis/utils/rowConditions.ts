@@ -3,7 +3,14 @@ import { isResolvedDpId } from './subDpTemplate';
 import { evaluateClause, OWN_DP_TOKEN } from './conditionEval';
 import { combineClauseHits } from './clauseLogic';
 import type { ElementConditionRule, ElementConditionTarget } from '../types';
-import { dpSpeedFactor, elementAnimation, type ElementEffect, type ElementSpeed } from './condEffects';
+import {
+    dpSpeedFactor,
+    elementAnimation,
+    elementFxStyle,
+    flashPhase,
+    type ElementEffect,
+    type ElementSpeed,
+} from './condEffects';
 
 /**
  * Conditional formatting for the rows of a list (issue #572).
@@ -38,6 +45,10 @@ export interface ElementCondResult {
     effectSpeed?: ElementSpeed;
     /** Speed `dp`: the duration factor the datapoint resolved to (0 = stands still). */
     effectFactor?: number;
+    /** Flash: 0 = no change seen, 1/2 alternate per change (see condEffects.flashPhase). */
+    effectPhase?: number;
+    effectColor?: string;
+    effectText?: string;
     hide?: boolean;
     /** Greyed out and not operable (issue #889) — only read on 'row' and 'value'. */
     disable?: boolean;
@@ -149,6 +160,9 @@ function applyEffects(
         into.effect = rule.effect;
         into.effectSpeed = rule.effectSpeed;
         into.effectFactor = ruleSpeedFactor(rule, ownDp, ownValue, values);
+        into.effectPhase = rule.effect === 'flash' ? flashPhase(ownDp, ownValue) : undefined;
+        into.effectColor = rule.effectColor || undefined;
+        into.effectText = rule.effect === 'altText' ? (rule.effectText ?? '') : undefined;
     }
     // Hiding is absorbing — a later rule never brings the element back.
     if (rule.hide) into.hide = true;
@@ -245,6 +259,9 @@ export function partOf(
         effect: row.effect,
         effectSpeed: row.effectSpeed,
         effectFactor: row.effectFactor,
+        effectPhase: row.effectPhase,
+        effectColor: row.effectColor,
+        effectText: row.effectText,
         ...(target === 'icon' ? { icon: row.icon, iconColor: row.iconColor, iconSize: row.iconSize } : null),
     };
     return own ? withOwnSpeed({ ...base, ...stripUndefined(own) }, own) : base;
@@ -270,6 +287,9 @@ function withOwnSpeed(merged: ElementCondResult, own: ElementCondResult): Elemen
     if (own.effect) {
         merged.effectSpeed = own.effectSpeed;
         merged.effectFactor = own.effectFactor;
+        merged.effectPhase = own.effectPhase;
+        merged.effectColor = own.effectColor;
+        merged.effectText = own.effectText;
     }
     return merged;
 }
@@ -286,7 +306,16 @@ function stripUndefined(o: ElementCondResult): ElementCondResult {
  * along instead of threading a className through a dozen components.
  */
 export function condAnimation(part: ElementCondResult | undefined): string | undefined {
-    return elementAnimation(part?.effect, part?.effectSpeed, part?.effectFactor);
+    return elementAnimation(part?.effect, part?.effectSpeed, part?.effectFactor, part?.effectPhase);
+}
+
+/**
+ * The full inline style of an element effect — the animation plus the variables
+ * its keyframes read (effect colour, alternating text). Spread into the element's
+ * style object: `style={{ color, ...condFx(part) }}`.
+ */
+export function condFx(part: ElementCondResult | undefined): Record<string, string> {
+    return elementFxStyle(part);
 }
 
 /**
@@ -306,7 +335,7 @@ export function condTextStyle(part: ElementCondResult | undefined): {
         fontWeight: part?.bold ? 700 : undefined,
         fontStyle: part?.italic ? 'italic' : undefined,
         fontSize: part?.fontSize,
-        animation: condAnimation(part),
+        ...condFx(part),
     };
 }
 

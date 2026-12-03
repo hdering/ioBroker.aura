@@ -869,17 +869,8 @@
         },
         "effect": {
           "type": "string",
-          "enum": [
-            "none",
-            "pulse",
-            "blink",
-            "glow",
-            "spin",
-            "spinCcw",
-            "flip",
-            "shake"
-          ],
-          "description": "Animation on this element alone. spin / spinCcw / flip turn the icon and are not offered on title or value; glow is a steady halo in the element's colour."
+          "ref": "ElementEffectName",
+          "description": "Animation on this element alone. spin / spinCcw / flip turn the icon and are not offered on title or value; altText / marquee act on a text and are not offered on the icon. glow is a steady halo in the element's colour, highlight a marker behind the text, colorBlink alternates with effectColor, heartbeat beats in size, flash lights up once whenever the widget's own value changes, altText alternates with effectText, marquee scrolls a text too long for its space."
         },
         "effectSpeed": {
           "type": "string",
@@ -899,8 +890,36 @@
         "effectSpeedMax": {
           "type": "number",
           "description": "effectSpeed dp: value at which the effect runs at full speed (default 100); half of it = normal speed"
+        },
+        "effectColor": {
+          "type": "string",
+          "description": "colour of the effect: second colour of colorBlink (default red), marker of highlight and flash (default yellow)",
+          "color": true
+        },
+        "effectText": {
+          "type": "string",
+          "description": "altText: the text shown in turn with the element's own"
         }
       }
+    },
+    "ElementEffectName": {
+      "type": "string",
+      "enum": [
+        "none",
+        "pulse",
+        "blink",
+        "colorBlink",
+        "heartbeat",
+        "glow",
+        "highlight",
+        "flash",
+        "shake",
+        "altText",
+        "marquee",
+        "spin",
+        "spinCcw",
+        "flip"
+      ]
     },
     "MessageDraft": {
       "type": "object",
@@ -2353,17 +2372,8 @@
         },
         "effect": {
           "type": "string",
-          "enum": [
-            "none",
-            "pulse",
-            "blink",
-            "glow",
-            "spin",
-            "spinCcw",
-            "flip",
-            "shake"
-          ],
-          "description": "Animation on this element alone. spin / spinCcw / flip turn it and are meant for an icon (target icon, or a cell); glow is a steady halo in the element's colour."
+          "ref": "ElementEffectName",
+          "description": "Animation on this element alone. spin / spinCcw / flip turn it and are meant for an icon (target icon, or a cell); altText / marquee act on a text (target name / value, or a cell). glow is a steady halo in the element's colour, highlight a marker behind the text, colorBlink alternates with effectColor, heartbeat beats in size, flash lights up once whenever the element's own value changes, altText alternates with effectText, marquee scrolls a text too long for its space."
         },
         "effectSpeed": {
           "type": "string",
@@ -2383,6 +2393,15 @@
         "effectSpeedMax": {
           "type": "number",
           "description": "effectSpeed dp: value at which the effect runs at full speed (default 100); half of it = normal speed"
+        },
+        "effectColor": {
+          "type": "string",
+          "description": "colour of the effect: second colour of colorBlink (default red), marker of highlight and flash (default yellow)",
+          "color": true
+        },
+        "effectText": {
+          "type": "string",
+          "description": "altText: the text shown in turn with the element's own"
         },
         "hide": {
           "type": "boolean",
@@ -4293,17 +4312,8 @@
         },
         "effect": {
           "type": "string",
-          "enum": [
-            "none",
-            "pulse",
-            "blink",
-            "glow",
-            "spin",
-            "spinCcw",
-            "flip",
-            "shake"
-          ],
-          "description": "Animation on this element alone. spin / spinCcw / flip turn it and are meant for an icon (target icon, or a cell); glow is a steady halo in the element's colour."
+          "ref": "ElementEffectName",
+          "description": "Animation on this element alone. spin / spinCcw / flip turn it and are meant for an icon (target icon, or a cell); altText / marquee act on a text (target name / value, or a cell). glow is a steady halo in the element's colour, highlight a marker behind the text, colorBlink alternates with effectColor, heartbeat beats in size, flash lights up once whenever the element's own value changes, altText alternates with effectText, marquee scrolls a text too long for its space."
         },
         "effectSpeed": {
           "type": "string",
@@ -4323,6 +4333,15 @@
         "effectSpeedMax": {
           "type": "number",
           "description": "effectSpeed dp: value at which the effect runs at full speed (default 100); half of it = normal speed"
+        },
+        "effectColor": {
+          "type": "string",
+          "description": "colour of the effect: second colour of colorBlink (default red), marker of highlight and flash (default yellow)",
+          "color": true
+        },
+        "effectText": {
+          "type": "string",
+          "description": "altText: the text shown in turn with the element's own"
         },
         "hide": {
           "type": "boolean",

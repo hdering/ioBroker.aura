@@ -3,7 +3,7 @@ import { RefreshCw, List } from 'lucide-react';
 import type { WidgetProps, ioBrokerObject, ioBrokerState, ElementConditionRule } from '../../types';
 import { useElementConditionStyles, type ElementCondInput } from '../../hooks/useElementConditionStyles';
 import {
-    condAnimation,
+    condFx,
     condTextStyle,
     partOf,
     rowDisabled,
@@ -1834,7 +1834,7 @@ export function AutoListWidget({ config, editMode, onConfigChange }: WidgetProps
                                                 )}
                                                 style={{
                                                     background: stateBg,
-                                                    animation: condAnimation(rc?.row),
+                                                    ...condFx(rc?.row),
                                                     border: '1px solid var(--widget-border)',
                                                     cursor: rowProps ? 'pointer' : undefined,
                                                 }}
@@ -1847,7 +1847,7 @@ export function AutoListWidget({ config, editMode, onConfigChange }: WidgetProps
                                                         fontSize: cName.fontSize,
                                                         fontWeight: cName.bold ? 700 : undefined,
                                                         fontStyle: cName.italic ? 'italic' : undefined,
-                                                        animation: condAnimation(cName),
+                                                        ...condFx(cName),
                                                     }}
                                                 >
                                                     {EntryIcon && (
@@ -1860,7 +1860,7 @@ export function AutoListWidget({ config, editMode, onConfigChange }: WidgetProps
                                                                     cIcon.color ??
                                                                     opts.entryIconColor ??
                                                                     'var(--text-secondary)',
-                                                                animation: condAnimation(cIcon),
+                                                                ...condFx(cIcon),
                                                             }}
                                                         />
                                                     )}
@@ -1990,7 +1990,7 @@ export function AutoListWidget({ config, editMode, onConfigChange }: WidgetProps
                                             )}
                                             style={{
                                                 background: stateBg,
-                                                animation: condAnimation(rc?.row),
+                                                ...condFx(rc?.row),
                                                 borderBottom: showDividers
                                                     ? '1px solid var(--widget-border)'
                                                     : undefined,
@@ -2013,7 +2013,7 @@ export function AutoListWidget({ config, editMode, onConfigChange }: WidgetProps
                                                                 cIcon.color ??
                                                                 opts.entryIconColor ??
                                                                 'var(--text-secondary)',
-                                                            animation: condAnimation(cIcon),
+                                                            ...condFx(cIcon),
                                                         }}
                                                     />
                                                 )}
@@ -2025,7 +2025,7 @@ export function AutoListWidget({ config, editMode, onConfigChange }: WidgetProps
                                                             fontSize: cName.fontSize,
                                                             fontWeight: cName.bold ? 700 : undefined,
                                                             fontStyle: cName.italic ? 'italic' : undefined,
-                                                            animation: condAnimation(cName),
+                                                            ...condFx(cName),
                                                         }}
                                                     >
                                                         {!cName.hide && (cName.text ?? label)}
@@ -2298,7 +2298,7 @@ export function AutoListWidget({ config, editMode, onConfigChange }: WidgetProps
                                                     className="shrink-0 opacity-70"
                                                     style={{
                                                         color: cIcon.iconColor ?? cIcon.color ?? opts.entryIconColor,
-                                                        animation: condAnimation(cIcon),
+                                                        ...condFx(cIcon),
                                                     }}
                                                 />
                                             )}
@@ -2310,7 +2310,7 @@ export function AutoListWidget({ config, editMode, onConfigChange }: WidgetProps
                                                     fontSize: cName.fontSize,
                                                     fontWeight: cName.bold ? 700 : undefined,
                                                     fontStyle: cName.italic ? 'italic' : undefined,
-                                                    animation: condAnimation(cName),
+                                                    ...condFx(cName),
                                                 }}
                                             >
                                                 {!cName.hide && (cName.text ?? label)}
@@ -2327,7 +2327,7 @@ export function AutoListWidget({ config, editMode, onConfigChange }: WidgetProps
                                                         fontSize: cValue.fontSize,
                                                         fontWeight: cValue.bold ? 700 : undefined,
                                                         fontStyle: cValue.italic ? 'italic' : undefined,
-                                                        animation: condAnimation(cValue),
+                                                        ...condFx(cValue),
                                                     }}
                                                 >
                                                     {cValue.text ?? valueStr}
@@ -2398,7 +2398,7 @@ export function AutoListWidget({ config, editMode, onConfigChange }: WidgetProps
                                         {...condDisabledProps(rowDisabled(rc), `flex flex-col gap-1 px-3 ${rowPadY}`)}
                                         style={{
                                             background: stateBg,
-                                            animation: condAnimation(rc?.row),
+                                            ...condFx(rc?.row),
                                             borderBottom: showDividers ? '1px solid var(--widget-border)' : undefined,
                                             cursor: rowProps ? 'pointer' : undefined,
                                         }}
@@ -2415,7 +2415,7 @@ export function AutoListWidget({ config, editMode, onConfigChange }: WidgetProps
                                                             cIcon.color ??
                                                             opts.entryIconColor ??
                                                             'var(--text-secondary)',
-                                                        animation: condAnimation(cIcon),
+                                                        ...condFx(cIcon),
                                                     }}
                                                 />
                                             )}
@@ -2427,7 +2427,7 @@ export function AutoListWidget({ config, editMode, onConfigChange }: WidgetProps
                                                         fontSize: cName.fontSize,
                                                         fontWeight: cName.bold ? 700 : undefined,
                                                         fontStyle: cName.italic ? 'italic' : undefined,
-                                                        animation: condAnimation(cName),
+                                                        ...condFx(cName),
                                                     }}
                                                 >
                                                     {!cName.hide && (cName.text ?? label)}

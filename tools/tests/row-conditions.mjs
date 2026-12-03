@@ -20,7 +20,7 @@ const bundle = join(cache, `aura-rowcond-${process.pid}.mjs`);
 await build({
     stdin: {
         contents: [
-            'export { resolveRuleRefs, ruleForeignRefs, evalRowRules, partOf, elementOf, rowHidden, isOwnRef, condAnimation, ELEMENT_TARGETS }',
+            'export { resolveRuleRefs, ruleForeignRefs, evalRowRules, partOf, elementOf, rowHidden, isOwnRef, condAnimation, condFx, ELEMENT_TARGETS }',
             "  from './src-vis/utils/rowConditions.ts';",
         ].join('\n'),
         resolveDir: process.cwd(),
@@ -38,6 +38,7 @@ const {
     evalRowRules,
     partOf,
     elementOf,
+    condFx,
     rowHidden,
     isOwnRef,
     condAnimation,
@@ -443,6 +444,79 @@ check('isOwnRef: a neighbour', isOwnRef('hm-rpc.0.Thermostat.UNREACH', ROW) === 
     eq('effect: "none" is not an effect', res.row?.effect, undefined);
 }
 eq('effect: nothing matched, nothing animates', condAnimation(undefined), undefined);
+
+// ── text effects (#1065): colour, alternating text, flash on change ──────────
+{
+    const blink = evalRowRules(
+        [rule('r', [clause('{dp}', 'active')], { target: 'name', effect: 'colorBlink', effectColor: '#00ff00' })],
+        ROW,
+        1,
+        noValues,
+    );
+    const fx = condFx(partOf(blink, 'name'));
+    eq('colorBlink: animation', fx.animation, 'auraCondColorBlink 1.2s step-end infinite');
+    eq('colorBlink: colour travels as a variable', fx['--aura-fx-color'], '#00ff00');
+
+    const alt = evalRowRules(
+        [rule('r', [clause('{dp}', 'active')], { target: 'value', effect: 'altText', effectText: 'Fe "ok"' })],
+        ROW,
+        1,
+        noValues,
+    );
+    const afx = condFx(partOf(alt, 'value'));
+    eq('altText: text as a CSS string', afx['--aura-fx-text'], '"Fe \\"ok\\""');
+    eq('altText: duration for the ::after', afx['--aura-fx-dur'], '4s');
+    eq('altText: no colour variable', afx['--aura-fx-color'], undefined);
+
+    const hl = condFx(
+        partOf(
+            evalRowRules(
+                [rule('r', [clause('{dp}', 'active')], { effect: 'highlight', effectSpeed: 'fast' })],
+                ROW,
+                1,
+                noValues,
+            ),
+            'name',
+        ),
+    );
+    eq('highlight: static, speed ignored', hl.animation, 'auraCondHighlight 1s linear infinite');
+    const mq = condFx(
+        partOf(
+            evalRowRules(
+                [rule('r', [clause('{dp}', 'active')], { target: 'name', effect: 'marquee' })],
+                ROW,
+                1,
+                noValues,
+            ),
+            'name',
+        ),
+    );
+    eq('marquee: runs there and back', mq.animation, 'auraCondMarquee 5s linear infinite alternate');
+
+    const FL = 'test.0.flash';
+    const flashRule = [rule('r', [clause('{dp}', 'active')], { target: 'value', effect: 'flash' })];
+    const at = (v) => condFx(partOf(evalRowRules(flashRule, FL, v, noValues), 'value')).animation;
+    eq('flash: first value does not flash', at(1), undefined);
+    eq('flash: same value again, still nothing', at(1), undefined);
+    eq('flash: a change plays A once', at(2), 'auraCondFlashA 1.2s ease-out 1');
+    eq('flash: re-evaluated unchanged, keeps A', at(2), 'auraCondFlashA 1.2s ease-out 1');
+    eq('flash: next change swaps to B', at(3), 'auraCondFlashB 1.2s ease-out 1');
+    eq('flash: and back to A', at(4), 'auraCondFlashA 1.2s ease-out 1');
+
+    const own = partOf(
+        evalRowRules(
+            [
+                rule('a', [clause('{dp}', 'active')], { effect: 'colorBlink', effectColor: '#111111' }),
+                rule('b', [clause('{dp}', 'active')], { target: 'name', effect: 'pulse' }),
+            ],
+            ROW,
+            1,
+            noValues,
+        ),
+        'name',
+    );
+    eq('part effect drops the row effect colour', own.effectColor, undefined);
+}
 
 eq('targets', ELEMENT_TARGETS, ['row', 'name', 'value', 'icon']);
 

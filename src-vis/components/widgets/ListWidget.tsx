@@ -9,7 +9,7 @@ import { useDpNameVarsList } from '../../hooks/useDpNameVars';
 import type { WidgetProps, ioBrokerState, ElementConditionRule } from '../../types';
 import { useElementConditionStyles, type ElementCondInput } from '../../hooks/useElementConditionStyles';
 import {
-    condAnimation,
+    condFx,
     condTextStyle,
     partOf,
     rowDisabled,
@@ -1391,7 +1391,7 @@ export function ListWidget({ config, editMode }: WidgetProps) {
                                     )}
                                     style={{
                                         background: stateBg,
-                                        animation: condAnimation(rc?.row),
+                                        ...condFx(rc?.row),
                                         border: '1px solid var(--widget-border)',
                                         cursor: rowProps ? 'pointer' : undefined,
                                     }}
@@ -1404,7 +1404,7 @@ export function ListWidget({ config, editMode }: WidgetProps) {
                                             fontSize: cName.fontSize ?? entryFontSize ?? undefined,
                                             fontWeight: cName.bold ? 700 : undefined,
                                             fontStyle: cName.italic ? 'italic' : undefined,
-                                            animation: condAnimation(cName),
+                                            ...condFx(cName),
                                         }}
                                     >
                                         {EntryIcon && (
@@ -1413,7 +1413,7 @@ export function ListWidget({ config, editMode }: WidgetProps) {
                                                 className="shrink-0"
                                                 style={{
                                                     color: cIcon.iconColor ?? cIcon.color ?? 'var(--text-secondary)',
-                                                    animation: condAnimation(cIcon),
+                                                    ...condFx(cIcon),
                                                 }}
                                             />
                                         )}
@@ -1526,7 +1526,7 @@ export function ListWidget({ config, editMode }: WidgetProps) {
                                     {...condDisabledProps(rowDisabled(rc), `flex flex-col gap-1 px-2 ${cellPadY}`)}
                                     style={{
                                         background: stateBg,
-                                        animation: condAnimation(rc?.row),
+                                        ...condFx(rc?.row),
                                         borderBottom: showDividers ? '1px solid var(--widget-border)' : undefined,
                                         borderLeft:
                                             showDividers && isRight ? '1px solid var(--widget-border)' : undefined,
@@ -1541,7 +1541,7 @@ export function ListWidget({ config, editMode }: WidgetProps) {
                                                 className="shrink-0"
                                                 style={{
                                                     color: cIcon.iconColor ?? cIcon.color ?? 'var(--text-secondary)',
-                                                    animation: condAnimation(cIcon),
+                                                    ...condFx(cIcon),
                                                 }}
                                             />
                                         )}
@@ -1553,7 +1553,7 @@ export function ListWidget({ config, editMode }: WidgetProps) {
                                                     fontSize: cName.fontSize ?? entryFontSize ?? undefined,
                                                     fontWeight: cName.bold ? 700 : undefined,
                                                     fontStyle: cName.italic ? 'italic' : undefined,
-                                                    animation: condAnimation(cName),
+                                                    ...condFx(cName),
                                                 }}
                                             >
                                                 {!cName.hide && (cName.text ?? label)}
@@ -1813,7 +1813,7 @@ export function ListWidget({ config, editMode }: WidgetProps) {
                                             className="shrink-0 opacity-70"
                                             style={{
                                                 color: cIcon.iconColor ?? cIcon.color,
-                                                animation: condAnimation(cIcon),
+                                                ...condFx(cIcon),
                                             }}
                                         />
                                     )}
@@ -1825,7 +1825,7 @@ export function ListWidget({ config, editMode }: WidgetProps) {
                                             fontSize: cName.fontSize,
                                             fontWeight: cName.bold ? 700 : undefined,
                                             fontStyle: cName.italic ? 'italic' : undefined,
-                                            animation: condAnimation(cName),
+                                            ...condFx(cName),
                                         }}
                                     >
                                         {!cName.hide && (cName.text ?? label)}
@@ -1842,7 +1842,7 @@ export function ListWidget({ config, editMode }: WidgetProps) {
                                                 fontSize: cValue.fontSize,
                                                 fontWeight: cValue.bold ? 700 : undefined,
                                                 fontStyle: cValue.italic ? 'italic' : undefined,
-                                                animation: condAnimation(cValue),
+                                                ...condFx(cValue),
                                             }}
                                         >
                                             {cValue.text ?? valueStr}
@@ -1905,7 +1905,7 @@ export function ListWidget({ config, editMode }: WidgetProps) {
                                 {...condDisabledProps(rowDisabled(rc), `flex flex-col gap-1 px-3 ${rowPadY}`)}
                                 style={{
                                     background: stateBg,
-                                    animation: condAnimation(rc?.row),
+                                    ...condFx(rc?.row),
                                     borderBottom: showDividers ? '1px solid var(--widget-border)' : undefined,
                                     cursor: rowProps ? 'pointer' : undefined,
                                 }}
@@ -1918,7 +1918,7 @@ export function ListWidget({ config, editMode }: WidgetProps) {
                                             className="shrink-0 mt-0.5"
                                             style={{
                                                 color: cIcon.iconColor ?? cIcon.color ?? 'var(--text-secondary)',
-                                                animation: condAnimation(cIcon),
+                                                ...condFx(cIcon),
                                             }}
                                         />
                                     )}
@@ -1930,7 +1930,7 @@ export function ListWidget({ config, editMode }: WidgetProps) {
                                                 fontSize: cName.fontSize ?? entryFontSize ?? undefined,
                                                 fontWeight: cName.bold ? 700 : undefined,
                                                 fontStyle: cName.italic ? 'italic' : undefined,
-                                                animation: condAnimation(cName),
+                                                ...condFx(cName),
                                             }}
                                         >
                                             {!cName.hide && (cName.text ?? label)}

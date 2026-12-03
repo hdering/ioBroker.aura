@@ -22,6 +22,7 @@ import { EMPTY_SET } from '../utils/conditionSet';
 import type { WidgetCondition, ConditionStyle, ConditionSet, ConditionPart, ConditionElement } from '../types';
 import {
     dpSpeedFactor,
+    flashPhase,
     type CardEffect,
     type ElementEffect,
     type EffectSpeed,
@@ -221,6 +222,10 @@ export interface ElementLook {
     effectSpeed?: ElementSpeed;
     /** Speed `dp`: the duration factor the datapoint resolved to (0 = stands still). */
     effectFactor?: number;
+    /** Flash: 0 = no change seen, 1/2 alternate per change of the widget's own value. */
+    effectPhase?: number;
+    effectColor?: string;
+    effectText?: string;
 }
 
 const EMPTY_PARTS: Partial<Record<ConditionPart, ElementLook>> = {};
@@ -291,11 +296,13 @@ function speedRef(el: ConditionElement): string {
     return el.effectSpeedDp || OWN_DP_TOKEN;
 }
 
-/** Datapoints the element effects of a rule read their speed from (#1065). */
+/** Datapoints the element effects of a rule read: their speed, and for the flash the
+ *  widget's own value, whose every change it answers (#1065). */
 function speedRefs(c: WidgetCondition, ctx?: DpSourceCtx): string[] {
-    return Object.values(c.elements ?? {}).flatMap((el) =>
-        el?.effectSpeed === 'dp' ? sourceRefs(speedRef(el), ctx) : [],
-    );
+    return Object.values(c.elements ?? {}).flatMap((el) => [
+        ...(el?.effectSpeed === 'dp' ? sourceRefs(speedRef(el), ctx) : []),
+        ...(el?.effect === 'flash' ? sourceRefs(OWN_DP_TOKEN, ctx) : []),
+    ]);
 }
 
 function computeResult(
@@ -348,6 +355,10 @@ function computeResult(
                         const raw = values.get(speedRef(el));
                         look.effectFactor = raw === undefined ? undefined : dpSpeedFactor(raw, el.effectSpeedMax);
                     }
+                    if (el.effect === 'flash')
+                        look.effectPhase = flashPhase(ctx?.ownDp ?? '', values.get(OWN_DP_TOKEN));
+                    if (el.effectColor) look.effectColor = el.effectColor;
+                    if (el.effect === 'altText') look.effectText = el.effectText ?? '';
                 }
                 if (Object.keys(look).length) {
                     parts ??= {};

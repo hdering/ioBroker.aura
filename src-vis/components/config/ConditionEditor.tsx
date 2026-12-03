@@ -1066,8 +1066,11 @@ function ElementBlock({
                                     speed={e.effectSpeed}
                                     speedDp={e.effectSpeedDp}
                                     speedMax={e.effectSpeedMax}
+                                    color={e.effectColor}
+                                    text={e.effectText}
                                     effects={ELEMENT_EFFECTS}
                                     iconOnly={isIcon}
+                                    textOk={!isIcon}
                                     allowDp
                                     onChange={(p) => set(p as Partial<ConditionElement>)}
                                     className="text-[10px] rounded px-1.5 py-1 focus:outline-none"

@@ -15,7 +15,7 @@ import {
 import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { OWN_DP_TOKEN } from '../../utils/conditionEval';
 import { ELEMENT_TARGETS } from '../../utils/rowConditions';
-import { ELEMENT_EFFECTS, isIconOnlyEffect } from '../../utils/condEffects';
+import { ELEMENT_EFFECTS, isIconOnlyEffect, isTextOnlyEffect } from '../../utils/condEffects';
 import { EffectPicker } from './EffectPicker';
 import type { ElementConditionRule, ElementConditionTarget } from '../../types';
 
@@ -327,8 +327,11 @@ function RuleEditor({
                                     speed={rule.effectSpeed}
                                     speedDp={rule.effectSpeedDp}
                                     speedMax={rule.effectSpeedMax}
+                                    color={rule.effectColor}
+                                    text={rule.effectText}
                                     effects={ELEMENT_EFFECTS}
                                     iconOnly={targets.length === 0 || target === 'icon'}
+                                    textOk={target === 'name' || target === 'value'}
                                     allowDp
                                     onChange={(p) => update(p as Partial<ElementConditionRule>)}
                                     className="text-[10px] rounded px-1.5 py-1 focus:outline-none"
@@ -345,10 +348,17 @@ function RuleEditor({
                                         value={target}
                                         onChange={(e) => {
                                             const next = e.target.value as ElementConditionTarget;
-                                            // A rotation exists for the icon alone — away from it, it goes.
+                                            // A rotation exists for the icon alone, the text effects for name
+                                            // and value — away from them, the effect goes.
                                             const fx =
-                                                next !== 'icon' && isIconOnlyEffect(rule.effect)
-                                                    ? { effect: undefined, effectSpeed: undefined }
+                                                (next !== 'icon' && isIconOnlyEffect(rule.effect)) ||
+                                                (next !== 'name' && next !== 'value' && isTextOnlyEffect(rule.effect))
+                                                    ? {
+                                                          effect: undefined,
+                                                          effectSpeed: undefined,
+                                                          effectColor: undefined,
+                                                          effectText: undefined,
+                                                      }
                                                     : null;
                                             // Name and icon cannot be locked — a lock picked for the
                                             // row must not linger, unseen, behind the new target.

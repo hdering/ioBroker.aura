@@ -9,7 +9,7 @@ import React, {
     useContext,
     Suspense,
 } from 'react';
-import { elementAnimation, speedFactor, isMotionEffect, CARD_EFFECT_CLASS } from '../../utils/condEffects';
+import { elementFxStyle, speedFactor, isMotionEffect, CARD_EFFECT_CLASS } from '../../utils/condEffects';
 import { recordWidgetRender, recordWidgetReady, isWidgetTrackingEnabled } from '../../utils/perfBreakdown';
 import { createPortal } from 'react-dom';
 import { usePortalTarget } from '../../contexts/PortalTargetContext';
@@ -7359,7 +7359,7 @@ function WidgetFrameInner({
                 st.italic ? `aura-cond-${part}-italic` : '',
                 st.fontSize ? `aura-cond-${part}-size` : '',
                 st.hide ? `aura-cond-${part}-hide` : '',
-                st.effect ? `aura-cond-${part}-fx` : '',
+                st.effect ? `aura-cond-${part}-fx aura-cond-${part}-fx-${st.effect}` : '',
                 isMotionEffect(st.effect) ? `aura-cond-${part}-move` : '',
             ].filter(Boolean),
         )
@@ -7392,7 +7392,11 @@ function WidgetFrameInner({
             // would compound with whatever the parent already scaled.
             ...(st.fontSize ? [[`--cond-${part}-size`, `${st.fontSize}px`]] : []),
             // The whole animation value, so one CSS rule per element serves every effect.
-            ...(st.effect ? [[`--cond-${part}-fx`, elementAnimation(st.effect, st.effectSpeed, st.effectFactor)]] : []),
+            // Its colour / alternating text ride along as --cond-<part>-fx-color / -text / -dur.
+            ...Object.entries(elementFxStyle(st)).map(([k, v]) => [
+                k === 'animation' ? `--cond-${part}-fx` : `--cond-${part}-fx-${k.slice('--aura-fx-'.length)}`,
+                v,
+            ]),
         ]),
     );
 

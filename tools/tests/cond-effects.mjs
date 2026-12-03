@@ -159,6 +159,146 @@ const pageErrors = [];
     await page.context().close();
 }
 
+// ── text effects on a widget's title (#1065) ─────────────────────────────────
+{
+    const page = await open('no-preference');
+    const textWidget = (id, x, title, el, w = 6) => ({
+        id,
+        type: 'switch',
+        title,
+        datapoint: 'demo.0.level',
+        gridPos: { x, y: 0, w, h: 3 },
+        options: {
+            conditions: [
+                {
+                    id: `c-${id}`,
+                    logic: 'AND',
+                    clauses: [{ datapoint: 'demo.0.fan', operator: 'active', value: '' }],
+                    style: {},
+                    elements: { title: el },
+                },
+            ],
+        },
+    });
+    await page.evaluate(
+        (ws) => {
+            window.__auraShot.mock({ 'demo.0.fan': true, 'demo.0.level': 10 });
+            window.__auraShot.showWidgets(ws);
+        },
+        [
+            textWidget('tx-blink', 0, 'Farbe', { effect: 'colorBlink', effectColor: 'rgb(0, 200, 0)' }),
+            textWidget('tx-alt', 6, 'Waschmaschine', { effect: 'altText', effectText: 'fertig!' }),
+            textWidget(
+                'tx-marquee',
+                12,
+                'Ein sehr langer Titel, der niemals in dieses schmale Widget passt',
+                { effect: 'marquee', effectSpeed: 'fast' },
+                3,
+            ),
+            textWidget('tx-beat', 15, 'Herz', { effect: 'heartbeat' }, 3),
+            textWidget('tx-mark', 18, 'Markiert', { effect: 'highlight' }, 3),
+            textWidget('tx-flash', 21, 'Blitz', { effect: 'flash' }, 3),
+        ],
+    );
+    await page.waitForTimeout(1500);
+    const title = (id, pseudo = null) =>
+        page
+            .locator(`.aura-widget-${id} .aura-widget-title`)
+            .first()
+            .evaluate((el, p) => {
+                const cs = getComputedStyle(el, p);
+                return {
+                    name: cs.animationName,
+                    dur: cs.animationDuration,
+                    color: cs.getPropertyValue('--aura-fx-color').trim(),
+                    content: cs.content,
+                    bg: cs.backgroundImage,
+                    shift: el.style.getPropertyValue('--aura-fx-shift'),
+                    indent: cs.textIndent,
+                };
+            }, pseudo);
+    let st = await title('tx-blink');
+    check('colorBlink: animation', st.name === 'auraCondColorBlink', JSON.stringify(st));
+    check('colorBlink: second colour reaches the title', st.color === 'rgb(0, 200, 0)', st.color);
+    st = await title('tx-alt');
+    check('altText: title animation', st.name === 'auraCondAltText', st.name);
+    const after = await title('tx-alt', '::after');
+    check('altText: ::after shows the text', after.content === '"fertig!"', after.content);
+    check(
+        'altText: ::after runs in step',
+        after.name === 'auraCondAltTextB' && after.dur === '4s',
+        JSON.stringify(after),
+    );
+    st = await title('tx-marquee');
+    check('marquee: animation', st.name === 'auraCondMarquee' && st.dur === '2.5s', JSON.stringify(st));
+    check('marquee: overflow measured', /^-\d+px$/.test(st.shift) && st.shift !== '-0px', st.shift);
+    st = await title('tx-beat');
+    check('heartbeat: animation', st.name === 'auraCondHeartbeat', st.name);
+    st = await title('tx-mark');
+    check('highlight: marker gradient', st.bg.includes('linear-gradient'), st.bg);
+    st = await title('tx-flash');
+    check('flash: nothing on the first value', st.name === 'none', st.name);
+    await page.evaluate(() => window.__auraShot.mock({ 'demo.0.level': 20 }));
+    await page.waitForTimeout(300);
+    st = await title('tx-flash');
+    check('flash: plays on a change', st.name === 'auraCondFlashA', st.name);
+    await page.evaluate(() => window.__auraShot.mock({ 'demo.0.level': 30 }));
+    await page.waitForTimeout(300);
+    st = await title('tx-flash');
+    check('flash: next change replays', st.name === 'auraCondFlashB', st.name);
+    await page.screenshot({ path: 'tools/tests/out/cond-effects-text.png' });
+
+    // Inline (list row) path: the attribute selectors draw the alternating text too.
+    const inline = await page.evaluate(() => {
+        const span = document.createElement('span');
+        span.textContent = '21 °C';
+        span.style.cssText = 'animation: auraCondAltText 4s step-end infinite; --aura-fx-text: "55 %"';
+        document.body.appendChild(span);
+        const a = getComputedStyle(span, '::after');
+        const out = { content: a.content, pos: getComputedStyle(span).position };
+        span.remove();
+        return out;
+    });
+    check(
+        'altText inline: ::after + position',
+        inline.content === '"55 %"' && inline.pos === 'relative',
+        JSON.stringify(inline),
+    );
+    await page.context().close();
+}
+{
+    const page = await open('reduce');
+    await page.evaluate(() => {
+        window.__auraShot.showWidgets([
+            {
+                id: 'tx-beat-rm',
+                type: 'switch',
+                title: 'Herz',
+                datapoint: 'demo.0.fan',
+                gridPos: { x: 0, y: 0, w: 6, h: 3 },
+                options: {
+                    conditions: [
+                        {
+                            id: 'c',
+                            logic: 'AND',
+                            clauses: [{ datapoint: 'demo.0.fan', operator: 'active', value: '' }],
+                            style: {},
+                            elements: { title: { effect: 'heartbeat' } },
+                        },
+                    ],
+                },
+            },
+        ]);
+    });
+    await page.waitForTimeout(600);
+    const name = await page
+        .locator('.aura-widget-tx-beat-rm .aura-widget-title')
+        .first()
+        .evaluate((el) => getComputedStyle(el).animationName);
+    check('reduced motion: heartbeat stops', name === 'none', name);
+    await page.context().close();
+}
+
 // ── editor: effect + speed are stored, rotations greyed where no icon turns ──
 {
     const page = await open('no-preference');
@@ -255,6 +395,37 @@ const pageErrors = [];
         'editor: leaving dp drops its fields',
         el2?.effectSpeed === 'fast' && !el2.effectSpeedDp && !el2.effectSpeedMax,
         JSON.stringify(el2),
+    );
+    check(
+        'editor: title offers the alternating text',
+        !(await titleFx.locator('option[value="altText"]').evaluate((o) => o.disabled)),
+    );
+    await titleFx.selectOption('altText');
+    await dlg.locator('.aura-effect-text').first().fill('fertig!');
+    await page.waitForTimeout(300);
+    const el3 = await page.evaluate(() => window.__auraShot.widgetOptions('fx-edit').conditions[0].elements?.title);
+    check(
+        'editor: alternating text stored',
+        el3?.effect === 'altText' && el3?.effectText === 'fertig!',
+        JSON.stringify(el3),
+    );
+    await titleFx.selectOption('colorBlink');
+    await page.waitForTimeout(300);
+    const el4 = await page.evaluate(() => window.__auraShot.widgetOptions('fx-edit').conditions[0].elements?.title);
+    check(
+        'editor: switching effect drops the text',
+        el4?.effect === 'colorBlink' && !el4.effectText,
+        JSON.stringify(el4),
+    );
+    check('editor: colour swatch for the colour change', (await dlg.locator('.aura-effect-color').count()) > 0);
+    await dlg.locator('.aura-effect-color').first().scrollIntoViewIfNeeded();
+    await page.screenshot({ path: 'tools/tests/out/cond-effects-editor-text.png' });
+    await dlg.locator('button:has-text("Icon")').first().click();
+    const iconFx = dlg.locator('.aura-effect-select').nth(2);
+    await iconFx.waitFor({ timeout: 5000 });
+    check(
+        'editor: icon has the alternating text greyed out',
+        await iconFx.locator('option[value="altText"]').evaluate((o) => o.disabled),
     );
     await page.context().close();
 }

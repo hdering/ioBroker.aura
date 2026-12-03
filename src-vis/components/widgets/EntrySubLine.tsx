@@ -13,7 +13,7 @@ import type { NumberFormat } from '../../utils/formatValue';
 import type { ValueTransformSettings } from '../../utils/valueTransform';
 import { entryValueText, type EntryStateMap } from './entryControls';
 import type { ElementCondResult, RowCondResult } from '../../utils/rowConditions';
-import { condAnimation, elementOf } from '../../utils/rowConditions';
+import { condFx, elementOf } from '../../utils/rowConditions';
 import { isStampSub, stampFormat, stampTs, type DpStamp } from '../../utils/subDpStamp';
 import { formatTimeDisplay, TIME_DASH } from '../../utils/timeDisplay';
 
@@ -130,7 +130,7 @@ function SubDpItem({
                 fontSize,
                 fontWeight: cond?.bold ? 700 : undefined,
                 fontStyle: cond?.italic ? 'italic' : undefined,
-                animation: condAnimation(cond),
+                ...condFx(cond),
             }}
             title={title}
         >

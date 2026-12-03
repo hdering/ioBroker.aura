@@ -266,6 +266,91 @@ iframe {
         transform: translateX(-1px) rotate(-2deg);
     }
 }
+/* "Farbwechsel" — the element's own colour and a second one in turn, so the text
+   stays readable throughout (blink fades it out). The fill colour as well: a rule's
+   own text colour arrives with !important, which an animation cannot outvote. */
+@keyframes auraCondColorBlink {
+    50%,
+    100% {
+        color: var(--aura-fx-color, #ef4444);
+        -webkit-text-fill-color: var(--aura-fx-color, #ef4444);
+    }
+}
+/* "Herzschlag" — two short beats in size, then a rest. */
+@keyframes auraCondHeartbeat {
+    0%,
+    45%,
+    100% {
+        transform: scale(1);
+    }
+    12% {
+        transform: scale(1.15);
+    }
+    24% {
+        transform: scale(1);
+    }
+    34% {
+        transform: scale(1.1);
+    }
+}
+/* "Markierung" — a highlighter stroke behind the lower part of the text, standing still. */
+@keyframes auraCondHighlight {
+    from,
+    to {
+        background-image: linear-gradient(
+            transparent 45%,
+            color-mix(in srgb, var(--aura-fx-color, #facc15) 60%, transparent) 45%
+        );
+    }
+}
+/* "Aufblitzen bei Änderung" — lights up and fades back to the element's own look.
+   Only a start frame: the end is the element as it is. A and B are the same, the
+   name swaps per change (condEffects.flashPhase) so each change replays it. */
+@keyframes auraCondFlashA {
+    from {
+        background-color: color-mix(in srgb, var(--aura-fx-color, #facc15) 70%, transparent);
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--aura-fx-color, #facc15) 70%, transparent);
+        filter: drop-shadow(0 0 6px var(--aura-fx-color, #facc15));
+    }
+}
+@keyframes auraCondFlashB {
+    from {
+        background-color: color-mix(in srgb, var(--aura-fx-color, #facc15) 70%, transparent);
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--aura-fx-color, #facc15) 70%, transparent);
+        filter: drop-shadow(0 0 6px var(--aura-fx-color, #facc15));
+    }
+}
+/* "Wechseltext" — the own text for the first half, the rule's text (--aura-fx-text,
+   drawn by ::after over it) for the second. The fill colour hides a text without
+   giving up its colour, which the ::after reads back through currentColor. */
+@keyframes auraCondAltText {
+    50%,
+    100% {
+        -webkit-text-fill-color: transparent;
+    }
+}
+@keyframes auraCondAltTextB {
+    0% {
+        -webkit-text-fill-color: transparent;
+    }
+    50%,
+    100% {
+        -webkit-text-fill-color: currentColor;
+    }
+}
+/* "Lauftext" — scrolls by exactly what does not fit (--aura-fx-shift, measured by
+   condEffects.installMarquee), rests at both ends, runs there and back. */
+@keyframes auraCondMarquee {
+    0%,
+    15% {
+        text-indent: 0;
+    }
+    85%,
+    100% {
+        text-indent: var(--aura-fx-shift, 0px);
+    }
+}
+
 /* The card rattles sideways only — a tilted card would overlap its neighbours. */
 @keyframes auraCondCardShake {
     0%,
@@ -290,12 +375,62 @@ iframe {
    the class and the finished animation value (see WidgetFrame partVars). */
 .aura-cond-title-fx .aura-widget-title {
     animation: var(--cond-title-fx) !important;
+    --aura-fx-color: var(--cond-title-fx-color);
+    --aura-fx-text: var(--cond-title-fx-text);
+    --aura-fx-dur: var(--cond-title-fx-dur);
 }
 .aura-cond-icon-fx .aura-widget-icon {
     animation: var(--cond-icon-fx) !important;
+    --aura-fx-color: var(--cond-icon-fx-color);
 }
 .aura-cond-value-fx .aura-widget-value {
     animation: var(--cond-value-fx) !important;
+    --aura-fx-color: var(--cond-value-fx-color);
+    --aura-fx-text: var(--cond-value-fx-text);
+    --aura-fx-dur: var(--cond-value-fx-dur);
+}
+
+/* What the text effects need from the element they run on. Inline effects are found
+   by their animation name in the style attribute — never the frame root, whose style
+   carries the same names inside --cond-*-fx. :where keeps them weaker than a class. */
+:where(span:not(.aura-widget)[style*='auraCondHeartbeat'], span:not(.aura-widget)[style*='auraCondShake']) {
+    display: inline-block;
+}
+:where(:not(.aura-widget)[style*='auraCondHeartbeat']),
+.aura-cond-title-fx-heartbeat .aura-widget-title {
+    transform-origin: left center;
+}
+:where(svg[style*='auraCondHeartbeat']) {
+    transform-origin: center;
+}
+:where(:not(.aura-widget)[style*='auraCondAltText']),
+.aura-cond-title-fx-altText .aura-widget-title,
+.aura-cond-value-fx-altText .aura-widget-value {
+    position: relative;
+}
+:not(.aura-widget)[style*='auraCondAltText']::after,
+.aura-cond-title-fx-altText .aura-widget-title::after,
+.aura-cond-value-fx-altText .aura-widget-value::after {
+    content: var(--aura-fx-text, '');
+    position: absolute;
+    left: 0;
+    top: 0;
+    white-space: nowrap;
+    pointer-events: none;
+    -webkit-text-fill-color: transparent;
+    animation: auraCondAltTextB var(--aura-fx-dur, 4s) step-end infinite;
+}
+:not(.aura-widget)[style*='auraCondMarquee'],
+.aura-cond-title-fx-marquee .aura-widget-title,
+.aura-cond-value-fx-marquee .aura-widget-value {
+    overflow: hidden !important;
+    text-overflow: clip !important;
+    white-space: nowrap !important;
+}
+:where(span:not(.aura-widget)[style*='auraCondMarquee']) {
+    display: inline-block;
+    max-width: 100%;
+    vertical-align: bottom;
 }
 
 /* Card effects. --aura-fx-speed is the duration factor of the rule's speed
@@ -332,6 +467,8 @@ iframe {
     :not(.aura-widget)[style*='auraCondSpin'],
     :not(.aura-widget)[style*='auraCondFlip'],
     :not(.aura-widget)[style*='auraCondShake'],
+    :not(.aura-widget)[style*='auraCondHeartbeat'],
+    :not(.aura-widget)[style*='auraCondMarquee'],
     .aura-cond-fx-shake,
     .aura-cond-title-move .aura-widget-title,
     .aura-cond-icon-move .aura-widget-icon,
