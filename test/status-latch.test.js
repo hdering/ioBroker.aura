@@ -763,15 +763,66 @@ test('stored widget filters beat a stale registration (excludeIdPatterns)', () =
     assert.strictEqual(engine.watchedIds().length, 2);
 });
 
-test('remove holds once the stored filter excludes the id', () => {
-    const { engine, lists, advance, now } = makeEngine();
+test('an open entry every remembering widget excludes goes by itself, and stays gone', () => {
+    const { engine, lists, events, advance, now } = makeEngine();
     registerSoc(engine);
     engine.update(SOC3, { val: 0, ts: now(), lc: T0 - DAY_MS });
+    assert.strictEqual(lists.battery.length, 1);
     engine.setWidgetOptions({ 'w-bat-liste': { latchBattery: true, excludeIdPatterns: 'evcc.0' } });
-    assert.ok(engine.command('battery', `remove:${SOC3}`).ok);
+    assert.strictEqual(lists.battery.length, 0, 'dropped without a remove');
+    assert.deepStrictEqual([events.at(-1).type, events.at(-1).reason], ['closed', 'excluded']);
     advance(30 * 1000);
     engine.update(SOC3, { val: 0, ts: now(), lc: T0 - DAY_MS });
     assert.strictEqual(lists.battery.length, 0);
+});
+
+test('excluded entry: kept while one widget still shows it; hand-made entries of unwatched ids stay', () => {
+    const { engine, lists, now } = makeEngine();
+    registerSoc(engine);
+    registerSoc(engine, 'w-other');
+    engine.update(SOC3, { val: 0, ts: now(), lc: T0 - DAY_MS });
+    assert.ok(engine.command('battery', 'add:javascript.0.Zisterne.battery@2021-05-01').ok);
+    assert.strictEqual(lists.battery.length, 2);
+    engine.setWidgetOptions({
+        'w-bat-liste': { latchBattery: true, excludeIdPatterns: 'evcc.0' },
+        'w-other': { latchBattery: true },
+    });
+    assert.strictEqual(lists.battery.length, 2, 'w-other still shows SOC3; Zisterne nobody excludes');
+    engine.setWidgetOptions({
+        'w-bat-liste': { latchBattery: true, excludeIds: [SOC3, 'javascript.0.Zisterne.battery'] },
+        'w-other': { latchBattery: true, excludeIds: [SOC3, 'javascript.0.Zisterne.battery'] },
+    });
+    assert.deepStrictEqual(lists.battery, [], 'excluded by every widget → both gone');
+});
+
+test('a closed entry is never active (auto-close, ack, and an older list on restore)', () => {
+    const { engine, lists } = makeEngine();
+    register(engine, { autoClose: true });
+    engine.update(GOLF_V, { val: 2.2, ts: T0 });
+    engine.update(GOLF, { val: true, ts: T0, lc: T0 });
+    assert.strictEqual(lists.battery[0].active, true);
+    engine.update(GOLF_V, { val: 3.0, ts: T0 + MIN });
+    assert.strictEqual(lists.battery[0].closedBy, 'auto');
+    assert.strictEqual(lists.battery[0].active, false, 'auto-close resets active');
+    engine.update(GRIFF, { val: true, ts: T0, lc: T0 });
+    assert.ok(engine.command('battery', `ack:${GRIFF}`).ok);
+    assert.strictEqual(lists.battery.find((e) => e.id === GRIFF).active, false, 'ack resets active');
+
+    const r = makeEngine();
+    r.engine.restore('battery', {
+        list: JSON.stringify([
+            { id: GOLF, since: T0, count: 1, active: true, ackedAt: T0, closedBy: 'auto' },
+            { id: GRIFF, since: T0, count: 1, active: true, ackedAt: null },
+        ]),
+    });
+    assert.deepStrictEqual(
+        r.lists.battery.map((e) => [e.id, e.active]),
+        [
+            [GRIFF, true],
+            [GOLF, false],
+        ],
+        'repaired and written back at start',
+    );
 });
 
 // ── record only (trackBatteryChanges, #1018) ───────────────────────────────

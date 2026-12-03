@@ -19,6 +19,8 @@ export { getRoleDisplay } from '../../src-vis/utils/listEntryDisplay';
 export {
     evaluateItem,
     applyLatch,
+    countsAsHint,
+    isExcludedId,
     compareItems,
     latchEnabled,
     LATCH_CATEGORIES,

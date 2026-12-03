@@ -6950,6 +6950,8 @@ class Aura extends utils.Adapter {
         this._publish = new WidgetPublishEngine({
             log: this.log,
             defer: (fn) => this.setTimeout(fn, 500),
+            setTimer: (fn, ms) => this.setTimeout(fn, ms),
+            clearTimer: (h) => this.clearTimeout(/** @type {any} */ (h)),
             latch: this._statusLatch
                 ? {
                       entries: (cat) => (this._statusLatch.has(cat) ? this._statusLatch.entries(cat) : []),
@@ -8173,6 +8175,9 @@ class Aura extends utils.Adapter {
             if (this._publishWidgetsTimer) {
                 this.clearTimeout(this._publishWidgetsTimer);
                 this._publishWidgetsTimer = null;
+            }
+            if (this._publish) {
+                this._publish.stop();
             }
             if (this._idleReturnInterval) {
                 this.clearInterval(this._idleReturnInterval);

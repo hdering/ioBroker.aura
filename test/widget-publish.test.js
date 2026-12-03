@@ -345,6 +345,94 @@ test('status: registered candidates evaluated, remembered and ignored hints', ()
     assert.strictEqual(last('s1').count, 2);
 });
 
+test('status: count = what the chip counts — snoozed, excluded, closed and ignored do not count', () => {
+    let now = T0 + 1000;
+    const timers = [];
+    const DAY = 86400000;
+    const latchEntries = {
+        battery: [
+            // put back with "Später"
+            { id: 'hm.0.snoozed', since: T0 - DAY, count: 1, active: true, snoozedUntil: T0 + 2 * DAY },
+            // closed by a voltage jump; an older adapter left `active: true`
+            { id: 'hm.0.closed', since: T0 - DAY, count: 1, active: true, ackedAt: T0 - 3600000, closedBy: 'auto' },
+            // excluded in the widget, but still in the list
+            { id: 'js.0.excluded', since: T0 - 1000 * DAY, count: 1, active: true },
+        ],
+    };
+    const ignored = new Set();
+    const { engine, last } = makeEngine({
+        now: () => now,
+        setTimer: (fn, ms) => {
+            timers.push({ fn, at: now + ms });
+            return timers.length;
+        },
+        clearTimer: () => {},
+        latch: { entries: (cat) => latchEntries[cat] || [], isIgnored: (cat, id) => ignored.has(id) },
+    });
+    const opts = (extra) => ({ publishCount: true, latchBattery: true, batteryThreshold: 20, ...extra });
+    const a = { id: 'w-a', type: 'statusoverview', title: 'A', options: opts({ excludeIds: ['js.0.excluded'] }) };
+    // Second widget, other filter: sees the excluded one (#5 of the plan).
+    const b = { id: 'w-b', type: 'statusoverview', title: 'B', options: opts({ excludeIdPatterns: 'snoozed' }) };
+    engine.setWidgets(
+        new Map([
+            ['w-a', a],
+            ['w-b', b],
+        ]),
+    );
+    const reg = [
+        { id: 'hm.0.snoozed', cat: 'battery', name: 'Wandthermostat', role: 'indicator.lowbat', type: 'boolean' },
+        { id: 'hm.0.closed', cat: 'battery', name: 'Heizkörper', role: 'indicator.lowbat', type: 'boolean' },
+        { id: 'js.0.excluded', cat: 'battery', name: 'Zisterne', role: 'indicator.lowbat', type: 'boolean' },
+        { id: 'hm.0.live', cat: 'battery', name: 'Rauchmelder', role: 'indicator.lowbat', type: 'boolean' },
+    ];
+    // A registration sent before excludeIds was set still names the excluded id.
+    engine.registerStatus('w-a', reg);
+    engine.registerStatus('w-b', reg);
+    feed(engine, {
+        'hm.0.snoozed': st(true),
+        'hm.0.closed': st(true),
+        'js.0.excluded': st(false),
+        'hm.0.live': st(false),
+    });
+    engine.flush();
+    let rows = items(last('w-a'));
+    assert.deepStrictEqual(
+        rows.map((r) => [r.id, r.hint]),
+        [['hm.0.snoozed', false]],
+        'snoozed row listed, closed and excluded gone',
+    );
+    assert.strictEqual(rows[0].snoozedUntil, T0 + 2 * DAY);
+    assert.strictEqual(last('w-a').count, 0, 'snoozed does not count');
+    assert.deepStrictEqual(
+        items(last('w-b')).map((r) => [r.id, r.hint]),
+        [['js.0.excluded', true]],
+    );
+    assert.strictEqual(last('w-b').count, 1, 'widget B counts its own rows');
+
+    // A live alert counts (#1 inverse) …
+    engine.update('hm.0.live', st(true, T0 + 2000));
+    engine.flush();
+    assert.strictEqual(last('w-a').count, 1);
+    // … ignore takes it out again (#4).
+    ignored.add('hm.0.live');
+    engine.latchChanged();
+    engine.flush();
+    assert.strictEqual(last('w-a').count, 0);
+
+    // The snooze runs out with no datapoint changing → the hint counts again (#1).
+    const wake = timers.filter((t) => t.at > T0 + 2 * DAY).pop();
+    assert.ok(wake, 'a wake-up is scheduled for the end of the snooze');
+    now = wake.at;
+    wake.fn();
+    engine.flush();
+    rows = items(last('w-a'));
+    assert.deepStrictEqual(
+        rows.map((r) => [r.id, r.hint, r.snoozedUntil]),
+        [['hm.0.snoozed', true, undefined]],
+    );
+    assert.strictEqual(last('w-a').count, 1);
+});
+
 // ── main.js glue ────────────────────────────────────────────────────────────
 
 class FakeAdapter {

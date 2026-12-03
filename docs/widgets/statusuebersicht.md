@@ -234,7 +234,7 @@ Die Liste führt der Adapter: alle Browser sehen dieselbe, „Gewechselt“ schl
 | `id`, `name`, `room` | Datenpunkt, Gerätename, Raum |
 | `since`, `last` | erste / letzte Meldung (ms) |
 | `count` | wie oft gemeldet |
-| `active` | meldet gerade |
+| `active` | meldet gerade (geschlossener Eintrag: immer `false`) |
 | `snoozedUntil` | zurückgestellt bis (ms) |
 | `ackedAt`, `closedBy` | geschlossen am, durch `ack` / `auto` |
 | `reopenedAfter` | wieder geöffnet nach Schließen am (ms) |
@@ -289,7 +289,7 @@ Die angezeigten Hinweise als Datenpunkte, z. B. für einen Tagesbericht. Der Ada
 
 | Datenpunkt | Inhalt |
 | --- | --- |
-| `aura.0.lists.<id>.count` | Anzahl der Zeilen |
+| `aura.0.lists.<id>.count` | Anzahl der Hinweise wie im Chip (ohne zurückgestellte und ignorierte) |
 | `aura.0.lists.<id>.items` | Zeilen als JSON-Array |
 | `aura.0.lists.<id>.text` | Zeilen als Text „Raum: Name (Wert)“, eine pro Zeile |
 | `aura.0.lists.<id>.ts` | letzte inhaltliche Änderung (ms) |
@@ -301,6 +301,8 @@ Die angezeigten Hinweise als Datenpunkte, z. B. für einen Tagesbericht. Der Ada
 | `severity`, `text` | `crit` · `warn` · `ok`, Statustext („Geöffnet“, „12 %“) |
 | `val`, `lc` | Rohwert, letzte Änderung (ms) |
 | `latched`, `since` | gemerkter Hinweis, gemeldet seit (ms) |
+| `snoozedUntil` | zurückgestellt bis (ms) |
+| `hint` | zählt in `count` |
 
 ```js
 // javascript-Adapter: jeden Abend um 22 Uhr

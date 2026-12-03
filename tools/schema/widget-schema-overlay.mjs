@@ -50,7 +50,9 @@ export const KEY_DESCRIPTIONS = {
     publishCount:
         'Inhalt in ioBroker veröffentlichen (#798): aura.0.lists.<widgetId>.count (Anzahl), .items (JSON-Array ' +
         'der angezeigten Zeilen: id, name, room, val, text, unit, lc; Statusübersicht zusätzlich category, ' +
-        'severity, latched, since), .text (Zeilen „Raum: Name (Wert)“) und .ts (letzte Änderung). Der Adapter ' +
+        'severity, latched, since, snoozedUntil, hint), .text (Zeilen „Raum: Name (Wert)“) und .ts (letzte ' +
+        'Änderung). Statusübersicht: .count zählt wie der Chip nur Zeilen mit hint: true — nicht zurückgestellte ' +
+        '(„Später“) oder ignorierte. Der Adapter ' +
         'rechnet selbst, auch ohne offenen Browser — für Berichte per Skript (sendTo email/telegram). ' +
         'Freitextsuche und maxRows wirken nicht. Dynamische Liste: Mitglieder aus den gespeicherten entries. ' +
         'Statusübersicht: die Datenpunkte meldet das Widget beim ersten Öffnen nach dem Speichern.',

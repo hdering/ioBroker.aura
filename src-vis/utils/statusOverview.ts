@@ -695,12 +695,21 @@ function matchesIdPattern(id: string, pattern: string): boolean {
     return id.toLowerCase().includes(p.toLowerCase());
 }
 
+/**
+ * Left out by the widget's own exclusions (excludeIds / excludeIdPatterns). Needs no
+ * object tree, so the adapter applies it to a published count as well.
+ */
+export function isExcludedId(
+    id: string,
+    opts: Pick<StatusOverviewOptions, 'excludeIds' | 'excludeIdPatterns'>,
+): boolean {
+    if (opts.excludeIds?.includes(id)) return true;
+    return splitList(opts.excludeIdPatterns).some((p) => matchesIdPattern(id, p));
+}
+
 /** Applies the user's scope + exclusion filters to a candidate datapoint. */
 export function passesScope(dp: DatapointEntry, opts: StatusOverviewOptions): boolean {
-    if (opts.excludeIds?.includes(dp.id)) return false;
-
-    const excludePatterns = splitList(opts.excludeIdPatterns);
-    if (excludePatterns.some((p) => matchesIdPattern(dp.id, p))) return false;
+    if (isExcludedId(dp.id, opts)) return false;
 
     const rooms = splitList(opts.filterRooms);
     if (rooms.length && !dp.rooms.some((r) => rooms.includes(r))) return false;
