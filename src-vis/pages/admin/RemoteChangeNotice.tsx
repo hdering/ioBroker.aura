@@ -1,8 +1,8 @@
 /**
- * Strip under the admin save bar when another session (browser, frontend, MCP)
- * saved the config: taken over, waiting for the next save, or merged into it.
- * Deliberately a full-width coloured band, not a word in the save bar — an
- * editor that overlooks "another session saved" overwrites it in good faith.
+ * Popup at the very top left of the admin content, over the save bar, when another
+ * session (browser, frontend, MCP) saved the config: taken over, waiting for the
+ * next save, or merged into it. Floats, so nothing below moves; one long line
+ * rather than a tall box.
  */
 import { useEffect } from 'react';
 import { AlertTriangle, GitMerge, RefreshCw, X } from 'lucide-react';
@@ -12,7 +12,8 @@ import { isDirty, subscribeDirty } from '../../store/persistManager';
 
 const HIDE_AFTER_MS: Record<string, number | undefined> = { applied: 10000, merged: 15000 };
 
-export function RemoteChangeNotice() {
+/** `inset`: distance from the left edge — past the menu button on narrow screens. */
+export function RemoteChangeNotice({ inset = 12 }: { inset?: number }) {
     const t = useT();
     const notice = useRemoteNotice();
 
@@ -48,36 +49,38 @@ export function RemoteChangeNotice() {
             ? t('admin.save.remoteHeldDetail')
             : notice.conflicts > 0
               ? t('admin.save.remoteConflicts', { n: String(notice.conflicts) })
-              : t('admin.save.remoteHint');
+              : null;
 
     return (
         <div
-            className="shrink-0 flex items-start gap-2.5 px-4 py-2.5"
+            className="absolute z-30 flex items-center gap-2 pl-3 pr-1 py-1 rounded-lg shadow-lg"
             style={{
-                background: `color-mix(in srgb, ${tone} 14%, var(--app-surface))`,
-                borderBottom: `1px solid color-mix(in srgb, ${tone} 45%, transparent)`,
-                borderLeft: `4px solid ${tone}`,
+                top: 6,
+                left: inset,
+                maxWidth: `min(720px, calc(100% - ${inset + 12}px))`,
+                minHeight: 32,
+                background: 'var(--app-surface)',
+                border: `1px solid color-mix(in srgb, ${tone} 50%, var(--app-border))`,
+                borderLeft: `3px solid ${tone}`,
                 color: 'var(--text-primary)',
             }}
             data-remote-notice={notice.kind}
             role={warn ? 'alert' : 'status'}
         >
-            <Icon size={18} className="shrink-0 mt-px" style={{ color: tone }} />
-            <div className="flex-1 min-w-0">
-                <div className="text-sm font-semibold leading-snug">{title}</div>
-                <div className="text-xs leading-snug" style={{ color: 'var(--text-secondary)' }}>
-                    {detail}
-                </div>
+            <Icon size={14} className="shrink-0" style={{ color: tone }} />
+            <div className="flex-1 min-w-0 text-xs leading-snug">
+                <span className="font-semibold">{title}</span>
+                {detail && <span style={{ color: 'var(--text-secondary)' }}> · {detail}</span>}
             </div>
             <button
                 type="button"
                 onClick={clearRemoteNotice}
-                className="shrink-0 flex items-center justify-center w-7 h-7 rounded-lg hover:opacity-80 transition-opacity"
+                className="shrink-0 flex items-center justify-center w-6 h-6 rounded-md hover:opacity-80 transition-opacity"
                 style={{ color: 'var(--text-secondary)' }}
                 aria-label={t('admin.save.remoteDismiss')}
                 title={t('admin.save.remoteDismiss')}
             >
-                <X size={15} />
+                <X size={13} />
             </button>
         </div>
     );
