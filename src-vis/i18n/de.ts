@@ -408,7 +408,8 @@ export const de = {
     'settings.pin.error': 'PIN konnte nicht geändert werden',
 
     'settings.backup.title': 'Backup & Restore',
-    'settings.backup.description': 'Dashboard ({count} Tab{s}), Theme und Config als JSON.',
+    'settings.backup.description': 'Dashboard ({count} Tab{s}), Theme, Config und eigene Icons als JSON.',
+    'settings.backup.iconsFailed': '{n} eigene(s) Icon(s) konnten nicht zurückgeschrieben werden.',
     'settings.backup.download': 'Download Backup',
     'settings.backup.import': 'Backup importieren',
     'settings.backup.invalidFile': 'Ungültige Backup-Datei',
@@ -3957,6 +3958,26 @@ export const de = {
     'iconPicker.more': '{n} weitere anzeigen',
     'iconPicker.count': '{n} Icons',
     'iconPicker.remove': 'Entfernen',
+    'iconPicker.sourceCustom': 'Eigene Icons',
+    'iconPicker.customHint':
+        'Eigene Icons liegen im Dateispeicher dieser Instanz ({ns}.icons). Einfarbige SVGs nehmen die Icon-Farbe an, bunte behalten ihre Farben; bei PNGs wird beim Auswählen gefragt.',
+    'iconPicker.customFolder': 'Ordner',
+    'iconPicker.customFolderPlaceholder': 'optional, z. B. meltem',
+    'iconPicker.customUpload': 'Hochladen…',
+    'iconPicker.customEmpty':
+        'Noch keine eigenen Icons. SVG-, PNG-, GIF- oder WebP-Dateien hierher ziehen oder „Hochladen…“ wählen.',
+    'iconPicker.customUploading': 'Lade hoch…',
+    'iconPicker.customUploaded': '{n} Icon(s) hochgeladen',
+    'iconPicker.customExists': 'Gibt es schon: {names}',
+    'iconPicker.customReplace': 'Ersetzen',
+    'iconPicker.customSkip': 'Überspringen',
+    'iconPicker.customErrTooLarge': '{name}: größer als 512 KB',
+    'iconPicker.customErrType': '{name}: kein SVG, PNG, GIF oder WebP',
+    'iconPicker.customErrFailed': '{name}: Hochladen fehlgeschlagen',
+    'iconPicker.customDeleteHint': 'Icon löschen',
+    'iconPicker.customDeleteTitle': '„{name}“ löschen?',
+    'iconPicker.customDeleteUses': 'Wird {n}× in der Konfiguration verwendet und zeigt dort danach nichts mehr an.',
+    'iconPicker.customDeleteUnused': 'Wird in der Konfiguration nicht verwendet.',
 
     // ── Web-Komponente ──────────────────────────────────────────────────────────
     'wc.unset': 'Keine Komponente gewählt',

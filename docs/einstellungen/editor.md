@@ -94,6 +94,7 @@ Jedes Icon-Feld öffnet dieselbe Auswahl. Die Titelleiste verschiebt den Dialog.
 | --- | --- |
 | Alle Quellen | Aura-Auswahl nach Kategorien und darunter jeder installierte Icon-Adapter mit seinen Gruppen; die Suche findet zusätzlich Icons aller Iconify-Sets |
 | Aura (Iconify-Icons Lucide und MDI) | Nur die Auswahl, die Aura mitbringt. Markiert mit *offline*: der Aura-Server hält sie nach dem ersten Öffnen vor |
+| Eigene Icons | Selbst hochgeladene Icons, siehe [Eigene Icons](#eigene-icons) |
 | Installierte ioBroker-Adapter | Jeder installierte Icon-Adapter (`icons-mfd-svg`, `icons-material-png`, `vis-icontwo` …) und jedes vis-2-Iconset (z. B. *Vis 2 inventwo Iconset*) als eigene Quelle; links seine Ordner bzw. Pakete (*Einfarbig*, *Marken* …) |
 | Iconify-Sets | Ein einzelnes Set, ohne Suche durchblätterbar; links seine Kategorien. Fehlt die Internetverbindung, wird die Gruppe ausgeblendet |
 
@@ -109,6 +110,24 @@ Jedes Icon-Feld öffnet dieselbe Auswahl. Die Titelleiste verschiebt den Dialog.
 | SVG mit Originalfarben, PNG, GIF ohne Einfärben | Eigene Farben; Icon-Farbe und Farbregeln wirken nicht |
 | Adapter deinstalliert | Das Widget zeigt sein Standard-Icon |
 | Lizenz | Die Icons liefert der installierte Adapter aus, Aura enthält keine davon. Es gelten die Bedingungen des Adapters (bei Icons8-Grafiken z. B. ein Link auf icons8.com) |
+
+### Eigene Icons
+
+Quelle **Eigene Icons** wählen.
+
+![](./assets/icon-picker-own.png)
+
+| | |
+| --- | --- |
+| Hochladen | `Hochladen…` oder Dateien in die Icon-Fläche ziehen; mehrere auf einmal |
+| Dateien | SVG, PNG, GIF, WebP, je höchstens 512 KB |
+| Ordner | optional (z. B. `meltem`); erscheint links als Gruppe. Vorbelegt mit dem gerade gewählten Ordner |
+| Gleicher Name | Nachfrage: `Ersetzen` oder `Überspringen`. Ersetzte Icons ändern sich überall, wo sie verwendet werden |
+| Farbe | Einfarbige SVGs nehmen die Icon-Farbe an, bunte behalten ihre Farben (je Datei erkannt); PNG/GIF wie bei Adapter-Icons |
+| Löschen | `×` an der Kachel oder 🗑 unten beim aktuellen Icon. Die Nachfrage nennt, wie oft das Icon verwendet wird |
+| Speicherort | Dateispeicher der Instanz, `aura.0.icons` (auch über Admin → Dateien erreichbar) |
+| ID | `iob:aura/<ordner>/<datei>`, z. B. `iob:aura/meltem/stufe-1.svg` |
+| Backup | Im heruntergeladenen Backup ([Einstellungen → Backup](./settings)) enthalten und beim Import zurückgeschrieben; ebenso im ioBroker-Backup (BackItUp). Nicht in den automatischen Backups |
 
 ## Vollbild
 

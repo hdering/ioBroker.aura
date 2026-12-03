@@ -60,6 +60,7 @@ const {
 const { createSecurityApi } = require('./lib/security/apiHandler');
 const { createIconCache } = require('./lib/iconCache');
 const { createAdapterIcons, ioBrokerIconSource } = require('./lib/adapterIcons');
+const { createCustomIcons, CUSTOM_ICON_DIR } = require('./lib/customIcons');
 const { createConfigGuard, CONFIG_KEYS } = require('./lib/configGuard');
 const { runBackendCheck: buildBackendReport, resolveTarget, listBackends } = require('./lib/backendCheck');
 const { createSceneService, SCENE_COMMANDS } = require('./lib/scenes');
@@ -1194,6 +1195,10 @@ class Aura extends utils.Adapter {
         this._statusDiscovery = undefined;
         /** @type {ReturnType<typeof createAutoListSync> | undefined} dynamic list sync, see _initAutoListSync */
         this._autoListSync = undefined;
+        /** @type {ReturnType<typeof createCustomIcons> | undefined} own icons, see customIcons */
+        this._customIcons = undefined;
+        /** @type {number} bumped on every own-icon change; the icon set listing is cached by it */
+        this._customIconsRev = 0;
         /** @type {any} */
         this._autoListTimer = null;
         /** @type {Record<string, number> | undefined} see _initConfigRevision */
@@ -5366,6 +5371,13 @@ class Aura extends utils.Adapter {
             common: { name: 'Auto-backup files', type: 'meta.user' },
             native: {},
         });
+        // The user's own icons (#1064): files under aura.0.icons, offered as icon set
+        // `aura`. meta.user, so an ioBroker backup (BackItUp) carries them as well.
+        await this.setObjectNotExistsAsync(CUSTOM_ICON_DIR, {
+            type: 'meta',
+            common: { name: 'Own icons', type: 'meta.user' },
+            native: {},
+        });
         // MCP snapshots (mcp-*.json[.gz]) to the configured retention — also clears
         // what versions without a limit piled up. In the background: an old
         // instance may hold hundreds of files.
@@ -7377,6 +7389,13 @@ class Aura extends utils.Adapter {
                 }
                 const m = msg.message || {};
                 reply(await this._autoListSync.request(m.widgetId, m.now === true));
+                return;
+            }
+
+            // Icon picker: upload or delete one of the user's own icons (#1064).
+            if (msg.command === 'customIcons') {
+                this._customIcons ??= createCustomIcons({ adapter: this });
+                reply(await this._customIcons.handleMessage(msg.message));
                 return;
             }
 

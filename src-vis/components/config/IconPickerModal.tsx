@@ -1,6 +1,6 @@
 import { Fragment, useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { Info, Search, X } from 'lucide-react';
+import { Info, Search, Trash2, Upload, X } from 'lucide-react';
 import { iconLoaded, loadIcons } from '@iconify/react';
 import { ICON_CATEGORIES } from '../../utils/iconCategories';
 import { isIconsOfflineActive, lucidePascalToIconify } from '../../utils/iconifyLoader';
@@ -11,6 +11,15 @@ import { useOverlayZ } from '../../contexts/OverlayZContext';
 import { useEscapeLayer } from '../../utils/escapeStack';
 import { useT } from '../../i18n';
 import { auraUrl } from '../../utils/basePath';
+import { NS } from '../../utils/namespace';
+import {
+    CUSTOM_ICON_ACCEPT,
+    CUSTOM_ICON_MAX_BYTES,
+    countCustomIconUses,
+    customIconPath,
+    deleteCustomIcon,
+    uploadCustomIcon,
+} from '../../utils/customIcons';
 
 // ── Props ──────────────────────────────────────────────────────────────────────
 interface IconPickerModalProps {
@@ -49,6 +58,8 @@ interface AdapterSet {
     hasRaster?: boolean;
     /** Display names of folders — a vis-2 icon pack's own name ("Einfarbig"). */
     folderLabels?: Record<string, string>;
+    /** The user's own icons (#1064): upload and delete right in the picker. */
+    custom?: boolean;
 }
 
 interface IconifySet {
@@ -146,13 +157,20 @@ function fetchAdapterSets(): Promise<AdapterSet[]> {
 const adapterLists = new Map<string, Promise<string[]>>();
 /** set → path → name (+ keywords) of icons that carry one — vis-2 pack entries. */
 const adapterTitles = new Map<string, Record<string, string>>();
+/** set → SVGs that keep their colours, for a set decided per file (the own icons). */
+const adapterColored = new Map<string, Set<string>>();
+/** Drop a set's cached list — after an upload or delete in the own set. */
+function forgetAdapterList(set: string): void {
+    adapterLists.delete(set);
+}
 function fetchAdapterList(set: string): Promise<string[]> {
     let p = adapterLists.get(set);
     if (!p) {
-        p = fetch(auraUrl(`/adapter-icons/list?set=${encodeURIComponent(set)}`))
+        p = fetch(auraUrl(`/adapter-icons/list?set=${encodeURIComponent(set)}`), { cache: 'no-store' })
             .then((r) => (r.ok ? r.json() : { icons: [] }))
-            .then((d: { icons?: string[]; titles?: Record<string, string> }) => {
+            .then((d: { icons?: string[]; titles?: Record<string, string>; colored?: string[] }) => {
                 adapterTitles.set(set, d?.titles && typeof d.titles === 'object' ? d.titles : {});
+                adapterColored.set(set, new Set(Array.isArray(d?.colored) ? d.colored : []));
                 return Array.isArray(d?.icons) ? d.icons : [];
             })
             .catch(() => {
@@ -178,13 +196,18 @@ function IconItem({
     title,
     selected,
     onSelect,
+    onDelete,
+    deleteHint,
 }: {
     id: string;
     title: string;
     selected: boolean;
     onSelect: () => void;
+    /** Own icons only: a small delete button in the corner, shown on hover. */
+    onDelete?: () => void;
+    deleteHint?: string;
 }) {
-    return (
+    const tile = (
         <button
             title={title}
             onClick={onSelect}
@@ -198,6 +221,22 @@ function IconItem({
         >
             <AuraIcon icon={id} width={id.startsWith('iob:') ? 20 : 15} height={id.startsWith('iob:') ? 20 : 15} />
         </button>
+    );
+    if (!onDelete) return tile;
+    return (
+        <div className="relative group">
+            {tile}
+            <button
+                onClick={onDelete}
+                title={deleteHint}
+                aria-label={deleteHint}
+                data-aura-icon-delete={id}
+                className="absolute -top-1 -right-1 w-4 h-4 rounded-full items-center justify-center hidden group-hover:flex group-focus-within:flex"
+                style={{ background: 'var(--app-surface)', border: '1px solid var(--app-border)', color: '#ef4444' }}
+            >
+                <X size={10} />
+            </button>
+        </div>
     );
 }
 
@@ -272,6 +311,14 @@ export function IconPickerModal({ current, onSelect, onClose }: IconPickerModalP
     const [adapterSets, setAdapterSets] = useState<AdapterSet[]>([]);
     const [adapterSetsLoaded, setAdapterSetsLoaded] = useState(false);
     const [adapterFiles, setAdapterFiles] = useState<Record<string, string[]>>({});
+    // Own icons (#1064): upload state, files waiting for "replace?", the icon to delete.
+    const [uploadFolder, setUploadFolder] = useState('');
+    const [uploading, setUploading] = useState(false);
+    const [uploadNote, setUploadNote] = useState<{ text: string; error?: boolean } | null>(null);
+    const [existing, setExisting] = useState<{ path: string; file: File }[]>([]);
+    const [deleting, setDeleting] = useState<string | null>(null);
+    const [dragOver, setDragOver] = useState(false);
+    const fileInputRef = useRef<HTMLInputElement>(null);
     const [collection, setCollection] = useState<CollectionData | null>(null);
     const [collectionLoading, setCollectionLoading] = useState(false);
     const [shown, setShown] = useState(PAGE);
@@ -314,7 +361,7 @@ export function IconPickerModal({ current, onSelect, onClose }: IconPickerModalP
 
     // Topmost layer: Escape closes the colour choice first, then the picker —
     // never the dialog it was opened from.
-    useEscapeLayer(() => (choosing ? setChoosing(null) : onClose()));
+    useEscapeLayer(() => (choosing ? setChoosing(null) : deleting ? setDeleting(null) : onClose()));
 
     const currentId = currentRef ? value : toIconifyId(value);
 
@@ -360,6 +407,16 @@ export function IconPickerModal({ current, onSelect, onClose }: IconPickerModalP
         setShown(PAGE);
     }, [source]);
     useEffect(() => setShown(PAGE), [query, categoryId, offlineOnly]);
+    // Own icons: an upload goes into the folder on screen unless typed otherwise.
+    const customSet = !!adapterSet?.custom;
+    useEffect(() => {
+        if (!customSet) return;
+        setUploadFolder(categoryId === 'all' || categoryId === ROOT_FOLDER ? '' : categoryId);
+    }, [customSet, categoryId]);
+    useEffect(() => {
+        setUploadNote(null);
+        setExisting([]);
+    }, [source]);
 
     // File lists: the chosen adapter set — or every set while searching across all sources.
     const wantedLists = useMemo(() => {
@@ -545,7 +602,7 @@ export function IconPickerModal({ current, onSelect, onClose }: IconPickerModalP
                                 : t('common.all')
                             : (set.folderLabels?.[folder] ?? folder),
                     count,
-                    heading: first ? set.title : undefined,
+                    heading: first ? (set.custom ? t('iconPicker.sourceCustom') : set.title) : undefined,
                 });
                 first = false;
             }
@@ -570,7 +627,69 @@ export function IconPickerModal({ current, onSelect, onClose }: IconPickerModalP
         // when it is picked, and the footer changes it later (#716).
         const set = adapterSets.find((s) => s.id === setId);
         const keep = set?.multicolor ?? false;
-        return files.map((f) => adapterIconId(setId, f, f.toLowerCase().endsWith('.svg') && keep));
+        // The own icons are a mix: whether an SVG keeps its colours is known per file.
+        const perFile = set?.custom ? adapterColored.get(setId) : undefined;
+        return files.map((f) =>
+            adapterIconId(setId, f, f.toLowerCase().endsWith('.svg') && (perFile ? perFile.has(f) : keep)),
+        );
+    };
+
+    /** Reload the own set after a change: its file list and the count in the source list. */
+    const refreshCustom = async (setId: string) => {
+        forgetAdapterList(setId);
+        const [files, sets] = await Promise.all([fetchAdapterList(setId), fetchAdapterSets()]);
+        setAdapterFiles((prev) => ({ ...prev, [setId]: files }));
+        if (sets.length) setAdapterSets(sets);
+    };
+
+    const uploadFiles = async (setId: string, list: File[], overwrite = false) => {
+        if (!list.length || uploading) return;
+        setUploading(true);
+        setUploadNote(null);
+        const errors: string[] = [];
+        const clash: { path: string; file: File }[] = [];
+        let done = 0;
+        for (const file of list) {
+            const p = customIconPath(uploadFolder, file.name);
+            if (!p) {
+                errors.push(t('iconPicker.customErrType', { name: file.name }));
+                continue;
+            }
+            if (file.size > CUSTOM_ICON_MAX_BYTES) {
+                errors.push(t('iconPicker.customErrTooLarge', { name: file.name }));
+                continue;
+            }
+            const r = await uploadCustomIcon(p, file, overwrite);
+            if (r.ok) done++;
+            else if (r.error === 'exists') clash.push({ path: p, file });
+            else if (r.error === 'too large') errors.push(t('iconPicker.customErrTooLarge', { name: file.name }));
+            else if (r.error === 'not an image' || r.error === 'invalid path')
+                errors.push(t('iconPicker.customErrType', { name: file.name }));
+            else errors.push(t('iconPicker.customErrFailed', { name: file.name }));
+        }
+        setExisting(clash);
+        if (done) await refreshCustom(setId);
+        setUploading(false);
+        if (errors.length) setUploadNote({ text: errors.join(' · '), error: true });
+        else if (done) setUploadNote({ text: t('iconPicker.customUploaded', { n: done }) });
+    };
+
+    const replaceExisting = async (setId: string) => {
+        const files = existing.map((e) => e.file);
+        setExisting([]);
+        await uploadFiles(setId, files, true);
+    };
+
+    const confirmDelete = async () => {
+        const ref = deleting ? parseAdapterIconId(deleting) : null;
+        setDeleting(null);
+        if (!ref) return;
+        const r = await deleteCustomIcon(ref.path);
+        if (!r.ok) {
+            setUploadNote({ text: t('iconPicker.customErrFailed', { name: ref.path }), error: true });
+            return;
+        }
+        await refreshCustom(ref.adapter);
     };
 
     // Visible icons for current selection
@@ -698,6 +817,12 @@ export function IconPickerModal({ current, onSelect, onClose }: IconPickerModalP
         (sourceKind === 'adapter' && !adapterFiles[sourceId]) ||
         (sourceKind === 'all' && query.trim().length >= 2 && adapterSets.some((s) => !adapterFiles[s.id]));
 
+    /** A file of the own set — only those can be deleted here. */
+    const isCustomIcon = (id: string): boolean => {
+        const ref = parseAdapterIconId(id);
+        return !!ref && !!adapterSets.find((s) => s.id === ref.adapter)?.custom;
+    };
+
     const titleOf = (id: string): string => {
         const ref = parseAdapterIconId(id);
         if (!ref) return id;
@@ -705,13 +830,15 @@ export function IconPickerModal({ current, onSelect, onClose }: IconPickerModalP
         const name = adapterTitles.get(ref.adapter)?.[ref.path] || adapterIconLabel(ref);
         const slash = ref.path.indexOf('/');
         const folder = slash > 0 ? set?.folderLabels?.[ref.path.slice(0, slash)] : undefined;
-        return `${name}\n${set?.title ?? ref.adapter}${folder ? ` · ${folder}` : ''} · ${ref.path}`;
+        const setTitle = set?.custom ? t('iconPicker.sourceCustom') : (set?.title ?? ref.adapter);
+        return `${name}\n${setTitle}${folder ? ` · ${folder}` : ''} · ${ref.path}`;
     };
 
     const currentLabel = (() => {
         if (!currentId) return '';
         const ref = parseAdapterIconId(currentId);
-        return ref ? `${ref.adapter} · ${adapterIconLabel(ref)}` : currentId;
+        if (!ref) return currentId;
+        return `${isCustomIcon(currentId) ? t('iconPicker.sourceCustom') : ref.adapter} · ${adapterIconLabel(ref)}`;
     })();
 
     const selectStyle = {
@@ -800,13 +927,22 @@ export function IconPickerModal({ current, onSelect, onClose }: IconPickerModalP
                     >
                         <option value="all">{t('iconPicker.sourceAll')}</option>
                         <option value="aura">{t('iconPicker.sourceAura')}</option>
-                        <optgroup label={t('iconPicker.groupAdapters')}>
-                            {adapterSets.map((s) => (
+                        {adapterSets
+                            .filter((s) => s.custom)
+                            .map((s) => (
                                 <option key={s.id} value={`adapter:${s.id}`}>
-                                    {s.title} ({s.count})
+                                    {t('iconPicker.sourceCustom')} ({s.count})
                                 </option>
                             ))}
-                            {adapterSetsLoaded && !adapterSets.length && (
+                        <optgroup label={t('iconPicker.groupAdapters')}>
+                            {adapterSets
+                                .filter((s) => !s.custom)
+                                .map((s) => (
+                                    <option key={s.id} value={`adapter:${s.id}`}>
+                                        {s.title} ({s.count})
+                                    </option>
+                                ))}
+                            {adapterSetsLoaded && !adapterSets.some((s) => !s.custom) && (
                                 <option disabled value="">
                                     {t('iconPicker.noAdapters')}
                                 </option>
@@ -838,8 +974,96 @@ export function IconPickerModal({ current, onSelect, onClose }: IconPickerModalP
                     </label>
                 </div>
 
+                {/* Own icons (#1064): where they live, and the upload row. */}
+                {adapterSet?.custom && (
+                    <div className="mx-3 mb-2 flex flex-col gap-1.5 shrink-0" data-aura-icon-custom>
+                        <div
+                            className="px-2.5 py-2 rounded-lg text-[11px] leading-snug flex gap-2"
+                            data-aura-icon-hint
+                            style={{
+                                background: 'color-mix(in srgb, var(--accent) 8%, transparent)',
+                                color: 'var(--text-secondary)',
+                                border: '1px solid color-mix(in srgb, var(--accent) 25%, transparent)',
+                            }}
+                        >
+                            <Info size={13} style={{ flexShrink: 0, marginTop: 1, color: 'var(--accent)' }} />
+                            <div>{t('iconPicker.customHint', { ns: NS })}</div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                            <span className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                                {t('iconPicker.customFolder')}
+                            </span>
+                            <input
+                                value={uploadFolder}
+                                onChange={(e) => setUploadFolder(e.target.value)}
+                                placeholder={t('iconPicker.customFolderPlaceholder')}
+                                data-aura-icon-upload-folder
+                                className="text-xs rounded px-1.5 py-1 min-w-0 flex-1"
+                                style={selectStyle}
+                            />
+                            <button
+                                onClick={() => fileInputRef.current?.click()}
+                                disabled={uploading}
+                                data-aura-icon-upload
+                                className="text-xs px-2.5 py-1 rounded flex items-center gap-1.5 text-white hover:opacity-80 disabled:opacity-50 shrink-0"
+                                style={{ background: 'var(--accent)' }}
+                            >
+                                <Upload size={12} />
+                                {uploading ? t('iconPicker.customUploading') : t('iconPicker.customUpload')}
+                            </button>
+                            <input
+                                ref={fileInputRef}
+                                type="file"
+                                multiple
+                                accept={CUSTOM_ICON_ACCEPT}
+                                className="hidden"
+                                data-aura-icon-upload-input
+                                onChange={(e) => {
+                                    const files = [...(e.target.files ?? [])];
+                                    e.target.value = '';
+                                    void uploadFiles(adapterSet.id, files);
+                                }}
+                            />
+                        </div>
+                        {existing.length > 0 && (
+                            <div
+                                className="flex items-center gap-2 text-[11px]"
+                                data-aura-icon-upload-exists
+                                style={{ color: 'var(--text-secondary)' }}
+                            >
+                                <span className="flex-1 min-w-0 truncate">
+                                    {t('iconPicker.customExists', { names: existing.map((e) => e.path).join(', ') })}
+                                </span>
+                                <button
+                                    onClick={() => void replaceExisting(adapterSet.id)}
+                                    className="px-2 py-0.5 rounded hover:opacity-80 shrink-0"
+                                    style={{ ...selectStyle, color: 'var(--accent)' }}
+                                >
+                                    {t('iconPicker.customReplace')}
+                                </button>
+                                <button
+                                    onClick={() => setExisting([])}
+                                    className="px-2 py-0.5 rounded hover:opacity-80 shrink-0"
+                                    style={selectStyle}
+                                >
+                                    {t('iconPicker.customSkip')}
+                                </button>
+                            </div>
+                        )}
+                        {uploadNote && (
+                            <p
+                                className="text-[11px] leading-snug"
+                                data-aura-icon-upload-note={uploadNote.error ? 'error' : 'ok'}
+                                style={{ color: uploadNote.error ? '#ef4444' : 'var(--text-secondary)' }}
+                            >
+                                {uploadNote.text}
+                            </p>
+                        )}
+                    </div>
+                )}
+
                 {/* Adapter icons behave differently from Iconify icons — say how, once, right here. */}
-                {adapterSet && (
+                {adapterSet && !adapterSet.custom && (
                     <div
                         className="mx-3 mb-2 px-2.5 py-2 rounded-lg text-[11px] leading-snug flex gap-2 shrink-0"
                         data-aura-icon-hint
@@ -915,8 +1139,39 @@ export function IconPickerModal({ current, onSelect, onClose }: IconPickerModalP
                         </div>
                     )}
 
-                    {/* Right: icon grid */}
-                    <div className="flex-1 overflow-y-auto min-h-0 p-2">
+                    {/* Right: icon grid — the own set takes dropped files */}
+                    <div
+                        className="flex-1 overflow-y-auto min-h-0 p-2"
+                        data-aura-icon-dropzone={customSet ? '' : undefined}
+                        style={
+                            dragOver
+                                ? {
+                                      outline: '2px dashed var(--accent)',
+                                      outlineOffset: -4,
+                                      background: 'color-mix(in srgb, var(--accent) 6%, transparent)',
+                                  }
+                                : undefined
+                        }
+                        onDragOver={
+                            customSet
+                                ? (e) => {
+                                      if (!e.dataTransfer.types.includes('Files')) return;
+                                      e.preventDefault();
+                                      setDragOver(true);
+                                  }
+                                : undefined
+                        }
+                        onDragLeave={customSet ? () => setDragOver(false) : undefined}
+                        onDrop={
+                            customSet && adapterSet
+                                ? (e) => {
+                                      e.preventDefault();
+                                      setDragOver(false);
+                                      void uploadFiles(adapterSet.id, [...e.dataTransfer.files]);
+                                  }
+                                : undefined
+                        }
+                    >
                         {entries.length === 0 ? (
                             <div className="h-full flex items-center justify-center">
                                 <p className="text-xs text-center px-4" style={{ color: 'var(--text-secondary)' }}>
@@ -924,7 +1179,9 @@ export function IconPickerModal({ current, onSelect, onClose }: IconPickerModalP
                                         ? t('iconPicker.searching')
                                         : sourceKind === 'iconify' && collection?.failed
                                           ? t('iconPicker.setOffline')
-                                          : t('iconPicker.none')}
+                                          : customSet && !query
+                                            ? t('iconPicker.customEmpty')
+                                            : t('iconPicker.none')}
                                 </p>
                             </div>
                         ) : (
@@ -937,6 +1194,10 @@ export function IconPickerModal({ current, onSelect, onClose }: IconPickerModalP
                                             title={titleOf(id)}
                                             selected={!!currentId && sameIcon(currentId, id)}
                                             onSelect={() => pick(id)}
+                                            onDelete={
+                                                isCustomIcon(id) ? () => setDeleting(adapterIconFile(id)) : undefined
+                                            }
+                                            deleteHint={t('iconPicker.customDeleteHint')}
                                         />
                                     ))}
                                 </div>
@@ -1016,6 +1277,77 @@ export function IconPickerModal({ current, onSelect, onClose }: IconPickerModalP
                     </div>
                 )}
 
+                {/* Delete an own icon — says where it is still used before it goes. */}
+                {deleting &&
+                    (() => {
+                        const ref = parseAdapterIconId(deleting);
+                        const uses = ref ? countCustomIconUses(ref.path) : 0;
+                        return (
+                            <div
+                                className="absolute inset-0 rounded-xl flex items-center justify-center"
+                                style={{ background: 'rgba(0,0,0,0.35)', zIndex: 2 }}
+                                onMouseDown={(e) => e.target === e.currentTarget && setDeleting(null)}
+                            >
+                                <div
+                                    className="rounded-xl p-3 flex flex-col gap-2"
+                                    data-aura-icon-delete-confirm
+                                    style={{
+                                        background:
+                                            'linear-gradient(var(--app-surface), var(--app-surface)), var(--app-bg)',
+                                        border: '1px solid var(--app-border)',
+                                        boxShadow: '0 12px 40px rgba(0,0,0,0.35)',
+                                        width: 300,
+                                        maxWidth: '90%',
+                                    }}
+                                >
+                                    <div className="flex items-center gap-3">
+                                        <span
+                                            className="w-10 h-10 rounded-lg flex items-center justify-center shrink-0"
+                                            style={{
+                                                background: 'var(--app-bg)',
+                                                border: '1px solid var(--app-border)',
+                                                color: 'var(--text-primary)',
+                                            }}
+                                        >
+                                            <AuraIcon icon={deleting} width={26} height={26} />
+                                        </span>
+                                        <p
+                                            className="text-xs font-semibold min-w-0 break-all"
+                                            style={{ color: 'var(--text-primary)' }}
+                                        >
+                                            {t('iconPicker.customDeleteTitle', { name: ref?.path ?? deleting })}
+                                        </p>
+                                    </div>
+                                    <p
+                                        className="text-[11px] leading-snug"
+                                        style={{ color: uses ? '#f59e0b' : 'var(--text-secondary)' }}
+                                    >
+                                        {uses
+                                            ? t('iconPicker.customDeleteUses', { n: uses })
+                                            : t('iconPicker.customDeleteUnused')}
+                                    </p>
+                                    <div className="flex justify-end gap-2">
+                                        <button
+                                            onClick={() => setDeleting(null)}
+                                            className="text-xs px-2.5 py-1 rounded hover:opacity-80"
+                                            style={selectStyle}
+                                        >
+                                            {t('common.cancel')}
+                                        </button>
+                                        <button
+                                            onClick={() => void confirmDelete()}
+                                            data-aura-icon-delete-ok
+                                            className="text-xs px-2.5 py-1 rounded text-white hover:opacity-80"
+                                            style={{ background: '#ef4444' }}
+                                        >
+                                            {t('common.delete')}
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        );
+                    })()}
+
                 {/* Footer: count + selected name + remove */}
                 <div className="h-px shrink-0" style={{ background: 'var(--app-border)' }} />
                 <div className="flex items-center gap-2 px-3 py-2 shrink-0">
@@ -1046,6 +1378,18 @@ export function IconPickerModal({ current, onSelect, onClose }: IconPickerModalP
                             />
                             {currentRef.ext === 'svg' ? t('iconPicker.keepColours') : t('iconPicker.tintRaster')}
                         </label>
+                    )}
+                    {currentRef && isCustomIcon(value) && (
+                        // Touch devices have no hover for the tile's delete button.
+                        <button
+                            onClick={() => setDeleting(adapterIconFile(value))}
+                            title={t('iconPicker.customDeleteHint')}
+                            aria-label={t('iconPicker.customDeleteHint')}
+                            className="p-1 rounded hover:opacity-70 shrink-0"
+                            style={{ color: 'var(--text-secondary)' }}
+                        >
+                            <Trash2 size={13} />
+                        </button>
                     )}
                     {currentId && (
                         <button

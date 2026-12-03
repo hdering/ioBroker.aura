@@ -8,6 +8,7 @@ import { useAdminPrefsStore, MAX_BACKUP_COUNT } from '../../store/adminPrefsStor
 import { useGlobalSettingsStore } from '../../store/globalSettingsStore';
 
 import { restoreBackupPayload } from '../../utils/backupRestore';
+import { CUSTOM_ICONS_BACKUP_KEY, exportCustomIcons, importCustomIcons } from '../../utils/customIcons';
 import { formatChangeDetail, formatTimestamp } from '../../utils/changeLabels';
 import { getObjectViewDirect, getStateDirect, setStateDirect } from '../../hooks/useIoBroker';
 import {
@@ -213,8 +214,12 @@ function BackupCard() {
         }
     };
 
-    const exportConfig = () => {
+    const exportConfig = async () => {
         const payload = buildBackupPayload();
+        // The own icons (#1064) travel with the file, so a restore on another
+        // instance does not leave blank tiles where they were used.
+        const icons = await exportCustomIcons();
+        if (Object.keys(icons).length) payload[CUSTOM_ICONS_BACKUP_KEY] = icons;
         const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
@@ -243,13 +248,17 @@ function BackupCard() {
                           'aura-theme': data.theme !== undefined ? JSON.stringify(data.theme) : undefined,
                           'aura-config': data.config !== undefined ? JSON.stringify(data.config) : undefined,
                       };
-                void restoreBackupPayload(payload).then((ok) => {
+                void (async () => {
+                    // Icons first: the restored config may already point at them.
+                    const icons = looksNew ? await importCustomIcons(data[CUSTOM_ICONS_BACKUP_KEY]) : null;
+                    const ok = await restoreBackupPayload(payload);
                     if (!ok) {
                         alert(t('settings.backup.invalidFile'));
                         return;
                     }
+                    if (icons?.failed) alert(t('settings.backup.iconsFailed', { n: icons.failed }));
                     window.location.reload();
-                });
+                })();
             } catch {
                 alert(t('settings.backup.invalidFile'));
             }
@@ -267,7 +276,7 @@ function BackupCard() {
             </p>
             <div className="flex flex-col gap-2">
                 <button
-                    onClick={exportConfig}
+                    onClick={() => void exportConfig()}
                     className="px-4 py-2 rounded-lg text-sm font-medium text-white hover:opacity-80"
                     style={{ background: 'var(--accent)' }}
                 >

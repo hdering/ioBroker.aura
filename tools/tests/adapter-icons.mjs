@@ -412,6 +412,110 @@ const FIXTURES = path.resolve('tools/fixtures/adapter-icons');
     check('mcp: other icons not listed', !hit.includes('/fan.svg'));
 }
 
+// ── 2e. own icons (#1064): set `aura` over <ns>.icons, upload and delete ───────
+{
+    const { createCustomIcons, cleanIconPath } = require('../../lib/customIcons.js');
+    const { callTool } = require('../../lib/mcp/tools.js');
+    /** ns → path → Buffer */
+    const store = { 'aura.0.icons': {}, 'aura.0': { 'secret.json': Buffer.from('{}') } };
+    const mono = '<svg xmlns="http://www.w3.org/2000/svg"><path fill="#000"/></svg>';
+    const multi = '<svg xmlns="http://www.w3.org/2000/svg"><path fill="#f00"/><path fill="#00f"/></svg>';
+    const adapter = {
+        namespace: 'aura.0',
+        log: { warn() {} },
+        async getForeignObjectsAsync() {
+            return {};
+        },
+        async readDirAsync(ns, dir) {
+            const files = Object.keys(store[ns] || {});
+            const prefix = dir ? `${dir}/` : '';
+            const out = new Map();
+            for (const f of files) {
+                if (!f.startsWith(prefix)) continue;
+                const rest = f.slice(prefix.length);
+                const slash = rest.indexOf('/');
+                if (slash > 0) out.set(rest.slice(0, slash), { file: rest.slice(0, slash), isDir: true });
+                else out.set(rest, { file: rest, isDir: false, stats: { size: store[ns][f].length } });
+            }
+            return [...out.values()];
+        },
+        async readFileAsync(ns, file) {
+            const b = store[ns]?.[file];
+            if (!b) throw new Error('Not exists');
+            return { file: b };
+        },
+        async writeFileAsync(ns, file, buf) {
+            (store[ns] ??= {})[file] = buf;
+        },
+        async delFileAsync(ns, file) {
+            if (!store[ns]?.[file]) throw new Error('Not exists');
+            delete store[ns][file];
+        },
+    };
+    const icons = createAdapterIcons({ source: ioBrokerIconSource(adapter) });
+    const own = createCustomIcons({ adapter });
+
+    const empty = await call(icons, '/adapter-icons/sets');
+    const set0 = (empty.json?.sets || []).find((s) => s.id === 'aura');
+    check('own: empty set is listed (upload target)', set0?.custom === true && set0.count === 0, JSON.stringify(set0));
+
+    check('own: path rules', cleanIconPath('meltem/stufe 1.svg') === 'meltem/stufe 1.svg');
+    check('own: traversal refused', cleanIconPath('../x.svg') === null && cleanIconPath('a/.hidden.svg') === null);
+    check('own: non-image refused', cleanIconPath('x.json') === null && cleanIconPath('a/b/c/d.svg') === null);
+
+    const b64 = (s) => Buffer.from(s).toString('base64');
+    let r = await own.handleMessage({ action: 'put', path: 'meltem/fan.svg', data: b64(mono) });
+    check('own: upload ok', r.ok === true && r.path === 'meltem/fan.svg', JSON.stringify(r));
+    r = await own.handleMessage({ action: 'put', path: 'meltem/bunt.svg', data: b64(multi) });
+    check('own: second upload ok', r.ok === true);
+    r = await own.handleMessage({ action: 'put', path: 'meltem/fan.svg', data: b64(mono) });
+    check('own: existing file needs overwrite', r.ok === false && r.error === 'exists');
+    r = await own.handleMessage({ action: 'put', path: 'meltem/fan.svg', data: b64(mono), overwrite: true });
+    check('own: overwrite ok', r.ok === true);
+    r = await own.handleMessage({ action: 'put', path: 'x.png', data: b64(mono) });
+    check('own: content must match extension', r.ok === false && r.error === 'not an image');
+    r = await own.handleMessage({ action: 'put', path: 'big.svg', data: b64(`<svg>${'x'.repeat(600 * 1024)}</svg>`) });
+    check('own: size limit', r.ok === false && r.error === 'too large');
+    r = await own.handleMessage({ action: 'put', path: '../../aura.0/evil.svg', data: b64(mono) });
+    check('own: no write outside', r.ok === false && !store['aura.0']['evil.svg']);
+
+    const list = await call(icons, '/adapter-icons/list?set=aura');
+    check(
+        'own: fresh upload listed at once',
+        JSON.stringify(list.json?.icons) === '["meltem/bunt.svg","meltem/fan.svg"]',
+        JSON.stringify(list.json),
+    );
+    check('own: colour decided per file', JSON.stringify(list.json?.colored) === '["meltem/bunt.svg"]');
+
+    const f = await call(icons, '/adapter-icons/file/aura/meltem/fan.svg');
+    check('own: file served', f.res.status === 200 && String(f.res.body).includes('<svg'));
+    check('own: revalidated, not cached a day', f.res.headers['Cache-Control'] === 'no-cache' && !!f.res.headers.ETag);
+    check('own: CSP on own SVG', /default-src 'none'/.test(f.res.headers['Content-Security-Policy'] || ''));
+    const res304 = fakeRes();
+    icons.handle(
+        { method: 'GET', headers: { 'if-none-match': f.res.headers.ETag } },
+        res304,
+        new URL('/adapter-icons/file/aura/meltem/fan.svg', 'http://localhost'),
+    );
+    await res304.finished;
+    check('own: unchanged file answers 304', res304.status === 304);
+    const secret = await call(icons, '/adapter-icons/file/aura/../secret.json');
+    check('own: no way into the rest of the instance storage', secret.res.status === 404);
+
+    const hit = (await callTool('aura_icons', { query: 'meltem' }, { adapter, schema: {} })).content[0].text;
+    check(
+        'mcp: own icons found, coloured one with #original',
+        hit.includes('iob:aura/meltem/fan.svg\n') || hit.endsWith('iob:aura/meltem/fan.svg'),
+        hit,
+    );
+    check('mcp: coloured own SVG keeps colours', hit.includes('iob:aura/meltem/bunt.svg#original'), hit);
+
+    r = await own.handleMessage({ action: 'delete', path: 'meltem/fan.svg' });
+    check('own: delete ok', r.ok === true && !store['aura.0.icons']['meltem/fan.svg']);
+    const after = await call(icons, '/adapter-icons/list?set=aura');
+    check('own: deleted file gone from list', JSON.stringify(after.json?.icons) === '["meltem/bunt.svg"]');
+}
+
 // ── 3. colour detection ───────────────────────────────────────────────────────
 check('colours: one fill', svgColours('<path fill="#000"/><path fill="#000000"/>').size === 1);
 check('colours: none/currentColor ignored', svgColours('<path fill="none" stroke="currentColor"/>').size === 0);

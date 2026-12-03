@@ -514,6 +514,7 @@
     "test:icon-cache": "node tools/tests/icon-cache.mjs",
     "test:adapter-icons": "node tools/tests/adapter-icons.mjs",
     "test:adapter-icons-ui": "node tools/tests/adapter-icons-ui.mjs",
+    "test:custom-icons-ui": "node tools/tests/custom-icons-ui.mjs",
     "test:icon-inventory": "node tools/tests/icon-inventory.mjs",
     "test:icon-offline": "node tools/tests/icon-offline.mjs",
     "test:admin-icons-ui": "node tools/tests/admin-icons-ui.mjs",
