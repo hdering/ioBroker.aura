@@ -639,10 +639,7 @@ export function AdminLayout() {
                         </div>
                     </aside>
 
-                    <div
-                        className="relative flex-1 flex flex-col overflow-hidden"
-                        style={{ background: 'var(--app-bg)' }}
-                    >
+                    <div className="flex-1 flex flex-col overflow-hidden" style={{ background: 'var(--app-bg)' }}>
                         {/* Save bar */}
                         <div
                             className="shrink-0 flex items-center gap-2 px-4 py-2 transition-all"
@@ -693,6 +690,7 @@ export function AdminLayout() {
                                     </span>
                                 </span>
                             )}
+                            <RemoteChangeNotice />
                             <EditHistoryControls />
                             {dirty ? (
                                 <>
@@ -721,8 +719,6 @@ export function AdminLayout() {
                                 </span>
                             )}
                         </div>
-
-                        <RemoteChangeNotice inset={isNarrow ? 52 : 12} />
 
                         <main className="aura-scroll flex-1 overflow-auto">
                             <Outlet />
