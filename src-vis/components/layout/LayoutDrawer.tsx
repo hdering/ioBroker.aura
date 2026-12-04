@@ -893,13 +893,24 @@ export function LayoutDrawer({
         }
 
         if (needsGrid) {
+            // Only centred sections need the symmetric `1fr auto 1fr` split, so they sit in
+            // the middle of the bar. Left/right: the zone holding the sections takes all the
+            // free width and the extra items keep their natural width — a half-and-half split
+            // cut the section list off at the middle of the bar although there was room up
+            // to the clock (#1069). The extra items may still shrink and scroll (min 0).
+            const gridTemplateColumns =
+                alignment === 'center'
+                    ? 'minmax(0, 1fr) minmax(0, max-content) minmax(0, 1fr)'
+                    : alignment === 'right'
+                      ? 'minmax(0, max-content) minmax(0, 1fr)'
+                      : 'minmax(0, 1fr) minmax(0, max-content)';
             return (
                 <nav
                     className="aura-section-bar shrink-0"
                     style={{
                         ...containerStyle,
                         display: 'grid',
-                        gridTemplateColumns: 'minmax(0, 1fr) auto minmax(0, 1fr)',
+                        gridTemplateColumns,
                         alignItems: 'stretch',
                     }}
                     aria-label={ariaLabel}
@@ -919,15 +930,17 @@ export function LayoutDrawer({
                         </div>
                     </ScrollRow>
 
-                    {/* Zone 2: sections when alignment=center */}
-                    <ScrollRow
-                        isMobile={isBarMobile}
-                        hideIndicator={hideMobileScrollbar}
-                        activeKey={activeSection?.id}
-                        scrollClassName="flex items-center justify-center w-full"
-                    >
-                        <div className="flex items-center gap-1 px-2">{alignment === 'center' && sectionButtons}</div>
-                    </ScrollRow>
+                    {/* Zone 2: sections when alignment=center (only rendered then) */}
+                    {alignment === 'center' && (
+                        <ScrollRow
+                            isMobile={isBarMobile}
+                            hideIndicator={hideMobileScrollbar}
+                            activeKey={activeSection?.id}
+                            scrollClassName="flex items-center justify-center w-full"
+                        >
+                            <div className="flex items-center gap-1 px-2">{sectionButtons}</div>
+                        </ScrollRow>
+                    )}
 
                     {/* Zone 3: sections when alignment=right + trailing items */}
                     <ScrollRow

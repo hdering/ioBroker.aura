@@ -485,6 +485,7 @@
     "test:title-action": "node tools/tests/title-action.mjs",
     "test:tab-bar-indicator": "node tools/tests/tab-bar-indicator.mjs",
     "test:nav-stretch": "node tools/tests/nav-stretch.mjs",
+    "test:section-bar-width": "node tools/tests/section-bar-width.mjs",
     "test:tab-bar-item-width": "node tools/tests/tab-bar-item-width.mjs",
     "test:tab-bar-autoscroll": "node tools/tests/tab-bar-autoscroll.mjs",
     "test:image-source": "node tools/tests/image-source.mjs",
