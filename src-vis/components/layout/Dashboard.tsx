@@ -634,6 +634,17 @@ export function Dashboard({
         return w ? [{ widget: w, tabId: tab.id, isActive: tab.id === activeTabId }] : [];
     });
     const fillTabIds = new Set(fillTabOverlays.map((o) => o.widget.id));
+    // Desktop grid: a widget a condition hides with „Reflow“ stays in its tab's grid, as an
+    // item that takes no cell and is not displayed, so the others still close the gap. Moved
+    // to the hidden container instead, it was unmounted and mounted anew on every hide and
+    // show — an iframe or html widget reloaded and the card stood empty for a moment, any
+    // other widget started without its values. The hidden container keeps those whose grid
+    // is not rendered: tabs not visited yet, and the active tab while all its grid widgets
+    // are hidden (it shows the empty-tab notice instead of a grid).
+    const gridHoldsHidden = (tab: { id: string; widgets?: WidgetConfig[] }) =>
+        mountedTabIds.has(tab.id) &&
+        (tab.id !== activeTabId ||
+            (tab.widgets ?? []).some((w) => !reflowHiddenIds.has(rid(w.id)) && !fillTabIds.has(w.id)));
     const renderFillTabOverlays = () =>
         fillTabOverlays.map(({ widget, tabId, isActive }) => (
             <div
@@ -1031,11 +1042,17 @@ export function Dashboard({
                             {resolutionOverlay}
                             {rglWidth > 0 && (
                                 <GridScaleContext.Provider value={gridCols.scale}>
-                                    {/* Reflow-hidden widgets: see comment above for mobile branch. */}
+                                    {/* Reflow-hidden widgets: see comment above for mobile branch. Here only
+                                        those whose tab grid is not rendered — on a rendered grid they stay in
+                                        it (see gridHoldsHidden). */}
                                     <div style={{ display: 'none' }}>
                                         {tabs.flatMap((tab) =>
                                             (tab.widgets ?? [])
-                                                .filter((w) => reflowHiddenIds.has(rid(w.id)))
+                                                .filter(
+                                                    (w) =>
+                                                        reflowHiddenIds.has(rid(w.id)) &&
+                                                        (fillTabIds.has(w.id) || !gridHoldsHidden(tab)),
+                                                )
                                                 .map((w) => (
                                                     <WidgetFrame
                                                         key={w.id}
@@ -1058,6 +1075,10 @@ export function Dashboard({
                                             const tabGridWidgets = tabWidgets.filter(
                                                 (w) => !reflowHiddenIds.has(rid(w.id)) && !fillTabIds.has(w.id),
                                             );
+                                            // The grid's items in the tab's own order: the shown widgets plus the
+                                            // reflow-hidden ones (gridHoldsHidden). A stable order keeps every DOM
+                                            // node in place — reordering moves nodes, and a moved iframe reloads.
+                                            const tabItemWidgets = tabWidgets.filter((w) => !fillTabIds.has(w.id));
                                             // `rowPx` is the row height the grid really draws. Heights derived from
                                             // px (auto-height, group hug, folded header) are counted on it, so a
                                             // fluid grid that stretches its rows does not stretch the slack under
@@ -1322,6 +1343,18 @@ export function Dashboard({
                                             const stretchedRowPx =
                                                 tabRows.rowHeight !== cellSize ? tabRows.rowHeight : null;
                                             const tabLayout = stretchedRowPx ? layoutAt(stretchedRowPx) : designLayout;
+                                            // A reflow-hidden item sits at 0/0 with no width and height: the grid's
+                                            // collision test is strict on every edge, so it never touches another item,
+                                            // moves none while packing, and adds nothing to the grid's height.
+                                            const itemLayout =
+                                                tabItemWidgets.length > tabGridWidgets.length
+                                                    ? [
+                                                          ...tabLayout,
+                                                          ...tabItemWidgets
+                                                              .filter((w) => reflowHiddenIds.has(rid(w.id)))
+                                                              .map((w) => ({ i: w.id, x: 0, y: 0, w: 0, h: 0 })),
+                                                      ]
+                                                    : tabLayout;
                                             // Rendered heights of this pass — see the group rule in buildTabUpdated.
                                             const shownH = new Map(tabLayout.map((l): [string, number] => [l.i, l.h]));
                                             const buildTabUpdated = (
@@ -1405,7 +1438,7 @@ export function Dashboard({
                                                             <GridRowHeightContext.Provider value={stretchedRowPx}>
                                                                 <ReactGridLayout
                                                                     className="layout"
-                                                                    layout={tabLayout}
+                                                                    layout={itemLayout}
                                                                     cols={effectiveCols}
                                                                     rowHeight={tabRows.rowHeight}
                                                                     width={effectiveRglWidth}
@@ -1494,24 +1527,41 @@ export function Dashboard({
                                                                     margin={[MARGIN, MARGIN]}
                                                                     containerPadding={[0, 0]}
                                                                 >
-                                                                    {tabGridWidgets.map((w) => (
-                                                                        <div
-                                                                            key={w.id}
-                                                                            data-aura-widget={w.id}
-                                                                            data-aura-widget-type={w.type}
-                                                                            data-aura-widget-rows={w.gridPos.h}
-                                                                        >
-                                                                            <WidgetFrame
-                                                                                config={w}
-                                                                                editMode={isActive && editMode}
-                                                                                onRemove={removeWidget}
-                                                                                onConfigChange={handleConfigChange}
-                                                                            />
-                                                                            {heightLockHintId === w.id && (
-                                                                                <AutoHeightLockHint />
-                                                                            )}
-                                                                        </div>
-                                                                    ))}
+                                                                    {tabItemWidgets.map((w) =>
+                                                                        reflowHiddenIds.has(rid(w.id)) ? (
+                                                                            // Same element as when shown, only not displayed: the
+                                                                            // widget keeps its DOM node (gridHoldsHidden).
+                                                                            <div
+                                                                                key={w.id}
+                                                                                data-aura-reflow-hidden={w.id}
+                                                                                style={{ display: 'none' }}
+                                                                            >
+                                                                                <WidgetFrame
+                                                                                    config={w}
+                                                                                    editMode={isActive && editMode}
+                                                                                    onRemove={removeWidget}
+                                                                                    onConfigChange={handleConfigChange}
+                                                                                />
+                                                                            </div>
+                                                                        ) : (
+                                                                            <div
+                                                                                key={w.id}
+                                                                                data-aura-widget={w.id}
+                                                                                data-aura-widget-type={w.type}
+                                                                                data-aura-widget-rows={w.gridPos.h}
+                                                                            >
+                                                                                <WidgetFrame
+                                                                                    config={w}
+                                                                                    editMode={isActive && editMode}
+                                                                                    onRemove={removeWidget}
+                                                                                    onConfigChange={handleConfigChange}
+                                                                                />
+                                                                                {heightLockHintId === w.id && (
+                                                                                    <AutoHeightLockHint />
+                                                                                )}
+                                                                            </div>
+                                                                        ),
+                                                                    )}
                                                                 </ReactGridLayout>
                                                             </GridRowHeightContext.Provider>
                                                         </ViewVisibleContext.Provider>

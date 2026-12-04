@@ -778,7 +778,7 @@ export function GroupWidget({ config, editMode, onConfigChange }: WidgetProps) {
     }
 
     // ── Desktop grid layout ────────────────────────────────────────────────────
-    const layout = gridChildren.map((c) => {
+    const shownLayout = gridChildren.map((c) => {
         const x = Math.min(c.gridPos.x, cols - 1);
         const w = Math.min(c.gridPos.w, cols - x);
         // An auto-height child's rows are derived (#741): pin them so the editor
@@ -786,6 +786,20 @@ export function GroupWidget({ config, editMode, onConfigChange }: WidgetProps) {
         const lock = editMode && usesContentAutoHeight(c) ? { minH: c.gridPos.h, maxH: c.gridPos.h } : {};
         return { i: c.id, x, y: c.gridPos.y, w, h: c.gridPos.h, ...lock };
     });
+    // Reflow-hidden children stay in the inner grid while it is drawn, as an item at 0/0 with no
+    // width and height that is not displayed — same as on the tab (Dashboard gridHoldsHidden):
+    // moved to the hidden container they were mounted anew on every hide and show. The items
+    // keep the packing order of the stored positions, hidden ones included, so no DOM node moves.
+    const gridShown = new Map(gridChildren.map((c) => [c.id, c]));
+    const gridItems = reflowHiddenChildren.length
+        ? [...children]
+              .sort((a, b) => (a.gridPos.y !== b.gridPos.y ? a.gridPos.y - b.gridPos.y : a.gridPos.x - b.gridPos.x))
+              .map((c) => gridShown.get(c.id) ?? c)
+        : gridChildren;
+    const layout = reflowHiddenChildren.length
+        ? [...shownLayout, ...reflowHiddenChildren.map((c) => ({ i: c.id, x: 0, y: 0, w: 0, h: 0 }))]
+        : shownLayout;
+    const gridDrawn = width > 0 && !isCollapsed;
 
     return (
         // A grid, not a stack: children keep their designed rows even on the phone (#1053).
@@ -831,7 +845,7 @@ export function GroupWidget({ config, editMode, onConfigChange }: WidgetProps) {
                     onMouseDown={editMode ? (e) => e.stopPropagation() : undefined}
                     onPointerDown={editMode ? (e) => e.stopPropagation() : undefined}
                 >
-                    {width > 0 && !isCollapsed && (
+                    {gridDrawn && (
                         <ReactGridLayout
                             layout={layout}
                             cols={cols}
@@ -899,8 +913,8 @@ export function GroupWidget({ config, editMode, onConfigChange }: WidgetProps) {
                             margin={filled ? [pitch.gap, pitch.gap] : [gridGap, gridGap]}
                             containerPadding={filled ? [pitch.inset, pitch.inset] : [0, 0]}
                         >
-                            {gridChildren.map((child) => (
-                                <div key={child.id}>
+                            {gridItems.map((child) => (
+                                <div key={child.id} style={gridShown.has(child.id) ? undefined : { display: 'none' }}>
                                     <WidgetFrame
                                         config={child}
                                         editMode={editMode}
@@ -916,7 +930,7 @@ export function GroupWidget({ config, editMode, onConfigChange }: WidgetProps) {
 
                     {children.length === 0 && !editMode && <GroupEmptyState loading={isLoading} />}
                 </div>
-                {offScreenHidden}
+                {!gridDrawn && offScreenHidden}
             </div>
         </StackedLayoutContext.Provider>
     );

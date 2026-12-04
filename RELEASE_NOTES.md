@@ -14,3 +14,4 @@
 # Long list before a stable release: put a '## Summary' block above an '## All changes' heading
 # (about 10 bullets, same style). The stable release then puts only the summary into the
 # admin news and README; the full list goes to the GitHub release notes. Betas ignore it.
+- fix: Conditions - a widget hidden with "Reflow" is no longer rebuilt when it shows again: an HTML or iFrame widget keeps its page instead of loading it again with an empty card, other widgets keep their state (desktop grid)
