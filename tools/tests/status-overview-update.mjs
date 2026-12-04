@@ -127,5 +127,66 @@ eq('"UP_TO_DATE" → Aktuell', label('UP_TO_DATE'), 'Aktuell');
 eq('"true" (text) → verfügbar', label('true'), 'Update verfügbar');
 eq('null → Aktuell', label(null), 'Aktuell');
 
+// ── Real datapoints from #1070 (hm-rpc HmIP, shelly) ─────────────────────────
+const fwState = dp('hm-rpc.0.000A18A98A9B04.0.FIRMWARE_UPDATE_STATE', 'string', 'info.status');
+const fwPending = dp('hm-rpc.0.000A18A98A9B04.0.UPDATE_PENDING', 'boolean', 'indicator');
+const otherPending = dp('hm-rpc.0.002CE0C9990EF4.0.UPDATE_PENDING', 'boolean', 'indicator');
+const shellyFw = dp('shelly.1.shellyplussmoke#2cbcbbf70918#1.firmware', 'boolean', 'state');
+eq('HmIP FIRMWARE_UPDATE_STATE', m.categoryOf(fwState, ON), 'update');
+eq('Shelly firmware (role state, instance 1)', m.categoryOf(shellyFw, ON), 'update');
+eq(
+    'Shelly firmwareupdateProgress (number) is no indicator',
+    m.categoryOf(dp('shelly.1.shellyplussmoke#2cbcbbf70918#1.firmwareupdateProgress', 'number', 'value'), ON),
+    null,
+);
+const st = (val) => m.evaluateItem(fwState, val, 'update', ON, undefined, true)?.label ?? null;
+for (const [v, want] of [
+    ['UP_TO_DATE', 'Aktuell'],
+    ['LIVE_UP_TO_DATE', 'Aktuell'],
+    ['NEW_FIRMWARE_AVAILABLE', 'Update verfügbar'],
+    ['LIVE_NEW_FIRMWARE_AVAILABLE', 'Update verfügbar'],
+    ['DELIVER_FIRMWARE_IMAGE', 'Wird übertragen'],
+    ['LIVE_DELIVER_FIRMWARE_IMAGE', 'Wird übertragen'],
+    ['READY_FOR_UPDATE', 'Update verfügbar'],
+    ['DO_UPDATE_PENDING', 'Update verfügbar'],
+    ['PERFORMING_UPDATE', 'Update läuft'],
+    ['BACKGROUND_UPDATE_NOT_SUPPORTED', 'Aktuell'],
+]) {
+    eq(`FIRMWARE_UPDATE_STATE ${v}`, st(v), want);
+}
+const ids = (list) => list.map((c) => c.dp.id);
+eq(
+    'one row per HmIP channel: the text state wins over UPDATE_PENDING',
+    ids(
+        m.dedupeUpdates([
+            { dp: fwPending, cat: 'update' },
+            { dp: fwState, cat: 'update' },
+            { dp: otherPending, cat: 'update' },
+        ]),
+    ),
+    [fwState.id, otherPending.id],
+);
+
+// ── Row action "Shelly: Firmware-Update starten" ───────────────────────────
+const preset = m.ROW_ACTION_PRESETS.find((p) => p.key === 'shelly-firmware').action;
+eq('preset shows on a Shelly update row', m.actionsFor([preset], 'update', shellyFw.id).length, 1);
+eq('preset hidden on a HomeMatic update row', m.actionsFor([preset], 'update', fwState.id).length, 0);
+eq('preset hidden on other categories', m.actionsFor([preset], 'battery', shellyFw.id).length, 0);
+eq(
+    'preset targets the firmwareupdate button',
+    m.fillRowTemplate(preset.targetDp, { id: shellyFw.id, device: 'x', name: 'n' }),
+    'shelly.1.shellyplussmoke#2cbcbbf70918#1.firmwareupdate',
+);
+eq(
+    'action without idPattern shows everywhere',
+    m.actionsFor([{ label: 'A', targetDp: 'x', value: '1' }], 'update', fwState.id).length,
+    1,
+);
+eq(
+    'idPattern as /regex/',
+    m.actionsFor([{ label: 'A', targetDp: 'x', value: '1', idPattern: '/^hm-rpc\.0\./' }], 'update', fwState.id).length,
+    1,
+);
+
 console.log(failed ? `\n${failed} FAILED` : '\nall passed');
 process.exit(failed ? 1 : 0);

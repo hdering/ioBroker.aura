@@ -1180,7 +1180,7 @@ function StatusOverviewLive({ config, editMode }: WidgetProps) {
                 />,
             );
         }
-        actionsFor(opts.rowActions, item.category).forEach((a, i) =>
+        actionsFor(opts.rowActions, item.category, item.id).forEach((a, i) =>
             buttons.push(
                 <RowButton
                     key={`a${i}`}
@@ -1537,7 +1537,7 @@ function StatusOverviewLive({ config, editMode }: WidgetProps) {
     };
     const twoLineButtons = (item: StatusItem) => {
         const buttons: React.ReactNode[] = [];
-        actionsFor(opts.rowActions, item.category).forEach((a, i) =>
+        actionsFor(opts.rowActions, item.category, item.id).forEach((a, i) =>
             buttons.push(
                 <TwoLineButton
                     key={`a${i}`}

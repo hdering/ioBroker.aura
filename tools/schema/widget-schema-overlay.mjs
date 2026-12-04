@@ -1180,8 +1180,9 @@ export const WIDGET_OPTION_NOTES = {
             {
                 description:
                     'Kategorie Firmware-Updates (Standard false - als einzige Kategorie aus, bis sie eingeschaltet ' +
-                    'wird): Geräte mit wartendem Firmware-Update, Zeile „Update verfügbar“ bzw. „Update läuft“. ' +
-                    'Erkannt nach Namen: boolesch UPDATE_PENDING (HomeMatic), update_available (zigbee2mqtt), ' +
+                    'wird): Geräte mit wartendem Firmware-Update, Zeile „Update verfügbar“, „Wird übertragen“ oder „Update ' +
+                    'läuft“. Erkannt nach Namen: FIRMWARE_UPDATE_STATE (HomeMatic IP, Text; das UPDATE_PENDING desselben ' +
+                    'Kanals entfällt dann), boolesch UPDATE_PENDING (HomeMatic), update_available (zigbee2mqtt), ' +
                     'firmware (Shelly), upgradable (UniFi); Text update_state / update.state mit "available". ' +
                     'Andere Namen über updateExtraPatterns. Keine Merkliste, kein Verlauf.',
             },

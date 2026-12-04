@@ -22,6 +22,16 @@ const DPS = [
     ['hm-rpc.1.000A1B2C3D4E5F.0.UPDATE_PENDING', 'Thermostat Bad', 'Bad', 'boolean', true],
     ['zigbee2mqtt.0.0x00158d0001.update.state', 'Bewegungsmelder Flur', 'Flur', 'string', 'updating'],
     ['shelly.0.SHSW-25#A1B2C3#1.firmware', 'Rollladen Küche', 'Küche', 'boolean', false],
+    // Real datapoints from #1070: HmIP has a text state and a flag on channel 0 - one row.
+    [
+        'hm-rpc.0.000A18A98A9B04.0.FIRMWARE_UPDATE_STATE',
+        'Stellantrieb Schlafzimmer',
+        'Schlafzimmer',
+        'string',
+        'LIVE_NEW_FIRMWARE_AVAILABLE',
+    ],
+    ['hm-rpc.0.000A18A98A9B04.0.UPDATE_PENDING', 'Doppelzeile', 'Abstellraum', 'boolean', true],
+    ['shelly.1.shellyplussmoke#2cbcbbf70918#1.firmware', 'Rauchmelder Dach', 'Dach', 'boolean', true],
 ];
 const OBJECTS = {
     state: DPS.map(([id, name, , type]) => ({
@@ -108,7 +118,44 @@ const text = (page) => page.evaluate(() => document.querySelector('.react-grid-i
     check('pending HomeMatic device listed', t.includes('Thermostat Bad') && t.includes('Update verfügbar'), t);
     check('running zigbee2mqtt update listed', t.includes('Bewegungsmelder Flur') && t.includes('Update läuft'), t);
     check('up-to-date Shelly not listed', !t.includes('Rollladen Küche'), t);
+    check('HmIP FIRMWARE_UPDATE_STATE listed', t.includes('Stellantrieb Schlafzimmer'), t);
+    check('HmIP UPDATE_PENDING next to it is dropped', !t.includes('Doppelzeile'), t);
+    check('pending Shelly listed', t.includes('Rauchmelder Dach'), t);
     await page.screenshot({ path: 'tools/tests/out/status-overview-update.png' });
+    await ctx.close();
+}
+
+// ── 3. row action "Shelly: Firmware-Update starten": only on the Shelly row ──
+{
+    const preset = {
+        label: 'Update',
+        targetDp: '{id}update',
+        value: 'true',
+        categories: ['update'],
+        idPattern: 'shelly.',
+        confirm: true,
+    };
+    const { ctx, page } = await open({ catUpdate: true, rowActions: [preset] });
+    await page.waitForFunction(
+        () => (document.querySelector('.react-grid-item')?.textContent ?? '').includes('Rauchmelder Dach'),
+        null,
+        { timeout: 30000 },
+    );
+    const buttons = page.locator('.react-grid-item button', { hasText: /^Update$/ });
+    check('exactly one "Update" button (the Shelly row)', (await buttons.count()) === 1, String(await buttons.count()));
+    const rowText = await buttons
+        .first()
+        .evaluate((b) => b.closest('div.py-1, .aura-status-trow, .aura-status-row-2l')?.textContent ?? '');
+    check('the button sits on the Shelly row', rowText.includes('Rauchmelder Dach'), rowText);
+    await buttons.first().click();
+    await page.locator('.react-grid-item button', { hasText: 'Wirklich?' }).click();
+    await page.waitForTimeout(300);
+    const writes = await page.evaluate(() => window.__auraShot.writes());
+    check(
+        'confirmed tap writes true to …firmwareupdate',
+        JSON.stringify(writes).includes('shelly.1.shellyplussmoke#2cbcbbf70918#1.firmwareupdate'),
+        JSON.stringify(writes),
+    );
     await ctx.close();
 }
 

@@ -718,6 +718,7 @@ const UPDATE_STATE_PENDING = new Set([
     'available',
     'update_available',
     'new_firmware_available',
+    'live_new_firmware_available',
     'ready_for_update',
     'do_update_pending',
     'pending',
@@ -725,6 +726,9 @@ const UPDATE_STATE_PENDING = new Set([
 
 /** Text values that mean the update is running right now. */
 const UPDATE_STATE_RUNNING = new Set(['updating', 'performing_update', 'in_progress', 'installing']);
+
+/** HomeMatic IP: the firmware is being sent to the device in the background (can take days). */
+const UPDATE_STATE_TRANSFER = new Set(['deliver_firmware_image', 'live_deliver_firmware_image']);
 
 /**
  * A datapoint that says whether a device has a firmware update waiting (#1070). By name,
@@ -749,16 +753,39 @@ export function isUpdateDp(dp: DatapointEntry): boolean {
     return false;
 }
 
-/** 'pending' | 'running' | null - what a firmware-update datapoint's value says. */
-export function updateStateOf(val: unknown): 'pending' | 'running' | null {
+export type UpdateState = 'pending' | 'transfer' | 'running';
+
+/** What a firmware-update datapoint's value says; null = up to date. */
+export function updateStateOf(val: unknown): UpdateState | null {
     if (typeof val === 'string') {
         const s = val.trim().toLowerCase();
         if (UPDATE_STATE_RUNNING.has(s)) return 'running';
+        if (UPDATE_STATE_TRANSFER.has(s)) return 'transfer';
         if (UPDATE_STATE_PENDING.has(s)) return 'pending';
         // Any other text ("idle", "UP_TO_DATE") is no update; only a stringified flag is.
         return s === 'true' || s === '1' ? 'pending' : null;
     }
     return isOn(val) ? 'pending' : null;
+}
+
+/** Row text of a firmware-update state. */
+export const UPDATE_STATE_LABEL: Record<UpdateState, string> = {
+    pending: 'Update verfügbar',
+    transfer: 'Wird übertragen',
+    running: 'Update läuft',
+};
+
+/**
+ * One row per device channel: HomeMatic IP has both FIRMWARE_UPDATE_STATE (text) and
+ * UPDATE_PENDING (flag) on channel 0 - the text says more, so the flag next to it goes.
+ */
+export function dedupeUpdates<T extends { dp: DatapointEntry; cat: CategoryKey }>(found: T[]): T[] {
+    const parent = (id: string) => id.slice(0, id.lastIndexOf('.'));
+    const withText = new Set(
+        found.filter((c) => c.cat === 'update' && c.dp.type !== 'boolean').map((c) => parent(c.dp.id)),
+    );
+    if (!withText.size) return found;
+    return found.filter((c) => c.cat !== 'update' || c.dp.type !== 'boolean' || !withText.has(parent(c.dp.id)));
 }
 
 /**
@@ -918,7 +945,7 @@ export function evaluateItem(
         return {
             ...base,
             severity: 'warn',
-            label: st === 'running' ? 'Update läuft' : 'Update verfügbar',
+            label: UPDATE_STATE_LABEL[st],
             color: UPDATE_COLOR,
         };
     }
@@ -984,6 +1011,7 @@ export interface StatusRowAction {
     targetDp: string; // datapoint to write — placeholders {id} {device} {serial} {name} {room} allowed
     value: string; // value to write, same placeholders; "true"/"false" and plain numbers are written typed
     categories?: CategoryKey[]; // only rows of these categories (unset/empty = every row)
+    idPattern?: string; // only rows whose datapoint id matches: comma list, text or /regex/ (unset = every row), e.g. "shelly." for a Shelly-only button
     confirm?: boolean; // ask first: the first tap arms the button, the second writes (default false)
     confirmLabel?: string; // text of the armed button (default "Wirklich?")
 }
@@ -1116,13 +1144,30 @@ export const ROW_ACTION_PRESETS: {
             confirm: true,
         },
     },
+    {
+        key: 'shelly-firmware',
+        title: 'Shelly: Firmware-Update starten',
+        hint: 'Drückt den Knopf „firmwareupdate“ des Shelly (schreibt true in den Nachbarn …firmwareupdate des Datenpunkts …firmware). Nur an Shelly-Zeilen der Firmware-Updates, mit Rückfrage.',
+        needsDp: false,
+        action: {
+            label: 'Update',
+            targetDp: '{id}update',
+            value: 'true',
+            categories: ['update'],
+            idPattern: 'shelly.',
+            confirm: true,
+        },
+    },
 ];
 
 /** The row actions that apply to one category. */
-export function actionsFor(actions: StatusRowAction[] | undefined, cat: CategoryKey): StatusRowAction[] {
-    return (actions ?? []).filter(
-        (a) => a && a.label && a.targetDp && (!a.categories?.length || a.categories.includes(cat)),
-    );
+export function actionsFor(actions: StatusRowAction[] | undefined, cat: CategoryKey, id?: string): StatusRowAction[] {
+    return (actions ?? []).filter((a) => {
+        if (!a || !a.label || !a.targetDp) return false;
+        if (a.categories?.length && !a.categories.includes(cat)) return false;
+        const patterns = splitList(a.idPattern);
+        return !patterns.length || id === undefined || patterns.some((p) => matchesIdPattern(id, p));
+    });
 }
 
 // ── Remembered hints (latch) ────────────────────────────────────────────────
@@ -1743,7 +1788,7 @@ export function discoverStatusCandidates(
             ...(wantLevel && cat === 'battery' ? { level: findBatteryLevelDp(dp, cache, opts) } : {}),
         });
     }
-    return dedupeDerivedWindows(dedupeBatteryKinds(dedupeHmLowbat(dedupeLights(found))));
+    return dedupeUpdates(dedupeDerivedWindows(dedupeBatteryKinds(dedupeHmLowbat(dedupeLights(found)))));
 }
 
 /** The options discoverStatusCandidates reads — all the adapter needs to discover (#882). */

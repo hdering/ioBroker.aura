@@ -140,14 +140,21 @@ Kategorie **Firmware-Updates** (`catUpdate`) ist als einzige von Haus aus **aus*
 
 | Adapter | Datenpunkt | Update wartet bei |
 | --- | --- | --- |
-| HomeMatic (hm-rpc) | `…0.UPDATE_PENDING` | `true` |
+| HomeMatic IP (hm-rpc) | `…0.FIRMWARE_UPDATE_STATE` | `(LIVE_)NEW_FIRMWARE_AVAILABLE`, `READY_FOR_UPDATE`, `DO_UPDATE_PENDING` |
+| HomeMatic (hm-rpc) | `…0.UPDATE_PENDING` | `true` (entfällt neben `FIRMWARE_UPDATE_STATE` desselben Kanals) |
 | zigbee2mqtt | `…update_available` / `…update.state` | `true` / `available` |
 | Shelly | `…firmware` | `true` |
 | UniFi | `…upgradable` | `true` |
 | sonst | Endung `update_available`, `update_pending`, `new_firmware`, `upgrade_available`, `update_state` … | `true`/`1`, `available`, `NEW_FIRMWARE_AVAILABLE`, `READY_FOR_UPDATE` |
 | eigene | „Zusätzliche Update-Datenpunkte“ (`updateExtraPatterns`, Text oder `/regex/`) | wie oben |
 
-Zeile: „Update verfügbar“, während des Updates (`updating`) „Update läuft“. Knöpfe wie Shellys `firmwareupdate` zählen nicht. Keine Merkliste, kein Verlauf; ein bewusst ausgelassenes Update über „Einzelne Datenpunkte ausblenden“ wegnehmen.
+| Zeile | Wert |
+| --- | --- |
+| Update verfügbar | siehe oben |
+| Wird übertragen | `(LIVE_)DELIVER_FIRMWARE_IMAGE` (HmIP überträgt im Hintergrund) |
+| Update läuft | `PERFORMING_UPDATE`, `updating` |
+
+Knöpfe wie Shellys `firmwareupdate` zählen nicht – Starten per Zeilen-Aktion (Vorlage „Shelly: Firmware-Update starten“). Keine Merkliste, kein Verlauf; ein bewusst ausgelassenes Update über „Einzelne Datenpunkte ausblenden“ wegnehmen.
 
 ## Einzelne Datenpunkte ausblenden
 
@@ -388,7 +395,8 @@ Eigene Knöpfe am Zeilenende, die einen Wert in einen Datenpunkt schreiben (`row
 | `label` | Beschriftung |
 | `targetDp` | Ziel-Datenpunkt |
 | `value` | Wert, Platzhalter erlaubt |
-| `categories` | nur bei diesen Kategorien (leer = alle): `alarm` · `window` · `unreach` · `battery` · `light` |
+| `categories` | nur bei diesen Kategorien (leer = alle): `alarm` · `window` · `unreach` · `battery` · `light` · `update` |
+| `idPattern` | nur Zeilen, deren Datenpunkt passt (Text oder `/regex/`, kommagetrennt; leer = alle), z. B. `shelly.` |
 | `confirm`, `confirmLabel` | erst nach zweitem Tippen (Text des scharfen Knopfs, Vorgabe „Wirklich?“) |
 
 | `value` | wird geschrieben als |
@@ -397,12 +405,13 @@ Eigene Knöpfe am Zeilenende, die einen Wert in einen Datenpunkt schreiben (`row
 | `42`, `-1`, `3.5` | Zahl |
 | alles andere | Text (nach Einsetzen der Platzhalter) |
 
-Ein Knopf erscheint, wenn alles drei zutrifft:
+Ein Knopf erscheint, wenn alles zutrifft:
 
 | Bedingung | |
 | --- | --- |
 | Zeile wird gezeigt | Standard: nur Auffälliges (Licht an, Fenster offen …); mit „Alle gefundenen Geräte“ an jeder Zeile |
 | Kategorie passt | `categories` leer = jede Zeile |
+| Datenpunkt passt | `idPattern` leer = jede Zeile |
 | Layout | `default`, `compact`, `table` oder `twoline` |
 
 | Vorlage | Knopf | Ziel / Wert | Kategorie |
@@ -410,6 +419,7 @@ Ein Knopf erscheint, wenn alles drei zutrifft:
 | Licht aus | Aus | `{id}` / `false` – der Datenpunkt der Zeile selbst | Lichter |
 | Fenster: Erinnern | Erinnern | eigener Datenpunkt / `{name} ({room}) ist offen` | Fenster & Türen |
 | Batterie: an Skript melden | Gewechselt | eigener Datenpunkt / `gewechselt:{serial}`, mit Rückfrage | Batterien |
+| Shelly: Firmware-Update starten | Update | `{id}update` (→ `…firmwareupdate`) / `true`, mit Rückfrage, nur `shelly.` | Firmware-Updates |
 
 | Platzhalter | Beispiel |
 | --- | --- |

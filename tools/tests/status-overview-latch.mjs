@@ -239,7 +239,7 @@ eq('actions unset', m.actionsFor(undefined, 'window'), []);
 
 // ── presets ──────────────────────────────────────────────────────────────────
 const presets = Object.fromEntries(m.ROW_ACTION_PRESETS.map((p) => [p.key, p]));
-eq('three presets', Object.keys(presets), ['light-off', 'window-remind', 'battery-script']);
+eq('four presets', Object.keys(presets), ['light-off', 'window-remind', 'battery-script', 'shelly-firmware']);
 const off = presets['light-off'].action;
 eq('light off: only light rows', m.actionsFor([off], 'light').length + m.actionsFor([off], 'window').length, 1);
 eq('light off: targets the row itself', m.fillRowTemplate(off.targetDp, ctx), base.id);

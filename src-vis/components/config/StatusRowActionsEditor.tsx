@@ -153,6 +153,7 @@ export function StatusRowActionsEditor({
                                         {a.categories?.length
                                             ? ` · nur ${a.categories.map((c) => CAT_LABEL[c]).join(', ')}`
                                             : ''}
+                                        {a.idPattern ? ` · ${a.idPattern}` : ''}
                                     </span>
                                     {unfinished && (
                                         <TriangleAlert
@@ -282,6 +283,21 @@ export function StatusRowActionsEditor({
                                             );
                                         })}
                                     </div>
+                                </div>
+                                <div>
+                                    <label className={labelCls} style={labelStyle}>
+                                        Nur Datenpunkte mit (Muster, Text oder /regex/, leer = alle)
+                                    </label>
+                                    <input
+                                        type="text"
+                                        value={a.idPattern ?? ''}
+                                        onChange={(e) => update(i, { idPattern: e.target.value || undefined })}
+                                        placeholder="shelly."
+                                        className={`${inputCls} font-mono`}
+                                        style={inputStyle}
+                                        aria-label="Nur Datenpunkte mit"
+                                        data-row-action-idpattern
+                                    />
                                 </div>
                                 <label className="flex items-center gap-2 text-xs cursor-pointer select-none">
                                     <input
