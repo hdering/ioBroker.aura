@@ -17,6 +17,7 @@ import { DatapointPicker } from '../../components/config/DatapointPicker';
 import { Unavailable } from '../../components/config/Unavailable';
 import {
     announcementClauses,
+    announcementOutputPlaysFiles,
     announcementSpeaksOnDevices,
     mergeAnnouncementConfig,
     parseAnnouncementConfig,
@@ -412,56 +413,71 @@ function RuleEditModal({
                     </label>
                     <div className="space-y-1.5">
                         {(rule.outputs ?? []).map((o, i) => (
-                            <div key={i} className="flex items-center gap-1.5">
-                                <input
-                                    type="text"
-                                    value={o.dp}
-                                    onChange={(e) => patchOutput(i, { dp: e.target.value })}
-                                    placeholder="sonos.0.root.192_168_1_10.tts"
-                                    className={`${inputCls} font-mono`}
-                                    style={inputStyle}
-                                    aria-label="Datenpunkt"
-                                />
-                                <button
-                                    type="button"
-                                    onClick={() => setPicking(i)}
-                                    title="Datenpunkt wählen"
-                                    className="shrink-0 p-2 rounded-lg hover:opacity-80"
-                                    style={smallBtnStyle}
-                                >
-                                    <Database size={12} />
-                                </button>
-                                <input
-                                    type="number"
-                                    min={0}
-                                    max={100}
-                                    value={o.volume ?? ''}
-                                    onChange={(e) =>
-                                        patchOutput(i, {
-                                            volume:
-                                                e.target.value === ''
-                                                    ? undefined
-                                                    : Math.max(
-                                                          0,
-                                                          Math.min(100, Math.round(Number(e.target.value) || 0)),
-                                                      ),
-                                        })
-                                    }
-                                    placeholder="Vol. %"
-                                    title="Lautstärke % — steht als 80;Text vor dem Text. Leer = nur der Text."
-                                    className={`${inputCls} font-mono`}
-                                    style={{ ...inputStyle, maxWidth: 84 }}
-                                    aria-label="Lautstärke"
-                                />
-                                <button
-                                    type="button"
-                                    onClick={() => setOutputs((rule.outputs ?? []).filter((_, j) => j !== i))}
-                                    title="Entfernen"
-                                    className="shrink-0 p-2 rounded-lg hover:opacity-80"
-                                    style={{ ...smallBtnStyle, color: 'var(--accent-red)' }}
-                                >
-                                    <Trash2 size={12} />
-                                </button>
+                            <div key={i}>
+                                <div className="flex items-center gap-1.5">
+                                    <input
+                                        type="text"
+                                        value={o.dp}
+                                        onChange={(e) => patchOutput(i, { dp: e.target.value })}
+                                        placeholder="sayit.0.tts.text"
+                                        className={`${inputCls} font-mono`}
+                                        style={inputStyle}
+                                        aria-label="Datenpunkt"
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => setPicking(i)}
+                                        title="Datenpunkt wählen"
+                                        className="shrink-0 p-2 rounded-lg hover:opacity-80"
+                                        style={smallBtnStyle}
+                                    >
+                                        <Database size={12} />
+                                    </button>
+                                    <input
+                                        type="number"
+                                        min={0}
+                                        max={100}
+                                        value={o.volume ?? ''}
+                                        onChange={(e) =>
+                                            patchOutput(i, {
+                                                volume:
+                                                    e.target.value === ''
+                                                        ? undefined
+                                                        : Math.max(
+                                                              0,
+                                                              Math.min(100, Math.round(Number(e.target.value) || 0)),
+                                                          ),
+                                            })
+                                        }
+                                        placeholder="Vol. %"
+                                        title="Lautstärke % — steht als 80;Text vor dem Text. Leer = nur der Text."
+                                        className={`${inputCls} font-mono`}
+                                        style={{ ...inputStyle, maxWidth: 84 }}
+                                        aria-label="Lautstärke"
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => setOutputs((rule.outputs ?? []).filter((_, j) => j !== i))}
+                                        title="Entfernen"
+                                        className="shrink-0 p-2 rounded-lg hover:opacity-80"
+                                        style={{ ...smallBtnStyle, color: 'var(--accent-red)' }}
+                                    >
+                                        <Trash2 size={12} />
+                                    </button>
+                                </div>
+                                {announcementOutputPlaysFiles(o.dp) && (
+                                    <p
+                                        className="text-[11px] mt-1"
+                                        style={{ color: 'var(--accent-yellow)' }}
+                                        data-aura-announcement-sonos-hint=""
+                                    >
+                                        Sonos spielt hier nur Audiodateien ab. Aura schickt dem Lautsprecher dafür die
+                                        Adresse einer MP3 der Online-Stimme (Instanz-Option „Online-Stimme“, Aura muss
+                                        per HTTP ohne Anmeldung erreichbar sein). Geht das nicht, steht der Grund im
+                                        ioBroker-Log — dann SayIt mit Ausgabe „Sonos“ nehmen und{' '}
+                                        <span className="font-mono">sayit.N.tts.text</span> eintragen.
+                                    </p>
+                                )}
                             </div>
                         ))}
                         <button
@@ -486,10 +502,11 @@ function RuleEditModal({
                         </label>
                     </Unavailable>
                     <p className="text-[11px] mt-1" style={labelStyle}>
-                        Der fertige Text wird in jeden Datenpunkt geschrieben, z. B. in den TTS-Datenpunkt eines
-                        Sonos-Lautsprechers (<span className="font-mono">sonos.0.root.&lt;IP&gt;.tts</span>) oder von
-                        SayIt (<span className="font-mono">sayit.0.tts.text</span>). Mit Lautstärke steht sie davor:{' '}
-                        <span className="font-mono">80;Text</span>.
+                        Der fertige Text wird in jeden Datenpunkt geschrieben, z. B. in den TTS-Datenpunkt von SayIt (
+                        <span className="font-mono">sayit.0.tts.text</span>). Mit Lautstärke steht sie davor:{' '}
+                        <span className="font-mono">80;Text</span>. Ein Sonos-Lautsprecher (
+                        <span className="font-mono">sonos.0.root.&lt;IP&gt;.tts</span>) bekommt statt des Texts die
+                        Adresse einer MP3.
                     </p>
                 </div>
 

@@ -38,6 +38,9 @@ export {
     announcementPayload,
     announcementSpeaksOnDevices,
     announcementOutputValue,
+    announcementOutputPlaysFiles,
+    announcementOutputHost,
+    announcementFileValues,
     applyAnnouncementClientEdit,
     mergeAnnouncementConfig,
 } from '../../src-vis/utils/announcements';

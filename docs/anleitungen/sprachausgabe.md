@@ -167,6 +167,15 @@ Meldungen mit `"speak": true` liest das Gerät vor, das sie anzeigt: Titel, dann
 | Bedingungen, Zeitfenster, Sperre | gelten wie für die Geräte |
 | Ansagen aus dem Dashboard-Widget | Datenpunkte nur im Admin einstellbar |
 
+**Sonos** (`sonos.N.root.<IP>.tts`) spielt nur Audiodateien ab, keinen Text. Aura schreibt dort statt des Texts `Lautstärke;URL` einer MP3 der Online-Stimme (`<Aura>/speech/tts.mp3?text=…`, lange Texte in mehreren Teilen).
+
+| Voraussetzung | |
+| --- | --- |
+| Instanz-Option „Online-Stimme“ | an (Text geht an Google) |
+| Aura erreichbar | eigener Port per HTTP **oder** Web-Instanz auf demselben Host ohne HTTPS und ohne Anmeldung |
+| Sounddatei als Ansage | nur als `http(s)://`-URL |
+| Geht nicht | Grund im ioBroker-Log; dann SayIt mit Ausgabe „Sonos“ und `sayit.N.tts.text` eintragen |
+
 ### Im Dashboard
 
 Das Widget [Ansagen](../widgets/ansagen) legt dieselben Regeln direkt im Dashboard an — ohne Admin.

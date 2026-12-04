@@ -4,7 +4,7 @@ import { combineClauseHits } from './clauseLogic';
 import { substituteItemVars } from './nameFilter';
 import { dpTokenRefs, dpValueText, replaceDpTokens } from './dpTokens';
 import { splitDpRef, resolveDpValue } from './dpRef';
-import { SPEECH_TEXT_MAX } from './speech';
+import { SPEECH_TEXT_MAX, isAudioRef, splitSpeechText } from './speech';
 
 /**
  * Announcements without a script (issue #834, phase 4) — the pure part.
@@ -339,6 +339,55 @@ export function announcementSpeaksOnDevices(rule: Pick<AnnouncementRule, 'output
 /** The value written to an output datapoint: the text, with `volume;` in front when set. */
 export function announcementOutputValue(output: AnnouncementOutput, text: string): string {
     return output.volume === undefined ? text : `${output.volume};${text}`;
+}
+
+const SONOS_TTS_RE = /^sonos\.\d+\.root\.([^.]+)\.tts$/;
+
+/**
+ * A speaker datapoint that plays a sound file, not a text (#1068): Sonos
+ * `root.<ip>.tts` takes `[volume;]<URL of an mp3>` — a plain text is taken
+ * for a file name and nothing plays.
+ */
+export function announcementOutputPlaysFiles(dp: string): boolean {
+    return SONOS_TTS_RE.test(dp.trim());
+}
+
+/** The speaker's address from a Sonos channel (`192_168_1_10` → `192.168.1.10`), else null. */
+export function announcementOutputHost(dp: string): string | null {
+    const m = SONOS_TTS_RE.exec(dp.trim());
+    if (!m) return null;
+    const ip = m[1].replace(/_/g, '.');
+    return /^\d{1,3}(?:\.\d{1,3}){3}$/.test(ip) ? ip : null;
+}
+
+/** Longest text one request to Aura's online voice (`/speech/tts`) takes. */
+export const ANNOUNCEMENT_SPEECH_CHUNK = 200;
+
+/**
+ * What a file-playing output (announcementOutputPlaysFiles) gets for a text (#1068):
+ * an http(s) URL is passed on as it is; any other text becomes one URL of Aura's
+ * online voice per piece of at most 200 characters — the speaker queues them.
+ * `speechBase` is Aura's server as the speaker reaches it (`http://192.168.1.5:8095`).
+ * Returns null when the text cannot be played there: no `speechBase`, or a sound
+ * file that is not a URL (`aura-file:`, an ioBroker path) — the speaker cannot fetch it.
+ */
+export function announcementFileValues(
+    output: AnnouncementOutput,
+    text: string,
+    speechBase: string | null | undefined,
+    lang = 'de',
+): string[] | null {
+    const t = text.trim();
+    let urls: string[];
+    if (/^https?:\/\/\S+$/i.test(t)) urls = [t];
+    else if (isAudioRef(t) || !speechBase) return null;
+    else {
+        const base = speechBase.replace(/\/+$/, '');
+        urls = splitSpeechText(t, ANNOUNCEMENT_SPEECH_CHUNK).map(
+            (piece) => `${base}/speech/tts.mp3?lang=${encodeURIComponent(lang)}&text=${encodeURIComponent(piece)}`,
+        );
+    }
+    return urls.map((u) => announcementOutputValue(output, u));
 }
 
 /** How many rules one device may own — the widget is for a handful, not for bulk. */

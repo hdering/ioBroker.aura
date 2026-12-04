@@ -103,6 +103,8 @@ try {
     await outputs.getByRole('button', { name: /Datenpunkt hinzufügen/ }).click();
     await outputs.getByLabel('Datenpunkt', { exact: true }).fill('sonos.0.root.192_168_1_10.tts');
     await outputs.getByLabel('Lautstärke').fill('80');
+    // #1068: Sonos plays files only — the row says what Aura sends instead
+    check('Sonos hint under the row', await outputs.locator('[data-aura-announcement-sonos-hint]').isVisible());
     await onlyDps.click();
     check(
         'device settings greyed with only datapoints',

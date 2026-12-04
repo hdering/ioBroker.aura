@@ -78,6 +78,11 @@ try {
     await tts('Es hat an der Haustür geklingelt');
     check('cached', upstream.hits === 1, String(upstream.hits));
 
+    // #1068: Sonos goes by the extension
+    r = await fetch(`${base}/speech/tts.mp3?lang=de&text=${encodeURIComponent('Es hat an der Haustür geklingelt')}`);
+    check('.mp3 route', r.status === 200 && r.headers.get('content-type') === 'audio/mpeg', String(r.status));
+    check('.mp3 shares the cache', upstream.hits === 1, String(upstream.hits));
+
     upstream.delay = 100;
     const before = upstream.hits;
     await Promise.all([tts('Gleichzeitig'), tts('Gleichzeitig'), tts('Gleichzeitig')]);

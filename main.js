@@ -73,6 +73,7 @@ const { createProxyJar, readCookie, foreignCookies, targetOrigin } = require('./
 const { createMovedHandler, isSocketUpgrade } = require('./lib/portRedirect');
 const { webInstanceNote } = require('./lib/webInstanceNote');
 const { createTtsProxy } = require('./lib/ttsProxy');
+const { speechBaseFor } = require('./lib/speechBase');
 const { createStatusDiscovery } = require('./lib/statusDiscovery');
 const { adapterTimers } = require('./lib/timers');
 const { createAutoListSync } = require('./lib/autoListSync');
@@ -1664,7 +1665,7 @@ class Aura extends utils.Adapter {
      * `native` and host of the web instance of the extension, or null while it is
      * off or unknown.
      *
-     * @returns {Promise<{ port?: number, secure?: boolean, host?: string } | null>} what is needed of it
+     * @returns {Promise<{ port?: number, secure?: boolean, auth?: boolean, bind?: unknown, host?: string } | null>} what is needed of it
      */
     async _webInstanceNative() {
         const id = String(this.config.webInstance || '').trim();
@@ -1673,7 +1674,13 @@ class Aura extends utils.Adapter {
             const obj = /** @type {ioBroker.Object} */ (await this.getForeignObjectAsync(`system.adapter.${id}`));
             if (!obj || obj.type !== 'instance') return null;
             const n = obj.native || {};
-            return { port: Number(n.port) || 8082, secure: !!n.secure, host: obj.common?.host || '' };
+            return {
+                port: Number(n.port) || 8082,
+                secure: !!n.secure,
+                auth: !!n.auth,
+                bind: n.bind,
+                host: obj.common?.host || '',
+            };
         } catch {
             return null;
         }
@@ -4637,6 +4644,35 @@ class Aura extends utils.Adapter {
         return result;
     }
 
+    /**
+     * Aura's server as a speaker on the network reaches it, for announcements to
+     * Sonos, which plays files only (#1068, lib/speechBase.js).
+     *
+     * @param {string|null} speakerIp the speaker's IPv4 address, if known
+     * @returns {Promise<{ base: string } | { reason: string }>} the base URL, or why there is none
+     */
+    async _speechBase(speakerIp) {
+        const web = await this._webInstanceNative();
+        return speechBaseFor({
+            speakerIp,
+            onlineTts: this.config.speechOnlineTts !== false,
+            own:
+                this.config.ownPort === false
+                    ? null
+                    : { port: ownPortNumber(this.config), https: !!this.config.secure, bind: this.config.bind },
+            web: web
+                ? {
+                      id: String(this.config.webInstance),
+                      port: web.port,
+                      secure: web.secure,
+                      auth: web.auth,
+                      bind: web.bind,
+                      sameHost: !web.host || !this.host || web.host === this.host,
+                  }
+                : null,
+        });
+    }
+
     /** Language for the update notice. system.config decides, English otherwise. */
     async _systemLanguage() {
         if (this._sysLanguage === undefined) {
@@ -5666,6 +5702,8 @@ class Aura extends utils.Adapter {
             subscribe: (id) => this._foreignSub(id, 'announcement'),
             unsubscribe: (id) => this._foreignUnsub(id, 'announcement'),
             lastFired: announcementLog,
+            speechBase: (speakerIp) => this._speechBase(speakerIp),
+            lang: () => this._systemLanguage(),
             saveLastFired: (log) =>
                 this.setStateAsync('speech.announcementLog', { val: JSON.stringify(log), ack: true }).catch((e) =>
                     this.log.warn(`[announcements] could not save the lock: ${e.message}`),
