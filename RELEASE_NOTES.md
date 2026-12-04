@@ -17,3 +17,4 @@
 - fix: Section menu - the open drawer sometimes showed the global theme instead of the layout's own light/dark design (#1067)
 - fix: Announcements - output to a Sonos speaker (`sonos.N.root.<IP>.tts`) now plays: Sonos only plays audio files, so Aura sends it the URL of an MP3 of the online voice instead of the text (#1068)
 - fix: Section bar - with a menu element (e.g. the clock) the sections only used half of the bar and were cut off although there was room up to the element; they now take all the free width (#1069)
+- feat: Status overview - new category "Firmware updates" (off by default): lists devices with a pending firmware update (HomeMatic UPDATE_PENDING, zigbee2mqtt, Shelly, UniFi and similarly named datapoints, plus own patterns) (#1070)

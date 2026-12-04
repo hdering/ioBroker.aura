@@ -1,6 +1,6 @@
 # Statusübersicht
 
-Zeigt von selbst, was Aufmerksamkeit braucht: offene Fenster und Türen, schwache Batterien, nicht erreichbare Geräte, Rauch-/Wasseralarme, eingeschaltete Lichter. Die Geräte werden über Rollen und Gewerke gefunden, eine Liste muss niemand pflegen.
+Zeigt von selbst, was Aufmerksamkeit braucht: offene Fenster und Türen, schwache Batterien, nicht erreichbare Geräte, Rauch-/Wasseralarme, eingeschaltete Lichter und – wenn eingeschaltet – wartende Firmware-Updates. Die Geräte werden über Rollen und Gewerke gefunden, eine Liste muss niemand pflegen.
 
 ## Layouts
 
@@ -47,7 +47,7 @@ Kopfzeile → Eintrag mit Quelle **Widget-Wert** oder **Text** (alle Layouts au�
 | --- | --- | --- |
 | Hinweise gesamt (`status:hints`) | `{hints}` | wie der Chip |
 | Geräte gesamt (`status:devices`) | `{devices}` | überwachte Geräte, ohne ausgeblendete und „Nie mehr melden“ |
-| Batterien: Hinweise / Geräte (`status:battery:hints` …) | `{battery_hints}` `{battery_devices}` | ebenso `window_`, `light_`, `unreach_`, `alarm_` |
+| Batterien: Hinweise / Geräte (`status:battery:hints` …) | `{battery_hints}` `{battery_devices}` | ebenso `window_`, `light_`, `unreach_`, `alarm_`, `update_` |
 
 Beispiel: `{hints} Hinweise von {devices} Geräten`. Zeigt ein Eintrag „Hinweise gesamt“ bzw. `{hints}`, entfällt der eigene Chip von selbst (nicht im Layout `count`). Haken **Als Chip** am Eintrag = Hintergrund wie beim Chip; Hinweis-Zahlen ohne eigene Farbe färben sich nach Schwere (grün, orange, rot).
 
@@ -133,6 +133,21 @@ Neben jedem Feld „Zusätzliche … Datenpunkte“ hängt **+ Datenpunkt** einz
 | Rolle `value.window`, `value.door` (hm-rega, z. B. HM-Sec-SCo 0/1) | immer |
 | Zustände geschlossen / gekippt / offen (Drehgriff) | immer |
 | `WINDOW_STATE` (Thermostat, Heizgruppe) oder HomeMatic-Gruppe (`INT…`) | nur in Räumen ohne eigenen Fensterkontakt |
+
+## Firmware-Updates erkennen
+
+Kategorie **Firmware-Updates** (`catUpdate`) ist als einzige von Haus aus **aus** – im Tab Kategorien einschalten.
+
+| Adapter | Datenpunkt | Update wartet bei |
+| --- | --- | --- |
+| HomeMatic (hm-rpc) | `…0.UPDATE_PENDING` | `true` |
+| zigbee2mqtt | `…update_available` / `…update.state` | `true` / `available` |
+| Shelly | `…firmware` | `true` |
+| UniFi | `…upgradable` | `true` |
+| sonst | Endung `update_available`, `update_pending`, `new_firmware`, `upgrade_available`, `update_state` … | `true`/`1`, `available`, `NEW_FIRMWARE_AVAILABLE`, `READY_FOR_UPDATE` |
+| eigene | „Zusätzliche Update-Datenpunkte“ (`updateExtraPatterns`, Text oder `/regex/`) | wie oben |
+
+Zeile: „Update verfügbar“, während des Updates (`updating`) „Update läuft“. Knöpfe wie Shellys `firmwareupdate` zählen nicht. Keine Merkliste, kein Verlauf; ein bewusst ausgelassenes Update über „Einzelne Datenpunkte ausblenden“ wegnehmen.
 
 ## Einzelne Datenpunkte ausblenden
 

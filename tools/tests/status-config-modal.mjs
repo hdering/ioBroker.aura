@@ -70,7 +70,7 @@ async function openEditor(viewport, options = {}, objects = { state: [], device:
     check('panel keeps "Sortierung"', (await panel.locator('label:text-is("Sortierung")').count()) === 1);
     check(
         'panel summary counts the categories',
-        (await page.locator('[data-status-config-summary]').textContent()).includes('5 von 5 Kategorien'),
+        (await page.locator('[data-status-config-summary]').textContent()).includes('5 von 6 Kategorien'),
     );
 
     await page.locator('[data-status-config-open]').click();
@@ -126,6 +126,19 @@ async function openEditor(viewport, options = {}, objects = { state: [], device:
         await dlg.locator(`[data-status-cat-detail="${cat}"] [data-extra-patterns="${key}"] input`).fill('mqtt.0.x.');
         check(`extra ${cat} patterns write the option`, (await opts())?.[key] === 'mqtt.0.x.');
     }
+    // Firmware updates (#1070): off by default, greyed until switched on, then its own field.
+    await dlg.locator('[data-status-cat="update"] button').first().click();
+    check(
+        'update category starts switched off',
+        (await dlg.locator('[data-status-cat-detail="update"] > .aura-cfg-unavailable').count()) === 1,
+    );
+    await dlg.locator('[data-status-cat="update"] [role="switch"]').click();
+    check('list switch writes catUpdate', (await opts())?.catUpdate === true, JSON.stringify(await opts()));
+    await dlg
+        .locator('[data-status-cat-detail="update"] [data-extra-patterns="updateExtraPatterns"] input')
+        .fill('/info.newfw$/');
+    check('extra update patterns write the option', (await opts())?.updateExtraPatterns === '/info.newfw$/');
+    await dlg.locator('[data-status-cat="light"] button').first().click();
     // "+ Datenpunkt" opens the datapoint picker on top of the dialog; closing it keeps the field.
     await dlg.locator('[data-extra-patterns="lightExtraPatterns"] [data-extra-pick]').click();
     const picker = page.locator('.fixed.inset-0.bg-black\\/70');

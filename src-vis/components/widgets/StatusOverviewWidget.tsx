@@ -16,6 +16,7 @@ import {
     Zap,
     RotateCcw,
     Clock,
+    Download,
     type LucideIcon,
 } from 'lucide-react';
 import type { WidgetProps, ioBrokerState } from '../../types';
@@ -60,6 +61,7 @@ import {
     compareItems,
     isStatusLoading,
     CATEGORY_ORDER,
+    isCategoryOn,
     SEVERITY_COLOR,
     LATCH_CATEGORIES,
     latchEnabled,
@@ -169,6 +171,7 @@ const CATEGORY_META: Record<CategoryKey, { Icon: LucideIcon; label: string }> = 
     unreach: { Icon: WifiOff, label: 'Nicht erreichbar' },
     battery: { Icon: BatteryLow, label: 'Batterien' },
     light: { Icon: Lightbulb, label: 'Lichter' },
+    update: { Icon: Download, label: 'Firmware-Updates' },
 };
 
 /** Compact "how long ago" for open windows, e.g. "gerade", "seit 5 min", "seit 2 h". */
@@ -849,14 +852,7 @@ function StatusOverviewLive({ config, editMode }: WidgetProps) {
     const fillCount = useProbeFill() && maxRows ? maxRows + 1 : 0;
     const allItems = useMemo<StatusItem[]>(() => {
         if (!fillCount) return discoveredItems;
-        const on: Record<CategoryKey, boolean | undefined> = {
-            alarm: opts.catAlarm,
-            window: opts.catWindow,
-            unreach: opts.catUnreach,
-            battery: opts.catBattery,
-            light: opts.catLight,
-        };
-        const cat = CATEGORY_ORDER.find((c) => on[c] !== false) ?? 'window';
+        const cat = CATEGORY_ORDER.find((c) => isCategoryOn(opts, c)) ?? 'window';
         return Array.from({ length: fillCount }, (_, i) => ({
             id: `__probe.${i}`,
             name: PROBE_FILL_NAME,
@@ -969,14 +965,7 @@ function StatusOverviewLive({ config, editMode }: WidgetProps) {
     // Free-choice background for an attention row/tile (solid), else undefined → default tint.
     const alertBgFor = (item: StatusItem) =>
         item.severity !== 'ok' ? opts.categoryBgColors?.[item.category] : undefined;
-    const enabledCats = CATEGORY_ORDER.filter(
-        (c) =>
-            (c === 'battery' && opts.catBattery !== false) ||
-            (c === 'window' && opts.catWindow !== false) ||
-            (c === 'light' && opts.catLight !== false) ||
-            (c === 'unreach' && opts.catUnreach !== false) ||
-            (c === 'alarm' && opts.catAlarm !== false),
-    );
+    const enabledCats = CATEGORY_ORDER.filter((c) => isCategoryOn(opts, c));
 
     const showTitle = opts.showTitle !== false && !!config.title;
     // A header item already showing the hint count replaces the chip (#1011).

@@ -338,6 +338,14 @@ eq('status: totals first, then the enabled categories', soKeys, [
     'status:unreach:devices',
 ]);
 eq('status: none for the history layout', m.widgetValueOptions({ ...so, layout: 'history' }), []);
+eq(
+    'status: firmware updates only when switched on (#1070)',
+    m
+        .widgetValueOptions({ ...so, options: { ...so.options, catUpdate: true } })
+        .map((o) => o.key)
+        .filter((k) => k.startsWith('status:update:')),
+    ['status:update:hints', 'status:update:devices'],
+);
 ok('status: widget value counts as status', m.itemUsesStatus(item({ source: 'widget', widgetValue: 'status:hints' })));
 ok('status: {devices} in a text', m.itemUsesStatus(item({ source: 'text', text: '{hints} von {devices}' })));
 ok(

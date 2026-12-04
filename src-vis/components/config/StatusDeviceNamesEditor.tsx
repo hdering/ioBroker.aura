@@ -16,6 +16,7 @@ export const CAT_LABEL: Record<CategoryKey, string> = {
     light: 'Licht',
     alarm: 'Alarm',
     unreach: 'Offline',
+    update: 'Update',
 };
 
 /** The discovered candidates folded into one row per device, sorted by room and name. */

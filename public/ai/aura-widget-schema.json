@@ -1,7 +1,7 @@
 {
   "$meta": {
     "name": "AURA widget schema",
-    "auraVersion": "1.14.1",
+    "auraVersion": "1.16.0",
     "generator": "tools/schema/gen-widget-schema.mjs",
     "purpose": "Describes every AURA widget type so a JSON widget/tab config can be generated and pasted into the dashboard editor (\"Widget importieren\").",
     "usage": [
@@ -6976,7 +6976,8 @@
         "window",
         "light",
         "unreach",
-        "alarm"
+        "alarm",
+        "update"
       ]
     },
     "StatusRowAction": {
@@ -22948,6 +22949,10 @@
         "catUnreach": {
           "type": "boolean"
         },
+        "catUpdate": {
+          "type": "boolean",
+          "description": "Kategorie Firmware-Updates (Standard false - als einzige Kategorie aus, bis sie eingeschaltet wird): Geräte mit wartendem Firmware-Update, Zeile „Update verfügbar“ bzw. „Update läuft“. Erkannt nach Namen: boolesch UPDATE_PENDING (HomeMatic), update_available (zigbee2mqtt), firmware (Shelly), upgradable (UniFi); Text update_state / update.state mit \"available\". Andere Namen über updateExtraPatterns. Keine Merkliste, kein Verlauf."
+        },
         "catWindow": {
           "type": "boolean",
           "onlyLayouts": [
@@ -22977,6 +22982,9 @@
               "type": "string"
             },
             "alarm": {
+              "type": "string"
+            },
+            "update": {
               "type": "string"
             }
           },
@@ -23009,6 +23017,9 @@
             },
             "alarm": {
               "type": "string"
+            },
+            "update": {
+              "type": "string"
             }
           },
           "description": "Per-category highlight colour for devices in an attention state (default: per-severity).",
@@ -23029,7 +23040,7 @@
             "devices",
             "both"
           ],
-          "description": "Zahl neben einer Kategorie-Überschrift („Batterien 3“): \"hints\" (Standard) = Hinweise der Kategorie, \"devices\" = überwachte Geräte der Kategorie, \"both\" = „3 / 10“. Überschriften gibt es im Layout default sowie table/twoline ab zwei Kategorien. Dieselben Zahlen stehen als headerItems bereit: source \"widget\" mit widgetValue \"status:hints\" | \"status:devices\" | \"status:<battery|window|light|unreach|alarm>:hints|devices\", oder als Text-Platzhalter {hints} {devices} {battery_hints} {battery_devices} … Zeigt ein headerItem \"status:hints\" bzw. {hints}, entfällt der eigene Zähler-Chip (showCount) von selbst – nicht doppelt anlegen.",
+          "description": "Zahl neben einer Kategorie-Überschrift („Batterien 3“): \"hints\" (Standard) = Hinweise der Kategorie, \"devices\" = überwachte Geräte der Kategorie, \"both\" = „3 / 10“. Überschriften gibt es im Layout default sowie table/twoline ab zwei Kategorien. Dieselben Zahlen stehen als headerItems bereit: source \"widget\" mit widgetValue \"status:hints\" | \"status:devices\" | \"status:<battery|window|light|unreach|alarm|update>:hints|devices\", oder als Text-Platzhalter {hints} {devices} {battery_hints} {battery_devices} … Zeigt ein headerItem \"status:hints\" bzw. {hints}, entfällt der eigene Zähler-Chip (showCount) von selbst – nicht doppelt anlegen.",
           "onlyLayouts": [
             "default",
             "table",
@@ -23565,6 +23576,10 @@
             "minimal",
             "count"
           ]
+        },
+        "updateExtraPatterns": {
+          "type": "string",
+          "description": "Zusätzliche Firmware-Update-Datenpunkte, deren Name die Erkennung nicht kennt (Text oder /regex/, kommagetrennt). Jeder Treffer zählt als Update-Hinweis: true/1 oder ein Text wie \"available\" = Update verfügbar, \"updating\" = läuft, jeder andere Text = aktuell. Wirkt nur mit catUpdate."
         },
         "valueFilter": {
           "type": "string",

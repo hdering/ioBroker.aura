@@ -231,7 +231,7 @@ export function listEntries(config: WidgetConfig): EntryLike[] {
 // Computed by the widget body (discovery, battery gate, latch) and published to
 // store/widgetValuesStore — the only values here that do not come from config + states.
 
-export const STATUS_CATS = ['battery', 'window', 'light', 'unreach', 'alarm'] as const;
+export const STATUS_CATS = ['battery', 'window', 'light', 'unreach', 'alarm', 'update'] as const;
 export type StatusCat = (typeof STATUS_CATS)[number];
 const STATUS_CAT_OPTION: Record<StatusCat, string> = {
     battery: 'catBattery',
@@ -239,6 +239,7 @@ const STATUS_CAT_OPTION: Record<StatusCat, string> = {
     light: 'catLight',
     unreach: 'catUnreach',
     alarm: 'catAlarm',
+    update: 'catUpdate',
 };
 
 /** Whether the widget publishes status counts (the live layouts of the status overview). */
@@ -249,7 +250,10 @@ export function hasStatusValues(config: WidgetConfig): boolean {
 /** The enabled categories, in display order. */
 export function statusCats(config: WidgetConfig): StatusCat[] {
     const o = config.options ?? {};
-    return STATUS_CATS.filter((c) => o[STATUS_CAT_OPTION[c]] !== false);
+    // Firmware updates are off unless switched on (#1070) - mirror of isCategoryOn.
+    return STATUS_CATS.filter((c) =>
+        c === 'update' ? o[STATUS_CAT_OPTION[c]] === true : o[STATUS_CAT_OPTION[c]] !== false,
+    );
 }
 
 /**

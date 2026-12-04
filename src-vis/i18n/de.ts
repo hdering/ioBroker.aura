@@ -3944,6 +3944,8 @@ export const de = {
     'hdr.val.status.unreach.devices': 'Erreichbarkeit: Geräte',
     'hdr.val.status.alarm.hints': 'Alarm: Hinweise',
     'hdr.val.status.alarm.devices': 'Alarm: Geräte',
+    'hdr.val.status.update.hints': 'Firmware-Updates: Hinweise',
+    'hdr.val.status.update.devices': 'Firmware-Updates: Geräte',
     'hdr.decimals': 'Nachkommastellen',
     'hdr.decimalsAuto': 'Stellen',
     'hdr.unit': 'Einheit',

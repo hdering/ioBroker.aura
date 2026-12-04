@@ -3906,6 +3906,8 @@ export const en: Record<TranslationKey, string> = {
     'hdr.val.status.unreach.devices': 'Reachability: devices',
     'hdr.val.status.alarm.hints': 'Alarm: hints',
     'hdr.val.status.alarm.devices': 'Alarm: devices',
+    'hdr.val.status.update.hints': 'Firmware updates: hints',
+    'hdr.val.status.update.devices': 'Firmware updates: devices',
     'hdr.decimals': 'Decimals',
     'hdr.decimalsAuto': 'Digits',
     'hdr.unit': 'Unit',

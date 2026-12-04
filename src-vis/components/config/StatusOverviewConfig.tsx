@@ -8,6 +8,8 @@ import {
     customDeviceName,
     discoverStatusCandidates,
     CATEGORY_ORDER,
+    CATEGORY_OPTION,
+    isCategoryOn,
     BATTERY_KINDS,
     DEFAULT_BATTERY_KINDS,
     DEFAULT_BATTERY_VOLT_THRESHOLD,
@@ -84,15 +86,10 @@ const CAT_LABEL: Record<CategoryKey, string> = {
     light: 'Eingeschaltete Lichter',
     alarm: 'Rauch- & Wasser-Alarme',
     unreach: 'Nicht erreichbar / offline',
+    update: 'Firmware-Updates',
 };
 /** The on/off option of each category. */
-const CAT_OPTION = {
-    window: 'catWindow',
-    battery: 'catBattery',
-    light: 'catLight',
-    alarm: 'catAlarm',
-    unreach: 'catUnreach',
-} as const satisfies Record<CategoryKey, keyof StatusOverviewOptions>;
+const CAT_OPTION = CATEGORY_OPTION;
 
 /** The categories the Merkliste can remember, in panel order, and their option keys. */
 const LATCH_TOGGLES: { cat: 'battery' | 'unreach' | 'alarm'; label: string; short: string }[] = [
@@ -305,6 +302,8 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
         o.catLight,
         o.catUnreach,
         o.catAlarm,
+        o.catUpdate,
+        o.updateExtraPatterns,
         o.includeLowbatBoolean,
         o.batteryKinds,
         o.batteryExtraPatterns,
@@ -397,6 +396,7 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
         battery: '#f59e0b',
         light: '#f59e0b',
         unreach: '#f59e0b',
+        update: '#3b82f6',
     };
     const setCatColor = (cat: CategoryKey, color: string | null) => {
         const next = { ...(o.categoryColors ?? {}) };
@@ -570,7 +570,7 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
         set((patch.showAllClear === true ? { showAllClear: undefined } : patch) as Partial<StatusOverviewOptions>);
 
     // ── Dialog "Statusübersicht konfigurieren" ──────────────────────────────────────────
-    const catEnabled = (cat: CategoryKey) => o[CAT_OPTION[cat]] !== false;
+    const catEnabled = (cat: CategoryKey) => isCategoryOn(o, cat);
     const activeCatCount = CATEGORY_ORDER.filter(catEnabled).length;
     const excludedCount = o.excludeIds?.length ?? 0;
     const openConfig = (tab: StatusTab = 'categories') => setCfgTab(tab);
@@ -670,7 +670,12 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
 
     /** "Zusätzliche … Datenpunkte": ids or /regex/ that join a category whatever their role. */
     const extraField = (
-        key: 'batteryExtraPatterns' | 'alarmExtraPatterns' | 'windowExtraPatterns' | 'lightExtraPatterns',
+        key:
+            | 'batteryExtraPatterns'
+            | 'alarmExtraPatterns'
+            | 'windowExtraPatterns'
+            | 'lightExtraPatterns'
+            | 'updateExtraPatterns',
         label: string,
         placeholder: string,
         hint: string,
@@ -913,6 +918,23 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
                             label="Bei diesen Mustern bedeutet FALSE = offline (gilt für alle Widgets)"
                         />
                         {latchToggle('unreach')}
+                    </>
+                );
+            case 'update':
+                return (
+                    <>
+                        <CatColor cat="update" />
+                        <p className={hintCls} style={hintStyle}>
+                            Erkannt werden UPDATE_PENDING (HomeMatic), update_available bzw. update.state (zigbee2mqtt),
+                            firmware (Shelly), upgradable (UniFi) und ähnlich benannte Datenpunkte. Zeile: „Update
+                            verfügbar“ bzw. „Update läuft“.
+                        </p>
+                        {extraField(
+                            'updateExtraPatterns',
+                            'Zusätzliche Update-Datenpunkte',
+                            '/.info.update$/',
+                            'Für Geräte, deren Update-Hinweis anders heißt. Kommagetrennt; jeder Treffer zählt als Update-Hinweis: true bzw. 1 oder ein Text wie „available“ = Update verfügbar.',
+                        )}
                     </>
                 );
         }

@@ -17,7 +17,7 @@ import type { NameFilterRule } from './nameFilter';
 import type { RowPopupOptions } from './rowClickAction';
 
 export type Severity = 'crit' | 'warn' | 'ok';
-export type CategoryKey = 'battery' | 'window' | 'light' | 'unreach' | 'alarm';
+export type CategoryKey = 'battery' | 'window' | 'light' | 'unreach' | 'alarm' | 'update';
 /** Kinds of battery datapoints (option batteryKinds, #1000). */
 export type BatteryKind = 'bool' | 'percent' | 'volt' | 'millivolt';
 export const BATTERY_KINDS: BatteryKind[] = ['bool', 'percent', 'volt', 'millivolt'];
@@ -56,7 +56,30 @@ export function isSingleCell(type: string | null | undefined, quantity: number |
 }
 
 // Ordered by urgency: safety alarms and open contacts first, maintenance last.
-export const CATEGORY_ORDER: CategoryKey[] = ['alarm', 'window', 'unreach', 'battery', 'light'];
+export const CATEGORY_ORDER: CategoryKey[] = ['alarm', 'window', 'unreach', 'battery', 'light', 'update'];
+
+/** The on/off option of each category. */
+export const CATEGORY_OPTION = {
+    battery: 'catBattery',
+    window: 'catWindow',
+    light: 'catLight',
+    unreach: 'catUnreach',
+    alarm: 'catAlarm',
+    update: 'catUpdate',
+} as const satisfies Record<CategoryKey, keyof StatusOverviewOptions>;
+
+/**
+ * Is a category switched on? All are on unless switched off - except firmware updates
+ * (#1070), which came later: on by default they would turn up unasked in every existing
+ * widget, its count and its published list.
+ */
+export function isCategoryOn(opts: Partial<StatusOverviewOptions>, cat: CategoryKey): boolean {
+    const v = opts[CATEGORY_OPTION[cat]];
+    return cat === 'update' ? v === true : v !== false;
+}
+
+/** Colour of a pending firmware update - a notice, not a fault. */
+export const UPDATE_COLOR = 'var(--badge-info, #3b82f6)';
 
 /** Severity colours as theme tokens so the widget adapts to every theme. */
 export const SEVERITY_COLOR: Record<Severity, string> = {
@@ -188,6 +211,7 @@ export interface StatusOverviewOptions extends RowPopupOptions {
     catLight?: boolean;
     catUnreach?: boolean;
     catAlarm?: boolean;
+    catUpdate?: boolean; // pending firmware updates (default false, #1070)
     // Battery
     batteryThreshold?: number; // % (default 20)
     includeLowbatBoolean?: boolean; // also match boolean LOWBAT-style DPs (default true)
@@ -207,6 +231,7 @@ export interface StatusOverviewOptions extends RowPopupOptions {
     alarmExtraPatterns?: string; // extra smoke/water alarm DPs the roles miss (MQTT, scripts): comma list, text or /regex/; true/1 = alarm
     windowExtraPatterns?: string; // extra window/door contacts the roles miss: comma list, text or /regex/; read like any contact (true/open/2 = open)
     lightExtraPatterns?: string; // extra lamps the roles miss: comma list, text or /regex/; boolean = on/off, number = brightness
+    updateExtraPatterns?: string; // extra firmware-update DPs the built-in names miss: comma list, text or /regex/; true/1 or a text like "available" = update pending
     batteryExtraPatterns?: string; // extra battery DPs the roles miss (MQTT, scripts): comma list, text or /regex/; number/text = level in %, boolean = LOWBAT (true = weak)
     // Reachability (global escape hatch — merged from config store)
     offlineExtraPatterns?: string; // extra DP id patterns to treat as offline indicators (text or /regex/)
@@ -437,6 +462,7 @@ export function categoryOf(
     if (opts.catAlarm !== false && matchesAlarmExtra(dp, opts)) return 'alarm';
     if (opts.catWindow !== false && matchesWindowExtra(dp, opts)) return 'window';
     if (opts.catLight !== false && matchesLightExtra(dp, opts)) return 'light';
+    if (opts.catUpdate === true && matchesUpdateExtra(dp, opts)) return 'update';
     if (opts.catAlarm !== false && isAlarmRole(r)) return 'alarm';
     if (opts.catWindow !== false) {
         if (isWindowRole(r)) return 'window';
@@ -452,6 +478,7 @@ export function categoryOf(
             if (dp.type === 'boolean' && UNREACH_ID_FRAGMENTS.some((f) => id.includes(f))) return 'unreach';
         }
     }
+    if (opts.catUpdate === true && isUpdateDp(dp)) return 'update';
     if (opts.catBattery !== false) {
         const kinds = batteryKindsOf(opts);
         const kind = batteryKindOf(dp);
@@ -657,6 +684,83 @@ export function matchesBatteryExtra(dp: DatapointEntry, opts: StatusOverviewOpti
     return patterns.length > 0 && patterns.some((p) => matchesIdPattern(dp.id, p));
 }
 
+/** User-defined extra firmware-update DPs (option updateExtraPatterns, #1070). */
+export function matchesUpdateExtra(dp: DatapointEntry, opts: StatusOverviewOptions): boolean {
+    const patterns = splitList(opts.updateExtraPatterns);
+    return patterns.length > 0 && patterns.some((p) => matchesIdPattern(dp.id, p));
+}
+
+/**
+ * Last id segments of a boolean "firmware update available" flag (#1070): HomeMatic
+ * UPDATE_PENDING, zigbee2mqtt update_available, UniFi upgradable, ...
+ */
+const UPDATE_FLAG_NAMES = new Set([
+    'update_pending',
+    'updatepending',
+    'update_available',
+    'updateavailable',
+    'firmware_update_available',
+    'firmwareupdateavailable',
+    'firmware_available',
+    'new_firmware',
+    'newfirmware',
+    'new_firmware_available',
+    'upgradable',
+    'upgradeable',
+    'upgrade_available',
+]);
+
+/** Last id segments of a text state that names the update state ("available", "idle", ...). */
+const UPDATE_STATE_NAMES = new Set(['update_state', 'updatestate', 'firmware_update_state', 'ota_state']);
+
+/** Text values of such a state that mean an update is waiting. */
+const UPDATE_STATE_PENDING = new Set([
+    'available',
+    'update_available',
+    'new_firmware_available',
+    'ready_for_update',
+    'do_update_pending',
+    'pending',
+]);
+
+/** Text values that mean the update is running right now. */
+const UPDATE_STATE_RUNNING = new Set(['updating', 'performing_update', 'in_progress', 'installing']);
+
+/**
+ * A datapoint that says whether a device has a firmware update waiting (#1070). By name,
+ * as no ioBroker role covers it: a boolean flag (UPDATE_PENDING, update_available, Shelly
+ * `firmware`, UniFi `upgradable`) or a text state (`update_state`, zigbee2mqtt `update.state`).
+ * Buttons that start the update (Shelly `firmwareupdate`) are no indicator.
+ */
+export function isUpdateDp(dp: DatapointEntry): boolean {
+    const r = (dp.role ?? '').toLowerCase();
+    if (r.startsWith('button')) return false;
+    if (r === 'indicator.update' || r === 'indicator.firmware') return true;
+    const id = dp.id.toLowerCase();
+    const last = id.slice(id.lastIndexOf('.') + 1);
+    if (dp.type === 'boolean') {
+        if (UPDATE_FLAG_NAMES.has(last)) return true;
+        // Shelly: <device>.firmware = "new firmware available"
+        return last === 'firmware' && id.startsWith('shelly.');
+    }
+    if (dp.type === 'string' || dp.type === 'mixed') {
+        return UPDATE_STATE_NAMES.has(last) || id.endsWith('.update.state');
+    }
+    return false;
+}
+
+/** 'pending' | 'running' | null - what a firmware-update datapoint's value says. */
+export function updateStateOf(val: unknown): 'pending' | 'running' | null {
+    if (typeof val === 'string') {
+        const s = val.trim().toLowerCase();
+        if (UPDATE_STATE_RUNNING.has(s)) return 'running';
+        if (UPDATE_STATE_PENDING.has(s)) return 'pending';
+        // Any other text ("idle", "UP_TO_DATE") is no update; only a stringified flag is.
+        return s === 'true' || s === '1' ? 'pending' : null;
+    }
+    return isOn(val) ? 'pending' : null;
+}
+
 /**
  * A battery datapoint whose value is the level in % rather than a LOWBAT flag. A user
  * pattern hit counts as a level unless it is a boolean - MQTT states are often "mixed"
@@ -806,6 +910,17 @@ export function evaluateItem(
         const offline = reachSemantics ? !isOn(val) : isOn(val);
         if (!offline) return ok('Online');
         return { ...base, severity: 'warn', label: 'Offline', color: SEVERITY_COLOR.warn };
+    }
+
+    if (cat === 'update') {
+        const st = updateStateOf(val);
+        if (!st) return ok('Aktuell');
+        return {
+            ...base,
+            severity: 'warn',
+            label: st === 'running' ? 'Update läuft' : 'Update verfügbar',
+            color: UPDATE_COLOR,
+        };
     }
 
     if (cat === 'alarm') {
@@ -1638,6 +1753,8 @@ export const STATUS_DISCOVERY_KEYS = [
     'catLight',
     'catUnreach',
     'catAlarm',
+    'catUpdate',
+    'updateExtraPatterns',
     'alarmExtraPatterns',
     'windowExtraPatterns',
     'lightExtraPatterns',

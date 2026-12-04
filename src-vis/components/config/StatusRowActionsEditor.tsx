@@ -21,6 +21,7 @@ const CAT_LABEL: Record<CategoryKey, string> = {
     unreach: 'Nicht erreichbar',
     battery: 'Batterien',
     light: 'Lichter',
+    update: 'Firmware-Updates',
 };
 
 /**

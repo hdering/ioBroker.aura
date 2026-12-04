@@ -1111,6 +1111,8 @@ export const WIDGET_OPTION_NOTES = {
             'alarmExtraPatterns',
             'windowExtraPatterns',
             'lightExtraPatterns',
+            'catUpdate',
+            'updateExtraPatterns',
             'batteryVoltThreshold',
             'batteryVoltThreshold1Cell',
             'lightRoleScope',
@@ -1158,7 +1160,7 @@ export const WIDGET_OPTION_NOTES = {
                     'Kategorie, "devices" = überwachte Geräte der Kategorie, "both" = „3 / 10“. Überschriften gibt es ' +
                     'im Layout default sowie table/twoline ab zwei Kategorien. Dieselben Zahlen stehen als headerItems ' +
                     'bereit: source "widget" mit widgetValue "status:hints" | "status:devices" | ' +
-                    '"status:<battery|window|light|unreach|alarm>:hints|devices", oder als Text-Platzhalter ' +
+                    '"status:<battery|window|light|unreach|alarm|update>:hints|devices", oder als Text-Platzhalter ' +
                     '{hints} {devices} {battery_hints} {battery_devices} … Zeigt ein headerItem "status:hints" bzw. {hints}, ' +
                     'entfällt der eigene Zähler-Chip (showCount) von selbst – nicht doppelt anlegen.',
             },
@@ -1171,6 +1173,26 @@ export const WIDGET_OPTION_NOTES = {
                     '(Text oder /regex/, kommagetrennt). Jeder Treffer zählt als Batterie, vor allen Rollen: Zahl oder ' +
                     'Text = Ladestand in % gegen batteryThreshold, boolesch = LOWBAT (true = schwach). Eng fassen – ' +
                     'ein Hausspeicher (SoC in %) würde sonst als schwache Batterie gemeldet. Wirkt nur mit catBattery.',
+            },
+        ],
+        [
+            'catUpdate',
+            {
+                description:
+                    'Kategorie Firmware-Updates (Standard false - als einzige Kategorie aus, bis sie eingeschaltet ' +
+                    'wird): Geräte mit wartendem Firmware-Update, Zeile „Update verfügbar“ bzw. „Update läuft“. ' +
+                    'Erkannt nach Namen: boolesch UPDATE_PENDING (HomeMatic), update_available (zigbee2mqtt), ' +
+                    'firmware (Shelly), upgradable (UniFi); Text update_state / update.state mit "available". ' +
+                    'Andere Namen über updateExtraPatterns. Keine Merkliste, kein Verlauf.',
+            },
+        ],
+        [
+            'updateExtraPatterns',
+            {
+                description:
+                    'Zusätzliche Firmware-Update-Datenpunkte, deren Name die Erkennung nicht kennt (Text oder ' +
+                    '/regex/, kommagetrennt). Jeder Treffer zählt als Update-Hinweis: true/1 oder ein Text wie ' +
+                    '"available" = Update verfügbar, "updating" = läuft, jeder andere Text = aktuell. Wirkt nur mit catUpdate.',
             },
         ],
         [
