@@ -171,6 +171,13 @@ So the path of any release is: `-nextN` test build → **Latest** (published, on
 
 _Older releases: see [CHANGELOG_OLD.md](CHANGELOG_OLD.md)._
 
+### 1.17.0 (2026-12-04)
+- 🐛 **Bug fix:** Section menu - the open drawer sometimes showed the global theme instead of the layout's own light/dark design ([#1067](https://github.com/hdering/ioBroker.aura/issues/1067))
+- 🐛 **Bug fix:** Announcements - output to a Sonos speaker (`sonos.N.root.<IP>.tts`) now plays: Sonos only plays audio files, so Aura sends it the URL of an MP3 of the online voice instead of the text ([#1068](https://github.com/hdering/ioBroker.aura/issues/1068))
+- 🐛 **Bug fix:** Section bar - with a menu element (e.g. the clock) the sections only used half of the bar and were cut off although there was room up to the element; they now take all the free width ([#1069](https://github.com/hdering/ioBroker.aura/issues/1069))
+- 🌟 **New feature:** Status overview - new category "Firmware updates" (off by default): lists devices with a pending firmware update (HomeMatic UPDATE_PENDING, zigbee2mqtt, Shelly, UniFi and similarly named datapoints, plus own patterns) ([#1070](https://github.com/hdering/ioBroker.aura/issues/1070))
+
+
 ### 1.16.0 (2026-12-03)
 - 🐛 **Bug fix:** Editor - saving while another admin session saved changes in the meantime no longer overwrites them; both sessions' edits are merged (a value changed in both keeps the one being saved); a banner in the admin now tells you when another session saved
 
@@ -275,6 +282,7 @@ Permission is hereby granted, free of charge, to any person obtaining a copy of 
 The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
 
 
 
