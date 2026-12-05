@@ -1179,6 +1179,15 @@ export interface WidgetHeaderItem {
 // window / lock, issue #792): a two-state symbol driven by one datapoint,
 // optionally switched by a click on it.
 
+/** A device with its own power metering, drawn as its own bracket below the evcc energy bar. */
+export interface EvccBarConsumer {
+    id: string; // unique within the widget
+    label: string; // name in the tooltip
+    datapoint: string; // power datapoint; W or kW (read from common.unit), may carry a JSON path
+    icon?: string; // icon name; default a plug
+    inHome?: boolean; // part of the house consumption (default true): taken out of the house bracket
+}
+
 /** Corner of the widget the status row sits in (standard layouts; the custom grid places it as a cell). */
 export type StatusPosition = 'bottom-right' | 'bottom-left' | 'top-right' | 'top-left';
 

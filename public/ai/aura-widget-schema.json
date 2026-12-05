@@ -5765,6 +5765,35 @@
         }
       }
     },
+    "EvccBarConsumer": {
+      "type": "object",
+      "fields": {
+        "id": {
+          "type": "string",
+          "required": true,
+          "description": "unique within the widget"
+        },
+        "label": {
+          "type": "string",
+          "required": true,
+          "description": "name in the tooltip"
+        },
+        "datapoint": {
+          "type": "string",
+          "required": true,
+          "description": "power datapoint; W or kW (read from common.unit), may carry a JSON path",
+          "datapoint": true
+        },
+        "icon": {
+          "type": "string",
+          "description": "icon name; default a plug"
+        },
+        "inHome": {
+          "type": "boolean",
+          "description": "part of the house consumption (default true): taken out of the house bracket"
+        }
+      }
+    },
     "WakeUpMode": {
       "type": "string",
       "enum": [
@@ -15169,6 +15198,19 @@
           "type": "number",
           "default": 0.6,
           "description": "Untere Grenze der automatischen Skalierung."
+        },
+        "barConsumers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "ref": "EvccBarConsumer"
+          },
+          "description": "Nur Layout \"bar\": Geräte mit eigener Leistungsmessung (z. B. Messsteckdose) als eigene Klammer unter dem Balken. Mit inHome (Standard true) wird ihre Leistung vom Hausverbrauch abgezogen, weil evccs homePower sie schon enthält."
+        },
+        "barGroupLoadpoints": {
+          "type": "boolean",
+          "default": true,
+          "description": "Nur Layout \"bar\": alle Ladepunkte unter einer gemeinsamen Klammer wie in evcc (Standard an). Icon: nur Heizungen = Flamme, nur Fahrzeuge = Auto, gemischt = Stecker."
         },
         "batteryColor": {
           "type": "string",

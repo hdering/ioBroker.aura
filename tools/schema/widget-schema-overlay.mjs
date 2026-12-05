@@ -2605,6 +2605,14 @@ export const WIDGET_OPTION_NOTES = {
                 'Anzahl der Ladepunkte für die Karten. Das Layout "bar" liest unabhängig davon alle Ladepunkte der evcc-Instanz.',
         },
         visibleLoadpoints: { description: 'Welche Ladepunkte angezeigt werden.' },
+        barGroupLoadpoints: {
+            description:
+                'Nur Layout "bar": alle Ladepunkte unter einer gemeinsamen Klammer wie in evcc (Standard an). Icon: nur Heizungen = Flamme, nur Fahrzeuge = Auto, gemischt = Stecker.',
+        },
+        barConsumers: {
+            description:
+                'Nur Layout "bar": Geräte mit eigener Leistungsmessung (z. B. Messsteckdose) als eigene Klammer unter dem Balken. Mit inHome (Standard true) wird ihre Leistung vom Hausverbrauch abgezogen, weil evccs homePower sie schon enthält.',
+        },
         showLoadpoints: { description: 'Ladepunkte anzeigen.' },
         showBattery: { description: 'Hausspeicher anzeigen.' },
         pvPowerDatapoint: { description: 'Datenpunkt der PV-Erzeugung; ueberschreibt die Datenquelle (Watt).' },

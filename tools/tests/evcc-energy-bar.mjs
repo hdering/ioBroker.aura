@@ -59,10 +59,14 @@ async function show(v) {
         [`${PREFIX}.loadpoint.3.status.chargePower`]: v.lp3 ?? 0,
         [`${PREFIX}.loadpoint.3.status.title`]: 'Heizstab',
         [`${PREFIX}.loadpoint.3.status.chargerFeatureHeating`]: true,
+        'demo.bar.washer': v.washer ?? 0,
+        'demo.bar.sauna': v.sauna ?? 0,
+        ...v.extra,
     };
     const id = `bar${++n}`;
     await page.evaluate(
-        ([id, values, dps, prefix, count]) => {
+        ([id, values, dps, prefix, count, opts]) => {
+            window.__auraShot.mockObject({ 'demo.bar.kw': { type: 'state', common: { unit: 'kW' } } });
             window.__auraShot.mockServerState(values);
             window.__auraShot.mock(values);
             window.__auraShot.showWidgets([
@@ -79,11 +83,12 @@ async function show(v) {
                         showBattery: true,
                         powerUnit: 'auto',
                         ...dps,
+                        ...opts,
                     },
                 },
             ]);
         },
-        [id, values, DPS, PREFIX, v.count ?? 2],
+        [id, values, DPS, PREFIX, v.count ?? 2, v.opts ?? {}],
     );
     // Offline dev server: the widget reads the socket's connected flag at mount and
     // draws only 'no connection' — play a reconnect once it is there.
@@ -112,6 +117,15 @@ const read = (id) =>
             ),
             barW: Math.round(root.querySelector('.aura-ebar-bar').getBoundingClientRect().width),
         };
+    }, id);
+
+const lpIcon = (id) =>
+    page.evaluate((id) => {
+        const k = [...document.querySelectorAll(`.aura-widget-${id} .aura-ebar-bottom .aura-ebar-k`)][1];
+        const svg =
+            k?.querySelector('svg') ??
+            document.querySelector(`.aura-widget-${id} .aura-ebar-bottom .aura-ebar-out:nth-of-type(2) svg`);
+        return [...(svg?.classList ?? [])].find((c) => c.startsWith('lucide-') && c !== 'lucide-icon') ?? null;
     }, id);
 
 const shot = (id, name) => page.locator(`.aura-widget-${id}`).screenshot({ path: `${OUT}/evcc-bar-${name}.png` });
@@ -153,6 +167,67 @@ const shot = (id, name) => page.locator(`.aura-widget-${id}`).screenshot({ path:
     const r = await read(id);
     eq('uncounted loadpoint: consumers', r.bottom, ['Haus: 600 W', 'Heizstab: 3.0 kW']);
     await shot(id, 'uncounted-loadpoint');
+}
+
+// ── grouped (default): one bracket for all loadpoints, named after the active ones
+{
+    const id = await show({ pv: 0, home: 500, grid: 5500, batt: 0, soc: 50, lp1: 2000, lp3: 3000, count: 3 });
+    const r = await read(id);
+    eq('grouped: consumers', r.bottom, ['Haus: 500 W', 'Carport, Heizstab: 5.0 kW']);
+    eq('grouped: mixed kinds get the plug icon', await lpIcon(id), 'lucide-plug');
+    await shot(id, 'grouped');
+}
+
+// ── all heating → flame, like evcc
+{
+    const id = await show({ pv: 0, home: 500, grid: 4200, batt: 0, soc: 50, lp2: 1200, lp3: 3000, count: 3 });
+    eq('grouped heating: flame icon', await lpIcon(id), 'lucide-flame');
+}
+
+// ── ungrouped: one bracket per loadpoint
+{
+    const id = await show({
+        pv: 0,
+        home: 500,
+        grid: 5500,
+        batt: 0,
+        soc: 50,
+        lp1: 2000,
+        lp3: 3000,
+        count: 3,
+        opts: { barGroupLoadpoints: false },
+    });
+    const r = await read(id);
+    eq('ungrouped: consumers', r.bottom, ['Haus: 500 W', 'Carport: 2.0 kW', 'Heizstab: 3.0 kW']);
+}
+
+// ── metered consumers: own bracket, taken out of the house (unless outside it)
+{
+    const id = await show({
+        pv: 0,
+        home: 1500,
+        grid: 2500,
+        batt: 0,
+        soc: 50,
+        washer: 800,
+        sauna: 1000,
+        extra: { 'demo.bar.kw': 0.4 },
+        opts: {
+            barConsumers: [
+                { id: 'w', label: 'Waschmaschine', datapoint: 'demo.bar.washer', icon: 'WashingMachine' },
+                { id: 's', label: 'Sauna', datapoint: 'demo.bar.sauna', inHome: false },
+                { id: 'k', label: 'Trockner', datapoint: 'demo.bar.kw' },
+            ],
+        },
+    });
+    const r = await read(id);
+    eq('consumers: house minus metered, own brackets', r.bottom, [
+        'Haus: 300 W',
+        'Waschmaschine: 800 W',
+        'Sauna: 1.0 kW',
+        'Trockner: 400 W',
+    ]);
+    await shot(id, 'consumers');
 }
 
 // ── battery feeds in beyond PV: the surplus is no yellow PV export ───────────

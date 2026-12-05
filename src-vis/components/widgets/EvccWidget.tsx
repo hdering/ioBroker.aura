@@ -1,16 +1,21 @@
 import { ConfigSection, SubGroup } from '../config/ConfigSection';
 import { VisibleFieldsSection, type VisibleField } from '../config/VisibleFieldsSection';
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { Sun, Home, Zap, Battery, Car, Plug, PlugZap, Flame, Database } from 'lucide-react';
+import { Sun, Home, Zap, Battery, Car, Plug, PlugZap, Flame, Database, Plus, Trash2 } from 'lucide-react';
 import { useThemeEpoch } from '../../store/themeEpoch';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { useIoBroker, getObjectViewDirect, getObjectDirect } from '../../hooks/useIoBroker';
 import { useDatapoint } from '../../hooks/useDatapoint';
-import type { WidgetProps, WidgetConfig, ioBrokerState } from '../../types';
+import { useTemplateStates } from '../../hooks/useTemplateValues';
+import { splitDpRef } from '../../utils/dpRef';
+import type { WidgetProps, WidgetConfig, ioBrokerState, EvccBarConsumer } from '../../types';
 import { useT } from '../../i18n';
 import { CustomGridView } from './CustomGridView';
 import { EnergyBarView, type EnergyBarConsumer } from './EvccEnergyBar';
 import { DatapointPicker } from '../config/DatapointPicker';
+import { ConfigModal } from '../config/ConfigModal';
+import { IconPickerModal } from '../config/IconPickerModal';
+import { Unavailable } from '../config/Unavailable';
 import {
     ENERGY_ADAPTERS,
     ENERGY_SLOTS,
@@ -239,6 +244,27 @@ function usePowerFactor(id: string): number {
     }, [id]);
 
     return factor;
+}
+
+/** usePowerFactor for a list of datapoints (the energy bar's consumers), by id. */
+function usePowerFactors(ids: string[]): Record<string, number> {
+    const key = ids.join('\u0000');
+    const [factors, setFactors] = useState<Record<string, number>>({});
+    useEffect(() => {
+        const list = key ? key.split('\u0000') : [];
+        let cancelled = false;
+        for (const id of list) {
+            getObjectDirect(id)
+                .then((obj) => {
+                    if (!cancelled) setFactors((f) => ({ ...f, [id]: powerUnitFactor(obj?.common?.unit) }));
+                })
+                .catch(() => undefined);
+        }
+        return () => {
+            cancelled = true;
+        };
+    }, [key]);
+    return factors;
 }
 
 // ── the global font scale, as a number ────────────────────────────────────────
@@ -1523,6 +1549,12 @@ function EvccWidgetInner({ config }: WidgetProps) {
     const dataLpCount = Math.max(loadpointCount, detectedLpCount);
     const { site: rawSite, loadpoints } = useEvccData(prefix, dataLpCount);
 
+    // Metered consumers of the bar (smart plugs and the like), read only there.
+    const meterDefs = layout === 'bar' ? ((o.barConsumers as EvccBarConsumer[] | undefined) ?? []) : [];
+    const meterRefs = meterDefs.map((c) => (c.datapoint ?? '').trim()).filter(Boolean);
+    const meterStates = useTemplateStates(meterRefs);
+    const meterFactors = usePowerFactors(meterRefs.map((ref) => splitDpRef(ref).id));
+
     const batteryJson = (() => {
         if (!effectiveBattDp || extSoc == null) return null;
         const str = String(extSoc).trim();
@@ -1611,17 +1643,57 @@ function EvccWidgetInner({ config }: WidgetProps) {
               ...loadpoints.map((lp, idx) => ({ lp, idx })).filter(({ lp, idx }) => idx >= loadpointCount && !!lp),
           ]
         : [];
-    const barConsumers: EnergyBarConsumer[] = barLps.map(({ lp, idx }) => ({
-        key: String(idx),
+    const lpParts: EnergyBarConsumer[] = barLps.map(({ lp, idx }) => ({
+        key: `lp${idx}`,
         label: lp.title || lp.vehicleTitle || t('evcc.loadpoint', { n: idx + 1 }),
         icon: lp.featureHeating ? 'heat' : 'car',
         w: Math.max(0, Number(lp.chargePower) || 0),
     }));
+    // Grouped like evcc: one bracket for all loadpoints. Its icon follows the ones
+    // drawing power (all heating → flame, all vehicles → car, mixed → plug).
+    const groupLps = o.barGroupLoadpoints !== false;
+    const lpGroup = (): EnergyBarConsumer[] => {
+        if (lpParts.length <= 1) return lpParts;
+        const active = lpParts.filter((p) => p.w > 10);
+        const basis = active.length ? active : lpParts;
+        const kinds = new Set(basis.map((p) => p.icon));
+        return [
+            {
+                key: 'lps',
+                label: active.length ? active.map((p) => p.label).join(', ') : t('evcc.bar.loadpoints'),
+                icon: kinds.size === 1 ? basis[0].icon : 'plug',
+                w: lpParts.reduce((n, p) => n + p.w, 0),
+            },
+        ];
+    };
+    const meterParts: (EnergyBarConsumer & { inHome: boolean })[] = meterDefs
+        .filter((c) => (c.datapoint ?? '').trim())
+        .map((c) => {
+            const ref = c.datapoint.trim();
+            const raw = parsePower(meterStates[ref]?.val);
+            const factor = meterFactors[splitDpRef(ref).id] ?? 1;
+            return {
+                key: `m:${c.id}`,
+                label: c.label || ref,
+                icon: 'plug' as const,
+                customIcon: c.icon,
+                w: raw != null ? Math.max(0, raw * factor) : 0,
+                inHome: c.inHome !== false,
+            };
+        });
+    const barConsumers: EnergyBarConsumer[] = [
+        ...(groupLps ? lpGroup() : lpParts),
+        ...meterParts.map(({ inHome: _inHome, ...p }) => p),
+    ];
+    // The metered devices are part of evcc's homePower: take them out, so the house
+    // bracket is what is left. Never below 0 — the meters report at other moments
+    // than evcc and may briefly add up to more.
+    const meteredInHome = meterParts.reduce((n, p) => n + (p.inHome ? p.w : 0), 0);
     const energyBar = (
         <EnergyBarView
             pv={site.pvPower}
             grid={site.gridPower}
-            home={site.homePower}
+            home={Math.max(0, site.homePower - meteredInHome)}
             battery={site.batteryPower}
             soc={effectiveBattDp || batteryJson ? site.batterySoc : null}
             showBattery={showBattery}
@@ -1913,6 +1985,121 @@ function DpField({
     );
 }
 
+function newConsumerId(): string {
+    return `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+}
+
+/** Popup list of the energy bar's metered consumers: name, power datapoint, icon. */
+function BarConsumersEditor({
+    value,
+    onChange,
+    inputCls,
+    inputSty,
+}: {
+    value: EvccBarConsumer[];
+    onChange: (v: EvccBarConsumer[]) => void;
+    inputCls: string;
+    inputSty: React.CSSProperties;
+}) {
+    const t = useT();
+    const [iconFor, setIconFor] = useState<string | null>(null);
+    const patch = (id: string, p: Partial<EvccBarConsumer>) =>
+        onChange(value.map((c) => (c.id === id ? { ...c, ...p } : c)));
+    const editing = value.find((c) => c.id === iconFor);
+    return (
+        <div className="aura-evcc-consumers space-y-3">
+            <p className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                {t('evcc.bar.consumersHint')}
+            </p>
+            {value.length === 0 && (
+                <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+                    {t('evcc.bar.consumersEmpty')}
+                </p>
+            )}
+            {value.map((c) => {
+                const Icon = getWidgetIcon(c.icon, Plug);
+                const inHome = c.inHome !== false;
+                return (
+                    <div
+                        key={c.id}
+                        className="aura-evcc-consumer space-y-2 rounded-lg p-2"
+                        style={{ border: '1px solid var(--app-border)' }}
+                    >
+                        <div className="flex gap-1 items-center">
+                            <button
+                                type="button"
+                                onClick={() => setIconFor(c.id)}
+                                className="aura-evcc-consumer-icon w-8 h-8 rounded-lg flex items-center justify-center shrink-0 hover:opacity-80"
+                                style={inputSty}
+                                title="Icon"
+                            >
+                                <Icon size={15} />
+                            </button>
+                            <input
+                                type="text"
+                                value={c.label}
+                                onChange={(e) => patch(c.id, { label: e.target.value })}
+                                placeholder={t('evcc.bar.consumerName')}
+                                className={`aura-evcc-consumer-name ${inputCls} flex-1 min-w-0`}
+                                style={inputSty}
+                            />
+                            <button
+                                type="button"
+                                onClick={() => onChange(value.filter((x) => x.id !== c.id))}
+                                className="aura-evcc-consumer-remove w-8 h-8 rounded-lg flex items-center justify-center shrink-0 hover:opacity-80"
+                                style={{ ...inputSty, color: 'var(--text-secondary)' }}
+                                title={t('evcc.bar.consumerRemove')}
+                            >
+                                <Trash2 size={14} />
+                            </button>
+                        </div>
+                        <DpField
+                            label={t('evcc.bar.consumerDp')}
+                            hint={t('evcc.unitWatt')}
+                            optionKey="consumer"
+                            placeholder="z.B. shelly.0.plug.power"
+                            value={c.datapoint}
+                            onChange={(v) => patch(c.id, { datapoint: v ?? '' })}
+                            className={inputCls}
+                            style={inputSty}
+                        />
+                        <label
+                            className="flex items-center gap-2 text-[11px] cursor-pointer"
+                            style={{ color: 'var(--text-secondary)' }}
+                        >
+                            <input
+                                type="checkbox"
+                                className="aura-evcc-consumer-inhome"
+                                checked={inHome}
+                                onChange={(e) => patch(c.id, { inHome: e.target.checked ? undefined : false })}
+                            />
+                            {t('evcc.bar.consumerInHome')}
+                        </label>
+                    </div>
+                );
+            })}
+            <button
+                type="button"
+                onClick={() => onChange([...value, { id: newConsumerId(), label: '', datapoint: '' }])}
+                className="aura-evcc-consumer-add w-full flex items-center justify-center gap-1 text-xs py-2 rounded-lg hover:opacity-80"
+                style={{ ...inputSty, color: 'var(--accent)' }}
+            >
+                <Plus size={13} /> {t('evcc.bar.consumerAdd')}
+            </button>
+            {editing && (
+                <IconPickerModal
+                    current={editing.icon ?? ''}
+                    onSelect={(n) => {
+                        patch(editing.id, { icon: n || undefined });
+                        setIconFor(null);
+                    }}
+                    onClose={() => setIconFor(null)}
+                />
+            )}
+        </div>
+    );
+}
+
 /**
  * The five datapoints for `instance`, as option values. evcc by its known paths,
  * everything else — and whatever evcc left open — by scoring what it publishes.
@@ -2018,6 +2205,9 @@ export function EvccConfig({
     const lpCount = (o.loadpointCount as number) ?? 1;
     const showBattery = (o.showBattery as boolean) ?? true;
     const visibleLps = (o.visibleLoadpoints as number[]) ?? [];
+    const groupLps = o.barGroupLoadpoints !== false;
+    const barConsumers = (o.barConsumers as EvccBarConsumer[] | undefined) ?? [];
+    const [consumersOpen, setConsumersOpen] = useState(false);
 
     const powerUnit = normalizePowerUnit(o.powerUnit);
     const autoScale = o.autoScale !== false;
@@ -2307,6 +2497,51 @@ export function EvccConfig({
                             </button>
                         ))}
                     </div>
+                </SubGroup>
+                <SubGroup title={t('evcc.bar.section')}>
+                    <Unavailable reason={config.layout === 'bar' ? null : t('evcc.bar.onlyBar')} className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                            <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                                {t('evcc.bar.groupLoadpoints')}{' '}
+                                <span style={{ opacity: 0.6 }}>{t('evcc.bar.groupLoadpointsHint')}</span>
+                            </label>
+                            <button
+                                onClick={() => set({ barGroupLoadpoints: !groupLps })}
+                                className="aura-evcc-group-lps relative w-9 h-5 rounded-full transition-colors shrink-0"
+                                style={{ background: groupLps ? 'var(--accent)' : 'var(--app-border)' }}
+                            >
+                                <span
+                                    className="absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform"
+                                    style={{ left: groupLps ? '18px' : '2px' }}
+                                />
+                            </button>
+                        </div>
+                        <button
+                            type="button"
+                            onClick={() => setConsumersOpen(true)}
+                            className="aura-evcc-consumers-open w-full text-xs px-2.5 py-2 rounded-lg hover:opacity-80 text-left"
+                            style={inputSty}
+                        >
+                            {t('evcc.bar.consumersEdit', { n: String(barConsumers.length) })}
+                        </button>
+                    </Unavailable>
+                    {consumersOpen && (
+                        <ConfigModal
+                            title={t('evcc.bar.consumers')}
+                            maxWidth={480}
+                            maxHeight={640}
+                            padded
+                            storageKey="aura-evcc-consumers-modal"
+                            onClose={() => setConsumersOpen(false)}
+                        >
+                            <BarConsumersEditor
+                                value={barConsumers}
+                                onChange={(v) => set({ barConsumers: v.length ? v : undefined })}
+                                inputCls={inputCls}
+                                inputSty={inputSty}
+                            />
+                        </ConfigModal>
+                    )}
                 </SubGroup>
             </ConfigSection>
             <ConfigSection title={t('cfg.section.look')} sectionKey="look">

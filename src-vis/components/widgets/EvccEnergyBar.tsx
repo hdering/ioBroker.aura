@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
-import { BatteryMedium, Car, Flame, Home, Sun, UtilityPole } from 'lucide-react';
+import { BatteryMedium, Car, Flame, Home, Plug, Sun, UtilityPole } from 'lucide-react';
 import { useT } from '../../i18n';
+import { getWidgetIcon } from '../../utils/widgetIconMap';
 
 /**
  * evcc-style energy bar (layout `bar` of the energy-flow widget): one horizontal
@@ -15,7 +16,9 @@ import { useT } from '../../i18n';
 export interface EnergyBarConsumer {
     key: string;
     label: string;
-    icon: 'car' | 'heat';
+    icon: 'car' | 'heat' | 'plug';
+    /** Icon name from the icon picker; wins over `icon`. */
+    customIcon?: string;
     w: number;
 }
 
@@ -24,7 +27,7 @@ export interface EnergyBarProps {
     pv: number;
     /** Grid, W: positive = import, negative = feed-in. */
     grid: number;
-    /** House consumption without the loadpoints (evcc's homePower), W. */
+    /** House consumption without the loadpoints and the metered consumers, W. */
     home: number;
     /** Battery, W: positive = discharging, negative = charging. */
     battery: number;
@@ -32,7 +35,7 @@ export interface EnergyBarProps {
     soc: number | null;
     /** Battery column on the right (SoC icon). */
     showBattery: boolean;
-    /** Loadpoints with their own bracket below. */
+    /** Loadpoints and metered consumers, each with its own bracket below. */
     consumers: EnergyBarConsumer[];
     fmt: (w: number) => string;
     scale?: number;
@@ -56,7 +59,7 @@ const LABEL_MIN_PCT = 7; // value inside a bar segment only from this share on
 const SOC_LOW = 15;
 const GLIDE_MS = 1000;
 
-type Icon = 'pv' | 'grid' | 'home' | 'battery' | 'car' | 'heat';
+type Icon = 'pv' | 'grid' | 'home' | 'battery' | 'car' | 'heat' | 'plug';
 
 interface Part {
     key: string;
@@ -65,6 +68,7 @@ interface Part {
     label: string;
     w: number;
     icon?: Icon;
+    customIcon?: string;
     color?: string;
 }
 
@@ -91,8 +95,12 @@ function textOn(hex: string): string {
     return light > dark ? ON_DARK : ON_LIGHT;
 }
 
-function IconFor({ icon, size }: { icon?: Icon; size: number }) {
+function IconFor({ icon, customIcon, size }: { icon?: Icon; customIcon?: string; size: number }) {
     const p = { size, strokeWidth: 1.7, style: { display: 'block', flex: 'none' } as CSSProperties };
+    if (customIcon) {
+        const Custom = getWidgetIcon(customIcon, Plug);
+        return <Custom {...p} />;
+    }
     switch (icon) {
         case 'pv':
             return <Sun {...p} />;
@@ -106,6 +114,8 @@ function IconFor({ icon, size }: { icon?: Icon; size: number }) {
             return <Car {...p} />;
         case 'heat':
             return <Flame {...p} />;
+        case 'plug':
+            return <Plug {...p} />;
         default:
             return null;
     }
@@ -287,7 +297,7 @@ function BracketRow({
                             className="aura-ebar-inh"
                             style={{ marginTop: 6 * s, height: 18 * s, padding: `0 ${6 * s}px`, gap: 4 * s }}
                         >
-                            <IconFor icon={p.icon} size={iconSz} />
+                            <IconFor icon={p.icon} customIcon={p.customIcon} size={iconSz} />
                             <span style={{ fontSize: valFs, color: 'var(--text-secondary)' }}>{fmt(p.w)}</span>
                         </div>
                     )}
@@ -304,7 +314,7 @@ function BracketRow({
                     style={{ left, top: side === 'top' ? 0 : 16 * s, height: 14 * s, gap: 3 * s }}
                     title={`${p.label}: ${fmt(p.w)}`}
                 >
-                    <IconFor icon={p.icon} size={smallIcon} />
+                    <IconFor icon={p.icon} customIcon={p.customIcon} size={smallIcon} />
                     {withValue && <span style={{ fontSize: outFs, color: 'var(--text-secondary)' }}>{fmt(p.w)}</span>}
                 </div>
             ))}
@@ -503,10 +513,11 @@ export function EnergyBarView({
         const out: Part[] = [
             { key: 'u:home', r: 0, label: t('evcc.house'), icon: 'home' as Icon, w: Math.max(0, home) },
             ...(JSON.parse(consumersKey) as EnergyBarConsumer[]).map((c, i) => ({
-                key: `u:lp:${c.key}`,
+                key: `u:c:${c.key}`,
                 r: 1 + i,
                 label: c.label,
-                icon: c.icon,
+                icon: c.icon as Icon,
+                customIcon: c.customIcon,
                 w: c.w,
             })),
             {
