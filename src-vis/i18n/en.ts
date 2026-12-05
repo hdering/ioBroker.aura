@@ -2255,6 +2255,12 @@ export const en: Record<TranslationKey, string> = {
     'statusItems.textHint':
         'Empty = value + unit. {dp} is the value of this entry, also {dp;round(0)} or other datapoints like {0_userdata.0.x}.',
     'statusItems.highlightValues': 'Highlight at',
+    'statusItems.activeMode': 'Active when',
+    'statusItems.highlightMode': 'Highlight when',
+    'statusItems.modeValues': 'Datapoint has value',
+    'statusItems.modeCondition': 'Condition met',
+    'statusItems.conditionHint': "Empty datapoint = this symbol's datapoint",
+    'statusItems.conditionHintNoDp': 'No own datapoint: name a datapoint in every clause',
     'statusItems.highlightValuesHint':
         'Comma-separated: values or comparisons like >30, <=5, !=0 (decimal point). Empty = never highlighted.',
     'statusItems.highlighted': 'Highlighted',

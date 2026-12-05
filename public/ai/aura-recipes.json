@@ -1718,6 +1718,7 @@
       "notes": [
         "statusItems hängt eigene Symbole an die Statuszeile unten rechts (dieselbe wie batteryDp/windowDp).",
         "activeValues entscheidet aktiv/inaktiv; icon/iconInactive und color/colorInactive je Zustand.",
+        "Hängt \"aktiv\" an mehreren DPs (Ventil offen UND Pumpe an), clauses + logic setzen (ConditionClause wie bei Bedingungen) statt activeValues; leerer clause-datapoint = dp des Eintrags, dp darf dann auch leer bleiben.",
         "action \"toggle\" schreibt offValue (wenn aktiv) bzw. onValue in writeDp (leer = dp); leer = true/false, bei Zahlen 1/0.",
         "Ein Klick aufs Symbol schaltet NICHT die Kachel mit; confirmAction des Widgets fragt auch hier nach.",
         "statusOrder legt die Reihenfolge fest: ids der statusItems und battery, reach, window, lock.",

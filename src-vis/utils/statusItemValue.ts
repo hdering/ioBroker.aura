@@ -10,10 +10,46 @@
  */
 import { badgeLabelRefs, renderBadgeLabel, type BadgeLabelState } from './badgeLabel';
 import type { OpsContext } from './exprOps';
+import { clauseSourceRefs, evaluateConditionWithSource, type DpSourceCtx } from './conditionSources';
 import type { StatusItem } from '../types';
 
 export function isValueItem(item: StatusItem): boolean {
     return item.display === 'value';
+}
+
+// ── Condition (#1074) ─────────────────────────────────────────────────────────
+// An entry with `clauses` is active while the condition holds — several datapoints
+// combined ("valve open AND pump on") instead of one datapoint against
+// `activeValues`. An empty clause datapoint means the entry's own `dp`.
+
+export function statusItemHasCondition(item: StatusItem): boolean {
+    return Array.isArray(item.clauses) && item.clauses.length > 0;
+}
+
+function itemSourceCtx(item: StatusItem): DpSourceCtx {
+    return item.dp ? { ownDp: item.dp } : {};
+}
+
+/** Every real datapoint ref the entry's condition reads. */
+export function statusItemConditionRefs(item: StatusItem): string[] {
+    if (!statusItemHasCondition(item)) return [];
+    const ctx = itemSourceCtx(item);
+    return item.clauses!.flatMap((c) => clauseSourceRefs(c, ctx)).filter(Boolean);
+}
+
+/** Whether the condition holds; `states` is keyed by datapoint ref. */
+export function statusItemConditionActive(
+    item: StatusItem,
+    states: Record<string, { val?: unknown } | undefined>,
+): boolean {
+    if (!statusItemHasCondition(item)) return false;
+    const values = new Map<string, unknown>();
+    for (const ref of statusItemConditionRefs(item)) values.set(ref, states[ref]?.val ?? null);
+    return evaluateConditionWithSource(
+        { logic: item.logic ?? 'AND', clauses: item.clauses! },
+        values,
+        itemSourceCtx(item),
+    );
 }
 
 /** The template a value entry renders: own text, else the datapoint plus unit. */

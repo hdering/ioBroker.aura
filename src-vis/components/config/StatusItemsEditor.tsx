@@ -3,6 +3,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, Database, Plus, Trash2 } from '
 import { DatapointPicker } from './DatapointPicker';
 import { JsonPathButton } from './JsonPathButton';
 import { IconPickerModal } from './IconPickerModal';
+import { ClauseList } from './ConditionEditor';
 import { ColorPicker } from '../common/ColorPicker';
 import { AuraIcon } from '../common/AuraIcon';
 import {
@@ -60,6 +61,7 @@ function ItemFields({ item, onChange }: { item: StatusItem; onChange: (patch: Pa
     const [pickFor, setPickFor] = useState<PickFor | null>(null);
     const [iconFor, setIconFor] = useState<IconFor | null>(null);
     const asValue = item.display === 'value';
+    const byCondition = Array.isArray(item.clauses) && item.clauses.length > 0;
     // An empty text field stores nothing, so the runtime default applies.
     const text = (key: keyof StatusItem) => (v: string) => onChange({ [key]: v === '' ? undefined : v });
 
@@ -254,16 +256,53 @@ function ItemFields({ item, onChange }: { item: StatusItem; onChange: (patch: Pa
                 </>
             )}
             {row(
-                t(asValue ? 'statusItems.highlightValues' : 'statusItems.activeValues'),
-                <input
-                    type="text"
-                    value={item.activeValues ?? ''}
-                    onChange={(e) => text('activeValues')(e.target.value)}
-                    placeholder={asValue ? '>30' : 'true,1'}
-                    title={t(asValue ? 'statusItems.highlightValuesHint' : 'statusItems.activeValuesHint')}
-                    className={`${cls} flex-1 font-mono min-w-0`}
+                t(asValue ? 'statusItems.highlightMode' : 'statusItems.activeMode'),
+                <select
+                    value={byCondition ? 'condition' : 'values'}
+                    onChange={(e) =>
+                        onChange(
+                            e.target.value === 'condition'
+                                ? // Seed with what the value list meant by default: this entry's datapoint is active.
+                                  { clauses: [{ datapoint: '', operator: 'active', value: '' }] }
+                                : { clauses: undefined, logic: undefined },
+                        )
+                    }
+                    className={`${cls} flex-1`}
                     style={inputStyle}
-                />,
+                    data-status-item-mode
+                >
+                    <option value="values">{t('statusItems.modeValues')}</option>
+                    <option value="condition">{t('statusItems.modeCondition')}</option>
+                </select>,
+            )}
+            {byCondition ? (
+                <div
+                    className="space-y-1.5 pl-2"
+                    style={{ borderLeft: '2px solid color-mix(in srgb, var(--accent) 27%, transparent)' }}
+                >
+                    <p className="text-[9px]" style={{ color: 'var(--text-secondary)' }}>
+                        {t(item.dp ? 'statusItems.conditionHint' : 'statusItems.conditionHintNoDp')}
+                    </p>
+                    <ClauseList
+                        clauses={item.clauses ?? []}
+                        logic={item.logic ?? 'AND'}
+                        onChange={(next) => onChange({ clauses: next })}
+                        sourceCtx={item.dp ? { ownDp: item.dp } : undefined}
+                    />
+                </div>
+            ) : (
+                row(
+                    t(asValue ? 'statusItems.highlightValues' : 'statusItems.activeValues'),
+                    <input
+                        type="text"
+                        value={item.activeValues ?? ''}
+                        onChange={(e) => text('activeValues')(e.target.value)}
+                        placeholder={asValue ? '>30' : 'true,1'}
+                        title={t(asValue ? 'statusItems.highlightValuesHint' : 'statusItems.activeValuesHint')}
+                        className={`${cls} flex-1 font-mono min-w-0`}
+                        style={inputStyle}
+                    />,
+                )
             )}
             <div className="grid gap-2" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
                 {stateBlock(true)}

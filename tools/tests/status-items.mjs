@@ -104,6 +104,43 @@ check('alert-only keeps an active own symbol', JSON.stringify(await titles()) ==
 await show(() => ({ statusItems: [item()], showStatusBadges: false }), { MOT: true });
 check('showStatusBadges false hides own symbols too', (await titles()).length === 0, await titles());
 
+// ── Condition over several datapoints (#1074) ────────────────────────────────
+// Empty clause datapoint = the entry's own dp; the second clause reads BAT.
+const both = () => [
+    { datapoint: '', operator: 'active', value: '' },
+    { datapoint: BAT, operator: 'active', value: '' },
+];
+await show(() => ({ statusItems: [item({ clauses: both() })] }), { MOT: true, BAT: true });
+check('condition: AND of both datapoints → active', JSON.stringify(await titles()) === '["Gesperrt"]', await titles());
+await show(() => ({ statusItems: [item({ clauses: both() })] }), { MOT: true, BAT: false });
+check('condition: one false → inactive', JSON.stringify(await titles()) === '["Frei"]', await titles());
+await show(() => ({ statusItems: [item({ clauses: both(), activeValues: 'true' })] }), { MOT: true, BAT: false });
+check('condition overrides activeValues', JSON.stringify(await titles()) === '["Frei"]', await titles());
+await show(() => ({ statusItems: [item({ clauses: both(), logic: 'OR' })] }), { MOT: false, BAT: true });
+check('condition: OR', JSON.stringify(await titles()) === '["Gesperrt"]', await titles());
+await show(() => ({ statusItems: [item({ clauses: both(), show: 'active' })] }), { MOT: true, BAT: false });
+check("condition + show 'active' hides it while unmet", (await titles()).length === 0, await titles());
+await show(
+    () => ({
+        statusItems: [
+            item({
+                dp: '',
+                action: 'toggle',
+                clauses: [
+                    { datapoint: MOT, operator: '==', value: 'true' },
+                    { datapoint: BAT, operator: 'active', value: '' },
+                ],
+            }),
+        ],
+    }),
+    { MOT: true, BAT: true },
+);
+check('condition-only entry (no dp) shows', JSON.stringify(await titles()) === '["Gesperrt"]', await titles());
+check(
+    'condition-only toggle without a target is no button',
+    (await page.locator('[data-aura-status-item]').count()) === 0,
+);
+
 // ── Order ────────────────────────────────────────────────────────────────────
 await show(() => ({ statusItems: [item()], batteryDp: BAT }), { MOT: true, BAT: true });
 check(
@@ -598,6 +635,22 @@ check(
     opts?.statusItems?.length === 1 && opts.statusItems[0].display === 'value' && opts.statusItems[0].unit === 'kWh',
     JSON.stringify(opts?.statusItems),
 );
+await page.locator('select[data-status-item-mode]').last().selectOption('condition');
+await page.waitForTimeout(400);
+opts = await page.evaluate((id) => window.__auraShot.widgetOptions(id), edId);
+check(
+    'editor: "Bedingung erfüllt" seeds an own-datapoint clause',
+    opts?.statusItems?.[0]?.clauses?.length === 1 && opts.statusItems[0].clauses[0].operator === 'active',
+    JSON.stringify(opts?.statusItems),
+);
+check(
+    'editor: condition mode hides the value rule field',
+    (await page.locator('input[placeholder=">30"]').count()) === 0,
+);
+await page.locator('select[data-status-item-mode]').last().selectOption('values');
+await page.waitForTimeout(400);
+opts = await page.evaluate((id) => window.__auraShot.widgetOptions(id), edId);
+check('editor: back to values drops the clauses', !opts?.statusItems?.[0]?.clauses, JSON.stringify(opts?.statusItems));
 await page.keyboard.press('Escape');
 await page.keyboard.press('Escape');
 await page.evaluate(() => window.__auraShot.setEditMode(false));

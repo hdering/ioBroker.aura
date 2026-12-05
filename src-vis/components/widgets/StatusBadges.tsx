@@ -6,7 +6,15 @@ import { useTemplateStates } from '../../hooks/useTemplateValues';
 import { useGlobalSettingsStore } from '../../store/globalSettingsStore';
 import { useT } from '../../i18n';
 import { formatNum } from '../../utils/formatValue';
-import { isValueItem, matchesValueRule, statusItemValueRefs, statusItemValueText } from '../../utils/statusItemValue';
+import {
+    isValueItem,
+    matchesValueRule,
+    statusItemConditionActive,
+    statusItemConditionRefs,
+    statusItemHasCondition,
+    statusItemValueRefs,
+    statusItemValueText,
+} from '../../utils/statusItemValue';
 import { useWidgetWriteLock } from '../../hooks/widgetWriteLock';
 import { splitDpRef } from '../../utils/dpRef';
 import { typedActionValue } from '../../utils/statusOverview';
@@ -119,10 +127,15 @@ export type StatusFixedKey = (typeof STATUS_FIXED_KEYS)[number];
 /** componentKey of a custom-grid cell that shows one own symbol: prefix + StatusItem.id. */
 export const STATUS_ITEM_CELL_PREFIX = 'status-item:';
 
-/** Own symbols that can show at all — an entry without a datapoint is a draft. */
+/** Own symbols that can show at all — an entry without a datapoint (and without a condition) is a draft. */
 export function statusItemsOf(raw: unknown): StatusItem[] {
     if (!Array.isArray(raw)) return [];
-    return (raw as StatusItem[]).filter((it) => it && typeof it.id === 'string' && typeof it.dp === 'string' && it.dp);
+    return (raw as StatusItem[]).filter(
+        (it) =>
+            it &&
+            typeof it.id === 'string' &&
+            ((typeof it.dp === 'string' && !!it.dp) || statusItemConditionRefs(it).length > 0),
+    );
 }
 
 /**
@@ -254,10 +267,12 @@ function StatusItemSymbol({
                 {glyph}
             </StatusDot>
         );
-    if (item.action !== 'toggle') return dot;
+    // A condition-only entry has no datapoint to write unless writeDp names one.
+    const writeTarget = item.writeDp || (item.dp ? splitDpRef(item.dp).id : '');
+    if (item.action !== 'toggle' || !writeTarget) return dot;
 
     const write = () => {
-        setState(item.writeDp || splitDpRef(item.dp).id, statusItemWriteValue(item, active, current));
+        setState(writeTarget, statusItemWriteValue(item, active, current));
     };
     // The symbol sits on top of a control (a lamp tile switches on a click anywhere):
     // nothing it receives may reach the tile — no click, no long-press start.
@@ -355,7 +370,16 @@ export function useStatusSymbols(config: WidgetConfig): { symbols: StatusSymbol[
 
     const items = statusItemsOf(opts.statusItems as StatusItem[] | undefined);
     const itemRefs = items.length
-        ? [...new Set(items.flatMap((it) => (isValueItem(it) ? statusItemValueRefs(it) : [it.dp])))]
+        ? [
+              ...new Set(
+                  items
+                      .flatMap((it) => [
+                          ...(isValueItem(it) ? statusItemValueRefs(it) : [it.dp]),
+                          ...statusItemConditionRefs(it),
+                      ])
+                      .filter(Boolean),
+              ),
+          ]
         : NO_REFS;
     const itemStates = useTemplateStates(itemRefs);
     const { defaultDecimals, numberFormat } = useGlobalSettingsStore();
@@ -459,15 +483,19 @@ export function useStatusSymbols(config: WidgetConfig): { symbols: StatusSymbol[
     const num = (v: number, d: number) => formatNum(v, d, numberFormat);
     const valueFmt = { formatNum: num, defaultDecimals, ops: { formatNum: num, decimals: defaultDecimals, t } };
     for (const it of items) {
-        const current = itemStates[it.dp]?.val ?? null;
+        const current = it.dp ? (itemStates[it.dp]?.val ?? null) : null;
         const asValue = isValueItem(it);
-        // A value entry is highlighted only by its own rule, which may compare numbers.
-        const active = asValue
-            ? matchesValueRule(current, it.activeValues)
-            : matchesValues(current, it.activeValues?.trim() ? it.activeValues : ITEM_ACTIVE_DEFAULT);
+        const byCondition = statusItemHasCondition(it);
+        // A condition over several datapoints (#1074) replaces the value list. Otherwise
+        // a value entry is highlighted only by its own rule, which may compare numbers.
+        const active = byCondition
+            ? statusItemConditionActive(it, itemStates)
+            : asValue
+              ? matchesValueRule(current, it.activeValues)
+              : matchesValues(current, it.activeValues?.trim() ? it.activeValues : ITEM_ACTIVE_DEFAULT);
         // "Nur bei Alarm" reads an always-shown own symbol as a warning while active —
         // a value without a highlight rule is no warning, it just stays.
-        const canAlert = !asValue || !!it.activeValues?.trim();
+        const canAlert = !asValue || byCondition || !!it.activeValues?.trim();
         const show = it.show ?? (alertOnly && canAlert ? 'active' : 'always');
         if ((show === 'active' && !active) || (show === 'inactive' && active)) continue;
         nodes.set(

@@ -1186,7 +1186,10 @@ export interface StatusItem {
     id: string; // unique within the widget; also the key in statusOrder
     dp: string; // datapoint whose value decides active/inactive (may carry a JSON path)
     display?: 'symbol' | 'value'; // 'value': show the datapoint's value as text instead of a glyph (#875); empty = symbol
-    activeValues?: string; // comma-separated values meaning "active"; empty = 'true,1'. Display 'value': highlight rule, also '>30', '<=5', '!=0'; empty = never highlighted
+    activeValues?: string; // comma-separated values meaning "active"; empty = 'true,1'. Display 'value': highlight rule, also '>30', '<=5', '!=0'; empty = never highlighted. Ignored while clauses is set
+    logic?: 'AND' | 'OR'; // combines clauses (fallback for a clause without its own join); empty = AND
+    /** Condition over several datapoints that decides "active" instead of activeValues (#1074), e.g. valve open AND pump on. An empty clause datapoint = this entry's dp. With clauses, dp may stay empty (display only). */
+    clauses?: ConditionClause[];
     decimals?: number; // display 'value': fixed decimals; empty = the global default as a maximum
     unit?: string; // display 'value': appended after a space (only without own text)
     text?: string; // display 'value': own text with bindings, '{dp}' = this entry's value — '{dp;round(0)} W', '{0_userdata.0.x} / {dp}'

@@ -2279,6 +2279,12 @@ export const de = {
     'statusItems.textHint':
         'Leer = Wert + Einheit. {dp} ist der Wert dieses Eintrags, auch {dp;round(0)} oder andere Datenpunkte wie {0_userdata.0.x}.',
     'statusItems.highlightValues': 'Hervorheben bei',
+    'statusItems.activeMode': 'Aktiv wenn',
+    'statusItems.highlightMode': 'Hervorheben wenn',
+    'statusItems.modeValues': 'Datenpunkt hat Wert',
+    'statusItems.modeCondition': 'Bedingung erfüllt',
+    'statusItems.conditionHint': 'Leerer Datenpunkt = Datenpunkt dieses Symbols',
+    'statusItems.conditionHintNoDp': 'Ohne eigenen Datenpunkt: in jeder Klausel einen Datenpunkt angeben',
     'statusItems.highlightValuesHint':
         'Kommagetrennt: Werte oder Vergleiche wie >30, <=5, !=0 (Dezimalpunkt). Leer = nie hervorgehoben.',
     'statusItems.highlighted': 'Hervorgehoben',
