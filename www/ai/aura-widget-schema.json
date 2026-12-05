@@ -24986,7 +24986,7 @@
       ],
       "customFromLayout": {
         "default": {
-          "cols": 3,
+          "cols": 4,
           "rows": 3,
           "cells": [
             {
@@ -25005,6 +25005,12 @@
             },
             {
               "type": "component",
+              "componentKey": "target-state",
+              "align": "right",
+              "valign": "middle"
+            },
+            {
+              "type": "component",
               "componentKey": "master",
               "align": "right",
               "valign": "middle",
@@ -25015,7 +25021,10 @@
               "componentKey": "status-line",
               "align": "left",
               "valign": "middle",
-              "colSpan": 3
+              "colSpan": 4
+            },
+            {
+              "type": "empty"
             },
             {
               "type": "empty"
@@ -25028,7 +25037,10 @@
               "componentKey": "event-list",
               "align": "left",
               "valign": "top",
-              "colSpan": 3
+              "colSpan": 4
+            },
+            {
+              "type": "empty"
             },
             {
               "type": "empty"
@@ -25040,6 +25052,7 @@
           "colSizes": [
             "24px",
             "1fr",
+            "auto",
             "auto"
           ],
           "rowSizes": [
@@ -25067,12 +25080,10 @@
               "valign": "middle"
             },
             {
-              "type": "field",
-              "fieldKey": "countShort",
-              "valign": "middle",
-              "fontSize": 10,
-              "color": "var(--text-secondary)",
-              "align": "right"
+              "type": "component",
+              "componentKey": "target-state",
+              "align": "right",
+              "valign": "middle"
             },
             {
               "type": "component",
@@ -25119,7 +25130,8 @@
         "master",
         "master-sm",
         "status",
-        "status-line"
+        "status-line",
+        "target-state"
       ],
       "conditionSlots": [
         "icon",
@@ -25249,15 +25261,30 @@
           "default": true,
           "description": "Liste der Schaltzeiten anzeigen."
         },
+        "showLastRun": {
+          "type": "boolean",
+          "default": true,
+          "description": "Letzte Schaltung des Adapters in der Statuszeile (\"✓ 07:00 → Ein\") und Haken am auslösenden Ereignis (Standard an). Quelle: DP timers.<id>.lastRun, vom Adapter geschrieben. Im eigenen Raster: Komponente \"run-line\", Feld \"lastRun\"."
+        },
         "showMasterSwitch": {
           "type": "boolean",
           "default": true,
           "description": "Hauptschalter der Zeitschaltuhr anzeigen."
         },
+        "showNextRun": {
+          "type": "boolean",
+          "default": true,
+          "description": "Nächste geplante Schaltung in der Statuszeile (\"→ 19:30 → Aus\") und Pfeil am Ereignis (Standard an). Berechnet der Adapter mit Wochentagen, Astro-Zeiten, Filtern und Urlaub/Feiertagen (DP timers.<id>.nextRun). Im eigenen Raster: Komponente \"run-line\", Feld \"nextRun\"."
+        },
         "showSpecialDaysButton": {
           "type": "boolean",
           "default": true,
           "description": "Taste \"Ausnahmetage\" unten neben \"+ Ereignis\" (Standard an, nur sichtbar wenn holidaysDp oder vacationDp gesetzt ist). Beschriftet mit dem, was ansteht (\"Urlaub heute\", \"Urlaub bis 18.10.\", \"Feiertag 24.12.\"), hervorgehoben solange heute ein Sondertag ist. Öffnet im Frontend ein Popup, in dem man Urlaubs- und Feiertage per Datumswähler in die Listen-DPs einträgt. Im eigenen Raster: Komponente \"special-days\" (bzw. \"special-days-sm\" klein), \"actions\" = + Ereignis und Ausnahmetage nebeneinander."
+        },
+        "showTargetState": {
+          "type": "boolean",
+          "default": true,
+          "description": "Aktuellen Wert des Ziel-Datenpunkts im Kopf zeigen (Standard an): Punkt + \"Ein\"/\"Aus\", bei Zahlen Wert mit Einheit bzw. Text aus common.states, bei mehreren Zielen \"2/3 ein\". Eine Hand erscheint, wenn der Wert nach der letzten Schaltung von Hand geändert wurde. Im eigenen Raster: Komponente \"target-state\", Feld \"targetState\"."
         },
         "stateBaseId": {
           "type": "string",
