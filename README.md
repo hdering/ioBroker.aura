@@ -171,6 +171,13 @@ So the path of any release is: `-nextN` test build → **Latest** (published, on
 
 _Older releases: see [CHANGELOG_OLD.md](CHANGELOG_OLD.md)._
 
+### 1.18.1 (2026-12-05)
+- 🐛 **Bug fix:** Energy flow (evcc) - the energy bar now shows every loadpoint of the evcc instance, also those beyond the configured loadpoint count (e.g. heating rods)
+- 🌟 **New feature:** Energy flow (evcc) - energy bar: loadpoints are grouped under one bracket like in evcc (can be switched off)
+- 🌟 **New feature:** Energy flow (evcc) - energy bar: metered consumers (e.g. smart plugs) get their own bracket and are taken out of the house consumption
+- 🌟 **New feature:** Energy flow (evcc) - energy bar: consumers can be imported from the power datapoints ioBroker already has (smart plugs etc.), with name, room and a matching icon
+
+
 ### 1.18.0 (2026-12-05)
 - 🌟 **New feature:** Status overview - firmware updates: HomeMatic IP FIRMWARE_UPDATE_STATE is recognised ("Update available", "Transferring", "Updating"), one row per device instead of two next to UPDATE_PENDING, and a new row button template "Shelly: start firmware update"; row buttons can be limited to datapoints matching a pattern ([#1070](https://github.com/hdering/ioBroker.aura/issues/1070))
 - 🌟 **New feature:** Image widget - the fixed image URL now serves as default picture while the datapoint is empty or its picture fails to load; an empty datapoint without URL says "datapoint empty" instead of "not configured" ([#1071](https://github.com/hdering/ioBroker.aura/issues/1071))
@@ -290,6 +297,7 @@ Permission is hereby granted, free of charge, to any person obtaining a copy of 
 The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
 
 
 
