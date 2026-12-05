@@ -1,7 +1,7 @@
 {
   "$meta": {
     "name": "AURA widget schema",
-    "auraVersion": "1.17.0",
+    "auraVersion": "1.18.0",
     "generator": "tools/schema/gen-widget-schema.mjs",
     "purpose": "Describes every AURA widget type so a JSON widget/tab config can be generated and pasted into the dashboard editor (\"Widget importieren\").",
     "usage": [
@@ -15222,7 +15222,7 @@
         "loadpointCount": {
           "type": "number",
           "default": 1,
-          "description": "Anzahl der Ladepunkte."
+          "description": "Anzahl der Ladepunkte für die Karten. Das Layout \"bar\" liest unabhängig davon alle Ladepunkte der evcc-Instanz."
         },
         "loadpointScale": {
           "type": "number",
