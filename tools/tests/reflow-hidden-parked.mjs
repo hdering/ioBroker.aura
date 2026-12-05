@@ -8,8 +8,10 @@
 // whatever tab is shown, for as long as the dashboard is open. The box is
 // display:none now, so nothing of that happens, and this checks both halves of it:
 //
-//   * parked: still mounted, not rendered, its animation stands still;
-//   * back: the condition still brings it into the grid, and it runs again.
+//   * parked: still mounted, not rendered, its animation stands still, the widgets below close the gap;
+//   * back: the condition still brings it into the grid, and it runs again;
+//   * kept (desktop grid): back is the same widget — same DOM node, same iframe document. Moved to
+//     the off-screen box and back it was mounted anew on every hide and show, and an iframe reloaded.
 //
 // Desktop grid, mobile list, group child and a whole group, each with the condition flipped on the
 // tab itself and while another tab is shown.
@@ -210,6 +212,51 @@ async function run(label, viewport) {
         await page.locator('.aura-tab-btn', { hasText: name }).first().click();
         await page.waitForTimeout(700);
     };
+    const topOf = (id) =>
+        page.evaluate((i) => document.querySelector(`.aura-widget-${i}`)?.getBoundingClientRect().top ?? null, id);
+    const KEPT = ['direct', 'child', 'inside'];
+    const mark = () =>
+        page.evaluate((ids) => {
+            window.__nodes = {};
+            for (const id of ids) {
+                const el = document.querySelector(`.aura-widget-${id}`);
+                window.__nodes[id] = el;
+                const win = el?.querySelector('iframe')?.contentWindow;
+                if (win) {
+                    win.__auraMark = id;
+                }
+            }
+        }, KEPT);
+    const expectKept = async (when) => {
+        // The phone/tablet flow deals the shown widgets into its columns anew, so a widget
+        // that comes back may land in another column: there it is still mounted anew.
+        if (label !== 'desktop') {
+            return;
+        }
+        const k = await page.evaluate(
+            (ids) =>
+                Object.fromEntries(
+                    ids.map((id) => {
+                        const el = document.querySelector(`.aura-widget-${id}`);
+                        const frame = el?.querySelector('iframe');
+                        return [
+                            id,
+                            {
+                                node: !!el && el === window.__nodes[id],
+                                doc: frame ? frame.contentWindow?.__auraMark === id : null,
+                            },
+                        ];
+                    }),
+                ),
+            KEPT,
+        );
+        for (const id of KEPT) {
+            check(`${label}, ${when}: "${id}" is the same widget, not mounted anew`, k[id].node);
+            if (k[id].doc !== null) {
+                check(`${label}, ${when}: "${id}" keeps its iframe document`, k[id].doc);
+            }
+        }
+    };
     const expectShown = async (when) => {
         const s = await state();
         const n = await iterationsPerSecond();
@@ -235,13 +282,27 @@ async function run(label, viewport) {
     };
 
     await expectShown('at first');
+    const firstTop = { grp: await topOf('grp'), stays: await topOf('stays') };
+    await mark();
     await setHide(true);
     await expectParked('hidden');
+    const hiddenTop = { grp: await topOf('grp'), stays: await topOf('stays') };
+    check(
+        `${label}, hidden: the widgets below close the gap`,
+        hiddenTop.grp < firstTop.grp - 20,
+        `${firstTop.grp} -> ${hiddenTop.grp}`,
+    );
+    check(
+        `${label}, hidden: in the group too`,
+        hiddenTop.stays < firstTop.stays - 20,
+        `${firstTop.stays} -> ${hiddenTop.stays}`,
+    );
     await goTo('Second');
     await expectParked('hidden, other tab shown');
     await goTo('First');
     await setHide(false);
     await expectShown('back');
+    await expectKept('back');
 
     // The condition turns while the tab itself is not on screen.
     await setHide(true);
@@ -249,6 +310,7 @@ async function run(label, viewport) {
     await setHide(false);
     await goTo('First');
     await expectShown('brought back from another tab');
+    await expectKept('brought back from another tab');
 
     check(`${label}: no page errors`, pageErrors.length === 0, pageErrors.join(' | '));
     await ctx.close();
