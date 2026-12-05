@@ -56,10 +56,13 @@ async function show(v) {
         [`${PREFIX}.loadpoint.2.status.chargePower`]: v.lp2 ?? 0,
         [`${PREFIX}.loadpoint.2.status.title`]: 'Wärmepumpe',
         [`${PREFIX}.loadpoint.2.status.chargerFeatureHeating`]: true,
+        [`${PREFIX}.loadpoint.3.status.chargePower`]: v.lp3 ?? 0,
+        [`${PREFIX}.loadpoint.3.status.title`]: 'Heizstab',
+        [`${PREFIX}.loadpoint.3.status.chargerFeatureHeating`]: true,
     };
     const id = `bar${++n}`;
     await page.evaluate(
-        ([id, values, dps, prefix]) => {
+        ([id, values, dps, prefix, count]) => {
             window.__auraShot.mockServerState(values);
             window.__auraShot.mock(values);
             window.__auraShot.showWidgets([
@@ -70,11 +73,17 @@ async function show(v) {
                     layout: 'bar',
                     datapoint: '',
                     gridPos: { x: 0, y: 0, w: 16, h: 6 },
-                    options: { evccPrefix: prefix, loadpointCount: 2, showBattery: true, powerUnit: 'auto', ...dps },
+                    options: {
+                        evccPrefix: prefix,
+                        loadpointCount: count,
+                        showBattery: true,
+                        powerUnit: 'auto',
+                        ...dps,
+                    },
                 },
             ]);
         },
-        [id, values, DPS, PREFIX],
+        [id, values, DPS, PREFIX, v.count ?? 2],
     );
     // Offline dev server: the widget reads the socket's connected flag at mount and
     // draws only 'no connection' — play a reconnect once it is there.
@@ -136,6 +145,14 @@ const shot = (id, name) => page.locator(`.aura-widget-${id}`).screenshot({ path:
     eq('evening: sources', r.top, ['Speicher: 1.4 kW', 'Netzbezug: 600 W']);
     eq('evening: consumers', r.bottom, ['Haus: 800 W', 'Wärmepumpe: 1.2 kW']);
     await shot(id, 'evening');
+}
+
+// ── a loadpoint beyond loadpointCount still counts (evcc's homePower leaves it out)
+{
+    const id = await show({ pv: 0, home: 600, grid: 3600, batt: 0, soc: 50, lp3: 3000, count: 1 });
+    const r = await read(id);
+    eq('uncounted loadpoint: consumers', r.bottom, ['Haus: 600 W', 'Heizstab: 3.0 kW']);
+    await shot(id, 'uncounted-loadpoint');
 }
 
 // ── battery feeds in beyond PV: the surplus is no yellow PV export ───────────

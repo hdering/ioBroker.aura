@@ -369,6 +369,43 @@ const DEFAULT_LP: LoadpointState = {
     featureHeating: false,
 };
 
+// ── useDetectedLoadpointCount ─────────────────────────────────────────────────
+
+const MAX_LOADPOINTS = 8;
+
+/**
+ * How many loadpoints the evcc instance really has (every one publishes
+ * `loadpoint.<n>.status.title`), 0 while unknown or with `enabled` false. The
+ * energy bar needs them all: evcc's homePower leaves the loadpoints out, so one
+ * that is not counted (a heating rod as loadpoint 2 while `loadpointCount` is
+ * still the default 1) drops out of the balance without a trace.
+ */
+function useDetectedLoadpointCount(prefix: string, enabled: boolean): number {
+    const { getState, connected } = useIoBroker();
+    const [count, setCount] = useState(0);
+    useEffect(() => {
+        if (!enabled || !prefix) {
+            setCount(0);
+            return;
+        }
+        if (!connected) return;
+        let alive = true;
+        // Each answer on its own: one read that never comes back must not hold up the rest.
+        for (let n = 1; n <= MAX_LOADPOINTS; n++) {
+            getState(`${prefix}.loadpoint.${n}.status.title`).then(
+                (s) => {
+                    if (alive && s) setCount((c) => Math.max(c, n));
+                },
+                () => undefined,
+            );
+        }
+        return () => {
+            alive = false;
+        };
+    }, [prefix, enabled, connected, getState]);
+    return count;
+}
+
 // ── useEvccData ───────────────────────────────────────────────────────────────
 
 function useEvccData(prefix: string, loadpointCount: number) {
@@ -1480,7 +1517,11 @@ function EvccWidgetInner({ config }: WidgetProps) {
     const gridPowerOverride =
         gridManualW ?? parsePower(gridNodeUpper) ?? parsePower(gridNodeLower) ?? parsePower(gridRaw);
 
-    const { site: rawSite, loadpoints } = useEvccData(prefix, loadpointCount);
+    // The bar is a balance: it reads every loadpoint the instance has, not only the
+    // `loadpointCount` configured for the cards of the other layouts.
+    const detectedLpCount = useDetectedLoadpointCount(prefix, layout === 'bar' && showLoadpoints);
+    const dataLpCount = Math.max(loadpointCount, detectedLpCount);
+    const { site: rawSite, loadpoints } = useEvccData(prefix, dataLpCount);
 
     const batteryJson = (() => {
         if (!effectiveBattDp || extSoc == null) return null;
@@ -1562,7 +1603,15 @@ function EvccWidgetInner({ config }: WidgetProps) {
     const flowH = (showBattery ? 190 : 160) * flowScale;
     // Layout `bar`: the loadpoints get their own bracket below the bar, cut out of
     // the house like evcc does (evcc's homePower already leaves them out).
-    const barConsumers: EnergyBarConsumer[] = visLps.map(({ lp, idx }) => ({
+    // Loadpoints beyond `loadpointCount` were never pickable in the settings, so
+    // they always count; within it the picker's choice still applies.
+    const barLps = showLoadpoints
+        ? [
+              ...visLps,
+              ...loadpoints.map((lp, idx) => ({ lp, idx })).filter(({ lp, idx }) => idx >= loadpointCount && !!lp),
+          ]
+        : [];
+    const barConsumers: EnergyBarConsumer[] = barLps.map(({ lp, idx }) => ({
         key: String(idx),
         label: lp.title || lp.vehicleTitle || t('evcc.loadpoint', { n: idx + 1 }),
         icon: lp.featureHeating ? 'heat' : 'car',

@@ -2600,7 +2600,10 @@ export const WIDGET_OPTION_NOTES = {
     },
     evcc: {
         evccPrefix: { description: 'Objektpfad der evcc-Instanz, z. B. "evcc.0".' },
-        loadpointCount: { description: 'Anzahl der Ladepunkte.' },
+        loadpointCount: {
+            description:
+                'Anzahl der Ladepunkte für die Karten. Das Layout "bar" liest unabhängig davon alle Ladepunkte der evcc-Instanz.',
+        },
         visibleLoadpoints: { description: 'Welche Ladepunkte angezeigt werden.' },
         showLoadpoints: { description: 'Ladepunkte anzeigen.' },
         showBattery: { description: 'Hausspeicher anzeigen.' },
