@@ -27,6 +27,9 @@ import {
     Power,
     PowerOff,
     Megaphone,
+    Check,
+    ArrowRight,
+    Hand,
 } from 'lucide-react';
 import type { WidgetProps, TimerEvent, TimerWeekday, TimerTrigger, TimerAstroEvent } from '../../types';
 import { contentPositionClass } from '../../utils/widgetUtils';
@@ -46,6 +49,19 @@ import { useConnectionStore } from '../../store/connectionStore';
 import { TimerSpecialDaysModal, type SpecialDaysSource } from './TimerSpecialDaysModal';
 import { summarizeSpecialDays, type SpecialDaysSummary } from '../../utils/specialDays';
 import { useDatapoint } from '../../hooks/useDatapoint';
+import { useTemplateStates } from '../../hooks/useTemplateValues';
+import { getObjectDirect } from '../../hooks/useIoBroker';
+import { normalizeStates } from '../../utils/datapointEntry';
+import {
+    formatRun,
+    formatRunTime,
+    formatTimerValue,
+    isManualOverride,
+    parseTimerRun,
+    summarizeTargets,
+    type TargetMeta,
+    type TimerRun,
+} from '../../utils/timerStatus';
 import { CustomGridView } from './CustomGridView';
 import { saveAll, saveToIoBroker } from '../../store/persistManager';
 import { NS } from '../../utils/namespace';
@@ -549,6 +565,88 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
         }
     }, [backendKey, publishTitle, masterEnabled]);
 
+    // ── Switching display (#1073) ─────────────────────────────────────────────
+    // The target's live value, plus what the adapter wrote last / writes next
+    // (timers.<backendKey>.lastRun / .nextRun, see main.js _timerSetLastRun).
+    const showTargetState = o.showTargetState !== false;
+    const showLastRun = o.showLastRun !== false;
+    const showNextRun = o.showNextRun !== false;
+    const runBase = backendKey ? `${NS}.timers.${backendKey}` : '';
+    const lastRunId = runBase ? `${runBase}.lastRun` : '';
+    const nextRunId = runBase ? `${runBase}.nextRun` : '';
+    const watchIds = useMemo(
+        () => [
+            ...(showTargetState ? targets : []),
+            // lastRun also tells the target-state chip whether the value was set by hand.
+            ...(lastRunId && (showLastRun || showTargetState) ? [lastRunId] : []),
+            ...(nextRunId && showNextRun ? [nextRunId] : []),
+        ],
+        [showTargetState, showLastRun, showNextRun, targets, lastRunId, nextRunId],
+    );
+    const live = useTemplateStates(watchIds);
+    const lastRun: TimerRun | null = lastRunId ? parseTimerRun(live[lastRunId]?.val) : null;
+    const nextRun: TimerRun | null =
+        nextRunId && showNextRun && masterEnabled ? parseTimerRun(live[nextRunId]?.val) : null;
+    // Unit and value labels of the main target, so "21 °C" or "Komfort" instead of a bare number.
+    const primaryTarget = targets[0] ?? '';
+    const [targetMeta, setTargetMeta] = useState<TargetMeta | undefined>(undefined);
+    useEffect(() => {
+        if (!primaryTarget || !showTargetState) {
+            setTargetMeta(undefined);
+            return;
+        }
+        let alive = true;
+        getObjectDirect(primaryTarget.split('#')[0])
+            .then((obj) => {
+                if (!alive) return;
+                const c = (obj?.common ?? {}) as Record<string, unknown>;
+                setTargetMeta({
+                    unit: typeof c.unit === 'string' && c.unit ? c.unit : undefined,
+                    states: normalizeStates(c.states),
+                });
+            })
+            .catch(() => {});
+        return () => {
+            alive = false;
+        };
+    }, [primaryTarget, showTargetState]);
+    const targetValues = showTargetState ? targets.map((id) => live[id]?.val) : [];
+    const targetSummary =
+        targetValues.length && targetValues.some((v) => v !== undefined && v !== null)
+            ? summarizeTargets(targetValues, targetMeta)
+            : null;
+    const manual = !!targetSummary && isManualOverride(lastRun, live[primaryTarget]?.val, live[primaryTarget]?.lc);
+    const lastRunText = lastRun ? formatRun(lastRun, targetMeta) : '';
+    const nextRunText = nextRun ? formatRun(nextRun, targetMeta) : '';
+    // Event rows point at the event that switched last / switches next. A restore or
+    // reapply names an older event — it did not "switch" now, so no marker there.
+    const lastEventId =
+        showLastRun && lastRun && (lastRun.source === 'event' || lastRun.source === 'range-end')
+            ? lastRun.eventId
+            : null;
+    const nextEventId =
+        nextRun && (nextRun.source === 'event' || nextRun.source === 'range-end') ? nextRun.eventId : null;
+    const runMarker = (evId: string) =>
+        evId === nextEventId ? (
+            <ArrowRight
+                size={10}
+                className="aura-timer-next-marker shrink-0"
+                style={{ color: 'var(--accent)' }}
+                aria-label="Als Nächstes"
+            >
+                <title>{`Als Nächstes: ${nextRunText}`}</title>
+            </ArrowRight>
+        ) : evId === lastEventId ? (
+            <Check
+                size={10}
+                className="aura-timer-last-marker shrink-0"
+                style={{ color: 'var(--accent-green)' }}
+                aria-label="Zuletzt geschaltet"
+            >
+                <title>{`Zuletzt geschaltet: ${lastRunText}`}</title>
+            </Check>
+        ) : null;
+
     const toggleMaster = () => {
         writeTimerState({ enabled: !masterEnabled });
         if (!editMode) setTimeout(flushDashboard, 0);
@@ -697,6 +795,7 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
                             >
                                 <TriggerIcon trigger={ev.trigger} />
                                 {triggerLabel(ev.trigger)}
+                                {runMarker(ev.id)}
                             </span>
                             {targets.length > 0 && (
                                 <ValueBadge
@@ -824,24 +923,101 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
         </>
     );
 
-    // Status line of the default layout (long wording).
+    const countText =
+        events.length === 0
+            ? 'Keine Ereignisse — über „+“ hinzufügen'
+            : `${enabledCount} aktiv${enabledCount === 1 ? '' : 'e'} / ${events.length} Ereignis${events.length === 1 ? '' : 'se'}`;
+    const targetTooltip = [
+        ...targets.map(
+            (id) => `${id}: ${formatTimerValue(live[id]?.val, id === primaryTarget ? targetMeta : undefined)}`,
+        ),
+        manual && live[primaryTarget]?.lc
+            ? `Von Hand geändert um ${formatRunTime(live[primaryTarget].lc)} — nach der letzten Schaltung`
+            : '',
+        lastRunText ? `Zuletzt: ${lastRunText}` : '',
+        nextRunText ? `Als Nächstes: ${nextRunText}` : masterEnabled ? '' : 'Zeitschaltuhr aus',
+    ]
+        .filter(Boolean)
+        .join('\n');
+
+    // What the target is right now (#1073): dot + "Ein" / "Aus" / value, a hand when set by hand.
+    const targetChip = targetSummary ? (
+        <span
+            className="aura-timer-state inline-flex items-center gap-1 text-[10px] shrink min-w-0 max-w-[55%]"
+            data-state={targetSummary.kind}
+            title={targetTooltip}
+        >
+            <span
+                className="w-2 h-2 rounded-full shrink-0"
+                style={{
+                    background:
+                        targetSummary.kind === 'on'
+                            ? 'var(--accent-green)'
+                            : targetSummary.kind === 'other'
+                              ? 'var(--accent)'
+                              : 'var(--text-secondary)',
+                    opacity: targetSummary.kind === 'off' || targetSummary.kind === 'unknown' ? 0.5 : 1,
+                }}
+            />
+            <span
+                className="truncate"
+                style={{ color: targetSummary.kind === 'on' ? 'var(--accent-green)' : 'var(--text-secondary)' }}
+            >
+                {targetSummary.text}
+            </span>
+            {manual && (
+                <Hand
+                    size={10}
+                    className="aura-timer-manual shrink-0"
+                    style={{ color: 'var(--accent-yellow, var(--accent))' }}
+                    aria-label="Von Hand geändert"
+                />
+            )}
+        </span>
+    ) : null;
+
+    // "✓ 07:00 → Ein   → 19:30 → Aus" — last and next write of the scheduler (#1073).
+    const runLine =
+        (showLastRun && lastRun) || nextRun ? (
+            <span className="aura-timer-runs flex items-center gap-2 min-w-0 overflow-hidden whitespace-nowrap">
+                {showLastRun && lastRun && (
+                    <span
+                        className="aura-timer-last inline-flex items-center gap-0.5 min-w-0 shrink"
+                        title={`Zuletzt geschaltet: ${lastRunText}`}
+                    >
+                        <Check size={10} className="shrink-0" style={{ color: 'var(--accent-green)' }} />
+                        <span className="truncate">{lastRunText}</span>
+                    </span>
+                )}
+                {nextRun && (
+                    <span
+                        className="aura-timer-next inline-flex items-center gap-0.5 min-w-0 shrink"
+                        title={`Als Nächstes: ${nextRunText}`}
+                    >
+                        <ArrowRight size={10} className="shrink-0" style={{ color: 'var(--accent)' }} />
+                        <span className="truncate">{nextRunText}</span>
+                    </span>
+                )}
+            </span>
+        ) : null;
+
+    // Status line of the default layout: last/next switching once known, else the counts.
     const statusLine = (
         <p
             className="text-[10px] truncate"
             style={{ color: 'var(--text-secondary)' }}
-            title={
+            title={[
                 targets.length
                     ? `Ziel: ${targets.join(', ')} ← ${targetValue ?? 'true'}`
                     : hasTarget
                       ? 'Nur Ansagen'
-                      : 'Kein Ziel-Datenpunkt — bitte Admin'
-            }
+                      : 'Kein Ziel-Datenpunkt — bitte Admin',
+                hasTarget && runLine ? countText : '',
+            ]
+                .filter(Boolean)
+                .join('\n')}
         >
-            {!hasTarget
-                ? '⚠ Admin: Ziel-DP fehlt'
-                : events.length === 0
-                  ? 'Keine Ereignisse — über „+“ hinzufügen'
-                  : `${enabledCount} aktiv${enabledCount === 1 ? '' : 'e'} / ${events.length} Ereignis${events.length === 1 ? '' : 'se'}`}
+            {!hasTarget ? '⚠ Admin: Ziel-DP fehlt' : (runLine ?? countText)}
         </p>
     );
 
@@ -912,6 +1088,7 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
                         />
                         <TriggerIcon trigger={ev.trigger} />
                         <span className="font-mono">{triggerLabel(ev.trigger)}</span>
+                        {runMarker(ev.id)}
                         {targets.length > 0 && (
                             <ValueBadge
                                 raw={effectiveEventValue(ev.value, targetValue, allowEventValue)}
@@ -947,6 +1124,9 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
                         count: String(events.length),
                         enabled: String(enabledCount),
                         countShort: events.length === 0 ? '—' : `${enabledCount}/${events.length}`,
+                        targetState: targetSummary?.text ?? '',
+                        lastRun: lastRunText,
+                        nextRun: nextRunText,
                     }}
                     extraComponents={{
                         icon: iconNode,
@@ -967,6 +1147,9 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
                         'special-days': specialDaysButton,
                         'special-days-sm': specialButton(true),
                         actions: actionsRow,
+                        // Switching display (#1073).
+                        'target-state': targetChip,
+                        'run-line': runLine,
                     }}
                 />
                 {modal}
@@ -991,9 +1174,15 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
                             {config.title}
                         </p>
                     )}
-                    <span className="text-[10px] shrink-0" style={{ color: 'var(--text-secondary)' }}>
-                        {events.length === 0 ? '—' : `${enabledCount}/${events.length}`}
-                    </span>
+                    {targetChip ?? (
+                        <span
+                            className="text-[10px] shrink-0"
+                            style={{ color: 'var(--text-secondary)' }}
+                            title={targetTooltip || undefined}
+                        >
+                            {events.length === 0 ? '—' : `${enabledCount}/${events.length}`}
+                        </span>
+                    )}
                     {showMaster && masterSwitchSm}
                 </div>
                 {showEvents && (
@@ -1022,6 +1211,7 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
                                     />
                                     <TriggerIcon trigger={ev.trigger} />
                                     <span className="font-mono">{triggerLabel(ev.trigger)}</span>
+                                    {runMarker(ev.id)}
                                     {targets.length > 0 && (
                                         <ValueBadge
                                             raw={effectiveEventValue(ev.value, targetValue, allowEventValue)}
@@ -1065,6 +1255,7 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
                             {config.title}
                         </p>
                     )}
+                    {targetChip}
                     {showMaster && masterSwitch}
                     <HeaderSlotsInline />
                 </TitleRow>

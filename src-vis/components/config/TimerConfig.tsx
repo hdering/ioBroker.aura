@@ -328,6 +328,9 @@ export function TimerConfig({ config, onConfigChange }: Props) {
                             ),
                         },
                         { key: 'showAstroSymbol', label: 'Astro-Symbol (☀↑/☀↓)' },
+                        { key: 'showTargetState', label: 'Zustand des Ziel-Datenpunkts' },
+                        { key: 'showLastRun', label: 'Letzte Schaltung' },
+                        { key: 'showNextRun', label: 'Nächste Schaltung' },
                         { key: 'showSpecialDaysButton', label: 'Ausnahmetage-Taste (Urlaub/Feiertage)' },
                     ]}
                 />

@@ -304,8 +304,10 @@ const CUSTOM_KEYS = {
             'special-days',
             'special-days-sm',
             'actions',
+            'target-state',
+            'run-line',
         ],
-        fields: ['status', 'target', 'value', 'count', 'enabled', 'countShort'],
+        fields: ['status', 'target', 'value', 'count', 'enabled', 'countShort', 'targetState', 'lastRun', 'nextRun'],
     },
     countdown: {
         components: [

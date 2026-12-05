@@ -19,7 +19,7 @@ Kein Haupt-Datenpunkt am Widget. Stattdessen Widget-Optionen (Admin):
 | `holidaysValue` | nein | `string` | Wert an Feiertagen — siehe [Ausnahme-Wert](#ausnahme-wert) |
 | `vacationValue` | nein | `string` | Wert im Urlaub — siehe [Ausnahme-Wert](#ausnahme-wert) |
 
-Pro Widget gibt es unter `aura.0.timers.<widget-id>` drei States: `config` (JSON aller Ereignisse), `enabled` (Master) und `reapply` (siehe [Plan erneut anwenden](#plan-erneut-anwenden)). Der Backend-Scheduler liest aus diesen States.
+Pro Widget gibt es unter `aura.0.timers.<widget-id>` die States `config` (JSON aller Ereignisse), `enabled` (Master), `reapply` (siehe [Plan erneut anwenden](#plan-erneut-anwenden)) sowie `lastRun` und `nextRun` (siehe [Schaltanzeige](#schaltanzeige)). Der Backend-Scheduler liest aus `config`/`enabled` und schreibt `lastRun`/`nextRun`.
 
 ## Layouts
 
@@ -34,7 +34,7 @@ Eine Kopfzeile mit Icon, Titel, Master und Zähler; darunter die Ereignisse in e
 <!-- Screenshot folgt: ./assets/zeitschaltuhr/layout-compact.png -->
 
 ### Custom
-Frei plaziert in einer Zellenmatrix. Verfügbare Komponenten: `icon`, `master`, `status`, `events`, `add`, `special-days`, `special-days-sm`, `actions` (+ Ereignis und Ausnahmetage nebeneinander). Startet auf Wunsch aus dem bisherigen Layout ([Aus Layout übernehmen](./custom-layout#aus-layout-ubernehmen)); dafür die Komponenten `status-line`, `event-list`, `master-sm`, `events-compact` und das Feld `countShort`.
+Frei plaziert in einer Zellenmatrix. Verfügbare Komponenten: `icon`, `master`, `status`, `events`, `add`, `special-days`, `special-days-sm`, `actions` (+ Ereignis und Ausnahmetage nebeneinander). Startet auf Wunsch aus dem bisherigen Layout ([Aus Layout übernehmen](./custom-layout#aus-layout-ubernehmen)); dafür die Komponenten `status-line`, `event-list`, `master-sm`, `events-compact` und das Feld `countShort`. [Schaltanzeige](#schaltanzeige): Komponenten `target-state`, `run-line`, Felder `targetState`, `lastRun`, `nextRun`.
 
 <!-- Screenshot folgt: ./assets/zeitschaltuhr/layout-custom.png -->
 
@@ -58,6 +58,9 @@ Frei plaziert in einer Zellenmatrix. Verfügbare Komponenten: `icon`, `master`, 
 | `showMasterSwitch` | `true` | Master-Schalter anzeigen |
 | `showEvents` | `true` | Ereignisliste anzeigen |
 | `showAddButton` | `true` | „+ Ereignis"-Button anzeigen |
+| `showTargetState` | `true` | aktueller Wert des Ziel-DPs im Kopf — siehe [Schaltanzeige](#schaltanzeige) |
+| `showLastRun` | `true` | letzte Schaltung in der Statuszeile + Haken am Ereignis |
+| `showNextRun` | `true` | nächste Schaltung in der Statuszeile + Pfeil am Ereignis |
 | `showSpecialDaysButton` | `true` | Taste [Ausnahmetage](#ausnahmetage-im-frontend) neben „+ Ereignis“ — nur mit `holidaysDp` / `vacationDp` |
 | `icon` | `Timer` | [Lucide-Icon](https://lucide.dev) |
 | `iconSize` | `20` | px |
@@ -249,6 +252,27 @@ Logzeilen im Adapter:
 | kein fälliges Ereignis | nichts |
 
 Einmal-Ereignisse zählen nicht mit. Mit `reapplyOnStart` passiert dasselbe bei jedem Adapterstart.
+
+## Schaltanzeige
+
+![Schaltanzeige](./assets/zeitschaltuhr/switch-display.png)
+
+| Element | zeigt |
+| --- | --- |
+| Punkt + Wert im Kopf | aktueller Wert des Ziel-DPs: `Ein`/`Aus`, Zahl mit Einheit, Text aus `common.states`; mehrere Ziele: `2/3 ein` |
+| ✋ neben dem Wert | Ziel-DP wurde nach der letzten Schaltung von Hand geändert |
+| ✓ in der Statuszeile | letzte Schaltung des Adapters (Zeit → Wert, ggf. Urlaub/Feiertag/neu angewendet) |
+| → in der Statuszeile | nächste geplante Schaltung — inkl. Astro, Filter, Urlaub/Feiertage; leer bei Master aus |
+| ✓ / → am Ereignis | dieses Ereignis hat zuletzt geschaltet / schaltet als Nächstes |
+
+Solange der Adapter noch nichts gemeldet hat, zeigt die Statuszeile wie bisher die Anzahl aktiver Ereignisse (auch im Tooltip).
+
+| State | Inhalt |
+| --- | --- |
+| `timers.<widget-id>.lastRun` | JSON `{ ts, eventId, label, value, source }` der letzten Schreibaktion |
+| `timers.<widget-id>.nextRun` | dasselbe für die nächste geplante, `''` wenn keine ansteht |
+
+`source`: `event` · `range-end` · `exception` · `restore` (Ausnahme vorbei) · `reapply`.
 
 ## Bearbeitungsmodus
 

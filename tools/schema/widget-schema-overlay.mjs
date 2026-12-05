@@ -2442,6 +2442,18 @@ export const WIDGET_OPTION_NOTES = {
         showMasterSwitch: { description: 'Hauptschalter der Zeitschaltuhr anzeigen.' },
         showAddButton: { description: 'Taste zum Anlegen einer Schaltzeit anzeigen.' },
         showAstroSymbol: { description: 'Sonnensymbol bei astronomischen Zeiten anzeigen.' },
+        showTargetState: {
+            description:
+                'Aktuellen Wert des Ziel-Datenpunkts im Kopf zeigen (Standard an): Punkt + "Ein"/"Aus", bei Zahlen Wert mit Einheit bzw. Text aus common.states, bei mehreren Zielen "2/3 ein". Eine Hand erscheint, wenn der Wert nach der letzten Schaltung von Hand geändert wurde. Im eigenen Raster: Komponente "target-state", Feld "targetState".',
+        },
+        showLastRun: {
+            description:
+                'Letzte Schaltung des Adapters in der Statuszeile ("✓ 07:00 → Ein") und Haken am auslösenden Ereignis (Standard an). Quelle: DP timers.<id>.lastRun, vom Adapter geschrieben. Im eigenen Raster: Komponente "run-line", Feld "lastRun".',
+        },
+        showNextRun: {
+            description:
+                'Nächste geplante Schaltung in der Statuszeile ("→ 19:30 → Aus") und Pfeil am Ereignis (Standard an). Berechnet der Adapter mit Wochentagen, Astro-Zeiten, Filtern und Urlaub/Feiertagen (DP timers.<id>.nextRun). Im eigenen Raster: Komponente "run-line", Feld "nextRun".',
+        },
         showEvents: { description: 'Liste der Schaltzeiten anzeigen.' },
         showSpecialDaysButton: {
             description:

@@ -10,6 +10,7 @@ const SunCalc = require('suncalc');
 const { CountdownEngine, COUNTDOWN_STATE_DEFS, countdownAnnouncement } = require('./lib/countdowns');
 const auraShared = require('./lib/shared/auraShared');
 const { timerEventAnnouncement, timerHasWork } = require('./lib/timerAnnounce');
+const { nextDueWrite } = require('./lib/timerNext');
 const { StaggeredWriter, clampDelay } = require('./lib/staggeredWrite');
 const { StatusLatchEngine, LATCH_CATEGORIES, STATUS_STATE_DEFS } = require('./lib/statusLatch');
 const { WidgetPublishEngine, PUBLISH_STATE_DEFS, collectWidgets } = require('./lib/widgetPublish');
@@ -5734,7 +5735,9 @@ class Aura extends utils.Adapter {
         this._timerState = new Map(); // widgetId → { enabled, payload }
         this._timerFired = new Set(); // dedupe key → true (cleared at midnight)
         this._timerException = new Map(); // widgetId → active exception signature or null (#757)
-        this._timerReapplyEnsured = new Set(); // widgetIds whose reapply DP exists (#872)
+        this._timerReapplyEnsured = new Map(); // widgetId → Promise<boolean>: reapply/lastRun/nextRun exist (#872, #1073)
+        this._timerNextWritten = new Map(); // widgetId → nextRun value last written (#1073)
+        this._timerNextSoon = new Map(); // widgetId → pending nextRun refresh after a config change
         this._timerLastDay = this._currentDayKey();
         await this._loadAstroLocation();
         try {
@@ -5977,6 +5980,82 @@ class Aura extends utils.Adapter {
         // Switched off or emptied: staggered writes still pending must not land (#974).
         if (!entry.enabled || !entry.payload) this._staggerWriter?.cancel(`timer:${widgetId}`);
         this._timerState.set(widgetId, entry);
+        this._timerScheduleNextRefresh(widgetId);
+    }
+
+    /**
+     * An edited schedule shows its new next write within a second instead of on the
+     * next tick (#1073). Debounced: the widget republishes its config on every edit.
+     */
+    _timerScheduleNextRefresh(widgetId) {
+        if (!this._timerNextSoon) return;
+        const timers = adapterTimers(this);
+        timers.clearTimeout(this._timerNextSoon.get(widgetId));
+        this._timerNextSoon.set(
+            widgetId,
+            timers.setTimeout(() => {
+                this._timerNextSoon.delete(widgetId);
+                this._timerRefreshNext(widgetId).catch((e) =>
+                    this.log.debug(`[timers] nextRun refresh failed (${widgetId}): ${e.message}`),
+                );
+            }, 1000),
+        );
+    }
+
+    /**
+     * timers.<id>.nextRun (#1073): the next write the scheduler will make, as JSON
+     * { ts, eventId, label, value, source }, '' when nothing is planned. Written
+     * only when it changes; holidays/vacation are passed in by the tick.
+     */
+    async _timerRefreshNext(widgetId, holidays, vacation) {
+        const entry = this._timerState.get(widgetId);
+        let json = '';
+        const payload = entry?.payload;
+        if (entry && entry.enabled && payload && Array.isArray(payload.events)) {
+            const targets = this._timerTargets(payload);
+            if (timerHasWork(payload, targets)) {
+                const hol = holidays ?? (await this._resolveSpecialDays(payload.holidaysDp));
+                const vac = vacation ?? (await this._resolveSpecialDays(payload.vacationDp));
+                const next = nextDueWrite(payload, new Date(), hol, vac, (event, date, offsetMin) =>
+                    this._computeAstroDate(event, date, offsetMin),
+                );
+                if (next) {
+                    json = JSON.stringify({
+                        ts: next.ts,
+                        eventId: next.ev?.id ?? null,
+                        label:
+                            next.source === 'exception'
+                                ? this._exceptionLabel(next.exceptionKind)
+                                : next.ev?.label || null,
+                        value: targets.length ? this._timerWriteValue(next.baseValue, next.invert) : null,
+                        source: next.source,
+                    });
+                }
+            }
+        }
+        this._timerNextWritten ??= new Map();
+        if (this._timerNextWritten.get(widgetId) === json) return;
+        if (!(await this._ensureTimerReapplyObject(widgetId, payload?.title))) return;
+        this._timerNextWritten.set(widgetId, json);
+        await this.setStateAsync(`timers.${widgetId}.nextRun`, json, true);
+    }
+
+    /** The value a write puts on the targets — the end of a range writes the opposite (see _timerTickWidget). */
+    _timerWriteValue(baseValue, invert) {
+        const v = this._parseValue(baseValue);
+        if (!invert) return v;
+        return typeof v === 'boolean' ? !v : typeof v === 'number' ? 0 : '';
+    }
+
+    /** timers.<id>.lastRun (#1073): what the scheduler wrote last, JSON { ts, eventId, label, value, source }. */
+    async _timerSetLastRun(widgetId, info) {
+        try {
+            const title = this._timerState.get(widgetId)?.payload?.title;
+            if (!(await this._ensureTimerReapplyObject(widgetId, title))) return;
+            await this.setStateAsync(`timers.${widgetId}.lastRun`, JSON.stringify(info), true);
+        } catch (e) {
+            this.log.debug(`[timers] lastRun write failed (${widgetId}): ${e.message}`);
+        }
     }
 
     async _syncTimerName(widgetId, title) {
@@ -5988,8 +6067,10 @@ class Aura extends utils.Adapter {
         await this.extendObjectAsync(base, { common: { name: want } });
         await this.extendObjectAsync(`${base}.config`, { common: { name: `${want} — config` } });
         await this.extendObjectAsync(`${base}.enabled`, { common: { name: `${want} — enabled` } });
-        if (await this.getObjectAsync(`${base}.reapply`)) {
-            await this.extendObjectAsync(`${base}.reapply`, { common: { name: `${want} — reapply` } });
+        for (const sub of ['reapply', 'lastRun', 'nextRun']) {
+            if (await this.getObjectAsync(`${base}.${sub}`)) {
+                await this.extendObjectAsync(`${base}.${sub}`, { common: { name: `${want} — ${sub}` } });
+            }
         }
         this.log.info(`[timers] renamed ${this.namespace}.${base} → "${want}"`);
     }
@@ -6116,7 +6197,7 @@ class Aura extends utils.Adapter {
      * Write the timer's value to all its targets. Targets with a delay (#974) are
      * written later; a new write of the same timer drops those still pending.
      */
-    async _writeTarget(widgetId, payload, baseValue, ev, override) {
+    async _writeTarget(widgetId, payload, baseValue, ev, override, source = 'event') {
         const val = override !== undefined ? override : this._parseValue(baseValue);
         const name = ev.label || ev.id;
         const items = this._timerTargetItems(payload).map((it) => ({ ...it, val }));
@@ -6128,7 +6209,15 @@ class Aura extends utils.Adapter {
                 this.log.warn(`[timers] write failed (${id}): ${e.message}`);
             }
         };
+        const ts = Date.now();
         await this._stagger().run(`timer:${widgetId}`, items, write);
+        await this._timerSetLastRun(widgetId, {
+            ts,
+            eventId: ev.id ?? null,
+            label: ev.label || null,
+            value: val,
+            source,
+        });
     }
 
     /**
@@ -6163,10 +6252,17 @@ class Aura extends utils.Adapter {
         if (sig === prev) return;
         this._timerException.set(widgetId, sig);
         if (exc) {
-            await this._writeTarget(widgetId, payload, exc.value, { label: this._exceptionLabel(exc.kind) });
+            await this._writeTarget(
+                widgetId,
+                payload,
+                exc.value,
+                { label: this._exceptionLabel(exc.kind) },
+                undefined,
+                'exception',
+            );
             return;
         }
-        if (!(await this._writeLastDue(widgetId, payload, now, holidays, vacation))) {
+        if (!(await this._writeLastDue(widgetId, payload, now, holidays, vacation, 'restore'))) {
             this.log.info(`[timers] ${this._exceptionLabel(prev.split(':')[0])} ended — no regular event to restore`);
         }
     }
@@ -6176,17 +6272,13 @@ class Aura extends utils.Adapter {
     }
 
     /** Write what the regular schedule wrote last (see lastDueWrite); false when nothing is due. */
-    async _writeLastDue(widgetId, payload, now, holidays, vacation) {
+    async _writeLastDue(widgetId, payload, now, holidays, vacation, source) {
         const last = lastDueWrite(payload, now, holidays, vacation, (event, date, offsetMin) =>
             this._computeAstroDate(event, date, offsetMin),
         );
         if (!last) return false;
-        let override;
-        if (last.invert) {
-            const v = this._parseValue(last.baseValue);
-            override = typeof v === 'boolean' ? !v : typeof v === 'number' ? 0 : '';
-        }
-        await this._writeTarget(widgetId, payload, last.baseValue, last.ev, override);
+        const override = last.invert ? this._timerWriteValue(last.baseValue, true) : undefined;
+        await this._writeTarget(widgetId, payload, last.baseValue, last.ev, override, source);
         return true;
     }
 
@@ -6216,41 +6308,76 @@ class Aura extends utils.Adapter {
         this._timerException.set(widgetId, exc ? `${exc.kind}:${exc.value}` : null);
         this.log.info(`[timers] reapply ${name} (${reason})`);
         if (exc) {
-            await this._writeTarget(widgetId, payload, exc.value, { label: this._exceptionLabel(exc.kind) });
+            await this._writeTarget(
+                widgetId,
+                payload,
+                exc.value,
+                { label: this._exceptionLabel(exc.kind) },
+                undefined,
+                'reapply',
+            );
             return;
         }
-        if (!(await this._writeLastDue(widgetId, payload, now, holidays, vacation))) {
+        if (!(await this._writeLastDue(widgetId, payload, now, holidays, vacation, 'reapply'))) {
             this.log.info(`[timers] reapply ${name}: no regular event due in the last days`);
         }
     }
 
-    /** The reapply button of a timer (#872) — created by the adapter, the frontend only knows config/enabled. */
-    async _ensureTimerReapplyObject(widgetId, title) {
-        this._timerReapplyEnsured ??= new Set();
-        if (this._timerReapplyEnsured.has(widgetId)) return;
-        this._timerReapplyEnsured.add(widgetId);
-        try {
-            if (!(await this.getObjectAsync(`timers.${widgetId}`))) {
+    /**
+     * The adapter-owned states of a timer — reapply button (#872), lastRun and nextRun
+     * (#1073); the frontend only creates config/enabled. Resolves false while the
+     * timer channel does not exist (yet). Memoised per widget as a promise, so a write
+     * right after a config ingest waits for the objects instead of racing them.
+     *
+     * @returns {Promise<boolean>} true when the states exist
+     */
+    _ensureTimerReapplyObject(widgetId, title) {
+        if (!(this._timerReapplyEnsured instanceof Map)) this._timerReapplyEnsured = new Map();
+        const known = this._timerReapplyEnsured.get(widgetId);
+        if (known) return known;
+        const name = title || 'Timer';
+        /** @type {(sub: string, desc: string) => ioBroker.SettableStateObject} */
+        const json = (sub, desc) => ({
+            type: 'state',
+            common: { name: `${name} — ${sub}`, desc, type: 'string', role: 'json', read: true, write: false, def: '' },
+            native: {},
+        });
+        const p = (async () => {
+            try {
+                if (!(await this.getObjectAsync(`timers.${widgetId}`))) {
+                    this._timerReapplyEnsured?.delete(widgetId);
+                    return false;
+                }
+                await this.setObjectNotExistsAsync(`timers.${widgetId}.reapply`, {
+                    type: 'state',
+                    common: {
+                        name: `${name} — reapply`,
+                        desc: 'true = write the value the schedule wants right now',
+                        type: 'boolean',
+                        role: 'button',
+                        read: false,
+                        write: true,
+                        def: false,
+                    },
+                    native: {},
+                });
+                await this.setObjectNotExistsAsync(
+                    `timers.${widgetId}.lastRun`,
+                    json('lastRun', 'Last write of the schedule: { ts, eventId, label, value, source }'),
+                );
+                await this.setObjectNotExistsAsync(
+                    `timers.${widgetId}.nextRun`,
+                    json('nextRun', "Next planned write: { ts, eventId, label, value, source }, '' when none"),
+                );
+                return true;
+            } catch (e) {
                 this._timerReapplyEnsured?.delete(widgetId);
-                return;
+                this.log.debug(`[timers] could not create timer states (${widgetId}): ${e.message}`);
+                return false;
             }
-            await this.setObjectNotExistsAsync(`timers.${widgetId}.reapply`, {
-                type: 'state',
-                common: {
-                    name: `${title || 'Timer'} — reapply`,
-                    desc: 'true = write the value the schedule wants right now',
-                    type: 'boolean',
-                    role: 'button',
-                    read: false,
-                    write: true,
-                    def: false,
-                },
-                native: {},
-            });
-        } catch (e) {
-            this._timerReapplyEnsured.delete(widgetId);
-            this.log.debug(`[timers] could not create reapply DP (${widgetId}): ${e.message}`);
-        }
+        })();
+        this._timerReapplyEnsured.set(widgetId, p);
+        return p;
     }
 
     async _timerTick() {
@@ -6275,6 +6402,8 @@ class Aura extends utils.Adapter {
             // One broken timer (e.g. an event without a trigger) must not stop the others.
             try {
                 await this._timerTickWidget(widgetId, entry, now, dayKey, winStart);
+                // After the writes: a fired event moves nextRun on to the following one (#1073).
+                await this._timerRefreshNext(widgetId);
             } catch (e) {
                 const msg = `[timers] ${widgetId} skipped: ${e.message}`;
                 if (this._timerWarned?.has(msg)) continue;
@@ -6353,7 +6482,7 @@ class Aura extends utils.Adapter {
                     const v = this._parseValue(baseValue);
                     writeVal = typeof v === 'boolean' ? !v : typeof v === 'number' ? 0 : '';
                 }
-                await this._writeTarget(widgetId, payload, baseValue, ev, writeVal);
+                await this._writeTarget(widgetId, payload, baseValue, ev, writeVal, c.invert ? 'range-end' : 'event');
                 this._timerFired.add(c.key);
                 // The end of a range only switches back; it has nothing to say (#918).
                 if (!c.invert) {
@@ -7775,7 +7904,7 @@ class Aura extends utils.Adapter {
                 const base = `${this.namespace}.timers.${widgetId}`;
                 const localBase = `timers.${widgetId}`;
                 const results = {};
-                for (const sub of ['config', 'enabled', 'reapply']) {
+                for (const sub of ['config', 'enabled', 'reapply', 'lastRun', 'nextRun']) {
                     try {
                         await this.delObjectAsync(`${localBase}.${sub}`);
                         results[sub] = 'ok';
@@ -7792,6 +7921,9 @@ class Aura extends utils.Adapter {
                 this._timerState.delete(widgetId);
                 this._timerException.delete(widgetId);
                 this._timerReapplyEnsured?.delete(widgetId);
+                this._timerNextWritten?.delete(widgetId);
+                adapterTimers(this).clearTimeout(this._timerNextSoon?.get(widgetId));
+                this._timerNextSoon?.delete(widgetId);
                 this._staggerWriter?.cancel(`timer:${widgetId}`);
                 this.log.info(`[timers] deleteTimer ${base} → ${JSON.stringify(results)}`);
                 reply({ ok: true, results });

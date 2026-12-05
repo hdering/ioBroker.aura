@@ -244,6 +244,9 @@ export interface TimerWidgetOptions {
     holidaysValue?: string; // optional — written once when holidaysDp marks today; regular events pause meanwhile
     vacationValue?: string; // optional — written once when vacationDp marks today; regular events pause meanwhile
     reapplyOnStart?: boolean; // adapter writes the value the schedule wants right now on start; anytime via DP timers.<id>.reapply = true (#872)
+    showTargetState?: boolean; // live value of the target DP(s) in the header, a hand when set by hand since the last switching (#1073); default true
+    showLastRun?: boolean; // status line shows the scheduler's last write (DP timers.<id>.lastRun) and marks that event (#1073); default true
+    showNextRun?: boolean; // status line shows the next planned write (DP timers.<id>.nextRun) and marks that event (#1073); default true
     showSpecialDaysButton?: boolean; // calendar button opening the frontend holiday / vacation editor (#785); default true
     holidaysEditable?: boolean; // holidaysDp list editable from that popup; default true, a boolean DP is never overwritten
     vacationEditable?: boolean; // vacationDp list editable from that popup; default true, a boolean DP is never overwritten

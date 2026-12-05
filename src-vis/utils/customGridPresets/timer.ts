@@ -19,6 +19,8 @@ import {
 // 'master-sm' the master switch, 'events-compact' the compact list, 'countShort' "2/3",
 // 'special-days' the button opening the holiday / vacation lists (#785), 'actions' the
 // bottom row with add + special-days side by side. Both lists carry that row already.
+// 'target-state' is the live value of the target DP (#1073); the status line shows the
+// last / next switching once the adapter reported one ('run-line' alone).
 
 export function buildTimerGrid(layout: WidgetLayout, o: Opts): CustomGridDef | null {
     const showTitle = showTitleOf(o);
@@ -28,17 +30,19 @@ export function buildTimerGrid(layout: WidgetLayout, o: Opts): CustomGridDef | n
     const showAdd = o.showAddButton !== false;
     const hasSpecialDp = [o.holidaysDp, o.vacationDp].some((v) => typeof v === 'string' && v.trim() !== '');
     const showSpecial = o.showSpecialDaysButton !== false && hasSpecialDp;
+    const showState = o.showTargetState !== false;
 
     switch (layout) {
         case 'default': {
-            // [icon] [title ……………] [master]
+            // [icon] [title ……………] [state] [master]
             // [status line ……………………………]
             // [events + add …………………………]
-            const b = new GridBuilder([...(showIcon ? [iconCol(o)] : []), '1fr', 'auto']);
+            const b = new GridBuilder([...(showIcon ? [iconCol(o)] : []), '1fr', 'auto', 'auto']);
             const all = b.colCount;
             b.row(titleRowSize(o), [
                 ...(showIcon ? [iconCell()] : []),
                 showTitle ? titleCell(o, { color: PRIMARY }) : null,
+                showState ? comp('target-state', { align: 'right' }) : null,
                 showMaster ? comp('master', { align: 'right', allowOverflow: true }) : null,
             ]);
             b.row('auto', [comp('status-line', { align: 'left', colSpan: all })]);
@@ -51,14 +55,16 @@ export function buildTimerGrid(layout: WidgetLayout, o: Opts): CustomGridDef | n
             return b.build();
         }
         case 'compact': {
-            // [icon] [title ……] [2/3] [master]
+            // [icon] [title ……] [state | 2/3] [master]
             // [events + add ………………………]
             const b = new GridBuilder([...(showIcon ? [iconCol(o)] : []), '1fr', 'auto', 'auto']);
             const all = b.colCount;
             b.row(titleRowSize(o), [
                 ...(showIcon ? [iconCell()] : []),
                 showTitle ? titleCell(o, { fontSize: 11, color: PRIMARY }) : null,
-                field('countShort', { fontSize: 10, color: SECONDARY, align: 'right' }),
+                showState
+                    ? comp('target-state', { align: 'right' })
+                    : field('countShort', { fontSize: 10, color: SECONDARY, align: 'right' }),
                 showMaster ? comp('master-sm', { align: 'right', allowOverflow: true }) : null,
             ]);
             if (showEvents) b.row('1fr', [comp('events-compact', { align: 'left', valign: 'top', colSpan: all })]);
