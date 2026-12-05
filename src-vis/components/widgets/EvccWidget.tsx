@@ -4,7 +4,8 @@ import { createContext, useContext, useState, useEffect, useCallback } from 'rea
 import { Sun, Home, Zap, Battery, Car, Plug, PlugZap, Flame, Database, Plus, Trash2 } from 'lucide-react';
 import { useThemeEpoch } from '../../store/themeEpoch';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
-import { useIoBroker, getObjectViewDirect, getObjectDirect } from '../../hooks/useIoBroker';
+import { useIoBroker, getObjectViewDirect, getObjectDirect, getStateDirect } from '../../hooks/useIoBroker';
+import { findPowerMeters, type MeterObject, type PowerMeter } from '../../utils/powerMeters';
 import { useDatapoint } from '../../hooks/useDatapoint';
 import { useTemplateStates } from '../../hooks/useTemplateValues';
 import { splitDpRef } from '../../utils/dpRef';
@@ -1989,20 +1990,206 @@ function newConsumerId(): string {
     return `c${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 }
 
+/** At most this many current values are read for the import list. */
+const IMPORT_VALUE_READS = 400;
+
+type ImportRow = PowerMeter & { w: number | null };
+
+/**
+ * Picks consumers from the power meters ioBroker already has (role value.power*
+ * or unit W/kW), largest current draw first — the washing machine that is running
+ * right now is the one you recognise.
+ */
+function BarConsumerImport({
+    exclude,
+    onImport,
+    onClose,
+    inputCls,
+    inputSty,
+}: {
+    exclude: string[];
+    onImport: (meters: PowerMeter[]) => void;
+    onClose: () => void;
+    inputCls: string;
+    inputSty: React.CSSProperties;
+}) {
+    const t = useT();
+    const [rows, setRows] = useState<ImportRow[] | null>(null);
+    const [picked, setPicked] = useState<Set<string>>(new Set());
+    const [filter, setFilter] = useState('');
+    const excludeKey = exclude.join('\u0000');
+
+    useEffect(() => {
+        let cancelled = false;
+        const range = async (type: 'state' | 'channel' | 'device' | 'enum') => {
+            const [plain, alias] = await Promise.all([
+                getObjectViewDirect(type, '', KEY_END),
+                type === 'enum'
+                    ? Promise.resolve({ rows: [] })
+                    : getObjectViewDirect(type, 'alias.', `alias.${KEY_END}`),
+            ]);
+            const seen = new Set<string>();
+            const out: MeterObject[] = [];
+            for (const row of [...(plain.rows ?? []), ...(alias.rows ?? [])]) {
+                const v = row.value as MeterObject | undefined;
+                if (!v?._id || seen.has(v._id)) continue;
+                seen.add(v._id);
+                out.push({ ...v, type: v.type ?? type });
+            }
+            return out;
+        };
+        void (async () => {
+            try {
+                const [states, channels, devices, enums] = await Promise.all([
+                    range('state'),
+                    range('channel'),
+                    range('device'),
+                    range('enum'),
+                ]);
+                const meters = findPowerMeters(
+                    [...devices, ...channels, ...states],
+                    enums,
+                    new Set(excludeKey ? excludeKey.split('\u0000') : []),
+                );
+                const values = await Promise.all(
+                    meters.map((m, i) =>
+                        i < IMPORT_VALUE_READS
+                            ? getStateDirect(m.id).then(
+                                  (s) => {
+                                      const raw = parsePower(s?.val);
+                                      return raw != null ? raw * powerUnitFactor(m.unit) : null;
+                                  },
+                                  () => null,
+                              )
+                            : Promise.resolve(null),
+                    ),
+                );
+                if (cancelled) return;
+                setRows(
+                    meters
+                        .map((m, i) => ({ ...m, w: values[i] }))
+                        .sort((a, b) => (b.w ?? -1) - (a.w ?? -1) || a.name.localeCompare(b.name)),
+                );
+            } catch {
+                if (!cancelled) setRows([]);
+            }
+        })();
+        return () => {
+            cancelled = true;
+        };
+    }, [excludeKey]);
+
+    const q = filter.trim().toLowerCase();
+    const shown = (rows ?? []).filter((r) => !q || `${r.name} ${r.room ?? ''} ${r.id}`.toLowerCase().includes(q));
+    const toggle = (id: string) =>
+        setPicked((p) => {
+            const next = new Set(p);
+            if (next.has(id)) next.delete(id);
+            else next.add(id);
+            return next;
+        });
+
+    return (
+        <ConfigModal
+            title={t('evcc.bar.importTitle')}
+            maxWidth={560}
+            maxHeight={720}
+            padded
+            storageKey="aura-evcc-consumer-import"
+            onClose={onClose}
+        >
+            <div className="aura-evcc-import flex flex-col gap-2 h-full min-h-0">
+                <p className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                    {t('evcc.bar.importHint')}
+                </p>
+                <input
+                    type="text"
+                    value={filter}
+                    onChange={(e) => setFilter(e.target.value)}
+                    placeholder={t('evcc.bar.importFilter')}
+                    className={`aura-evcc-import-filter ${inputCls}`}
+                    style={inputSty}
+                />
+                <div className="flex-1 min-h-0 overflow-y-auto space-y-1" style={{ maxHeight: 460 }}>
+                    {rows === null && (
+                        <p className="text-xs py-4 text-center" style={{ color: 'var(--text-secondary)' }}>
+                            {t('evcc.bar.importSearching')}
+                        </p>
+                    )}
+                    {rows !== null && shown.length === 0 && (
+                        <p className="text-xs py-4 text-center" style={{ color: 'var(--text-secondary)' }}>
+                            {t('evcc.bar.importNone')}
+                        </p>
+                    )}
+                    {shown.map((r) => {
+                        const Icon = getWidgetIcon(r.icon, Plug);
+                        const on = picked.has(r.id);
+                        return (
+                            <label
+                                key={r.id}
+                                className="aura-evcc-import-row flex items-center gap-2 px-2 py-1.5 rounded-lg cursor-pointer"
+                                style={{
+                                    background: on ? 'color-mix(in srgb, var(--accent) 12%, transparent)' : undefined,
+                                    border: `1px solid ${on ? 'color-mix(in srgb, var(--accent) 40%, transparent)' : 'var(--app-border)'}`,
+                                }}
+                                data-id={r.id}
+                            >
+                                <input type="checkbox" checked={on} onChange={() => toggle(r.id)} />
+                                <Icon size={15} style={{ flexShrink: 0, color: 'var(--text-secondary)' }} />
+                                <span className="flex-1 min-w-0">
+                                    <span className="block text-xs truncate" style={{ color: 'var(--text-primary)' }}>
+                                        {r.name}
+                                        {r.room && <span style={{ color: 'var(--text-secondary)' }}> · {r.room}</span>}
+                                    </span>
+                                    <span
+                                        className="block text-[10px] font-mono truncate"
+                                        style={{ color: 'var(--text-secondary)' }}
+                                    >
+                                        {r.id}
+                                    </span>
+                                </span>
+                                <span
+                                    className="text-xs tabular-nums shrink-0"
+                                    style={{ color: 'var(--text-secondary)' }}
+                                >
+                                    {r.w != null ? formatPower(r.w, 'auto') : '–'}
+                                </span>
+                            </label>
+                        );
+                    })}
+                </div>
+                <button
+                    type="button"
+                    disabled={picked.size === 0}
+                    onClick={() => onImport((rows ?? []).filter((r) => picked.has(r.id)))}
+                    className="aura-evcc-import-apply w-full text-xs py-2 rounded-lg hover:opacity-90 disabled:opacity-40"
+                    style={{ background: 'var(--accent)', color: '#fff' }}
+                >
+                    {t('evcc.bar.importApply', { n: String(picked.size) })}
+                </button>
+            </div>
+        </ConfigModal>
+    );
+}
+
 /** Popup list of the energy bar's metered consumers: name, power datapoint, icon. */
 function BarConsumersEditor({
     value,
     onChange,
+    siteDatapoints,
     inputCls,
     inputSty,
 }: {
     value: EvccBarConsumer[];
     onChange: (v: EvccBarConsumer[]) => void;
+    /** The site's own datapoints (PV, house, grid, battery): never offered for import. */
+    siteDatapoints: string[];
     inputCls: string;
     inputSty: React.CSSProperties;
 }) {
     const t = useT();
     const [iconFor, setIconFor] = useState<string | null>(null);
+    const [importing, setImporting] = useState(false);
     const patch = (id: string, p: Partial<EvccBarConsumer>) =>
         onChange(value.map((c) => (c.id === id ? { ...c, ...p } : c)));
     const editing = value.find((c) => c.id === iconFor);
@@ -2086,6 +2273,34 @@ function BarConsumersEditor({
             >
                 <Plus size={13} /> {t('evcc.bar.consumerAdd')}
             </button>
+            <button
+                type="button"
+                onClick={() => setImporting(true)}
+                className="aura-evcc-consumer-import w-full flex items-center justify-center gap-1 text-xs py-2 rounded-lg hover:opacity-80"
+                style={{ ...inputSty, color: 'var(--accent)' }}
+            >
+                <Database size={13} /> {t('evcc.bar.import')}
+            </button>
+            {importing && (
+                <BarConsumerImport
+                    exclude={[...siteDatapoints, ...value.map((c) => splitDpRef(c.datapoint).id)].filter(Boolean)}
+                    onImport={(meters) => {
+                        onChange([
+                            ...value,
+                            ...meters.map((m) => ({
+                                id: newConsumerId(),
+                                label: m.name,
+                                datapoint: m.id,
+                                icon: m.icon,
+                            })),
+                        ]);
+                        setImporting(false);
+                    }}
+                    onClose={() => setImporting(false)}
+                    inputCls={inputCls}
+                    inputSty={inputSty}
+                />
+            )}
             {editing && (
                 <IconPickerModal
                     current={editing.icon ?? ''}
@@ -2537,6 +2752,15 @@ export function EvccConfig({
                             <BarConsumersEditor
                                 value={barConsumers}
                                 onChange={(v) => set({ barConsumers: v.length ? v : undefined })}
+                                siteDatapoints={[
+                                    o.pvPowerDatapoint,
+                                    o.homePowerDatapoint,
+                                    o.gridPowerDatapoint,
+                                    o.batterySocDatapoint,
+                                    o.batteryPowerDatapoint,
+                                ]
+                                    .filter((x): x is string => typeof x === 'string' && !!x)
+                                    .map((x) => splitDpRef(x).id)}
                                 inputCls={inputCls}
                                 inputSty={inputSty}
                             />

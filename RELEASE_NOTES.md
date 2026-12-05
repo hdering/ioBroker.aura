@@ -17,3 +17,4 @@
 - fix: Energy flow (evcc) - the energy bar now shows every loadpoint of the evcc instance, also those beyond the configured loadpoint count (e.g. heating rods)
 - feat: Energy flow (evcc) - energy bar: loadpoints are grouped under one bracket like in evcc (can be switched off)
 - feat: Energy flow (evcc) - energy bar: metered consumers (e.g. smart plugs) get their own bracket and are taken out of the house consumption
+- feat: Energy flow (evcc) - energy bar: consumers can be imported from the power datapoints ioBroker already has (smart plugs etc.), with name, room and a matching icon
