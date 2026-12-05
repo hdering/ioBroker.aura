@@ -568,10 +568,13 @@ export const WIDGET_OPTION_NOTES = {
         valueTimeFormat: { description: 'Zeitstempel statt Zahl darstellen.' },
     },
     image: {
-        imageUrl: { description: 'Feste Bild-URL. Relative Pfade laufen über /webfs.' },
+        imageUrl: {
+            description:
+                'Feste Bild-URL. Relative Pfade laufen über /webfs. Mit imageDatapoint zusammen das Standardbild: erscheint, wenn der Datenpunkt leer ist oder sein Bild nicht lädt.',
+        },
         imageDatapoint: {
             description:
-                'Datenpunkt, der die Bild-URL liefert. Jedes Schreiben lädt das Bild neu, auch mit unverändertem Wert.',
+                'Datenpunkt, der die Bild-URL liefert; hat Vorrang vor imageUrl, solange er einen Wert hat. Jedes Schreiben lädt das Bild neu, auch mit unverändertem Wert.',
         },
         refreshInterval: { description: 'Neuladen alle n Sekunden (Bild-URL und Datenpunkt). 0 = nie.' },
     },

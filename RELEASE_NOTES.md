@@ -15,3 +15,4 @@
 # (about 10 bullets, same style). The stable release then puts only the summary into the
 # admin news and README; the full list goes to the GitHub release notes. Betas ignore it.
 - feat: Status overview - firmware updates: HomeMatic IP FIRMWARE_UPDATE_STATE is recognised ("Update available", "Transferring", "Updating"), one row per device instead of two next to UPDATE_PENDING, and a new row button template "Shelly: start firmware update"; row buttons can be limited to datapoints matching a pattern (#1070)
+- feat: Image widget - the fixed image URL now serves as default picture while the datapoint is empty or its picture fails to load; an empty datapoint without URL says "datapoint empty" instead of "not configured" (#1071)

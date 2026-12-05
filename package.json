@@ -492,6 +492,7 @@
     "test:tab-bar-autoscroll": "node tools/tests/tab-bar-autoscroll.mjs",
     "test:image-source": "node tools/tests/image-source.mjs",
     "test:image-reload-trigger": "node tools/tests/image-reload-trigger.mjs",
+    "test:image-fallback": "node tools/tests/image-fallback.mjs",
     "test:webfs-files": "node tools/tests/webfs-adapter-files.mjs",
     "test:backend-check": "node tools/tests/backend-check.mjs",
     "test:media-detect": "node tools/tests/media-role-detect.mjs",

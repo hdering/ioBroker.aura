@@ -17124,13 +17124,13 @@
         "imageDatapoint": {
           "type": "string",
           "default": "",
-          "description": "Datenpunkt, der die Bild-URL liefert. Jedes Schreiben lädt das Bild neu, auch mit unverändertem Wert.",
+          "description": "Datenpunkt, der die Bild-URL liefert; hat Vorrang vor imageUrl, solange er einen Wert hat. Jedes Schreiben lädt das Bild neu, auch mit unverändertem Wert.",
           "datapoint": true
         },
         "imageUrl": {
           "type": "string",
           "default": "",
-          "description": "Feste Bild-URL. Relative Pfade laufen über /webfs."
+          "description": "Feste Bild-URL. Relative Pfade laufen über /webfs. Mit imageDatapoint zusammen das Standardbild: erscheint, wenn der Datenpunkt leer ist oder sein Bild nicht lädt."
         },
         "refreshInterval": {
           "type": "number",

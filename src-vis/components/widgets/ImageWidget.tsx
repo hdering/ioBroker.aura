@@ -52,8 +52,15 @@ export function ImageWidget({ config }: WidgetProps) {
         };
     }, [hasSource, imageUrl, refreshSeconds]);
 
-    const fromDp = !!datapointId && dpValue != null;
+    // The fixed URL doubles as the default picture: an empty datapoint (a receiver
+    // in standby writes '') or one whose picture does not load falls back to it.
+    // (issue #1071)
+    const [failedDpSource, setFailedDpSource] = useState<string | null>(null);
+    const dpSource = datapointId && dpValue != null ? String(dpValue).trim() : '';
+    const fromDp = !!dpSource && !(imageUrl && failedDpSource === dpSource);
     const reload = tick + triggerWrites + (fromDp ? sourceWrites : 0);
+    // A new write or a refresh tick gives the datapoint picture another try.
+    useEffect(() => setFailedDpSource(null), [sourceWrites, tick]);
     // A time stamp, not the counter: `_t=1` after a page reload would hit the
     // browser cache from the previous visit.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -74,7 +81,7 @@ export function ImageWidget({ config }: WidgetProps) {
     // Build src from datapoint value (base64, URL or web-adapter path) or from static URL
     const src = (() => {
         if (!fromDp && !imageUrl) return '';
-        const resolved = resolveImageSource(fromDp ? String(dpValue) : imageUrl);
+        const resolved = resolveImageSource(fromDp ? dpSource : imageUrl);
         // data:/blob: URIs carry the payload inline – no cache-bust
         if (!resolved || resolved.startsWith('data:') || resolved.startsWith('blob:')) return resolved;
         if (reload === 0) return resolved;
@@ -116,7 +123,9 @@ export function ImageWidget({ config }: WidgetProps) {
                     style={{ color: 'var(--text-secondary)' }}
                 >
                     <WidgetIcon size={iconSize} strokeWidth={1} />
-                    <span className="text-xs opacity-60">Keine URL oder Datenpunkt konfiguriert</span>
+                    <span className="text-xs opacity-60">
+                        {datapointId ? 'Datenpunkt leer' : 'Keine URL oder Datenpunkt konfiguriert'}
+                    </span>
                 </div>
             </div>
         );
@@ -181,7 +190,10 @@ export function ImageWidget({ config }: WidgetProps) {
                     alt={config.title || ''}
                     style={imgStyle}
                     onLoad={() => setLoadError(false)}
-                    onError={() => setLoadError(true)}
+                    onError={() => {
+                        if (fromDp && imageUrl) setFailedDpSource(dpSource);
+                        else setLoadError(true);
+                    }}
                 />
                 {loadError && (
                     <div

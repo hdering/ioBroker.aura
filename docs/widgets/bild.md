@@ -15,6 +15,15 @@ Kein Pflicht-Datenpunkt; die Quelle kann eine feste URL oder ein Datenpunkt sein
 
 \*einer von beiden. Liegt am Datenpunkt ein Wert an, hat er Vorrang vor `imageUrl`.
 
+### Standardbild
+
+| Datenpunkt               | Anzeige                     |
+| ------------------------ | --------------------------- |
+| hat einen Wert           | Bild aus dem Datenpunkt     |
+| leer (`null`, `""`)      | `imageUrl` als Standardbild |
+| Bild lädt nicht          | `imageUrl` als Standardbild |
+| leer, ohne `imageUrl`    | Hinweis „Datenpunkt leer“   |
+
 ## Layouts
 
 ### Default

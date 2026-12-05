@@ -14427,7 +14427,9 @@ function WidgetFrameInner({
                                                     >
                                                         Datenpunkt{' '}
                                                         <span style={{ opacity: 0.6 }}>
-                                                            (base64, URL oder SVG-Markup, überschreibt Bild-URL)
+                                                            (base64, URL oder SVG-Markup, überschreibt Bild-URL; ist er
+                                                            leer oder lädt nicht, erscheint die Bild-URL als
+                                                            Standardbild)
                                                         </span>
                                                     </label>
                                                     <div className="flex gap-1">
