@@ -3952,6 +3952,8 @@ export const en: Record<TranslationKey, string> = {
     'hdr.textHintList':
         "Placeholders as for markers: {id}, {id;round(1)}, {{ a + b }} — plus the list's {sum} {avg} {min} {max} {count} {active}, also as {sum;round(0)}. HTML is supported.",
     'hdr.chip': 'As chip',
+    'hdr.addTimerStatus': 'Insert switching status',
+    'hdr.addTimerStatusHint': 'Next switching and target state — only in the collapsed header',
     'hdr.textHintTimer':
         'Placeholders as for markers: {id}, {id;round(1)}, {{ a + b }} — plus {timerTarget} {timerNext} {timerLast} {timerEnabled} of the timer. HTML is supported.',
     'hdr.chipHint': 'background tinted in the text colour',

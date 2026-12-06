@@ -22,8 +22,8 @@ import {
     headerSourceCtx,
     fmtNumber,
     headerItemRefs,
-    effectiveHeaderItems,
     headerItemVisible,
+    headerItems,
     itemUsesList,
     itemUsesOwn,
     itemUsesStatus,
@@ -93,16 +93,11 @@ export function useHeaderItems(
     const t = useT();
     const { defaultDecimals, numberFormat } = useGlobalSettingsStore();
     const stored = config.options?.headerItems;
-    // A folded time switch brings implicit items along (#1075) — these options decide them.
-    const timerAuto =
-        config.type === 'timer'
-            ? `${config.options?.collapsedStatus}|${config.options?.showNextRun}|${config.options?.showTargetState}`
-            : '';
     const items = useMemo(
-        () => (active ? effectiveHeaderItems(config).filter((i) => headerItemVisible(i, collapsed)) : []),
+        () => (active ? headerItems(config.options).filter((i) => headerItemVisible(i, collapsed)) : []),
         // Only the item list and the fold state decide which items render.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-        [stored, collapsed, active, config.type, timerAuto],
+        [stored, collapsed, active],
     );
     const entries = config.options?.entries;
     // Conditions (step 4) read the same sources as markers: own datapoint, list tokens.
@@ -198,7 +193,7 @@ export function useHeaderItems(
                 ops: { formatNum: fmt.formatNum, decimals: defaultDecimals, t },
             });
 
-        const places = headerItemPlaceClasses(effectiveHeaderItems(config));
+        const places = headerItemPlaceClasses(headerItems(config.options));
         const values = items.some((i) => i.clauses?.length) ? conditionValues(states, ctx) : null;
         const out: ResolvedHeaderItem[] = [];
         for (const item of items) {

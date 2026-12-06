@@ -2856,12 +2856,17 @@ const STATUS_ROW_OPTIONS = {
 
 export const EXTRA_OPTIONS = {
     timer: {
-        // Read by the frame (utils/headerItems effectiveHeaderItems) for the folded header, not by the widget body.
-        collapsedStatus: {
+        // Marker of the load migration (utils/headerItems migrateTimerStatusItems), not read by the widget body.
+        timerStatusSeeded: {
             type: 'boolean',
-            default: true,
+            default: false,
             description:
-                'Schaltstatus auch im eingeklappten Kopf (Standard an, wirkt nur mit defaultCollapsed): rechts neben dem Titel die nächste Schaltung (Uhr-Symbol + "06:30 → Ein", "Pausiert" bei abgeschaltetem Hauptschalter) und der Zustand des Ziels als Chip — gesteuert von showNextRun / showTargetState. Ideal für einen Tab mit vielen eingeklappten Zeitschaltuhren. Entfällt, sobald headerItems eigene Zeitschaltuhr-Werte (widgetValue "timer:target" | "timer:next" | "timer:last" | "timer:enabled") enthalten; false schaltet es ab.',
+                'Intern, nicht setzen. Zeigt an, dass die Zeitschaltuhr ihre Schaltstatus-Einträge in headerItems ' +
+                'einmalig bekommen hat. Eine eingeklappte Zeitschaltuhr (defaultCollapsed) ohne diese Markierung ' +
+                'bekommt beim Laden zwei headerItems mit show "collapsed" auf "r1-right": widgetValue "timer:next" ' +
+                '(Uhr-Symbol + "06:30 → Ein", "Pausiert" bei abgeschaltetem Hauptschalter) und "timer:target" als chip ' +
+                '(Zustand des Ziels, Hand bei Handänderung). Wer selbst eine Zentrale aus eingeklappten Zeitschaltuhren ' +
+                'baut, legt genau diese zwei Einträge an; hat headerItems schon einen timer:*-Wert, wird nichts ergänzt.',
         },
     },
     camera: {

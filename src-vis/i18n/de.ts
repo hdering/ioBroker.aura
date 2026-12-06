@@ -3990,6 +3990,8 @@ export const de = {
     'hdr.textHintList':
         'Platzhalter wie bei Markern: {id}, {id;round(1)}, {{ a + b }} — dazu {sum} {avg} {min} {max} {count} {active} der Liste, auch als {sum;round(0)}. HTML wird unterstützt.',
     'hdr.chip': 'Als Chip',
+    'hdr.addTimerStatus': 'Schaltstatus einfügen',
+    'hdr.addTimerStatusHint': 'Nächste Schaltung und Zustand des Ziels — nur im eingeklappten Kopf',
     'hdr.textHintTimer':
         'Platzhalter wie bei Markern: {id}, {id;round(1)}, {{ a + b }} — dazu {timerTarget} {timerNext} {timerLast} {timerEnabled} der Zeitschaltuhr. HTML wird unterstützt.',
     'hdr.chipHint': 'Hintergrund in der Textfarbe getönt',

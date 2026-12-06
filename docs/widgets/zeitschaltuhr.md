@@ -61,7 +61,6 @@ Frei plaziert in einer Zellenmatrix. Verfügbare Komponenten: `icon`, `master`, 
 | `showTargetState` | `true` | aktueller Wert des Ziel-DPs im Kopf — siehe [Schaltanzeige](#schaltanzeige) |
 | `showLastRun` | `true` | letzte Schaltung in der Statuszeile + Haken am Ereignis |
 | `showNextRun` | `true` | nächste Schaltung in der Statuszeile + Pfeil am Ereignis |
-| `collapsedStatus` | `true` | Schaltstatus auch im eingeklappten Kopf — siehe [Eingeklappt](#eingeklappt); nur mit „Standardmäßig eingeklappt“ |
 | `showSpecialDaysButton` | `true` | Taste [Ausnahmetage](#ausnahmetage-im-frontend) neben „+ Ereignis“ — nur mit `holidaysDp` / `vacationDp` |
 | `icon` | `Timer` | [Lucide-Icon](https://lucide.dev) |
 | `iconSize` | `20` | px |
@@ -281,11 +280,19 @@ Solange der Adapter noch nichts gemeldet hat, zeigt die Statuszeile wie bisher d
 
 | Element | zeigt |
 | --- | --- |
-| 🕒 + Zeit → Wert | nächste Schaltung (folgt `showNextRun`) |
+| 🕒 + Zeit → Wert | nächste Schaltung |
 | ⏸ Pausiert | Master-Schalter aus |
-| Chip | Zustand des Ziel-DPs, ✋ bei Handänderung (folgt `showTargetState`) |
+| Chip | Zustand des Ziel-DPs, ✋ bei Handänderung |
 
-Aus mit `collapsedStatus: false`. Eigene Anordnung: Kopfzeile → Quelle „Widget-Wert“ `Zeitschaltuhr: …` bzw. Text mit `{timerTarget}` `{timerNext}` `{timerLast}` `{timerEnabled}` — dann entfällt die automatische Anzeige.
+Zwei normale [Kopfzeilen](../einstellungen/editor.md#kopfzeile)-Einträge mit „nur eingeklappt“ — verschieben, umfärben, löschen wie jeder andere Eintrag.
+
+| Woher | |
+| --- | --- |
+| neue Zeitschaltuhr | beim Anlegen |
+| bestehende, eingeklappte Zeitschaltuhr | einmalig beim Update; gelöschte Einträge kommen nicht wieder |
+| Kopfzeile → **Schaltstatus einfügen** | jederzeit, solange keine Zeitschaltuhr-Werte drin sind |
+
+Weitere Werte: Quelle „Widget-Wert“ `Zeitschaltuhr: …` (Zustand, nächste/letzte Schaltung, Automatik an/aus) bzw. Text mit `{timerTarget}` `{timerNext}` `{timerLast}` `{timerEnabled}`.
 
 ## Bearbeitungsmodus
 

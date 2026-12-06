@@ -56,50 +56,64 @@ export function headerItems(options: Record<string, unknown> | undefined): Widge
         .map((x) => (HEADER_SLOTS.includes(x.slot) ? x : { ...x, slot: DEFAULT_HEADER_SLOT }));
 }
 
-/**
- * The items a widget draws: the stored ones plus the implicit ones a type brings
- * along without configuration. A folded time switch shows its next switching and
- * target state (#1075) unless `collapsedStatus` is off or the user placed timer
- * values of their own. Implicit items are never written to the config.
- */
-export function effectiveHeaderItems(config: Pick<WidgetConfig, 'type' | 'options'>): WidgetHeaderItem[] {
-    const stored = headerItems(config.options);
-    const implicit = implicitTimerItems(config, stored);
-    return implicit.length ? [...stored, ...implicit] : stored;
-}
+// ── Time-switch status entries (#1075) ───────────────────────────────────────
+// Ordinary header items — visible, movable and deletable in the header editor —
+// that a time switch gets once: on creation, by the load migration for timers that
+// fold, or from the editor's "Schaltstatus einfügen" button. The marker option
+// `timerStatusSeeded` keeps the migration from bringing back items the user deleted.
 
-/** Ids of the implicit items — stable, so their place classes and keys never change. */
-export const TIMER_AUTO_NEXT_ID = 'timer-auto-next';
-export const TIMER_AUTO_TARGET_ID = 'timer-auto-target';
+export const TIMER_STATUS_SEEDED = 'timerStatusSeeded';
 
-function implicitTimerItems(
-    config: Pick<WidgetConfig, 'type' | 'options'>,
-    stored: WidgetHeaderItem[],
-): WidgetHeaderItem[] {
-    if (config.type !== 'timer') return [];
-    const o = config.options ?? {};
-    if (o.collapsedStatus === false) return [];
-    if (stored.some(itemUsesTimer)) return [];
-    const out: WidgetHeaderItem[] = [];
-    // Next switching first: the target chip stands at the right edge, like a status.
-    if (o.showNextRun !== false)
-        out.push({
-            id: TIMER_AUTO_NEXT_ID,
+/** The two status entries: next switching, then the target state as a chip at the right edge. */
+export function timerStatusItems(existing: WidgetHeaderItem[] = []): WidgetHeaderItem[] {
+    const taken = new Set(existing.map((i) => i.id));
+    const freeId = (base: string) => {
+        let id = base;
+        for (let n = 2; taken.has(id); n++) id = `${base}-${n}`;
+        taken.add(id);
+        return id;
+    };
+    return [
+        {
+            id: freeId('hi-timer-next'),
             source: 'widget',
             widgetValue: 'timer:next',
             slot: 'r1-right',
             show: 'collapsed',
-        });
-    if (o.showTargetState !== false)
-        out.push({
-            id: TIMER_AUTO_TARGET_ID,
+        },
+        {
+            id: freeId('hi-timer-target'),
             source: 'widget',
             widgetValue: 'timer:target',
             slot: 'r1-right',
             show: 'collapsed',
             chip: true,
-        });
-    return out;
+        },
+    ];
+}
+
+/**
+ * Options with the status entries added and the marker set. Already marked, or
+ * already showing timer values of its own: only the marker is set.
+ */
+export function withTimerStatusItems(options: Record<string, unknown> | undefined): Record<string, unknown> {
+    const o = options ?? {};
+    if (o[TIMER_STATUS_SEEDED] === true) return o;
+    const stored = headerItems(o);
+    if (stored.some(itemUsesTimer)) return { ...o, [TIMER_STATUS_SEEDED]: true };
+    const raw = Array.isArray(o.headerItems) ? (o.headerItems as unknown[]) : [];
+    return { ...o, headerItems: [...raw, ...timerStatusItems(stored)], [TIMER_STATUS_SEEDED]: true };
+}
+
+/**
+ * Load migration: a stored time switch that folds and was never seeded gets the
+ * status entries. Every other widget comes back unchanged (same object).
+ */
+export function migrateTimerStatusItems<T extends Pick<WidgetConfig, 'type' | 'options'>>(w: T): T {
+    if (w.type !== 'timer') return w;
+    const o = w.options ?? {};
+    if (o[TIMER_STATUS_SEEDED] === true || o.defaultCollapsed !== true) return w;
+    return { ...w, options: withTimerStatusItems(o) };
 }
 
 export function headerItemVisible(item: WidgetHeaderItem, collapsed: boolean): boolean {

@@ -15,6 +15,8 @@ import {
     hasStatusValues,
     headerSourceCtx,
     newHeaderItem,
+    itemUsesTimer,
+    timerStatusItems,
     widgetValueOptions,
     type IconPlace,
 } from '../../utils/headerItems';
@@ -815,6 +817,9 @@ export function HeaderItemsEditor({
         if (hasValues) item.widgetValue = widgetValueOptions(config)[0].key;
         onChange([...items, item]);
     };
+    // Time switch (#1075): the two status entries in one go, when none are there.
+    const offerTimerStatus = config.type === 'timer' && !items.some(itemUsesTimer);
+    const addTimerStatus = () => onChange([...items, ...timerStatusItems(items)]);
     const move = (i: number, dir: -1 | 1) => {
         const j = i + dir;
         if (j < 0 || j >= items.length) return;
@@ -1091,6 +1096,22 @@ export function HeaderItemsEditor({
             >
                 <Plus size={13} /> {t('hdr.add')}
             </button>
+
+            {offerTimerStatus && (
+                <button
+                    onClick={addTimerStatus}
+                    className="w-full flex items-center justify-center gap-1.5 py-2 text-xs rounded-xl hover:opacity-80"
+                    style={{
+                        background: 'var(--app-surface)',
+                        color: 'var(--accent)',
+                        border: '1px dashed color-mix(in srgb, var(--accent) 35%, transparent)',
+                    }}
+                    title={t('hdr.addTimerStatusHint')}
+                    data-header-item-add-timer=""
+                >
+                    <Plus size={13} /> {t('hdr.addTimerStatus')}
+                </button>
+            )}
 
             <p className="text-[10px]" style={{ color: 'var(--text-secondary)' }}>
                 {t('hdr.foldHint')}

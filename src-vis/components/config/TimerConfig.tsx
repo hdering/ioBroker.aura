@@ -331,15 +331,6 @@ export function TimerConfig({ config, onConfigChange }: Props) {
                         { key: 'showTargetState', label: 'Zustand des Ziel-Datenpunkts' },
                         { key: 'showLastRun', label: 'Letzte Schaltung' },
                         { key: 'showNextRun', label: 'Nächste Schaltung' },
-                        {
-                            // Folded card (#1075): target state and next switching beside the title.
-                            key: 'collapsedStatus',
-                            label: 'Auch im eingeklappten Zustand',
-                            disabledReason:
-                                o.defaultCollapsed === true
-                                    ? undefined
-                                    : 'Nur wenn das Widget „Standardmäßig eingeklappt“ ist',
-                        },
                         { key: 'showSpecialDaysButton', label: 'Ausnahmetage-Taste (Urlaub/Feiertage)' },
                     ]}
                 />

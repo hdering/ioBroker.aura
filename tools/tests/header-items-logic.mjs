@@ -427,43 +427,57 @@ const schema = JSON.parse(readFileSync('public/ai/aura-widget-schema.json', 'utf
 ok('headerItems is described', !!schema.commonOptions?.headerItems?.description);
 eq('…as a list of WidgetHeaderItem', schema.commonOptions?.headerItems?.items?.ref, 'WidgetHeaderItem');
 const fields = schema.types?.WidgetHeaderItem?.fields ?? {};
-// ── Folded time switch (#1075) ───────────────────────────────────────────────
+// ── Time-switch status entries (#1075) ───────────────────────────────────────
 {
     const timer = (options = {}) => ({
         id: 't1',
         type: 'timer',
-        options: { stateBaseId: 'aura.0.timers.abc', targetDp: 'x.0.on', ...options },
+        options: { stateBaseId: 'aura.0.timers.abc', targetDp: 'x.0.on', defaultCollapsed: true, ...options },
     });
-    const ids = (cfg) => m.effectiveHeaderItems(cfg).map((i) => i.id);
-    eq('timer: implicit next + target by default', ids(timer()), [m.TIMER_AUTO_NEXT_ID, m.TIMER_AUTO_TARGET_ID]);
+    const keys = (o) => m.headerItems(o).map((i) => i.widgetValue ?? i.source);
+
+    // The entries themselves.
+    const pair = m.timerStatusItems();
+    eq(
+        'status entries: next, then target',
+        pair.map((i) => i.widgetValue),
+        ['timer:next', 'timer:target'],
+    );
     ok(
-        'timer: implicit items only while folded',
-        m.effectiveHeaderItems(timer()).every((i) => i.show === 'collapsed' && i.slot === 'r1-right'),
+        'status entries: folded only, right slot',
+        pair.every((i) => i.show === 'collapsed' && i.slot === 'r1-right'),
     );
-    ok(
-        'timer: target item is a chip',
-        m.effectiveHeaderItems(timer()).find((i) => i.id === m.TIMER_AUTO_TARGET_ID)?.chip === true,
+    ok('status entries: target is a chip', pair[1].chip === true && !pair[0].chip);
+    const again = m.timerStatusItems(pair);
+    ok('status entries: ids stay unique', new Set([...pair, ...again].map((i) => i.id)).size === 4);
+
+    // Load migration.
+    const migrated = m.migrateTimerStatusItems(timer());
+    eq('migration: folding timer gets both', keys(migrated.options), ['timer:next', 'timer:target']);
+    ok('migration: marker set', migrated.options[m.TIMER_STATUS_SEEDED] === true);
+    ok('migration: idempotent', m.migrateTimerStatusItems(migrated) === migrated);
+    const deleted = { ...migrated, options: { ...migrated.options, headerItems: [] } };
+    ok('migration: deleted entries stay deleted', m.migrateTimerStatusItems(deleted) === deleted);
+    const open = timer({ defaultCollapsed: false });
+    ok('migration: a timer that does not fold is left alone', m.migrateTimerStatusItems(open) === open);
+    const other = { id: 'v', type: 'value', options: { defaultCollapsed: true } };
+    ok('migration: other types are left alone', m.migrateTimerStatusItems(other) === other);
+    const own = m.migrateTimerStatusItems(
+        timer({ headerItems: [{ id: 'own', source: 'text', text: 'L: {timerLast}', slot: 'r2-left' }] }),
     );
-    eq('timer: collapsedStatus false → none', ids(timer({ collapsedStatus: false })), []);
-    eq('timer: follows showNextRun', ids(timer({ showNextRun: false })), [m.TIMER_AUTO_TARGET_ID]);
-    eq('timer: follows showTargetState', ids(timer({ showTargetState: false })), [m.TIMER_AUTO_NEXT_ID]);
-    eq(
-        'timer: own timer item replaces the implicit ones',
-        ids(timer({ headerItems: [{ id: 'own', source: 'widget', widgetValue: 'timer:last', slot: 'r2-left' }] })),
-        ['own'],
+    eq('migration: own timer value → nothing added', keys(own.options), ['text']);
+    ok('migration: … but marked', own.options[m.TIMER_STATUS_SEEDED] === true);
+    const mixed = m.migrateTimerStatusItems(
+        timer({ headerItems: [{ id: 'dp', source: 'dp', dp: 'a.b', slot: 'r1-right' }] }),
     );
-    eq(
-        'timer: own timer text variable replaces them too',
-        ids(timer({ headerItems: [{ id: 'own', source: 'text', text: 'Nächste: {timerNext}', slot: 'r1-right' }] })),
-        ['own'],
-    );
-    eq(
-        'timer: unrelated own item keeps the implicit ones',
-        ids(timer({ headerItems: [{ id: 'own', source: 'dp', dp: 'a.b', slot: 'r1-right' }] })),
-        ['own', m.TIMER_AUTO_NEXT_ID, m.TIMER_AUTO_TARGET_ID],
-    );
-    eq('other types get no implicit items', ids({ id: 'v', type: 'value', options: {} }), []);
-    ok('implicit items never reach the stored list', m.headerItems(timer().options).length === 0);
+    eq('migration: unrelated own entry kept in front', keys(mixed.options), ['dp', 'timer:next', 'timer:target']);
+
+    // Creation (TimerWidget stamps the same helper in, whether it folds or not).
+    eq('creation: new timer gets both', keys(m.withTimerStatusItems({})), ['timer:next', 'timer:target']);
+    const copy = m.withTimerStatusItems(migrated.options);
+    ok('creation: a copy with marker gets nothing twice', copy === migrated.options);
+
+    // Values, refs, text variables.
     eq(
         'timer: widget values offered',
         m

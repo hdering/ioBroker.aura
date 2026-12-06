@@ -25258,11 +25258,6 @@
         "announceTarget": {
           "description": "Wo die Ansagen sprechen: \"device\" (Standard) = auf dem Gerät, auf dem das Ereignis gespeichert wurde (events[].announceClients); \"all\" = alle Geräte."
         },
-        "collapsedStatus": {
-          "type": "boolean",
-          "default": true,
-          "description": "Schaltstatus auch im eingeklappten Kopf (Standard an, wirkt nur mit defaultCollapsed): rechts neben dem Titel die nächste Schaltung (Uhr-Symbol + \"06:30 → Ein\", \"Pausiert\" bei abgeschaltetem Hauptschalter) und der Zustand des Ziels als Chip — gesteuert von showNextRun / showTargetState. Ideal für einen Tab mit vielen eingeklappten Zeitschaltuhren. Entfällt, sobald headerItems eigene Zeitschaltuhr-Werte (widgetValue \"timer:target\" | \"timer:next\" | \"timer:last\" | \"timer:enabled\") enthalten; false schaltet es ab."
-        },
         "enabled": {
           "type": "boolean",
           "default": true,
@@ -25362,6 +25357,11 @@
           "type": "object",
           "tsType": "Record<string, TimerInstanceState>",
           "description": "Nur in Popup-Ansichten und Gerätekarten: Schaltzeiten und Hauptschalter je Gerät, Schlüssel = aufgelöste Ziel-DPs mit \"|\" verbunden. Jedes Gerät bekommt einen eigenen Plan im Adapter (timers.<Basis>_<Hash>); ohne Eintrag gelten events/enabled der Vorlage. Wird vom Widget gepflegt — nicht selbst setzen."
+        },
+        "timerStatusSeeded": {
+          "type": "boolean",
+          "default": false,
+          "description": "Intern, nicht setzen. Zeigt an, dass die Zeitschaltuhr ihre Schaltstatus-Einträge in headerItems einmalig bekommen hat. Eine eingeklappte Zeitschaltuhr (defaultCollapsed) ohne diese Markierung bekommt beim Laden zwei headerItems mit show \"collapsed\" auf \"r1-right\": widgetValue \"timer:next\" (Uhr-Symbol + \"06:30 → Ein\", \"Pausiert\" bei abgeschaltetem Hauptschalter) und \"timer:target\" als chip (Zustand des Ziels, Hand bei Handänderung). Wer selbst eine Zentrale aus eingeklappten Zeitschaltuhren baut, legt genau diese zwei Einträge an; hat headerItems schon einen timer:*-Wert, wird nichts ergänzt."
         },
         "vacationDp": {
           "type": "string",

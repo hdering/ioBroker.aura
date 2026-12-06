@@ -51,6 +51,7 @@ import { summarizeSpecialDays, type SpecialDaysSummary } from '../../utils/speci
 import { useDatapoint } from '../../hooks/useDatapoint';
 import { useTemplateStates } from '../../hooks/useTemplateValues';
 import { useTimerTargetMeta } from '../../hooks/useTimerTargetMeta';
+import { withTimerStatusItems } from '../../utils/headerItems';
 import {
     formatRun,
     formatRunTime,
@@ -480,7 +481,12 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
                 typeof crypto !== 'undefined' && crypto.randomUUID
                     ? crypto.randomUUID()
                     : `t-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
-            onConfigChange({ ...config, options: { ...o, stateBaseId: `${NS}.timers.${seg}` } });
+            // A new timer also gets its status entries for the folded header (#1075);
+            // a copy keeps the ones it has and its marker, so nothing is added twice.
+            onConfigChange({
+                ...config,
+                options: { ...withTimerStatusItems(o), stateBaseId: `${NS}.timers.${seg}` },
+            });
         }
     }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
