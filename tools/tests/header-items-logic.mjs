@@ -427,6 +427,67 @@ const schema = JSON.parse(readFileSync('public/ai/aura-widget-schema.json', 'utf
 ok('headerItems is described', !!schema.commonOptions?.headerItems?.description);
 eq('…as a list of WidgetHeaderItem', schema.commonOptions?.headerItems?.items?.ref, 'WidgetHeaderItem');
 const fields = schema.types?.WidgetHeaderItem?.fields ?? {};
+// ── Folded time switch (#1075) ───────────────────────────────────────────────
+{
+    const timer = (options = {}) => ({
+        id: 't1',
+        type: 'timer',
+        options: { stateBaseId: 'aura.0.timers.abc', targetDp: 'x.0.on', ...options },
+    });
+    const ids = (cfg) => m.effectiveHeaderItems(cfg).map((i) => i.id);
+    eq('timer: implicit next + target by default', ids(timer()), [m.TIMER_AUTO_NEXT_ID, m.TIMER_AUTO_TARGET_ID]);
+    ok(
+        'timer: implicit items only while folded',
+        m.effectiveHeaderItems(timer()).every((i) => i.show === 'collapsed' && i.slot === 'r1-right'),
+    );
+    ok(
+        'timer: target item is a chip',
+        m.effectiveHeaderItems(timer()).find((i) => i.id === m.TIMER_AUTO_TARGET_ID)?.chip === true,
+    );
+    eq('timer: collapsedStatus false → none', ids(timer({ collapsedStatus: false })), []);
+    eq('timer: follows showNextRun', ids(timer({ showNextRun: false })), [m.TIMER_AUTO_TARGET_ID]);
+    eq('timer: follows showTargetState', ids(timer({ showTargetState: false })), [m.TIMER_AUTO_NEXT_ID]);
+    eq(
+        'timer: own timer item replaces the implicit ones',
+        ids(timer({ headerItems: [{ id: 'own', source: 'widget', widgetValue: 'timer:last', slot: 'r2-left' }] })),
+        ['own'],
+    );
+    eq(
+        'timer: own timer text variable replaces them too',
+        ids(timer({ headerItems: [{ id: 'own', source: 'text', text: 'Nächste: {timerNext}', slot: 'r1-right' }] })),
+        ['own'],
+    );
+    eq(
+        'timer: unrelated own item keeps the implicit ones',
+        ids(timer({ headerItems: [{ id: 'own', source: 'dp', dp: 'a.b', slot: 'r1-right' }] })),
+        ['own', m.TIMER_AUTO_NEXT_ID, m.TIMER_AUTO_TARGET_ID],
+    );
+    eq('other types get no implicit items', ids({ id: 'v', type: 'value', options: {} }), []);
+    ok('implicit items never reach the stored list', m.headerItems(timer().options).length === 0);
+    eq(
+        'timer: widget values offered',
+        m
+            .widgetValueOptions(timer())
+            .map((o) => o.key)
+            .filter((k) => k.startsWith('timer:')),
+        ['timer:target', 'timer:next', 'timer:last', 'timer:enabled'],
+    );
+    eq(
+        'timer: refs = targets + lastRun/nextRun',
+        m.timerHeaderRefs(timer({ extraTargetDps: ['y.0.on', 'x.0.on '] }), 'aura.0'),
+        ['x.0.on', 'y.0.on', 'aura.0.timers.abc.lastRun', 'aura.0.timers.abc.nextRun'],
+    );
+    eq('timer: no refs for other types', m.timerHeaderRefs({ type: 'value', options: {} }, 'aura.0'), []);
+    ok(
+        'itemUsesTimer: {timerTarget;…} counts',
+        m.itemUsesTimer({ id: 'a', source: 'text', text: '{timerTarget}', slot: 'r1-right' }),
+    );
+    ok(
+        'itemUsesTimer: plain text does not',
+        !m.itemUsesTimer({ id: 'a', source: 'text', text: 'timerTarget', slot: 'r1-right' }),
+    );
+}
+
 for (const key of ['source', 'slot', 'show', 'dp', 'widgetValue', 'text', 'clauses']) {
     ok(`WidgetHeaderItem.${key} is described`, !!fields[key]?.description || key === 'id');
 }

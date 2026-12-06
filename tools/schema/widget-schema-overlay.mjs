@@ -2855,6 +2855,15 @@ const STATUS_ROW_OPTIONS = {
 };
 
 export const EXTRA_OPTIONS = {
+    timer: {
+        // Read by the frame (utils/headerItems effectiveHeaderItems) for the folded header, not by the widget body.
+        collapsedStatus: {
+            type: 'boolean',
+            default: true,
+            description:
+                'Schaltstatus auch im eingeklappten Kopf (Standard an, wirkt nur mit defaultCollapsed): rechts neben dem Titel die nächste Schaltung (Uhr-Symbol + "06:30 → Ein", "Pausiert" bei abgeschaltetem Hauptschalter) und der Zustand des Ziels als Chip — gesteuert von showNextRun / showTargetState. Ideal für einen Tab mit vielen eingeklappten Zeitschaltuhren. Entfällt, sobald headerItems eigene Zeitschaltuhr-Werte (widgetValue "timer:target" | "timer:next" | "timer:last" | "timer:enabled") enthalten; false schaltet es ab.',
+        },
+    },
     camera: {
         // Read in utils/iframeInteraction (resolveIframeInteractionMode) for the iframe stream
         // view, not through the widget's own options binding.
@@ -3259,7 +3268,9 @@ export const UNIVERSAL_OPTIONS = {
         description:
             'Zusätzliche Werte in der Kopfzeile: je Element eine Quelle (source "dp" = freier Datenpunkt, ' +
             '"widget" = Wert, den das Widget schon hat, z. B. "main", bei Listen "list:sum", bei der Statusübersicht ' +
-            '"status:hints" / "status:devices" (auch je Kategorie, "status:battery:devices"), "text" = ' +
+            '"status:hints" / "status:devices" (auch je Kategorie, "status:battery:devices"), bei der ' +
+            'Zeitschaltuhr "timer:target" / "timer:next" / "timer:last" / "timer:enabled" mit eigener Farbe und ' +
+            'eigenem Symbol, als Text {timerTarget} {timerNext} {timerLast} {timerEnabled}), "text" = ' +
             'Text mit Bindings wie bei Markern, "action" = das Klick-Aktions-Symbol auf diesem Platz statt in ' +
             'der Kartenecke) und ein Platz (slot): "r1-left" am linken Ende der Titelzeile, "r1-center"/"r1-right" neben dem Titel, ' +
             '"r2-left"/"r2-center"/"r2-right" in einer zweiten Zeile, die nur erscheint, wenn dort etwas liegt. ' +

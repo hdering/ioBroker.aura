@@ -97,6 +97,52 @@ eq('several switches', S.summarizeTargets([true, false, true]), { kind: 'on', te
 eq('all off', S.summarizeTargets([false, false]), { kind: 'off', text: '0/2 ein' });
 eq('numbers', S.summarizeTargets([21, 19], { unit: '°C' }), { kind: 'other', text: '21 °C +1' });
 
+// ── Folded header (#1075) ─────────────────────────────────────────────────────
+eq('timerTargets: trimmed, de-duplicated', S.timerTargets({ targetDp: ' a ', extraTargetDps: ['b', 'a', ''] }), [
+    'a',
+    'b',
+]);
+eq('timerTargets: none', S.timerTargets(undefined), []);
+eq('timerRunIds', S.timerRunIds({ stateBaseId: 'aura.0.timers.k1' }, 'aura.1'), {
+    lastRunId: 'aura.1.timers.k1.lastRun',
+    nextRunId: 'aura.1.timers.k1.nextRun',
+});
+eq('timerRunIds: no id yet', S.timerRunIds({}, 'aura.0'), { lastRunId: '', nextRunId: '' });
+const nxt = { ts: t(1, 6, 30), eventId: 'e', label: null, value: true, source: 'exception' };
+eq('formatRunShort drops the reason', S.formatRunShort(nxt, undefined, NOW), 'morgen 06:30 → Ein');
+const base = {
+    targetValues: [true],
+    primaryVal: true,
+    primaryLc: 0,
+    lastRun: null,
+    nextRun: nxt,
+    enabled: true,
+    now: NOW,
+};
+eq('header target: on', S.timerHeaderValue('timer:target', base), { text: 'Ein', color: 'var(--accent-green)' });
+eq(
+    'header target: nothing yet → null',
+    S.timerHeaderValue('timer:target', { ...base, targetValues: [undefined] }),
+    null,
+);
+eq(
+    'header target: hand when changed by hand',
+    S.timerHeaderValue('timer:target', {
+        ...base,
+        targetValues: [true],
+        primaryVal: true,
+        primaryLc: t(0, 11, 0),
+        lastRun: { ts: t(0, 7, 0), eventId: 'e', label: null, value: false, source: 'event' },
+    })?.icon,
+    'lucide:hand',
+);
+eq('header next', S.timerHeaderValue('timer:next', base), { text: 'morgen 06:30 → Ein', icon: 'lucide:clock' });
+eq('header next: none planned → null', S.timerHeaderValue('timer:next', { ...base, nextRun: null }), null);
+eq('header next: master off', S.timerHeaderValue('timer:next', { ...base, enabled: false })?.text, 'Pausiert');
+eq('header last: none → null', S.timerHeaderValue('timer:last', base), null);
+eq('header enabled', S.timerHeaderValue('timer:enabled', base)?.text, 'Automatik an');
+eq('header unknown key', S.timerHeaderValue('timer:nope', base), null);
+
 const failed = results.filter((r) => !r.ok);
 for (const r of results) console.log(`${r.ok ? '  ok ' : 'FAIL '} ${r.name}${r.ok ? '' : ` — ${r.detail}`}`);
 console.log(`timer-status-logic: ${results.length - failed.length}/${results.length} passed`);

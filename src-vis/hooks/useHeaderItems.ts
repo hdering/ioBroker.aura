@@ -22,11 +22,13 @@ import {
     headerSourceCtx,
     fmtNumber,
     headerItemRefs,
+    effectiveHeaderItems,
     headerItemVisible,
-    headerItems,
     itemUsesList,
     itemUsesOwn,
     itemUsesStatus,
+    itemUsesTimer,
+    timerHeaderRefs,
     listValues,
     ownValue,
     statusItemText,
@@ -38,6 +40,17 @@ import {
     type ValueFormat,
 } from '../utils/headerItems';
 import { useWidgetValues } from '../store/widgetValuesStore';
+import { useTimerTargetMeta } from './useTimerTargetMeta';
+import { NS } from '../utils/namespace';
+import {
+    TIMER_HEADER_KEYS,
+    TIMER_HEADER_VAR,
+    parseTimerRun,
+    timerHeaderValue,
+    timerRunIds,
+    timerTargets,
+    type TimerHeaderInput,
+} from '../utils/timerStatus';
 import { SEVERITY_COLOR } from '../utils/statusOverview';
 import { useT } from '../i18n';
 import type { WidgetHeaderSlot, WidgetConfig } from '../types';
@@ -80,11 +93,16 @@ export function useHeaderItems(
     const t = useT();
     const { defaultDecimals, numberFormat } = useGlobalSettingsStore();
     const stored = config.options?.headerItems;
+    // A folded time switch brings implicit items along (#1075) — these options decide them.
+    const timerAuto =
+        config.type === 'timer'
+            ? `${config.options?.collapsedStatus}|${config.options?.showNextRun}|${config.options?.showTargetState}`
+            : '';
     const items = useMemo(
-        () => (active ? headerItems(config.options).filter((i) => headerItemVisible(i, collapsed)) : []),
+        () => (active ? effectiveHeaderItems(config).filter((i) => headerItemVisible(i, collapsed)) : []),
         // Only the item list and the fold state decide which items render.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-        [stored, collapsed, active],
+        [stored, collapsed, active, config.type, timerAuto],
     );
     const entries = config.options?.entries;
     // Conditions (step 4) read the same sources as markers: own datapoint, list tokens.
@@ -93,16 +111,29 @@ export function useHeaderItems(
         // eslint-disable-next-line react-hooks/exhaustive-deps
         [config.datapoint, config.type, entries],
     );
+    // Time-switch values (#1075): targets plus the adapter's lastRun / nextRun.
+    const usesTimer = useMemo(() => items.some(itemUsesTimer), [items]);
+    const targetDp = config.options?.targetDp;
+    const extraTargetDps = config.options?.extraTargetDps;
+    const stateBaseId = config.options?.stateBaseId;
+    const timerRefs = useMemo(
+        () => (usesTimer ? timerHeaderRefs(config, NS) : []),
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [usesTimer, config.type, targetDp, extraTargetDps, stateBaseId],
+    );
     const refs = useMemo(
         () =>
-            items.length ? [...new Set([...headerItemRefs(items, config), ...headerConditionRefs(items, ctx)])] : [],
+            items.length
+                ? [...new Set([...headerItemRefs(items, config), ...headerConditionRefs(items, ctx), ...timerRefs])]
+                : [],
         // eslint-disable-next-line react-hooks/exhaustive-deps
-        [items, config.datapoint, config.type, entries, ctx],
+        [items, config.datapoint, config.type, entries, ctx, timerRefs],
     );
     const states = useTemplateStates(refs);
     // Counts the widget body computed itself (status overview, #1011).
     const usesStatus = useMemo(() => items.some(itemUsesStatus), [items]);
     const status = useWidgetValues(config.id, usesStatus);
+    const timerMeta = useTimerTargetMeta(usesTimer ? (timerTargets(config.options)[0] ?? '') : '', usesTimer);
 
     return useMemo(() => {
         if (!items.length) return NONE;
@@ -114,6 +145,22 @@ export function useHeaderItems(
         const own: OwnValue | null =
             ownRef && items.some(itemUsesOwn) ? ownValue(config, states[ownRef]?.val ?? null, fmt) : null;
         const list: ListValues | null = items.some(itemUsesList) ? listValues(config, states) : null;
+        let timer: TimerHeaderInput | null = null;
+        if (usesTimer) {
+            const targets = timerTargets(config.options);
+            const { lastRunId, nextRunId } = timerRunIds(config.options, NS);
+            const enabled = config.options?.enabled !== false;
+            timer = {
+                targetValues: targets.map((id) => states[id]?.val),
+                primaryVal: targets[0] ? states[targets[0]]?.val : undefined,
+                primaryLc: targets[0] ? (states[targets[0]]?.lc as number | undefined) : undefined,
+                lastRun: lastRunId ? parseTimerRun(states[lastRunId]?.val) : null,
+                // Like the body: no next switching while the master switch is off.
+                nextRun: nextRunId && enabled ? parseTimerRun(states[nextRunId]?.val) : null,
+                enabled,
+                meta: timerMeta,
+            };
+        }
 
         const vars: Record<string, string> = {};
         const rawVars: Record<string, unknown> = {};
@@ -126,6 +173,13 @@ export function useHeaderItems(
                 const counted = name === 'count' || name === 'active';
                 vars[name] = fmtNumber(list.raw[name], fmt, counted ? 0 : undefined);
                 rawVars[name] = list.raw[name];
+            }
+        }
+        if (timer) {
+            for (const key of TIMER_HEADER_KEYS) {
+                const text = timerHeaderValue(key, timer)?.text ?? '';
+                vars[TIMER_HEADER_VAR[key]] = text;
+                rawVars[TIMER_HEADER_VAR[key]] = text;
             }
         }
         if (usesStatus) {
@@ -144,7 +198,7 @@ export function useHeaderItems(
                 ops: { formatNum: fmt.formatNum, decimals: defaultDecimals, t },
             });
 
-        const places = headerItemPlaceClasses(headerItems(config.options));
+        const places = headerItemPlaceClasses(effectiveHeaderItems(config));
         const values = items.some((i) => i.clauses?.length) ? conditionValues(states, ctx) : null;
         const out: ResolvedHeaderItem[] = [];
         for (const item of items) {
@@ -164,7 +218,16 @@ export function useHeaderItems(
                 continue;
             }
             let text = '';
-            if (item.source === 'dp') text = render(dpItemTemplate(item));
+            // Automatic colour and symbol of a time-switch value; the item's own win.
+            let autoColor: string | undefined;
+            let autoIcon: string | undefined;
+            if (item.source === 'widget' && timer && (item.widgetValue ?? '').startsWith('timer:')) {
+                const v = timerHeaderValue(item.widgetValue ?? '', timer);
+                if (!v) continue;
+                text = v.text;
+                autoColor = v.color;
+                autoIcon = v.icon;
+            } else if (item.source === 'dp') text = render(dpItemTemplate(item));
             else if (item.source === 'text') text = item.text ? render(item.text) : '';
             else {
                 const extra = extraValueFor(item, config);
@@ -178,7 +241,7 @@ export function useHeaderItems(
             if (!text.trim() && !item.icon) continue;
             // A status hint count without its own colour takes the severity colour,
             // like the widget's own chip: green at none, orange, red when critical.
-            let color = item.color;
+            let color = item.color || autoColor;
             const sevKey = !color && usesStatus ? statusSeverityFor(item) : null;
             if (sevKey) {
                 const sev = status?.[sevKey];
@@ -192,7 +255,7 @@ export function useHeaderItems(
                 text,
                 html: item.source === 'text',
                 placeClass: places.get(item.id),
-                icon: item.icon,
+                icon: item.icon || autoIcon,
                 iconSize: item.iconSize,
                 iconColor: item.iconColor,
                 textSize: item.textSize,
@@ -214,5 +277,7 @@ export function useHeaderItems(
         ctx,
         usesStatus,
         status,
+        usesTimer,
+        timerMeta,
     ]);
 }

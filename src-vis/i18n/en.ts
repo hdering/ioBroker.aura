@@ -3937,6 +3937,10 @@ export const en: Record<TranslationKey, string> = {
     'hdr.val.status.alarm.devices': 'Alarm: devices',
     'hdr.val.status.update.hints': 'Firmware updates: hints',
     'hdr.val.status.update.devices': 'Firmware updates: devices',
+    'hdr.val.timer.target': 'Timer: target state',
+    'hdr.val.timer.next': 'Timer: next switching',
+    'hdr.val.timer.last': 'Timer: last switching',
+    'hdr.val.timer.enabled': 'Timer: automation on/off',
     'hdr.decimals': 'Decimals',
     'hdr.decimalsAuto': 'Digits',
     'hdr.unit': 'Unit',
@@ -3948,6 +3952,8 @@ export const en: Record<TranslationKey, string> = {
     'hdr.textHintList':
         "Placeholders as for markers: {id}, {id;round(1)}, {{ a + b }} — plus the list's {sum} {avg} {min} {max} {count} {active}, also as {sum;round(0)}. HTML is supported.",
     'hdr.chip': 'As chip',
+    'hdr.textHintTimer':
+        'Placeholders as for markers: {id}, {id;round(1)}, {{ a + b }} — plus {timerTarget} {timerNext} {timerLast} {timerEnabled} of the timer. HTML is supported.',
     'hdr.chipHint': 'background tinted in the text colour',
     'hdr.chipHintStatus':
         'background tinted in the text colour; hint counts without their own colour follow the severity (green, orange, red)',

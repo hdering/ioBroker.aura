@@ -1,7 +1,7 @@
 {
   "$meta": {
     "name": "AURA widget schema",
-    "auraVersion": "1.18.0",
+    "auraVersion": "1.18.1",
     "generator": "tools/schema/gen-widget-schema.mjs",
     "purpose": "Describes every AURA widget type so a JSON widget/tab config can be generated and pasted into the dashboard editor (\"Widget importieren\").",
     "usage": [
@@ -446,7 +446,7 @@
         "type": "object",
         "ref": "WidgetHeaderItem"
       },
-      "description": "Zusätzliche Werte in der Kopfzeile: je Element eine Quelle (source \"dp\" = freier Datenpunkt, \"widget\" = Wert, den das Widget schon hat, z. B. \"main\", bei Listen \"list:sum\", bei der Statusübersicht \"status:hints\" / \"status:devices\" (auch je Kategorie, \"status:battery:devices\"), \"text\" = Text mit Bindings wie bei Markern, \"action\" = das Klick-Aktions-Symbol auf diesem Platz statt in der Kartenecke) und ein Platz (slot): \"r1-left\" am linken Ende der Titelzeile, \"r1-center\"/\"r1-right\" neben dem Titel, \"r2-left\"/\"r2-center\"/\"r2-right\" in einer zweiten Zeile, die nur erscheint, wenn dort etwas liegt. Bei titleAlign \"center\" steht der Titel in der Kartenmitte und \"r1-center\" direkt daneben (titleSide \"after\" = rechts, Standard, \"before\" = links); unter dem Titel = slot \"r2-center\". chip true zeichnet ein Element als Pille mit getöntem Hintergrund (wie der Zähler-Chip der Statusübersicht); Hinweis-Zahlen der Statusübersicht ohne color färben sich nach Schwere (grün/orange/rot). Mehrere Elemente je Platz stehen nebeneinander. show: \"always\" (Standard), \"collapsed\" (nur eingeklappt, defaultCollapsed), \"expanded\". Aufgeklappt stehen die Elemente in der Titelzeile des Widgets; in Layouts ohne eigene Titelzeile (compact, card, minimal, custom) legt der Rahmen Zeile 1 auf die Höhe des Titels und Zeile 2 unter den Inhalt. Eine belegte Zeile 2 kostet eine Kopfzeile Höhe (aura_measure rechnet sie als Zuschlag \"headerRow2\"). clauses (+ logic) blenden ein Element nur ein, solange die Bedingung gilt — gleiche Klauseln wie bei Markern, leerer datapoint = eigener Wert, bei Listen auch \"{list:active}\" usw. icon setzt ein Symbol vor den Text, iconSize dessen Größe in px (Standard 13), iconColor dessen Farbe (Standard = color, die Textfarbe), textSize die Schriftgröße in px (Standard 12); größere Werte machen die Kopfzeile höher. Typische Nutzung: den wichtigsten Wert neben den Titel stellen, statt eine zweite Kachel zu bauen."
+      "description": "Zusätzliche Werte in der Kopfzeile: je Element eine Quelle (source \"dp\" = freier Datenpunkt, \"widget\" = Wert, den das Widget schon hat, z. B. \"main\", bei Listen \"list:sum\", bei der Statusübersicht \"status:hints\" / \"status:devices\" (auch je Kategorie, \"status:battery:devices\"), bei der Zeitschaltuhr \"timer:target\" / \"timer:next\" / \"timer:last\" / \"timer:enabled\" mit eigener Farbe und eigenem Symbol, als Text {timerTarget} {timerNext} {timerLast} {timerEnabled}), \"text\" = Text mit Bindings wie bei Markern, \"action\" = das Klick-Aktions-Symbol auf diesem Platz statt in der Kartenecke) und ein Platz (slot): \"r1-left\" am linken Ende der Titelzeile, \"r1-center\"/\"r1-right\" neben dem Titel, \"r2-left\"/\"r2-center\"/\"r2-right\" in einer zweiten Zeile, die nur erscheint, wenn dort etwas liegt. Bei titleAlign \"center\" steht der Titel in der Kartenmitte und \"r1-center\" direkt daneben (titleSide \"after\" = rechts, Standard, \"before\" = links); unter dem Titel = slot \"r2-center\". chip true zeichnet ein Element als Pille mit getöntem Hintergrund (wie der Zähler-Chip der Statusübersicht); Hinweis-Zahlen der Statusübersicht ohne color färben sich nach Schwere (grün/orange/rot). Mehrere Elemente je Platz stehen nebeneinander. show: \"always\" (Standard), \"collapsed\" (nur eingeklappt, defaultCollapsed), \"expanded\". Aufgeklappt stehen die Elemente in der Titelzeile des Widgets; in Layouts ohne eigene Titelzeile (compact, card, minimal, custom) legt der Rahmen Zeile 1 auf die Höhe des Titels und Zeile 2 unter den Inhalt. Eine belegte Zeile 2 kostet eine Kopfzeile Höhe (aura_measure rechnet sie als Zuschlag \"headerRow2\"). clauses (+ logic) blenden ein Element nur ein, solange die Bedingung gilt — gleiche Klauseln wie bei Markern, leerer datapoint = eigener Wert, bei Listen auch \"{list:active}\" usw. icon setzt ein Symbol vor den Text, iconSize dessen Größe in px (Standard 13), iconColor dessen Farbe (Standard = color, die Textfarbe), textSize die Schriftgröße in px (Standard 12); größere Werte machen die Kopfzeile höher. Typische Nutzung: den wichtigsten Wert neben den Titel stellen, statt eine zweite Kachel zu bauen."
     },
     "collapseGroup": {
       "type": "string",
@@ -25257,6 +25257,11 @@
         },
         "announceTarget": {
           "description": "Wo die Ansagen sprechen: \"device\" (Standard) = auf dem Gerät, auf dem das Ereignis gespeichert wurde (events[].announceClients); \"all\" = alle Geräte."
+        },
+        "collapsedStatus": {
+          "type": "boolean",
+          "default": true,
+          "description": "Schaltstatus auch im eingeklappten Kopf (Standard an, wirkt nur mit defaultCollapsed): rechts neben dem Titel die nächste Schaltung (Uhr-Symbol + \"06:30 → Ein\", \"Pausiert\" bei abgeschaltetem Hauptschalter) und der Zustand des Ziels als Chip — gesteuert von showNextRun / showTargetState. Ideal für einen Tab mit vielen eingeklappten Zeitschaltuhren. Entfällt, sobald headerItems eigene Zeitschaltuhr-Werte (widgetValue \"timer:target\" | \"timer:next\" | \"timer:last\" | \"timer:enabled\") enthalten; false schaltet es ab."
         },
         "enabled": {
           "type": "boolean",

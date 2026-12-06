@@ -579,7 +579,9 @@ function ItemRow({
                             ? t('hdr.textHintList')
                             : hasStatusValues(config)
                               ? t('hdr.textHintStatus')
-                              : t('hdr.textHint')}
+                              : config.type === 'timer'
+                                ? t('hdr.textHintTimer')
+                                : t('hdr.textHint')}
                     </p>
                 </div>
             )}

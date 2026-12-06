@@ -28,6 +28,7 @@ import {
     type DpSourceCtx,
 } from './conditionSources';
 import type { ValueTransformSettings } from './valueTransform';
+import { TIMER_HEADER_KEYS, TIMER_HEADER_VAR, timerRunIds, timerTargets } from './timerStatus';
 
 export const HEADER_SLOTS: readonly WidgetHeaderSlot[] = [
     'r1-left',
@@ -53,6 +54,52 @@ export function headerItems(options: Record<string, unknown> | undefined): Widge
                 SOURCES.includes((x as WidgetHeaderItem).source),
         )
         .map((x) => (HEADER_SLOTS.includes(x.slot) ? x : { ...x, slot: DEFAULT_HEADER_SLOT }));
+}
+
+/**
+ * The items a widget draws: the stored ones plus the implicit ones a type brings
+ * along without configuration. A folded time switch shows its next switching and
+ * target state (#1075) unless `collapsedStatus` is off or the user placed timer
+ * values of their own. Implicit items are never written to the config.
+ */
+export function effectiveHeaderItems(config: Pick<WidgetConfig, 'type' | 'options'>): WidgetHeaderItem[] {
+    const stored = headerItems(config.options);
+    const implicit = implicitTimerItems(config, stored);
+    return implicit.length ? [...stored, ...implicit] : stored;
+}
+
+/** Ids of the implicit items — stable, so their place classes and keys never change. */
+export const TIMER_AUTO_NEXT_ID = 'timer-auto-next';
+export const TIMER_AUTO_TARGET_ID = 'timer-auto-target';
+
+function implicitTimerItems(
+    config: Pick<WidgetConfig, 'type' | 'options'>,
+    stored: WidgetHeaderItem[],
+): WidgetHeaderItem[] {
+    if (config.type !== 'timer') return [];
+    const o = config.options ?? {};
+    if (o.collapsedStatus === false) return [];
+    if (stored.some(itemUsesTimer)) return [];
+    const out: WidgetHeaderItem[] = [];
+    // Next switching first: the target chip stands at the right edge, like a status.
+    if (o.showNextRun !== false)
+        out.push({
+            id: TIMER_AUTO_NEXT_ID,
+            source: 'widget',
+            widgetValue: 'timer:next',
+            slot: 'r1-right',
+            show: 'collapsed',
+        });
+    if (o.showTargetState !== false)
+        out.push({
+            id: TIMER_AUTO_TARGET_ID,
+            source: 'widget',
+            widgetValue: 'timer:target',
+            slot: 'r1-right',
+            show: 'collapsed',
+            chip: true,
+        });
+    return out;
 }
 
 export function headerItemVisible(item: WidgetHeaderItem, collapsed: boolean): boolean {
@@ -356,6 +403,11 @@ export function widgetValueOptions(config: WidgetConfig): WidgetValueOption[] {
             out.push({ key: statusKey('devices', c), labelKey: `hdr.val.status.${c}.devices` as TranslationKey });
         }
     }
+    if (config.type === 'timer') {
+        for (const key of TIMER_HEADER_KEYS) {
+            out.push({ key, labelKey: `hdr.val.${key.replace(':', '.')}` as TranslationKey });
+        }
+    }
     for (const x of extraWidgetValues(config)) out.push({ key: x.key, labelKey: x.labelKey, detail: x.detail });
     return out;
 }
@@ -386,6 +438,22 @@ export function itemUsesList(item: WidgetHeaderItem): boolean {
     if (item.source === 'widget') return (item.widgetValue ?? '').startsWith('list:');
     if (item.source === 'text') return LIST_TEXT_VAR_RE.test(item.text ?? '');
     return false;
+}
+
+const TIMER_TEXT_VAR_RE = new RegExp(`\\{(?:${Object.values(TIMER_HEADER_VAR).join('|')})(?:[;}?#])`);
+
+/** True when an item shows a time-switch value (#1075), as widget value or text variable. */
+export function itemUsesTimer(item: WidgetHeaderItem): boolean {
+    if (item.source === 'widget') return (item.widgetValue ?? '').startsWith('timer:');
+    if (item.source === 'text') return TIMER_TEXT_VAR_RE.test(item.text ?? '');
+    return false;
+}
+
+/** The datapoints the time-switch values read: every target plus lastRun / nextRun. */
+export function timerHeaderRefs(config: Pick<WidgetConfig, 'type' | 'options'>, ns: string): string[] {
+    if (config.type !== 'timer') return [];
+    const { lastRunId, nextRunId } = timerRunIds(config.options, ns);
+    return [...timerTargets(config.options), lastRunId, nextRunId].filter(Boolean);
 }
 
 /** True when an item reads the widget's own datapoint. */

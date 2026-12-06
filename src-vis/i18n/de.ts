@@ -3975,6 +3975,10 @@ export const de = {
     'hdr.val.status.alarm.devices': 'Alarm: Geräte',
     'hdr.val.status.update.hints': 'Firmware-Updates: Hinweise',
     'hdr.val.status.update.devices': 'Firmware-Updates: Geräte',
+    'hdr.val.timer.target': 'Zeitschaltuhr: Zustand des Ziels',
+    'hdr.val.timer.next': 'Zeitschaltuhr: nächste Schaltung',
+    'hdr.val.timer.last': 'Zeitschaltuhr: letzte Schaltung',
+    'hdr.val.timer.enabled': 'Zeitschaltuhr: Automatik an/aus',
     'hdr.decimals': 'Nachkommastellen',
     'hdr.decimalsAuto': 'Stellen',
     'hdr.unit': 'Einheit',
@@ -3986,6 +3990,8 @@ export const de = {
     'hdr.textHintList':
         'Platzhalter wie bei Markern: {id}, {id;round(1)}, {{ a + b }} — dazu {sum} {avg} {min} {max} {count} {active} der Liste, auch als {sum;round(0)}. HTML wird unterstützt.',
     'hdr.chip': 'Als Chip',
+    'hdr.textHintTimer':
+        'Platzhalter wie bei Markern: {id}, {id;round(1)}, {{ a + b }} — dazu {timerTarget} {timerNext} {timerLast} {timerEnabled} der Zeitschaltuhr. HTML wird unterstützt.',
     'hdr.chipHint': 'Hintergrund in der Textfarbe getönt',
     'hdr.chipHintStatus':
         'Hintergrund in der Textfarbe getönt; Hinweis-Zahlen ohne eigene Farbe färben sich nach Schwere (grün, orange, rot)',

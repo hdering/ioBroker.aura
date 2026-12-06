@@ -50,8 +50,7 @@ import { TimerSpecialDaysModal, type SpecialDaysSource } from './TimerSpecialDay
 import { summarizeSpecialDays, type SpecialDaysSummary } from '../../utils/specialDays';
 import { useDatapoint } from '../../hooks/useDatapoint';
 import { useTemplateStates } from '../../hooks/useTemplateValues';
-import { getObjectDirect } from '../../hooks/useIoBroker';
-import { normalizeStates } from '../../utils/datapointEntry';
+import { useTimerTargetMeta } from '../../hooks/useTimerTargetMeta';
 import {
     formatRun,
     formatRunTime,
@@ -59,7 +58,7 @@ import {
     isManualOverride,
     parseTimerRun,
     summarizeTargets,
-    type TargetMeta,
+    timerTargets,
     type TimerRun,
 } from '../../utils/timerStatus';
 import { CustomGridView } from './CustomGridView';
@@ -386,10 +385,7 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
     const extraTargetDps = o.extraTargetDps as string[] | undefined;
     const extraTargetDelays = o.extraTargetDelays as number[] | undefined;
     // Everything the adapter writes (#774) — targetDp plus the extra DPs, as main.js _timerTargets.
-    const targets = useMemo(
-        () => [...new Set([targetDp, ...(extraTargetDps ?? [])].map((id) => id?.trim() ?? '').filter(Boolean))],
-        [targetDp, extraTargetDps],
-    );
+    const targets = useMemo(() => timerTargets({ targetDp, extraTargetDps }), [targetDp, extraTargetDps]);
     // One stored timer rendered for many devices (popup view, device card): each
     // resolved target keeps its own events and schedule, otherwise all devices share
     // one schedule that writes only to the device opened last (#778). A device starts
@@ -589,27 +585,7 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
         nextRunId && showNextRun && masterEnabled ? parseTimerRun(live[nextRunId]?.val) : null;
     // Unit and value labels of the main target, so "21 °C" or "Komfort" instead of a bare number.
     const primaryTarget = targets[0] ?? '';
-    const [targetMeta, setTargetMeta] = useState<TargetMeta | undefined>(undefined);
-    useEffect(() => {
-        if (!primaryTarget || !showTargetState) {
-            setTargetMeta(undefined);
-            return;
-        }
-        let alive = true;
-        getObjectDirect(primaryTarget.split('#')[0])
-            .then((obj) => {
-                if (!alive) return;
-                const c = (obj?.common ?? {}) as Record<string, unknown>;
-                setTargetMeta({
-                    unit: typeof c.unit === 'string' && c.unit ? c.unit : undefined,
-                    states: normalizeStates(c.states),
-                });
-            })
-            .catch(() => {});
-        return () => {
-            alive = false;
-        };
-    }, [primaryTarget, showTargetState]);
+    const targetMeta = useTimerTargetMeta(primaryTarget, showTargetState);
     const targetValues = showTargetState ? targets.map((id) => live[id]?.val) : [];
     const targetSummary =
         targetValues.length && targetValues.some((v) => v !== undefined && v !== null)

@@ -167,3 +167,110 @@ export function summarizeTargets(values: unknown[], meta?: TargetMeta): { kind: 
     // Mixed or numeric targets: the first one stands for the group.
     return { kind: kinds[0], text: `${formatTimerValue(values[0], meta)} +${values.length - 1}` };
 }
+
+// ── Folded header (#1075) ─────────────────────────────────────────────────────
+// A folded timer has no body, so the frame derives the switching display from the
+// stored options plus the live states it subscribes itself (utils/headerItems).
+
+/** Everything the scheduler writes: targetDp plus the extra DPs, de-duplicated (as main.js _timerTargets). */
+export function timerTargets(options: Record<string, unknown> | undefined): string[] {
+    const o = options ?? {};
+    const extra = Array.isArray(o.extraTargetDps) ? (o.extraTargetDps as unknown[]) : [];
+    return [...new Set([o.targetDp, ...extra].map((id) => (typeof id === 'string' ? id.trim() : '')).filter(Boolean))];
+}
+
+/**
+ * The adapter states of a stored timer: `<ns>.timers.<key>.lastRun / .nextRun`, key =
+ * last segment of options.stateBaseId. Empty while the widget has no id yet.
+ */
+export function timerRunIds(
+    options: Record<string, unknown> | undefined,
+    ns: string,
+): { lastRunId: string; nextRunId: string } {
+    const base = typeof options?.stateBaseId === 'string' ? options.stateBaseId : '';
+    const key = base.split('.').pop() || '';
+    if (!key) return { lastRunId: '', nextRunId: '' };
+    return { lastRunId: `${ns}.timers.${key}.lastRun`, nextRunId: `${ns}.timers.${key}.nextRun` };
+}
+
+/** "06:30 → Ein" — the folded header has no room for the reason. */
+export function formatRunShort(run: TimerRun, meta?: TargetMeta, now?: number): string {
+    const head = formatRunTime(run.ts, now);
+    return run.value === null ? head : `${head} → ${formatTimerValue(run.value, meta)}`;
+}
+
+export type TimerHeaderKey = 'timer:target' | 'timer:next' | 'timer:last' | 'timer:enabled';
+export const TIMER_HEADER_KEYS: readonly TimerHeaderKey[] = [
+    'timer:target',
+    'timer:next',
+    'timer:last',
+    'timer:enabled',
+];
+
+/** Text variable of each value in a text item: {timerTarget} … */
+export const TIMER_HEADER_VAR: Record<TimerHeaderKey, string> = {
+    'timer:target': 'timerTarget',
+    'timer:next': 'timerNext',
+    'timer:last': 'timerLast',
+    'timer:enabled': 'timerEnabled',
+};
+
+/** Colour of a target state, as the expanded chip: green on, accent for values, dimmed off. */
+export const TARGET_KIND_COLOR: Record<TargetKind, string> = {
+    on: 'var(--accent-green)',
+    other: 'var(--accent)',
+    off: 'var(--text-secondary)',
+    unknown: 'var(--text-secondary)',
+};
+
+export interface TimerHeaderInput {
+    /** Live values of every target, in timerTargets order. */
+    targetValues: unknown[];
+    /** Live value and last change of the main target, for the manual-override hand. */
+    primaryVal?: unknown;
+    primaryLc?: number;
+    lastRun: TimerRun | null;
+    nextRun: TimerRun | null;
+    /** Master switch of the timer. */
+    enabled: boolean;
+    meta?: TargetMeta;
+    now?: number;
+}
+
+export interface TimerHeaderValue {
+    text: string;
+    /** Automatic colour (an item's own colour wins). */
+    color?: string;
+    /** Automatic symbol (an item's own symbol wins). */
+    icon?: string;
+}
+
+/** One value of the folded header; null when there is nothing to say (no value yet, no next run). */
+export function timerHeaderValue(key: string, input: TimerHeaderInput): TimerHeaderValue | null {
+    switch (key) {
+        case 'timer:target': {
+            const vals = input.targetValues;
+            if (!vals.some((v) => v !== undefined && v !== null)) return null;
+            const sum = summarizeTargets(vals, input.meta);
+            if (!sum) return null;
+            const manual = isManualOverride(input.lastRun, input.primaryVal, input.primaryLc);
+            return { text: sum.text, color: TARGET_KIND_COLOR[sum.kind], icon: manual ? 'lucide:hand' : undefined };
+        }
+        case 'timer:next': {
+            // Master switch off: nothing will switch — say so instead of an empty gap.
+            if (!input.enabled) return { text: 'Pausiert', color: 'var(--text-secondary)', icon: 'lucide:pause' };
+            if (!input.nextRun) return null;
+            return { text: formatRunShort(input.nextRun, input.meta, input.now), icon: 'lucide:clock' };
+        }
+        case 'timer:last':
+            return input.lastRun
+                ? { text: formatRunShort(input.lastRun, input.meta, input.now), icon: 'lucide:check' }
+                : null;
+        case 'timer:enabled':
+            return input.enabled
+                ? { text: 'Automatik an', color: 'var(--accent-green)' }
+                : { text: 'Automatik aus', color: 'var(--text-secondary)' };
+        default:
+            return null;
+    }
+}
