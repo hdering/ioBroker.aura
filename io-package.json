@@ -1,7 +1,7 @@
 {
   "common": {
     "name": "aura",
-    "version": "1.18.2",
+    "version": "1.18.3",
     "readme": "https://hdering.github.io/ioBroker.aura/",
     "titleLang": {
       "en": "Aura",
@@ -171,6 +171,19 @@
       }
     ],
     "news": {
+      "1.18.3": {
+        "en": "Release v1.18.3",
+        "de": "Veröffentlichung v1.18.3",
+        "ru": "Релиз v1.18.3",
+        "pt": "Versão v1.18.3",
+        "nl": "Versie v1.18.3",
+        "fr": "Version v1.18.3",
+        "it": "Rilascio v1.18.3",
+        "es": "Versión v1.18.3",
+        "pl": "Wydanie wersji 1.18.3",
+        "uk": "Випуск v1.18.3",
+        "zh-cn": "发布v1.18.3"
+      },
       "1.18.2": {
         "en": "🌟 New feature: Timer - collapsed timers show the next switching and the target state in their header; existing collapsed timers get these header entries once, new ones on creation, and the header editor offers \"Insert switching status\" (#1075)\n🌟 New feature: Calendar - the font size slider under Look shows the resulting size in px",
         "de": "🌟 Neue Funktion: Timer – zugeklappte Timer zeigen in ihrer Kopfzeile die nächste Umschaltung und den Zielzustand an; bestehende ausgeblendete Timer erhalten diese Header-Einträge einmal, neue beim Erstellen und der Header-Editor bietet „Schaltstatus einfügen“ an (#1075)\n🌟 Neue Funktion: Kalender – Der Schieberegler für die Schriftgröße unter „Look“ zeigt die resultierende Größe in px an",
@@ -248,19 +261,6 @@
         "pl": "🌟 Nowa funkcja: Przegląd stanu - układ „Dwie linie” pozwala oznaczyć wpisy odłożone z „Później” (chip z datą do kiedy, szara kropka), nowa opcja `markSnoozed`\n🌟 Nowa funkcja: Edytor - „Kopiuj / przenieś…” w menu widżetu otwiera selektor obiektów docelowych: przenieś lub skopiuj widżet do dowolnej grupy (w dowolnej zakładce lub układzie, także zagnieżdżonym), poza grupę lub do innej karty; element podrzędny grupy wysłany do innej karty poprzez menu jest teraz przenoszony zamiast kopiowany (#1066)",
         "uk": "🌟 Нова функція: Огляд статусу – макет «Два рядки» може позначати записи, відновлені «Пізніше» (фішка з датою до коли, сіра точка), нова опція `markSnoozed`\n🌟 Нова функція: Редактор — «Копіювати/перемістити…» у меню віджетів відкриває засіб вибору цілей: перемістити або скопіювати віджет у будь-яку групу (у будь-яку вкладку чи макет, включаючи вкладені), з групи чи на іншу вкладку; дочірня група, надіслана на іншу вкладку через меню, тепер переміщується, а не копіюється (#1066)",
         "zh-cn": "🌟 新功能: 状态概览 - 布局“两行”可以标记用“稍后”放回的条目（带有截止日期的芯片，灰点），新选项 `markSnoozed`\n🌟 新功能: 编辑器 - 小部件菜单中的“复制/移动...”打开目标选择器：将小部件移动或复制到任何组（在任何选项卡或布局中，包括嵌套的选项卡或布局）、从组中移出或复制到另一个选项卡；通过菜单发送到另一个选项卡的组子项现在被移动而不是复制(#1066)"
-      },
-      "1.14.1": {
-        "en": "🐛 Bug fix: Status overview - the published `count` now matches the widget's chip: snoozed (\"Later\") and excluded entries no longer count, a snooze running out counts again, closed entries are reset to `active: false`, and entries every widget excludes are dropped from the list",
-        "de": "🐛 Fehlerbehebung: Statusübersicht – die veröffentlichten `count` stimmen jetzt mit dem Chip des Widgets überein: zurückgestellte („Später“) und ausgeschlossene Einträge zählen nicht mehr, eine abgelaufene Snooze zählt erneut, geschlossene Einträge werden auf `active: false` zurückgesetzt und Einträge, die jedes Widget ausschließt, werden aus der Liste gelöscht",
-        "ru": "🐛 Исправление ошибки: Обзор статуса — опубликованный `count` теперь соответствует чипу виджета: отложенные («Позже») и исключенные записи больше не учитываются, время повтора, истекающее, снова засчитывается, закрытые записи сбрасываются на `active: false`, а записи, исключенные каждым виджетом, удаляются из списка.",
-        "pt": "🐛 Correção de erro: Visão geral do status - o `count` publicado agora corresponde ao chip do widget: entradas adiadas (\"Mais tarde\") e excluídas não contam mais, uma soneca acabando conta novamente, entradas fechadas são redefinidas para `active: false` e entradas excluídas por cada widget são removidas da lista",
-        "nl": "🐛 Bugfix: Statusoverzicht - de gepubliceerde `count` komt nu overeen met de chip van de widget: gesnoozed (\"Later\") en uitgesloten items tellen niet meer mee, een snooze die bijna op is telt opnieuw, gesloten items worden teruggezet naar `active: false` en items die elke widget uitsluit worden uit de lijst verwijderd",
-        "fr": "🐛 Correction de bug: Aperçu de l'état - le `count` publié correspond désormais à la puce du widget : les entrées répétées (\"Plus tard\") et exclues ne comptent plus, une répétition épuisée compte à nouveau, les entrées fermées sont réinitialisées à `active: false` et les entrées exclues par chaque widget sont supprimées de la liste.",
-        "it": "🐛 Correzione di bug: Panoramica dello stato: il `count` pubblicato ora corrisponde al chip del widget: le voci posticipate (\"Più tardi\") e escluse non contano più, una posticipazione in scadenza conta di nuovo, le voci chiuse vengono reimpostate su `active: false` e le voci escluse da ogni widget vengono eliminate dall'elenco",
-        "es": "🐛 Corrección de error: Descripción general del estado: el `count` publicado ahora coincide con el chip del widget: las entradas pospuestas (\"Más tarde\") y excluidas ya no cuentan, una repetición que se agota cuenta nuevamente, las entradas cerradas se restablecen a `active: false` y las entradas que cada widget excluye se eliminan de la lista",
-        "pl": "🐛 Poprawka błędu: Przegląd statusu - opublikowane `count` jest teraz zgodne z chipem widżetu: odłożone („Później”) i wykluczone wpisy nie są już zliczane, po wyczerpaniu się drzemki liczą się ponownie, zamknięte wpisy są resetowane do `active: false`, a wpisy wykluczone przez każdy widżet są usuwane z listy",
-        "uk": "🐛 Виправлення помилки: Огляд статусу – опублікований `count` тепер відповідає чіпу віджета: відкладені («Пізніше») і виключені записи більше не враховуються, відкладення закінчується враховується знову, закриті записи скидаються до `active: false`, а записи, які виключає кожен віджет, видаляються зі списку",
-        "zh-cn": "🐛 错误修复: 状态概述 - 已发布的 `count` 现在与小部件的芯片相匹配：暂停（“稍后”）和排除的条目不再计数，暂停再次计数，关闭的条目重置为 `active: false`，每个小部件排除的条目将从列表中删除"
       }
     }
   },
