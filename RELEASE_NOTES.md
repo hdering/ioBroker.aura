@@ -15,3 +15,4 @@
 # (about 10 bullets, same style). The stable release then puts only the summary into the
 # admin news and README; the full list goes to the GitHub release notes. Betas ignore it.
 - feat: Timer - collapsed timers show the next switching and the target state in their header (#1075)
+- feat: Calendar - the font size slider under Look shows the resulting size in px

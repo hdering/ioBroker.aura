@@ -1395,7 +1395,13 @@ function CalendarEditPanel({
                                 Schriftgröße
                             </label>
                             <span className="text-[11px] tabular-nums" style={{ color: 'var(--text-primary)' }}>
-                                {Math.round(((o.calFontScale as number) ?? 1) * 100)} %
+                                {(() => {
+                                    // Base size of the layout's main text (event title) — the
+                                    // same numbers CalendarWidget passes to fs().
+                                    const base = config.layout === 'minimal' ? 30 : config.layout === 'card' ? 20 : 12;
+                                    const scale = (o.calFontScale as number) ?? 1;
+                                    return `${Math.round(base * scale)} px (${Math.round(scale * 100)} %)`;
+                                })()}
                             </span>
                         </div>
                         <input
