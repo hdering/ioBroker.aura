@@ -39,7 +39,29 @@ const eq = (label, actual, expected) =>
     check(label, JSON.stringify(actual) === JSON.stringify(expected), `got ${JSON.stringify(actual)}`);
 
 // ── the four conditions ───────────────────────────────────────────────────
-check('all four conditions are offered', JSON.stringify(FILL_CONDITIONS) === '["true","false","gt0","lt0"]');
+check('all five conditions are offered', JSON.stringify(FILL_CONDITIONS) === '["true","false","gt0","lt0","eq"]');
+
+// eq: a status datapoint with more than yes/no (forum: 1 = charging, 2 = not charging).
+check('true: 2 also counts — why eq exists', conditionMet(2, 'true') === true);
+check('eq: 1 equals 1', conditionMet(1, 'eq', '1') === true);
+check('eq: 2 does not equal 1', conditionMet(2, 'eq', '1') === false);
+check('eq: a numeric string equals the number', conditionMet('1', 'eq', 1) === true);
+check('eq: 1.0 equals 1', conditionMet(1.0, 'eq', '1.0') === true);
+check('eq: text, case ignored', conditionMet('Charging', 'eq', 'charging') === true);
+check('eq: other text does not match', conditionMet('idle', 'eq', 'charging') === false);
+check('eq: no expected value never matches', conditionMet(1, 'eq', '') === false && conditionMet(1, 'eq') === false);
+check('eq: true equals "true"', conditionMet(true, 'eq', 'true') === true);
+eq(
+    'eq: resolveFillStatus uses chargeValue',
+    [1, 2].map(
+        (v) =>
+            resolveFillStatus(
+                { chargeDatapoint: 'x', chargeCondition: 'eq', chargeValue: '1', chargeEffect: 'scan' },
+                { x: v },
+            ).effect,
+    ),
+    ['scan', 'none'],
+);
 
 check('true: a boolean flag', conditionMet(true, 'true') === true);
 check('true: a cleared flag is not a match', conditionMet(false, 'true') === false);

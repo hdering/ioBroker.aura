@@ -30,7 +30,15 @@ const CONDITION_LABEL: Record<FillCondition, string> = {
     false: 'falsch / 0',
     gt0: 'größer 0',
     lt0: 'kleiner 0',
+    eq: 'gleich …',
 };
+
+/** The value field that belongs to each condition select (read by `eq`). */
+const VALUE_OPTION = {
+    chargeCondition: 'chargeValue',
+    dischargeCondition: 'dischargeValue',
+    connectedCondition: 'connectedValue',
+} as const;
 
 const EFFECT_LABEL: Record<FillChargeEffect, string> = {
     none: 'kein Effekt',
@@ -126,23 +134,40 @@ export function FillStatusSection({
         key: 'chargeCondition' | 'dischargeCondition' | 'connectedCondition',
         text: string,
         def: FillCondition = 'true',
-    ) => (
-        <div>
-            {label(text)}
-            <select
-                value={(o[key] as FillCondition) ?? def}
-                onChange={(e) => set({ [key]: e.target.value })}
-                className={inputClassName}
-                style={inputStyle}
-            >
-                {FILL_CONDITIONS.map((c) => (
-                    <option key={c} value={c}>
-                        {CONDITION_LABEL[c]}
-                    </option>
-                ))}
-            </select>
-        </div>
-    );
+    ) => {
+        const cond = (o[key] as FillCondition) ?? def;
+        const valueKey = VALUE_OPTION[key];
+        const raw = o[valueKey];
+        return (
+            <div>
+                {label(text)}
+                <div className="flex gap-1">
+                    <select
+                        value={cond}
+                        onChange={(e) => set({ [key]: e.target.value })}
+                        className={`${inputClassName} ${cond === 'eq' ? 'flex-1 min-w-0' : ''}`}
+                        style={inputStyle}
+                    >
+                        {FILL_CONDITIONS.map((c) => (
+                            <option key={c} value={c}>
+                                {CONDITION_LABEL[c]}
+                            </option>
+                        ))}
+                    </select>
+                    {cond === 'eq' && (
+                        <input
+                            type="text"
+                            value={raw === undefined || raw === null ? '' : String(raw)}
+                            onChange={(e) => set({ [valueKey]: e.target.value === '' ? undefined : e.target.value })}
+                            placeholder="z. B. 1"
+                            className={`${inputClassName} font-mono w-24 shrink-0`}
+                            style={inputStyle}
+                        />
+                    )}
+                </div>
+            </div>
+        );
+    };
 
     const toggle = (key: string, text: string, def = true) => {
         const val = (o[key] as boolean | undefined) ?? def;

@@ -16,11 +16,11 @@
  * Standing still is then neither — which is exactly what an inverted flag could not say.
  */
 
-export type FillCondition = 'true' | 'false' | 'gt0' | 'lt0';
+export type FillCondition = 'true' | 'false' | 'gt0' | 'lt0' | 'eq';
 export type FillChargeEffect = 'none' | 'blink' | 'scan';
 
 /** Every condition, in the order the editor offers them. */
-export const FILL_CONDITIONS: FillCondition[] = ['true', 'false', 'gt0', 'lt0'];
+export const FILL_CONDITIONS: FillCondition[] = ['true', 'false', 'gt0', 'lt0', 'eq'];
 
 const TRUE_WORDS = new Set(['true', 'on', 'yes', 'ja', 'an', '1']);
 const FALSE_WORDS = new Set(['false', 'off', 'no', 'nein', 'aus', '0']);
@@ -55,7 +55,8 @@ export function hasUsableValue(raw: unknown): boolean {
     return asNumber(raw) !== null;
 }
 
-export function conditionMet(raw: unknown, cond: FillCondition = 'true'): boolean {
+export function conditionMet(raw: unknown, cond: FillCondition = 'true', expected?: unknown): boolean {
+    if (cond === 'eq') return equalsExpected(raw, expected);
     const n = asNumber(raw);
     if (n === null) return false;
     switch (cond) {
@@ -71,22 +72,45 @@ export function conditionMet(raw: unknown, cond: FillCondition = 'true'): boolea
     }
 }
 
+/**
+ * `eq`: the value equals one configured value — for state datapoints that encode more than
+ * yes/no (1 = charging, 2 = not charging). Numbers compare numerically ("1" equals 1),
+ * anything else as trimmed text, case ignored. An empty expected value never matches.
+ */
+function equalsExpected(raw: unknown, expected: unknown): boolean {
+    if (raw === null || raw === undefined) return false;
+    const want = String(expected ?? '').trim();
+    if (want === '') return false;
+    const got = String(raw).trim();
+    if (got === '') return false;
+    const a = Number(got);
+    const b = Number(want);
+    if (!isNaN(a) && !isNaN(b)) return a === b;
+    return got.toLowerCase() === want.toLowerCase();
+}
+
 /** The default rule for the discharge datapoint — the signed-power case is the common one. */
 export const DEFAULT_DISCHARGE_CONDITION: FillCondition = 'lt0';
 
 export interface FillStatusOptions {
     chargeDatapoint?: string;
     chargeCondition?: FillCondition;
+    /** Value that means "charging" when chargeCondition is `eq`. */
+    chargeValue?: string | number;
     chargeEffect?: FillChargeEffect;
     showChargeIcon?: boolean;
     chargeColor?: string;
     dischargeDatapoint?: string;
     dischargeCondition?: FillCondition;
+    /** Value that means "discharging" when dischargeCondition is `eq`. */
+    dischargeValue?: string | number;
     dischargeEffect?: FillChargeEffect;
     showDischargeIcon?: boolean;
     dischargeColor?: string;
     connectedDatapoint?: string;
     connectedCondition?: FillCondition;
+    /** Value that means "connected" when connectedCondition is `eq`. */
+    connectedValue?: string | number;
     showOfflineIcon?: boolean;
     offlineColor?: string;
     offlineDim?: boolean;
@@ -118,15 +142,16 @@ export function resolveFillStatus(opts: FillStatusOptions, values: Record<string
     const chargeDp = opts.chargeDatapoint?.trim() ?? '';
     const dischargeDp = opts.dischargeDatapoint?.trim() ?? '';
     const connDp = opts.connectedDatapoint?.trim() ?? '';
-    const charging = !!chargeDp && conditionMet(values[chargeDp], opts.chargeCondition ?? 'true');
+    const charging = !!chargeDp && conditionMet(values[chargeDp], opts.chargeCondition ?? 'true', opts.chargeValue);
     const discharging =
-        !!dischargeDp && conditionMet(values[dischargeDp], opts.dischargeCondition ?? DEFAULT_DISCHARGE_CONDITION);
+        !!dischargeDp &&
+        conditionMet(values[dischargeDp], opts.dischargeCondition ?? DEFAULT_DISCHARGE_CONDITION, opts.dischargeValue);
     // A configured datapoint whose value has not arrived yet stays `null`, not `false`:
     // declaring a device offline for the first seconds after a reload would grey out
     // every battery on the dashboard on every page load.
     const connected =
         connDp && hasUsableValue(values[connDp])
-            ? conditionMet(values[connDp], opts.connectedCondition ?? 'true')
+            ? conditionMet(values[connDp], opts.connectedCondition ?? 'true', opts.connectedValue)
             : null;
     // Two separate flags can both be set at once (a badly behaved device, or a bench
     // test). Charging wins the fill — one animation at a time — while both badges show.

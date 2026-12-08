@@ -175,19 +175,22 @@ Im Custom-Layout gibt es keine Statusanzeige.
 | Option | Standard | |
 | --- | --- | --- |
 | `chargeDatapoint` | — | Datenpunkt „lädt gerade" (HmIP-Flag, Ladeschale, PV-Ladeleistung) |
-| `chargeCondition` | `true` | `true` (wahr/1) · `false` (falsch/0) · `gt0` · `lt0` |
+| `chargeCondition` | `true` | `true` (ungleich 0) · `false` (gleich 0) · `gt0` · `lt0` · `eq` (gleich `chargeValue`) |
+| `chargeValue` | — | nur bei `eq`: Wert für „lädt", z. B. `1` bei 1 = lädt / 2 = lädt nicht |
 | `chargeEffect` | `none` | `none` · `blink` (Füllung pulsiert) · `scan` (Lauflicht über den gefüllten Teil) |
 | `showChargeIcon` | `true` | Icon unten rechts im Balken |
 | `chargeIcon` | `mdi:flash` | frei wählbar (Icon-Auswahl im Editor) |
 | `chargeColor` | `#22c55e` | Farbe von Blitz-Icon und Lauflicht |
 | `dischargeDatapoint` | — | Datenpunkt „entlädt gerade" (eigenes Flag oder derselbe wie oben) |
 | `dischargeCondition` | `lt0` | wie oben; `lt0` passt zur negativen Entladeleistung |
+| `dischargeValue` | — | nur bei `eq` |
 | `dischargeEffect` | `none` | `none` · `blink` · `scan` (Lauflicht in der Entladefarbe) |
 | `showDischargeIcon` | `true` | Icon unten rechts im Balken |
 | `dischargeIcon` | `mdi:battery-arrow-down` | frei wählbar (Icon-Auswahl im Editor) |
 | `dischargeColor` | `#f97316` | Farbe von Entlade-Icon und Lauflicht |
 | `connectedDatapoint` | — | Datenpunkt der Verbindung |
 | `connectedCondition` | `true` | wie oben; für `UNREACH` gilt `false` = verbunden |
+| `connectedValue` | — | nur bei `eq` |
 | `showOfflineIcon` | `true` | Icon bei fehlender Verbindung |
 | `offlineIcon` | `mdi:wifi-off` | frei wählbar (Icon-Auswahl im Editor) |
 | `offlineColor` | `#ef4444` | Farbe dieses Icons |

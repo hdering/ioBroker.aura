@@ -1550,12 +1550,15 @@ export function FillWidget({ config }: WidgetProps) {
         {
             chargeDatapoint: chargeDp,
             chargeCondition: opts.chargeCondition as FillCondition | undefined,
+            chargeValue: opts.chargeValue as string | number | undefined,
             chargeEffect: opts.chargeEffect as FillChargeEffect | undefined,
             dischargeDatapoint: dischargeDp,
             dischargeCondition: opts.dischargeCondition as FillCondition | undefined,
+            dischargeValue: opts.dischargeValue as string | number | undefined,
             dischargeEffect: opts.dischargeEffect as FillChargeEffect | undefined,
             connectedDatapoint: connectedDp,
             connectedCondition: opts.connectedCondition as FillCondition | undefined,
+            connectedValue: opts.connectedValue as string | number | undefined,
         },
         { [chargeDp]: chargeVal, [dischargeDp]: dischargeVal, [connectedDp]: connectedVal },
     );

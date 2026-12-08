@@ -912,7 +912,14 @@ export const WIDGET_OPTION_NOTES = {
         chargeCondition: {
             description:
                 'Wann der Ladewert „lädt" bedeutet: true = wahr/1 (Standard), false = falsch/0, gt0 = größer 0 ' +
-                '(Ladeleistung), lt0 = kleiner 0 (Einspeisung). Ein Wert, der noch nicht da ist, gilt nie als Laden.',
+                '(Ladeleistung), lt0 = kleiner 0 (Einspeisung), eq = gleich chargeValue (Status-DP mit mehreren ' +
+                'Werten, z. B. 1 = lädt, 2 = lädt nicht — true würde dort auch 2 als Laden werten). Ein Wert, der ' +
+                'noch nicht da ist, gilt nie als Laden.',
+        },
+        chargeValue: {
+            description:
+                'Nur bei chargeCondition eq: der Wert, der „lädt" bedeutet. Zahlen werden als Zahl verglichen ' +
+                '("1" = 1), sonst als Text ohne Groß-/Kleinschreibung. Leer = nie.',
         },
         chargeEffect: {
             description:
@@ -936,8 +943,10 @@ export const WIDGET_OPTION_NOTES = {
         dischargeCondition: {
             description:
                 'Wann der Entladewert „entlädt“ bedeutet: lt0 = kleiner 0 (Standard, Entladeleistung), gt0, ' +
-                'true = wahr/1, false = falsch/0. Ein Wert, der noch nicht da ist, gilt nie als Entladen.',
+                'true = wahr/1, false = falsch/0, eq = gleich dischargeValue. Ein Wert, der noch nicht da ist, ' +
+                'gilt nie als Entladen.',
         },
+        dischargeValue: { description: 'Nur bei dischargeCondition eq: der Wert, der „entlädt" bedeutet.' },
         dischargeEffect: {
             description:
                 'Effekt auf der Füllung, solange entladen wird: none (Standard), blink = die Füllung pulsiert, ' +
@@ -955,8 +964,10 @@ export const WIDGET_OPTION_NOTES = {
                 'UNREACH-Datenpunkt meldet die Störung, nicht die Verbindung — dann connectedCondition auf false setzen.',
         },
         connectedCondition: {
-            description: 'Wann der Verbindungswert „verbunden" bedeutet: true (Standard), false, gt0 oder lt0.',
+            description:
+                'Wann der Verbindungswert „verbunden" bedeutet: true (Standard), false, gt0, lt0 oder eq (= connectedValue).',
         },
+        connectedValue: { description: 'Nur bei connectedCondition eq: der Wert, der „verbunden" bedeutet.' },
         showOfflineIcon: { description: 'Icon anzeigen, wenn die Verbindung fehlt.' },
         offlineIcon: {
             description: 'Icon bei fehlender Verbindung. Leer = mdi:wifi-off.',
