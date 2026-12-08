@@ -1,7 +1,7 @@
 {
   "$meta": {
     "name": "AURA widget schema",
-    "auraVersion": "1.18.1",
+    "auraVersion": "1.18.3",
     "generator": "tools/schema/gen-widget-schema.mjs",
     "purpose": "Describes every AURA widget type so a JSON widget/tab config can be generated and pasted into the dashboard editor (\"Widget importieren\").",
     "usage": [
@@ -6004,7 +6004,8 @@
         "true",
         "false",
         "gt0",
-        "lt0"
+        "lt0",
+        "eq"
       ]
     },
     "FillChargeEffect": {
@@ -15606,7 +15607,7 @@
         "chargeCondition": {
           "type": "string",
           "ref": "FillCondition",
-          "description": "Wann der Ladewert „lädt\" bedeutet: true = wahr/1 (Standard), false = falsch/0, gt0 = größer 0 (Ladeleistung), lt0 = kleiner 0 (Einspeisung). Ein Wert, der noch nicht da ist, gilt nie als Laden."
+          "description": "Wann der Ladewert „lädt\" bedeutet: true = wahr/1 (Standard), false = falsch/0, gt0 = größer 0 (Ladeleistung), lt0 = kleiner 0 (Einspeisung), eq = gleich chargeValue (Status-DP mit mehreren Werten, z. B. 1 = lädt, 2 = lädt nicht — true würde dort auch 2 als Laden werten). Ein Wert, der noch nicht da ist, gilt nie als Laden."
         },
         "chargeDatapoint": {
           "type": "string",
@@ -15623,6 +15624,13 @@
           "type": "string",
           "description": "Icon, solange geladen wird — beliebiges Iconify-Icon (z. B. mdi:flash) oder Lucide-Name. Leer = mdi:flash."
         },
+        "chargeValue": {
+          "type": [
+            "string",
+            "number"
+          ],
+          "description": "Nur bei chargeCondition eq: der Wert, der „lädt\" bedeutet. Zahlen werden als Zahl verglichen (\"1\" = 1), sonst als Text ohne Groß-/Kleinschreibung. Leer = nie."
+        },
         "colorZones": {
           "type": "boolean",
           "default": false
@@ -15630,13 +15638,20 @@
         "connectedCondition": {
           "type": "string",
           "ref": "FillCondition",
-          "description": "Wann der Verbindungswert „verbunden\" bedeutet: true (Standard), false, gt0 oder lt0."
+          "description": "Wann der Verbindungswert „verbunden\" bedeutet: true (Standard), false, gt0, lt0 oder eq (= connectedValue)."
         },
         "connectedDatapoint": {
           "type": "string",
           "default": "",
           "description": "Datenpunkt „Verbindung\" (#671). Wird nur gelesen. Leer = keine Verbindungsanzeige. Ein UNREACH-Datenpunkt meldet die Störung, nicht die Verbindung — dann connectedCondition auf false setzen.",
           "datapoint": true
+        },
+        "connectedValue": {
+          "type": [
+            "string",
+            "number"
+          ],
+          "description": "Nur bei connectedCondition eq: der Wert, der „verbunden\" bedeutet."
         },
         "dischargeColor": {
           "type": "string",
@@ -15646,7 +15661,7 @@
         "dischargeCondition": {
           "type": "string",
           "ref": "FillCondition",
-          "description": "Wann der Entladewert „entlädt“ bedeutet: lt0 = kleiner 0 (Standard, Entladeleistung), gt0, true = wahr/1, false = falsch/0. Ein Wert, der noch nicht da ist, gilt nie als Entladen."
+          "description": "Wann der Entladewert „entlädt“ bedeutet: lt0 = kleiner 0 (Standard, Entladeleistung), gt0, true = wahr/1, false = falsch/0, eq = gleich dischargeValue. Ein Wert, der noch nicht da ist, gilt nie als Entladen."
         },
         "dischargeDatapoint": {
           "type": "string",
@@ -15662,6 +15677,13 @@
         "dischargeIcon": {
           "type": "string",
           "description": "Icon, solange entladen wird — beliebiges Iconify-Icon oder Lucide-Name. Leer = mdi:battery-arrow-down."
+        },
+        "dischargeValue": {
+          "type": [
+            "string",
+            "number"
+          ],
+          "description": "Nur bei dischargeCondition eq: der Wert, der „entlädt\" bedeutet."
         },
         "fillColor": {
           "type": "string",
