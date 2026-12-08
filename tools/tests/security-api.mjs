@@ -86,10 +86,16 @@ const server = http.createServer((req, res) => {
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${server.address().port}/api/aura`;
 
-const call = async (method, route, { body, token } = {}) => {
-    const headers = {};
+/**
+ * `token` goes out as a Bearer token (older frontends, own scripts); `auraToken`
+ * in X-Aura-Token, the way the frontend sends it since #1082; `headers` adds
+ * anything else — e.g. the web adapter's own Authorization in front of Aura.
+ */
+const call = async (method, route, { body, token, auraToken, headers: extra } = {}) => {
+    const headers = { ...(extra || {}) };
     if (body) headers['Content-Type'] = 'application/json';
     if (token) headers['Authorization'] = `Bearer ${token}`;
+    if (auraToken) headers['X-Aura-Token'] = auraToken;
     const res = await fetch(`${base}/${route}`, { method, headers, body: body ? JSON.stringify(body) : undefined });
     let json = null;
     try {
@@ -213,6 +219,12 @@ try {
         r.status === 200 && r.json.content.tabs[0].widgets.some((w) => w.id === 'wNew'),
         'pin/content returns the current vault content',
     );
+    r = await call('POST', 'pin/content', {
+        auraToken: unlockToken,
+        headers: { Authorization: 'Basic dXNlcjpwYXNz' },
+        body: { key: 'section:sLocked' },
+    });
+    ok(r.status === 200, 'pin/content: grant in X-Aura-Token next to web Basic auth (#1082)');
     r = await call('POST', 'pin/content', { body: { key: 'section:sLocked' } });
     ok(r.status === 401, 'pin/content without a grant → 401');
     r = await call('POST', 'pin/content', { token: unlockToken, body: { key: 'tab:other:x' } });
@@ -401,6 +413,31 @@ try {
             res.status === 200 && /^aura_admin=[^;]+;/.test(res.headers.get('set-cookie') || ''),
             'password change renews the cookie',
         );
+
+        // ── token next to the web adapter's own login (#1082) ────────────────
+        // Behind the web extension with authentication on, `Authorization` is
+        // the web adapter's: Basic credentials or its OAuth/OIDC token. The
+        // frontend sends Aura's token in X-Aura-Token; a foreign Authorization
+        // value must never shadow a valid token or cookie.
+        res = await raw('POST', 'admin/login', {}, { password: 'newpass' });
+        const t = (await res.json()).token;
+        const fresh = (res.headers.get('set-cookie') || '').split(';')[0];
+        res = await raw('GET', 'vault', { 'X-Aura-Token': t });
+        ok(res.status === 200, 'X-Aura-Token authenticates an admin call');
+        res = await raw('GET', 'vault', { 'X-Aura-Token': t, Authorization: 'Basic dXNlcjpwYXNz' });
+        ok(res.status === 200, 'X-Aura-Token next to web Basic auth');
+        res = await raw('GET', 'vault', { 'X-Aura-Token': t, Authorization: 'Bearer web-oauth-token' });
+        ok(res.status === 200, "X-Aura-Token next to the web adapter's own Bearer token");
+        res = await raw('GET', 'vault', {
+            Authorization: 'Bearer web-oauth-token',
+            Cookie: fresh,
+            'X-Aura-Request': '1',
+        });
+        ok(res.status === 200, 'a foreign Bearer token does not shadow the session cookie');
+        res = await raw('GET', 'vault', { 'X-Aura-Token': 'forged.token' });
+        ok(res.status === 401, 'a forged X-Aura-Token is refused');
+        res = await raw('GET', 'vault', { 'X-Aura-Token': 'forged.token', Cookie: fresh });
+        ok(res.status === 401, 'X-Aura-Token is no stand-in for the CSRF header');
     }
 
     // ── unknown route → JSON 404 (never the SPA) ─────────────────────────────

@@ -18,7 +18,7 @@ const API_BASE = auraUrl('/api/aura');
  * the frontend has no token any more — it is deliberately not kept in
  * localStorage, which behind the web extension every page of the web adapter can
  * read — and the server's session cookie authenticates instead. Callers pass it
- * like a token; `request` then sends no Authorization header.
+ * like a token; `request` then sends no token header.
  */
 export const COOKIE_SESSION = '@cookie';
 
@@ -62,7 +62,11 @@ async function request(
     // header — a foreign page cannot add it without a CORS preflight.
     const headers: Record<string, string> = { 'X-Aura-Request': '1' };
     if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
-    if (opts.token && opts.token !== COOKIE_SESSION) headers['Authorization'] = `Bearer ${opts.token}`;
+    // The token travels in a header of its own, never in `Authorization`: behind
+    // the web extension with authentication on, the web adapter owns that header
+    // (Basic credentials, its OAuth/OIDC tokens) and rejects a Bearer token it did
+    // not issue with 401 before the request reaches Aura (#1082).
+    if (opts.token && opts.token !== COOKIE_SESSION) headers['X-Aura-Token'] = opts.token;
     try {
         const res = await fetch(`${API_BASE}/${route}`, {
             method,

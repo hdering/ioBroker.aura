@@ -3494,8 +3494,20 @@ const transport = await new Promise((resolve) => {
             headers: { Authorization: TOKEN, 'Content-Type': 'application/json' },
             body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' }),
         });
+        // #1082: behind web with authentication the client keeps Authorization
+        // for the web adapter (Basic, its OAuth token) and sends Aura's in X-Aura-Token.
+        const beside = await fetch(url, {
+            method: 'POST',
+            headers: {
+                Authorization: 'Basic dXNlcjpwYXNz',
+                'X-Aura-Token': TOKEN,
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' }),
+        });
         s.close();
         resolve({
+            beside: beside.status,
             preflight: { status: preflight.status, headers: preflight.headers },
             del: del.status,
             get: { status: get.status, allow: get.headers.get('allow') },
@@ -3530,6 +3542,10 @@ check('a missing token gets the challenge, a wrong one does not', () => {
     assert.ok(!/resource_metadata/.test(transport.none.auth));
     assert.equal(transport.bad.status, 403);
     assert.match(transport.bad.body.error, /Token/);
+});
+
+check('X-Aura-Token wins over a foreign Authorization header (#1082)', () => {
+    assert.equal(transport.beside, 200);
 });
 
 check('a bare token without the Bearer prefix is accepted', () => {
@@ -4441,7 +4457,10 @@ adapter.vault = {
 const dashVault = await client.callTool({ name: 'aura_dashboard', arguments: {} });
 check('a locked tab reports its geometry — how many widgets and where they end', () => {
     const t = dashVault.content[0].text;
-    assert.match(t, /· Geheim \(tabId [^)]*\) — PIN-geschützt, Inhalt nicht einsehbar: 2 Widget\(s\), endet auf Zeile 10/);
+    assert.match(
+        t,
+        /· Geheim \(tabId [^)]*\) — PIN-geschützt, Inhalt nicht einsehbar: 2 Widget\(s\), endet auf Zeile 10/,
+    );
     assert.ok(!/über MCP bearbeitbar/.test(t), 'nothing is released yet');
 });
 
