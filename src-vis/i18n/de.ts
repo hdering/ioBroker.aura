@@ -1120,6 +1120,13 @@ export const de = {
     'theme.css.enabled': 'CSS aktiv',
     'theme.css.inEditor': 'Auch im Dashboard-Editor anwenden',
 
+    'code.format.button': 'Formatieren',
+    'code.format.title': 'Code einrücken und ordnen (Umschalt+Alt+F)',
+    'code.format.hint': 'Tab rückt ein · Esc, dann Tab verlässt das Feld',
+    'code.format.done': 'Formatiert',
+    'code.format.errorLine': 'Zeile {line}:',
+    'code.format.error': 'Nicht formatiert – Syntaxfehler: {message}',
+
     'theme.js.title': 'Globales JavaScript',
     'theme.js.subtitle':
         "Helfer-Funktionen für Widget-onClick. API: window.aura.setState / getState / subscribeState / getObject / getObjectView / sendTo. Externe Scripts via @import url('…'); am Anfang einbinden.",

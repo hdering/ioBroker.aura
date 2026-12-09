@@ -1109,6 +1109,13 @@ export const en: Record<TranslationKey, string> = {
     'theme.css.enabled': 'CSS active',
     'theme.css.inEditor': 'Also apply in dashboard editor',
 
+    'code.format.button': 'Format',
+    'code.format.title': 'Indent and tidy the code (Shift+Alt+F)',
+    'code.format.hint': 'Tab indents · Esc, then Tab leaves the field',
+    'code.format.done': 'Formatted',
+    'code.format.errorLine': 'Line {line}:',
+    'code.format.error': 'Not formatted – syntax error: {message}',
+
     'theme.js.title': 'Global JavaScript',
     'theme.js.subtitle':
         "Helper functions for widget onClick handlers. API: window.aura.setState / getState / subscribeState / getObject / getObjectView / sendTo. Load external scripts via @import url('…'); at the top.",

@@ -2,6 +2,14 @@
 
 Eigenes CSS und JavaScript global oder pro Layout einbinden (Geltungsbereich oben rechts).
 
+| Eingabe | Wirkung |
+| --- | --- |
+| **Formatieren** · `Umschalt+Alt+F` | rückt ein und ordnet den Code; bei einem Syntaxfehler bleibt der Text unverändert, die Meldung nennt die Zeile (anklickbar) |
+| `Strg+Z` | nimmt das Formatieren zurück |
+| `Tab` · `Umschalt+Tab` | rückt die Zeile bzw. die markierten Zeilen ein / aus |
+| `Enter` | übernimmt die Einrückung, nach `{` eine Stufe mehr |
+| `Esc`, dann `Tab` | verlässt das Feld |
+
 ## Custom CSS
 
 ![](./assets/css-js-css.png)

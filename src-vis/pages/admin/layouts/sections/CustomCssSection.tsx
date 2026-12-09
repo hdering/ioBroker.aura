@@ -2,6 +2,7 @@ import { useLayoutSetting } from '../shared/useLayoutSetting';
 import { LayoutContextSwitcher } from '../shared/LayoutContextSwitcher';
 import { useDashboardStore } from '../../../../store/dashboardStore';
 import { useT } from '../../../../i18n';
+import { CodeTextarea } from '../../../../components/common/CodeTextarea';
 
 interface CustomCssSectionProps {
     contextId: string | null;
@@ -109,26 +110,19 @@ export function CustomCssSection({ contextId, onContextChange }: CustomCssSectio
             <p className="text-xs mb-4" style={{ color: 'var(--text-secondary)' }}>
                 {t('theme.css.subtitle')}
             </p>
-            <textarea
+            <CodeTextarea
                 value={cssValue}
-                onChange={(e) => setCss({ customCSS: e.target.value })}
+                onChange={(v) => setCss({ customCSS: v })}
+                language="css"
                 disabled={!cssEnabled}
-                rows={12}
-                spellCheck={false}
+                minRows={12}
                 placeholder={`/* Beispiele */\n:root { --widget-radius: 0.5rem; }\n.widget-card { transition: transform 0.2s; }\n.widget-card:hover { transform: scale(1.02); }\n@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap');\nbody { font-family: 'Inter', sans-serif; }`}
-                className="w-full rounded-xl px-4 py-3 text-xs font-mono focus:outline-none resize-none disabled:opacity-40 disabled:cursor-not-allowed"
-                style={{
-                    background: 'var(--app-bg)',
-                    color: 'var(--text-primary)',
-                    border: '1px solid var(--app-border)',
-                    lineHeight: 1.7,
-                }}
+                footer={
+                    cssValue.trim()
+                        ? t('theme.css.lines', { count: String(cssValue.split('\n').length) })
+                        : t('theme.css.empty')
+                }
             />
-            <p className="text-xs mt-2" style={{ color: 'var(--text-secondary)' }}>
-                {cssValue.trim()
-                    ? t('theme.css.lines', { count: String(cssValue.split('\n').length) })
-                    : t('theme.css.empty')}
-            </p>
         </div>
     );
 }

@@ -2,6 +2,7 @@ import { useLayoutSetting } from '../shared/useLayoutSetting';
 import { LayoutContextSwitcher } from '../shared/LayoutContextSwitcher';
 import { useDashboardStore } from '../../../../store/dashboardStore';
 import { useT } from '../../../../i18n';
+import { CodeTextarea } from '../../../../components/common/CodeTextarea';
 
 interface CustomJsSectionProps {
     contextId: string | null;
@@ -129,26 +130,19 @@ export function CustomJsSection({ contextId, onContextChange }: CustomJsSectionP
             >
                 {t('theme.js.importHint')}
             </div>
-            <textarea
+            <CodeTextarea
                 value={jsValue}
-                onChange={(e) => setJs({ customJS: e.target.value })}
+                onChange={(v) => setJs({ customJS: v })}
+                language="js"
                 disabled={!jsEnabled}
-                rows={16}
-                spellCheck={false}
+                minRows={16}
                 placeholder={`// Helfer-Funktionen, die von Widgets via onClick="test(state.id)" aufgerufen werden.\n// API: window.aura\n//   setState(id, val, ack?)            - Wert schreiben\n//   getState(id)                       - Promise<state>\n//   subscribeState(id, cb)             - Live-Updates\n//   getObject(id, { skipCache? })      - Promise<object>\n//   getObjectView(type, start?, end?)  - 'state'|'channel'|'device'|'enum'|'instance'|'chart'|'folder'\n//   sendTo(target, command, payload, timeoutMs?)\n\n@import url('https://cdn.jsdelivr.net/npm/dayjs@1/dayjs.min.js');\n\nfunction removeMsg(id) {\n  window.aura.setState('0_userdata.0.messageHandler.removeMsgID', id);\n  console.log('removed: ' + id);\n}`}
-                className="w-full rounded-xl px-4 py-3 text-xs font-mono focus:outline-none resize-none disabled:opacity-40 disabled:cursor-not-allowed"
-                style={{
-                    background: 'var(--app-bg)',
-                    color: 'var(--text-primary)',
-                    border: '1px solid var(--app-border)',
-                    lineHeight: 1.7,
-                }}
+                footer={
+                    jsValue.trim()
+                        ? t('theme.js.lines', { count: String(jsValue.split('\n').length) })
+                        : t('theme.js.empty')
+                }
             />
-            <p className="text-xs mt-2" style={{ color: 'var(--text-secondary)' }}>
-                {jsValue.trim()
-                    ? t('theme.js.lines', { count: String(jsValue.split('\n').length) })
-                    : t('theme.js.empty')}
-            </p>
         </div>
     );
 }
