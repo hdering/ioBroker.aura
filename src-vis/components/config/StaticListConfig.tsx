@@ -39,6 +39,11 @@ function toIconifyId(name: string): string {
     return name.includes(':') ? name : lucidePascalToIconify(name);
 }
 
+/** A translation whose `<b>…</b>` parts become <strong> elements. */
+function withStrong(text: string): React.ReactNode {
+    return text.split(/<b>(.*?)<\/b>/).map((part, i) => (i % 2 === 1 ? <strong key={i}>{part}</strong> : part));
+}
+
 interface Props {
     config: WidgetConfig;
     onConfigChange: (config: WidgetConfig) => void;
@@ -122,7 +127,7 @@ export function StaticListConfig({ config, onConfigChange }: Props) {
     const changeEntryId = (oldId: string, newId: string, unit?: string, role?: string, writable?: boolean) => {
         if (!newId || oldId === newId) return;
         if (entries.some((e) => e.id === newId)) {
-            window.alert(`Datenpunkt "${newId}" ist bereits in der Liste.`);
+            window.alert(t('cfg.list.main.dupId', { id: newId }));
             return;
         }
         setOpts({
@@ -151,11 +156,11 @@ export function StaticListConfig({ config, onConfigChange }: Props) {
 
     // Sichtbare Felder first: the list shows these parts of itself or not.
     const visibleFields: VisibleField[] = [
-        { key: 'showCount', label: 'Anzahl' },
-        { key: 'showRoom', label: 'Raum', def: false },
-        { key: 'showId', label: 'DP-ID', def: false },
-        { key: 'showDividers', label: 'Trennlinien' },
-        { key: 'hideFilterButton', label: 'Filter-Button', invert: true, def: true },
+        { key: 'showCount', label: t('widgetLayouts.count') },
+        { key: 'showRoom', label: t('autolist.room'), def: false },
+        { key: 'showId', label: t('cfg.list.main.showId'), def: false },
+        { key: 'showDividers', label: t('cfg.list.main.showDividers') },
+        { key: 'hideFilterButton', label: t('cfg.list.main.filterButton'), invert: true, def: true },
     ];
 
     return (
@@ -169,10 +174,10 @@ export function StaticListConfig({ config, onConfigChange }: Props) {
                 <>
                     {/* ── Datapoints (own dialog) ── */}
                     <DatapointManagerField
-                        title="Datenpunkte verwalten"
+                        title={t('echart.manageSeries')}
                         storageKey="aura-staticlist-dp-modal"
                         count={entries.length}
-                        hint="Datenpunkte hinzufügen, sortieren und im Detail konfigurieren."
+                        hint={t('cfg.list.main.dpHintStatic')}
                         entries={entries}
                         resolvedNames={resolvedNames}
                         onRemove={removeEntry}
@@ -184,8 +189,8 @@ export function StaticListConfig({ config, onConfigChange }: Props) {
                             !sortText
                                 ? undefined
                                 : hasDividers
-                                  ? `Sortierung „${sortText}“ ist aktiv — sie wirkt innerhalb eines Abschnitts. Die Reihenfolge der Trennlinien und Abschnitte bleibt manuell.`
-                                  : `Sortierung „${sortText}“ ist aktiv — manuelle Reihenfolge wirkt erst, wenn kein Sortierkriterium gesetzt ist.`
+                                  ? t('cfg.list.main.sortHintDividers', { sort: sortText })
+                                  : t('cfg.list.main.sortHintManual', { sort: sortText })
                         }
                         keepDraggable={hasDividers}
                         renderDetail={(id, api) => {
@@ -209,7 +214,7 @@ export function StaticListConfig({ config, onConfigChange }: Props) {
                         tabs={[
                             {
                                 key: 'rowconds',
-                                label: 'Bedingungen',
+                                label: t('wf.edit.conditions'),
                                 node: (
                                     <RowConditionsPanel
                                         rules={opts.rowConditions}
@@ -220,14 +225,14 @@ export function StaticListConfig({ config, onConfigChange }: Props) {
                             },
                             {
                                 key: 'rowclick',
-                                label: 'Klick auf Zeile',
+                                label: t('cfg.list.main.tabRowClick'),
                                 node: (
                                     <RowClickSection config={config} opts={opts} onChange={setOpts} entries={entries} />
                                 ),
                             },
                             {
                                 key: 'names',
-                                label: 'Namen',
+                                label: t('trashSchedule.cfg.names'),
                                 node: (
                                     <NameDisplayFields
                                         pattern={opts.namePattern}
@@ -244,11 +249,11 @@ export function StaticListConfig({ config, onConfigChange }: Props) {
                 </>
             </ConfigSection>
             <ConfigSection title={t('cfg.section.settings')} sectionKey="settings">
-                <SubGroup title="Werte">
+                <SubGroup title={t('echart.valuesTab')}>
                     {/* ── Wert-Umrechnung / Zeit (global) ── */}
                     <div>
                         <label className="text-[11px] mb-1.5 block" style={{ color: 'var(--text-secondary)' }}>
-                            Wert-Umrechnung / Zeit (global)
+                            {t('cfg.list.main.valueTransform')}
                         </label>
                         <ValueTransformFields
                             factor={opts.valueFactor}
@@ -266,15 +271,15 @@ export function StaticListConfig({ config, onConfigChange }: Props) {
                             inputClassName="w-full text-[10px] rounded px-2 py-1 focus:outline-none"
                         />
                         <p className="text-[9px] mt-1" style={{ color: 'var(--text-secondary)', opacity: 0.65 }}>
-                            Gilt für jeden Datenpunkt ohne eigene Umrechnung (Datenpunkte verwalten → ƒx).
+                            {t('cfg.list.main.valueTransformHint')}
                         </p>
                     </div>
                 </SubGroup>
-                <SubGroup title="Statistik">
+                <SubGroup title={t('cfg.list.main.stats')}>
                     <div>
                         <div className="flex items-center justify-between">
                             <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                                Statistik anzeigen
+                                {t('cfg.list.main.showStats')}
                             </label>
                             <button
                                 onClick={() => setOpts({ showSum: !(opts.showSum ?? false) })}
@@ -297,15 +302,15 @@ export function StaticListConfig({ config, onConfigChange }: Props) {
                                         className="text-[9px] block mb-0.5"
                                         style={{ color: 'var(--text-secondary)' }}
                                     >
-                                        Werte
+                                        {t('echart.valuesTab')}
                                     </label>
                                     <div className="flex flex-wrap gap-1">
                                         {(
                                             [
-                                                ['sum', 'Summe'],
-                                                ['avg', 'Mittelwert'],
-                                                ['min', 'Minimum'],
-                                                ['max', 'Maximum'],
+                                                ['sum', t('cfg.list.main.statSum')],
+                                                ['avg', t('echart.periodAverage')],
+                                                ['min', t('echart.aggMin')],
+                                                ['max', t('echart.aggMax')],
                                             ] as const
                                         ).map(([key, lbl]) => {
                                             const sel = (opts.sumStats ?? ['sum']) as ('sum' | 'avg' | 'min' | 'max')[];
@@ -343,15 +348,15 @@ export function StaticListConfig({ config, onConfigChange }: Props) {
                                         className="text-[9px] block mb-0.5"
                                         style={{ color: 'var(--text-secondary)' }}
                                     >
-                                        Präfix / Icon / Text
+                                        {t('cfg.list.main.statPrefix')}
                                     </label>
                                     <div className="grid grid-cols-2 gap-1.5">
                                         {(
                                             [
-                                                ['sum', 'Summe', 'Σ'],
-                                                ['avg', 'Mittelwert', 'ø'],
-                                                ['min', 'Minimum', '↓'],
-                                                ['max', 'Maximum', '↑'],
+                                                ['sum', t('cfg.list.main.statSum'), 'Σ'],
+                                                ['avg', t('echart.periodAverage'), 'ø'],
+                                                ['min', t('echart.aggMin'), '↓'],
+                                                ['max', t('echart.aggMax'), '↑'],
                                             ] as const
                                         )
                                             .filter(([key]) =>
@@ -370,7 +375,7 @@ export function StaticListConfig({ config, onConfigChange }: Props) {
                                                     <div className="flex items-center gap-1">
                                                         <button
                                                             onClick={() => setStatIconPicker(key)}
-                                                            title={opts.statIcons?.[key] || 'Icon wählen'}
+                                                            title={opts.statIcons?.[key] || t('cfg.list.main.pickIcon')}
                                                             className="shrink-0 flex items-center justify-center rounded hover:opacity-80"
                                                             style={{
                                                                 background: 'var(--app-bg)',
@@ -428,7 +433,7 @@ export function StaticListConfig({ config, onConfigChange }: Props) {
                                             className="text-[9px] block mb-0.5"
                                             style={{ color: 'var(--text-secondary)' }}
                                         >
-                                            Ausrichtung
+                                            {t('historytable.cfg.colAlign')}
                                         </label>
                                         <div
                                             className="flex rounded-lg overflow-hidden"
@@ -436,7 +441,11 @@ export function StaticListConfig({ config, onConfigChange }: Props) {
                                         >
                                             {(['left', 'center', 'right'] as const).map((v) => {
                                                 const lbl =
-                                                    v === 'left' ? 'Links' : v === 'center' ? 'Mitte' : 'Rechts';
+                                                    v === 'left'
+                                                        ? t('settings.tabBar.posLeft')
+                                                        : v === 'center'
+                                                          ? t('settings.tabBar.posCenter')
+                                                          : t('settings.tabBar.posRight');
                                                 const active = (opts.sumAlign ?? 'left') === v;
                                                 return (
                                                     <button
@@ -465,7 +474,7 @@ export function StaticListConfig({ config, onConfigChange }: Props) {
                                             className="text-[9px] block mb-0.5"
                                             style={{ color: 'var(--text-secondary)' }}
                                         >
-                                            Schriftgröße (px)
+                                            {t('historytable.cfg.fontSize')}
                                         </label>
                                         <input
                                             type="number"
@@ -502,7 +511,7 @@ export function StaticListConfig({ config, onConfigChange }: Props) {
                         )}
                     </div>
                 </SubGroup>
-                <SubGroup title="Filter & Sortierung">
+                <SubGroup title={t('cfg.list.main.filterSort')}>
                     <ListFilterSection
                         opts={opts}
                         setOpts={setOpts}
@@ -521,19 +530,18 @@ export function StaticListConfig({ config, onConfigChange }: Props) {
                            a case the user has not built. */
                             hasDividers ? (
                                 <p className="text-[10px]" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
-                                    Mit Trennlinien wird <strong>innerhalb</strong> eines Abschnitts sortiert — die
-                                    Abschnitte selbst bleiben in ihrer Reihenfolge stehen.
+                                    {withStrong(t('cfg.list.main.sortWithinDividers'))}
                                 </p>
                             ) : undefined
                         }
                     />
                 </SubGroup>
-                <SubGroup title="Veröffentlichen">
+                <SubGroup title={t('cfg.list.main.publish')}>
                     <PublishSection widgetId={config.id} opts={opts} setOpts={setOpts} kind="list" />
                 </SubGroup>
             </ConfigSection>
             <ConfigSection title={t('cfg.section.look')} sectionKey="look">
-                <SubGroup title="Darstellung">
+                <SubGroup title={t('cfg.list.main.tabDisplay')}>
                     <ListDensityField
                         layout={config.layout}
                         value={opts.rowDensity}
@@ -542,7 +550,7 @@ export function StaticListConfig({ config, onConfigChange }: Props) {
                     <div>
                         <div className="flex items-center justify-between">
                             <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                                Lange Texte umbrechen
+                                {t('cfg.list.main.wrapText')}
                             </label>
                             <button
                                 onClick={() => setOpts({ wrapText: !(opts.wrapText ?? false) })}
@@ -558,7 +566,7 @@ export function StaticListConfig({ config, onConfigChange }: Props) {
                         {opts.wrapText && (
                             <div className="mt-1.5 flex items-center gap-2">
                                 <label className="text-[10px] shrink-0" style={{ color: 'var(--text-secondary)' }}>
-                                    Label-Mindestbreite
+                                    {t('cfg.list.main.labelMinWidth')}
                                 </label>
                                 <input
                                     type="range"
@@ -580,16 +588,16 @@ export function StaticListConfig({ config, onConfigChange }: Props) {
                         )}
                     </div>
                 </SubGroup>
-                <SubGroup title="AN/AUS">
+                <SubGroup title={t('cfg.list.main.onOff')}>
                     {/* ── Darstellung AN/AUS (global) ── */}
                     <div>
                         <label className="text-[11px] mb-1.5 block" style={{ color: 'var(--text-secondary)' }}>
-                            Darstellung AN/AUS (global)
+                            {t('cfg.list.main.onOffGlobal')}
                         </label>
                         <div className="grid grid-cols-2 gap-1.5">
                             <div>
                                 <label className="text-[9px] block mb-0.5" style={{ color: 'var(--text-secondary)' }}>
-                                    Text AN
+                                    {t('cfg.list.main.textOn')}
                                 </label>
                                 <input
                                     className="w-full text-[10px] rounded px-2 py-1 focus:outline-none"
@@ -598,14 +606,14 @@ export function StaticListConfig({ config, onConfigChange }: Props) {
                                         color: 'var(--text-primary)',
                                         border: '1px solid var(--app-border)',
                                     }}
-                                    placeholder="AN"
+                                    placeholder={t('toggle.onCaps')}
                                     value={opts.trueText ?? ''}
                                     onChange={(e) => setOpts({ trueText: e.target.value || undefined })}
                                 />
                             </div>
                             <div>
                                 <label className="text-[9px] block mb-0.5" style={{ color: 'var(--text-secondary)' }}>
-                                    Text AUS
+                                    {t('cfg.list.main.textOff')}
                                 </label>
                                 <input
                                     className="w-full text-[10px] rounded px-2 py-1 focus:outline-none"
@@ -614,52 +622,51 @@ export function StaticListConfig({ config, onConfigChange }: Props) {
                                         color: 'var(--text-primary)',
                                         border: '1px solid var(--app-border)',
                                     }}
-                                    placeholder="AUS"
+                                    placeholder={t('toggle.offCaps')}
                                     value={opts.falseText ?? ''}
                                     onChange={(e) => setOpts({ falseText: e.target.value || undefined })}
                                 />
                             </div>
                             <ColorField
-                                label="Textfarbe AN"
+                                label={t('cfg.list.main.textColorOn')}
                                 value={opts.activeColor}
                                 fallback="#22c55e"
                                 onChange={(v) => setOpts({ activeColor: v })}
                             />
                             <ColorField
-                                label="Textfarbe AUS"
+                                label={t('cfg.list.main.textColorOff')}
                                 value={opts.inactiveColor}
                                 fallback="#94a3b8"
                                 onChange={(v) => setOpts({ inactiveColor: v })}
                             />
                             <ColorField
-                                label="Hintergrund AN"
+                                label={t('cfg.list.main.bgOn')}
                                 value={opts.activeBg}
                                 fallback="#22c55e"
                                 onChange={(v) => setOpts({ activeBg: v })}
                             />
                             <ColorField
-                                label="Hintergrund AUS"
+                                label={t('cfg.list.main.bgOff')}
                                 value={opts.inactiveBg}
                                 fallback="#1f2937"
                                 onChange={(v) => setOpts({ inactiveBg: v })}
                             />
                         </div>
                         <p className="text-[9px] mt-1" style={{ color: 'var(--text-secondary)', opacity: 0.65 }}>
-                            Defaults pro Widget. Pro DP überschreibbar.
+                            {t('cfg.list.main.onOffHint')}
                         </p>
                     </div>
                 </SubGroup>
-                <SubGroup title="Farbschwellen">
+                <SubGroup title={t('cfg.list.main.thresholds')}>
                     {/* ── Farbschwellen (global) ── */}
                     <div>
                         <ColorThresholdsEditor
-                            label="Farbschwellen (global)"
+                            label={t('cfg.list.main.thresholdsGlobal')}
                             thresholds={opts.colorThresholds ?? []}
                             onChange={(next) => setOpts({ colorThresholds: next.length ? next : undefined })}
                         />
                         <p className="text-[9px] mt-1" style={{ color: 'var(--text-secondary)', opacity: 0.65 }}>
-                            Färbt den Werttext jedes Datenpunkts ohne eigene Skala (Datenpunkte verwalten →
-                            Farbschwellen).
+                            {t('cfg.list.main.thresholdsHintStatic')}
                         </p>
                     </div>
                 </SubGroup>

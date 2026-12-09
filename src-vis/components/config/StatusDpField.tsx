@@ -6,6 +6,7 @@
  */
 import { useState } from 'react';
 import { Database } from 'lucide-react';
+import { useT } from '../../i18n';
 import { DatapointPicker } from './DatapointPicker';
 
 const fieldSty = {
@@ -17,9 +18,9 @@ const fieldSty = {
 export function StatusDpField({
     value,
     onChange,
-    label = 'Status-Datenpunkt (optional)',
-    placeholder = 'z.B. mqtt.1.device.stat.VALUE',
-    hint = 'Separater Status-DP für Geräte, die Befehl und Rückmeldung trennen (z.B. Tasmota: cmnd.* schreibt, stat.* meldet). Angezeigt wird dann der Wert von hier – geschrieben wird weiter auf den Hauptdatenpunkt. Leer = Hauptdatenpunkt.',
+    label,
+    placeholder,
+    hint,
 }: {
     value: string | undefined;
     onChange: (id: string | undefined) => void;
@@ -27,18 +28,19 @@ export function StatusDpField({
     placeholder?: string;
     hint?: string;
 }) {
+    const t = useT();
     const [picking, setPicking] = useState(false);
     return (
         <div>
             <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                {label}
+                {label ?? t('cfg.statusDp.label')}
             </label>
             <div className="flex gap-1">
                 <input
                     type="text"
                     value={value ?? ''}
                     onChange={(e) => onChange(e.target.value || undefined)}
-                    placeholder={placeholder}
+                    placeholder={placeholder ?? t('cfg.statusDp.placeholder')}
                     className="flex-1 min-w-0 text-xs rounded-lg px-2.5 py-2 focus:outline-none"
                     style={fieldSty}
                 />
@@ -51,7 +53,7 @@ export function StatusDpField({
                 </button>
             </div>
             <p className="text-[10px] mt-1" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
-                {hint}
+                {hint ?? t('cfg.statusDp.hint')}
             </p>
             {picking && (
                 <DatapointPicker

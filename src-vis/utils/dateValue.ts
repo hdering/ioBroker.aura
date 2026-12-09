@@ -7,6 +7,7 @@
  * pulling a widget module in.
  */
 import { tokenRe } from './datePattern';
+import { t } from '../i18n';
 
 export type DateOutputFormat =
     | 'timestamp_ms'
@@ -20,17 +21,32 @@ export type DateOutputFormat =
     | 'time_hhmmss'
     | 'custom';
 
+/** Captions of the output formats, in the frontend language when read (getters). */
 export const FORMAT_LABELS: Record<DateOutputFormat, string> = {
     timestamp_ms: 'Timestamp (ms)',
     timestamp_s: 'Timestamp (s)',
     iso: 'ISO 8601 (2025-01-15T13:30:00.000Z)',
-    date: 'Datum (2025-01-15)',
-    datetime_local: 'Datum+Zeit (2025-01-15T13:30)',
-    de_date: 'Datum (15.01.2025)',
-    de_datetime: 'Datum+Zeit (15.01.2025 13:30)',
-    time_hhmm: 'Uhrzeit (13:30)',
-    time_hhmmss: 'Uhrzeit (13:30:00)',
-    custom: 'Eigenes Format…',
+    get date() {
+        return t('dateValue.format.date', { example: '2025-01-15' });
+    },
+    get datetime_local() {
+        return t('dateValue.format.datetime', { example: '2025-01-15T13:30' });
+    },
+    get de_date() {
+        return t('dateValue.format.date', { example: '15.01.2025' });
+    },
+    get de_datetime() {
+        return t('dateValue.format.datetime', { example: '15.01.2025 13:30' });
+    },
+    get time_hhmm() {
+        return t('dateValue.format.time', { example: '13:30' });
+    },
+    get time_hhmmss() {
+        return t('dateValue.format.time', { example: '13:30:00' });
+    },
+    get custom() {
+        return t('dateValue.format.custom');
+    },
 };
 
 /** Placeholder pattern used whenever a custom format is selected but left empty. */

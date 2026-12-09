@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { t } from '../i18n';
 import { useDashboardStore } from '../store/dashboardStore';
 import { useGroupDefsStore } from '../store/groupDefsStore';
 import { usePopupConfigStore } from '../store/popupConfigStore';
@@ -70,7 +71,7 @@ function collectRefs(widget: WidgetConfig, location: string, routeTo: string | u
         }
         refs.push({
             widgetId: widget.id,
-            widgetTitle: widget.title || '(ohne Titel)',
+            widgetTitle: widget.title || t('widget.noTitle'),
             widgetType: widget.type,
             location,
             field,

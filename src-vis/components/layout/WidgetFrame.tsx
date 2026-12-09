@@ -349,6 +349,13 @@ import { useRunNavigationAction } from '../../contexts/PopupLayerContext';
 import { usePopupConfigStore } from '../../store/popupConfigStore';
 import { useWidgetRefreshNonce } from '../../store/widgetRefreshStore';
 
+/** A translation whose `{name}` placeholders are React nodes (bold ids …), split around them. */
+function tRich(str: string, nodes: Record<string, React.ReactNode>): React.ReactNode[] {
+    return str
+        .split(/\{(\w+)\}/)
+        .map((part, i) => (i % 2 ? <React.Fragment key={i}>{nodes[part] ?? `{${part}}`}</React.Fragment> : part));
+}
+
 // Stable empty array – avoids creating a new reference on every render when no conditions are set
 const NO_CONDITIONS: WidgetCondition[] = [];
 const NO_BADGES: BadgeDef[] = [];
@@ -360,154 +367,157 @@ const NO_BADGES: BadgeDef[] = [];
 // section from their own block instead.
 // `def` is the widget's own default for an option it reads as off-by-default —
 // without it the toggle shows ON for a field nothing is drawing yet.
-const VIS_FIELDS_PER_TYPE: Partial<Record<WidgetType, VisibleField[]>> = {
+// A function, not a constant: the labels are translated when the dialog renders.
+const visFieldsPerType = (): Partial<Record<WidgetType, VisibleField[]>> => ({
     shutter: [
         { key: 'showValue', label: 'Position %' },
-        { key: 'showControls', label: 'Steuerknöpfe' },
-        { key: 'showSlider', label: 'Schieberegler' },
+        { key: 'showControls', label: t('wf.frame.vis.controls') },
+        { key: 'showSlider', label: t('cfg.entryControls.type.slider') },
     ],
-    switch: [{ key: 'showLabel', label: 'Status (AN/AUS)' }],
+    switch: [{ key: 'showLabel', label: t('wf.frame.vis.switchState') }],
     dimmer: [
-        { key: 'showValue', label: 'Prozentwert' },
-        { key: 'showSlider', label: 'Schieberegler' },
-        { key: 'showToggle', label: 'An/Aus-Schalter' },
+        { key: 'showValue', label: t('wf.frame.vis.percent') },
+        { key: 'showSlider', label: t('cfg.entryControls.type.slider') },
+        { key: 'showToggle', label: t('cgc.onOffToggle') },
     ],
     // slider: Wert/Einheit/Min-Max/Skala live in the Schieberegler block
     // (Sichtbare Felder), next to the scale's own settings - kept out of the
     // generic Darstellung block.
     thermostat: [
-        { key: 'showSetpoint', label: 'Solltemperatur' },
-        { key: 'showActualTemp', label: 'Isttemperatur' },
-        { key: 'showControls', label: 'Tasten ±' },
-        { key: 'showPresets', label: 'Schnellwahl' },
+        { key: 'showSetpoint', label: t('cfg.cellEditor.field.setpoint') },
+        { key: 'showActualTemp', label: t('cfg.cellEditor.field.actual') },
+        { key: 'showControls', label: t('wf.frame.vis.plusMinus') },
+        { key: 'showPresets', label: t('cgc.presets') },
     ],
     value: [
-        { key: 'showValue', label: 'Wert' },
-        { key: 'showUnit', label: 'Einheit' },
+        { key: 'showValue', label: t('cfg.entryControls.type.value') },
+        { key: 'showUnit', label: t('wf.edit.unit') },
     ],
     enum: [
-        { key: 'showValue', label: 'Aktuelles Label' },
-        { key: 'showSelect', label: 'Dropdown', hint: 'Aus: nur die Einträge' },
+        { key: 'showValue', label: t('wf.frame.vis.currentLabel') },
+        { key: 'showSelect', label: 'Dropdown', hint: t('wf.frame.vis.selectHint') },
     ],
     // climate: Ist/Soll/Luftfeuchtigkeit/Komfortzone toggles and the chart series live
     // in the Raumklima settings block (ClimateConfig) — kept out of this generic list.
-    windowcontact: [{ key: 'showLabel', label: 'Status-Text' }],
-    binarysensor: [{ key: 'showLabel', label: 'Status-Text' }],
-    stateimage: [{ key: 'showLabel', label: 'Status-Text' }],
+    windowcontact: [{ key: 'showLabel', label: t('cgc.statusText') }],
+    binarysensor: [{ key: 'showLabel', label: t('cgc.statusText') }],
+    stateimage: [{ key: 'showLabel', label: t('cgc.statusText') }],
     calendar: [
-        { key: 'showCalName', label: 'Kalender-Name' },
-        { key: 'showCalIcon', label: 'Kalender-Icon' },
-        { key: 'showCalDot', label: 'Farbpunkt / Farbbalken' },
-        { key: 'showSummary', label: 'Terminname' },
-        { key: 'showDate', label: 'Datum / Uhrzeit' },
-        { key: 'showLocation', label: 'Ort' },
-        { key: 'showMore', label: '+ weitere Termine' },
+        { key: 'showCalName', label: t('wf.frame.vis.calName') },
+        { key: 'showCalIcon', label: t('wf.frame.vis.calIcon') },
+        { key: 'showCalDot', label: t('wf.frame.vis.calDot') },
+        { key: 'showSummary', label: t('cfg.cellEditor.field.summary') },
+        { key: 'showDate', label: t('wf.frame.vis.dateTime') },
+        { key: 'showLocation', label: t('wf.clock.showCity') },
+        { key: 'showMore', label: t('wf.frame.vis.more') },
         {
             key: 'showWeek',
-            label: 'Kalenderwoche',
+            label: t('wf.clock.showWeek'),
             def: false,
-            hint: 'In Default und Agenda am ersten Termin der Woche, in Card und Compact am angezeigten Termin.',
+            hint: t('wf.frame.vis.weekHint'),
         },
         {
             key: 'showEndTime',
-            label: 'Endzeit',
+            label: t('wf.frame.vis.endTime'),
             def: false,
-            hint: 'Bis-Zeit bei Terminen mit Uhrzeit (Morgen, 09:00 - 10:30); ganz- und mehrtägige bleiben unverändert.',
+            hint: t('wf.frame.vis.endTimeHint'),
         },
         {
             key: 'calNameAlways',
-            label: 'Kalendername auch bei nur einem Kalender',
+            label: t('wf.frame.vis.calNameAlways'),
             def: false,
-            hint: 'Default blendet ihn sonst aus; Agenda, Card und Compact zeigen ihn immer.',
+            hint: t('wf.frame.vis.calNameHint'),
         },
     ],
-    datepicker: [{ key: 'showCurrentValue', label: 'Gesetzter Wert' }],
-    httpRequest: [{ key: 'showStatus', label: 'Letzter Status' }],
-    camera: [{ key: 'showTimestamp', label: 'Zeitstempel' }],
+    datepicker: [{ key: 'showCurrentValue', label: t('wf.frame.vis.currentValue') }],
+    httpRequest: [{ key: 'showStatus', label: t('wf.frame.vis.lastStatus') }],
+    camera: [{ key: 'showTimestamp', label: t('adapterLogs.col.timestamp') }],
     gauge: [
-        { key: 'showValue', label: 'Wert im Bogen' },
+        { key: 'showValue', label: t('wf.frame.vis.valueInArc') },
         {
             key: 'showValueBadge',
-            label: 'Wert als Badge',
+            label: t('wf.frame.vis.valueBadge'),
             def: false,
-            hint: 'Unter dem Bogen, in der Farbe der aktiven Zone',
+            hint: t('wf.frame.vis.badgeHint'),
         },
         { key: 'showMinMax', label: 'Min/Max' },
     ],
     fill: [
-        { key: 'showTicks', label: 'Skala' },
-        { key: 'showValue', label: 'Wert' },
+        { key: 'showTicks', label: t('widgetLayouts.knobScale') },
+        { key: 'showValue', label: t('cfg.entryControls.type.value') },
     ],
     adapterstatus: [
-        { key: 'showFilter', label: 'Filter-Buttons', hint: 'Nutzer können den Filter umschalten' },
-        { key: 'showSearch', label: 'Suchfeld', hint: 'Erscheint ab > 5 Instanzen' },
+        { key: 'showFilter', label: t('wf.frame.vis.filterButtons'), hint: t('wf.frame.vis.filterHintMany') },
+        { key: 'showSearch', label: t('menu.showSearch'), hint: t('wf.frame.vis.searchHintInstances') },
         { key: 'showVersion', label: 'Version' },
-        { key: 'compact', label: 'Untertitel / Beschreibung', invert: true },
+        { key: 'compact', label: t('wf.frame.vis.subtitleDesc'), invert: true },
     ],
     adapterlogs: [
-        { key: 'showFilter', label: 'Filter-Buttons', hint: 'Severity- + Adapter-Filter' },
-        { key: 'showSearch', label: 'Suchfeld', hint: 'Freitext-Filter' },
-        { key: 'showControls', label: 'Steuerleiste', hint: 'Pause / Auto-Scroll / Puffer leeren' },
+        { key: 'showFilter', label: t('wf.frame.vis.filterButtons'), hint: t('wf.frame.vis.logFilterHint') },
+        { key: 'showSearch', label: t('menu.showSearch'), hint: t('wf.frame.vis.freeTextHint') },
+        { key: 'showControls', label: t('wf.frame.vis.logControls'), hint: t('wf.frame.vis.logControlsHint') },
     ],
-    messages: [{ key: 'showFilter', label: 'Filter-Buttons', hint: 'Schweregrad-Pillen zum Umschalten' }],
+    messages: [
+        { key: 'showFilter', label: t('wf.frame.vis.filterButtons'), hint: t('wf.frame.vis.severityPillsHint') },
+    ],
     scenes: [
         {
             key: 'allowEdit',
-            label: 'Im Frontend bearbeiten',
-            hint: '„+ Neue Szene“ und ⋯ direkt im Dashboard – sonst nur hier unter „Szenen verwalten“',
+            label: t('wf.frame.vis.scenesEdit'),
+            hint: t('wf.frame.vis.scenesEditHint'),
             def: false,
         },
-        { key: 'showDeviceCount', label: 'Anzahl Geräte', hint: 'Nur in der Liste' },
+        { key: 'showDeviceCount', label: t('wf.frame.vis.deviceCount'), hint: t('wf.frame.vis.deviceCountHint') },
         {
             key: 'showForeignScenes',
-            label: 'Szenen aus dem Admin',
-            hint: 'Im Szenen-Adapter angelegte Szenen mit anzeigen (nur auslösen)',
+            label: t('wf.frame.vis.foreignScenes'),
+            hint: t('wf.frame.vis.foreignScenesHint'),
             def: false,
         },
     ],
     announcements: [
-        { key: 'allowCreate', label: 'Anlegen', hint: '„+ Neue Ansage“ im Dashboard' },
-        { key: 'allowEdit', label: 'Bearbeiten & schalten', hint: 'Stift und Schalter an den eigenen Ansagen' },
-        { key: 'allowDelete', label: 'Löschen', hint: 'Papierkorb im Bearbeiten-Popup' },
+        { key: 'allowCreate', label: t('pin.create'), hint: t('wf.frame.vis.createHint') },
+        { key: 'allowEdit', label: t('wf.frame.vis.editSwitch'), hint: t('wf.frame.vis.editHint') },
+        { key: 'allowDelete', label: t('common.delete'), hint: t('wf.frame.vis.deleteHint') },
         {
             key: 'allowOtherDevices',
-            label: 'Andere Geräte wählbar',
-            hint: 'Sonst sagt eine im Dashboard angelegte Ansage nur auf diesem Gerät an',
+            label: t('wf.frame.vis.otherDevices'),
+            hint: t('wf.frame.vis.otherDevicesHint'),
             def: false,
         },
-        { key: 'showSummary', label: 'Auslöser & Zeitfenster', hint: 'Zweite Zeile je Ansage' },
+        { key: 'showSummary', label: t('wf.frame.vis.summary'), hint: t('wf.frame.vis.summaryHint') },
     ],
     loadtimes: [
-        { key: 'showLegend', label: 'Legende' },
-        { key: 'showThresholds', label: 'Schwellwerte (gut/ok/langsam)' },
+        { key: 'showLegend', label: t('echart.showLegend') },
+        { key: 'showThresholds', label: t('wf.frame.vis.thresholds') },
     ],
-    header: [{ key: 'showSubtitle', label: 'Untertitel' }],
-    light: [{ key: 'showPalette', label: 'Farbpalette (Presets)' }],
+    header: [{ key: 'showSubtitle', label: t('wf.edit.header.subtitleText') }],
+    light: [{ key: 'showPalette', label: t('wf.frame.vis.palette') }],
     knob: [
-        { key: 'showValue', label: 'Wert' },
-        { key: 'showMinMax', label: 'Min/Max-Beschriftung', def: false },
+        { key: 'showValue', label: t('cfg.entryControls.type.value') },
+        { key: 'showMinMax', label: t('sl.fields.minMax'), def: false },
     ],
     mediaplayer: [
         { key: 'showCover', label: 'Cover' },
-        { key: 'showSubtitle', label: 'Untertitel (Artist · Album)' },
+        { key: 'showSubtitle', label: t('wf.frame.vis.subtitleArtist') },
         {
             key: 'marquee',
-            label: 'Laufschrift',
-            hint: 'Zu lange Titel und Untertitel laufen durch statt abgeschnitten zu werden',
+            label: t('widgetLayouts.ticker'),
+            hint: t('wf.frame.vis.marqueeHint'),
             def: false,
         },
-        { key: 'showSource', label: 'Quelle' },
+        { key: 'showSource', label: t('cfg.climate.metrics.source') },
         { key: 'showShuffle', label: 'Shuffle' },
-        { key: 'showPrev', label: 'Vorheriger' },
-        { key: 'showNext', label: 'Nächster' },
-        { key: 'showStop', label: 'Stop (nur mit Stop-Datenpunkt)' },
+        { key: 'showPrev', label: t('wf.frame.vis.prev') },
+        { key: 'showNext', label: t('wf.frame.vis.next') },
+        { key: 'showStop', label: t('wf.frame.vis.stop') },
         { key: 'showRepeat', label: 'Repeat' },
-        { key: 'showVolume', label: 'Lautstärke-Slider' },
-        { key: 'showVolumePresets', label: 'Lautstärke-Schnellwahl (25–100 %)' },
+        { key: 'showVolume', label: t('wf.frame.vis.volume') },
+        { key: 'showVolumePresets', label: t('wf.frame.vis.volumePresets') },
         { key: 'showMute', label: 'Mute' },
-        { key: 'showChips', label: 'Schnellzugriff-Chips' },
+        { key: 'showChips', label: t('cfg.map.quickViews') },
     ],
-};
+});
 
 // Widget types whose own settings are split into sections. Every other type gets
 // one "Einstellungen" section (SettingsSection) below its visible fields. Grows as
@@ -631,7 +641,7 @@ function RowSizeControl({ row, size, onChange }: { row: number; size: string; on
                 value={isAuto ? '' : num}
                 disabled={isAuto}
                 placeholder="auto"
-                title={`Zeile ${row}: Höhe (Verhältnis)`}
+                title={t('wf.frame.grid.rowRatio', { n: row })}
                 onChange={(e) => onChange(`${Math.max(0.25, Number(e.target.value) || 1)}fr`)}
                 className="w-full text-[11px] rounded px-1 py-0.5 focus:outline-none"
                 style={{
@@ -644,7 +654,7 @@ function RowSizeControl({ row, size, onChange }: { row: number; size: string; on
             <button
                 type="button"
                 onClick={() => onChange(isAuto ? '1fr' : 'auto')}
-                title={`Zeile ${row}: Höhe = Inhalt`}
+                title={t('wf.frame.grid.rowAuto', { n: row })}
                 className="text-[9px] rounded leading-tight py-px"
                 style={{
                     background: isAuto ? 'var(--accent)' : 'var(--app-bg)',
@@ -730,12 +740,42 @@ function ProfiledWidget({
 // ── CalendarEditPanel ──────────────────────────────────────────────────────
 
 const REFRESH_OPTIONS = [
-    { label: '5 Min', value: 5 },
-    { label: '15 Min', value: 15 },
-    { label: '30 Min', value: 30 },
-    { label: '1 Std', value: 60 },
-    { label: '6 Std', value: 360 },
-    { label: '24 Std', value: 1440 },
+    {
+        get label() {
+            return t('rangeChips.label.m', { n: 5 });
+        },
+        value: 5,
+    },
+    {
+        get label() {
+            return t('rangeChips.label.m', { n: 15 });
+        },
+        value: 15,
+    },
+    {
+        get label() {
+            return t('rangeChips.label.m', { n: 30 });
+        },
+        value: 30,
+    },
+    {
+        get label() {
+            return t('rangeChips.label.h', { n: 1 });
+        },
+        value: 60,
+    },
+    {
+        get label() {
+            return t('rangeChips.label.h', { n: 6 });
+        },
+        value: 360,
+    },
+    {
+        get label() {
+            return t('rangeChips.label.h', { n: 24 });
+        },
+        value: 1440,
+    },
 ];
 const inputCls = 'w-full text-xs rounded-lg px-2.5 py-2 focus:outline-none';
 const inputStyle = { background: 'var(--app-bg)', color: 'var(--text-primary)', border: '1px solid var(--app-border)' };
@@ -1042,7 +1082,7 @@ function CalendarEditPanel({
                 </>
             </ConfigSection>
             <ConfigSection title={t('cfg.section.settings')} sectionKey="settings">
-                <SubGroup title="Termine">
+                <SubGroup title={t('calendar.events')}>
                     {/* ── calendar settings ── */}
                     <div>
                         <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
@@ -1092,15 +1132,15 @@ function CalendarEditPanel({
                     {/* ── Mehrtägige Termine ── */}
                     <div>
                         <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                            Mehrtägige Termine
+                            {t('wf.frame.calendar.multiDay')}
                         </label>
                         <div className="flex gap-1">
                             {(
                                 [
-                                    ['off', 'Aus'],
-                                    ['span', 'Spanne'],
+                                    ['off', t('common.off')],
+                                    ['span', t('wf.frame.calendar.span')],
                                     ['badge', 'Badge'],
-                                    ['both', 'Beides'],
+                                    ['both', t('wf.frame.calendar.both')],
                                 ] as const
                             ).map(([val, lbl]) => {
                                 const active = ((o.multiDayDisplay as string) ?? 'both') === val;
@@ -1121,11 +1161,11 @@ function CalendarEditPanel({
                             })}
                         </div>
                         <p className="text-[10px] mt-1" style={{ color: 'var(--text-secondary)' }}>
-                            Spanne = Start – Ende, Badge = {'„läuft“'} / {'„noch N T“'} bei laufenden Terminen.
+                            {t('wf.frame.calendar.multiDayHint')}
                         </p>
                         <div className="flex items-center justify-between mt-2">
                             <span className="text-[11px]" style={{ color: 'var(--text-primary)' }}>
-                                Jeden Tag einzeln
+                                {t('wf.frame.calendar.split')}
                             </span>
                             <button
                                 onClick={() => setOpts({ multiDaySplit: !o.multiDaySplit })}
@@ -1139,17 +1179,16 @@ function CalendarEditPanel({
                             </button>
                         </div>
                         <p className="text-[10px] mt-1" style={{ color: 'var(--text-secondary)' }}>
-                            Ein mehrtägiger Termin wird zu einem Eintrag je Tag. Das Badge zeigt dann {'„Tag 2/5“'}{' '}
-                            statt der Restlaufzeit; die Einträge zählen einzeln gegen {'„Max. Einträge“'}.
+                            {t('wf.frame.calendar.splitHint')}
                         </p>
                     </div>
                 </SubGroup>
-                <SubGroup title="Wichtige Termine">
+                <SubGroup title={t('wf.frame.calendar.important')}>
                     {/* ── Wichtige Termine ── */}
                     <div>
                         <div className="flex items-center justify-between mb-2">
                             <p className="text-[11px] font-semibold" style={{ color: 'var(--text-secondary)' }}>
-                                Hervorheben
+                                {t('wf.frame.calendar.highlight')}
                             </p>
                             <button
                                 onClick={() => setOpts({ highlightEnabled: !(o.highlightEnabled !== false) })}
@@ -1191,13 +1230,13 @@ function CalendarEditPanel({
                                         className="text-[11px] mb-1 block"
                                         style={{ color: 'var(--text-secondary)' }}
                                     >
-                                        Stichwörter im Titel / Kategorie (kommagetrennt)
+                                        {t('wf.frame.calendar.keywords')}
                                     </label>
                                     <input
                                         type="text"
                                         value={(o.highlightKeywords as string) ?? ''}
                                         onChange={(e) => setOpts({ highlightKeywords: e.target.value || undefined })}
-                                        placeholder="z.B. ⭐, wichtig, urgent"
+                                        placeholder={t('wf.frame.calendar.keywordsPh')}
                                         className={inputCls}
                                         style={inputStyle}
                                     />
@@ -1205,7 +1244,7 @@ function CalendarEditPanel({
                                 {/* Color */}
                                 <div className="flex items-center gap-2">
                                     <label className="text-[11px] flex-1" style={{ color: 'var(--text-secondary)' }}>
-                                        Hervorhebungsfarbe
+                                        {t('wf.frame.calendar.highlightColor')}
                                     </label>
                                     <ColorPicker
                                         value={(o.highlightColor as string) || '#f59e0b'}
@@ -1217,7 +1256,7 @@ function CalendarEditPanel({
                                 {/* importantOnly toggle */}
                                 <div className="flex items-center justify-between">
                                     <span className="text-[11px]" style={{ color: 'var(--text-primary)' }}>
-                                        Nur wichtige Termine anzeigen
+                                        {t('wf.frame.calendar.onlyImportant')}
                                     </span>
                                     <button
                                         onClick={() => setOpts({ importantOnly: !o.importantOnly })}
@@ -1233,7 +1272,7 @@ function CalendarEditPanel({
                                 {/* hideImportantIcon toggle */}
                                 <div className="flex items-center justify-between">
                                     <span className="text-[11px]" style={{ color: 'var(--text-primary)' }}>
-                                        Icon ausblenden
+                                        {t('wf.frame.calendar.hideIcon')}
                                     </span>
                                     <button
                                         onClick={() => setOpts({ hideImportantIcon: !o.hideImportantIcon })}
@@ -1261,7 +1300,7 @@ function CalendarEditPanel({
                                                     className="text-[11px] mb-1.5 block"
                                                     style={{ color: 'var(--text-secondary)' }}
                                                 >
-                                                    Icon für wichtige Termine
+                                                    {t('wf.frame.calendar.importantIcon')}
                                                 </label>
                                                 <button
                                                     onClick={() => setImportantIconPickerOpen(true)}
@@ -1292,7 +1331,7 @@ function CalendarEditPanel({
                                                                 : 'var(--text-secondary)',
                                                         }}
                                                     >
-                                                        {currentIconName ?? 'Standard (Stern)'}
+                                                        {currentIconName ?? t('wf.frame.calendar.defaultStar')}
                                                     </span>
                                                     <span
                                                         className="text-[10px]"
@@ -1403,7 +1442,7 @@ function CalendarEditPanel({
                     <div>
                         <div className="flex items-center justify-between mb-1">
                             <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                                Schriftgröße
+                                {t('settings.frontend.layoutDrawerFontSize')}
                             </label>
                             <span className="text-[11px] tabular-nums" style={{ color: 'var(--text-primary)' }}>
                                 {(() => {
@@ -1467,7 +1506,7 @@ function chartVisibleFields(
     return [
         {
             key: 'showAverage',
-            label: 'Durchschnittslinie',
+            label: t('wf.frame.history.avgLine'),
             def: false,
             // With inline colours the average colour sits next to its switch.
             extra: inlineColors ? (
@@ -1488,7 +1527,7 @@ function chartVisibleFields(
                 </div>
             ) : undefined,
         },
-        { key: 'showAverageAsValue', label: 'Ø als Zahlenwert', def: false },
+        { key: 'showAverageAsValue', label: t('wf.frame.history.avgValue'), def: false },
         {
             key: 'showYAxis',
             label: t('wf.history.showYAxis'),
@@ -1606,7 +1645,7 @@ function ChartHistoryConfig({
                     </label>
                     <input
                         type="text"
-                        placeholder="leer = Instanz des auslösenden Widgets"
+                        placeholder={t('echart.templateInstancePlaceholder')}
                         value={selectedInstance ?? ''}
                         onChange={(e) => set({ historyInstance: e.target.value || undefined })}
                         className="w-full text-xs rounded-lg px-2.5 py-2 focus:outline-none"
@@ -1617,8 +1656,7 @@ function ChartHistoryConfig({
                         }}
                     />
                     <p className="text-[11px] mt-1" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
-                        Platzhalter-Datenpunkt – leer lassen, um die Verlaufs-Instanz vom auslösenden Widget zu
-                        übernehmen.
+                        {t('echart.templateInstanceHint')}
                     </p>
                 </div>
             )}
@@ -1679,7 +1717,7 @@ function ChartHistoryConfig({
             <ConfigSection title={t('cfg.section.settings')} sectionKey="settings">
                 {settingsBefore}
                 {historyOn && (
-                    <SubGroup title="Zeitraum">
+                    <SubGroup title={t('wf.history.timeRange')}>
                         <div>
                             <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
                                 {t('wf.history.timeRange')}
@@ -1771,11 +1809,11 @@ function ChartHistoryConfig({
                 <ConfigSection title={t('cfg.section.look')} sectionKey="look">
                     {lookBefore}
                     {!inlineColors && (
-                        <SubGroup title="Farben">
+                        <SubGroup title={t('theme.vars.colors')}>
                             <div className="flex flex-col gap-2">
                                 <div className="flex items-center justify-between">
                                     <span className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                                        Linie / Fläche
+                                        {t('wf.frame.history.lineArea')}
                                     </span>
                                     <div className="flex items-center gap-1.5">
                                         <ColorPicker
@@ -1795,7 +1833,7 @@ function ChartHistoryConfig({
                                 </div>
                                 <div className="flex items-center justify-between">
                                     <span className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                                        Durchschnittslinie
+                                        {t('wf.frame.history.avgLine')}
                                     </span>
                                     <div className="flex items-center gap-1.5">
                                         <ColorPicker
@@ -1888,12 +1926,12 @@ function ClimateConfig({
     const showHum = o.showHumidity !== false;
     const showPress = o.showPressure !== false;
     const humidityUsers: string[] = [];
-    if (chartHumOn) humidityUsers.push('den Verlauf');
-    if (o.showComfort === true) humidityUsers.push('die Komfortzone');
+    if (chartHumOn) humidityUsers.push(t('wf.frame.climate.usersChart'));
+    if (o.showComfort === true) humidityUsers.push(t('wf.frame.climate.usersComfortZone'));
     for (const [src, label] of [
-        ['dewpoint', 'den Taupunkt'],
-        ['absoluteHumidity', 'die absolute Feuchte'],
-        ['comfort', 'die Behaglichkeit'],
+        ['dewpoint', t('wf.frame.climate.usersDew')],
+        ['absoluteHumidity', t('wf.frame.climate.usersAbsHum')],
+        ['comfort', t('wf.frame.climate.usersComfort')],
     ] as const) {
         if (climateMetrics.some((m) => m.source === src && !m.hidden)) humidityUsers.push(label);
     }
@@ -1983,7 +2021,7 @@ function ClimateConfig({
                 type="text"
                 value={value}
                 onChange={(e) => onChange(e.target.value || undefined)}
-                placeholder="Datenpunkt (optional)"
+                placeholder={t('wf.frame.climate.dpOptional')}
                 className={inputCls}
                 style={inputStyle}
             />
@@ -1991,7 +2029,7 @@ function ClimateConfig({
                 onClick={() => onPickerOpen(picker)}
                 className="px-2 rounded-lg hover:opacity-80 shrink-0"
                 style={btnStyle}
-                title="Aus ioBroker wählen"
+                title={t('wf.edit.fromIoBroker')}
             >
                 <Database size={13} />
             </button>
@@ -2044,12 +2082,12 @@ function ClimateConfig({
     const seriesSlot = (
         <div className="mb-2">
             <label className={labelCls} style={labelStyle}>
-                Reihen
+                {t('wf.frame.climate.series')}
             </label>
             {(
                 [
-                    { key: 'temp', label: 'Temperatur', val: chartTempOn },
-                    { key: 'humidity', label: 'Luftfeuchtigkeit', val: chartHumOn },
+                    { key: 'temp', label: t('hdr.val.temperature'), val: chartTempOn },
+                    { key: 'humidity', label: t('weather.humidity'), val: chartHumOn },
                 ] as const
             ).map(({ key, label, val }) => (
                 <div key={key} className="flex items-center justify-between mb-1.5">
@@ -2066,7 +2104,7 @@ function ClimateConfig({
             ))}
             {chartHumOn && !o.humidityDatapoint && (
                 <p className="text-[10px] mb-1.5" style={{ color: 'var(--text-secondary)' }}>
-                    Braucht einen Luftfeuchtigkeits-Datenpunkt.
+                    {t('wf.frame.climate.needsHum')}
                 </p>
             )}
             {chartHumOn && (
@@ -2076,10 +2114,10 @@ function ClimateConfig({
                         onChange={(e) => set({ humidityChartAxis: e.target.value === 'left' ? 'left' : undefined })}
                         className="flex-1 min-w-0 text-xs rounded-lg px-2.5 py-1.5 focus:outline-none"
                         style={inputStyle}
-                        title="Achse der Luftfeuchtigkeit"
+                        title={t('wf.frame.climate.humAxis')}
                     >
-                        <option value="right">Feuchte: rechte Achse (eigene Skala)</option>
-                        <option value="left">Feuchte: linke Achse (mit Temperatur)</option>
+                        <option value="right">{t('wf.frame.climate.humRight')}</option>
+                        <option value="left">{t('wf.frame.climate.humLeft')}</option>
                     </select>
                     <ColorPicker
                         value={(o.humidityChartColor as string | undefined) || HUMIDITY_CHART_COLOR}
@@ -2098,7 +2136,7 @@ function ClimateConfig({
             )}
             {extraInChart && (
                 <p className="text-[10px] mb-1.5" style={{ color: 'var(--text-secondary)' }}>
-                    Weitere Werte mit {'„im Diagramm“'} erscheinen zusätzlich.
+                    {t('wf.frame.climate.moreInChart')}
                 </p>
             )}
         </div>
@@ -2106,13 +2144,18 @@ function ClimateConfig({
 
     // Sichtbare Felder: the values, the extras and the chart's own fields in one list.
     const visibleFields: VisibleField[] = [
-        { key: 'showActualTemp', label: 'Temperatur' },
-        { key: 'showTargetTemp', label: 'Soll-Temperatur' },
-        { key: 'showHumidity', label: 'Luftfeuchtigkeit' },
-        { key: 'showPressure', label: 'Luftdruck' },
-        { key: 'showMetricLabels', label: 'Beschriftungen der weiteren Werte' },
-        { key: 'showComfort', label: 'Komfortzone-Hinweis', hint: '18–24 °C, 40–60 %', def: false },
-        { key: 'showChartLegend', label: 'Diagramm-Legende', hint: 'ab zwei Reihen', hidden: !chartOn },
+        { key: 'showActualTemp', label: t('hdr.val.temperature') },
+        { key: 'showTargetTemp', label: t('aircontrol.field.targetTemp') },
+        { key: 'showHumidity', label: t('weather.humidity') },
+        { key: 'showPressure', label: t('wf.weather.showPressure') },
+        { key: 'showMetricLabels', label: t('wf.frame.climate.metricLabels') },
+        { key: 'showComfort', label: t('wf.frame.climate.comfort'), hint: '18–24 °C, 40–60 %', def: false },
+        {
+            key: 'showChartLegend',
+            label: t('wf.frame.climate.legend'),
+            hint: t('wf.frame.climate.legendHint'),
+            hidden: !chartOn,
+        },
         ...chartVisibleFields(o, set, t, true, true),
     ];
 
@@ -2124,7 +2167,7 @@ function ClimateConfig({
                 ownVisible={false}
                 config={config}
                 onConfigChange={onConfigChange}
-                title="Verlauf"
+                title={t('admin.history.title')}
                 seriesSlot={seriesSlot}
                 hideXAxis
                 inlineColors
@@ -2138,21 +2181,21 @@ function ClimateConfig({
                                 color: 'var(--accent)',
                                 border: '1px solid color-mix(in srgb, var(--accent) 27%, transparent)',
                             }}
-                            title="Sucht neben dem Temperatur-Datenpunkt nach Soll, Feuchte, Luftdruck, CO₂ …"
+                            title={t('wf.frame.climate.autoDetectHint')}
                         >
-                            ✨ Auto-Erkennen — Soll, Feuchte, Luftdruck und weitere Werte beim Sensor suchen
+                            {t('wf.frame.climate.autoDetect')}
                         </button>
-                        <SubGroup title="Temperatur">
+                        <SubGroup title={t('hdr.val.temperature')}>
                             {mainDpField}
                             {colorRow(
-                                'Farbe (Icon und Verlauf)',
+                                t('wf.frame.climate.colorIconChart'),
                                 (o.lineColor as string | undefined) ?? '#06b6d4',
                                 (v) => set({ lineColor: v }),
                                 () => set({ lineColor: undefined }),
                             )}
                         </SubGroup>
                         {(showTarget || o.targetControl === true) && (
-                            <SubGroup title="Soll-Temperatur">
+                            <SubGroup title={t('aircontrol.field.targetTemp')}>
                                 {dpField(
                                     (o.targetDatapoint as string) ?? '',
                                     (v) => set({ targetDatapoint: v }),
@@ -2162,7 +2205,7 @@ function ClimateConfig({
                         )}
                         <ClimateSetpointConfig o={o} set={set} layout={config.layout} />
                         {(showHum || humidityUsers.length > 0) && (
-                            <SubGroup title="Luftfeuchtigkeit">
+                            <SubGroup title={t('weather.humidity')}>
                                 {(showHum || humidityUsers.length > 0) &&
                                     dpField(
                                         (o.humidityDatapoint as string) ?? '',
@@ -2171,8 +2214,7 @@ function ClimateConfig({
                                     )}
                                 {!showHum && humidityUsers.length > 0 && (
                                     <p className="text-[10px] mt-1" style={{ color: 'var(--text-secondary)' }}>
-                                        Zeile ausgeblendet — der Datenpunkt wird noch gebraucht für{' '}
-                                        {humidityUsers.join(', ')}.
+                                        {t('wf.frame.climate.humNeeded', { users: humidityUsers.join(', ') })}
                                     </p>
                                 )}
                                 {showHum && (
@@ -2187,7 +2229,7 @@ function ClimateConfig({
                                         </div>
                                         <div className="w-20 shrink-0">
                                             <label className={labelCls} style={labelStyle}>
-                                                Einheit
+                                                {t('wf.edit.unit')}
                                             </label>
                                             <input
                                                 type="text"
@@ -2202,7 +2244,7 @@ function ClimateConfig({
                             </SubGroup>
                         )}
                         {showPress && (
-                            <SubGroup title="Luftdruck">
+                            <SubGroup title={t('wf.weather.showPressure')}>
                                 {dpField(
                                     (o.pressureDatapoint as string) ?? '',
                                     (v) => set({ pressureDatapoint: v }),
@@ -2219,7 +2261,7 @@ function ClimateConfig({
                                     </div>
                                     <div className="w-20 shrink-0">
                                         <label className={labelCls} style={labelStyle}>
-                                            Einheit
+                                            {t('wf.edit.unit')}
                                         </label>
                                         <input
                                             type="text"
@@ -2230,8 +2272,8 @@ function ClimateConfig({
                                         />
                                     </div>
                                     <div className="w-20 shrink-0">
-                                        <label className={labelCls} style={labelStyle} title="Nachkommastellen">
-                                            Stellen
+                                        <label className={labelCls} style={labelStyle} title={t('hdr.decimals')}>
+                                            {t('hdr.decimalsAuto')}
                                         </label>
                                         <input
                                             type="number"
@@ -2253,7 +2295,7 @@ function ClimateConfig({
                                 </div>
                             </SubGroup>
                         )}
-                        <SubGroup title="Weitere Werte">
+                        <SubGroup title={t('cgc.metrics')}>
                             <button
                                 onClick={() => setMetricsOpen(true)}
                                 className="w-full text-xs px-2.5 py-2 rounded-lg text-left flex items-center justify-between hover:opacity-80"
@@ -2261,8 +2303,10 @@ function ClimateConfig({
                             >
                                 <span style={{ color: 'var(--text-primary)' }}>
                                     {climateMetrics.length
-                                        ? `${climateMetrics.length} ${climateMetrics.length === 1 ? 'Wert' : 'Werte'} bearbeiten…`
-                                        : 'CO₂, VOC, Taupunkt … hinzufügen'}
+                                        ? climateMetrics.length === 1
+                                            ? t('wf.frame.climate.editOne')
+                                            : t('wf.frame.climate.editMany', { n: climateMetrics.length })
+                                        : t('wf.frame.climate.addMetrics')}
                                 </span>
                                 <span className="text-[10px]" style={{ color: 'var(--text-secondary)' }}>
                                     ›
@@ -2276,7 +2320,7 @@ function ClimateConfig({
                             <div className="flex gap-2 mt-2 mb-1.5">
                                 <div className="flex-1">
                                     <label className={labelCls} style={labelStyle}>
-                                        Spalten im Raster
+                                        {t('wf.frame.climate.gridCols')}
                                     </label>
                                     <select
                                         value={(o.metricColumns as number | undefined) ?? 0}
@@ -2286,7 +2330,7 @@ function ClimateConfig({
                                         className="w-full text-xs rounded-lg px-2.5 py-2 focus:outline-none"
                                         style={inputStyle}
                                     >
-                                        <option value={0}>Automatisch (umbrechend)</option>
+                                        <option value={0}>{t('wf.frame.climate.colsAuto')}</option>
                                         <option value={1}>1</option>
                                         <option value={2}>2</option>
                                         <option value={3}>3</option>
@@ -2298,7 +2342,7 @@ function ClimateConfig({
                     </>
                 }
                 settingsBefore={
-                    <SubGroup title="Format">
+                    <SubGroup title={t('countdown.cfg.format')}>
                         <div className="mb-1.5">
                             <ValueFormatRow
                                 unit={(o.unit as string | undefined) ?? '°C'}
@@ -2310,7 +2354,7 @@ function ClimateConfig({
                                 inputStyle={inputStyle}
                             />
                             <p className="text-[10px] mt-1" style={{ color: 'var(--text-secondary)' }}>
-                                Nachkommastellen gelten auch für Feuchte und weitere Werte ohne eigene Angabe.
+                                {t('wf.frame.climate.decimalsHint')}
                             </p>
                         </div>
                     </SubGroup>
@@ -2338,7 +2382,7 @@ function ClimateConfig({
             )}
             {metricsOpen && (
                 <ConfigModal
-                    title="Weitere Werte"
+                    title={t('cgc.metrics')}
                     maxWidth={520}
                     padded
                     storageKey="aura.climateMetrics"
@@ -2504,7 +2548,7 @@ function CenteredModal({
                 {storageKey && (
                     <div
                         onMouseDown={onResizeMouseDown}
-                        title="Größe ändern"
+                        title={t('wf.frame.resize')}
                         className="absolute bottom-0 right-0 cursor-nwse-resize select-none"
                         style={{
                             width: 16,
@@ -2548,7 +2592,7 @@ const HtmlTemplateInput = React.memo(
                     setLocal(e.target.value);
                     commitRef.current(e.target.value);
                 }}
-                placeholder='z.B. <b style="color:var(--accent)">{dp}</b> °C'
+                placeholder={t('wf.frame.htmlTplPh')}
                 rows={3}
                 spellCheck={false}
                 autoComplete="off"
@@ -2915,14 +2959,14 @@ function WeatherConfigSection({ o, set, onOpenPicker, onOpenAdapterPicker, layou
                                 className="text-[10px] mt-0.5 hover:opacity-70"
                                 style={{ color: 'var(--text-secondary)' }}
                             >
-                                ✕ entfernen
+                                {t('wf.frame.weather.removeLocation')}
                             </button>
                         )}
                     </div>
                 </>
             </ConfigSection>
             <ConfigSection title={t('cfg.section.settings')} sectionKey="settings">
-                <SubGroup title="Standort">
+                <SubGroup title={t('wf.frame.weather.location')}>
                     {/* ── Location ── */}
                     <div>
                         <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
@@ -3018,7 +3062,7 @@ function WeatherConfigSection({ o, set, onOpenPicker, onOpenAdapterPicker, layou
                         />
                     </div>
                 </SubGroup>
-                <SubGroup title="Vorhersage">
+                <SubGroup title={t('wf.weather.showForecast')}>
                     <div>
                         <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
                             {t('wf.weather.forecastDays')}
@@ -3335,7 +3379,7 @@ function IframeInteractionSelect({
     return (
         <div>
             <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                Interaktion
+                {t('wf.frame.interaction.title')}
             </label>
             <select
                 value={mode}
@@ -3362,24 +3406,22 @@ function IframeInteractionSelect({
             </select>
             {mode === 'contentOnly' && hasClickAction && (
                 <p className="text-[10px] mt-1" style={{ color: '#f59e0b' }}>
-                    Die Klick-Aktion wird hier nie ausgelöst. Besser {'„Inhalt bedienbar + Aktions-Button“'} wählen und
-                    die Klick-Aktion auf {'„Aus“'} stellen, wenn keine gewünscht ist.
+                    {t('wf.frame.interaction.contentOnlyHint')}
                 </p>
             )}
             {mode === 'content' && !hasClickAction && (
                 <p className="text-[10px] mt-1" style={{ color: 'var(--text-secondary)', opacity: 0.6 }}>
-                    Ohne Klick-Aktion wird kein Aktions-Button eingeblendet.
+                    {t('wf.frame.interaction.noActionHint')}
                 </p>
             )}
             {mode === 'action' && html && (
                 <p className="text-[10px] mt-1" style={{ color: 'var(--text-secondary)', opacity: 0.6 }}>
-                    Die ganze Fläche löst die Klick-Aktion aus; Knöpfe und Links im HTML sind nicht bedienbar.
+                    {t('wf.frame.interaction.actionHtmlHint')}
                 </p>
             )}
             {mode !== 'action' && !html && (
                 <p className="text-[10px] mt-1" style={{ color: 'var(--text-secondary)', opacity: 0.6 }}>
-                    Bedienbarer Inhalt darf scrollen — passt die Seite nicht exakt, zeigt der Desktop-Browser dafür eine
-                    Scrollleiste. {'„Nur Klick-Aktion“'} blendet sie aus.
+                    {t('wf.frame.interaction.scrollHint')}
                 </p>
             )}
         </div>
@@ -3433,15 +3475,15 @@ function CameraSlotEditorRow({ slot, idx, label, cCls, cSty, onChange, onRemove,
                     onChange(idx, { type: e.target.value as CameraSlotType, datapoint: undefined, value: undefined })
                 }
             >
-                <option value="empty">– Leer –</option>
-                <optgroup label="Anzeige (nur lesen)">
+                <option value="empty">{t('camera.slot.empty')}</option>
+                <optgroup label={t('wf.frame.camera.groupDisplay')}>
                     {displayOpts.map((opt) => (
                         <option key={opt.value} value={opt.value}>
                             {opt.label}
                         </option>
                     ))}
                 </optgroup>
-                <optgroup label="Aktion (schreibt)">
+                <optgroup label={t('wf.frame.camera.groupAction')}>
                     {actionOpts.map((opt) => (
                         <option key={opt.value} value={opt.value}>
                             {opt.label}
@@ -3453,7 +3495,7 @@ function CameraSlotEditorRow({ slot, idx, label, cCls, cSty, onChange, onRemove,
                 <input
                     type="text"
                     value={slot.label ?? ''}
-                    placeholder="Label (optional)"
+                    placeholder={t('wf.frame.camera.labelPh')}
                     className={cCls}
                     style={cSty}
                     onChange={(e) => onChange(idx, { label: e.target.value || undefined })}
@@ -3463,7 +3505,7 @@ function CameraSlotEditorRow({ slot, idx, label, cCls, cSty, onChange, onRemove,
                 <input
                     type="text"
                     value={slot.value ?? ''}
-                    placeholder="Wert (Freitext)"
+                    placeholder={t('wf.frame.camera.valueFreePh')}
                     className={cCls}
                     style={cSty}
                     onChange={(e) => onChange(idx, { value: e.target.value || undefined })}
@@ -3474,7 +3516,7 @@ function CameraSlotEditorRow({ slot, idx, label, cCls, cSty, onChange, onRemove,
                     <input
                         type="text"
                         value={slot.datapoint ?? ''}
-                        placeholder="Datenpunkt-ID"
+                        placeholder={t('wf.edit.datapointId')}
                         className={`${cCls} flex-1 font-mono min-w-0`}
                         style={cSty}
                         onChange={(e) => onChange(idx, { datapoint: e.target.value || undefined })}
@@ -3507,7 +3549,7 @@ function CameraSlotEditorRow({ slot, idx, label, cCls, cSty, onChange, onRemove,
                                 return Ico ? <Ico size={13} /> : <Shapes size={13} style={{ opacity: 0.5 }} />;
                             })()}
                             <span className="truncate" style={slot.icon ? undefined : { opacity: 0.5 }}>
-                                {slot.icon || 'Icon (optional)'}
+                                {slot.icon || t('wf.frame.camera.iconOpt')}
                             </span>
                         </button>
                         {slot.icon && (
@@ -3520,7 +3562,7 @@ function CameraSlotEditorRow({ slot, idx, label, cCls, cSty, onChange, onRemove,
                                     color: 'var(--text-secondary)',
                                     border: '1px solid var(--app-border)',
                                 }}
-                                title="Icon entfernen"
+                                title={t('wf.frame.camera.removeIcon')}
                             >
                                 ✕
                             </button>
@@ -3531,7 +3573,7 @@ function CameraSlotEditorRow({ slot, idx, label, cCls, cSty, onChange, onRemove,
                             <input
                                 type="text"
                                 value={slot.onValue ?? ''}
-                                placeholder="Wert AN (true)"
+                                placeholder={t('wf.frame.camera.valueOnPh')}
                                 className={`${cCls} font-mono min-w-0`}
                                 style={cSty}
                                 onChange={(e) => onChange(idx, { onValue: e.target.value || undefined })}
@@ -3539,7 +3581,7 @@ function CameraSlotEditorRow({ slot, idx, label, cCls, cSty, onChange, onRemove,
                             <input
                                 type="text"
                                 value={slot.offValue ?? ''}
-                                placeholder="Wert AUS (false)"
+                                placeholder={t('wf.frame.camera.valueOffPh')}
                                 className={`${cCls} font-mono min-w-0`}
                                 style={cSty}
                                 onChange={(e) => onChange(idx, { offValue: e.target.value || undefined })}
@@ -3551,7 +3593,7 @@ function CameraSlotEditorRow({ slot, idx, label, cCls, cSty, onChange, onRemove,
                                 <input
                                     type="text"
                                     value={slot.pulseLabel ?? ''}
-                                    placeholder="Button-Text (Auslösen)"
+                                    placeholder={t('wf.frame.camera.buttonTextPh')}
                                     className={`${cCls} min-w-0`}
                                     style={cSty}
                                     onChange={(e) => onChange(idx, { pulseLabel: e.target.value || undefined })}
@@ -3559,7 +3601,7 @@ function CameraSlotEditorRow({ slot, idx, label, cCls, cSty, onChange, onRemove,
                                 <input
                                     type="text"
                                     value={slot.pulseValue ?? ''}
-                                    placeholder="Wert (true)"
+                                    placeholder={t('wf.frame.camera.valueTruePh')}
                                     className={`${cCls} font-mono min-w-0`}
                                     style={cSty}
                                     onChange={(e) => onChange(idx, { pulseValue: e.target.value || undefined })}
@@ -3573,19 +3615,19 @@ function CameraSlotEditorRow({ slot, idx, label, cCls, cSty, onChange, onRemove,
                                     className="rounded"
                                 />
                                 <span className="text-[11px]" style={sec}>
-                                    Wert danach zurücksetzen
+                                    {t('wf.frame.camera.reset')}
                                 </span>
                             </label>
                             {slot.pulseReset && (
                                 <>
                                     <span className="text-[10px]" style={{ ...sec, opacity: 0.7 }}>
-                                        Reset-Wert und Verzögerung (ms)
+                                        {t('wf.frame.camera.resetValue')}
                                     </span>
                                     <div className="grid grid-cols-2 gap-1">
                                         <input
                                             type="text"
                                             value={slot.pulseResetValue ?? ''}
-                                            placeholder="Reset-Wert (false)"
+                                            placeholder={t('wf.frame.camera.resetValuePh')}
                                             className={`${cCls} font-mono min-w-0`}
                                             style={cSty}
                                             onChange={(e) =>
@@ -3616,7 +3658,7 @@ function CameraSlotEditorRow({ slot, idx, label, cCls, cSty, onChange, onRemove,
                         type="text"
                         value={slot.trueLabel ?? ''}
                         placeholder={
-                            slot.type === 'toggle' ? 'Text wenn AN (leer = Schalter)' : 'Text wenn aktiv (z.B. Scharf)'
+                            slot.type === 'toggle' ? t('wf.frame.camera.onTextPh') : t('wf.frame.camera.activeTextPh')
                         }
                         className={cCls}
                         style={cSty}
@@ -3626,7 +3668,9 @@ function CameraSlotEditorRow({ slot, idx, label, cCls, cSty, onChange, onRemove,
                         type="text"
                         value={slot.falseLabel ?? ''}
                         placeholder={
-                            slot.type === 'toggle' ? 'Text wenn AUS (leer = Schalter)' : 'Text wenn inaktiv (z.B. Aus)'
+                            slot.type === 'toggle'
+                                ? t('wf.frame.camera.offTextPh')
+                                : t('wf.frame.camera.inactiveTextPh')
                         }
                         className={cCls}
                         style={cSty}
@@ -3644,14 +3688,14 @@ function CameraSlotEditorRow({ slot, idx, label, cCls, cSty, onChange, onRemove,
                             className="rounded"
                         />
                         <span className="text-[11px]" style={sec}>
-                            Rückfrage vor dem Schalten
+                            {t('wf.frame.camera.confirm')}
                         </span>
                     </label>
                     {slot.confirm && (
                         <input
                             type="text"
                             value={slot.confirmText ?? ''}
-                            placeholder="Rückfrage-Text (optional)"
+                            placeholder={t('wf.frame.camera.confirmTextPh')}
                             className={cCls}
                             style={cSty}
                             onChange={(e) => onChange(idx, { confirmText: e.target.value || undefined })}
@@ -3952,7 +3996,7 @@ function SliderEditPanel({
                 <StatusDpField value={o.statusDp as string | undefined} onChange={(id) => setO({ statusDp: id })} />
             </ConfigSection>
             <ConfigSection title={t('cfg.section.settings')} sectionKey="settings">
-                <SubGroup title="Wertebereich">
+                <SubGroup title={t('wf.frame.valueRange')}>
                     <div className="space-y-2">
                         <div className="flex gap-2 items-center flex-wrap">
                             {(['min', 'max', 'step'] as const).map((k) => (
@@ -3979,7 +4023,7 @@ function SliderEditPanel({
                                 type="text"
                                 value={(o.unit as string) ?? ''}
                                 onChange={(e) => setO({ unit: e.target.value || undefined })}
-                                placeholder="z.B. %, °C, dB"
+                                placeholder={t('wf.frame.unitPhDb')}
                                 className={sInputCls}
                                 style={sInputStyle}
                             />
@@ -4156,7 +4200,7 @@ function SliderEditPanel({
                             </div>
                             {isVertical && (
                                 <p className="text-[10px] mt-1" style={{ color: 'var(--text-secondary)' }}>
-                                    Tipp: Widget-Größe auf ca. 4 × 8 anpassen für optimale Darstellung.
+                                    {t('wf.frame.slider.sizeTip')}
                                 </p>
                             )}
                         </div>
@@ -4419,12 +4463,12 @@ function MediaplayerEditPanel({
     return (
         <>
             <ConfigSection title={t('cfg.section.datapoints')} sectionKey="datapoints">
-                <SubGroup title="Anzeige">
+                <SubGroup title={t('wf.clock.display')}>
                     {/* Gerät automatisch erkennen */}
                     <div className="space-y-1.5">
                         <div className="flex items-center justify-between">
                             <span className="text-[11px] font-medium" style={{ color: 'var(--text-secondary)' }}>
-                                Gerät erkennen
+                                {t('wf.frame.media.detect')}
                             </span>
                             <button
                                 onClick={() => void runDetection()}
@@ -4436,13 +4480,13 @@ function MediaplayerEditPanel({
                                     border: '1px solid var(--accent)44',
                                 }}
                             >
-                                {detecting ? '…' : 'Suchen'}
+                                {detecting ? '…' : t('wf.weather.search')}
                             </button>
                         </div>
                         {detectedDevices !== null &&
                             (detectedDevices.length === 0 ? (
                                 <p className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                                    Keine bekannten Geräte gefunden.
+                                    {t('wf.frame.media.noDevices')}
                                 </p>
                             ) : (
                                 <div className="space-y-1">
@@ -4481,7 +4525,7 @@ function MediaplayerEditPanel({
                         {dpRow('mp.dp.mediaLengthStr' as never, 'mediaLengthStrDp')}
                     </div>
                 </SubGroup>
-                <SubGroup title="Steuerung">
+                <SubGroup title={t('wf.frame.media.control')}>
                     <div className="space-y-2">
                         {dpRow('mp.dp.play', 'playDp')}
                         {dpRow('mp.dp.pause', 'pauseDp')}
@@ -4538,7 +4582,7 @@ function MediaplayerEditPanel({
                                                 color: 'var(--text-secondary)',
                                                 border: '1px solid var(--app-border)',
                                             }}
-                                            title="Nach oben"
+                                            title={t('common.moveUp')}
                                         >
                                             ▲
                                         </button>
@@ -4551,7 +4595,7 @@ function MediaplayerEditPanel({
                                                 color: 'var(--text-secondary)',
                                                 border: '1px solid var(--app-border)',
                                             }}
-                                            title="Nach unten"
+                                            title={t('common.moveDown')}
                                         >
                                             ▼
                                         </button>
@@ -4564,7 +4608,7 @@ function MediaplayerEditPanel({
                                             color: 'var(--text-secondary)',
                                             border: '1px solid var(--app-border)',
                                         }}
-                                        title="Icon wählen"
+                                        title={t('wf.frame.pickIconPlain')}
                                     >
                                         {chip.icon ? chip.icon : '🎵'}
                                     </button>
@@ -5115,8 +5159,7 @@ function ChipsEditPanel({
                         className="text-[10px] mt-1 leading-snug"
                         style={{ color: 'var(--text-secondary)', opacity: 0.65 }}
                     >
-                        Wird gelesen um den aktiven Chip hervorzuheben. Beispiel: ein DP der die aktuelle Szene enthält.
-                        Ohne Eintrag werden Chips nur als Tasten genutzt (kein Aktiv-Highlight).
+                        {tHook('wf.frame.chips.activeDpHint')}
                     </p>
                 </div>
             </ConfigSection>
@@ -5140,7 +5183,7 @@ function ChipsEditPanel({
                                                 color: 'var(--text-secondary)',
                                                 border: '1px solid var(--app-border)',
                                             }}
-                                            title="Nach oben"
+                                            title={tHook('common.moveUp')}
                                         >
                                             ▲
                                         </button>
@@ -5153,7 +5196,7 @@ function ChipsEditPanel({
                                                 color: 'var(--text-secondary)',
                                                 border: '1px solid var(--app-border)',
                                             }}
-                                            title="Nach unten"
+                                            title={tHook('common.moveDown')}
                                         >
                                             ▼
                                         </button>
@@ -5166,7 +5209,7 @@ function ChipsEditPanel({
                                             color: 'var(--text-secondary)',
                                             border: '1px solid var(--app-border)',
                                         }}
-                                        title="Icon wählen"
+                                        title={tHook('wf.frame.pickIconPlain')}
                                     >
                                         {chip.icon ? chip.icon : '🏷'}
                                     </button>
@@ -5191,14 +5234,14 @@ function ChipsEditPanel({
                                         className="text-[10px] mb-0.5 block"
                                         style={{ color: 'var(--text-secondary)', opacity: 0.7 }}
                                     >
-                                        Schreib-DP — beim Klick wird der Wert auf diesen DP geschrieben
+                                        {tHook('wf.frame.chips.writeDp')}
                                     </label>
                                     <div className="flex gap-1">
                                         <input
                                             type="text"
                                             value={chip.dp}
                                             onChange={(e) => updateChip(chip.id, { dp: e.target.value })}
-                                            placeholder="z.B. 0_userdata.0.scenes.relaxing"
+                                            placeholder={t('wf.frame.exSceneDp')}
                                             className={`flex-1 ${sInputCls} min-w-0`}
                                             style={sInputStyle}
                                         />
@@ -5221,13 +5264,13 @@ function ChipsEditPanel({
                                         className="text-[10px] mb-0.5 block"
                                         style={{ color: 'var(--text-secondary)', opacity: 0.7 }}
                                     >
-                                        Schreib-Wert — was beim Klick auf den DP geschrieben wird (leer = true)
+                                        {tHook('wf.frame.chips.writeValue')}
                                     </label>
                                     <input
                                         type="text"
                                         value={chip.value ?? ''}
                                         onChange={(e) => updateChip(chip.id, { value: e.target.value || undefined })}
-                                        placeholder="z.B. true, 1, on, relaxing"
+                                        placeholder={t('wf.frame.chips.writeValuePh')}
                                         className={`w-full ${sInputCls}`}
                                         style={sInputStyle}
                                     />
@@ -5254,8 +5297,7 @@ function ChipsEditPanel({
                                             className="text-[10px] mb-0.5 block"
                                             style={{ color: 'var(--text-secondary)', opacity: 0.7 }}
                                         >
-                                            Aktiv-Wert — Chip leuchtet wenn Aktiv-Status DP diesen Wert hat (leer =
-                                            Schreib-Wert)
+                                            {tHook('wf.frame.chips.activeValue')}
                                         </label>
                                         <input
                                             type="text"
@@ -5263,7 +5305,7 @@ function ChipsEditPanel({
                                             onChange={(e) =>
                                                 updateChip(chip.id, { activeValue: e.target.value || undefined })
                                             }
-                                            placeholder="z.B. relaxing"
+                                            placeholder={t('wf.frame.chips.activeValuePh')}
                                             className={`w-full ${sInputCls}`}
                                             style={sInputStyle}
                                         />
@@ -5355,9 +5397,13 @@ function ChipsEditPanel({
                                 className={selCls}
                                 style={sInputStyle}
                             >
-                                <option value="start">{layout === 'column' ? 'Links' : 'Start'}</option>
-                                <option value="center">Mitte</option>
-                                <option value="end">{layout === 'column' ? 'Rechts' : 'Ende'}</option>
+                                <option value="start">
+                                    {layout === 'column' ? tHook('wf.edit.alignLeft') : tHook('countdown.start')}
+                                </option>
+                                <option value="center">{tHook('wf.edit.iconPlace.r1-center')}</option>
+                                <option value="end">
+                                    {layout === 'column' ? tHook('wf.edit.alignRight') : tHook('wf.frame.align.end')}
+                                </option>
                             </select>
                         </div>
                         <div className="col-span-2">
@@ -5370,9 +5416,9 @@ function ChipsEditPanel({
                                 className={selCls}
                                 style={sInputStyle}
                             >
-                                <option value="top">Oben</option>
-                                <option value="middle">Mitte</option>
-                                <option value="bottom">Unten</option>
+                                <option value="top">{tHook('settings.frontend.layoutDrawerItemPosTop')}</option>
+                                <option value="middle">{tHook('wf.edit.iconPlace.r1-center')}</option>
+                                <option value="bottom">{tHook('settings.frontend.layoutDrawerItemPosBottom')}</option>
                             </select>
                         </div>
 
@@ -5679,7 +5725,7 @@ function CarouselEditPanel({
                                                     color: 'var(--text-secondary)',
                                                     border: '1px solid var(--app-border)',
                                                 }}
-                                                title="Nach oben"
+                                                title={tHook('common.moveUp')}
                                             >
                                                 ▲
                                             </button>
@@ -5692,7 +5738,7 @@ function CarouselEditPanel({
                                                     color: 'var(--text-secondary)',
                                                     border: '1px solid var(--app-border)',
                                                 }}
-                                                title="Nach unten"
+                                                title={tHook('common.moveDown')}
                                             >
                                                 ▼
                                             </button>
@@ -5705,7 +5751,7 @@ function CarouselEditPanel({
                                                 color: 'var(--text-secondary)',
                                                 border: '1px solid var(--app-border)',
                                             }}
-                                            title={item.icon || 'Icon wählen'}
+                                            title={item.icon || tHook('wf.frame.pickIconPlain')}
                                         >
                                             {item.icon ? (
                                                 (() => {
@@ -5835,7 +5881,7 @@ function CarouselEditPanel({
                                                         className="text-[10px] mb-0.5 block"
                                                         style={{ color: 'var(--text-secondary)', opacity: 0.7 }}
                                                     >
-                                                        Ziel-Widget (leer = dieses)
+                                                        {tHook('wf.frame.carousel.targetWidget')}
                                                     </label>
                                                     <select
                                                         value={cur.widgetId ?? ''}
@@ -5848,7 +5894,9 @@ function CarouselEditPanel({
                                                         className={selCls}
                                                         style={sInputStyle}
                                                     >
-                                                        <option value="">— Dieses Widget —</option>
+                                                        <option value="">
+                                                            {tHook('wf.frame.carousel.thisWidget')}
+                                                        </option>
                                                         {allWidgets
                                                             .filter((w) => w.id !== config.id)
                                                             .map((w) => (
@@ -5871,7 +5919,7 @@ function CarouselEditPanel({
                                                         className="text-[10px] mb-0.5 block"
                                                         style={{ color: 'var(--text-secondary)', opacity: 0.7 }}
                                                     >
-                                                        Popup-View
+                                                        {tHook('wf.frame.carousel.popupView')}
                                                     </label>
                                                     <select
                                                         value={cur.viewId}
@@ -5884,7 +5932,7 @@ function CarouselEditPanel({
                                                         className={selCls}
                                                         style={sInputStyle}
                                                     >
-                                                        <option value="">— View wählen —</option>
+                                                        <option value="">{tHook('wf.frame.carousel.pickView')}</option>
                                                         {popupViews.map((v) => (
                                                             <option key={v.id} value={v.id}>
                                                                 {v.name}
@@ -5910,7 +5958,7 @@ function CarouselEditPanel({
                                                         type="text"
                                                         value={item.dp}
                                                         onChange={(e) => updateItem(item.id, { dp: e.target.value })}
-                                                        placeholder="z.B. 0_userdata.0.scenes.relaxing"
+                                                        placeholder={t('wf.frame.exSceneDp')}
                                                         className={`flex-1 ${sInputCls} min-w-0`}
                                                         style={sInputStyle}
                                                     />
@@ -5942,7 +5990,7 @@ function CarouselEditPanel({
                                                     onChange={(e) =>
                                                         updateItem(item.id, { value: e.target.value || undefined })
                                                     }
-                                                    placeholder="z.B. true"
+                                                    placeholder={t('wf.frame.exTrue')}
                                                     className={`w-full ${sInputCls}`}
                                                     style={sInputStyle}
                                                 />
@@ -6001,7 +6049,7 @@ function CarouselEditPanel({
                                                             inactiveValue: e.target.value || undefined,
                                                         })
                                                     }
-                                                    placeholder="z.B. false"
+                                                    placeholder={t('wf.frame.exFalse')}
                                                     className={`w-full ${sInputCls}`}
                                                     style={sInputStyle}
                                                 />
@@ -6322,9 +6370,9 @@ function CarouselEditPanel({
                                 className={selCls}
                                 style={sInputStyle}
                             >
-                                <option value="start">Start</option>
-                                <option value="center">Mitte</option>
-                                <option value="end">Ende</option>
+                                <option value="start">{tHook('countdown.start')}</option>
+                                <option value="center">{tHook('wf.edit.iconPlace.r1-center')}</option>
+                                <option value="end">{tHook('wf.frame.align.end')}</option>
                             </select>
                         </div>
                         <div className="col-span-2">
@@ -6340,9 +6388,9 @@ function CarouselEditPanel({
                                 className={selCls}
                                 style={sInputStyle}
                             >
-                                <option value="top">Oben</option>
-                                <option value="middle">Mitte</option>
-                                <option value="bottom">Unten</option>
+                                <option value="top">{tHook('settings.frontend.layoutDrawerItemPosTop')}</option>
+                                <option value="middle">{tHook('wf.edit.iconPlace.r1-center')}</option>
+                                <option value="bottom">{tHook('settings.frontend.layoutDrawerItemPosBottom')}</option>
                             </select>
                         </div>
 
@@ -6362,9 +6410,9 @@ function CarouselEditPanel({
                                 className={selCls}
                                 style={sInputStyle}
                             >
-                                <option value="left">Links</option>
-                                <option value="center">Mitte</option>
-                                <option value="right">Rechts</option>
+                                <option value="left">{tHook('wf.edit.alignLeft')}</option>
+                                <option value="center">{tHook('wf.edit.iconPlace.r1-center')}</option>
+                                <option value="right">{tHook('wf.edit.alignRight')}</option>
                             </select>
                         </div>
                         <div className="col-span-3">
@@ -7870,7 +7918,10 @@ function WidgetFrameInner({
     const renderThresholds = () => {
         const thresholds = (config.options?.colorThresholds as ColorThreshold[]) ?? [];
         return (
-            <SubGroup title="Farbschwellen" count={thresholds.length ? String(thresholds.length) : undefined}>
+            <SubGroup
+                title={t('wf.frame.colorThresholds')}
+                count={thresholds.length ? String(thresholds.length) : undefined}
+            >
                 <ColorThresholdsEditor
                     label=""
                     thresholds={thresholds}
@@ -7892,23 +7943,23 @@ function WidgetFrameInner({
         <div>
             <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
                 {config.type === 'thermostat'
-                    ? 'Soll-Temperatur Datenpunkt'
+                    ? t('wf.frame.mainDp.thermostat')
                     : config.type === 'windowcontact'
-                      ? 'Kontaktstatus Datenpunkt (boolean / 0=zu / 1=kippt / 2=offen)'
+                      ? t('wf.frame.mainDp.windowContact')
                       : config.type === 'binarysensor'
-                        ? 'Sensorwert Datenpunkt (boolean, true = aktiv)'
+                        ? t('wf.frame.mainDp.binarySensor')
                         : config.type === 'stateimage'
                           ? config.options?.stateMode === 'condition'
-                              ? 'Zustand Datenpunkt (Bedingung entscheidet über das Bild)'
-                              : 'Zustand Datenpunkt (boolean, true = erstes Bild)'
+                              ? t('wf.frame.mainDp.stateImageCond')
+                              : t('wf.frame.mainDp.stateImage')
                           : config.type === 'shutter'
-                            ? 'Positions-Datenpunkt (0–100 %)'
+                            ? t('wf.frame.mainDp.shutter')
                             : config.type === 'dimmer'
                               ? controlValueTransform(config.options).active
-                                  ? 'Helligkeits-Datenpunkt (Rohwert, wird umgerechnet)'
-                                  : 'Helligkeits-Datenpunkt (0–100 %)'
+                                  ? t('wf.frame.mainDp.dimmerRaw')
+                                  : t('wf.frame.mainDp.dimmer')
                               : config.type === 'climate'
-                                ? 'Ist-Temperatur Datenpunkt'
+                                ? t('wf.thermo.actualDp')
                                 : t('wf.edit.datapointId')}
             </label>
             <div className="flex gap-1">
@@ -8070,7 +8121,7 @@ function WidgetFrameInner({
                                 onClick={() => setO({ [key]: undefined })}
                                 className="px-1.5 rounded-lg hover:opacity-80 shrink-0 text-xs"
                                 style={{ color: 'var(--text-secondary)' }}
-                                title="Standardfarbe"
+                                title={t('statusItems.colorDefault')}
                             >
                                 ↺
                             </button>
@@ -8133,7 +8184,7 @@ function WidgetFrameInner({
             >
                 <summary className="flex items-center justify-between gap-2 cursor-pointer list-none select-none">
                     <p className={SECTION_TITLE_CLS} style={{ color: 'var(--text-secondary)' }}>
-                        Status-Datenpunkte
+                        {t('wf.frame.statusBadges.title')}
                     </p>
                     <ChevronDown
                         size={13}
@@ -8152,11 +8203,11 @@ function WidgetFrameInner({
                                 border: '1px solid var(--accent)44',
                             }}
                         >
-                            ✨ Auto-Erkennen
+                            {t('wf.frame.autoDetect')}
                         </button>
                         <div className="flex items-center gap-1.5">
                             <span className="text-[10px]" style={{ color: 'var(--text-secondary)' }}>
-                                Anzeigen
+                                {t('statusItems.show')}
                             </span>
                             <button
                                 onClick={() => setO({ showStatusBadges: !showBadges })}
@@ -8175,10 +8226,10 @@ function WidgetFrameInner({
                         <div
                             className="flex items-center gap-1.5"
                             style={{ opacity: showBadges ? 1 : 0.4 }}
-                            title={showBadges ? undefined : 'Erst „Anzeigen“ einschalten'}
+                            title={showBadges ? undefined : t('wf.frame.statusBadges.showFirst')}
                         >
                             <span className="text-[10px]" style={{ color: 'var(--text-secondary)' }}>
-                                Nur bei Alarm
+                                {t('wf.frame.statusBadges.alarmOnly')}
                             </span>
                             <button
                                 disabled={!showBadges}
@@ -8225,7 +8276,7 @@ function WidgetFrameInner({
                     {/* Battery DP */}
                     <div>
                         <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                            Batterie-DP (z.B. LOWBAT)
+                            {t('wf.frame.statusBadges.batteryDp')}
                         </label>
                         <div className="flex gap-1">
                             <input
@@ -8272,7 +8323,7 @@ function WidgetFrameInner({
                                                     border: `1px solid ${battMode === mode ? 'var(--accent)' : 'var(--app-border)'}`,
                                                 }}
                                             >
-                                                {mode === 'boolean' ? 'Boolean' : 'Prozent (%)'}
+                                                {mode === 'boolean' ? 'Boolean' : t('wf.frame.statusBadges.percent')}
                                             </button>
                                         ))}
                                     </div>
@@ -8282,7 +8333,7 @@ function WidgetFrameInner({
                                                 className="text-[11px] block mb-1"
                                                 style={{ color: 'var(--text-secondary)' }}
                                             >
-                                                Werte für &bdquo;schwache Batterie&ldquo; (kommagetrennt)
+                                                {t('wf.frame.statusBadges.batteryValues')}
                                             </label>
                                             <input
                                                 type="text"
@@ -8307,7 +8358,7 @@ function WidgetFrameInner({
                                                     className="text-[11px]"
                                                     style={{ color: 'var(--text-secondary)' }}
                                                 >
-                                                    Schwellwert &bdquo;Niedrig&ldquo;
+                                                    {t('wf.frame.statusBadges.batteryLow')}
                                                 </label>
                                                 <span
                                                     className="text-[11px] tabular-nums"
@@ -8332,14 +8383,14 @@ function WidgetFrameInner({
                                             />
                                         </div>
                                     )}
-                                    {badgeColorRow('battery', 'Farbe bei schwacher Batterie')}
+                                    {badgeColorRow('battery', t('wf.frame.statusBadges.batteryColor'))}
                                 </div>
                             );
                         })()}
                     {/* Reach DP */}
                     <div>
                         <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                            Erreichbarkeits-DP (z.B. UNREACH)
+                            {t('wf.frame.statusBadges.reachDp')}
                         </label>
                         <div className="flex gap-1">
                             <input
@@ -8395,9 +8446,9 @@ function WidgetFrameInner({
                                             className="text-[11px] block mb-1"
                                             style={{ color: 'var(--text-secondary)' }}
                                         >
-                                            Werte für &bdquo;
-                                            {reachMode === 'unreachable' ? 'nicht erreichbar' : 'erreichbar'}
-                                            &ldquo; (kommagetrennt)
+                                            {reachMode === 'unreachable'
+                                                ? t('wf.frame.statusBadges.unreachValues')
+                                                : t('wf.frame.statusBadges.reachValues')}
                                         </label>
                                         <input
                                             type="text"
@@ -8408,7 +8459,7 @@ function WidgetFrameInner({
                                             style={stInputStyle}
                                         />
                                     </div>
-                                    {badgeColorRow('reach', 'Farbe bei nicht erreichbar')}
+                                    {badgeColorRow('reach', t('wf.frame.statusBadges.reachColor'))}
                                 </div>
                             );
                         })()}
@@ -8416,7 +8467,7 @@ function WidgetFrameInner({
                     {showWindow && (
                         <div>
                             <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                                Fenster-DP (z.B. WINDOW_OPEN_REPORTING)
+                                {t('wf.frame.statusBadges.windowDp')}
                             </label>
                             <div className="flex gap-1">
                                 <input
@@ -8449,7 +8500,7 @@ function WidgetFrameInner({
                     {showWindow && (o.windowDp as string) && (
                         <div className="space-y-1.5 pl-2" style={{ borderLeft: '2px solid var(--app-border)' }}>
                             <label className="text-[11px] block mb-1" style={{ color: 'var(--text-secondary)' }}>
-                                Werte für &bdquo;offen&ldquo; (kommagetrennt)
+                                {t('wf.frame.statusBadges.windowValues')}
                             </label>
                             <input
                                 type="text"
@@ -8459,7 +8510,7 @@ function WidgetFrameInner({
                                 className={`w-full ${stInputCls} font-mono`}
                                 style={stInputStyle}
                             />
-                            {badgeColorRow('window', 'Farbe bei offenem Fenster')}
+                            {badgeColorRow('window', t('wf.frame.statusBadges.windowColor'))}
                         </div>
                     )}
                     {/* Corner of the row — the default spot sits on the controls
@@ -8468,7 +8519,7 @@ function WidgetFrameInner({
                     <Unavailable reason={inGrid ? t('wf.edit.status.gridPlacement') : undefined} className="space-y-2">
                         <div className="flex items-center justify-between gap-2">
                             <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                                Position der Statuszeile
+                                {t('wf.frame.statusBadges.position')}
                             </label>
                             <select
                                 value={(o.statusPosition as string) ?? 'bottom-right'}
@@ -8481,18 +8532,18 @@ function WidgetFrameInner({
                                 style={stInputStyle}
                                 data-aura-status-position
                             >
-                                <option value="bottom-right">Unten rechts</option>
-                                <option value="bottom-left">Unten links</option>
-                                <option value="top-right">Oben rechts</option>
-                                <option value="top-left">Oben links</option>
+                                <option value="bottom-right">{t('bgImage.pos.bottom right')}</option>
+                                <option value="bottom-left">{t('bgImage.pos.bottom left')}</option>
+                                <option value="top-right">{t('bgImage.pos.top right')}</option>
+                                <option value="top-left">{t('bgImage.pos.top left')}</option>
                             </select>
                         </div>
                         <label
                             className="flex items-center justify-between gap-2 cursor-pointer"
-                            title="Schiebt die Zeile in den Innenabstand der Karte, damit sie keine Bedienelemente verdeckt"
+                            title={t('wf.frame.statusBadges.atEdgeHint')}
                         >
                             <span className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                                Am Kartenrand
+                                {t('wf.frame.statusBadges.atEdge')}
                             </span>
                             <input
                                 type="checkbox"
@@ -9045,11 +9096,11 @@ function WidgetFrameInner({
                 >
                     <span className="text-lg">⚠️</span>
                     <span className="text-[10px]">
-                        Unbekannter Widget-Typ
+                        {t('wf.frame.unknownType')}
                         <br />
                         <span className="font-mono opacity-60">{config.type}</span>
                     </span>
-                    <span className="text-[9px] opacity-50">Bitte Seite neu laden</span>
+                    <span className="text-[9px] opacity-50">{t('wf.frame.reloadPage')}</span>
                 </div>
             )}
 
@@ -9654,7 +9705,7 @@ function WidgetFrameInner({
                             <span className="relative inline-flex items-center">
                                 <span
                                     className="text-[10px] font-mono opacity-40 ml-1 font-normal cursor-pointer hover:opacity-70 active:opacity-50 select-none"
-                                    title="ID kopieren"
+                                    title={t('wf.frame.copyId')}
                                     onClick={() => {
                                         copyToClipboard(config.id);
                                         setIdCopied(true);
@@ -9668,7 +9719,7 @@ function WidgetFrameInner({
                                         className="absolute left-full ml-1 whitespace-nowrap rounded px-1.5 py-0.5 text-[10px] font-sans font-normal"
                                         style={{ background: 'var(--accent)', color: '#fff', opacity: 1 }}
                                     >
-                                        Kopiert!
+                                        {t('wf.frame.copied')}
                                     </span>
                                 )}
                             </span>
@@ -9886,7 +9937,7 @@ function WidgetFrameInner({
                     {/* ─── DARSTELLUNG ─────────────────────────────────────────────────── */}
                     {/* Always shown — every widget type uses the same Darstellung template
               (siehe widget-config-template.md). The per-type visibility toggles
-              (VIS_FIELDS_PER_TYPE) sit in the widget-specific block below. */}
+              (visFieldsPerType) sit in the widget-specific block below. */}
                     {(() => {
                         const o = config.options ?? {};
                         const typeIconName = WIDGET_BY_TYPE[config.type as WidgetType]?.iconName;
@@ -9905,7 +9956,7 @@ function WidgetFrameInner({
                             >
                                 <summary className="flex items-center justify-between cursor-pointer list-none select-none">
                                     <span className={SECTION_TITLE_CLS} style={{ color: 'var(--text-secondary)' }}>
-                                        Darstellung
+                                        {t('menuItem.idleReturn.show')}
                                     </span>
                                     <div className="flex items-center gap-2">
                                         {/* Like Erweitert: back to the type's defaults. The header
@@ -10049,7 +10100,7 @@ function WidgetFrameInner({
                                                 className="text-[11px] font-medium"
                                                 style={{ color: 'var(--text-secondary)' }}
                                             >
-                                                Textumbruch
+                                                {t('wf.frame.wrap')}
                                             </label>
                                         </div>
                                         <div className="flex gap-1">
@@ -10066,7 +10117,9 @@ function WidgetFrameInner({
                                                             border: '1px solid var(--app-border)',
                                                         }}
                                                     >
-                                                        {n === 1 ? 'aus' : `${n} Zeilen`}
+                                                        {n === 1
+                                                            ? t('cfg.statusOverview.latch.summaryOff')
+                                                            : t('wf.frame.wrapLines', { n })}
                                                     </button>
                                                 );
                                             })}
@@ -10075,8 +10128,7 @@ function WidgetFrameInner({
                                             className="text-[10px] mt-1"
                                             style={{ color: 'var(--text-secondary)', opacity: 0.7 }}
                                         >
-                                            Zu langer Text wird umgebrochen statt abgeschnitten — bis zu so vielen
-                                            Zeilen. Das Widget braucht dafür die Höhe.
+                                            {t('wf.frame.wrapHint')}
                                         </p>
                                     </div>
                                     <div className="h-px" style={{ background: 'var(--app-border)' }} />
@@ -10090,13 +10142,13 @@ function WidgetFrameInner({
                                                     className="text-[11px] font-medium"
                                                     style={{ color: 'var(--text-secondary)' }}
                                                 >
-                                                    Transparenz-Modus
+                                                    {t('wf.group.transparent')}
                                                 </label>
                                                 <p
                                                     className="text-[10px] mt-0.5"
                                                     style={{ color: 'var(--text-secondary)', opacity: 0.7 }}
                                                 >
-                                                    Hintergrund, Rahmen und Schatten entfernen
+                                                    {t('wf.group.transparentHint')}
                                                 </p>
                                             </div>
                                             <button
@@ -10129,7 +10181,7 @@ function WidgetFrameInner({
                                                                 className="text-[11px]"
                                                                 style={{ color: 'var(--text-secondary)' }}
                                                             >
-                                                                Transparenz-Stärke
+                                                                {t('wf.frame.transparencyStrength')}
                                                             </label>
                                                             <span
                                                                 className="text-[11px] tabular-nums"
@@ -10772,7 +10824,7 @@ function WidgetFrameInner({
                                                                 },
                                                             })
                                                         }
-                                                        placeholder={config.datapoint || 'z.B. evcc.0.status.pvPower'}
+                                                        placeholder={config.datapoint || t('wf.frame.evccPowerPh')}
                                                         data-last-change-dp=""
                                                         className="w-full text-xs rounded-lg px-2.5 py-2 font-mono focus:outline-none"
                                                         style={{
@@ -10802,7 +10854,7 @@ function WidgetFrameInner({
                         >
                             <summary className="flex items-center justify-between cursor-pointer list-none select-none">
                                 <span className={SECTION_TITLE_CLS} style={{ color: 'var(--text-secondary)' }}>
-                                    Erweitert
+                                    {t('wf.frame.advanced')}
                                 </span>
                                 <div className="flex items-center gap-2">
                                     {((overrides && Object.keys(overrides).length > 0) ||
@@ -11198,7 +11250,7 @@ function WidgetFrameInner({
                             its alignment as an extra control next to the switch. */}
                         {(() => {
                             const o = config.options ?? {};
-                            const fields: VisibleField[] = [...(VIS_FIELDS_PER_TYPE[config.type] ?? [])];
+                            const fields: VisibleField[] = [...(visFieldsPerType()[config.type] ?? [])];
                             if (config.type === 'light') {
                                 const lbls: Record<string, string> = {
                                     left: t('wf.edit.posLeft'),
@@ -11207,7 +11259,7 @@ function WidgetFrameInner({
                                 };
                                 fields.unshift({
                                     key: 'showState',
-                                    label: 'Status (An / Aus)',
+                                    label: t('wf.frame.vis.lightState'),
                                     extra: (
                                         <div className="flex gap-1">
                                             {(['left', 'center', 'right'] as const).map((p) => {
@@ -11273,14 +11325,14 @@ function WidgetFrameInner({
                                 fields.push(
                                     {
                                         key: 'showRing',
-                                        label: 'Rahmen',
-                                        hint: 'Außenring im Stil eines Drehknopfes',
+                                        label: t('theme.vars.border'),
+                                        hint: t('wf.frame.vis.ringHint'),
                                         hidden: endless,
                                     },
                                     {
                                         key: 'showBackground',
-                                        label: 'Hintergrund',
-                                        hint: 'Leichte graue Scheibe hinter dem Knob',
+                                        label: t('wf.edit.style.bg'),
+                                        hint: t('wf.frame.vis.knobBgHint'),
                                         hidden: endless,
                                     },
                                 );
@@ -11327,7 +11379,7 @@ function WidgetFrameInner({
                                 // Only the "Nach Bestätigung" mode has a send button.
                                 fields.push({
                                     key: 'showSubmit',
-                                    label: 'Senden-Button',
+                                    label: t('wf.frame.vis.sendButton'),
                                     hidden: ((o.submitMode as string) ?? 'submit') !== 'submit',
                                 });
                             if (config.type === 'panels')
@@ -11339,20 +11391,20 @@ function WidgetFrameInner({
                                 fields.push(
                                     {
                                         key: 'showFilter',
-                                        label: 'Filter-Buttons',
-                                        hint: 'Nutzer kann den Filter umschalten',
+                                        label: t('wf.frame.vis.filterButtons'),
+                                        hint: t('wf.frame.vis.filterHintOne'),
                                     },
                                     {
                                         key: 'showSearch',
-                                        label: 'Suchfeld',
-                                        hint: 'Erscheint ab > 5 Skripten',
+                                        label: t('menu.showSearch'),
+                                        hint: t('wf.frame.vis.searchHintScripts'),
                                         children: (
                                             <div>
                                                 <label
                                                     className="text-[11px] mb-1 block"
                                                     style={{ color: 'var(--text-secondary)' }}
                                                 >
-                                                    Suche durchsucht
+                                                    {t('wf.frame.vis.searchScope')}
                                                 </label>
                                                 <select
                                                     value={(o.searchScope as string) ?? 'both'}
@@ -11364,27 +11416,29 @@ function WidgetFrameInner({
                                                         border: '1px solid var(--app-border)',
                                                     }}
                                                 >
-                                                    <option value="both">Name und Pfad</option>
-                                                    <option value="name">Nur Name</option>
-                                                    <option value="path">Nur Pfad</option>
+                                                    <option value="both">{t('wf.frame.vis.searchBoth')}</option>
+                                                    <option value="name">
+                                                        {t('settings.frontend.layoutDrawerEntryStyleNameOnly')}
+                                                    </option>
+                                                    <option value="path">{t('wf.frame.vis.searchPath')}</option>
                                                 </select>
                                             </div>
                                         ),
                                     },
                                     {
                                         key: 'showEngine',
-                                        label: 'Engine-Typ',
+                                        label: t('wf.frame.vis.engineType'),
                                         hint: 'Badge: JS / TS / Blockly / Rules',
                                     },
-                                    { key: 'compact', label: 'Pfad-Zeile', invert: true },
+                                    { key: 'compact', label: t('wf.frame.vis.pathRow'), invert: true },
                                 );
                             if (config.type === 'shutter') {
                                 const circle = config.layout === 'circle';
                                 // Only with a tilt datapoint is there a tilt value to show.
                                 fields.push({
                                     key: 'showTiltValue',
-                                    label: 'Neigungswert',
-                                    hint: 'Prozentwert der Neigung neben dem Regler bzw. im Widget.',
+                                    label: t('wf.frame.vis.tiltValue'),
+                                    hint: t('wf.frame.vis.tiltValueHint'),
                                     hidden: !(o.tiltDp as string | undefined) || circle,
                                 });
                                 // The circle menu has no slider; its only "control button" is the stop entry.
@@ -11392,14 +11446,14 @@ function WidgetFrameInner({
                                     for (let i = 0; i < fields.length; i++) {
                                         if (fields[i].key === 'showSlider') fields[i] = { ...fields[i], hidden: true };
                                         if (fields[i].key === 'showControls')
-                                            fields[i] = { ...fields[i], label: 'Stopp im Kreis' };
+                                            fields[i] = { ...fields[i], label: t('wf.frame.vis.stopInCircle') };
                                     }
                             }
                             if (config.type === 'datepicker')
                                 // The own input pattern decides the fields itself; "Nur Uhrzeit" always has one.
                                 fields.push({
                                     key: 'showTime',
-                                    label: 'Uhrzeit-Eingabe',
+                                    label: t('wf.frame.vis.timeInput'),
                                     def: false,
                                     hidden: o.inputFormat === 'custom' || !!o.timeOnly,
                                 });
@@ -11468,7 +11522,7 @@ function WidgetFrameInner({
                                                         type="text"
                                                         value={(o.subtitle as string) ?? ''}
                                                         onChange={(e) => set({ subtitle: e.target.value || undefined })}
-                                                        placeholder="z.B. Erdgeschoss"
+                                                        placeholder={t('wf.frame.header.subtitlePh')}
                                                         className="w-full text-xs rounded-lg px-2.5 py-2 focus:outline-none"
                                                         style={hStyle}
                                                     />
@@ -11618,7 +11672,7 @@ function WidgetFrameInner({
                                                                         datapoint: e.target.value,
                                                                     })
                                                                 }
-                                                                placeholder="z.B. evcc.0.status.full"
+                                                                placeholder={t('wf.frame.evccDpPh')}
                                                                 className={`${inputCls} font-mono flex-1 min-w-0`}
                                                                 style={inputStyle}
                                                             />
@@ -11647,7 +11701,7 @@ function WidgetFrameInner({
                                                 </>
                                             </ConfigSection>
                                             <ConfigSection title={t('cfg.section.settings')} sectionKey="settings">
-                                                <SubGroup title="Format">
+                                                <SubGroup title={t('countdown.cfg.format')}>
                                                     <div>
                                                         <label
                                                             className="text-[11px] mb-1 block"
@@ -11698,7 +11752,7 @@ function WidgetFrameInner({
                                                             onChange={(e) =>
                                                                 set({ customFormat: e.target.value || undefined })
                                                             }
-                                                            placeholder="z.B. dd.MM.yyyy HH:mm"
+                                                            placeholder={t('wf.frame.clockFormatPh')}
                                                             className={`${inputCls} font-mono`}
                                                             style={inputStyle}
                                                         />
@@ -11706,7 +11760,7 @@ function WidgetFrameInner({
                                                             className="text-[10px] mt-1 leading-tight"
                                                             style={{ color: 'var(--text-secondary)' }}
                                                         >
-                                                            Tokens: HH mm ss dd MM yyyy EE EEEE MMMM ww SR SS CT REL
+                                                            {t('wf.frame.clockTokens')}
                                                         </p>
                                                     </div>
                                                     {(o.customFormat as string)?.trim() ? (
@@ -11851,15 +11905,15 @@ function WidgetFrameInner({
                                         onChange={(id) =>
                                             onConfigChange({ ...config, options: { ...config.options, statusDp: id } })
                                         }
-                                        placeholder="z.B. mqtt.1.plug1.stat.POWER"
-                                        hint="Separater Status-DP für Geräte, die Schalten und Rückmeldung trennen (z.B. Tasmota: cmnd.POWER schaltet, stat.POWER meldet ON/OFF). Zustand und Farben kommen dann von hier – geschrieben wird weiter auf den Hauptdatenpunkt. Leer = Hauptdatenpunkt."
+                                        placeholder={t('wf.frame.switch.statusDpPh')}
+                                        hint={t('wf.frame.switch.statusDpHint')}
                                     />
                                     <div>
                                         <label
                                             className="text-[11px] mb-1 block"
                                             style={{ color: 'var(--text-secondary)' }}
                                         >
-                                            An/Aus-Werte (optional)
+                                            {t('wf.frame.onOffValues')}
                                         </label>
                                         <div className="flex gap-1">
                                             <input
@@ -11874,7 +11928,7 @@ function WidgetFrameInner({
                                                         },
                                                     })
                                                 }
-                                                placeholder="AN: true"
+                                                placeholder={t('wf.frame.onTruePh')}
                                                 className="flex-1 text-xs rounded-lg px-2.5 py-2 focus:outline-none"
                                                 style={{
                                                     background: 'var(--app-bg)',
@@ -11894,7 +11948,7 @@ function WidgetFrameInner({
                                                         },
                                                     })
                                                 }
-                                                placeholder="AUS: false"
+                                                placeholder={t('wf.frame.offFalsePh')}
                                                 className="flex-1 text-xs rounded-lg px-2.5 py-2 focus:outline-none"
                                                 style={{
                                                     background: 'var(--app-bg)',
@@ -11907,7 +11961,7 @@ function WidgetFrameInner({
                                             className="text-[10px] mt-1"
                                             style={{ color: 'var(--text-secondary)', opacity: 0.7 }}
                                         >
-                                            Schreibwerte (z.B. 0/100, 0/255, true/false, an/aus). Leer = true/false.
+                                            {t('wf.frame.writeValuesHint')}
                                         </p>
                                     </div>
                                 </ConfigSection>
@@ -11927,19 +11981,22 @@ function WidgetFrameInner({
                                     return (
                                         <>
                                             <ConfigSection title={t('cfg.section.settings')} sectionKey="settings">
-                                                <SubGroup title="Auswertung">
+                                                <SubGroup title={t('wf.frame.stateImage.evaluation')}>
                                                     <div>
                                                         <label
                                                             className="text-[11px] font-medium mb-1 block"
                                                             style={{ color: 'var(--text-secondary)' }}
                                                         >
-                                                            Auswertung
+                                                            {t('wf.frame.stateImage.evaluation')}
                                                         </label>
                                                         <div className="flex gap-1">
                                                             {(
                                                                 [
-                                                                    ['boolean', 'Automatisch'],
-                                                                    ['condition', 'Bedingung'],
+                                                                    ['boolean', t('common.auto')],
+                                                                    [
+                                                                        'condition',
+                                                                        t('wf.frame.stateImage.modeCondition'),
+                                                                    ],
                                                                 ] as const
                                                             ).map(([mode, lbl]) => (
                                                                 <button
@@ -11968,7 +12025,7 @@ function WidgetFrameInner({
                                                                     className="text-[11px] shrink-0"
                                                                     style={{ color: 'var(--text-secondary)' }}
                                                                 >
-                                                                    An wenn
+                                                                    {t('wf.frame.onWhen')}
                                                                 </span>
                                                                 <select
                                                                     value={(o.stateOperator as string) ?? '>'}
@@ -12000,9 +12057,7 @@ function WidgetFrameInner({
                                                                 className="text-[10px] mt-1"
                                                                 style={{ color: 'var(--text-secondary)', opacity: 0.7 }}
                                                             >
-                                                                An bei true, Zahlen ungleich 0 und Texten wie ON; aus
-                                                                bei false, 0, off und leer. Andere Werte über Bedingung
-                                                                vergleichen.
+                                                                {t('wf.frame.switch.autoHint')}
                                                             </p>
                                                         )}
                                                     </div>
@@ -12017,10 +12072,10 @@ function WidgetFrameInner({
                                         {renderMainDpField()}
                                     </ConfigSection>
                                     <ConfigSection title={t('cfg.section.settings')} sectionKey="settings">
-                                        <SubGroup title="Format">
+                                        <SubGroup title={t('countdown.cfg.format')}>
                                             <ValueFormatRow
                                                 unit={config.options?.unit as string | undefined}
-                                                unitPlaceholder="z.B. °C, %, W"
+                                                unitPlaceholder={t('endpoints.dp.unitPh')}
                                                 onUnitChange={(v) =>
                                                     onConfigChange({
                                                         ...config,
@@ -12037,14 +12092,14 @@ function WidgetFrameInner({
                                                 }
                                             />
                                         </SubGroup>
-                                        <SubGroup title="HTML-Vorlage">
+                                        <SubGroup title={t('wf.frame.value.htmlTplTitle')}>
                                             <div>
                                                 <div className="flex items-center justify-between mb-1">
                                                     <label
                                                         className="text-[11px]"
                                                         style={{ color: 'var(--text-secondary)' }}
                                                     >
-                                                        HTML-Template (optional)
+                                                        {t('settings.frontend.headerDatapointTemplate')}
                                                     </label>
                                                     {((config.options?.htmlTemplate as string) ?? '').length > 0 && (
                                                         <button
@@ -12060,9 +12115,9 @@ function WidgetFrameInner({
                                                                 color: 'var(--text-secondary)',
                                                                 border: '1px solid var(--app-border)',
                                                             }}
-                                                            title="In Zwischenablage kopieren"
+                                                            title={t('wf.frame.copyToClipboard')}
                                                         >
-                                                            <Copy size={10} /> Kopieren
+                                                            <Copy size={10} /> {t('common.copy')}
                                                         </button>
                                                     )}
                                                 </div>
@@ -12083,28 +12138,31 @@ function WidgetFrameInner({
                                                     style={{ color: 'var(--text-secondary)', opacity: 0.6 }}
                                                 >
                                                     <p>
-                                                        <code>{'{dp}'}</code> = eigener Wert ·{' '}
-                                                        <code>{'{beliebige.dp.id}'}</code> = beliebiger anderer
-                                                        Datenpunkt (wird live abonniert)
+                                                        {tRich(t('wf.frame.value.tplDp'), {
+                                                            dp: <code>{'{dp}'}</code>,
+                                                            any: <code>{'{beliebige.dp.id}'}</code>,
+                                                        })}
                                                     </p>
                                                     <p>
-                                                        <code>{'{color}'}</code> = aktuelle Schwellwert-Farbe (z. B. für
-                                                        Icon/Text) · <code>{'{unit}'}</code> = Einheit
+                                                        {tRich(t('wf.frame.value.tplColor'), {
+                                                            color: <code>{'{color}'}</code>,
+                                                            unit: <code>{'{unit}'}</code>,
+                                                        })}
                                                     </p>
                                                     <p>
-                                                        JSON-Pfad-Suffix möglich:{' '}
-                                                        <code>{'{0_userdata.0.batterie?soc}'}</code> · Zahlen werden mit
-                                                        den eingestellten Nachkommastellen formatiert, fehlende Werte
-                                                        als {'„–“'}
+                                                        {tRich(t('wf.frame.value.tplJsonPath'), {
+                                                            ex: <code>{'{0_userdata.0.batterie?soc}'}</code>,
+                                                        })}
                                                     </p>
                                                     <p>
-                                                        Rechnen: <code>{'{0_userdata.0.Netz;round(0)}'}</code> ·{' '}
-                                                        <code>{'{a:dp1;b:dp2;a + b}'}</code> ·{' '}
-                                                        <code>{"{{ dp < 0 ? '#0f0' : '#f00' }}"}</code> — alle
-                                                        Operationen: Doku → Widgets → Bindings &amp; Berechnungen
+                                                        {tRich(t('wf.frame.value.tplCalc'), {
+                                                            a: <code>{'{0_userdata.0.Netz;round(0)}'}</code>,
+                                                            b: <code>{'{a:dp1;b:dp2;a + b}'}</code>,
+                                                            c: <code>{"{{ dp < 0 ? '#0f0' : '#f00' }}"}</code>,
+                                                        })}
                                                     </p>
                                                     <p>
-                                                        Beispiel:{' '}
+                                                        {t('wf.frame.value.tplExample')}{' '}
                                                         <code>
                                                             {
                                                                 '<span style="color:{color};font-size:2em">{dp}</span> {unit}'
@@ -12112,9 +12170,10 @@ function WidgetFrameInner({
                                                         </code>
                                                     </p>
                                                     <p>
-                                                        Bilder aus dem ioBroker-Dateisystem via{' '}
-                                                        <code>{'aura-file:'}</code>
-                                                        -Präfix in <code>{'<img src="…">'}</code>:{' '}
+                                                        {tRich(t('wf.frame.value.tplImages'), {
+                                                            prefix: <code>{'aura-file:'}</code>,
+                                                            img: <code>{'<img src="…">'}</code>,
+                                                        })}{' '}
                                                         <code>
                                                             {
                                                                 '<img src="aura-file:/opt/iobroker/iobroker-data/files/vis.0/Aura/icon.png" style="height:2em">'
@@ -12192,15 +12251,15 @@ function WidgetFrameInner({
                                                         className="text-[11px] font-medium mb-1 block"
                                                         style={{ color: 'var(--text-secondary)' }}
                                                     >
-                                                        Bedienelement
+                                                        {t('wf.frame.switch.control')}
                                                     </label>
                                                     <div className="flex gap-1">
                                                         {(
                                                             [
-                                                                ['toggle', 'Schiebeschalter'],
+                                                                ['toggle', t('wf.frame.dimmer.toggle')],
                                                                 ['checkbox', 'Checkbox'],
                                                                 ['icon', 'Icon'],
-                                                                ['image', 'Bild'],
+                                                                ['image', t('widget.image')],
                                                                 ['button', 'Button'],
                                                             ] as const
                                                         ).map(([val, lbl]) => (
@@ -12229,7 +12288,9 @@ function WidgetFrameInner({
                                                     <>
                                                         {(['on', 'off'] as const).map((state) => {
                                                             const isOnState = state === 'on';
-                                                            const stateLabel = isOnState ? 'AN' : 'AUS';
+                                                            const stateLabel = isOnState
+                                                                ? t('toggle.onCaps')
+                                                                : t('toggle.offCaps');
                                                             const iconName = isOnState ? onIconName : offIconName;
                                                             const color = isOnState ? onColor : offColor;
                                                             const Preview = isOnState ? OnPreview : OffPreview;
@@ -12283,7 +12344,7 @@ function WidgetFrameInner({
                                                                                             : 'var(--text-secondary)',
                                                                                     }}
                                                                                 >
-                                                                                    {iconName ?? 'Icon wählen…'}
+                                                                                    {iconName ?? t('wf.frame.pickIcon')}
                                                                                 </span>
                                                                             </button>
                                                                             {pickerOpen && (
@@ -12303,7 +12364,9 @@ function WidgetFrameInner({
                                                                         <ColorPicker
                                                                             value={color}
                                                                             onChange={(v) => set({ [optColorKey]: v })}
-                                                                            title={`Farbe ${stateLabel}`}
+                                                                            title={t('wf.frame.colorOf', {
+                                                                                state: stateLabel,
+                                                                            })}
                                                                             className="w-8 h-9 rounded cursor-pointer shrink-0 p-0.5"
                                                                             style={{
                                                                                 background: 'var(--app-bg)',
@@ -12320,7 +12383,7 @@ function WidgetFrameInner({
                                                                     className="text-[11px]"
                                                                     style={{ color: 'var(--text-secondary)' }}
                                                                 >
-                                                                    Icon-Größe
+                                                                    {t('settings.frontend.layoutDrawerIconSize')}
                                                                 </label>
                                                                 <span
                                                                     className="text-[11px] tabular-nums"
@@ -12350,12 +12413,12 @@ function WidgetFrameInner({
                                                             className="text-[11px]"
                                                             style={{ color: 'var(--text-secondary)' }}
                                                         >
-                                                            Farbe AN
+                                                            {t('wf.frame.dimmer.colorOn')}
                                                         </label>
                                                         <ColorPicker
                                                             value={onColor}
                                                             onChange={(v) => set({ onColor: v })}
-                                                            title="Farbe AN"
+                                                            title={t('wf.frame.dimmer.colorOn')}
                                                             className="w-8 h-9 rounded cursor-pointer shrink-0 p-0.5"
                                                             style={{
                                                                 background: 'var(--app-bg)',
@@ -12369,7 +12432,11 @@ function WidgetFrameInner({
                                                         {(['onImage', 'offImage'] as const).map((optKey) => (
                                                             <ImageSourceField
                                                                 key={optKey}
-                                                                label={optKey === 'onImage' ? 'Bild AN' : 'Bild AUS'}
+                                                                label={
+                                                                    optKey === 'onImage'
+                                                                        ? t('wf.frame.switch.imageOn')
+                                                                        : t('wf.frame.switch.imageOff')
+                                                                }
                                                                 value={o[optKey] as string | undefined}
                                                                 onChange={(v) => set({ [optKey]: v })}
                                                             />
@@ -12381,7 +12448,7 @@ function WidgetFrameInner({
                                                                     className="text-[11px]"
                                                                     style={{ color: 'var(--text-secondary)' }}
                                                                 >
-                                                                    Bildgröße
+                                                                    {t('slideshow.cfg.fit')}
                                                                 </label>
                                                                 <span
                                                                     className="text-[11px] tabular-nums"
@@ -12417,7 +12484,9 @@ function WidgetFrameInner({
                                                             <>
                                                                 {(['on', 'off'] as const).map((state) => {
                                                                     const isOnState = state === 'on';
-                                                                    const stateLabel = isOnState ? 'AN' : 'AUS';
+                                                                    const stateLabel = isOnState
+                                                                        ? t('toggle.onCaps')
+                                                                        : t('toggle.offCaps');
                                                                     const textKey = isOnState ? 'onText' : 'offText';
                                                                     const bgKey = isOnState
                                                                         ? 'buttonOnColor'
@@ -12458,7 +12527,10 @@ function WidgetFrameInner({
                                                                                     onChange={(v) =>
                                                                                         set({ [bgKey]: v })
                                                                                     }
-                                                                                    title={`Hintergrundfarbe ${stateLabel}`}
+                                                                                    title={t(
+                                                                                        'wf.frame.switch.bgColorOf',
+                                                                                        { state: stateLabel },
+                                                                                    )}
                                                                                     className="w-8 h-9 rounded cursor-pointer shrink-0 p-0.5"
                                                                                     style={fieldSty}
                                                                                 />
@@ -12470,7 +12542,10 @@ function WidgetFrameInner({
                                                                                     onChange={(v) =>
                                                                                         set({ [fgKey]: v })
                                                                                     }
-                                                                                    title={`Textfarbe ${stateLabel}`}
+                                                                                    title={t(
+                                                                                        'wf.frame.switch.textColorOf',
+                                                                                        { state: stateLabel },
+                                                                                    )}
                                                                                     className="w-8 h-9 rounded cursor-pointer shrink-0 p-0.5"
                                                                                     style={fieldSty}
                                                                                 />
@@ -12485,8 +12560,7 @@ function WidgetFrameInner({
                                                                         opacity: 0.7,
                                                                     }}
                                                                 >
-                                                                    Beschriftung · Hintergrund · Text. Leere
-                                                                    Beschriftung = AN/AUS.
+                                                                    {t('wf.frame.switch.buttonHint')}
                                                                 </p>
                                                                 <div>
                                                                     <div className="flex items-center justify-between mb-1">
@@ -12494,7 +12568,7 @@ function WidgetFrameInner({
                                                                             className="text-[11px]"
                                                                             style={{ color: 'var(--text-secondary)' }}
                                                                         >
-                                                                            Buttongröße
+                                                                            {t('wf.frame.switch.buttonSize')}
                                                                         </label>
                                                                         <span
                                                                             className="text-[11px] tabular-nums"
@@ -12527,13 +12601,13 @@ function WidgetFrameInner({
                                                             className="text-[11px] font-medium"
                                                             style={{ color: 'var(--text-secondary)' }}
                                                         >
-                                                            Taster-Modus
+                                                            {t('wf.frame.switch.pulse')}
                                                         </label>
                                                         <p
                                                             className="text-[10px]"
                                                             style={{ color: 'var(--text-secondary)', opacity: 0.7 }}
                                                         >
-                                                            Kurz true, danach automatisch false
+                                                            {t('wf.frame.switch.pulseHint')}
                                                         </p>
                                                     </div>
                                                     <button
@@ -12557,7 +12631,7 @@ function WidgetFrameInner({
                                                             className="text-[11px] mb-1 block"
                                                             style={{ color: 'var(--text-secondary)' }}
                                                         >
-                                                            Impulsdauer (ms)
+                                                            {t('wf.frame.switch.pulseMs')}
                                                         </label>
                                                         <input
                                                             type="number"
@@ -12588,13 +12662,13 @@ function WidgetFrameInner({
                                                             className="text-[11px] font-medium"
                                                             style={{ color: 'var(--text-secondary)' }}
                                                         >
-                                                            Sicherheitsabfrage
+                                                            {t('wf.frame.input.confirm')}
                                                         </label>
                                                         <p
                                                             className="text-[10px]"
                                                             style={{ color: 'var(--text-secondary)', opacity: 0.7 }}
                                                         >
-                                                            Bestätigung vor dem Schalten
+                                                            {t('wf.frame.input.confirmBefore')}
                                                         </p>
                                                     </div>
                                                     <button
@@ -12618,13 +12692,13 @@ function WidgetFrameInner({
                                                             className="text-[11px] mb-1 block"
                                                             style={{ color: 'var(--text-secondary)' }}
                                                         >
-                                                            Abfragetext (optional)
+                                                            {t('wf.frame.input.confirmText')}
                                                         </label>
                                                         <input
                                                             type="text"
                                                             value={(o.confirmText as string) ?? ''}
                                                             onChange={(e) => set({ confirmText: e.target.value })}
-                                                            placeholder="Wirklich schalten?"
+                                                            placeholder={t('widget.confirm.defaultPrompt')}
                                                             className="w-full text-xs rounded-lg px-2.5 py-2 focus:outline-none"
                                                             style={{
                                                                 background: 'var(--app-bg)',
@@ -12645,10 +12719,10 @@ function WidgetFrameInner({
                                     onConfigChange={onConfigChange}
                                     mainDpField={renderMainDpField()}
                                     afterRange={
-                                        <SubGroup title="Format">
+                                        <SubGroup title={t('countdown.cfg.format')}>
                                             <ValueFormatRow
                                                 unit={config.options?.unit as string | undefined}
-                                                unitPlaceholder="z.B. °C, %, W"
+                                                unitPlaceholder={t('endpoints.dp.unitPh')}
                                                 onUnitChange={(v) =>
                                                     onConfigChange({
                                                         ...config,
@@ -12734,7 +12808,7 @@ function WidgetFrameInner({
                                                     className="text-[11px]"
                                                     style={{ color: 'var(--text-secondary)' }}
                                                 >
-                                                    Farbe aus Farbzone
+                                                    {t('wf.frame.gauge.colorFromZone')}
                                                 </label>
                                                 <button
                                                     onClick={() => set({ [key]: !on })}
@@ -12756,13 +12830,13 @@ function WidgetFrameInner({
                                             <ConfigSection title={t('cfg.section.datapoints')} sectionKey="datapoints">
                                                 <>
                                                     {renderMainDpField()}
-                                                    <SubGroup title="Zeiger 1">
+                                                    <SubGroup title={t('wf.frame.gauge.pointer1')}>
                                                         <div>
                                                             <label
                                                                 className="text-[11px] mb-1 block"
                                                                 style={{ color: 'var(--text-secondary)' }}
                                                             >
-                                                                Zeiger 1 – Datenpunkt
+                                                                {t('wf.frame.gauge.pointer1Dp')}
                                                             </label>
                                                             <div
                                                                 className="text-[10px] py-2 px-2.5 rounded-lg font-mono truncate"
@@ -12796,7 +12870,7 @@ function WidgetFrameInner({
                                                                     className="text-[11px] mb-1 block"
                                                                     style={{ color: 'var(--text-secondary)' }}
                                                                 >
-                                                                    Zeiger 1 – Bezeichnung
+                                                                    {t('wf.frame.gauge.pointer1Label')}
                                                                 </label>
                                                                 <input
                                                                     type="text"
@@ -12806,7 +12880,7 @@ function WidgetFrameInner({
                                                                             pointer1Label: e.target.value || undefined,
                                                                         })
                                                                     }
-                                                                    placeholder="z.B. Innen"
+                                                                    placeholder={t('wf.frame.gauge.pointer1LabelPh')}
                                                                     className={gCls}
                                                                     style={gSty}
                                                                 />
@@ -12818,19 +12892,19 @@ function WidgetFrameInner({
                                                                             opacity: 0.7,
                                                                         }}
                                                                     >
-                                                                        Sichtbar, sobald {'„Wert als Badge“'} aktiv ist
+                                                                        {t('wf.frame.gauge.pointerVisibleHint')}
                                                                     </p>
                                                                 )}
                                                             </div>
                                                         </div>
                                                     </SubGroup>
-                                                    <SubGroup title="Zeiger 2">
+                                                    <SubGroup title={t('wf.frame.gauge.pointer2')}>
                                                         <div>
                                                             <label
                                                                 className="text-[11px] mb-1 block"
                                                                 style={{ color: 'var(--text-secondary)' }}
                                                             >
-                                                                Zeiger 2 – Datenpunkt
+                                                                {t('wf.frame.gauge.pointer2Dp')}
                                                             </label>
                                                             <div className="flex gap-1">
                                                                 <input
@@ -12842,7 +12916,7 @@ function WidgetFrameInner({
                                                                                 e.target.value || undefined,
                                                                         })
                                                                     }
-                                                                    placeholder="Datenpunkt-ID (leer = deaktiviert)"
+                                                                    placeholder={t('wf.frame.gauge.pointerDpPh')}
                                                                     className={`${gCls} font-mono flex-1 min-w-0`}
                                                                     style={gSty}
                                                                 />
@@ -12884,7 +12958,7 @@ function WidgetFrameInner({
                                                                         className="text-[11px] mb-1 block"
                                                                         style={{ color: 'var(--text-secondary)' }}
                                                                     >
-                                                                        Zeiger 2 – Bezeichnung
+                                                                        {t('wf.frame.gauge.pointer2Label')}
                                                                     </label>
                                                                     <input
                                                                         type="text"
@@ -12895,7 +12969,9 @@ function WidgetFrameInner({
                                                                                     e.target.value || undefined,
                                                                             })
                                                                         }
-                                                                        placeholder="z.B. Außen"
+                                                                        placeholder={t(
+                                                                            'wf.frame.gauge.pointer2LabelPh',
+                                                                        )}
                                                                         className={gCls}
                                                                         style={gSty}
                                                                     />
@@ -12903,13 +12979,13 @@ function WidgetFrameInner({
                                                             </div>
                                                         )}
                                                     </SubGroup>
-                                                    <SubGroup title="Zeiger 3">
+                                                    <SubGroup title={t('wf.frame.gauge.pointer3')}>
                                                         <div>
                                                             <label
                                                                 className="text-[11px] mb-1 block"
                                                                 style={{ color: 'var(--text-secondary)' }}
                                                             >
-                                                                Zeiger 3 – Datenpunkt
+                                                                {t('wf.frame.gauge.pointer3Dp')}
                                                             </label>
                                                             <div className="flex gap-1">
                                                                 <input
@@ -12921,7 +12997,7 @@ function WidgetFrameInner({
                                                                                 e.target.value || undefined,
                                                                         })
                                                                     }
-                                                                    placeholder="Datenpunkt-ID (leer = deaktiviert)"
+                                                                    placeholder={t('wf.frame.gauge.pointerDpPh')}
                                                                     className={`${gCls} font-mono flex-1 min-w-0`}
                                                                     style={gSty}
                                                                 />
@@ -12963,7 +13039,7 @@ function WidgetFrameInner({
                                                                         className="text-[11px] mb-1 block"
                                                                         style={{ color: 'var(--text-secondary)' }}
                                                                     >
-                                                                        Zeiger 3 – Bezeichnung
+                                                                        {t('wf.frame.gauge.pointer3Label')}
                                                                     </label>
                                                                     <input
                                                                         type="text"
@@ -12974,7 +13050,9 @@ function WidgetFrameInner({
                                                                                     e.target.value || undefined,
                                                                             })
                                                                         }
-                                                                        placeholder="z.B. Keller"
+                                                                        placeholder={t(
+                                                                            'wf.frame.gauge.pointer3LabelPh',
+                                                                        )}
                                                                         className={gCls}
                                                                         style={gSty}
                                                                     />
@@ -12985,7 +13063,7 @@ function WidgetFrameInner({
                                                 </>
                                             </ConfigSection>
                                             <ConfigSection title={t('cfg.section.settings')} sectionKey="settings">
-                                                <SubGroup title="Skala">
+                                                <SubGroup title={t('widgetLayouts.knobScale')}>
                                                     <div className="flex gap-2">
                                                         <div className="flex-1">
                                                             <label
@@ -13056,7 +13134,7 @@ function WidgetFrameInner({
                                                                 className="text-[11px] mb-1 block"
                                                                 style={{ color: 'var(--text-secondary)' }}
                                                             >
-                                                                Bogenbreite
+                                                                {t('wf.gauge.strokeWidth')}
                                                             </label>
                                                             <input
                                                                 type="number"
@@ -13075,7 +13153,7 @@ function WidgetFrameInner({
                                                                 className="text-[11px] mb-1 block"
                                                                 style={{ color: 'var(--text-secondary)' }}
                                                             >
-                                                                Schriftgröße Wert
+                                                                {t('wf.frame.gauge.valueFont')}
                                                             </label>
                                                             <input
                                                                 type="number"
@@ -13096,13 +13174,13 @@ function WidgetFrameInner({
                                                                 className="text-[11px] font-medium"
                                                                 style={{ color: 'var(--text-secondary)' }}
                                                             >
-                                                                Dynamisches Maximum
+                                                                {t('wf.gauge.dynamicMax')}
                                                             </label>
                                                             <p
                                                                 className="text-[10px]"
                                                                 style={{ color: 'var(--text-secondary)', opacity: 0.7 }}
                                                             >
-                                                                Max auf aktuellen Wert ausweiten
+                                                                {t('wf.frame.gauge.dynMaxHint')}
                                                             </p>
                                                         </div>
                                                         <button
@@ -13123,13 +13201,13 @@ function WidgetFrameInner({
                                                 </SubGroup>
                                             </ConfigSection>
                                             <ConfigSection title={t('cfg.section.look')} sectionKey="look">
-                                                <SubGroup title="Farbzonen">
+                                                <SubGroup title={t('wf.gauge.colorZones')}>
                                                     <div className="flex items-center justify-between">
                                                         <label
                                                             className="text-[11px]"
                                                             style={{ color: 'var(--text-secondary)' }}
                                                         >
-                                                            Farbzonen aktiv
+                                                            {t('wf.frame.zonesActive')}
                                                         </label>
                                                         <button
                                                             onClick={() => set({ colorZones: !colorZones })}
@@ -13257,7 +13335,9 @@ function WidgetFrameInner({
                                                                                         }}
                                                                                     >
                                                                                         Zone {i + 1}{' '}
-                                                                                        {isLast ? '(Rest)' : 'bis'}
+                                                                                        {isLast
+                                                                                            ? t('wf.frame.zoneRest')
+                                                                                            : t('announce.to')}
                                                                                     </label>
                                                                                     {isLast ? (
                                                                                         <div
@@ -13269,7 +13349,9 @@ function WidgetFrameInner({
                                                                                                 border: '1px solid var(--app-border)',
                                                                                             }}
                                                                                         >
-                                                                                            bis {max}
+                                                                                            {t('wf.frame.zoneUpToMax', {
+                                                                                                max,
+                                                                                            })}
                                                                                         </div>
                                                                                     ) : (
                                                                                         <input
@@ -13299,7 +13381,7 @@ function WidgetFrameInner({
                                                                             border: '1px solid var(--app-border)',
                                                                         }}
                                                                     >
-                                                                        + Zone hinzufügen
+                                                                        {t('wf.frame.addZone')}
                                                                     </button>
                                                                 </div>
                                                             );
@@ -13350,7 +13432,7 @@ function WidgetFrameInner({
                                                 />
                                             </ConfigSection>
                                             <ConfigSection title={t('cfg.section.settings')} sectionKey="settings">
-                                                <SubGroup title="Skala">
+                                                <SubGroup title={t('widgetLayouts.knobScale')}>
                                                     <div className="flex gap-2">
                                                         <div className="flex-1">
                                                             <label
@@ -13391,7 +13473,7 @@ function WidgetFrameInner({
                                                                 className="text-[11px] mb-1 block"
                                                                 style={{ color: 'var(--text-secondary)' }}
                                                             >
-                                                                Schrittweite
+                                                                {t('wf.thermo.step')}
                                                             </label>
                                                             <input
                                                                 type="number"
@@ -13432,7 +13514,7 @@ function WidgetFrameInner({
                                                                 className="text-[11px] mb-1 block"
                                                                 style={{ color: 'var(--text-secondary)' }}
                                                             >
-                                                                Stil des Drehknopfes
+                                                                {t('wf.frame.knob.dialStyle')}
                                                             </label>
                                                             <select
                                                                 value={dialStyle}
@@ -13440,16 +13522,21 @@ function WidgetFrameInner({
                                                                 className={kCls}
                                                                 style={kSty}
                                                             >
-                                                                <option value="bogen">Bogen</option>
-                                                                <option value="skala">Skala</option>
-                                                                <option value="endless">Endlos (3D)</option>
+                                                                <option value="bogen">{t('theme.vars.elArc')}</option>
+                                                                <option value="skala">
+                                                                    {t('widgetLayouts.knobScale')}
+                                                                </option>
+                                                                <option value="endless">
+                                                                    {t('widgetLayouts.knobEndless')}
+                                                                </option>
                                                             </select>
                                                             <p
                                                                 className="text-[10px] mt-1"
                                                                 style={{ color: 'var(--text-secondary)', opacity: 0.7 }}
                                                             >
-                                                                Wähle das Aussehen des Knopfes, der im Custom-Raster als
-                                                                Komponente <code>dial</code> erscheint.
+                                                                {tRich(t('wf.frame.knob.dialStyleHint'), {
+                                                                    dial: <code>dial</code>,
+                                                                })}
                                                             </p>
                                                         </div>
                                                     )}
@@ -13458,7 +13545,7 @@ function WidgetFrameInner({
                                                             className="text-[11px] mb-1 block"
                                                             style={{ color: 'var(--text-secondary)' }}
                                                         >
-                                                            Zeiger-Form
+                                                            {t('wf.frame.knob.pointerStyle')}
                                                         </label>
                                                         <select
                                                             value={pointerStyle}
@@ -13466,9 +13553,11 @@ function WidgetFrameInner({
                                                             className={kCls}
                                                             style={kSty}
                                                         >
-                                                            <option value="line">Linie</option>
-                                                            <option value="circle">Punkt</option>
-                                                            <option value="arrow">Pfeil</option>
+                                                            <option value="line">{t('echart.line')}</option>
+                                                            <option value="circle">{t('badge.styleDot')}</option>
+                                                            <option value="arrow">
+                                                                {t('wf.frame.knob.pointerArrow')}
+                                                            </option>
                                                         </select>
                                                     </div>
                                                     {!isEndless && (
@@ -13479,7 +13568,7 @@ function WidgetFrameInner({
                                                                         className="text-[11px] mb-1 block"
                                                                         style={{ color: 'var(--text-secondary)' }}
                                                                     >
-                                                                        Startwinkel (°)
+                                                                        {t('wf.frame.knob.startAngle')}
                                                                     </label>
                                                                     <input
                                                                         type="number"
@@ -13496,7 +13585,7 @@ function WidgetFrameInner({
                                                                         className="text-[11px] mb-1 block"
                                                                         style={{ color: 'var(--text-secondary)' }}
                                                                     >
-                                                                        Endwinkel (°)
+                                                                        {t('wf.frame.knob.endAngle')}
                                                                     </label>
                                                                     <input
                                                                         type="number"
@@ -13513,8 +13602,7 @@ function WidgetFrameInner({
                                                                 className="text-[10px]"
                                                                 style={{ color: 'var(--text-secondary)', opacity: 0.7 }}
                                                             >
-                                                                0° = 3 Uhr, 90° = 6 Uhr, 180° = 9 Uhr, 270° = 12 Uhr.
-                                                                Standard 135 → 405 ergibt 270°-Bogen mit Öffnung unten.
+                                                                {t('wf.frame.knob.angleHint')}
                                                             </p>
                                                             {!isScale && (
                                                                 <div className="flex gap-2">
@@ -13523,7 +13611,7 @@ function WidgetFrameInner({
                                                                             className="text-[11px] mb-1 block"
                                                                             style={{ color: 'var(--text-secondary)' }}
                                                                         >
-                                                                            Bogenbreite
+                                                                            {t('wf.gauge.strokeWidth')}
                                                                         </label>
                                                                         <input
                                                                             type="number"
@@ -13559,7 +13647,7 @@ function WidgetFrameInner({
                                                                         className="text-[11px] mb-1 block"
                                                                         style={{ color: 'var(--text-secondary)' }}
                                                                     >
-                                                                        Akzentfarbe (Bogen & Zeiger)
+                                                                        {t('wf.frame.knob.accent')}
                                                                     </label>
                                                                     <input
                                                                         type="text"
@@ -13581,7 +13669,7 @@ function WidgetFrameInner({
                                                                 className="text-[11px] mb-1 block"
                                                                 style={{ color: 'var(--text-secondary)' }}
                                                             >
-                                                                Anzahl Beschriftungen
+                                                                {t('wf.frame.knob.labelCount')}
                                                             </label>
                                                             <input
                                                                 type="number"
@@ -13603,8 +13691,8 @@ function WidgetFrameInner({
                                                                 style={{ color: 'var(--text-secondary)', opacity: 0.7 }}
                                                             >
                                                                 {isScale
-                                                                    ? 'Zahlenlabels am Bogen. Standard 11 → 0, 10, …, 100 für Bereich 0–100.'
-                                                                    : 'Hauptmarken mit Zahlenlabel um die Scheibe. Standard 10 → Beschriftung in Schritten von (Max−Min)/10.'}
+                                                                    ? t('wf.frame.knob.labelsHintScale')
+                                                                    : t('wf.frame.knob.labelsHintDisc')}
                                                             </p>
                                                         </div>
                                                     )}
@@ -13618,13 +13706,13 @@ function WidgetFrameInner({
                                                                 className="text-[11px] font-medium"
                                                                 style={{ color: 'var(--text-secondary)' }}
                                                             >
-                                                                Nur Anzeige (read-only)
+                                                                {t('wf.frame.knob.readOnly')}
                                                             </label>
                                                             <p
                                                                 className="text-[10px]"
                                                                 style={{ color: 'var(--text-secondary)', opacity: 0.7 }}
                                                             >
-                                                                Drehen deaktivieren – nur Wert anzeigen
+                                                                {t('wf.frame.knob.readOnlyHint')}
                                                             </p>
                                                         </div>
                                                         <button
@@ -13780,13 +13868,13 @@ function WidgetFrameInner({
                                     return (
                                         <>
                                             <ConfigSection title={t('cfg.section.datapoints')} sectionKey="datapoints">
-                                                <SubGroup title="Quelle">
+                                                <SubGroup title={t('menuItem.widget.source')}>
                                                     <div>
                                                         <label
                                                             className="text-[11px] mb-1 block"
                                                             style={{ color: 'var(--text-secondary)' }}
                                                         >
-                                                            URL-Quelle
+                                                            {t('wf.frame.iframe.urlSource')}
                                                         </label>
                                                         <div className="flex gap-1">
                                                             {(['static', 'datapoint'] as const).map((m) => (
@@ -13806,7 +13894,9 @@ function WidgetFrameInner({
                                                                         border: '1px solid var(--app-border)',
                                                                     }}
                                                                 >
-                                                                    {m === 'static' ? 'Direkte URL' : 'Datenpunkt'}
+                                                                    {m === 'static'
+                                                                        ? t('wf.frame.directUrl')
+                                                                        : t('settings.tabBar.itemTypeDatapoint')}
                                                                 </button>
                                                             ))}
                                                         </div>
@@ -13840,12 +13930,9 @@ function WidgetFrameInner({
                                                                         className="text-[10px] mt-1 leading-tight"
                                                                         style={{ color: '#f59e0b' }}
                                                                     >
-                                                                        ⚠ Mixed Content: Aura läuft über HTTPS, die
-                                                                        Stream-URL ist HTTP. Desktop-Browser erlauben
-                                                                        dies oft, mobile WebViews (z.B. Fully Kiosk)
-                                                                        blockieren es. Lösung: in Fully Kiosk → Advanced
-                                                                        Web Settings → <em>Allow Mixed Content</em>{' '}
-                                                                        aktivieren, oder go2rtc per HTTPS bereitstellen.
+                                                                        {tRich(t('wf.frame.camera.mixedContent'), {
+                                                                            opt: <em>Allow Mixed Content</em>,
+                                                                        })}
                                                                     </p>
                                                                 );
                                                             })()}
@@ -13858,9 +13945,9 @@ function WidgetFrameInner({
                                                                 className="text-[11px] mb-1 block"
                                                                 style={{ color: 'var(--text-secondary)' }}
                                                             >
-                                                                URL-Datenpunkt{' '}
+                                                                {t('wf.frame.iframe.urlDp')}{' '}
                                                                 <span style={{ opacity: 0.6 }}>
-                                                                    (Wert = Stream-URL)
+                                                                    {t('wf.frame.camera.urlDpNote')}
                                                                 </span>
                                                             </label>
                                                             <div className="flex gap-1">
@@ -13897,7 +13984,7 @@ function WidgetFrameInner({
                                                             className="text-[11px] mb-1 block"
                                                             style={{ color: 'var(--text-secondary)' }}
                                                         >
-                                                            Aktualisierung (Sek., 0 = MJPEG)
+                                                            {t('wf.camera.refresh')}
                                                         </label>
                                                         <input
                                                             type="number"
@@ -13915,8 +14002,10 @@ function WidgetFrameInner({
                                                             className="text-[11px] mb-1 block"
                                                             style={{ color: 'var(--text-secondary)' }}
                                                         >
-                                                            Neu laden bei Änderung von{' '}
-                                                            <span style={{ opacity: 0.6 }}>(Datenpunkt)</span>
+                                                            {t('wf.frame.reloadOnChange')}{' '}
+                                                            <span style={{ opacity: 0.6 }}>
+                                                                {t('wf.frame.dpParen')}
+                                                            </span>
                                                         </label>
                                                         <div className="flex gap-1">
                                                             <input
@@ -13925,7 +14014,7 @@ function WidgetFrameInner({
                                                                 onChange={(e) =>
                                                                     set({ reloadDp: e.target.value || undefined })
                                                                 }
-                                                                placeholder="z.B. 0_userdata.0.snapshotSaved"
+                                                                placeholder={t('wf.frame.reloadDpPh')}
                                                                 className={`flex-1 ${cCls} font-mono min-w-0`}
                                                                 style={cSty}
                                                             />
@@ -13945,14 +14034,16 @@ function WidgetFrameInner({
                                                         </div>
                                                     </div>
                                                 </SubGroup>
-                                                <SubGroup title="Aufwecken">
+                                                <SubGroup title={t('wf.frame.camera.wake')}>
                                                     <div>
                                                         <label
                                                             className="text-[11px] mb-1 block"
                                                             style={{ color: 'var(--text-secondary)' }}
                                                         >
-                                                            Wake-Up Datenpunkt{' '}
-                                                            <span style={{ opacity: 0.6 }}>(optional, z.B. Eufy)</span>
+                                                            {t('wf.frame.camera.wakeDp')}{' '}
+                                                            <span style={{ opacity: 0.6 }}>
+                                                                {t('wf.frame.camera.wakeDpNote')}
+                                                            </span>
                                                         </label>
                                                         <div className="flex gap-1">
                                                             <input
@@ -13985,8 +14076,8 @@ function WidgetFrameInner({
                                                             style={{ color: 'var(--text-secondary)' }}
                                                         >
                                                             {(o.wakeUpDp as string)
-                                                                ? 'Wake-Up Auslöser'
-                                                                : 'Stream starten'}
+                                                                ? t('wf.frame.camera.wakeTrigger')
+                                                                : t('wf.frame.camera.startStream')}
                                                         </label>
                                                         <select
                                                             value={
@@ -14002,10 +14093,16 @@ function WidgetFrameInner({
                                                             style={cSty}
                                                         >
                                                             {!(o.wakeUpDp as string) && (
-                                                                <option value="auto">Sofort beim Anzeigen</option>
+                                                                <option value="auto">
+                                                                    {t('wf.frame.camera.wakeImmediate')}
+                                                                </option>
                                                             )}
-                                                            <option value="onClick">Manuell (bei Klick)</option>
-                                                            <option value="onView">Bei Sicht (Viewport)</option>
+                                                            <option value="onClick">
+                                                                {t('wf.frame.camera.wakeManual')}
+                                                            </option>
+                                                            <option value="onView">
+                                                                {t('wf.frame.camera.wakeViewport')}
+                                                            </option>
                                                         </select>
                                                     </div>
                                                     {(o.wakeUpDp as string) && (
@@ -14014,7 +14111,7 @@ function WidgetFrameInner({
                                                                 className="text-[11px] mb-1 block"
                                                                 style={{ color: 'var(--text-secondary)' }}
                                                             >
-                                                                Bereit-Signal (optional)
+                                                                {t('wf.frame.camera.readyDp')}
                                                             </label>
                                                             <div className="flex gap-1">
                                                                 <input
@@ -14046,9 +14143,7 @@ function WidgetFrameInner({
                                                                 className="text-[10px] mt-1"
                                                                 style={{ color: 'var(--text-secondary)' }}
                                                             >
-                                                                Stream startet, sobald sich dieser Datenpunkt nach dem
-                                                                Wecken ändert (statt nach fester Wartezeit), z. B. bei
-                                                                Ring nach Ende der Aufnahme.
+                                                                {t('wf.frame.camera.readyHint')}
                                                             </p>
                                                         </div>
                                                     )}
@@ -14058,7 +14153,7 @@ function WidgetFrameInner({
                                                                 className="text-[11px] mb-1 block"
                                                                 style={{ color: 'var(--text-secondary)' }}
                                                             >
-                                                                Wartezeit nach Wake-Up (Sek.)
+                                                                {t('wf.frame.camera.wakeDelay')}
                                                             </label>
                                                             <input
                                                                 type="number"
@@ -14081,7 +14176,7 @@ function WidgetFrameInner({
                                                                 className="text-[11px] mb-1 block"
                                                                 style={{ color: 'var(--text-secondary)' }}
                                                             >
-                                                                Stream-Timeout (Sek., 0 = deaktiviert)
+                                                                {t('wf.frame.camera.timeout')}
                                                             </label>
                                                             <input
                                                                 type="number"
@@ -14096,20 +14191,20 @@ function WidgetFrameInner({
                                                         </div>
                                                     )}
                                                 </SubGroup>
-                                                <SubGroup title="Gegensprechen">
+                                                <SubGroup title={t('wf.frame.camera.intercom')}>
                                                     <div className="flex items-center justify-between gap-2">
                                                         <div className="min-w-0">
                                                             <label
                                                                 className="text-[11px] block"
                                                                 style={{ color: 'var(--text-secondary)' }}
                                                             >
-                                                                Annehmen-Button
+                                                                {t('wf.frame.camera.answer')}
                                                             </label>
                                                             <p
                                                                 className="text-[10px]"
                                                                 style={{ color: 'var(--text-secondary)', opacity: 0.6 }}
                                                             >
-                                                                Mikrofon des Geräts über go2rtc an die Klingel
+                                                                {t('wf.frame.camera.answerHint')}
                                                             </p>
                                                         </div>
                                                         <button
@@ -14136,13 +14231,9 @@ function WidgetFrameInner({
                                                                     camUrlMode === 'static' &&
                                                                     !/webrtc\.html/i.test(url)
                                                                 )
-                                                                    notes.push(
-                                                                        'Stream-URL muss go2rtc webrtc.html sein (…/webrtc.html?src=<stream>).',
-                                                                    );
+                                                                    notes.push(t('wf.frame.camera.needWebrtc'));
                                                                 if (!window.isSecureContext)
-                                                                    notes.push(
-                                                                        'Aura läuft nicht über HTTPS – das Mikrofon gibt der Browser dann nicht frei.',
-                                                                    );
+                                                                    notes.push(t('wf.frame.camera.noHttps'));
                                                                 return notes.map((n) => (
                                                                     <p
                                                                         key={n}
@@ -14158,9 +14249,9 @@ function WidgetFrameInner({
                                                                     className="text-[11px] mb-1 block"
                                                                     style={{ color: 'var(--text-secondary)' }}
                                                                 >
-                                                                    Gesprächs-Datenpunkt{' '}
+                                                                    {t('wf.frame.camera.talkDp')}{' '}
                                                                     <span style={{ opacity: 0.6 }}>
-                                                                        (optional, true = angenommen)
+                                                                        {t('wf.frame.camera.talkDpNote')}
                                                                     </span>
                                                                 </label>
                                                                 <div className="flex gap-1">
@@ -14230,7 +14321,9 @@ function WidgetFrameInner({
                                                                                     color: 'var(--text-secondary)',
                                                                                 }}
                                                                             >
-                                                                                <span>Video-Anteil</span>
+                                                                                <span>
+                                                                                    {t('wf.frame.camera.videoShare')}
+                                                                                </span>
                                                                                 <span className="font-mono">
                                                                                     {ratio}%
                                                                                 </span>
@@ -14258,9 +14351,9 @@ function WidgetFrameInner({
                                                                                     color: 'var(--text-secondary)',
                                                                                 }}
                                                                             >
-                                                                                Zeilen{' '}
+                                                                                {t('historytable.cfg.mode')}{' '}
                                                                                 <span style={{ opacity: 0.6 }}>
-                                                                                    (Anzeige &amp; Aktionen)
+                                                                                    {t('wf.frame.camera.slotsNote')}
                                                                                 </span>
                                                                             </label>
                                                                             <div className="flex flex-col gap-1.5">
@@ -14269,7 +14362,10 @@ function WidgetFrameInner({
                                                                                         key={idx}
                                                                                         slot={item}
                                                                                         idx={idx}
-                                                                                        label={`Zeile ${idx + 1}`}
+                                                                                        label={t(
+                                                                                            'wf.frame.camera.row',
+                                                                                            { n: idx + 1 },
+                                                                                        )}
                                                                                         cCls={cCls}
                                                                                         cSty={cSty}
                                                                                         onChange={updateItem}
@@ -14291,7 +14387,7 @@ function WidgetFrameInner({
                                                                                         border: '1px dashed var(--app-border)',
                                                                                     }}
                                                                                 >
-                                                                                    + Zeile hinzufügen
+                                                                                    {t('wf.frame.camera.addRow')}
                                                                                 </button>
                                                                             </div>
                                                                         </div>
@@ -14344,7 +14440,7 @@ function WidgetFrameInner({
                                                                                     color: 'var(--text-secondary)',
                                                                                 }}
                                                                             >
-                                                                                Aufteilung
+                                                                                {t('wf.frame.camera.split')}
                                                                             </label>
                                                                             <select
                                                                                 value={tmplId}
@@ -14377,7 +14473,7 @@ function WidgetFrameInner({
                                                                             >
                                                                                 Slots{' '}
                                                                                 <span style={{ opacity: 0.6 }}>
-                                                                                    (Anzeige &amp; Aktionen)
+                                                                                    {t('wf.frame.camera.slotsNote')}
                                                                                 </span>
                                                                             </label>
                                                                             <div className="flex flex-col gap-1.5">
@@ -14414,7 +14510,7 @@ function WidgetFrameInner({
                                                             className="text-[11px] mb-1 block"
                                                             style={{ color: 'var(--text-secondary)' }}
                                                         >
-                                                            Bildanpassung
+                                                            {t('wf.camera.fitMode')}
                                                         </label>
                                                         <select
                                                             value={fitMode}
@@ -14422,8 +14518,8 @@ function WidgetFrameInner({
                                                             className={cCls}
                                                             style={cSty}
                                                         >
-                                                            <option value="cover">Cover (ausfüllen)</option>
-                                                            <option value="contain">Contain (einpassen)</option>
+                                                            <option value="cover">{t('wf.camera.cover')}</option>
+                                                            <option value="contain">{t('wf.camera.contain')}</option>
                                                         </select>
                                                     </div>
                                                     <FillTabToggle config={config} set={set} />
@@ -14456,13 +14552,13 @@ function WidgetFrameInner({
                                                                 className="text-[11px] block"
                                                                 style={{ color: 'var(--text-secondary)' }}
                                                             >
-                                                                Nach Standby neu laden
+                                                                {t('wf.frame.reloadAfterStandby')}
                                                             </label>
                                                             <p
                                                                 className="text-[10px]"
                                                                 style={{ color: 'var(--text-secondary)', opacity: 0.6 }}
                                                             >
-                                                                Holt den Stream nach Display-Standby zurück
+                                                                {t('wf.frame.camera.reloadStandbyHint')}
                                                             </p>
                                                         </div>
                                                         <button
@@ -14507,9 +14603,9 @@ function WidgetFrameInner({
                                     const imageUrl = (o.imageUrl as string) ?? '';
                                     const FIT_OPTIONS = [
                                         { value: 'none', label: 'Original' },
-                                        { value: 'contain', label: 'Einpassen' },
-                                        { value: 'width', label: 'Breite' },
-                                        { value: 'height', label: 'Höhe' },
+                                        { value: 'contain', label: t('wf.frame.image.fitContain') },
+                                        { value: 'width', label: t('historytable.cfg.colWidth') },
+                                        { value: 'height', label: t('settings.tabBar.height') },
                                     ];
                                     return (
                                         <>
@@ -14519,9 +14615,9 @@ function WidgetFrameInner({
                                                         className="text-[11px] mb-1 block"
                                                         style={{ color: 'var(--text-secondary)' }}
                                                     >
-                                                        Bild-URL, base64, SVG oder lokale Datei{' '}
+                                                        {t('wf.frame.image.url')}{' '}
                                                         <span style={{ opacity: 0.6 }}>
-                                                            (https://… · data:image/… · &lt;svg…&gt; · Datei-Picker)
+                                                            {t('wf.frame.image.urlNote')}
                                                         </span>
                                                     </label>
                                                     <div className="flex gap-1">
@@ -14531,7 +14627,7 @@ function WidgetFrameInner({
                                                             onChange={(e) =>
                                                                 set({ imageUrl: e.target.value || undefined })
                                                             }
-                                                            placeholder="https://…/bild.jpg oder base64-String"
+                                                            placeholder={t('wf.frame.image.urlPh')}
                                                             className={`flex-1 ${iCls} font-mono min-w-0`}
                                                             style={iSty}
                                                         />
@@ -14543,7 +14639,7 @@ function WidgetFrameInner({
                                                                 color: 'var(--text-secondary)',
                                                                 border: '1px solid var(--app-border)',
                                                             }}
-                                                            title="Lokale Datei vom Server wählen"
+                                                            title={t('wf.frame.pickServerFile')}
                                                         >
                                                             <FolderOpen size={13} />
                                                         </button>
@@ -14562,11 +14658,9 @@ function WidgetFrameInner({
                                                         className="text-[11px] mb-1 block"
                                                         style={{ color: 'var(--text-secondary)' }}
                                                     >
-                                                        Datenpunkt{' '}
+                                                        {t('settings.tabBar.itemTypeDatapoint')}{' '}
                                                         <span style={{ opacity: 0.6 }}>
-                                                            (base64, URL oder SVG-Markup, überschreibt Bild-URL; ist er
-                                                            leer oder lädt nicht, erscheint die Bild-URL als
-                                                            Standardbild)
+                                                            {t('wf.frame.image.dpNote')}
                                                         </span>
                                                     </label>
                                                     <div className="flex gap-1">
@@ -14576,7 +14670,7 @@ function WidgetFrameInner({
                                                             onChange={(e) =>
                                                                 set({ imageDatapoint: e.target.value || undefined })
                                                             }
-                                                            placeholder="z.B. cameras.0.snapshot"
+                                                            placeholder={t('wf.frame.image.dpPh')}
                                                             className={`flex-1 ${iCls} font-mono min-w-0`}
                                                             style={iSty}
                                                         />
@@ -14588,7 +14682,7 @@ function WidgetFrameInner({
                                                                 color: 'var(--text-secondary)',
                                                                 border: '1px solid var(--app-border)',
                                                             }}
-                                                            title="Aus ioBroker wählen"
+                                                            title={t('wf.edit.fromIoBroker')}
                                                         >
                                                             <Database size={13} />
                                                         </button>
@@ -14603,8 +14697,10 @@ function WidgetFrameInner({
                                                                 className="text-[11px] mb-1 block"
                                                                 style={{ color: 'var(--text-secondary)' }}
                                                             >
-                                                                Aktualisierungsintervall{' '}
-                                                                <span style={{ opacity: 0.6 }}>(Sek., 0 = kein)</span>
+                                                                {t('wf.cal.refreshInterval')}{' '}
+                                                                <span style={{ opacity: 0.6 }}>
+                                                                    {t('wf.frame.image.refreshNote')}
+                                                                </span>
                                                             </label>
                                                             <input
                                                                 type="number"
@@ -14625,8 +14721,10 @@ function WidgetFrameInner({
                                                                 className="text-[11px] mb-1 block"
                                                                 style={{ color: 'var(--text-secondary)' }}
                                                             >
-                                                                Neu laden bei Änderung von{' '}
-                                                                <span style={{ opacity: 0.6 }}>(Datenpunkt)</span>
+                                                                {t('wf.frame.reloadOnChange')}{' '}
+                                                                <span style={{ opacity: 0.6 }}>
+                                                                    {t('wf.frame.dpParen')}
+                                                                </span>
                                                             </label>
                                                             <div className="flex gap-1">
                                                                 <input
@@ -14635,7 +14733,7 @@ function WidgetFrameInner({
                                                                     onChange={(e) =>
                                                                         set({ reloadDp: e.target.value || undefined })
                                                                     }
-                                                                    placeholder="z.B. 0_userdata.0.snapshotSaved"
+                                                                    placeholder={t('wf.frame.reloadDpPh')}
                                                                     className={`flex-1 ${iCls} font-mono min-w-0`}
                                                                     style={iSty}
                                                                 />
@@ -14647,7 +14745,7 @@ function WidgetFrameInner({
                                                                         color: 'var(--text-secondary)',
                                                                         border: '1px solid var(--app-border)',
                                                                     }}
-                                                                    title="Aus ioBroker wählen"
+                                                                    title={t('wf.edit.fromIoBroker')}
                                                                 >
                                                                     <Database size={13} />
                                                                 </button>
@@ -14662,7 +14760,7 @@ function WidgetFrameInner({
                                                         className="text-[11px] mb-2 block"
                                                         style={{ color: 'var(--text-secondary)' }}
                                                     >
-                                                        Bildgröße
+                                                        {t('slideshow.cfg.fit')}
                                                     </label>
                                                     <div className="flex gap-1">
                                                         {FIT_OPTIONS.map(({ value, label }) => (
@@ -14688,10 +14786,10 @@ function WidgetFrameInner({
                                                     </div>
                                                 </div>
                                                 <CwColorField
-                                                    label="Hintergrund (leer = transparent)"
+                                                    label={t('wf.frame.image.bg')}
                                                     value={o.imageBackground as string | undefined}
                                                     swatchFallback="#ffffff"
-                                                    resetTitle="Hintergrund entfernen"
+                                                    resetTitle={t('wf.frame.image.bgRemove')}
                                                     onChange={(v) => set({ imageBackground: v })}
                                                 />
                                                 <FillTabToggle config={config} set={set} />
@@ -14925,7 +15023,7 @@ function WidgetFrameInner({
                                                             className="text-[11px] mb-1 block"
                                                             style={{ color: 'var(--text-secondary)' }}
                                                         >
-                                                            URL-Quelle
+                                                            {t('wf.frame.iframe.urlSource')}
                                                         </label>
                                                         <div className="flex gap-1">
                                                             {(['static', 'datapoint'] as const).map((m) => (
@@ -14945,7 +15043,9 @@ function WidgetFrameInner({
                                                                         border: '1px solid var(--app-border)',
                                                                     }}
                                                                 >
-                                                                    {m === 'static' ? 'Direkte URL' : 'Datenpunkt'}
+                                                                    {m === 'static'
+                                                                        ? t('wf.frame.directUrl')
+                                                                        : t('settings.tabBar.itemTypeDatapoint')}
                                                                 </button>
                                                             ))}
                                                         </div>
@@ -14976,7 +15076,7 @@ function WidgetFrameInner({
                                                                 className="text-[11px] mb-1 block"
                                                                 style={{ color: 'var(--text-secondary)' }}
                                                             >
-                                                                URL-Datenpunkt
+                                                                {t('wf.frame.iframe.urlDp')}
                                                             </label>
                                                             <div className="flex gap-1">
                                                                 <input
@@ -14987,7 +15087,7 @@ function WidgetFrameInner({
                                                                             iframeUrlDp: e.target.value || undefined,
                                                                         })
                                                                     }
-                                                                    placeholder="Datenpunkt-ID"
+                                                                    placeholder={t('wf.edit.datapointId')}
                                                                     className={`${iCls} font-mono flex-1 min-w-0`}
                                                                     style={iSty}
                                                                 />
@@ -15010,20 +15110,20 @@ function WidgetFrameInner({
                                                 </>
                                             </ConfigSection>
                                             <ConfigSection title={t('cfg.section.settings')} sectionKey="settings">
-                                                <SubGroup title="Laden & Proxy">
+                                                <SubGroup title={t('wf.frame.iframe.loading')}>
                                                     <div className="flex items-start justify-between gap-2">
                                                         <div>
                                                             <label
                                                                 className="text-[11px]"
                                                                 style={{ color: 'var(--text-secondary)' }}
                                                             >
-                                                                Proxy nutzen
+                                                                {t('wf.frame.iframe.proxy')}
                                                             </label>
                                                             <p
                                                                 className="text-[10px]"
                                                                 style={{ color: 'var(--text-secondary)', opacity: 0.6 }}
                                                             >
-                                                                Umgeht X-Frame-Options des Zielservers
+                                                                {t('wf.frame.iframe.proxyHint')}
                                                             </p>
                                                         </div>
                                                         <button
@@ -15047,7 +15147,7 @@ function WidgetFrameInner({
                                                             className="text-[11px]"
                                                             style={{ color: 'var(--text-secondary)' }}
                                                         >
-                                                            Aufrechterhalten (kein Reload)
+                                                            {t('wf.frame.iframe.keepAlive')}
                                                         </label>
                                                         <button
                                                             onClick={() => set({ keepAlive: !(o.keepAlive ?? false) })}
@@ -15073,13 +15173,13 @@ function WidgetFrameInner({
                                                                 className="text-[11px] block"
                                                                 style={{ color: 'var(--text-secondary)' }}
                                                             >
-                                                                Nach Standby neu laden
+                                                                {t('wf.frame.reloadAfterStandby')}
                                                             </label>
                                                             <p
                                                                 className="text-[10px]"
                                                                 style={{ color: 'var(--text-secondary)', opacity: 0.6 }}
                                                             >
-                                                                Startet Videos/Streams nach Display-Standby wieder
+                                                                {t('wf.frame.iframe.reloadStandbyHint')}
                                                             </p>
                                                         </div>
                                                         <button
@@ -15108,7 +15208,7 @@ function WidgetFrameInner({
                                                                 className="text-[11px] mb-1 block"
                                                                 style={{ color: 'var(--text-secondary)' }}
                                                             >
-                                                                Aktualisierungsintervall (Sekunden, 0 = aus)
+                                                                {t('wf.frame.iframe.refresh')}
                                                             </label>
                                                             <input
                                                                 type="number"
@@ -15125,7 +15225,7 @@ function WidgetFrameInner({
                                                         </div>
                                                     )}
                                                 </SubGroup>
-                                                <SubGroup title="Sicherheit">
+                                                <SubGroup title={t('dpTemplate.cat.security')}>
                                                     {(() => {
                                                         const preset = ((o.sandboxPreset as
                                                             | SandboxPreset
@@ -15210,7 +15310,7 @@ function WidgetFrameInner({
                                                             className="text-[11px] mb-1 block"
                                                             style={{ color: 'var(--text-secondary)' }}
                                                         >
-                                                            Farbschema der Seite
+                                                            {t('wf.frame.iframe.scheme')}
                                                         </label>
                                                         <select
                                                             value={resolveIframeColorSchemeMode(o)}
@@ -15228,10 +15328,7 @@ function WidgetFrameInner({
                                                             className="text-[10px] mt-1"
                                                             style={{ color: 'var(--text-secondary)', opacity: 0.6 }}
                                                         >
-                                                            Safari und Firefox reichen die Helligkeit an die
-                                                            eingebettete Seite weiter, Chrome folgt immer dem Gerät.{' '}
-                                                            {'„Neutral“'} lässt die Widget-Karte durchscheinen, zeigt
-                                                            die Seite aber hell.
+                                                            {t('wf.frame.iframe.schemeHint')}
                                                         </p>
                                                         {o.iframeColorScheme == null &&
                                                             isKnownTransparentPage(o.iframeUrl) && (
@@ -15239,10 +15336,7 @@ function WidgetFrameInner({
                                                                     className="text-[10px] mt-1"
                                                                     style={{ color: 'var(--text-secondary)' }}
                                                                 >
-                                                                    Energiefluss-erweitert: automatisch {'„Neutral“'},
-                                                                    sonst liegt eine weiße Fläche hinter dem Diagramm.
-                                                                    Farben im Energiefluss-Editor passend zum Theme
-                                                                    wählen.
+                                                                    {t('wf.frame.iframe.energyHint')}
                                                                 </p>
                                                             )}
                                                     </div>
@@ -15284,9 +15378,7 @@ function WidgetFrameInner({
                                                                         opacity: 0.6,
                                                                     }}
                                                                 >
-                                                                    Gilt auf allen Geräten. Unter 100 % baut die Seite
-                                                                    sich für eine breitere Fläche auf und passt dann ins
-                                                                    Widget.
+                                                                    {t('wf.frame.iframe.zoomHint')}
                                                                 </p>
                                                             </div>
                                                         );
@@ -15297,16 +15389,13 @@ function WidgetFrameInner({
                                                                 className="text-[11px] block"
                                                                 style={{ color: 'var(--text-secondary)' }}
                                                             >
-                                                                Zoom am Gerät einstellbar
+                                                                {t('wf.frame.iframe.zoomControls')}
                                                             </label>
                                                             <p
                                                                 className="text-[10px]"
                                                                 style={{ color: 'var(--text-secondary)', opacity: 0.6 }}
                                                             >
-                                                                Tasten am Widget; die Stufe gilt nur auf diesem Gerät.
-                                                                Bei {'„'}
-                                                                Nur Klick-Aktion{'“'} zusätzlich Zwei-Finger-Zoom — ein
-                                                                bedienbarer Inhalt behält die Berührung für sich.
+                                                                {t('wf.frame.iframe.zoomControlsHint')}
                                                             </p>
                                                         </div>
                                                         <button
@@ -15340,13 +15429,13 @@ function WidgetFrameInner({
                                                         [
                                                             {
                                                                 key: 'iframeSoundControl',
-                                                                label: 'Ton-Taste am Widget',
-                                                                hint: 'Schaltet Videos und Audio der Seite stumm. Nur bei Seiten von Aura selbst oder über den Proxy — eine fremde Seite lässt sich nicht erreichen.',
+                                                                label: t('wf.frame.iframe.sound'),
+                                                                hint: t('wf.frame.iframe.soundHint'),
                                                             },
                                                             {
                                                                 key: 'iframeMuted',
-                                                                label: 'Ton beim Laden aus',
-                                                                hint: 'Gleiche Einschränkung; mit Ton-Taste lässt er sich am Gerät wieder einschalten.',
+                                                                label: t('wf.frame.iframe.muted'),
+                                                                hint: t('wf.frame.iframe.mutedHint'),
                                                             },
                                                         ] as const
                                                     ).map(({ key, label, hint }) => {
@@ -15452,7 +15541,7 @@ function WidgetFrameInner({
                                                 <FillLimitsSection options={o} layout={config.layout} set={set} />
                                             </ConfigSection>
                                             <ConfigSection title={t('cfg.section.settings')} sectionKey="settings">
-                                                <SubGroup title="Skala">
+                                                <SubGroup title={t('widgetLayouts.knobScale')}>
                                                     <div className="flex gap-2">
                                                         <div className="flex-1">
                                                             <label
@@ -15520,7 +15609,7 @@ function WidgetFrameInner({
                                                 </SubGroup>
                                             </ConfigSection>
                                             <ConfigSection title={t('cfg.section.look')} sectionKey="look">
-                                                <SubGroup title="Darstellung">
+                                                <SubGroup title={t('menuItem.idleReturn.show')}>
                                                     {(['default', 'battery', 'segments', 'bar'] as string[]).includes(
                                                         config.layout ?? 'default',
                                                     ) && (
@@ -15529,7 +15618,7 @@ function WidgetFrameInner({
                                                                 className="text-[11px]"
                                                                 style={{ color: 'var(--text-secondary)' }}
                                                             >
-                                                                Orientierung
+                                                                {t('wf.frame.fill.orientation')}
                                                             </label>
                                                             <div
                                                                 className="flex rounded-lg overflow-hidden"
@@ -15551,7 +15640,9 @@ function WidgetFrameInner({
                                                                                     : 'var(--text-secondary)',
                                                                         }}
                                                                     >
-                                                                        {v === 'vertical' ? 'Vertikal' : 'Horizontal'}
+                                                                        {v === 'vertical'
+                                                                            ? t('sl.style.vertical')
+                                                                            : t('sl.style.horizontal')}
                                                                     </button>
                                                                 ))}
                                                             </div>
@@ -15565,8 +15656,10 @@ function WidgetFrameInner({
                                                                 className="text-[11px] mb-1 block"
                                                                 style={{ color: 'var(--text-secondary)' }}
                                                             >
-                                                                Balkenbreite/-höhe{' '}
-                                                                <span style={{ opacity: 0.6 }}>(% des Widgets)</span>
+                                                                {t('wf.frame.fill.barSize')}{' '}
+                                                                <span style={{ opacity: 0.6 }}>
+                                                                    {t('wf.frame.fill.barSizeNote')}
+                                                                </span>
                                                             </label>
                                                             <input
                                                                 type="number"
@@ -15607,7 +15700,7 @@ function WidgetFrameInner({
                                                                     className="text-[11px] mb-1 block"
                                                                     style={{ color: 'var(--text-secondary)' }}
                                                                 >
-                                                                    Anzahl Segmente
+                                                                    {t('wf.frame.fill.segCount')}
                                                                 </label>
                                                                 <input
                                                                     type="number"
@@ -15648,11 +15741,11 @@ function WidgetFrameInner({
                                                                 <label
                                                                     className="text-[11px]"
                                                                     style={{ color: 'var(--text-secondary)' }}
-                                                                    title="Die eingestellte Anzahl Segmente gleichmäßig über die ganze Länge verteilen"
+                                                                    title={t('wf.frame.fill.fillHint')}
                                                                 >
                                                                     {(o.orientation ?? 'vertical') === 'vertical'
-                                                                        ? 'Höhe ausfüllen'
-                                                                        : 'Breite ausfüllen'}
+                                                                        ? t('wf.frame.fill.fillHeight')
+                                                                        : t('wf.frame.fill.fillWidth')}
                                                                 </label>
                                                                 <button
                                                                     onClick={() =>
@@ -15686,9 +15779,9 @@ function WidgetFrameInner({
                                                                     <label
                                                                         className="text-[11px]"
                                                                         style={{ color: 'var(--text-secondary)' }}
-                                                                        title="Statt breiterer Segmente weitere Segmente gleicher Größe; die eingestellte Anzahl ist dann das Minimum"
+                                                                        title={t('wf.frame.fill.segAutoHint')}
                                                                     >
-                                                                        Anzahl an Länge anpassen
+                                                                        {t('wf.frame.fill.segAuto')}
                                                                     </label>
                                                                     <button
                                                                         onClick={() =>
@@ -15727,7 +15820,7 @@ function WidgetFrameInner({
                                                                     className="text-[11px] mb-1 block"
                                                                     style={{ color: 'var(--text-secondary)' }}
                                                                 >
-                                                                    Wert-Position
+                                                                    {t('wf.frame.fill.valuePos')}
                                                                 </label>
                                                                 <select
                                                                     value={
@@ -15741,17 +15834,21 @@ function WidgetFrameInner({
                                                                     className={fCls}
                                                                     style={fSty}
                                                                 >
-                                                                    <option value="below">Unter den Segmenten</option>
-                                                                    <option value="beside">Neben den Segmenten</option>
+                                                                    <option value="below">
+                                                                        {t('wf.frame.fill.valueBelow')}
+                                                                    </option>
+                                                                    <option value="beside">
+                                                                        {t('wf.frame.fill.valueBeside')}
+                                                                    </option>
                                                                 </select>
                                                             </div>
                                                             <div className="flex-1">
                                                                 <label
                                                                     className="text-[11px] mb-1 block"
                                                                     style={{ color: 'var(--text-secondary)' }}
-                                                                    title="Schriftgröße des Werts in px; leer = passt sich der Größe an"
+                                                                    title={t('wf.frame.fill.valueSizeHint')}
                                                                 >
-                                                                    Wert-Größe{' '}
+                                                                    {t('wf.frame.fill.valueSize')}{' '}
                                                                     <span style={{ opacity: 0.6 }}>(px)</span>
                                                                 </label>
                                                                 <input
@@ -15794,13 +15891,13 @@ function WidgetFrameInner({
                                                         onChange={(patch) => set({ ...patch })}
                                                     />
                                                 </SubGroup>
-                                                <SubGroup title="Farbzonen">
+                                                <SubGroup title={t('wf.gauge.colorZones')}>
                                                     <div className="flex items-center justify-between">
                                                         <label
                                                             className="text-[11px]"
                                                             style={{ color: 'var(--text-secondary)' }}
                                                         >
-                                                            Farbzonen aktiv
+                                                            {t('wf.frame.zonesActive')}
                                                         </label>
                                                         <button
                                                             onClick={() => set({ colorZones: !colorZones })}
@@ -15899,7 +15996,9 @@ function WidgetFrameInner({
                                                                                         }}
                                                                                     >
                                                                                         Zone {i + 1}{' '}
-                                                                                        {isLast ? '(Rest)' : 'bis'}
+                                                                                        {isLast
+                                                                                            ? t('wf.frame.zoneRest')
+                                                                                            : t('announce.to')}
                                                                                     </label>
                                                                                     {isLast ? (
                                                                                         <div
@@ -15911,7 +16010,9 @@ function WidgetFrameInner({
                                                                                                 border: '1px solid var(--app-border)',
                                                                                             }}
                                                                                         >
-                                                                                            bis {max}
+                                                                                            {t('wf.frame.zoneUpToMax', {
+                                                                                                max,
+                                                                                            })}
                                                                                         </div>
                                                                                     ) : (
                                                                                         <input
@@ -15941,7 +16042,7 @@ function WidgetFrameInner({
                                                                             border: '1px solid var(--app-border)',
                                                                         }}
                                                                     >
-                                                                        + Zone hinzufügen
+                                                                        {t('wf.frame.addZone')}
                                                                     </button>
                                                                 </div>
                                                             );
@@ -15950,13 +16051,13 @@ function WidgetFrameInner({
                                                 {/* Warning colour past a share of the scale. Wins over the
                                             zones, because a value clamped to max cannot be told from
                                             an overrun by the fill level alone (#607). */}
-                                                <SubGroup title="Warnfarbe">
+                                                <SubGroup title={t('wf.frame.fill.overColor')}>
                                                     <div className="flex items-center justify-between">
                                                         <label
                                                             className="text-[11px]"
                                                             style={{ color: 'var(--text-secondary)' }}
                                                         >
-                                                            Farbe ab Schwelle wechseln
+                                                            {t('wf.frame.fill.overActive')}
                                                         </label>
                                                         <button
                                                             onClick={() => set({ overActive: !overActive })}
@@ -15981,7 +16082,7 @@ function WidgetFrameInner({
                                                                         className="text-[11px] mb-1 block"
                                                                         style={{ color: 'var(--text-secondary)' }}
                                                                     >
-                                                                        Ab % der Skala
+                                                                        {t('wf.frame.fill.overThreshold')}
                                                                     </label>
                                                                     <input
                                                                         type="number"
@@ -16009,8 +16110,7 @@ function WidgetFrameInner({
                                                                 className="text-[10px] leading-snug"
                                                                 style={{ color: 'var(--text-secondary)' }}
                                                             >
-                                                                100 % = der Max-Wert. Ab diesem Anteil färbt sich die
-                                                                Füllung komplett in der Warnfarbe.
+                                                                {t('wf.frame.fill.overHint')}
                                                             </p>
                                                         </>
                                                     )}
@@ -16089,7 +16189,7 @@ function WidgetFrameInner({
                                                         className="text-[11px] mb-1 block"
                                                         style={{ color: 'var(--text-secondary)' }}
                                                     >
-                                                        Standard-Filter
+                                                        {t('wf.frame.defaultFilter')}
                                                     </label>
                                                     <select
                                                         value={filterMode}
@@ -16097,13 +16197,21 @@ function WidgetFrameInner({
                                                         className={aCls}
                                                         style={aSty}
                                                     >
-                                                        <option value="all">Alle anzeigen</option>
-                                                        <option value="enabled">Nur aktivierte</option>
-                                                        <option value="running">Nur laufende</option>
-                                                        <option value="scheduled">Nur geplante</option>
-                                                        <option value="stopped">Nur gestoppte</option>
-                                                        <option value="disabled">Nur deaktivierte</option>
-                                                        <option value="updates">Nur mit Update</option>
+                                                        <option value="all">{t('wf.frame.showAll')}</option>
+                                                        <option value="enabled">
+                                                            {t('wf.frame.adapterStatus.filterEnabled')}
+                                                        </option>
+                                                        <option value="running">{t('wf.frame.filterRunning')}</option>
+                                                        <option value="scheduled">
+                                                            {t('wf.frame.adapterStatus.filterScheduled')}
+                                                        </option>
+                                                        <option value="stopped">{t('wf.frame.filterStopped')}</option>
+                                                        <option value="disabled">
+                                                            {t('wf.frame.adapterStatus.filterDisabled')}
+                                                        </option>
+                                                        <option value="updates">
+                                                            {t('wf.frame.adapterStatus.filterUpdate')}
+                                                        </option>
                                                     </select>
                                                 </div>
                                                 <div>
@@ -16111,7 +16219,7 @@ function WidgetFrameInner({
                                                         className="text-[11px] mb-1 block"
                                                         style={{ color: 'var(--text-secondary)' }}
                                                     >
-                                                        Sortierung
+                                                        {t('wf.frame.sorting')}
                                                     </label>
                                                     <select
                                                         value={sortBy}
@@ -16119,23 +16227,27 @@ function WidgetFrameInner({
                                                         className={aCls}
                                                         style={aSty}
                                                     >
-                                                        <option value="name">Nach Name</option>
-                                                        <option value="status">Nach Status (laufend zuerst)</option>
+                                                        <option value="name">
+                                                            {t('wf.frame.adapterStatus.sortName')}
+                                                        </option>
+                                                        <option value="status">{t('wf.frame.sortStatus')}</option>
                                                     </select>
                                                 </div>
                                                 <Toggle
-                                                    label="Zebra-Streifen"
+                                                    label={t('wf.frame.zebra')}
                                                     k="striped"
                                                     def={true}
-                                                    hint="Zeilen abwechselnd einfärben statt als Karten"
+                                                    hint={t('wf.frame.zebraHint')}
                                                 />
                                                 <div>
                                                     <label
                                                         className="text-[11px] mb-1 block"
                                                         style={{ color: 'var(--text-secondary)' }}
                                                     >
-                                                        Schriftgröße{' '}
-                                                        <span className="opacity-60">(px, 8–32, leer = Standard)</span>
+                                                        {t('settings.frontend.layoutDrawerFontSize')}{' '}
+                                                        <span className="opacity-60">
+                                                            {t('wf.frame.adapterStatus.fontSizeNote')}
+                                                        </span>
                                                     </label>
                                                     <input
                                                         type="number"
@@ -16161,9 +16273,9 @@ function WidgetFrameInner({
                                                         className="text-[11px] mb-1 block"
                                                         style={{ color: 'var(--text-secondary)' }}
                                                     >
-                                                        Größe Bedienelemente{' '}
+                                                        {t('wf.frame.adapterStatus.controlSize')}{' '}
                                                         <span className="opacity-60">
-                                                            (px, 10–48, Klickfläche wächst mit)
+                                                            {t('wf.frame.adapterStatus.controlSizeNote')}
                                                         </span>
                                                     </label>
                                                     <input
@@ -16188,16 +16300,16 @@ function WidgetFrameInner({
                                             </ConfigSection>
                                             <ConfigSection title={t('cfg.section.behavior')} sectionKey="behavior">
                                                 <Toggle
-                                                    label="Neustart erlauben"
+                                                    label={t('wf.frame.adapterStatus.allowRestart')}
                                                     k="allowRestart"
                                                     def={false}
-                                                    hint="Button zum Neustarten der Instanz"
+                                                    hint={t('wf.frame.adapterStatus.allowRestartHint')}
                                                 />
                                                 <Toggle
-                                                    label="Update-Installation erlauben"
+                                                    label={t('wf.frame.adapterStatus.allowUpdate')}
                                                     k="allowUpdate"
                                                     def={false}
-                                                    hint="Button zum Installieren verfügbarer Updates (Host-Befehl)"
+                                                    hint={t('wf.frame.adapterStatus.allowUpdateHint')}
                                                 />
                                             </ConfigSection>
                                         </>
@@ -16248,7 +16360,7 @@ function WidgetFrameInner({
                                                         className="text-[11px] mb-1 block"
                                                         style={{ color: 'var(--text-secondary)' }}
                                                     >
-                                                        Standard-Filter
+                                                        {t('wf.frame.defaultFilter')}
                                                     </label>
                                                     <select
                                                         value={filterMode}
@@ -16256,9 +16368,9 @@ function WidgetFrameInner({
                                                         className={sCls}
                                                         style={sSty}
                                                     >
-                                                        <option value="all">Alle anzeigen</option>
-                                                        <option value="running">Nur laufende</option>
-                                                        <option value="stopped">Nur gestoppte</option>
+                                                        <option value="all">{t('wf.frame.showAll')}</option>
+                                                        <option value="running">{t('wf.frame.filterRunning')}</option>
+                                                        <option value="stopped">{t('wf.frame.filterStopped')}</option>
                                                     </select>
                                                 </div>
                                                 <div>
@@ -16266,7 +16378,7 @@ function WidgetFrameInner({
                                                         className="text-[11px] mb-1 block"
                                                         style={{ color: 'var(--text-secondary)' }}
                                                     >
-                                                        Sortierung
+                                                        {t('wf.frame.sorting')}
                                                     </label>
                                                     <select
                                                         value={sortBy}
@@ -16274,8 +16386,10 @@ function WidgetFrameInner({
                                                         className={sCls}
                                                         style={sSty}
                                                     >
-                                                        <option value="name">Nach Pfad</option>
-                                                        <option value="status">Nach Status (laufend zuerst)</option>
+                                                        <option value="name">
+                                                            {t('wf.frame.scriptStatus.sortPath')}
+                                                        </option>
+                                                        <option value="status">{t('wf.frame.sortStatus')}</option>
                                                     </select>
                                                 </div>
                                                 <div>
@@ -16283,37 +16397,39 @@ function WidgetFrameInner({
                                                         className="text-[11px] mb-1 block"
                                                         style={{ color: 'var(--text-secondary)' }}
                                                     >
-                                                        Standard-Ordner{' '}
-                                                        <span className="opacity-60">(leer = alle)</span>
+                                                        {t('wf.frame.scriptStatus.folder')}{' '}
+                                                        <span className="opacity-60">
+                                                            {t('wf.frame.scriptStatus.folderNote')}
+                                                        </span>
                                                     </label>
                                                     <input
                                                         type="text"
                                                         value={groupF}
                                                         onChange={(e) => set({ groupFilter: e.target.value })}
-                                                        placeholder="z.B. common"
+                                                        placeholder={t('wf.frame.scriptStatus.folderPh')}
                                                         className={`${sCls} font-mono`}
                                                         style={sSty}
                                                     />
                                                 </div>
                                                 <Toggle
-                                                    label="Zebra-Streifen"
+                                                    label={t('wf.frame.zebra')}
                                                     k="striped"
                                                     def={true}
-                                                    hint="Zeilen abwechselnd einfärben statt als Karten"
+                                                    hint={t('wf.frame.zebraHint')}
                                                 />
                                             </ConfigSection>
                                             <ConfigSection title={t('cfg.section.behavior')} sectionKey="behavior">
                                                 <Toggle
-                                                    label="Start erlauben"
+                                                    label={t('wf.frame.scriptStatus.allowStart')}
                                                     k="allowStart"
                                                     def={false}
-                                                    hint="Button zum Starten gestoppter Skripte anzeigen"
+                                                    hint={t('wf.frame.scriptStatus.allowStartHint')}
                                                 />
                                                 <Toggle
-                                                    label="Stopp erlauben"
+                                                    label={t('wf.frame.scriptStatus.allowStop')}
                                                     k="allowStop"
                                                     def={false}
-                                                    hint="Button zum Stoppen laufender Skripte anzeigen"
+                                                    hint={t('wf.frame.scriptStatus.allowStopHint')}
                                                 />
                                             </ConfigSection>
                                         </>
@@ -16379,8 +16495,10 @@ function WidgetFrameInner({
                                                     className="text-[11px] mb-1 block"
                                                     style={{ color: 'var(--text-secondary)' }}
                                                 >
-                                                    Standard-Schweregrade{' '}
-                                                    <span className="opacity-60">(zur Anzeige aktiviert)</span>
+                                                    {t('wf.frame.adapterLogs.severities')}{' '}
+                                                    <span className="opacity-60">
+                                                        {t('wf.frame.adapterLogs.severitiesNote')}
+                                                    </span>
                                                 </label>
                                                 <div className="flex items-center gap-1 flex-wrap">
                                                     {LEVEL_OPTS.map(({ key, label, color }) => {
@@ -16407,14 +16525,16 @@ function WidgetFrameInner({
                                                     className="text-[11px] mb-1 block"
                                                     style={{ color: 'var(--text-secondary)' }}
                                                 >
-                                                    Instanz-Filter{' '}
-                                                    <span className="opacity-60">(leer = alle, kommagetrennt)</span>
+                                                    {t('wf.frame.adapterLogs.instanceFilter')}{' '}
+                                                    <span className="opacity-60">
+                                                        {t('wf.frame.adapterLogs.instanceNote')}
+                                                    </span>
                                                 </label>
                                                 <input
                                                     type="text"
                                                     value={adapterFilter}
                                                     onChange={(e) => set({ adapterFilter: e.target.value })}
-                                                    placeholder="z.B. aura, admin oder aura.0, admin.1"
+                                                    placeholder={t('wf.frame.adapterLogs.instancePh')}
                                                     className={`${lCls} font-mono`}
                                                     style={lSty}
                                                 />
@@ -16424,14 +16544,16 @@ function WidgetFrameInner({
                                                     className="text-[11px] mb-1 block"
                                                     style={{ color: 'var(--text-secondary)' }}
                                                 >
-                                                    Suchfeld vorbelegen{' '}
-                                                    <span className="opacity-60">(im Frontend änderbar, | = oder)</span>
+                                                    {t('wf.frame.adapterLogs.presetSearch')}{' '}
+                                                    <span className="opacity-60">
+                                                        {t('wf.frame.adapterLogs.searchNote')}
+                                                    </span>
                                                 </label>
                                                 <input
                                                     type="text"
                                                     value={(o.defaultQuery as string) ?? ''}
                                                     onChange={(e) => set({ defaultQuery: e.target.value })}
-                                                    placeholder="z.B. Beschattung | Beleuchtung"
+                                                    placeholder={t('wf.frame.adapterLogs.searchPh')}
                                                     className={lCls}
                                                     style={lSty}
                                                 />
@@ -16442,7 +16564,7 @@ function WidgetFrameInner({
                                                         className="text-[11px] mb-1 block"
                                                         style={{ color: 'var(--text-secondary)' }}
                                                     >
-                                                        Puffer-Größe
+                                                        {t('wf.frame.adapterLogs.bufferSize')}
                                                     </label>
                                                     <input
                                                         type="number"
@@ -16467,7 +16589,7 @@ function WidgetFrameInner({
                                                         className="text-[11px] mb-1 block"
                                                         style={{ color: 'var(--text-secondary)' }}
                                                     >
-                                                        Sichtbare Zeilen
+                                                        {t('wf.frame.adapterLogs.visibleRows')}
                                                     </label>
                                                     <input
                                                         type="number"
@@ -16493,7 +16615,8 @@ function WidgetFrameInner({
                                                     className="text-[11px] mb-1 block"
                                                     style={{ color: 'var(--text-secondary)' }}
                                                 >
-                                                    Schriftgröße Tabelle <span className="opacity-60">(px, 8–24)</span>
+                                                    {t('wf.frame.adapterLogs.tableFont')}{' '}
+                                                    <span className="opacity-60">(px, 8–24)</span>
                                                 </label>
                                                 <input
                                                     type="number"
@@ -16514,22 +16637,22 @@ function WidgetFrameInner({
                                                 />
                                             </div>
                                             <Toggle
-                                                label="Kompakte Darstellung"
+                                                label={t('wf.frame.messages.compact')}
                                                 k="compact"
                                                 def={false}
-                                                hint="Lange Nachrichten kürzen"
+                                                hint={t('wf.frame.messages.compactHint')}
                                             />
                                             <Toggle
-                                                label="Neueste Meldung oben"
+                                                label={t('wf.frame.messages.newestTop')}
                                                 k="newestFirst"
                                                 def={true}
-                                                hint="Aus: neueste Meldung unten"
+                                                hint={t('wf.frame.messages.newestTopHint')}
                                             />
                                             <Toggle
-                                                label="Zebra-Streifen"
+                                                label={t('wf.frame.zebra')}
                                                 k="striped"
                                                 def={true}
-                                                hint="Zeilen abwechselnd einfärben"
+                                                hint={t('historytable.cfg.striped')}
                                             />
                                         </>
                                     );
@@ -16548,9 +16671,9 @@ function WidgetFrameInner({
                                         border: '1px solid var(--app-border)',
                                     };
                                     const SEVERITIES: { key: string; label: string; color: string }[] = [
-                                        { key: 'error', label: 'Fehler', color: '#ef4444' },
-                                        { key: 'warning', label: 'Warnung', color: '#f59e0b' },
-                                        { key: 'success', label: 'Erfolg', color: '#22c55e' },
+                                        { key: 'error', label: t('messages.severity.error'), color: '#ef4444' },
+                                        { key: 'warning', label: t('messages.severity.warning'), color: '#f59e0b' },
+                                        { key: 'success', label: t('messages.severity.success'), color: '#22c55e' },
                                         { key: 'info', label: 'Info', color: '#3b82f6' },
                                     ];
                                     const severities = Array.isArray(o.severities)
@@ -16593,7 +16716,7 @@ function WidgetFrameInner({
                                                         className="text-[11px] mb-1 block"
                                                         style={{ color: 'var(--text-secondary)' }}
                                                     >
-                                                        Schweregrade
+                                                        {t('wf.frame.messages.severities')}
                                                     </label>
                                                     <div className="flex gap-1 flex-wrap">
                                                         {SEVERITIES.map((s) => {
@@ -16621,7 +16744,7 @@ function WidgetFrameInner({
                                                             className="text-[11px] mb-1 block"
                                                             style={{ color: 'var(--text-secondary)' }}
                                                         >
-                                                            Max. Einträge
+                                                            {t('wf.cal.maxEntries')}
                                                         </label>
                                                         <input
                                                             type="number"
@@ -16645,7 +16768,7 @@ function WidgetFrameInner({
                                                             className="text-[11px] mb-1 block"
                                                             style={{ color: 'var(--text-secondary)' }}
                                                         >
-                                                            Zeitraum (Std., 0 = alle)
+                                                            {t('wf.frame.messages.period')}
                                                         </label>
                                                         <input
                                                             type="number"
@@ -16670,7 +16793,7 @@ function WidgetFrameInner({
                                                         className="text-[11px] mb-1 block"
                                                         style={{ color: 'var(--text-secondary)' }}
                                                     >
-                                                        Nur Meldungen für dieses Layout
+                                                        {t('wf.frame.messages.thisLayout')}
                                                     </label>
                                                     <select
                                                         value={(o.layoutFilter as string) ?? ''}
@@ -16678,7 +16801,7 @@ function WidgetFrameInner({
                                                         className={mCls}
                                                         style={mSty}
                                                     >
-                                                        <option value="">Alle Layouts</option>
+                                                        <option value="">{t('widgets.allLayouts')}</option>
                                                         {layoutChoices.map((l) => (
                                                             <option key={l.id} value={l.slug ?? l.id}>
                                                                 {l.name}
@@ -16687,36 +16810,36 @@ function WidgetFrameInner({
                                                     </select>
                                                 </div>
                                                 <MToggle
-                                                    label="Volltext anzeigen"
+                                                    label={t('wf.frame.messages.fullText')}
                                                     k="detailed"
                                                     def={false}
-                                                    hint="Aus: nur Kurzfassung in einer Zeile"
+                                                    hint={t('wf.frame.messages.fullTextHint')}
                                                 />
                                                 <MToggle
-                                                    label="Nach Tag gruppieren"
+                                                    label={t('wf.frame.messages.groupByDay')}
                                                     k="groupByDay"
                                                     def={false}
-                                                    hint="Datums-Zwischenzeilen einfügen"
+                                                    hint={t('wf.frame.messages.groupHint')}
                                                 />
                                             </ConfigSection>
                                             <ConfigSection title={t('cfg.section.behavior')} sectionKey="behavior">
                                                 <MToggle
-                                                    label="Nur ungelesene"
+                                                    label={t('wf.frame.messages.unread')}
                                                     k="unreadOnly"
                                                     def={false}
-                                                    hint="Bestätigte Meldungen ausblenden"
+                                                    hint={t('wf.frame.messages.unreadHint')}
                                                 />
                                                 <MToggle
-                                                    label="Bestätigen erlauben"
+                                                    label={t('wf.frame.messages.allowAck')}
                                                     k="showAck"
                                                     def={true}
-                                                    hint="Häkchen pro Zeile — gilt für alle Clients"
+                                                    hint={t('wf.frame.messages.ackHint')}
                                                 />
                                                 <MToggle
-                                                    label="Verlauf leeren erlauben"
+                                                    label={t('wf.frame.messages.allowClear')}
                                                     k="allowClear"
                                                     def={false}
-                                                    hint="Löscht das Archiv für alle Clients"
+                                                    hint={t('wf.frame.messages.clearHint')}
                                                 />
                                             </ConfigSection>
                                         </>
@@ -16739,7 +16862,7 @@ function WidgetFrameInner({
                                         { key: 'initialLoad', label: 'Initial-Load', color: '#3b82f6' },
                                         { key: 'firstContentfulPaint', label: 'First Paint', color: '#10b981' },
                                         { key: 'socketToFirstState', label: 'Socket → 1. DP', color: '#f59e0b' },
-                                        { key: 'tabSwitch', label: 'Tab-Wechsel', color: '#a855f7' },
+                                        { key: 'tabSwitch', label: t('loadTimes.metric.tabSwitch'), color: '#a855f7' },
                                         { key: 'longTaskMax', label: 'Long-Task max', color: '#ef4444' },
                                         { key: 'ttfb', label: 'TTFB (Server)', color: '#06b6d4' },
                                         { key: 'transfer', label: 'Transfer', color: '#14b8a6' },
@@ -16769,7 +16892,10 @@ function WidgetFrameInner({
                                                     className="text-[11px] mb-1 block"
                                                     style={{ color: 'var(--text-secondary)' }}
                                                 >
-                                                    Metriken <span className="opacity-60">(angezeigte Kurven)</span>
+                                                    {t('wf.frame.loadTimes.metrics')}{' '}
+                                                    <span className="opacity-60">
+                                                        {t('wf.frame.loadTimes.metricsShown')}
+                                                    </span>
                                                 </label>
                                                 <div className="flex items-center gap-1 flex-wrap">
                                                     {METRIC_OPTS.map(({ key, label, color }) => {
@@ -16797,7 +16923,7 @@ function WidgetFrameInner({
                                                         className="text-[11px] mb-1 block"
                                                         style={{ color: 'var(--text-secondary)' }}
                                                     >
-                                                        Zeitfenster
+                                                        {t('loadTimes.timeWindow')}
                                                     </label>
                                                     <select
                                                         value={timeWindow}
@@ -16805,11 +16931,11 @@ function WidgetFrameInner({
                                                         className={lCls}
                                                         style={lSty}
                                                     >
-                                                        <option value="1h">1 Stunde</option>
-                                                        <option value="6h">6 Stunden</option>
-                                                        <option value="24h">24 Stunden</option>
-                                                        <option value="7d">7 Tage</option>
-                                                        <option value="all">Alles</option>
+                                                        <option value="1h">{t('wf.frame.loadTimes.hour1')}</option>
+                                                        <option value="6h">{t('wf.frame.loadTimes.hours6')}</option>
+                                                        <option value="24h">{t('wf.frame.loadTimes.hours24')}</option>
+                                                        <option value="7d">{t('loadTimes.window7d')}</option>
+                                                        <option value="all">{t('loadTimes.windowAll')}</option>
                                                     </select>
                                                 </div>
                                                 <div>
@@ -16817,7 +16943,7 @@ function WidgetFrameInner({
                                                         className="text-[11px] mb-1 block"
                                                         style={{ color: 'var(--text-secondary)' }}
                                                     >
-                                                        Diagrammtyp
+                                                        {t('echart.chartType')}
                                                     </label>
                                                     <select
                                                         value={chartType}
@@ -16825,8 +16951,8 @@ function WidgetFrameInner({
                                                         className={lCls}
                                                         style={lSty}
                                                     >
-                                                        <option value="line">Linie</option>
-                                                        <option value="area">Fläche</option>
+                                                        <option value="line">{t('echart.line')}</option>
+                                                        <option value="area">{t('echart.area')}</option>
                                                     </select>
                                                 </div>
                                             </div>
@@ -16836,7 +16962,7 @@ function WidgetFrameInner({
                                                         className="text-[11px] mb-1 block"
                                                         style={{ color: 'var(--text-secondary)' }}
                                                     >
-                                                        Standard-Ansicht
+                                                        {t('wf.frame.loadTimes.defaultView')}
                                                     </label>
                                                     <select
                                                         value={view}
@@ -16844,8 +16970,10 @@ function WidgetFrameInner({
                                                         className={lCls}
                                                         style={lSty}
                                                     >
-                                                        <option value="chart">Verlauf</option>
-                                                        <option value="breakdown">Details</option>
+                                                        <option value="chart">{t('admin.history.title')}</option>
+                                                        <option value="breakdown">
+                                                            {t('wf.frame.loadTimes.details')}
+                                                        </option>
                                                     </select>
                                                 </div>
                                                 <div>
@@ -16853,7 +16981,7 @@ function WidgetFrameInner({
                                                         className="text-[11px] mb-1 block"
                                                         style={{ color: 'var(--text-secondary)' }}
                                                     >
-                                                        Client-Filter
+                                                        {t('loadTimes.clientFilter')}
                                                     </label>
                                                     <select
                                                         value={clientFilter}
@@ -16861,8 +16989,10 @@ function WidgetFrameInner({
                                                         className={lCls}
                                                         style={lSty}
                                                     >
-                                                        <option value="current">Nur dieser Client</option>
-                                                        <option value="all">Alle Clients</option>
+                                                        <option value="current">
+                                                            {t('wf.frame.loadTimes.thisClient')}
+                                                        </option>
+                                                        <option value="all">{t('loadTimes.allClients')}</option>
                                                     </select>
                                                 </div>
                                             </div>
@@ -16874,12 +17004,11 @@ function WidgetFrameInner({
                                                     color: 'var(--text-secondary)',
                                                 }}
                                             >
-                                                💡 Für mehr Details gibt es in den <b>Aura-Adapter-Einstellungen</b>{' '}
-                                                unter {'„Performance-Diagnose“'} zwei Schalter:{' '}
-                                                <b>Ladezeiten-Metriken aufzeichnen</b> (Standard an) und{' '}
-                                                <b>Timing pro Widget aufzeichnen</b> (Standard aus). Letzteren
-                                                aktivieren, damit die {'„Details“'}-Ansicht zeigt, welches Widget
-                                                langsam ist.
+                                                {tRich(t('wf.frame.loadTimes.moreDetails'), {
+                                                    settings: <b>{t('wf.frame.loadTimes.adapterSettings')}</b>,
+                                                    metrics: <b>{t('wf.frame.loadTimes.recordMetrics')}</b>,
+                                                    timing: <b>{t('wf.frame.loadTimes.recordTiming')}</b>,
+                                                })}
                                             </div>
                                         </>
                                     );
@@ -16910,9 +17039,7 @@ function WidgetFrameInner({
                                     const hint: React.CSSProperties = { color: 'var(--text-secondary)' };
                                     const colorMode = (o.colorMode as string) ?? 'none';
                                     const autoDps = o.autoDetectDps === true;
-                                    const autoDpsReason = autoDps
-                                        ? 'Wird beim Anzeigen aus dem Kanal des Haupt-Datenpunkts erkannt.'
-                                        : undefined;
+                                    const autoDpsReason = autoDps ? t('wf.frame.light.autoDpsReason') : undefined;
                                     const wheelStyle = (o.colorWheelStyle as string) ?? 'disc';
                                     const presets = (o.colorPresets as string[] | undefined) ?? [
                                         '#ff3b30',
@@ -16976,8 +17103,8 @@ function WidgetFrameInner({
                                                 {renderMainDpField()}
                                                 <VisToggleRow
                                                     visKey="autoDetectDps"
-                                                    label="Datenpunkte beim Anzeigen erkennen"
-                                                    hint="Für ein Popup, das für viele Lampen öffnet: Schalten, Helligkeit, Farbe und Lichtwärme kommen aus dem Kanal des Haupt-Datenpunkts (z. B. {{dp}})."
+                                                    label={t('wf.frame.light.autoDps')}
+                                                    hint={t('wf.frame.light.autoDpsHint')}
                                                     on={autoDps}
                                                     onChange={(v) => setO({ autoDetectDps: v || undefined })}
                                                 />
@@ -16985,7 +17112,7 @@ function WidgetFrameInner({
                                                 <Unavailable reason={autoDpsReason}>
                                                     <div className="flex items-center justify-between">
                                                         <label className="text-[11px]" style={hint}>
-                                                            Datenpunkte aus Geschwistern füllen
+                                                            {t('wf.frame.light.fillSiblings')}
                                                         </label>
                                                         <button
                                                             onClick={() => void autoFillLight()}
@@ -16998,21 +17125,20 @@ function WidgetFrameInner({
                                                                 border: '1px solid var(--accent)44',
                                                             }}
                                                         >
-                                                            ✨ Auto-Erkennen
+                                                            {t('wf.frame.autoDetect')}
                                                         </button>
                                                     </div>
                                                 </Unavailable>
 
-                                                <SubGroup title="Schalten">
+                                                <SubGroup title={t('dpTemplate.cat.switching')}>
                                                     {/* Switch DP */}
                                                     <div>
                                                         <label className="text-[11px] mb-1 block" style={hint}>
-                                                            Schalt-DP (An/Aus, boolean)
+                                                            {t('wf.frame.light.switchDp')}
                                                         </label>
                                                         {dpRow('switchDp', 'light_switchDp', 'optional')}
                                                         <p className="text-[10px] mt-1" style={hint}>
-                                                            Ohne Schalt-DP wird LEVEL/Brightness=0 als Aus
-                                                            interpretiert.
+                                                            {t('wf.frame.light.noSwitchHint')}
                                                         </p>
                                                     </div>
                                                     {(autoDps || !!(o.switchDp as string)) &&
@@ -17026,7 +17152,7 @@ function WidgetFrameInner({
                                                                 <div className="mt-2">
                                                                     <div className="flex items-center justify-between mb-1">
                                                                         <label className="text-[11px]" style={hint}>
-                                                                            Schalter-Größe (max.)
+                                                                            {t('wf.frame.light.switchSize')}
                                                                         </label>
                                                                         <span
                                                                             className="text-[10px] font-mono"
@@ -17052,15 +17178,15 @@ function WidgetFrameInner({
                                                             );
                                                         })()}
                                                 </SubGroup>
-                                                <SubGroup title="Helligkeit">
+                                                <SubGroup title={t('apin.act.brightness')}>
                                                     <div>
                                                         <label className="text-[11px] mb-1 block" style={hint}>
-                                                            Helligkeits-DP (Dimmer)
+                                                            {t('wf.frame.light.briDp')}
                                                         </label>
                                                         {dpRow(
                                                             'brightnessDp',
                                                             'light_brightnessDp',
-                                                            'z.B. hue.0…level',
+                                                            t('wf.frame.light.briDpPh'),
                                                         )}
                                                     </div>
                                                     <DpRangeBoundFields
@@ -17086,7 +17212,7 @@ function WidgetFrameInner({
                                                                 <div className="mt-2">
                                                                     <div className="flex items-center justify-between mb-1">
                                                                         <label className="text-[11px]" style={hint}>
-                                                                            Helligkeits-Balken-Größe (max.)
+                                                                            {t('wf.frame.light.briSize')}
                                                                         </label>
                                                                         <span
                                                                             className="text-[10px] font-mono"
@@ -17114,17 +17240,20 @@ function WidgetFrameInner({
                                                             );
                                                         })()}
                                                 </SubGroup>
-                                                <SubGroup title="Farbe">
+                                                <SubGroup title={t('wf.edit.header.color')}>
                                                     {/* Color mode */}
                                                     <Unavailable reason={autoDpsReason}>
                                                         <div>
                                                             <label className="text-[11px] mb-1 block" style={hint}>
-                                                                Farb-Modus
+                                                                {t('wf.frame.light.colorMode')}
                                                             </label>
                                                             <div className="grid grid-cols-2 gap-1">
                                                                 {(
                                                                     [
-                                                                        { val: 'none', label: 'Keine Farbe' },
+                                                                        {
+                                                                            val: 'none',
+                                                                            label: t('wf.frame.light.noColor'),
+                                                                        },
                                                                         { val: 'hsv', label: 'HSV (Hue + Sat)' },
                                                                         { val: 'rgb', label: 'RGB (3 DPs)' },
                                                                         { val: 'hex', label: 'Hex (#RRGGBB)' },
@@ -17163,20 +17292,24 @@ function WidgetFrameInner({
                                                                 <label className="text-[11px] mb-1 block" style={hint}>
                                                                     Hue-DP (0–360°)
                                                                 </label>
-                                                                {dpRow('hueDp', 'light_hueDp', 'z.B. hue.0…hue')}
+                                                                {dpRow(
+                                                                    'hueDp',
+                                                                    'light_hueDp',
+                                                                    t('wf.frame.light.hueDpPh'),
+                                                                )}
                                                             </div>
                                                             <div>
                                                                 <label className="text-[11px] mb-1 block" style={hint}>
-                                                                    Sättigung-DP
+                                                                    {t('wf.frame.light.satDp')}
                                                                 </label>
                                                                 {dpRow(
                                                                     'saturationDp',
                                                                     'light_saturationDp',
-                                                                    'z.B. hue.0…sat',
+                                                                    t('wf.frame.light.satDpPh'),
                                                                 )}
                                                                 <div className="mt-1">
                                                                     <label className="text-[10px]" style={hint}>
-                                                                        Max (Hue: 254, generisch: 100)
+                                                                        {t('wf.frame.light.satMax')}
                                                                     </label>
                                                                     <input
                                                                         type="number"
@@ -17195,19 +17328,19 @@ function WidgetFrameInner({
                                                         <>
                                                             <div>
                                                                 <label className="text-[11px] mb-1 block" style={hint}>
-                                                                    Rot-DP (0–255)
+                                                                    {t('wf.frame.light.redDp')}
                                                                 </label>
                                                                 {dpRow('rDp', 'light_rDp')}
                                                             </div>
                                                             <div>
                                                                 <label className="text-[11px] mb-1 block" style={hint}>
-                                                                    Grün-DP (0–255)
+                                                                    {t('wf.frame.light.greenDp')}
                                                                 </label>
                                                                 {dpRow('gDp', 'light_gDp')}
                                                             </div>
                                                             <div>
                                                                 <label className="text-[11px] mb-1 block" style={hint}>
-                                                                    Blau-DP (0–255)
+                                                                    {t('wf.frame.light.blueDp')}
                                                                 </label>
                                                                 {dpRow('bDp', 'light_bDp')}
                                                             </div>
@@ -17216,24 +17349,31 @@ function WidgetFrameInner({
                                                     {colorMode === 'hex' && (
                                                         <div>
                                                             <label className="text-[11px] mb-1 block" style={hint}>
-                                                                Hex-Farb-DP (string, z.B. #0000FF)
+                                                                {t('wf.frame.light.hexDp')}
                                                             </label>
-                                                            {dpRow('colorHexDp', 'light_colorHexDp', 'z.B. …RGB')}
+                                                            {dpRow(
+                                                                'colorHexDp',
+                                                                'light_colorHexDp',
+                                                                t('wf.frame.light.hexDpPh'),
+                                                            )}
                                                             <p className="text-[10px] mt-1" style={hint}>
-                                                                Schreibt #RRGGBB in Großbuchstaben; liest #/0x sowie
-                                                                groß/klein.
+                                                                {t('wf.frame.light.hexHint')}
                                                             </p>
                                                         </div>
                                                     )}
                                                     {colorMode === 'hm-color' && (
                                                         <div>
                                                             <label className="text-[11px] mb-1 block" style={hint}>
-                                                                HmIP Color-DP (0–200; 200 = Weiß)
+                                                                {t('wf.frame.light.hmipDp')}
                                                             </label>
-                                                            {dpRow('colorDp', 'light_colorDp', 'z.B. hm-rpc…2.COLOR')}
+                                                            {dpRow(
+                                                                'colorDp',
+                                                                'light_colorDp',
+                                                                t('wf.frame.light.colorDpPh'),
+                                                            )}
                                                             <div className="mt-1">
                                                                 <label className="text-[10px]" style={hint}>
-                                                                    Weiß-Wert
+                                                                    {t('wf.frame.light.white')}
                                                                 </label>
                                                                 <input
                                                                     type="number"
@@ -17251,13 +17391,19 @@ function WidgetFrameInner({
                                                     {(autoDps || colorMode !== 'none') && (
                                                         <div>
                                                             <label className="text-[11px] mb-1 block" style={hint}>
-                                                                Farbrad-Stil
+                                                                {t('wf.frame.light.wheelStyle')}
                                                             </label>
                                                             <div className="flex gap-1">
                                                                 {(
                                                                     [
-                                                                        { val: 'disc', label: 'Disc (HSV-Scheibe)' },
-                                                                        { val: 'ring', label: 'Ring (nur Hue)' },
+                                                                        {
+                                                                            val: 'disc',
+                                                                            label: t('wf.frame.light.wheelDisc'),
+                                                                        },
+                                                                        {
+                                                                            val: 'ring',
+                                                                            label: t('wf.frame.light.wheelRing'),
+                                                                        },
                                                                     ] as const
                                                                 ).map(({ val, label }) => (
                                                                     <button
@@ -17290,7 +17436,7 @@ function WidgetFrameInner({
                                                                     <div className="mt-2">
                                                                         <div className="flex items-center justify-between mb-1">
                                                                             <label className="text-[11px]" style={hint}>
-                                                                                Farbrad-Größe (max.)
+                                                                                {t('wf.frame.light.wheelSize')}
                                                                             </label>
                                                                             <span
                                                                                 className="text-[10px] font-mono"
@@ -17320,10 +17466,10 @@ function WidgetFrameInner({
                                                         </div>
                                                     )}
                                                 </SubGroup>
-                                                <SubGroup title="Lichtwärme">
+                                                <SubGroup title={t('wf.frame.light.ct')}>
                                                     <div>
                                                         <label className="text-[11px] mb-1 block" style={hint}>
-                                                            Lichtwärme-DP (°K)
+                                                            {t('wf.frame.light.ctDp')}
                                                         </label>
                                                         {dpRow(
                                                             'temperatureDp',
@@ -17333,8 +17479,16 @@ function WidgetFrameInner({
                                                     </div>
                                                     <DpRangeBoundFields
                                                         datapoint={o.temperatureDp as string | undefined}
-                                                        min={{ key: 'ctMin', label: 'Min (warm)', fallback: 2000 }}
-                                                        max={{ key: 'ctMax', label: 'Max (kalt)', fallback: 6500 }}
+                                                        min={{
+                                                            key: 'ctMin',
+                                                            label: t('wf.frame.light.ctMin'),
+                                                            fallback: 2000,
+                                                        }}
+                                                        max={{
+                                                            key: 'ctMax',
+                                                            label: t('wf.frame.light.ctMax'),
+                                                            fallback: 6500,
+                                                        }}
                                                         options={o}
                                                         onChange={setO}
                                                         inputClassName={lInputCls}
@@ -17354,7 +17508,7 @@ function WidgetFrameInner({
                                                                 <div className="mt-2">
                                                                     <div className="flex items-center justify-between mb-1">
                                                                         <label className="text-[11px]" style={hint}>
-                                                                            Lichtwärme-Slider-Größe (max.)
+                                                                            {t('wf.frame.light.ctSize')}
                                                                         </label>
                                                                         <span
                                                                             className="text-[10px] font-mono"
@@ -17380,10 +17534,10 @@ function WidgetFrameInner({
                                                             );
                                                         })()}
                                                 </SubGroup>
-                                                <SubGroup title="Effekte">
+                                                <SubGroup title={t('wf.frame.light.effects')}>
                                                     <div>
                                                         <label className="text-[11px] mb-1 block" style={hint}>
-                                                            Effekt-DP (Programm)
+                                                            {t('wf.frame.light.effectDp')}
                                                         </label>
                                                         {dpRow(
                                                             'effectDp',
@@ -17394,14 +17548,14 @@ function WidgetFrameInner({
                                                     {(autoDps || !!(o.effectDp as string)) && (
                                                         <div className="mt-2 space-y-1.5">
                                                             <p className="text-[10px]" style={hint}>
-                                                                Effekte (Label + Wert):
+                                                                {t('wf.frame.light.effectsList')}
                                                             </p>
                                                             {effects.map((eff, i) => (
                                                                 <div key={i} className="flex gap-1 items-center">
                                                                     <input
                                                                         type="text"
                                                                         value={eff.label}
-                                                                        placeholder="Name"
+                                                                        placeholder={t('wf.edit.name')}
                                                                         onChange={(e) => {
                                                                             const next = [...effects];
                                                                             next[i] = {
@@ -17416,7 +17570,7 @@ function WidgetFrameInner({
                                                                     <input
                                                                         type="text"
                                                                         value={eff.value}
-                                                                        placeholder="Wert"
+                                                                        placeholder={t('dp.picker.col.value')}
                                                                         onChange={(e) => {
                                                                             const next = [...effects];
                                                                             next[i] = {
@@ -17480,18 +17634,18 @@ function WidgetFrameInner({
                                                                     border: '1px solid var(--app-border)',
                                                                 }}
                                                             >
-                                                                + Effekt hinzufügen
+                                                                {t('wf.frame.light.addEffect')}
                                                             </button>
                                                         </div>
                                                     )}
                                                 </SubGroup>
                                             </ConfigSection>
                                             <ConfigSection title={t('cfg.section.look')} sectionKey="look">
-                                                <SubGroup title="Farbpalette">
+                                                <SubGroup title={t('wf.frame.light.palette')}>
                                                     {/* Color presets */}
                                                     <div>
                                                         <label className="text-[11px] mb-1 block" style={hint}>
-                                                            Farbpalette (8 Slots)
+                                                            {t('wf.frame.light.palette8')}
                                                         </label>
                                                         <div className="grid grid-cols-4 gap-1.5">
                                                             {Array.from({ length: 8 }).map((_, i) => {
@@ -17531,7 +17685,7 @@ function WidgetFrameInner({
                                                                     <>
                                                                         <div className="flex items-center justify-between mb-1">
                                                                             <label className="text-[11px]" style={hint}>
-                                                                                Farbpalette-Größe
+                                                                                {t('wf.frame.light.paletteSize')}
                                                                             </label>
                                                                             <span
                                                                                 className="text-[10px] font-mono"
@@ -17602,7 +17756,7 @@ function WidgetFrameInner({
                                                             className="text-[11px] mb-1 block"
                                                             style={{ color: 'var(--text-secondary)' }}
                                                         >
-                                                            Schalt-DP für An/Aus (z.B. Shelly/KNX)
+                                                            {t('wf.frame.dimmer.switchDp')}
                                                         </label>
                                                         <div className="flex gap-1">
                                                             <input
@@ -17632,15 +17786,14 @@ function WidgetFrameInner({
                                                                 className="text-[10px] mt-1"
                                                                 style={{ color: 'var(--text-secondary)' }}
                                                             >
-                                                                Ohne Schalt-DP setzt der An/Aus-Schalter den
-                                                                Helligkeitswert auf 0 bzw. 100.
+                                                                {t('wf.frame.dimmer.noSwitchHint')}
                                                             </p>
                                                         )}
                                                     </div>
                                                 </>
                                             </ConfigSection>
                                             <ConfigSection title={t('cfg.section.settings')} sectionKey="settings">
-                                                <SubGroup title="An/Aus">
+                                                <SubGroup title={t('wf.frame.dimmer.onOff')}>
                                                     {!(o.switchDp as string) &&
                                                         (() => {
                                                             // Pure dimmer: how the on/off icon reads the level (issue #467).
@@ -17652,13 +17805,21 @@ function WidgetFrameInner({
                                                                         className="text-[11px] font-medium mb-1 block"
                                                                         style={{ color: 'var(--text-secondary)' }}
                                                                     >
-                                                                        Icon-Auswertung
+                                                                        {t('wf.frame.dimmer.iconEval')}
                                                                     </label>
                                                                     <div className="flex gap-1">
                                                                         {(
                                                                             [
-                                                                                ['boolean', 'An bei > 0'],
-                                                                                ['condition', 'Bedingung'],
+                                                                                [
+                                                                                    'boolean',
+                                                                                    t('wf.frame.dimmer.onAboveZero'),
+                                                                                ],
+                                                                                [
+                                                                                    'condition',
+                                                                                    t(
+                                                                                        'wf.frame.stateImage.modeCondition',
+                                                                                    ),
+                                                                                ],
                                                                             ] as const
                                                                         ).map(([mode, lbl]) => (
                                                                             <button
@@ -17691,7 +17852,7 @@ function WidgetFrameInner({
                                                                                     color: 'var(--text-secondary)',
                                                                                 }}
                                                                             >
-                                                                                An wenn
+                                                                                {t('wf.frame.onWhen')}
                                                                             </span>
                                                                             <select
                                                                                 value={
@@ -17734,7 +17895,7 @@ function WidgetFrameInner({
                                                                 className="text-[11px] mb-1 block"
                                                                 style={{ color: 'var(--text-secondary)' }}
                                                             >
-                                                                An/Aus-Werte (optional)
+                                                                {t('wf.frame.onOffValues')}
                                                             </label>
                                                             <div className="flex gap-1">
                                                                 <input
@@ -17743,7 +17904,7 @@ function WidgetFrameInner({
                                                                     onChange={(e) =>
                                                                         setO({ onValue: e.target.value || undefined })
                                                                     }
-                                                                    placeholder="AN: true"
+                                                                    placeholder={t('wf.frame.onTruePh')}
                                                                     className={`flex-1 ${dInputCls}`}
                                                                     style={dInputStyle}
                                                                 />
@@ -17753,7 +17914,7 @@ function WidgetFrameInner({
                                                                     onChange={(e) =>
                                                                         setO({ offValue: e.target.value || undefined })
                                                                     }
-                                                                    placeholder="AUS: false"
+                                                                    placeholder={t('wf.frame.offFalsePh')}
                                                                     className={`flex-1 ${dInputCls}`}
                                                                     style={dInputStyle}
                                                                 />
@@ -17762,8 +17923,7 @@ function WidgetFrameInner({
                                                                 className="text-[10px] mt-1"
                                                                 style={{ color: 'var(--text-secondary)', opacity: 0.7 }}
                                                             >
-                                                                Schreibwerte (z.B. 0/100, 0/255, true/false, an/aus).
-                                                                Leer = true/false.
+                                                                {t('wf.frame.writeValuesHint')}
                                                             </p>
                                                         </div>
                                                     )}
@@ -17776,12 +17936,12 @@ function WidgetFrameInner({
                                                             className="text-[11px] font-medium mb-1 block"
                                                             style={{ color: 'var(--text-secondary)' }}
                                                         >
-                                                            An/Aus-Bedienelement
+                                                            {t('wf.frame.dimmer.control')}
                                                         </label>
                                                         <div className="flex gap-1">
                                                             {(
                                                                 [
-                                                                    ['toggle', 'Schiebeschalter'],
+                                                                    ['toggle', t('wf.frame.dimmer.toggle')],
                                                                     ['checkbox', 'Checkbox'],
                                                                     ['icon', 'Icon'],
                                                                 ] as const
@@ -17811,7 +17971,9 @@ function WidgetFrameInner({
                                                         <>
                                                             {(['on', 'off'] as const).map((state) => {
                                                                 const isOnState = state === 'on';
-                                                                const stateLabel = isOnState ? 'AN' : 'AUS';
+                                                                const stateLabel = isOnState
+                                                                    ? t('toggle.onCaps')
+                                                                    : t('toggle.offCaps');
                                                                 const iconName = isOnState ? onIconName : offIconName;
                                                                 const color = isOnState ? onColor : offColor;
                                                                 const Preview = isOnState ? OnPreview : OffPreview;
@@ -17868,7 +18030,8 @@ function WidgetFrameInner({
                                                                                                 : 'var(--text-secondary)',
                                                                                         }}
                                                                                     >
-                                                                                        {iconName ?? 'Icon wählen…'}
+                                                                                        {iconName ??
+                                                                                            t('wf.frame.pickIcon')}
                                                                                     </span>
                                                                                 </button>
                                                                                 {pickerOpen && (
@@ -17890,7 +18053,9 @@ function WidgetFrameInner({
                                                                                 onChange={(v) =>
                                                                                     setO({ [optColorKey]: v })
                                                                                 }
-                                                                                title={`Farbe ${stateLabel}`}
+                                                                                title={t('wf.frame.colorOf', {
+                                                                                    state: stateLabel,
+                                                                                })}
                                                                                 className="w-8 h-9 rounded cursor-pointer shrink-0 p-0.5"
                                                                                 style={{
                                                                                     background: 'var(--app-bg)',
@@ -17907,7 +18072,7 @@ function WidgetFrameInner({
                                                                         className="text-[11px]"
                                                                         style={{ color: 'var(--text-secondary)' }}
                                                                     >
-                                                                        Icon-Größe
+                                                                        {t('settings.frontend.layoutDrawerIconSize')}
                                                                     </label>
                                                                     <span
                                                                         className="text-[11px] tabular-nums"
@@ -17939,12 +18104,12 @@ function WidgetFrameInner({
                                                                 className="text-[11px]"
                                                                 style={{ color: 'var(--text-secondary)' }}
                                                             >
-                                                                Farbe AN
+                                                                {t('wf.frame.dimmer.colorOn')}
                                                             </label>
                                                             <ColorPicker
                                                                 value={onColor}
                                                                 onChange={(v) => setO({ onColor: v })}
-                                                                title="Farbe AN"
+                                                                title={t('wf.frame.dimmer.colorOn')}
                                                                 className="w-8 h-9 rounded cursor-pointer shrink-0 p-0.5"
                                                                 style={{
                                                                     background: 'var(--app-bg)',
@@ -17970,7 +18135,7 @@ function WidgetFrameInner({
                                                             className="text-xs"
                                                             style={{ color: 'var(--text-secondary)' }}
                                                         >
-                                                            Bar-Stil
+                                                            {t('sl.style.barStyle')}
                                                         </span>
                                                     </label>
                                                     {!!o.barStyle && (
@@ -17979,7 +18144,7 @@ function WidgetFrameInner({
                                                                 className="text-[11px]"
                                                                 style={{ color: 'var(--text-secondary)' }}
                                                             >
-                                                                Bar-Breite (%)
+                                                                {t('sl.style.barSize')}
                                                             </span>
                                                             <input
                                                                 type="number"
@@ -18009,7 +18174,7 @@ function WidgetFrameInner({
                                                             className="text-[11px]"
                                                             style={{ color: 'var(--text-secondary)' }}
                                                         >
-                                                            Erst bei Loslassen senden
+                                                            {t('wf.frame.sendOnRelease')}
                                                         </label>
                                                         <button
                                                             onClick={() =>
@@ -18267,14 +18432,23 @@ function WidgetFrameInner({
                                                     {/* Steuer-Modus */}
                                                     <div>
                                                         <label className="text-[11px] block mb-1" style={hint}>
-                                                            Steuer-Modus
+                                                            {t('wf.frame.shutter.mode')}
                                                         </label>
                                                         <div className="flex gap-1 mb-1">
                                                             {(
                                                                 [
-                                                                    { label: 'Position (Standard)', val: 'position' },
-                                                                    { label: 'Taster (AUF/ZU/STOP)', val: 'taster' },
-                                                                    { label: 'Fahr-DP (Auf/Ab)', val: 'move' },
+                                                                    {
+                                                                        label: t('wf.frame.shutter.modePos'),
+                                                                        val: 'position',
+                                                                    },
+                                                                    {
+                                                                        label: t('wf.frame.shutter.modeTaster'),
+                                                                        val: 'taster',
+                                                                    },
+                                                                    {
+                                                                        label: t('wf.frame.shutter.moveDp'),
+                                                                        val: 'move',
+                                                                    },
                                                                 ] as const
                                                             ).map(({ label, val }) => (
                                                                 <button
@@ -18299,10 +18473,10 @@ function WidgetFrameInner({
                                                         </div>
                                                         <p className="text-[10px]" style={hint}>
                                                             {controlMode === 'position'
-                                                                ? 'Schreibt 0–100 % direkt auf den Positions-DP (z.B. Homematic, Z-Wave).'
+                                                                ? t('wf.frame.shutter.modePosHint')
                                                                 : controlMode === 'move'
-                                                                  ? 'Ein DP für Auf und Ab mit zwei Werten (z.B. KNX-Fahrobjekt DPT 1.008: false = Auf, true = Ab).'
-                                                                  : 'Schreibt true auf separate Boolean-Taster-DPs (z.B. Dooya, 433 MHz, Zigbee-Skript).'}
+                                                                  ? t('wf.frame.shutter.modeMoveHint')
+                                                                  : t('wf.frame.shutter.modeTasterHint')}
                                                         </p>
                                                     </div>
 
@@ -18310,20 +18484,24 @@ function WidgetFrameInner({
                                                     {controlMode === 'move' && (
                                                         <div>
                                                             <label className="text-[11px] mb-1 block" style={hint}>
-                                                                Fahr-DP (Auf/Ab)
+                                                                {t('wf.frame.shutter.moveDp')}
                                                             </label>
-                                                            {dpRow('moveDp', 'shutter_moveDp', 'z.B. knx.0…Fahren')}
+                                                            {dpRow(
+                                                                'moveDp',
+                                                                'shutter_moveDp',
+                                                                t('wf.frame.shutter.moveDpPh'),
+                                                            )}
                                                             <div className="flex gap-2 mt-1">
                                                                 {(
                                                                     [
                                                                         {
                                                                             key: 'moveUpValue',
-                                                                            label: 'Wert Auf',
+                                                                            label: t('wf.frame.shutter.moveUp'),
                                                                             def: 'false',
                                                                         },
                                                                         {
                                                                             key: 'moveDownValue',
-                                                                            label: 'Wert Ab',
+                                                                            label: t('wf.frame.shutter.moveDown'),
                                                                             def: 'true',
                                                                         },
                                                                     ] as const
@@ -18355,8 +18533,7 @@ function WidgetFrameInner({
                                                                 ))}
                                                             </div>
                                                             <p className="text-[10px] mt-1" style={hint}>
-                                                                true/false, Zahl oder Text. Leer = false (Auf) bzw. true
-                                                                (Ab), wie beim KNX-Fahrobjekt.
+                                                                {t('wf.frame.shutter.moveValuesHint')}
                                                             </p>
                                                         </div>
                                                     )}
@@ -18365,11 +18542,15 @@ function WidgetFrameInner({
                                                     {controlMode === 'taster' && (
                                                         <div>
                                                             <label className="text-[11px] mb-1 block" style={hint}>
-                                                                AUF-Taster DP
+                                                                {t('wf.frame.shutter.openDp')}
                                                             </label>
-                                                            {dpRow('openDp', 'shutter_openDp', 'z.B. 0_userdata.0…auf')}
+                                                            {dpRow(
+                                                                'openDp',
+                                                                'shutter_openDp',
+                                                                t('wf.frame.shutter.openDpPh'),
+                                                            )}
                                                             <p className="text-[10px] mt-1" style={hint}>
-                                                                Boolean-DP – ein kurzer true-Impuls öffnet die Jalousie.
+                                                                {t('wf.frame.shutter.openDpHint')}
                                                             </p>
                                                         </div>
                                                     )}
@@ -18378,16 +18559,15 @@ function WidgetFrameInner({
                                                     {controlMode === 'taster' && (
                                                         <div>
                                                             <label className="text-[11px] mb-1 block" style={hint}>
-                                                                ZU-Taster DP
+                                                                {t('wf.frame.shutter.closeDp')}
                                                             </label>
                                                             {dpRow(
                                                                 'closeDp',
                                                                 'shutter_closeDp',
-                                                                'z.B. 0_userdata.0…zu',
+                                                                t('wf.frame.shutter.closeDpPh'),
                                                             )}
                                                             <p className="text-[10px] mt-1" style={hint}>
-                                                                Boolean-DP – ein kurzer true-Impuls schließt die
-                                                                Jalousie.
+                                                                {t('wf.frame.shutter.closeDpHint')}
                                                             </p>
                                                         </div>
                                                     )}
@@ -18395,35 +18575,38 @@ function WidgetFrameInner({
                                                     {/* Ist-Position DP */}
                                                     <div>
                                                         <label className="text-[11px] mb-1 block" style={hint}>
-                                                            Ist-Position DP (optional)
+                                                            {t('wf.frame.shutter.actualPos')}
                                                         </label>
                                                         {dpRow(
                                                             'actualPositionDp',
                                                             'shutter_actualPositionDp',
-                                                            'z.B. …3.LEVEL (nur Anzeige)',
+                                                            t('wf.frame.shutter.actualPosPh'),
                                                         )}
                                                         <p className="text-[10px] mt-1" style={hint}>
-                                                            Separater Anzeige-DP für die tatsächliche Position (z.B.
-                                                            HmIP-BROLL: Kanal 3 = Status, Kanal 4 = steuerbar). Anzeige,
-                                                            Slider und Stopp nutzen dann diesen Wert – geschrieben wird
-                                                            weiter auf den Hauptdatenpunkt. Leer = Hauptdatenpunkt.
+                                                            {t('wf.frame.shutter.actualPosHint')}
                                                         </p>
                                                     </div>
 
                                                     {/* Stop-DP */}
                                                     <div>
                                                         <label className="text-[11px] mb-1 block" style={hint}>
-                                                            Stop-DP{controlMode === 'position' ? ' – empfohlen' : ''}
+                                                            {controlMode === 'position'
+                                                                ? t('wf.frame.shutter.stopDpRecommended')
+                                                                : t('wf.frame.shutter.stopDp')}
                                                         </label>
-                                                        {dpRow('stopDp', 'shutter_stopDp', 'z.B. …STOP oder …stop')}
+                                                        {dpRow(
+                                                            'stopDp',
+                                                            'shutter_stopDp',
+                                                            t('wf.frame.shutter.stopPh'),
+                                                        )}
                                                         <p className="text-[10px] mt-1" style={hint}>
                                                             {controlMode === 'move'
-                                                                ? 'Boolean-DP – ein true-Impuls stoppt die Fahrt (z.B. KNX-Objekt Stopp/Lamellen, DPT 1.007).'
+                                                                ? t('wf.frame.shutter.stopHintMove')
                                                                 : controlMode === 'taster'
-                                                                  ? 'Boolean-DP – ein true-Impuls stoppt die Fahrt (z.B. …Schlafzimmer.stop).'
+                                                                  ? t('wf.frame.shutter.stopHintTaster')
                                                                   : (o.stopDp as string)
-                                                                    ? 'Boolean-DP – ein true-Impuls stoppt die Fahrt (z.B. Homematic STOP).'
-                                                                    : 'Ohne Stop-DP wird die Position vor dem letzten Fahrbefehl als Ziel zurückgesendet.'}
+                                                                    ? t('wf.frame.shutter.stopHintHm')
+                                                                    : t('wf.frame.shutter.noStopHint')}
                                                         </p>
                                                     </div>
 
@@ -18431,7 +18614,7 @@ function WidgetFrameInner({
                                                     <div>
                                                         <div className="flex items-center justify-between mb-1">
                                                             <label className="text-[11px]" style={hint}>
-                                                                Fahrt-Status DP
+                                                                {t('wf.frame.shutter.activityDp')}
                                                             </label>
                                                             <button
                                                                 onClick={() => void autoFill()}
@@ -18443,14 +18626,14 @@ function WidgetFrameInner({
                                                                     border: '1px solid var(--accent)44',
                                                                 }}
                                                             >
-                                                                ✨ Auto-Erkennen
+                                                                {t('wf.frame.autoDetect')}
                                                             </button>
                                                         </div>
                                                         {dpRow('activityDp', 'shutter_activityDp')}
                                                         <p className="text-[10px] mt-1" style={hint}>
                                                             {controlMode === 'position'
-                                                                ? 'Zeigt an ob der Rollladen fährt. HM: WORKING (Boolean), HmIP: ACTIVITY_STATE, Zigbee: moving.'
-                                                                : 'Aktueller Fahrzustand des Skripts (z.B. …aktueller_befehl). Leer lassen wenn nicht vorhanden.'}
+                                                                ? t('wf.frame.shutter.activityHint')
+                                                                : t('wf.frame.shutter.activityScriptHint')}
                                                         </p>
                                                     </div>
 
@@ -18458,7 +18641,7 @@ function WidgetFrameInner({
                                                     {controlMode !== 'position' && !!(o.activityDp as string) && (
                                                         <div>
                                                             <label className="text-[11px] mb-1 block" style={hint}>
-                                                                Bewegungs-Werte (kommagetrennt)
+                                                                {t('wf.frame.shutter.movingValues')}
                                                             </label>
                                                             <input
                                                                 type="text"
@@ -18469,13 +18652,12 @@ function WidgetFrameInner({
                                                                             e.target.value || undefined,
                                                                     })
                                                                 }
-                                                                placeholder="z.B. AUF,ZU"
+                                                                placeholder={t('wf.frame.shutter.movingValuesPh')}
                                                                 className={sInputCls}
                                                                 style={sInputStyle}
                                                             />
                                                             <p className="text-[10px] mt-1" style={hint}>
-                                                                Werte des Fahrt-Status-DP die &quot;fährt gerade&quot;
-                                                                bedeuten. Leer = Boolean-Prüfung (true / 1).
+                                                                {t('wf.frame.shutter.movingValuesHint')}
                                                             </p>
                                                         </div>
                                                     )}
@@ -18484,12 +18666,11 @@ function WidgetFrameInner({
                                                     {controlMode === 'position' && (
                                                         <div>
                                                             <label className="text-[11px] mb-1 block" style={hint}>
-                                                                Richtungs-DP (optional)
+                                                                {t('wf.frame.shutter.directionDp')}
                                                             </label>
                                                             {dpRow('directionDp', 'shutter_directionDp')}
                                                             <p className="text-[10px] mt-1" style={hint}>
-                                                                Wert 1 = fährt auf, Wert 2 = fährt zu – zeigt Pfeil im
-                                                                Widget (z.B. Homematic DIRECTION).
+                                                                {t('wf.frame.shutter.directionHint')}
                                                             </p>
                                                         </div>
                                                     )}
@@ -18497,13 +18678,19 @@ function WidgetFrameInner({
                                                     {/* Aktor-Konvention – alle Modi: auch Fahr-/Taster-Modus zeigt und regelt die Position (#876) */}
                                                     <div>
                                                         <label className="text-[11px] block mb-1" style={hint}>
-                                                            Aktor-Konvention
+                                                            {t('wf.frame.shutter.convention')}
                                                         </label>
                                                         <div className="flex gap-1 mb-1">
                                                             {(
                                                                 [
-                                                                    { label: 'HM / Standard (0=zu)', val: false },
-                                                                    { label: 'Umgekehrt (0=auf)', val: true },
+                                                                    {
+                                                                        label: t('wf.frame.shutter.convStandard'),
+                                                                        val: false,
+                                                                    },
+                                                                    {
+                                                                        label: t('wf.frame.shutter.convInverted'),
+                                                                        val: true,
+                                                                    },
                                                                 ] as const
                                                             ).map(({ label, val }) => (
                                                                 <button
@@ -18527,24 +18714,21 @@ function WidgetFrameInner({
                                                             ))}
                                                         </div>
                                                         <p className="text-[10px]" style={hint}>
-                                                            HM Classic / Z-Wave: 0 = geschlossen, 100 = offen. HmIP, KNX
-                                                            und manche Zigbee-Adapter: umgekehrt.
+                                                            {t('wf.frame.shutter.conventionHint')}
                                                             {controlMode !== 'position' &&
-                                                                ' Gilt für Anzeige und Positions-Regler, nicht für die Auf/Ab-Befehle.'}
+                                                                t('wf.frame.shutter.invertNote')}
                                                         </p>
                                                     </div>
                                                 </>
-                                                <SubGroup title="Lamellen / Neigung">
+                                                <SubGroup title={t('wf.frame.shutter.tilt')}>
                                                     <div>
                                                         {dpRow(
                                                             'tiltDp',
                                                             'shutter_tiltDp',
-                                                            'z.B. …4.LEVEL_2 oder …tilt',
+                                                            t('wf.frame.shutter.tiltDpPh'),
                                                         )}
                                                         <p className="text-[10px] mt-1" style={hint}>
-                                                            Für Jalousien und Raffstores: Datenpunkt für den
-                                                            Lamellenwinkel. 0 % = geschlossen, 100 % = offen/waagerecht.
-                                                            Leer = kein Neigungs-Regler.
+                                                            {t('wf.frame.shutter.tiltDpHint')}
                                                         </p>
                                                     </div>
                                                     {tiltOn && (
@@ -18552,34 +18736,42 @@ function WidgetFrameInner({
                                                             {/* Ist-Neigung DP */}
                                                             <div>
                                                                 <label className="text-[11px] mb-1 block" style={hint}>
-                                                                    Ist-Neigung DP (optional)
+                                                                    {t('wf.frame.shutter.actualTilt')}
                                                                 </label>
                                                                 {dpRow(
                                                                     'actualTiltDp',
                                                                     'shutter_actualTiltDp',
-                                                                    'z.B. …3.LEVEL_2 (nur Anzeige)',
+                                                                    t('wf.frame.shutter.actualTiltPh'),
                                                                 )}
                                                                 <p className="text-[10px] mt-1" style={hint}>
-                                                                    Separater Anzeige-DP für die tatsächliche Neigung.
-                                                                    Geschrieben wird weiter auf den Neigungs-DP.
+                                                                    {t('wf.frame.shutter.actualTiltHint')}
                                                                 </p>
                                                             </div>
                                                             {/* Wertebereich */}
                                                             <div className="space-y-1.5">
                                                                 <label className="text-[11px] block" style={hint}>
-                                                                    Wertebereich des Datenpunkts
+                                                                    {t('wf.frame.shutter.tiltRange')}
                                                                 </label>
-                                                                {numRow('Wert für „geschlossen“', 'tiltMin', 0, 0.1)}
-                                                                {numRow('Wert für „offen“', 'tiltMax', 100, 0.1)}
+                                                                {numRow(
+                                                                    t('wf.frame.shutter.tiltMin'),
+                                                                    'tiltMin',
+                                                                    0,
+                                                                    0.1,
+                                                                )}
+                                                                {numRow(
+                                                                    t('wf.frame.shutter.tiltMax'),
+                                                                    'tiltMax',
+                                                                    100,
+                                                                    0.1,
+                                                                )}
                                                                 <p className="text-[10px]" style={hint}>
-                                                                    Standard 0…100. Andere Geräte melden 0…1, -90…90
-                                                                    oder 0…180.
+                                                                    {t('wf.frame.shutter.tiltRangeHint')}
                                                                 </p>
                                                             </div>
 
                                                             {toggleRow(
-                                                                'Neigung invertieren',
-                                                                'Wenn beim Gerät der kleinere Wert „offen“ bedeutet.',
+                                                                t('wf.frame.shutter.invertTilt'),
+                                                                t('wf.frame.shutter.invertTiltHint'),
                                                                 !!o.invertTilt,
                                                                 () => setO({ invertTilt: !o.invertTilt }),
                                                             )}
@@ -18587,14 +18779,17 @@ function WidgetFrameInner({
                                                             {/* Circle menu: the slats are one entry of the circle — or none. */}
                                                             {config.layout === 'circle' &&
                                                                 segRow(
-                                                                    'Bedienung',
+                                                                    t('access.colControls'),
                                                                     tiltPlacement === 'off'
-                                                                        ? 'Neigung wird im Widget nicht bedient (nur im Klick-Popup).'
-                                                                        : 'Eintrag „Lamellen“ im Kreis öffnet ein Popover mit Regler und Schnellwerten.',
+                                                                        ? t('wf.frame.shutter.tiltOffHint')
+                                                                        : t('wf.frame.shutter.tiltCircleHint'),
                                                                     tiltPlacement === 'off' ? 'off' : 'circle',
                                                                     [
-                                                                        { label: 'Im Kreis', val: 'circle' },
-                                                                        { label: 'Aus', val: 'off' },
+                                                                        {
+                                                                            label: t('wf.frame.shutter.inCircle'),
+                                                                            val: 'circle',
+                                                                        },
+                                                                        { label: t('common.off'), val: 'off' },
                                                                     ],
                                                                     (val) =>
                                                                         setO({
@@ -18604,17 +18799,20 @@ function WidgetFrameInner({
                                                                 )}
                                                             {config.layout !== 'circle' &&
                                                                 segRow(
-                                                                    'Bedienung',
+                                                                    t('access.colControls'),
                                                                     tiltPlacement === 'inline'
-                                                                        ? 'Regler bzw. Tasten direkt im Widget.'
+                                                                        ? t('wf.frame.shutter.tiltInlineHint')
                                                                         : tiltPlacement === 'popup'
-                                                                          ? 'Kleine Lamellen-Taste öffnet ein Popover mit Regler und Schnellwerten.'
-                                                                          : 'Neigung wird im Widget nicht bedient (nur im Klick-Popup).',
+                                                                          ? t('wf.frame.shutter.tiltPopupHint')
+                                                                          : t('wf.frame.shutter.tiltOffHint'),
                                                                     tiltPlacement,
                                                                     [
-                                                                        { label: 'Im Widget', val: 'inline' },
+                                                                        {
+                                                                            label: t('wf.frame.shutter.inWidget'),
+                                                                            val: 'inline',
+                                                                        },
                                                                         { label: 'Popover', val: 'popup' },
-                                                                        { label: 'Aus', val: 'off' },
+                                                                        { label: t('common.off'), val: 'off' },
                                                                     ],
                                                                     (val) => setO({ tiltPlacement: val }),
                                                                 )}
@@ -18624,13 +18822,22 @@ function WidgetFrameInner({
                                                                 config.layout !== 'minimal' &&
                                                                 config.layout !== 'circle' &&
                                                                 segRow(
-                                                                    'Regler-Form',
-                                                                    'Senkrecht neben der Lamellen-Grafik, waagerecht unter dem Positionsregler oder als Schrittasten.',
+                                                                    t('wf.frame.shutter.tiltControl'),
+                                                                    t('wf.frame.shutter.tiltControlHint'),
                                                                     (o.tiltControl as string) ?? 'slider-v',
                                                                     [
-                                                                        { label: 'Senkrecht', val: 'slider-v' },
-                                                                        { label: 'Waagerecht', val: 'slider-h' },
-                                                                        { label: 'Tasten', val: 'buttons' },
+                                                                        {
+                                                                            label: t('wf.frame.shutter.vertical'),
+                                                                            val: 'slider-v',
+                                                                        },
+                                                                        {
+                                                                            label: t('wf.frame.shutter.horizontal'),
+                                                                            val: 'slider-h',
+                                                                        },
+                                                                        {
+                                                                            label: t('wf.frame.shutter.buttons'),
+                                                                            val: 'buttons',
+                                                                        },
                                                                     ],
                                                                     (val) => setO({ tiltControl: val }),
                                                                 )}
@@ -18639,7 +18846,7 @@ function WidgetFrameInner({
                                                                 config.layout === 'compact' ||
                                                                 config.layout === 'minimal') &&
                                                                 config.layout !== 'circle' &&
-                                                                numRow('Schrittweite (%)', 'tiltStep', 10)}
+                                                                numRow(t('wf.frame.shutter.tiltStep'), 'tiltStep', 10)}
 
                                                             {((o.tiltControl as string) ?? 'slider-v') === 'slider-v' &&
                                                                 tiltPlacement === 'inline' &&
@@ -18648,19 +18855,25 @@ function WidgetFrameInner({
                                                                 config.layout !== 'circle' && (
                                                                     <>
                                                                         {segRow(
-                                                                            'Regler-Seite',
-                                                                            'Auf welcher Seite der Lamellen-Grafik der senkrechte Regler sitzt.',
+                                                                            t('wf.frame.shutter.sliderSide'),
+                                                                            t('wf.frame.shutter.sliderSideHint'),
                                                                             (o.tiltSliderSide as string) === 'left'
                                                                                 ? 'left'
                                                                                 : 'right',
                                                                             [
-                                                                                { label: 'Links', val: 'left' },
-                                                                                { label: 'Rechts', val: 'right' },
+                                                                                {
+                                                                                    label: t('wf.edit.alignLeft'),
+                                                                                    val: 'left',
+                                                                                },
+                                                                                {
+                                                                                    label: t('wf.edit.alignRight'),
+                                                                                    val: 'right',
+                                                                                },
                                                                             ],
                                                                             (val) => setO({ tiltSliderSide: val }),
                                                                         )}
                                                                         {numRow(
-                                                                            'Regler-Breite (px)',
+                                                                            t('wf.frame.shutter.sliderWidth'),
                                                                             'tiltSliderWidth',
                                                                             14,
                                                                         )}
@@ -18668,8 +18881,8 @@ function WidgetFrameInner({
                                                                 )}
 
                                                             {toggleRow(
-                                                                'Lamellen live mitzeichnen',
-                                                                'Lamellen-Grafik und Prozentwert folgen dem Neigungsregler schon beim Ziehen. Aus: erst beim Loslassen.',
+                                                                t('wf.frame.shutter.liveTilt'),
+                                                                t('wf.frame.shutter.liveTiltHint'),
                                                                 o.tiltLivePreview !== false,
                                                                 () =>
                                                                     setO({
@@ -18678,8 +18891,8 @@ function WidgetFrameInner({
                                                             )}
 
                                                             {toggleRow(
-                                                                'Nach Fahrt neu setzen',
-                                                                'Manche Aktoren stellen die Lamellen bei einer Fahrt in die Endlage. Dann wird der Winkel nach Fahrtende erneut geschrieben.',
+                                                                t('wf.frame.shutter.reapply'),
+                                                                t('wf.frame.shutter.reapplyHint'),
                                                                 !!o.reapplyTiltAfterMove,
                                                                 () =>
                                                                     setO({
@@ -18689,7 +18902,7 @@ function WidgetFrameInner({
 
                                                             <div>
                                                                 <label className="text-[11px] mb-1 block" style={hint}>
-                                                                    Beschriftung
+                                                                    {t('slideshow.cfg.caption')}
                                                                 </label>
                                                                 <input
                                                                     type="text"
@@ -18697,7 +18910,7 @@ function WidgetFrameInner({
                                                                     onChange={(e) =>
                                                                         setO({ tiltLabel: e.target.value || undefined })
                                                                     }
-                                                                    placeholder="Lamellen"
+                                                                    placeholder={t('shutter.tilt')}
                                                                     className={sInputCls}
                                                                     style={sInputStyle}
                                                                 />
@@ -18707,7 +18920,7 @@ function WidgetFrameInner({
                                                 </SubGroup>
                                             </ConfigSection>
                                             <ConfigSection title={t('cfg.section.settings')} sectionKey="settings">
-                                                <SubGroup title="Schnellwahl">
+                                                <SubGroup title={t('cgc.presets')}>
                                                     {/* ── Schnellwahl (#745) ──────────────────────────────────── */}
                                                     {(() => {
                                                         const list = Array.isArray(o.positionPresets)
@@ -18749,7 +18962,7 @@ function WidgetFrameInner({
                                                                         <input
                                                                             type="text"
                                                                             value={p.label ?? ''}
-                                                                            placeholder="Name"
+                                                                            placeholder={t('wf.edit.name')}
                                                                             onChange={(e) =>
                                                                                 patch(i, {
                                                                                     label: e.target.value || undefined,
@@ -18763,15 +18976,15 @@ function WidgetFrameInner({
                                                                             (v) => patch(i, { pos: v }),
                                                                             tiltOn ? 'Pos.' : '%',
                                                                             tiltOn
-                                                                                ? 'Position in % (leer = unverändert, nur Lamellen)'
+                                                                                ? t('wf.frame.shutter.presetPosTilt')
                                                                                 : 'Position in %',
                                                                         )}
                                                                         {tiltOn &&
                                                                             numIn(
                                                                                 p.tilt,
                                                                                 (v) => patch(i, { tilt: v }),
-                                                                                'Lam.',
-                                                                                'Lamellen in % (leer = unverändert)',
+                                                                                t('wf.frame.shutter.presetTiltPh'),
+                                                                                t('wf.frame.shutter.presetTilt'),
                                                                             )}
                                                                         <button
                                                                             onClick={() =>
@@ -18779,7 +18992,7 @@ function WidgetFrameInner({
                                                                             }
                                                                             className="p-1 rounded hover:opacity-70 shrink-0"
                                                                             style={{ color: 'var(--text-secondary)' }}
-                                                                            title="Entfernen"
+                                                                            title={t('common.remove')}
                                                                         >
                                                                             <Trash2 size={13} />
                                                                         </button>
@@ -18794,19 +19007,16 @@ function WidgetFrameInner({
                                                                         border: '1px dashed var(--app-border)',
                                                                     }}
                                                                 >
-                                                                    <Plus size={12} /> Schnellwahl hinzufügen
+                                                                    <Plus size={12} /> {t('wf.frame.shutter.addPreset')}
                                                                 </button>
                                                                 <p className="text-[10px]" style={hint}>
-                                                                    Tasten mit festen Positionen. Der Prozentwert gilt
-                                                                    wie die Anzeige
                                                                     {(o.showClosedPercent ?? false)
-                                                                        ? ' (% geschlossen)'
-                                                                        : ' (% offen)'}
+                                                                        ? t('wf.frame.shutter.presetsHintClosed')
+                                                                        : t('wf.frame.shutter.presetsHintOpen')}
                                                                     {tiltOn
-                                                                        ? '; Position leer = nur Lamellen, Lamellen leer = Winkel bleibt. Steht der Behang schon auf der Position, wird nur der Winkel geschrieben. Stellt der Aktor die Lamellen beim Fahren zurück, „Nach Fahrt neu setzen“ einschalten.'
+                                                                        ? t('wf.frame.shutter.presetsHintTilt')
                                                                         : '.'}{' '}
-                                                                    Sichtbar im Standard-Layout und als Baustein im
-                                                                    eigenen Layout.
+                                                                    {t('wf.frame.shutter.presetsHintVisible')}
                                                                 </p>
                                                             </div>
                                                         );
@@ -18863,30 +19073,42 @@ function WidgetFrameInner({
                                                         <>
                                                             <SubGroup title="Position">
                                                                 {toggleRow(
-                                                                    '% geschlossen anzeigen',
-                                                                    'Ein: 0 % = ganz offen. Aus: 100 % = ganz offen.',
+                                                                    t('wf.frame.shutter.closedPct'),
+                                                                    t('wf.frame.shutter.closedPctHint'),
                                                                     !!o.showClosedPercent,
                                                                     () =>
                                                                         setO({
                                                                             showClosedPercent: !o.showClosedPercent,
                                                                         }),
                                                                 )}
-                                                                {sizeRow('Wertgröße', 'valueSize', 20, 10, 72)}
+                                                                {sizeRow(
+                                                                    t('wf.frame.shutter.valueSize'),
+                                                                    'valueSize',
+                                                                    20,
+                                                                    10,
+                                                                    72,
+                                                                )}
                                                             </SubGroup>
                                                             {isCircle ? (
                                                                 <CircleMenuSettings
                                                                     o={o}
                                                                     setO={setO}
-                                                                    intro="Im Kreis: Öffnen, die Schnellwahl-Werte, Schließen, Stopp und – mit Neigungs-DP – die Lamellen."
+                                                                    intro={t('wf.frame.shutter.circleIntro')}
                                                                     entries={shutterCircleEntries(o)}
-                                                                    iconPlaceholder="Rollladen-Grafik"
+                                                                    iconPlaceholder={t('wf.frame.shutter.graphic')}
                                                                 />
                                                             ) : (
-                                                                <SubGroup title="Bedienelemente">
-                                                                    {sizeRow('Knopfgröße', 'buttonSize', 14, 10, 48)}
+                                                                <SubGroup title={t('wf.frame.shutter.controls')}>
+                                                                    {sizeRow(
+                                                                        t('wf.frame.shutter.buttonSize'),
+                                                                        'buttonSize',
+                                                                        14,
+                                                                        10,
+                                                                        48,
+                                                                    )}
                                                                     {hasSlider &&
                                                                         sizeRow(
-                                                                            'Schieberegler-Höhe',
+                                                                            t('wf.frame.shutter.sliderHeight'),
                                                                             'sliderHeight',
                                                                             6,
                                                                             3,
@@ -18898,9 +19120,9 @@ function WidgetFrameInner({
                                                                 <CircleMenuSettings
                                                                     o={o}
                                                                     setO={setO}
-                                                                    intro="Kreismenü-Zelle im eigenen Layout: Öffnen, die Schnellwahl-Werte, Schließen, Stopp und – mit Neigungs-DP – die Lamellen."
+                                                                    intro={t('wf.frame.shutter.circleCellIntro')}
                                                                     entries={shutterCircleEntries(o)}
-                                                                    iconPlaceholder="Rollladen-Grafik"
+                                                                    iconPlaceholder={t('wf.frame.shutter.graphic')}
                                                                 />
                                                             )}
                                                         </>
@@ -18914,24 +19136,24 @@ function WidgetFrameInner({
                                                     <ConfirmActionFields
                                                         options={o}
                                                         setO={setO}
-                                                        hintText="Bestätigung vor jeder Fahrt und Lamellenänderung. Stopp fragt nie nach."
-                                                        placeholder="Wirklich ausführen?"
+                                                        hintText={t('wf.frame.shutter.confirmHint')}
+                                                        placeholder={t('widget.confirm.defaultAction')}
                                                     />
                                                     {/* Erst bei Loslassen senden */}
                                                     <Unavailable
                                                         reason={
                                                             o.confirmAction === true
-                                                                ? 'Mit Sicherheitsabfrage wird immer erst beim Loslassen gesendet.'
+                                                                ? t('wf.frame.sendOnReleaseConfirm')
                                                                 : undefined
                                                         }
                                                     >
                                                         <div className="flex items-start justify-between gap-2">
                                                             <div>
                                                                 <label className="text-[11px] block" style={hint}>
-                                                                    Erst bei Loslassen senden
+                                                                    {t('wf.frame.sendOnRelease')}
                                                                 </label>
                                                                 <p className="text-[10px]" style={hint}>
-                                                                    Slider-Wert wird erst beim Loslassen übertragen.
+                                                                    {t('wf.frame.sendOnReleaseHint')}
                                                                 </p>
                                                             </div>
                                                             <button
@@ -18961,8 +19183,8 @@ function WidgetFrameInner({
 
                                                     {/* Position live mitzeichnen */}
                                                     {toggleRow(
-                                                        'Position live mitzeichnen',
-                                                        'Grafik und Prozentwert folgen dem Positionsregler schon beim Ziehen. Aus: erst beim Loslassen.',
+                                                        t('wf.frame.shutter.livePos'),
+                                                        t('wf.frame.shutter.livePosHint'),
                                                         !!o.positionLivePreview,
                                                         () => setO({ positionLivePreview: !o.positionLivePreview }),
                                                     )}
@@ -19039,7 +19261,7 @@ function WidgetFrameInner({
                                                         className="text-[11px] mb-1 block"
                                                         style={{ color: 'var(--text-secondary)' }}
                                                     >
-                                                        Sensor-Typ
+                                                        {t('wf.frame.binarySensor.sensorType')}
                                                     </label>
                                                     <select
                                                         value={sensorType}
@@ -19050,18 +19272,18 @@ function WidgetFrameInner({
                                                         {Object.keys(BINARY_SENSOR_PRESETS).map((k) => (
                                                             <option key={k} value={k}>
                                                                 {k === 'motion'
-                                                                    ? 'Bewegungsmelder'
+                                                                    ? t('wf.frame.binarySensor.motion')
                                                                     : k === 'smoke'
-                                                                      ? 'Rauchmelder'
+                                                                      ? t('wf.frame.binarySensor.smoke')
                                                                       : k === 'doorbell'
-                                                                        ? 'Türklingel'
+                                                                        ? t('wf.frame.binarySensor.doorbell')
                                                                         : k === 'vibration'
-                                                                          ? 'Erschütterung'
+                                                                          ? t('wf.frame.binarySensor.vibration')
                                                                           : k === 'flood'
-                                                                            ? 'Wassermelder'
+                                                                            ? t('wf.frame.binarySensor.flood')
                                                                             : k === 'lowbat'
-                                                                              ? 'Batterie-Warnung'
-                                                                              : 'Generisch'}
+                                                                              ? t('wf.frame.binarySensor.lowbat')
+                                                                              : t('wf.frame.binarySensor.generic')}
                                                             </option>
                                                         ))}
                                                     </select>
@@ -19073,7 +19295,7 @@ function WidgetFrameInner({
                                                             className="text-[11px] mb-1 block"
                                                             style={{ color: 'var(--text-secondary)' }}
                                                         >
-                                                            Label aktiv
+                                                            {t('wf.frame.binarySensor.labelOn')}
                                                         </label>
                                                         <input
                                                             type="text"
@@ -19095,7 +19317,7 @@ function WidgetFrameInner({
                                                             className="text-[11px] mb-1 block"
                                                             style={{ color: 'var(--text-secondary)' }}
                                                         >
-                                                            Label inaktiv
+                                                            {t('wf.frame.binarySensor.labelOff')}
                                                         </label>
                                                         <input
                                                             type="text"
@@ -19146,7 +19368,7 @@ function WidgetFrameInner({
                                                                     <button
                                                                         type="button"
                                                                         onClick={() => setO({ [key]: undefined })}
-                                                                        title="Auf Standard zurücksetzen"
+                                                                        title={t('widgets.resetDefault')}
                                                                         className="w-7 h-7 flex items-center justify-center rounded shrink-0 transition-opacity"
                                                                         style={{
                                                                             color: 'var(--text-secondary)',
@@ -19163,8 +19385,16 @@ function WidgetFrameInner({
                                                     };
                                                     return (
                                                         <div className="grid grid-cols-2 gap-2">
-                                                            {renderColor('colorOn', 'Farbe aktiv', preset.colorOn)}
-                                                            {renderColor('colorOff', 'Farbe inaktiv', preset.colorOff)}
+                                                            {renderColor(
+                                                                'colorOn',
+                                                                t('wf.frame.binarySensor.colorOn'),
+                                                                preset.colorOn,
+                                                            )}
+                                                            {renderColor(
+                                                                'colorOff',
+                                                                t('wf.frame.binarySensor.colorOff'),
+                                                                preset.colorOff,
+                                                            )}
                                                         </div>
                                                     );
                                                 })()}
@@ -19189,11 +19419,15 @@ function WidgetFrameInner({
                                     > = {
                                         closed: {
                                             color: '#22c55e',
-                                            label: 'Geschlossen',
+                                            label: t('stateImage.closed'),
                                             iconName: 'CheckCircle2',
                                         },
-                                        tilted: { color: '#f59e0b', label: 'Gekippt', iconName: 'TriangleAlert' },
-                                        open: { color: '#ef4444', label: 'Offen', iconName: 'XCircle' },
+                                        tilted: {
+                                            color: '#f59e0b',
+                                            label: t('windowContact.tilted'),
+                                            iconName: 'TriangleAlert',
+                                        },
+                                        open: { color: '#ef4444', label: t('alarm.openCircuits'), iconName: 'XCircle' },
                                     };
 
                                     const renderStateSection = (st: 'closed' | 'tilted' | 'open') => {
@@ -19228,7 +19462,7 @@ function WidgetFrameInner({
                                                                 border: `1px solid ${currentType === btnType ? 'var(--accent)' : 'var(--app-border)'}`,
                                                             }}
                                                         >
-                                                            {btnType === 'icon' ? 'Icon' : 'Bild'}
+                                                            {btnType === 'icon' ? 'Icon' : t('widget.image')}
                                                         </button>
                                                     ))}
                                                 </div>
@@ -19271,7 +19505,10 @@ function WidgetFrameInner({
                                                                             : 'var(--text-secondary)',
                                                                     }}
                                                                 >
-                                                                    {currentIcon ?? `Standard (${d.iconName})`}
+                                                                    {currentIcon ??
+                                                                        t('wf.frame.defaultNamed', {
+                                                                            name: d.iconName,
+                                                                        })}
                                                                 </span>
                                                             </button>
                                                             {wcIconPickerState === st && (
@@ -19288,7 +19525,7 @@ function WidgetFrameInner({
                                                         <ColorPicker
                                                             value={currentColor}
                                                             onChange={(v) => setO({ [`${st}Color`]: v })}
-                                                            title="Farbe"
+                                                            title={t('wf.edit.header.color')}
                                                             className="w-8 h-9 rounded cursor-pointer shrink-0 p-0.5"
                                                             style={{
                                                                 background: 'var(--app-bg)',
@@ -19325,7 +19562,7 @@ function WidgetFrameInner({
                                                                     color: 'var(--text-secondary)',
                                                                     border: '1px solid var(--app-border)',
                                                                 }}
-                                                                title="Lokale Datei vom Server wählen"
+                                                                title={t('wf.frame.pickServerFile')}
                                                             >
                                                                 <FolderOpen size={13} />
                                                             </button>
@@ -19348,7 +19585,7 @@ function WidgetFrameInner({
                                                                     const v = e.target.value.trim();
                                                                     setO({ [`${st}Base64`]: v || undefined });
                                                                 }}
-                                                                placeholder="oder data:image/… bzw. Pfad einfügen"
+                                                                placeholder={t('wf.frame.imgPathPh')}
                                                                 className="w-full text-[10px] rounded-lg px-2.5 py-1.5 focus:outline-none resize-none font-mono"
                                                                 style={{
                                                                     background: 'var(--app-bg)',
@@ -19379,7 +19616,7 @@ function WidgetFrameInner({
                                                                     className="text-[10px] hover:opacity-70"
                                                                     style={{ color: 'var(--accent-red, #ef4444)' }}
                                                                 >
-                                                                    Entfernen
+                                                                    {t('common.remove')}
                                                                 </button>
                                                             </div>
                                                         )}
@@ -19403,15 +19640,17 @@ function WidgetFrameInner({
                                     return (
                                         <>
                                             <ConfigSection title={t('cfg.section.datapoints')} sectionKey="datapoints">
-                                                <SubGroup title="Kontakt">{renderMainDpField()}</SubGroup>
-                                                <SubGroup title="Schloss (optional)">
+                                                <SubGroup title={t('wf.frame.windowContact.contact')}>
+                                                    {renderMainDpField()}
+                                                </SubGroup>
+                                                <SubGroup title={t('wf.frame.windowContact.lock')}>
                                                     <div className="space-y-2">
                                                         <div>
                                                             <label
                                                                 className="text-[11px] block mb-1"
                                                                 style={{ color: 'var(--text-secondary)' }}
                                                             >
-                                                                Datenpunkt
+                                                                {t('settings.tabBar.itemTypeDatapoint')}
                                                             </label>
                                                             <div className="flex gap-1">
                                                                 <input
@@ -19443,7 +19682,7 @@ function WidgetFrameInner({
                                                                     className="text-[11px] block mb-1"
                                                                     style={{ color: 'var(--text-secondary)' }}
                                                                 >
-                                                                    Wert &bdquo;Abgeschlossen&ldquo; (kommagetrennt)
+                                                                    {t('wf.frame.windowContact.lockedValues')}
                                                                 </label>
                                                                 <input
                                                                     type="text"
@@ -19461,7 +19700,7 @@ function WidgetFrameInner({
                                                 </SubGroup>
                                             </ConfigSection>
                                             <ConfigSection title={t('cfg.section.settings')} sectionKey="settings">
-                                                <SubGroup title="Wertemapping">
+                                                <SubGroup title={t('wf.frame.windowContact.valueMapping')}>
                                                     {/* Preset / value mapping */}
                                                     <div className="space-y-2">
                                                         <div>
@@ -19469,7 +19708,7 @@ function WidgetFrameInner({
                                                                 className="text-[11px] block mb-1"
                                                                 style={{ color: 'var(--text-secondary)' }}
                                                             >
-                                                                Wertemapping
+                                                                {t('wf.frame.windowContact.valueMapping')}
                                                             </label>
                                                             <select
                                                                 value={currentPreset}
@@ -19512,8 +19751,9 @@ function WidgetFrameInner({
                                                                             className="text-[11px] block mb-1"
                                                                             style={{ color: 'var(--text-secondary)' }}
                                                                         >
-                                                                            Werte &bdquo;{WC_DEFAULTS[st].label}&ldquo;
-                                                                            (kommagetrennt)
+                                                                            {t('wf.frame.windowContact.valuesFor', {
+                                                                                state: WC_DEFAULTS[st].label,
+                                                                            })}
                                                                         </label>
                                                                         <input
                                                                             type="text"
@@ -19540,9 +19780,15 @@ function WidgetFrameInner({
                                                 </SubGroup>
                                             </ConfigSection>
                                             <ConfigSection title={t('cfg.section.look')} sectionKey="look">
-                                                <SubGroup title="Geschlossen">{renderStateSection('closed')}</SubGroup>
-                                                <SubGroup title="Gekippt">{renderStateSection('tilted')}</SubGroup>
-                                                <SubGroup title="Offen">{renderStateSection('open')}</SubGroup>
+                                                <SubGroup title={t('stateImage.closed')}>
+                                                    {renderStateSection('closed')}
+                                                </SubGroup>
+                                                <SubGroup title={t('windowContact.tilted')}>
+                                                    {renderStateSection('tilted')}
+                                                </SubGroup>
+                                                <SubGroup title={t('alarm.openCircuits')}>
+                                                    {renderStateSection('open')}
+                                                </SubGroup>
                                             </ConfigSection>
                                         </>
                                     );
@@ -19567,7 +19813,7 @@ function WidgetFrameInner({
                                             (prefix === 'true' ? '#22c55e' : '#6b7280');
                                         const currentLabel =
                                             (o[`${prefix}Label`] as string) ??
-                                            (prefix === 'true' ? 'Offen' : 'Geschlossen');
+                                            (prefix === 'true' ? t('stateImage.open') : t('stateImage.closed'));
                                         const currentBase64 = o[`${prefix}Base64`] as string | undefined;
                                         const CurrentIcon = currentIcon
                                             ? getWidgetIcon(currentIcon, (() => null) as unknown as LucideIcon)
@@ -19597,7 +19843,7 @@ function WidgetFrameInner({
                                                                 border: `1px solid ${currentType === btnType ? 'var(--accent)' : 'var(--app-border)'}`,
                                                             }}
                                                         >
-                                                            {btnType === 'icon' ? 'Icon' : 'Bild'}
+                                                            {btnType === 'icon' ? 'Icon' : t('widget.image')}
                                                         </button>
                                                     ))}
                                                 </div>
@@ -19640,7 +19886,7 @@ function WidgetFrameInner({
                                                                             : 'var(--text-secondary)',
                                                                     }}
                                                                 >
-                                                                    {currentIcon ?? 'Icon wählen…'}
+                                                                    {currentIcon ?? t('wf.frame.pickIcon')}
                                                                 </span>
                                                             </button>
                                                             {isOpen && (
@@ -19659,7 +19905,7 @@ function WidgetFrameInner({
                                                         <ColorPicker
                                                             value={currentColor}
                                                             onChange={(v) => setO({ [`${prefix}Color`]: v })}
-                                                            title="Farbe"
+                                                            title={t('wf.edit.header.color')}
                                                             className="w-8 h-9 rounded cursor-pointer shrink-0 p-0.5"
                                                             style={{
                                                                 background: 'var(--app-bg)',
@@ -19697,7 +19943,7 @@ function WidgetFrameInner({
                                                                     color: 'var(--text-secondary)',
                                                                     border: '1px solid var(--app-border)',
                                                                 }}
-                                                                title="Lokale Datei vom Server wählen"
+                                                                title={t('wf.frame.pickServerFile')}
                                                             >
                                                                 <FolderOpen size={13} />
                                                             </button>
@@ -19720,7 +19966,7 @@ function WidgetFrameInner({
                                                                     const v = e.target.value.trim();
                                                                     setO({ [`${prefix}Base64`]: v || undefined });
                                                                 }}
-                                                                placeholder="oder data:image/… bzw. Pfad einfügen"
+                                                                placeholder={t('wf.frame.imgPathPh')}
                                                                 className="w-full text-[10px] rounded-lg px-2.5 py-1.5 focus:outline-none resize-none font-mono"
                                                                 style={{
                                                                     background: 'var(--app-bg)',
@@ -19753,7 +19999,7 @@ function WidgetFrameInner({
                                                                     className="text-[10px] hover:opacity-70"
                                                                     style={{ color: 'var(--accent-red, #ef4444)' }}
                                                                 >
-                                                                    Entfernen
+                                                                    {t('common.remove')}
                                                                 </button>
                                                             </div>
                                                         )}
@@ -19764,7 +20010,11 @@ function WidgetFrameInner({
                                                     type="text"
                                                     value={currentLabel}
                                                     onChange={(e) => setO({ [`${prefix}Label`]: e.target.value })}
-                                                    placeholder={prefix === 'true' ? 'Offen' : 'Geschlossen'}
+                                                    placeholder={
+                                                        prefix === 'true'
+                                                            ? t('stateImage.open')
+                                                            : t('stateImage.closed')
+                                                    }
                                                     className="w-full text-xs rounded-lg px-2.5 py-1.5 focus:outline-none"
                                                     style={siInputStyle}
                                                 />
@@ -19777,11 +20027,13 @@ function WidgetFrameInner({
                                     const siStateMode = (o.stateMode as 'boolean' | 'condition') ?? 'boolean';
                                     const siOperator = (o.stateOperator as string) ?? '>';
                                     const trueSectionLabel =
-                                        siStateMode === 'condition' ? 'Aktiv (Bedingung erfüllt)' : 'Wahr (true)';
+                                        siStateMode === 'condition'
+                                            ? t('wf.frame.stateImage.activeCond')
+                                            : t('wf.frame.stateImage.true');
                                     const falseSectionLabel =
                                         siStateMode === 'condition'
-                                            ? 'Inaktiv (Bedingung nicht erfüllt)'
-                                            : 'Falsch (false)';
+                                            ? t('wf.frame.stateImage.inactiveCond')
+                                            : t('wf.frame.stateImage.false');
 
                                     return (
                                         <>
@@ -19789,14 +20041,17 @@ function WidgetFrameInner({
                                                 {renderMainDpField()}
                                             </ConfigSection>
                                             <ConfigSection title={t('cfg.section.settings')} sectionKey="settings">
-                                                <SubGroup title="Auswertung">
+                                                <SubGroup title={t('wf.frame.stateImage.evaluation')}>
                                                     {/* Active-state detection mode (issue #467) */}
                                                     <div className="space-y-2">
                                                         <div className="flex gap-1">
                                                             {(
                                                                 [
                                                                     ['boolean', 'Boolean'],
-                                                                    ['condition', 'Bedingung'],
+                                                                    [
+                                                                        'condition',
+                                                                        t('wf.frame.stateImage.modeCondition'),
+                                                                    ],
                                                                 ] as const
                                                             ).map(([mode, lbl]) => (
                                                                 <button
@@ -19825,7 +20080,7 @@ function WidgetFrameInner({
                                                                     className="text-[11px] shrink-0"
                                                                     style={{ color: 'var(--text-secondary)' }}
                                                                 >
-                                                                    Wert
+                                                                    {t('dp.picker.col.value')}
                                                                 </span>
                                                                 <select
                                                                     value={siOperator}
@@ -19871,7 +20126,7 @@ function WidgetFrameInner({
                                                                     className="text-[11px]"
                                                                     style={{ color: 'var(--text-secondary)' }}
                                                                 >
-                                                                    Icon-Größe
+                                                                    {t('settings.frontend.layoutDrawerIconSize')}
                                                                 </label>
                                                                 <span
                                                                     className="text-[11px] tabular-nums"
@@ -19974,7 +20229,7 @@ function WidgetFrameInner({
                                                                 className="text-[11px]"
                                                                 style={{ color: 'var(--text-secondary)' }}
                                                             >
-                                                                Ist-Temperatur Datenpunkt
+                                                                {t('wf.thermo.actualDp')}
                                                             </label>
                                                             <button
                                                                 onClick={() => void autoFillThermostat()}
@@ -19986,7 +20241,7 @@ function WidgetFrameInner({
                                                                     border: '1px solid var(--accent)44',
                                                                 }}
                                                             >
-                                                                ✨ Auto-Erkennen
+                                                                {t('wf.frame.autoDetect')}
                                                             </button>
                                                         </div>
                                                         <div className="flex gap-1">
@@ -20010,7 +20265,7 @@ function WidgetFrameInner({
                                                                     color: 'var(--text-secondary)',
                                                                     border: '1px solid var(--app-border)',
                                                                 }}
-                                                                title="Aus ioBroker wählen"
+                                                                title={t('wf.edit.fromIoBroker')}
                                                             >
                                                                 <Database size={13} />
                                                             </button>
@@ -20019,7 +20274,7 @@ function WidgetFrameInner({
                                                 </>
                                             </ConfigSection>
                                             <ConfigSection title={t('cfg.section.settings')} sectionKey="settings">
-                                                <SubGroup title="Bereich & Format">
+                                                <SubGroup title={t('wf.frame.thermostat.range')}>
                                                     <div className="flex gap-2">
                                                         <div className="flex-1">
                                                             <label
@@ -20067,7 +20322,7 @@ function WidgetFrameInner({
                                                             className="text-[11px] mb-1 block"
                                                             style={{ color: 'var(--text-secondary)' }}
                                                         >
-                                                            Schrittweite
+                                                            {t('wf.thermo.step')}
                                                         </label>
                                                         <select
                                                             value={(o.step as number) ?? 0.5}
@@ -20086,13 +20341,13 @@ function WidgetFrameInner({
                                                         onChange={setO}
                                                     />
                                                 </SubGroup>
-                                                <SubGroup title="Schnellwahl">
+                                                <SubGroup title={t('cgc.presets')}>
                                                     <div>
                                                         <label
                                                             className="text-[11px] mb-1 block"
                                                             style={{ color: 'var(--text-secondary)' }}
                                                         >
-                                                            Schnellwahl (mit ; getrennt)
+                                                            {t('wf.thermo.presets')}
                                                         </label>
                                                         <NumberListInput
                                                             value={(o.presets as number[]) ?? [18, 20, 22, 24]}
@@ -20109,7 +20364,7 @@ function WidgetFrameInner({
                                                     <CircleMenuSettings
                                                         o={o}
                                                         setO={setO}
-                                                        intro="Im Kreis: Kälter (−), die Schnellwahl-Temperaturen und Wärmer (+). − und + lassen das Menü offen; in der Mitte steht der Sollwert."
+                                                        intro={t('wf.frame.thermostat.circleIntro')}
                                                         entries={thermostatCircleEntries(o)}
                                                         iconPlaceholder="Thermometer"
                                                         extra={<PrimaryValueSelect o={o} setO={setO} />}
@@ -20117,14 +20372,14 @@ function WidgetFrameInner({
                                                     />
                                                 )}
                                                 {config.layout === 'dial' && (
-                                                    <SubGroup title="Rundskala">
+                                                    <SubGroup title={t('wf.edit.layout.dial')}>
                                                         <PrimaryValueSelect o={o} setO={setO} />
                                                         <div className="flex items-center justify-between gap-2">
                                                             <label
                                                                 className="text-[11px]"
                                                                 style={{ color: 'var(--text-secondary)' }}
                                                             >
-                                                                Skalenfarbe
+                                                                {t('wf.frame.thermostat.dialColor')}
                                                             </label>
                                                             <div className="flex items-center gap-1.5">
                                                                 <ColorPicker
@@ -20155,7 +20410,7 @@ function WidgetFrameInner({
                                                                 className="text-[11px]"
                                                                 style={{ color: 'var(--text-secondary)' }}
                                                             >
-                                                                Skalenbreite
+                                                                {t('wf.frame.thermostat.dialWidth')}
                                                             </label>
                                                             <input
                                                                 type="number"
@@ -20171,7 +20426,7 @@ function WidgetFrameInner({
                                                             />
                                                         </div>
                                                         <ColorThresholdsEditor
-                                                            label="Farbschwellen Skala (Soll-Wert)"
+                                                            label={t('wf.frame.thermostat.dialThresholds')}
                                                             thresholds={
                                                                 (o.dialColorThresholds as ColorThreshold[]) ?? []
                                                             }
@@ -20190,8 +20445,8 @@ function WidgetFrameInner({
                                                 <ConfirmActionFields
                                                     options={o}
                                                     setO={setO}
-                                                    hintText="Bestätigung vor jeder Änderung der Solltemperatur."
-                                                    placeholder="Wirklich ausführen?"
+                                                    hintText={t('wf.frame.thermostat.confirmHint')}
+                                                    placeholder={t('widget.confirm.defaultAction')}
                                                 />
                                             </ConfigSection>
                                         </>
@@ -20214,7 +20469,7 @@ function WidgetFrameInner({
                                                         className="text-[11px] mb-1 block"
                                                         style={{ color: 'var(--text-secondary)' }}
                                                     >
-                                                        Antwort-Datenpunkt (optional)
+                                                        {t('wf.frame.http.responseDp')}
                                                     </label>
                                                     <div className="flex gap-1">
                                                         <input
@@ -20248,7 +20503,7 @@ function WidgetFrameInner({
                                                         className="text-[11px] mb-1 block"
                                                         style={{ color: 'var(--text-secondary)' }}
                                                     >
-                                                        Methode
+                                                        {t('wf.frame.http.method')}
                                                     </label>
                                                     <div className="flex gap-1">
                                                         {(['GET', 'POST'] as const).map((m) => (
@@ -20314,7 +20569,7 @@ function WidgetFrameInner({
                                                                 className="text-[11px] mb-1 block"
                                                                 style={{ color: 'var(--text-secondary)' }}
                                                             >
-                                                                Body (optional)
+                                                                {t('wf.frame.http.body')}
                                                             </label>
                                                             <textarea
                                                                 rows={3}
@@ -20334,7 +20589,7 @@ function WidgetFrameInner({
                                                         className="text-[11px] mb-1 block"
                                                         style={{ color: 'var(--text-secondary)' }}
                                                     >
-                                                        Button-Beschriftung (leer = Widget-Titel)
+                                                        {t('wf.frame.button.label')}
                                                     </label>
                                                     <input
                                                         type="text"
@@ -20342,7 +20597,7 @@ function WidgetFrameInner({
                                                         onChange={(e) => setO({ buttonLabel: e.target.value })}
                                                         className={inputCls}
                                                         style={inputStyle}
-                                                        placeholder={config.title || 'Senden'}
+                                                        placeholder={config.title || t('httpRequest.send')}
                                                     />
                                                 </div>
                                             </ConfigSection>
@@ -20353,7 +20608,7 @@ function WidgetFrameInner({
                                                         className="text-[11px] flex-1"
                                                         style={{ color: 'var(--text-secondary)' }}
                                                     >
-                                                        Button-Farbe
+                                                        {t('wf.frame.http.buttonColor')}
                                                     </label>
                                                     <ColorPicker
                                                         value={(o.buttonColor as string) || '#0ea5e9'}
@@ -20373,7 +20628,7 @@ function WidgetFrameInner({
                                                         className="text-[11px]"
                                                         style={{ color: 'var(--text-secondary)' }}
                                                     >
-                                                        Bestätigung anfordern
+                                                        {t('wf.frame.http.confirm')}
                                                     </span>
                                                     <button
                                                         onClick={() => setO({ confirmAction: !o.confirmAction })}
@@ -20396,7 +20651,7 @@ function WidgetFrameInner({
                                                             className="text-[11px] mb-1 block"
                                                             style={{ color: 'var(--text-secondary)' }}
                                                         >
-                                                            Bestätigungs-Text (optional)
+                                                            {t('cw.confirm.text')}
                                                         </label>
                                                         <input
                                                             type="text"
@@ -20404,7 +20659,7 @@ function WidgetFrameInner({
                                                             onChange={(e) => setO({ confirmText: e.target.value })}
                                                             className={inputCls}
                                                             style={inputStyle}
-                                                            placeholder="Wirklich senden?"
+                                                            placeholder={t('wf.frame.reallySend')}
                                                         />
                                                     </div>
                                                 )}
@@ -20426,7 +20681,7 @@ function WidgetFrameInner({
                                                         className="text-[11px] mb-1 block"
                                                         style={{ color: 'var(--text-secondary)' }}
                                                     >
-                                                        Button-Beschriftung (leer = Widget-Titel)
+                                                        {t('wf.frame.button.label')}
                                                     </label>
                                                     <input
                                                         type="text"
@@ -20444,7 +20699,7 @@ function WidgetFrameInner({
                                                         className="text-[11px] flex-1"
                                                         style={{ color: 'var(--text-secondary)' }}
                                                     >
-                                                        Farbe
+                                                        {t('wf.edit.header.color')}
                                                     </label>
                                                     <ColorPicker
                                                         value={(o.buttonColor as string) || '#6366f1'}
@@ -20561,7 +20816,7 @@ function WidgetFrameInner({
                                                         className="text-[11px] mb-1 block"
                                                         style={{ color: 'var(--text-secondary)' }}
                                                     >
-                                                        Haupt-Datenpunkt (optional, für Popup-View)
+                                                        {t('wf.frame.universal.mainDp')}
                                                     </label>
                                                     <div className="flex gap-1">
                                                         <input
@@ -20573,7 +20828,7 @@ function WidgetFrameInner({
                                                                     datapoint: e.target.value,
                                                                 })
                                                             }
-                                                            placeholder="z. B. 0_userdata.0.Anzeige"
+                                                            placeholder={t('wf.frame.universal.mainDpEx')}
                                                             className="flex-1 text-xs rounded-lg px-2.5 py-2 font-mono focus:outline-none min-w-0"
                                                             style={{
                                                                 background: 'var(--app-bg)',
@@ -20604,11 +20859,11 @@ function WidgetFrameInner({
                                                         className="text-[10px] leading-tight"
                                                         style={{ color: 'var(--text-secondary)', opacity: 0.7 }}
                                                     >
-                                                        Wird beim Öffnen einer Popup-View als{' '}
-                                                        <span className="font-mono">{'{{dp}}'}</span> übergeben (inkl.{' '}
-                                                        <span className="font-mono">{'{{parent}}'}</span>/
-                                                        <span className="font-mono">{'{{name}}'}</span>). Ändert den
-                                                        Widget-Typ nicht.
+                                                        {tRich(t('wf.frame.universal.mainDpHint'), {
+                                                            dp: <span className="font-mono">{'{{dp}}'}</span>,
+                                                            parent: <span className="font-mono">{'{{parent}}'}</span>,
+                                                            name: <span className="font-mono">{'{{name}}'}</span>,
+                                                        })}
                                                     </p>
                                                 </div>
                                             )}
@@ -20623,7 +20878,7 @@ function WidgetFrameInner({
                                                     className="text-[11px] font-medium"
                                                     style={{ color: 'var(--text-secondary)' }}
                                                 >
-                                                    Raster-Konfiguration ({cols}×{rows})
+                                                    {t('wf.frame.grid.config', { cols, rows })}
                                                 </p>
 
                                                 {/* Dynamic size controls (Spalten × Zeilen) */}
@@ -20633,7 +20888,7 @@ function WidgetFrameInner({
                                                             className="text-[11px] mb-1 block"
                                                             style={{ color: 'var(--text-secondary)' }}
                                                         >
-                                                            Spalten
+                                                            {t('wf.frame.grid.cols')}
                                                         </label>
                                                         <input
                                                             type="number"
@@ -20650,7 +20905,7 @@ function WidgetFrameInner({
                                                             className="text-[11px] mb-1 block"
                                                             style={{ color: 'var(--text-secondary)' }}
                                                         >
-                                                            Zeilen
+                                                            {t('historytable.cfg.mode')}
                                                         </label>
                                                         <input
                                                             type="number"
@@ -20782,7 +21037,7 @@ function WidgetFrameInner({
                                                             className="text-[11px] mb-1 block"
                                                             style={{ color: 'var(--text-secondary)' }}
                                                         >
-                                                            Spaltenbreiten (Verhältnis / auto)
+                                                            {t('wf.frame.grid.colSizes')}
                                                         </label>
                                                         {/* indented past the row-height column of the cell picker so each field sits above its column */}
                                                         <div
@@ -20819,7 +21074,9 @@ function WidgetFrameInner({
                                                                             value={isAuto ? '' : num}
                                                                             disabled={isAuto}
                                                                             placeholder="auto"
-                                                                            title={`Spalte ${ci + 1}`}
+                                                                            title={t('wf.frame.grid.col', {
+                                                                                n: ci + 1,
+                                                                            })}
                                                                             onChange={(e) =>
                                                                                 setCol(
                                                                                     `${Math.max(0.25, Number(e.target.value) || 1)}fr`,
@@ -20836,7 +21093,9 @@ function WidgetFrameInner({
                                                                             onClick={() =>
                                                                                 setCol(isAuto ? '1fr' : 'auto')
                                                                             }
-                                                                            title={`Spalte ${ci + 1}: Breite = Inhalt`}
+                                                                            title={t('wf.frame.grid.colAuto', {
+                                                                                n: ci + 1,
+                                                                            })}
                                                                             className="text-[10px] rounded-md py-0.5"
                                                                             style={{
                                                                                 background: isAuto
@@ -20860,11 +21119,9 @@ function WidgetFrameInner({
                                                             className="text-[10px] mt-1"
                                                             style={{ color: 'var(--text-secondary)', opacity: 0.7 }}
                                                         >
-                                                            Verhältnis der Spaltenbreiten – z.&nbsp;B. 2 / 1 macht die
-                                                            erste Spalte doppelt so breit. <b>auto</b> = so breit wie
-                                                            der Inhalt: bleibt bei jeder Widget-Breite gleich
-                                                            (z.&nbsp;B. mobile Vollbreite), Verhältnis-Spalten wachsen
-                                                            mit.
+                                                            {tRich(t('wf.frame.grid.colSizesHint'), {
+                                                                auto: <b>auto</b>,
+                                                            })}
                                                         </p>
                                                     </div>
                                                 )}
@@ -21049,14 +21306,13 @@ function WidgetFrameInner({
                                                     className="text-[10px]"
                                                     style={{ color: 'var(--text-secondary)', opacity: 0.7 }}
                                                 >
-                                                    Rechtsklick auf eine Zelle: Zeile oder Spalte an dieser Stelle
-                                                    einfügen bzw. löschen.
+                                                    {t('wf.frame.grid.rightClickHint')}
                                                     {rows > 1 && (
                                                         <>
                                                             {' '}
-                                                            Links je Zeile die Höhe als Verhältnis – z.&nbsp;B. 1 / 0,25
-                                                            / 1 ergibt eine schmale Trennzeile; <b>auto</b> = so hoch
-                                                            wie der Inhalt.
+                                                            {tRich(t('wf.frame.grid.rowSizesHint'), {
+                                                                auto: <b>auto</b>,
+                                                            })}
                                                         </>
                                                     )}
                                                 </p>
@@ -21100,7 +21356,7 @@ function WidgetFrameInner({
                                                                 opacity: 0.45,
                                                             }}
                                                         >
-                                                            Zelle auswählen, um sie zu konfigurieren …
+                                                            {t('wf.frame.grid.selectCell')}
                                                         </p>
                                                     )}
                                                 </div>
@@ -21217,7 +21473,7 @@ function WidgetFrameInner({
                                                         className="text-[11px] mb-1 block"
                                                         style={{ color: 'var(--text-secondary)' }}
                                                     >
-                                                        Eingabeformat
+                                                        {t('wf.frame.datepicker.inFormat')}
                                                     </label>
                                                     <select
                                                         value={(o.inputFormat as string) ?? 'picker'}
@@ -21225,8 +21481,12 @@ function WidgetFrameInner({
                                                         className={inputCls2}
                                                         style={inputSty2}
                                                     >
-                                                        <option value="picker">Datums-/Zeitwähler</option>
-                                                        <option value="custom">Eigenes Format…</option>
+                                                        <option value="picker">
+                                                            {t('wf.frame.datepicker.picker')}
+                                                        </option>
+                                                        <option value="custom">
+                                                            {t('historytable.cfg.colCustomPattern')}
+                                                        </option>
                                                     </select>
                                                 </div>
                                                 {o.inputFormat === 'custom' && (
@@ -21235,7 +21495,7 @@ function WidgetFrameInner({
                                                             className="text-[11px] mb-1 block"
                                                             style={{ color: 'var(--text-secondary)' }}
                                                         >
-                                                            Eingabe-Muster
+                                                            {t('wf.frame.datepicker.inPattern')}
                                                         </label>
                                                         <input
                                                             type="text"
@@ -21243,7 +21503,7 @@ function WidgetFrameInner({
                                                             onChange={(e) =>
                                                                 set({ inputPattern: e.target.value || undefined })
                                                             }
-                                                            placeholder="z.B. MM.yyyy"
+                                                            placeholder={t('wf.frame.datepicker.patternEx')}
                                                             className={`${inputCls2} font-mono`}
                                                             style={inputSty2}
                                                         />
@@ -21251,11 +21511,12 @@ function WidgetFrameInner({
                                                             className="text-[10px] mt-1 leading-tight"
                                                             style={{ color: 'var(--text-secondary)' }}
                                                         >
-                                                            Das Muster bestimmt die Auswahl: <code>MM.yyyy</code> →
-                                                            Monatswähler, <code>dd.MM.yyyy</code> → Kalender,{' '}
-                                                            <code>HH:mm</code> → Uhrzeit; sonst freies Textfeld. Nicht
-                                                            genannte Teile bleiben erhalten. Tokens:{' '}
-                                                            {DATE_PATTERN_TOKENS}
+                                                            {tRich(t('wf.frame.datepicker.patternHint'), {
+                                                                month: <code>MM.yyyy</code>,
+                                                                date: <code>dd.MM.yyyy</code>,
+                                                                time: <code>HH:mm</code>,
+                                                                tokens: DATE_PATTERN_TOKENS,
+                                                            })}
                                                         </p>
                                                     </div>
                                                 )}
@@ -21268,7 +21529,7 @@ function WidgetFrameInner({
                                                                 className="text-[11px]"
                                                                 style={{ color: 'var(--text-secondary)' }}
                                                             >
-                                                                Nur Uhrzeit (kein Datum)
+                                                                {t('wf.frame.datepicker.timeOnly')}
                                                             </label>
                                                             <button
                                                                 onClick={() =>
@@ -21298,7 +21559,7 @@ function WidgetFrameInner({
                                                         className="text-[11px] mb-1 block"
                                                         style={{ color: 'var(--text-secondary)' }}
                                                     >
-                                                        Ausgabeformat
+                                                        {t('wf.frame.datepicker.outFormat')}
                                                     </label>
                                                     <select
                                                         value={fmt}
@@ -21324,7 +21585,7 @@ function WidgetFrameInner({
                                                             className="text-[11px] mb-1 block"
                                                             style={{ color: 'var(--text-secondary)' }}
                                                         >
-                                                            Ausgabe-Muster
+                                                            {t('wf.frame.datepicker.outPattern')}
                                                         </label>
                                                         <input
                                                             type="text"
@@ -21340,7 +21601,7 @@ function WidgetFrameInner({
                                                             className="text-[10px] mt-1 leading-tight"
                                                             style={{ color: 'var(--text-secondary)' }}
                                                         >
-                                                            Tokens: {DATE_PATTERN_TOKENS}
+                                                            {t('wf.frame.datepicker.tokens')} {DATE_PATTERN_TOKENS}
                                                         </p>
                                                     </div>
                                                 )}
@@ -21353,7 +21614,7 @@ function WidgetFrameInner({
                                                             className="text-[11px] mb-1 block"
                                                             style={{ color: 'var(--text-secondary)' }}
                                                         >
-                                                            Schriftgröße (px)
+                                                            {t('feed.cfg.fontSizePx')}
                                                         </label>
                                                         <input
                                                             type="number"
@@ -21377,7 +21638,7 @@ function WidgetFrameInner({
                                                             className="text-[11px] mb-1 block"
                                                             style={{ color: 'var(--text-secondary)' }}
                                                         >
-                                                            Textfarbe
+                                                            {t('cond.partColor')}
                                                         </label>
                                                         <div className="flex items-center gap-1.5">
                                                             <ColorPicker
@@ -21477,14 +21738,14 @@ function WidgetFrameInner({
                                                 />
                                             </ConfigSection>
                                             <ConfigSection title={t('cfg.section.settings')} sectionKey="settings">
-                                                <SubGroup title="Eingabe">
+                                                <SubGroup title={t('wf.frame.input.input')}>
                                                     {/* Mehrzeilig */}
                                                     <div className="flex items-center justify-between">
                                                         <label
                                                             className="text-[11px]"
                                                             style={{ color: 'var(--text-secondary)' }}
                                                         >
-                                                            Mehrzeilig (Textarea)
+                                                            {t('wf.frame.input.multiline')}
                                                         </label>
                                                         <Toggle
                                                             on={multiline}
@@ -21498,7 +21759,7 @@ function WidgetFrameInner({
                                                                 className="text-[11px] mb-1 block"
                                                                 style={{ color: 'var(--text-secondary)' }}
                                                             >
-                                                                Platzhalter
+                                                                {t('wf.frame.input.placeholder')}
                                                             </label>
                                                             <input
                                                                 type="text"
@@ -21506,7 +21767,7 @@ function WidgetFrameInner({
                                                                 onChange={(e) =>
                                                                     set({ placeholder: e.target.value || undefined })
                                                                 }
-                                                                placeholder="z.B. Nachricht eingeben…"
+                                                                placeholder={t('wf.frame.input.placeholderEx')}
                                                                 className={inputCls3}
                                                                 style={inputSty3}
                                                             />
@@ -21518,7 +21779,7 @@ function WidgetFrameInner({
                                                                 className="text-[11px] mb-1 block"
                                                                 style={{ color: 'var(--text-secondary)' }}
                                                             >
-                                                                Einheit
+                                                                {t('wf.edit.unit')}
                                                             </label>
                                                             <input
                                                                 type="text"
@@ -21526,7 +21787,7 @@ function WidgetFrameInner({
                                                                 onChange={(e) =>
                                                                     set({ unit: e.target.value || undefined })
                                                                 }
-                                                                placeholder="z.B. °C"
+                                                                placeholder={t('cfg.jsonTable.suffixPh')}
                                                                 className={inputCls3}
                                                                 style={inputSty3}
                                                             />
@@ -21536,7 +21797,7 @@ function WidgetFrameInner({
                                                                 className="text-[11px] mb-1 block"
                                                                 style={{ color: 'var(--text-secondary)' }}
                                                             >
-                                                                Feldbreite (px)
+                                                                {t('wf.frame.input.fieldWidth')}
                                                             </label>
                                                             <input
                                                                 type="number"
@@ -21563,13 +21824,16 @@ function WidgetFrameInner({
                                                                 className="text-[11px] mb-1 block"
                                                                 style={{ color: 'var(--text-secondary)' }}
                                                             >
-                                                                Eingabeart
+                                                                {t('wf.frame.input.inputType')}
                                                             </label>
                                                             <div className="flex gap-1">
                                                                 {(
                                                                     [
                                                                         { v: 'text', label: 'Text' },
-                                                                        { v: 'number', label: 'Zahl' },
+                                                                        {
+                                                                            v: 'number',
+                                                                            label: t('endpoints.dp.typeNum'),
+                                                                        },
                                                                     ] as const
                                                                 ).map(({ v, label }) => {
                                                                     const active = (o.inputMode ?? 'text') === v;
@@ -21647,23 +21911,26 @@ function WidgetFrameInner({
                                                         </div>
                                                     )}
                                                 </SubGroup>
-                                                <SubGroup title="Übertragung">
+                                                <SubGroup title={t('wf.frame.input.transmission')}>
                                                     {/* Übertragungs-Modus */}
                                                     <div>
                                                         <label
                                                             className="text-[11px] mb-1 block"
                                                             style={{ color: 'var(--text-secondary)' }}
                                                         >
-                                                            Übertragen
+                                                            {t('wf.frame.input.transmit')}
                                                         </label>
                                                         <div className="flex gap-1">
                                                             {(
                                                                 [
                                                                     {
                                                                         v: 'submit',
-                                                                        label: 'Nach Bestätigung (Enter / Senden)',
+                                                                        label: t('wf.frame.input.submitConfirm'),
                                                                     },
-                                                                    { v: 'live', label: 'Bei jedem Tastenschlag' },
+                                                                    {
+                                                                        v: 'live',
+                                                                        label: t('wf.frame.input.submitLive'),
+                                                                    },
                                                                 ] as const
                                                             ).map(({ v, label }) => {
                                                                 const active = submitMode === v;
@@ -21704,7 +21971,7 @@ function WidgetFrameInner({
                                                                         className="text-[11px] font-medium"
                                                                         style={{ color: 'var(--text-secondary)' }}
                                                                     >
-                                                                        Feld nach dem Senden leeren
+                                                                        {t('wf.frame.input.clearAfter')}
                                                                     </label>
                                                                     <p
                                                                         className="text-[10px]"
@@ -21713,7 +21980,7 @@ function WidgetFrameInner({
                                                                             opacity: 0.7,
                                                                         }}
                                                                     >
-                                                                        Kommandofeld: zeigt den Datenpunkt-Wert nicht an
+                                                                        {t('wf.frame.input.commandHint')}
                                                                     </p>
                                                                 </div>
                                                                 <Toggle
@@ -21729,7 +21996,7 @@ function WidgetFrameInner({
                                                                         className="text-[11px] font-medium"
                                                                         style={{ color: 'var(--text-secondary)' }}
                                                                     >
-                                                                        Sicherheitsabfrage
+                                                                        {t('wf.frame.input.confirm')}
                                                                     </label>
                                                                     <p
                                                                         className="text-[10px]"
@@ -21738,7 +22005,7 @@ function WidgetFrameInner({
                                                                             opacity: 0.7,
                                                                         }}
                                                                     >
-                                                                        Bestätigung vor dem Schalten
+                                                                        {t('wf.frame.input.confirmBefore')}
                                                                     </p>
                                                                 </div>
                                                                 <Toggle
@@ -21760,7 +22027,7 @@ function WidgetFrameInner({
                                                                         className="text-[11px] mb-1 block"
                                                                         style={{ color: 'var(--text-secondary)' }}
                                                                     >
-                                                                        Abfragetext (optional)
+                                                                        {t('wf.frame.input.confirmText')}
                                                                     </label>
                                                                     <input
                                                                         type="text"
@@ -21771,7 +22038,7 @@ function WidgetFrameInner({
                                                                                     e.target.value || undefined,
                                                                             })
                                                                         }
-                                                                        placeholder="Wirklich senden?"
+                                                                        placeholder={t('wf.frame.reallySend')}
                                                                         className={inputCls3}
                                                                         style={inputSty3}
                                                                     />
@@ -21789,14 +22056,14 @@ function WidgetFrameInner({
                                                             className="text-[11px] mb-1 block"
                                                             style={{ color: 'var(--text-secondary)' }}
                                                         >
-                                                            Textausrichtung
+                                                            {t('wf.frame.input.textAlign')}
                                                         </label>
                                                         <div className="flex gap-1">
                                                             {(
                                                                 [
-                                                                    { v: 'left', label: 'Links' },
-                                                                    { v: 'center', label: 'Zentriert' },
-                                                                    { v: 'right', label: 'Rechts' },
+                                                                    { v: 'left', label: t('wf.edit.alignLeft') },
+                                                                    { v: 'center', label: t('wf.frame.alignCenter') },
+                                                                    { v: 'right', label: t('wf.edit.alignRight') },
                                                                 ] as const
                                                             ).map(({ v, label }) => {
                                                                 const active = textAlign === v;
@@ -21832,14 +22099,17 @@ function WidgetFrameInner({
                                                                 className="text-[11px] mb-1 block"
                                                                 style={{ color: 'var(--text-secondary)' }}
                                                             >
-                                                                Feldausrichtung
+                                                                {t('wf.frame.input.fieldAlign')}
                                                             </label>
                                                             <div className="flex gap-1">
                                                                 {(
                                                                     [
-                                                                        { v: 'left', label: 'Links' },
-                                                                        { v: 'center', label: 'Mittig' },
-                                                                        { v: 'right', label: 'Rechts' },
+                                                                        { v: 'left', label: t('wf.edit.alignLeft') },
+                                                                        {
+                                                                            v: 'center',
+                                                                            label: t('wf.edit.alignCenter'),
+                                                                        },
+                                                                        { v: 'right', label: t('wf.edit.alignRight') },
                                                                     ] as const
                                                                 ).map(({ v, label }) => {
                                                                     const active = fieldAlign === v;
@@ -21880,7 +22150,7 @@ function WidgetFrameInner({
                                                             className="text-[11px]"
                                                             style={{ color: 'var(--text-secondary)' }}
                                                         >
-                                                            Schreibschutz (nur anzeigen)
+                                                            {t('wf.frame.input.readOnly')}
                                                         </label>
                                                         <Toggle
                                                             on={readOnly}
@@ -22374,7 +22644,7 @@ function WidgetFrameInner({
                                     e.currentTarget.style.background = 'transparent';
                                 }}
                             >
-                                <span>Kopieren</span>
+                                <span>{t('common.copy')}</span>
                                 <span style={{ opacity: 0.55, fontSize: 10 }}>{keyLabel('mod')}+C</span>
                             </button>
                             <button
@@ -22387,7 +22657,7 @@ function WidgetFrameInner({
                                     e.currentTarget.style.background = 'transparent';
                                 }}
                             >
-                                <span>Ausschneiden</span>
+                                <span>{t('wf.frame.grid.cut')}</span>
                                 <span style={{ opacity: 0.55, fontSize: 10 }}>{keyLabel('mod')}+X</span>
                             </button>
                             <button
@@ -22400,7 +22670,7 @@ function WidgetFrameInner({
                                     e.currentTarget.style.background = 'transparent';
                                 }}
                             >
-                                <span>Einfügen</span>
+                                <span>{t('wf.frame.grid.paste')}</span>
                                 <span style={{ opacity: 0.55, fontSize: 10 }}>{keyLabel('mod')}+V</span>
                             </button>
                             <div style={{ height: 1, background: 'var(--app-border)', margin: '4px 6px' }} />
@@ -22414,19 +22684,35 @@ function WidgetFrameInner({
                                     e.currentTarget.style.background = 'transparent';
                                 }}
                             >
-                                <span>Leeren</span>
+                                <span>{t('wf.frame.grid.clear')}</span>
                                 <span style={{ opacity: 0.55, fontSize: 10 }}>{keyLabel('del')}</span>
                             </button>
                             <div style={{ height: 1, background: 'var(--app-border)', margin: '4px 6px' }} />
                             {(
                                 [
-                                    ['Zeile darüber einfügen', true, () => editGridLine('insert', 'row', row)],
-                                    ['Zeile darunter einfügen', true, () => editGridLine('insert', 'row', row + 1)],
-                                    ['Spalte links einfügen', true, () => editGridLine('insert', 'col', col)],
-                                    ['Spalte rechts einfügen', true, () => editGridLine('insert', 'col', col + 1)],
+                                    [t('wf.frame.grid.insRowAbove'), true, () => editGridLine('insert', 'row', row)],
+                                    [
+                                        t('wf.frame.grid.insRowBelow'),
+                                        true,
+                                        () => editGridLine('insert', 'row', row + 1),
+                                    ],
+                                    [t('wf.frame.grid.insColLeft'), true, () => editGridLine('insert', 'col', col)],
+                                    [
+                                        t('wf.frame.grid.insColRight'),
+                                        true,
+                                        () => editGridLine('insert', 'col', col + 1),
+                                    ],
                                     null,
-                                    [`Zeile ${row + 1} löschen`, g.rows > 1, () => requestGridLineDelete('row', row)],
-                                    [`Spalte ${col + 1} löschen`, g.cols > 1, () => requestGridLineDelete('col', col)],
+                                    [
+                                        t('wf.frame.grid.deleteRow', { n: row + 1 }),
+                                        g.rows > 1,
+                                        () => requestGridLineDelete('row', row),
+                                    ],
+                                    [
+                                        t('wf.frame.grid.deleteCol', { n: col + 1 }),
+                                        g.cols > 1,
+                                        () => requestGridLineDelete('col', col),
+                                    ],
                                 ] as const
                             ).map((item, k) =>
                                 item === null ? (
@@ -22475,7 +22761,11 @@ function WidgetFrameInner({
                         op.kind === 'drop' ? `${Math.floor(op.from / gCols) + 1}/${(op.from % gCols) + 1}` : null;
                     const sourceCell: CustomCell | undefined = op.kind === 'drop' ? grid.cells[op.from] : op.cell;
                     const actionLabel =
-                        op.kind === 'paste' ? 'Einfügen' : op.mode === 'copy' ? 'Kopieren' : 'Verschieben';
+                        op.kind === 'paste'
+                            ? t('wf.frame.grid.paste')
+                            : op.mode === 'copy'
+                              ? t('common.copy')
+                              : t('common.move');
                     const onCancel = () => setCustomCellOverwrite(null);
                     const onConfirm = () => {
                         if (!sourceCell) {
@@ -22501,19 +22791,23 @@ function WidgetFrameInner({
                         setCustomCellOverwrite(null);
                     };
                     return (
-                        <CenteredModal title="Zelle überschreiben?" onClose={onCancel}>
+                        <CenteredModal title={t('wf.frame.grid.overwriteQ')} onClose={onCancel}>
                             <div className="space-y-4">
                                 <p className="text-sm" style={{ color: 'var(--text-primary)' }}>
-                                    Zielzelle <strong>{toLabel}</strong> enthält bereits &bdquo;{targetTypeLabel}
-                                    &ldquo;.
+                                    {tRich(t('wf.frame.grid.targetHas'), {
+                                        to: <strong>{toLabel}</strong>,
+                                        type: targetTypeLabel,
+                                    })}
                                     {fromLabel ? (
                                         <>
                                             {' '}
-                                            Soll der Inhalt von <strong>{fromLabel}</strong> (
-                                            {actionLabel.toLowerCase()}) diese Zelle überschreiben?
+                                            {tRich(t('wf.frame.grid.overwriteFrom'), {
+                                                from: <strong>{fromLabel}</strong>,
+                                                action: actionLabel.toLowerCase(),
+                                            })}
                                         </>
                                     ) : (
-                                        <> Inhalt aus der Zwischenablage einfügen und überschreiben?</>
+                                        <> {t('wf.frame.grid.overwritePaste')}</>
                                     )}
                                 </p>
                                 <div className="flex gap-2 justify-end">
@@ -22526,14 +22820,14 @@ function WidgetFrameInner({
                                             border: '1px solid var(--app-border)',
                                         }}
                                     >
-                                        Abbrechen
+                                        {t('feed.cfg.cancel')}
                                     </button>
                                     <button
                                         onClick={onConfirm}
                                         className="px-3 py-1.5 rounded-lg text-xs font-medium transition-opacity hover:opacity-80"
                                         style={{ background: 'var(--accent)', color: '#fff', border: 'none' }}
                                     >
-                                        Überschreiben
+                                        {t('wf.frame.grid.overwrite')}
                                     </button>
                                 </div>
                             </div>
@@ -22544,14 +22838,21 @@ function WidgetFrameInner({
             {/* Custom-Grid row/column delete confirmation (the line still holds content) */}
             {customGridLineDelete && (
                 <CenteredModal
-                    title={customGridLineDelete.axis === 'row' ? 'Zeile löschen?' : 'Spalte löschen?'}
+                    title={
+                        customGridLineDelete.axis === 'row'
+                            ? t('wf.frame.grid.deleteRowQ')
+                            : t('wf.frame.grid.deleteColQ')
+                    }
                     onClose={() => setCustomGridLineDelete(null)}
                 >
                     <div className="space-y-4">
                         <p className="text-sm" style={{ color: 'var(--text-primary)' }}>
-                            {customGridLineDelete.axis === 'row' ? 'Zeile' : 'Spalte'}{' '}
-                            <strong>{customGridLineDelete.at + 1}</strong> enthält konfigurierte Zellen. Diese werden
-                            mitgelöscht.
+                            {tRich(
+                                customGridLineDelete.axis === 'row'
+                                    ? t('wf.frame.grid.rowHasCells')
+                                    : t('wf.frame.grid.colHasCells'),
+                                { n: <strong>{customGridLineDelete.at + 1}</strong> },
+                            )}
                         </p>
                         <div className="flex gap-2 justify-end">
                             <button
@@ -22563,7 +22864,7 @@ function WidgetFrameInner({
                                     border: '1px solid var(--app-border)',
                                 }}
                             >
-                                Abbrechen
+                                {t('feed.cfg.cancel')}
                             </button>
                             <button
                                 onClick={() => {
@@ -22573,7 +22874,7 @@ function WidgetFrameInner({
                                 className="px-3 py-1.5 rounded-lg text-xs font-medium transition-opacity hover:opacity-80"
                                 style={{ background: 'var(--accent)', color: '#fff', border: 'none' }}
                             >
-                                Löschen
+                                {t('common.delete')}
                             </button>
                         </div>
                     </div>
@@ -22716,7 +23017,10 @@ function WidgetFrameInner({
                     if (!cell) return null;
                     return (
                         <CenteredModal
-                            title={`Bedingungen · Zeile ${Math.floor(idx / grid.cols) + 1}, Spalte ${(idx % grid.cols) + 1}`}
+                            title={t('wf.frame.grid.condTitle', {
+                                row: Math.floor(idx / grid.cols) + 1,
+                                col: (idx % grid.cols) + 1,
+                            })}
                             onClose={() => setCustomCellCondOpen(false)}
                             wide
                         >
@@ -22776,7 +23080,10 @@ function WidgetFrameInner({
                     };
                     return (
                         <CenteredModal
-                            title={`Klick-Aktion · Zeile ${Math.floor(idx / grid.cols) + 1}, Spalte ${(idx % grid.cols) + 1}`}
+                            title={t('wf.frame.grid.clickTitle', {
+                                row: Math.floor(idx / grid.cols) + 1,
+                                col: (idx % grid.cols) + 1,
+                            })}
                             onClose={() => setCustomCellClickOpen(false)}
                         >
                             <ClickActionEditor
@@ -22860,7 +23167,7 @@ function WidgetFrameInner({
             )}
 
             {openPanel === 'conditions' && (
-                <CenteredModal title="Bedingungen" onClose={() => openPanelFor(null)} wide>
+                <CenteredModal title={t('editor.tabMgmt.conditions')} onClose={() => openPanelFor(null)} wide>
                     <ConditionEditor
                         conditions={rawConditions}
                         sourceCtx={sourceCtx}

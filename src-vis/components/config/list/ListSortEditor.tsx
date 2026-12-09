@@ -95,9 +95,11 @@ function valueText(val: unknown): string {
 function sourceTitle(rule: ListSortRule, t: Translate): string {
     const source = rule.source ?? 'value';
     const of =
-        source === 'sub' ? `2. Zeile: ${(rule.subKey ?? '').trim() || 'erster DP'}` : t(SORT_SOURCE_LABELS[source]);
+        source === 'sub'
+            ? `${t('listSort.source.sub')}: ${(rule.subKey ?? '').trim() || t('cfg.list.sort.firstDp')}`
+            : t(SORT_SOURCE_LABELS[source]);
     if (!isStampMode(rule.mode)) return of;
-    const stamp = rule.mode === 'lastUpdate' ? 'Letzte Aktualisierung' : 'Letzte Änderung';
+    const stamp = t(rule.mode === 'lastUpdate' ? 'listSort.mode.lastUpdate' : 'listSort.mode.lastChange');
     return source === 'sub' ? `${stamp} · ${of}` : stamp;
 }
 
@@ -177,9 +179,7 @@ export function ListSortEditor({
     return (
         <div className="space-y-2">
             <p className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                Kriterien von oben nach unten: das erste entscheidet, die folgenden nur bei Gleichstand. Jedes liest den
-                Namen, den Wert der Zeile – oder einen der weiteren Datenpunkte der zweiten Zeile; statt des Werts auch
-                dessen letzte Änderung.
+                {t('cfg.list.sort.intro')}
             </p>
             {hint}
 
@@ -188,7 +188,7 @@ export function ListSortEditor({
                     className="text-[11px] rounded-lg px-2.5 py-2"
                     style={{ background: 'var(--app-bg)', color: 'var(--text-secondary)' }}
                 >
-                    Keine Sortierung – die Liste bleibt in der Reihenfolge aus {'„Datenpunkte verwalten“'}.
+                    {t('cfg.list.sort.none')}
                 </p>
             )}
 
@@ -215,7 +215,7 @@ export function ListSortEditor({
                                     className="text-[9px] px-1.5 py-0.5 rounded-full shrink-0 tabular-nums"
                                     style={{ background: 'var(--app-border)', color: 'var(--text-secondary)' }}
                                 >
-                                    {idx === 0 ? '1.' : `dann ${idx + 1}.`}
+                                    {idx === 0 ? '1.' : t('cfg.list.sort.then', { n: idx + 1 })}
                                 </span>
                                 <span className="text-[11px] truncate" style={{ color: 'var(--text-primary)' }}>
                                     {sourceTitle(rule, t)}
@@ -227,7 +227,7 @@ export function ListSortEditor({
                             <button
                                 onClick={() => move(idx, -1)}
                                 disabled={idx === 0}
-                                title="Nach oben"
+                                title={t('common.moveUp')}
                                 className="shrink-0 disabled:opacity-25 hover:opacity-70"
                                 style={{ color: 'var(--text-secondary)' }}
                             >
@@ -236,7 +236,7 @@ export function ListSortEditor({
                             <button
                                 onClick={() => move(idx, 1)}
                                 disabled={idx === rules.length - 1}
-                                title="Nach unten"
+                                title={t('common.moveDown')}
                                 className="shrink-0 disabled:opacity-25 hover:opacity-70"
                                 style={{ color: 'var(--text-secondary)' }}
                             >
@@ -247,7 +247,7 @@ export function ListSortEditor({
                                     commit(rules.filter((_, i) => i !== idx));
                                     setOpenIdx(-1);
                                 }}
-                                title="Kriterium entfernen"
+                                title={t('cfg.list.sort.remove')}
                                 className="shrink-0 hover:opacity-70"
                                 style={{ color: 'var(--text-secondary)' }}
                             >
@@ -285,8 +285,7 @@ export function ListSortEditor({
 
                                 {isStampMode(mode) && (
                                     <p className="text-[9px]" style={{ color: 'var(--text-secondary)', opacity: 0.75 }}>
-                                        Verglichen wird der Zeitstempel des Datenpunkts der Zeile – bei
-                                        {' „2. Zeile“'} der des dort gewählten.
+                                        {t('cfg.list.sort.stampHint')}
                                     </p>
                                 )}
 
@@ -297,9 +296,9 @@ export function ListSortEditor({
                                             onChange={(e) => patch(idx, { subKey: e.target.value || undefined })}
                                             className="flex-1 min-w-0 text-[10px] rounded px-1.5 py-1 focus:outline-none"
                                             style={iSty}
-                                            title="Nach welchem weiteren Datenpunkt sortiert wird"
+                                            title={t('cfg.list.sort.subTitle')}
                                         >
-                                            <option value="">Erster weiterer DP</option>
+                                            <option value="">{t('cfg.list.sort.firstSub')}</option>
                                             {subKeys.map((k) => (
                                                 <option key={k.key} value={k.key}>
                                                     {k.key}
@@ -309,7 +308,7 @@ export function ListSortEditor({
                                         <input
                                             value={rule.subKey ?? ''}
                                             onChange={(e) => patch(idx, { subKey: e.target.value || undefined })}
-                                            placeholder="oder Bezeichnung / DP-Endung"
+                                            placeholder={t('cfg.list.sort.subPlaceholder')}
                                             className="flex-1 min-w-0 text-[10px] rounded px-1.5 py-1 focus:outline-none font-mono"
                                             style={iSty}
                                         />
@@ -347,8 +346,8 @@ export function ListSortEditor({
 
                                 <div className="flex items-center justify-between gap-2">
                                     <label className="text-[9px]" style={{ color: 'var(--text-secondary)' }}>
-                                        Zeilen ohne Wert nach oben
-                                        <span className="opacity-60"> (sonst ans Ende, in beiden Richtungen)</span>
+                                        {t('cfg.list.sort.emptyFirst')}
+                                        <span className="opacity-60"> {t('cfg.list.sort.emptyFirstNote')}</span>
                                     </label>
                                     <Toggle
                                         on={rule.empty === 'first'}
@@ -374,17 +373,17 @@ export function ListSortEditor({
                 className="w-full flex items-center justify-center gap-1 text-[11px] rounded-lg py-1.5 hover:opacity-80"
                 style={{ ...iSty, color: 'var(--text-primary)' }}
             >
-                <Plus size={12} /> Kriterium hinzufügen
+                <Plus size={12} /> {t('cfg.list.sort.add')}
             </button>
 
             {/* Live order — a sort setting is only ever wrong in a way you can see. */}
             <div className="rounded-lg px-2 py-1.5" style={{ background: 'var(--app-bg)' }}>
                 <p className="text-[10px] mb-1" style={{ color: 'var(--text-secondary)' }}>
-                    Reihenfolge jetzt
+                    {t('cfg.list.sort.orderNow')}
                 </p>
                 {liveRows.length === 0 ? (
                     <p className="text-[10px]" style={{ color: 'var(--text-secondary)', opacity: 0.75 }}>
-                        Noch keine Datenpunkte in der Liste – die Vorschau bleibt leer.
+                        {t('cfg.list.sort.noRows')}
                     </p>
                 ) : (
                     <ol className="space-y-0.5">
@@ -413,8 +412,8 @@ export function ListSortEditor({
                 )}
                 {ordered.length > PREVIEW_SHOWN && (
                     <p className="text-[9px] mt-1" style={{ color: 'var(--text-secondary)', opacity: 0.75 }}>
-                        … und {ordered.length - PREVIEW_SHOWN} weitere
-                        {rows.length > previewRows.length ? ` (von ${rows.length} Einträgen)` : ''}
+                        {t('cfg.list.sort.more', { n: ordered.length - PREVIEW_SHOWN })}
+                        {rows.length > previewRows.length ? ` ${t('cfg.list.sort.ofEntries', { n: rows.length })}` : ''}
                     </p>
                 )}
             </div>

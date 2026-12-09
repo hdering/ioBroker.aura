@@ -5,6 +5,7 @@
  */
 import { ColorPicker } from '../../common/ColorPicker';
 import { sortColorThresholds, type ColorThreshold } from '../../../utils/colorThresholds';
+import { useT } from '../../../i18n';
 
 export function EntryThresholdsFields({
     thresholds,
@@ -13,6 +14,7 @@ export function EntryThresholdsFields({
     thresholds?: ColorThreshold[];
     onChange: (next: ColorThreshold[] | undefined) => void;
 }) {
+    const t = useT();
     const list = thresholds ?? [];
     return (
         <div>
@@ -25,12 +27,12 @@ export function EntryThresholdsFields({
                         color: 'var(--accent)',
                     }}
                 >
-                    + Hinzufügen
+                    + {t('common.add')}
                 </button>
             </div>
             {list.length > 0 && (
                 <p className="text-[9px] mb-1" style={{ color: 'var(--text-secondary)', opacity: 0.65 }}>
-                    Wert &lt; Schwelle → Farbe · Reihenfolge beliebig
+                    {t('cfg.list.thresholds.hint')}
                 </p>
             )}
             <div className="space-y-1">
@@ -63,7 +65,7 @@ export function EntryThresholdsFields({
                             style={{ border: '1px solid var(--app-border)', padding: '1px' }}
                         />
                         <span className="text-[9px] shrink-0" style={{ color: 'var(--text-secondary)' }}>
-                            Wert &lt;
+                            {t('cfg.list.thresholds.valueLt')}
                         </span>
                         <input
                             type="number"
@@ -89,7 +91,7 @@ export function EntryThresholdsFields({
             </div>
             {list.length === 0 && (
                 <p className="text-[9px] italic" style={{ color: 'var(--text-secondary)', opacity: 0.45 }}>
-                    Keine Farbschwellen konfiguriert
+                    {t('wf.weather.tempThresholdsEmpty')}
                 </p>
             )}
         </div>

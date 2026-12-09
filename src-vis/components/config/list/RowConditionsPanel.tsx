@@ -2,6 +2,22 @@ import { ElementConditionEditor, ROW_TARGETS } from '../ElementConditionEditor';
 import { dpVarMap, subAll } from '../../../utils/popupPlaceholders';
 import { OWN_DP_TOKEN } from '../../../utils/conditionEval';
 import type { ElementConditionRule } from '../../../types';
+import { useT } from '../../../i18n';
+
+/** A translation whose `<b>…</b>` / `<code>…</code>` parts become elements. */
+function rich(text: string): React.ReactNode {
+    const parts = text.split(/<(b|code)>(.*?)<\/\1>/);
+    const out: React.ReactNode[] = [];
+    for (let i = 0; i < parts.length; i += 3) {
+        if (parts[i]) out.push(parts[i]);
+        if (i + 2 < parts.length) {
+            out.push(
+                parts[i + 1] === 'b' ? <strong key={i}>{parts[i + 2]}</strong> : <code key={i}>{parts[i + 2]}</code>,
+            );
+        }
+    }
+    return out;
+}
 
 /**
  * List-wide row conditions — the tab behind "Datenpunkte verwalten" (issue #572).
@@ -21,6 +37,7 @@ export function RowConditionsPanel({
     sampleDp?: string;
     onChange: (next: ElementConditionRule[]) => void;
 }) {
+    const t = useT();
     const map = sampleDp ? dpVarMap(sampleDp) : {};
     const example = sampleDp ? subAll('{{parent}}.UNREACH', map) : '';
 
@@ -30,19 +47,11 @@ export function RowConditionsPanel({
                 className="rounded-lg px-3 py-2 text-[10px] leading-relaxed space-y-1"
                 style={{ background: 'var(--app-surface)', color: 'var(--text-secondary)' }}
             >
-                <p>
-                    Gilt für <strong>jede Zeile</strong>. Regeln am einzelnen Eintrag werden danach angewandt und
-                    gewinnen je Eigenschaft.
-                </p>
-                <p>
-                    Im Datenpunkt einer Bedingung stehen <code>{'{{parent}}'}</code>, <code>{'{{parent2}}'}</code> (eine
-                    Ebene höher, <code>{'{{parent3}}'}</code> usw.), <code>{'{{dp}}'}</code> und{' '}
-                    <code>{'{{name}}'}</code> zur Verfügung — sie werden je Zeile aufgelöst. Zeilen, deren Datenpunkt
-                    einen Platzhalter nicht beantworten kann, überspringen die Regel.
-                </p>
+                <p>{rich(t('cfg.list.rowCond.intro'))}</p>
+                <p>{rich(t('cfg.list.rowCond.placeholders'))}</p>
                 {example && (
                     <p>
-                        Beispiel: <code>{'{{parent}}.UNREACH'}</code> → <code>{example}</code>
+                        {t('cfg.list.rowCond.example')} <code>{'{{parent}}.UNREACH'}</code> → <code>{example}</code>
                     </p>
                 )}
             </div>
@@ -53,8 +62,8 @@ export function RowConditionsPanel({
                 allowIconSize
                 allowNotify
                 sampleDp={sampleDp}
-                ownHint={`${OWN_DP_TOKEN} = Wert der Zeile selbst; Pille umschalten für einen anderen Datenpunkt — dort sind {{parent}} & Co. erlaubt.`}
-                intro="Noch keine Regel. Regeln reagieren auf den Zeilenwert (oder einen fremden Datenpunkt) und ändern Farbe, Icon, Text oder blenden die Zeile aus."
+                ownHint={`${OWN_DP_TOKEN}${t('cfg.list.rowCond.ownHint')}`}
+                intro={t('cfg.list.rowCond.empty')}
             />
         </div>
     );

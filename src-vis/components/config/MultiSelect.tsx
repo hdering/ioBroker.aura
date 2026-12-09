@@ -1,5 +1,6 @@
 import { Fragment, useState } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
+import { useT } from '../../i18n';
 
 /**
  * A plain string is both the stored value and the shown text. The object form exists
@@ -24,6 +25,7 @@ export function MultiSelect({
     loading?: boolean;
     placeholder?: string;
 }) {
+    const t = useT();
     const [open, setOpen] = useState(false);
     const [search, setSearch] = useState('');
 
@@ -66,7 +68,11 @@ export function MultiSelect({
                 }}
             >
                 <span className="truncate flex-1 min-w-0" title={selected.length ? selectedText : undefined}>
-                    {loading ? 'Lade…' : selected.length === 0 ? (placeholder ?? 'Alle') : selectedText}
+                    {loading
+                        ? t('common.loading')
+                        : selected.length === 0
+                          ? (placeholder ?? t('common.all'))
+                          : selectedText}
                 </span>
                 <ChevronDown
                     size={11}
@@ -88,7 +94,7 @@ export function MultiSelect({
                                     autoFocus
                                     value={search}
                                     onChange={(e) => setSearch(e.target.value)}
-                                    placeholder="Suchen…"
+                                    placeholder={t('common.search')}
                                     className="w-full text-xs px-2 py-1 rounded focus:outline-none"
                                     style={{
                                         background: 'var(--app-bg)',
@@ -101,7 +107,7 @@ export function MultiSelect({
                         <div className="aura-scroll max-h-56 overflow-y-auto">
                             {filtered.length === 0 && (
                                 <p className="text-[10px] p-2 text-center" style={{ color: 'var(--text-secondary)' }}>
-                                    Keine Ergebnisse
+                                    {t('dp.picker.noResults')}
                                 </p>
                             )}
                             {filtered.map((opt, i) => {
@@ -153,7 +159,7 @@ export function MultiSelect({
                                     className="text-[10px] hover:opacity-70 w-full text-center"
                                     style={{ color: 'var(--text-secondary)' }}
                                 >
-                                    Auswahl aufheben
+                                    {t('exportAnon.selectNone')}
                                 </button>
                             </div>
                         )}

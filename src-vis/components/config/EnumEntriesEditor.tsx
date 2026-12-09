@@ -11,6 +11,7 @@ import { type EnumEntry } from '../widgets/enumEntry';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { ColorPicker } from '../common/ColorPicker';
 import { IconPickerModal } from './IconPickerModal';
+import { useT } from '../../i18n';
 
 const iSty: React.CSSProperties = {
     background: 'var(--app-bg)',
@@ -32,6 +33,7 @@ export function EnumEntriesEditor({
     emptyHint: string;
     labelPlaceholder?: string;
 }) {
+    const t = useT();
     const [iconPickerIdx, setIconPickerIdx] = useState<number | null>(null);
 
     // Breite der Wert-Spalte: 64 px reichen für Zahlen, aber nicht für Text-Werte
@@ -74,15 +76,15 @@ export function EnumEntriesEditor({
                             type="text"
                             value={entry.value}
                             onChange={(e) => update(idx, { value: e.target.value })}
-                            placeholder="Wert"
-                            title="DP-Wert"
+                            placeholder={t('cond.value')}
+                            title={t('cfg.enum.dpValue')}
                             className={`${fieldCls} font-mono`}
                             style={{ ...iSty, width: valueColWidth, flexShrink: 0 }}
                         />
                         {/* Icon */}
                         <button
                             onClick={() => setIconPickerIdx(idx)}
-                            title={entry.icon ? `Icon: ${entry.icon}` : 'Icon wählen…'}
+                            title={entry.icon ? t('cfg.enum.iconTitle', { icon: entry.icon }) : t('cfg.enum.pickIcon')}
                             className="h-8 w-8 rounded-lg flex items-center justify-center shrink-0"
                             style={{
                                 ...iSty,
@@ -98,7 +100,7 @@ export function EnumEntriesEditor({
                         {entry.icon && (
                             <button
                                 onClick={() => update(idx, { icon: undefined })}
-                                title="Icon entfernen"
+                                title={t('cfg.enum.removeIcon')}
                                 className={miniBtn}
                                 style={{ ...iSty, paddingTop: 4, paddingBottom: 4 }}
                             >
@@ -118,7 +120,7 @@ export function EnumEntriesEditor({
                         <ColorPicker
                             value={entry.color ?? '#666666'}
                             onChange={(v) => update(idx, { color: v })}
-                            title="Farbe (Text/Icon, optional)"
+                            title={t('cfg.enum.colorTitle')}
                             className="shrink-0 rounded cursor-pointer"
                             style={{
                                 width: '28px',
@@ -130,7 +132,7 @@ export function EnumEntriesEditor({
                         {entry.color && (
                             <button
                                 onClick={() => update(idx, { color: undefined })}
-                                title="Farbe zurücksetzen"
+                                title={t('cfg.enum.resetColor')}
                                 className={miniBtn}
                                 style={{ ...iSty, paddingTop: 4, paddingBottom: 4 }}
                             >
@@ -144,7 +146,7 @@ export function EnumEntriesEditor({
                                 disabled={idx === 0}
                                 className="text-[9px] px-1 rounded hover:opacity-80 disabled:opacity-30 leading-none"
                                 style={iSty}
-                                title="Nach oben"
+                                title={t('common.moveUp')}
                             >
                                 ▲
                             </button>
@@ -153,7 +155,7 @@ export function EnumEntriesEditor({
                                 disabled={idx === entries.length - 1}
                                 className="text-[9px] px-1 rounded hover:opacity-80 disabled:opacity-30 leading-none mt-0.5"
                                 style={iSty}
-                                title="Nach unten"
+                                title={t('common.moveDown')}
                             >
                                 ▼
                             </button>
@@ -162,7 +164,7 @@ export function EnumEntriesEditor({
                         <button
                             onClick={() => remove(idx)}
                             className="hover:opacity-70 shrink-0"
-                            title="Eintrag löschen"
+                            title={t('cfg.enum.deleteEntry')}
                             style={{ color: 'var(--accent-red, #ef4444)' }}
                         >
                             <Trash2 size={13} />
@@ -179,7 +181,7 @@ export function EnumEntriesEditor({
                     border: '1px dashed var(--app-border)',
                 }}
             >
-                <Plus size={12} /> Eintrag hinzufügen
+                <Plus size={12} /> {t('cfg.enum.addEntry')}
             </button>
 
             {iconPickerIdx !== null && entries[iconPickerIdx] && (

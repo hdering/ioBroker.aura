@@ -24,14 +24,20 @@ import {
     type FillCondition,
     type FillChargeEffect,
 } from '../../utils/fillStatus';
+import { useT, type TranslationKey } from '../../i18n';
 
-const CONDITION_LABEL: Record<FillCondition, string> = {
-    true: 'wahr / 1',
-    false: 'falsch / 0',
-    gt0: 'größer 0',
-    lt0: 'kleiner 0',
-    eq: 'gleich …',
+const CONDITION_LABEL: Record<FillCondition, TranslationKey> = {
+    true: 'cfg.fill.status.cond.true',
+    false: 'cfg.fill.status.cond.false',
+    gt0: 'cfg.fill.status.cond.gt0',
+    lt0: 'cfg.fill.status.cond.lt0',
+    eq: 'cfg.fill.status.cond.eq',
 };
+
+/** Turns `<code>…</code>` in a translation into code elements. */
+function withCode(text: string): React.ReactNode {
+    return text.split(/<code>(.*?)<[/]code>/).map((part, i) => (i % 2 === 1 ? <code key={i}>{part}</code> : part));
+}
 
 /** The value field that belongs to each condition select (read by `eq`). */
 const VALUE_OPTION = {
@@ -40,10 +46,10 @@ const VALUE_OPTION = {
     connectedCondition: 'connectedValue',
 } as const;
 
-const EFFECT_LABEL: Record<FillChargeEffect, string> = {
-    none: 'kein Effekt',
-    blink: 'Blinken',
-    scan: 'Lauflicht',
+const EFFECT_LABEL: Record<FillChargeEffect, TranslationKey> = {
+    none: 'cfg.fill.status.effect.none',
+    blink: 'cond.blink',
+    scan: 'cfg.fill.status.effect.scan',
 };
 
 /** Which row a datapoint picker / icon picker was opened for. */
@@ -93,6 +99,7 @@ export function FillStatusSection({
     const chargeDp = (o.chargeDatapoint as string) ?? '';
     const dischargeDp = (o.dischargeDatapoint as string) ?? '';
     const connectedDp = (o.connectedDatapoint as string) ?? '';
+    const t = useT();
     const [iconPicker, setIconPicker] = useState<IconKey | null>(null);
 
     const label = (text: string) => (
@@ -122,7 +129,7 @@ export function FillStatusSection({
                         color: 'var(--text-secondary)',
                         border: '1px solid var(--app-border)',
                     }}
-                    title="Datenpunkt wählen"
+                    title={t('dp.picker.title')}
                 >
                     <Database size={13} />
                 </button>
@@ -150,7 +157,7 @@ export function FillStatusSection({
                     >
                         {FILL_CONDITIONS.map((c) => (
                             <option key={c} value={c}>
-                                {CONDITION_LABEL[c]}
+                                {t(CONDITION_LABEL[c])}
                             </option>
                         ))}
                     </select>
@@ -159,7 +166,7 @@ export function FillStatusSection({
                             type="text"
                             value={raw === undefined || raw === null ? '' : String(raw)}
                             onChange={(e) => set({ [valueKey]: e.target.value === '' ? undefined : e.target.value })}
-                            placeholder="z. B. 1"
+                            placeholder={t('cfg.fill.status.eqPlaceholder')}
                             className={`${inputClassName} font-mono w-24 shrink-0`}
                             style={inputStyle}
                         />
@@ -202,7 +209,7 @@ export function FillStatusSection({
             >
                 {(['none', 'blink', 'scan'] as FillChargeEffect[]).map((e) => (
                     <option key={e} value={e}>
-                        {EFFECT_LABEL[e]}
+                        {t(EFFECT_LABEL[e])}
                     </option>
                 ))}
             </select>
@@ -225,7 +232,7 @@ export function FillStatusSection({
                 >
                     {Icon ? <Icon size={15} /> : null}
                     <span className="text-xs truncate" style={{ color: 'var(--text-secondary)' }}>
-                        {name || `${fallback} (Standard)`}
+                        {name || t('cfg.fill.iconDefault', { icon: fallback })}
                     </span>
                 </button>
             </div>
@@ -248,19 +255,24 @@ export function FillStatusSection({
 
     // One topic, kept together: each datapoint with its condition, effect, icon and colour.
     return (
-        <SubGroup title="Status">
-            {dpRow('charge', chargeDp, 'Laden aus Datenpunkt', 'z. B. …CHARGING (leer = aus)')}
+        <SubGroup title={t('cfg.fill.status.title')}>
+            {dpRow('charge', chargeDp, t('cfg.fill.status.chargeDp'), t('cfg.fill.status.chargeDpPlaceholder'))}
             {chargeDp.trim() !== '' && (
                 <>
-                    {conditionRow('chargeCondition', 'Lädt, wenn der Wert …')}
-                    {effectRow('chargeEffect', 'Effekt während des Ladens')}
-                    {toggle('showChargeIcon', 'Icon anzeigen')}
-                    {(o.showChargeIcon ?? true) !== false && iconRow('charge', 'Icon beim Laden')}
-                    {colorRow('chargeColor', 'Farbe (Icon und Lauflicht)', chargeColor)}
+                    {conditionRow('chargeCondition', t('cfg.fill.status.chargeCond'))}
+                    {effectRow('chargeEffect', t('cfg.fill.status.chargeEffect'))}
+                    {toggle('showChargeIcon', t('cfg.fill.status.showIcon'))}
+                    {(o.showChargeIcon ?? true) !== false && iconRow('charge', t('cfg.fill.status.chargeIcon'))}
+                    {colorRow('chargeColor', t('cfg.fill.status.color'), chargeColor)}
                 </>
             )}
 
-            {dpRow('discharge', dischargeDp, 'Entladen aus Datenpunkt', 'z. B. …packPower (leer = aus)')}
+            {dpRow(
+                'discharge',
+                dischargeDp,
+                t('cfg.fill.status.dischargeDp'),
+                t('cfg.fill.status.dischargeDpPlaceholder'),
+            )}
             {/* A signed power answers both questions. One click saves typing the id twice. */}
             {dischargeDp.trim() === '' && chargeDp.trim() !== '' && (
                 <button
@@ -269,34 +281,42 @@ export function FillStatusSection({
                     className="text-[10px] text-left underline underline-offset-2 hover:opacity-80 -mt-1"
                     style={{ color: 'var(--text-secondary)' }}
                 >
-                    Denselben Datenpunkt wie beim Laden übernehmen
+                    {t('cfg.fill.status.copyChargeDp')}
                 </button>
             )}
             {dischargeDp.trim() !== '' && (
                 <>
-                    {conditionRow('dischargeCondition', 'Entlädt, wenn der Wert …', DEFAULT_DISCHARGE_CONDITION)}
-                    {effectRow('dischargeEffect', 'Effekt während des Entladens')}
-                    {toggle('showDischargeIcon', 'Icon anzeigen')}
-                    {(o.showDischargeIcon ?? true) !== false && iconRow('discharge', 'Icon beim Entladen')}
-                    {colorRow('dischargeColor', 'Farbe (Icon und Lauflicht)', dischargeColor)}
+                    {conditionRow(
+                        'dischargeCondition',
+                        t('cfg.fill.status.dischargeCond'),
+                        DEFAULT_DISCHARGE_CONDITION,
+                    )}
+                    {effectRow('dischargeEffect', t('cfg.fill.status.dischargeEffect'))}
+                    {toggle('showDischargeIcon', t('cfg.fill.status.showIcon'))}
+                    {(o.showDischargeIcon ?? true) !== false &&
+                        iconRow('discharge', t('cfg.fill.status.dischargeIcon'))}
+                    {colorRow('dischargeColor', t('cfg.fill.status.color'), dischargeColor)}
                 </>
             )}
 
-            {dpRow('connected', connectedDp, 'Verbunden aus Datenpunkt', 'z. B. …UNREACH (leer = aus)')}
+            {dpRow(
+                'connected',
+                connectedDp,
+                t('cfg.fill.status.connectedDp'),
+                t('cfg.fill.status.connectedDpPlaceholder'),
+            )}
             {connectedDp.trim() !== '' && (
                 <>
-                    {conditionRow('connectedCondition', 'Verbunden, wenn der Wert …')}
-                    {toggle('showOfflineIcon', 'Icon bei fehlender Verbindung')}
-                    {(o.showOfflineIcon ?? true) !== false && iconRow('offline', 'Icon ohne Verbindung')}
-                    {toggle('offlineDim', 'Anzeige ausgrauen, wenn getrennt')}
-                    {colorRow('offlineColor', 'Farbe des Verbindungs-Icons', offlineColor)}
+                    {conditionRow('connectedCondition', t('cfg.fill.status.connectedCond'))}
+                    {toggle('showOfflineIcon', t('cfg.fill.status.showOfflineIcon'))}
+                    {(o.showOfflineIcon ?? true) !== false && iconRow('offline', t('cfg.fill.status.offlineIcon'))}
+                    {toggle('offlineDim', t('cfg.fill.status.offlineDim'))}
+                    {colorRow('offlineColor', t('cfg.fill.status.offlineColor'), offlineColor)}
                 </>
             )}
 
             <p className="text-[10px] leading-snug" style={{ color: 'var(--text-secondary)' }}>
-                Alle drei Datenpunkte werden nur gelesen. Eine vorzeichenbehaftete Leistung deckt Laden und Entladen ab
-                — oben {'„größer 0“'}, unten {'„kleiner 0“'}. Ein <code>UNREACH</code>-Datenpunkt meldet die Störung,
-                nicht die Verbindung — dort {'„falsch / 0“'} wählen. Das Custom-Layout zeigt keinen Status.
+                {withCode(t('cfg.fill.status.help'))}
             </p>
 
             {iconPicker && (

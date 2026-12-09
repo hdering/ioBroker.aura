@@ -279,7 +279,7 @@ export function HistoryTableConfig({ config, onConfigChange, mainDpField }: Prop
                 </>
             </ConfigSection>
             <ConfigSection title={t('cfg.section.settings')} sectionKey="settings">
-                <SubGroup title="Zeilen">
+                <SubGroup title={t('historytable.cfg.mode')}>
                     {/* Welche Zeilen */}
                     <div>
                         <label className={labelCls} style={labelSty}>
@@ -416,7 +416,7 @@ export function HistoryTableConfig({ config, onConfigChange, mainDpField }: Prop
                         label={t('historytable.cfg.hideDuplicates')}
                     />
                 </SubGroup>
-                <SubGroup title="Spalten">
+                <SubGroup title={t('historytable.cfg.columns')}>
                     <div>
                         <label className={labelCls} style={labelSty}>
                             {t('historytable.cfg.timeColumns')}
@@ -485,10 +485,10 @@ export function HistoryTableConfig({ config, onConfigChange, mainDpField }: Prop
                         label={t('historytable.cfg.sortable')}
                     />
                 </SubGroup>
-                <SubGroup title="Werte">
+                <SubGroup title={t('echart.valuesTab')}>
                     <ValueFormatRow
                         unit={o.unit as string | undefined}
-                        unitPlaceholder="z.B. °C, %, W"
+                        unitPlaceholder={t('endpoints.dp.unitPh')}
                         onUnitChange={(v) => set({ unit: v })}
                         decimals={o.decimals as number | undefined}
                         numberFormat={o.numberFormat as NumberFormat | undefined}
@@ -501,7 +501,7 @@ export function HistoryTableConfig({ config, onConfigChange, mainDpField }: Prop
                         <input
                             type="text"
                             value={(o.valueLabels as string | undefined) ?? ''}
-                            placeholder="0=Aus; 1=An"
+                            placeholder={t('cfg.misc.valueLabelsPh')}
                             onChange={(e) => set({ valueLabels: e.target.value || undefined })}
                             className={fieldCls}
                             style={fieldSty}

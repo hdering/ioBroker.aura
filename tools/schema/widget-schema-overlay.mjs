@@ -2685,7 +2685,7 @@ export const WIDGET_OPTION_NOTES = {
             description:
                 "Zeitstempel der Zeile bei showEntryLastChange: 'lastChange' (lc, Standard) oder 'lastUpdate' (ts, letzte Aktualisierung).",
         },
-        noRoomLabel: { description: 'Überschrift für Zeilen ohne Raum.' },
+        noRoomLabel: { description: 'Überschrift für Zeilen ohne Raum. Leer = „Ohne Raum“ bzw. „No room“ (Sprache des Frontends).' },
         roomHeaderBg: { description: 'Hintergrundfarbe der Raumüberschrift.' },
         roomHeaderColor: { description: 'Textfarbe der Raumüberschrift.' },
         roomHeaderFontSize: { description: 'Schriftgröße der Raumüberschrift in px.' },

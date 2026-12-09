@@ -1503,7 +1503,7 @@ export function AutoListWidget({ config, editMode, onConfigChange }: WidgetProps
             if (arr) arr.push(e);
             else map.set(key, [e]);
         }
-        const noRoomLabel = opts.noRoomLabel || 'Ohne Raum';
+        const noRoomLabel = opts.noRoomLabel || t('cfg.list.main.noRoom');
         return [...map.keys()]
             .sort((a, b) => {
                 if (a === NO_ROOM) return 1;
@@ -1511,7 +1511,7 @@ export function AutoListWidget({ config, editMode, onConfigChange }: WidgetProps
                 return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
             })
             .map((key) => ({ room: key === NO_ROOM ? noRoomLabel : key, entries: map.get(key)! }));
-    }, [groupByRoom, visibleEntries, resolvedRooms, opts.noRoomLabel]);
+    }, [groupByRoom, visibleEntries, resolvedRooms, opts.noRoomLabel, t]);
 
     // Aggregate (sum / avg / min / max) of numeric values from visible entries.
     const sumInfo = useMemo(
@@ -1639,7 +1639,7 @@ export function AutoListWidget({ config, editMode, onConfigChange }: WidgetProps
                                         textAlign: titleAlign as React.CSSProperties['textAlign'],
                                     }}
                                 >
-                                    {config.title || 'Dynamische Liste'}
+                                    {config.title || t('widget.autolist')}
                                     {showCount && entries.length > 0 && (
                                         <span className="ml-1 opacity-50">
                                             ({valueFilter !== 'all' ? `${matchedEntries.length}/` : ''}
@@ -1680,7 +1680,7 @@ export function AutoListWidget({ config, editMode, onConfigChange }: WidgetProps
                         )}
                         <button
                             onClick={runSync}
-                            title="Jetzt synchronisieren"
+                            title={t('autoList.syncNow')}
                             className="hover:opacity-70 transition-opacity p-0.5"
                             style={{ color: 'var(--text-secondary)' }}
                         >

@@ -1,10 +1,11 @@
 import type { ListRowDensity } from '../../utils/listDensity';
 import { Unavailable } from './Unavailable';
+import { useT, type TranslationKey } from '../../i18n';
 
-const OPTIONS: { id: ListRowDensity; label: string }[] = [
-    { id: 'compact', label: 'Kompakt' },
-    { id: 'normal', label: 'Normal' },
-    { id: 'comfortable', label: 'Großzügig' },
+const OPTIONS: { id: ListRowDensity; labelKey: TranslationKey }[] = [
+    { id: 'compact', labelKey: 'editor.layouts.compact' },
+    { id: 'normal', labelKey: 'statusItems.normal' },
+    { id: 'comfortable', labelKey: 'layout.spacious' },
 ];
 
 /** Zeilenabstand der statischen und dynamischen Liste (#890) — getrennt von der Textgröße. */
@@ -17,14 +18,15 @@ export function ListDensityField({
     value: ListRowDensity | undefined;
     onChange: (v: ListRowDensity | undefined) => void;
 }) {
+    const t = useT();
     const current = value ?? 'normal';
     // Only the row layouts have rows to space: cards are tiles, "minimal" draws pills.
     const rowLayout = !layout || layout === 'default' || layout === 'compact';
     return (
-        <Unavailable reason={rowLayout ? undefined : 'Nur in den Layouts Standard und Kompakt'}>
+        <Unavailable reason={rowLayout ? undefined : t('cfg.list.density.onlyRowLayouts')}>
             <div>
                 <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                    Zeilenabstand
+                    {t('cfg.list.density.label')}
                 </label>
                 <div className="flex gap-1">
                     {OPTIONS.map((opt) => {
@@ -42,7 +44,7 @@ export function ListDensityField({
                                     border: `1px solid ${on ? 'var(--accent)' : 'var(--app-border)'}`,
                                 }}
                             >
-                                {opt.label}
+                                {t(opt.labelKey)}
                             </button>
                         );
                     })}

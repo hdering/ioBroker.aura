@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { Database } from 'lucide-react';
 import { DatapointPicker } from './DatapointPicker';
 import { readCommonStates } from '../../utils/commonStates';
+import { useT } from '../../i18n';
 
 const fieldSty: React.CSSProperties = {
     background: 'var(--app-bg)',
@@ -24,6 +25,7 @@ export function CommonStatesImport({
     /** Receives the value → text pairs; returns how many entries were added. */
     onImport: (states: Record<string, string>) => number;
 }) {
+    const t = useT();
     const [dp, setDp] = useState(defaultDp);
     const [picking, setPicking] = useState(false);
     const [busy, setBusy] = useState(false);
@@ -37,16 +39,18 @@ export function CommonStatesImport({
         try {
             const states = await readCommonStates(id);
             if (!states) {
-                setStatus('Keine common.states am Datenpunkt');
+                setStatus(t('cfg.commonStates.none'));
                 return;
             }
             const added = onImport(states);
             const total = Object.keys(states).length;
             setStatus(
-                added === total ? `${added} Einträge importiert` : `${total} Werte gelesen, ${added} neu hinzugefügt`,
+                added === total
+                    ? t('cfg.commonStates.imported', { n: added })
+                    : t('cfg.commonStates.partial', { total, added }),
             );
         } catch (err) {
-            setStatus('Fehler beim Lesen des DP');
+            setStatus(t('cfg.commonStates.readError'));
             console.error('[CommonStatesImport] import failed', err);
         } finally {
             setBusy(false);
@@ -56,21 +60,21 @@ export function CommonStatesImport({
     return (
         <div className="space-y-1">
             <label className="text-[11px] block" style={{ color: 'var(--text-secondary)' }}>
-                Aus common.states eines Datenpunkts übernehmen
+                {t('cfg.commonStates.label')}
             </label>
             <div className="flex gap-1">
                 <input
                     type="text"
                     value={dp}
                     onChange={(e) => setDp(e.target.value)}
-                    placeholder="Datenpunkt mit common.states"
+                    placeholder={t('cfg.commonStates.placeholder')}
                     className="flex-1 min-w-0 text-xs rounded-lg px-2 py-1.5 focus:outline-none"
                     style={fieldSty}
                 />
                 <button
                     type="button"
                     onClick={() => setPicking(true)}
-                    title="Datenpunkt wählen…"
+                    title={t('cfg.commonStates.pickTitle')}
                     className="px-2 rounded-lg hover:opacity-80 shrink-0"
                     style={{ ...fieldSty, color: 'var(--text-secondary)' }}
                 >
@@ -83,11 +87,11 @@ export function CommonStatesImport({
                     className="text-[11px] px-2 rounded-lg hover:opacity-80 disabled:opacity-40 shrink-0"
                     style={{ ...fieldSty, color: 'var(--text-secondary)' }}
                 >
-                    {busy ? 'Lese …' : 'Importieren'}
+                    {busy ? t('cfg.commonStates.reading') : t('widgets.import')}
                 </button>
             </div>
             <p className="text-[10px]" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
-                {status ?? 'Vorhandene Einträge behalten Icon und Farbe; neue Werte werden angehängt.'}
+                {status ?? t('cfg.commonStates.hint')}
             </p>
             {picking && (
                 <DatapointPicker

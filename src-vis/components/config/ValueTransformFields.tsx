@@ -1,4 +1,4 @@
-import { useT } from '../../i18n';
+import { useT, type TranslationKey } from '../../i18n';
 import { useDatapoint } from '../../hooks/useDatapoint';
 import {
     VALUE_TRANSFORM_PRESETS,
@@ -15,9 +15,9 @@ import { exprToString } from '../../utils/expr';
 import { formatNum } from '../../utils/formatValue';
 
 /** What the expression preview prints — an empty result says so instead of showing nothing. */
-function exprPreview(v: unknown): string {
+function exprPreview(v: unknown, t: (key: TranslationKey) => string): string {
     const s = exprToString(v);
-    return s === '' ? '(leer)' : s;
+    return s === '' ? t('cfg.valueTransform.empty') : s;
 }
 
 export interface ValueTransformPatch {
@@ -157,19 +157,19 @@ export function ValueTransformFields({
     // Preview runs the same order as the renderers: factor/offset first, then time format.
     const previewText = (() => {
         if (!allowTimeFormat || selectedTime === 'none') return null;
-        if (!dpId?.trim()) return 'Kein Datenpunkt gewählt';
+        if (!dpId?.trim()) return t('cfg.valueTransform.noDp');
         const transformed = isExpr
             ? applyValueExpr(previewVal, expr, ops)
             : applyValueTransform(previewVal, factor, offset);
         const formatted = formatTimeDisplay(transformed, selectedTime, t, timePattern);
-        return formatted ?? 'Wert ist keine Zeit';
+        return formatted ?? t('cfg.valueTransform.notATime');
     })();
 
     return (
         <div className="flex flex-col gap-2">
             <div>
                 <label className="text-[11px] mb-1 block" style={labelSty}>
-                    {writable ? 'Umrechnung (Anzeige & Eingabe)' : 'Umrechnung (nur Anzeige)'}
+                    {writable ? t('cfg.valueTransform.labelWritable') : t('cfg.valueTransform.labelDisplay')}
                 </label>
                 <select
                     value={selected}
@@ -182,14 +182,14 @@ export function ValueTransformFields({
                             {t(p.labelKey)}
                         </option>
                     ))}
-                    <option value="custom">Eigene…</option>
-                    {allowExpr && <option value="expr">Ausdruck…</option>}
+                    <option value="custom">{t('cfg.valueTransform.custom')}</option>
+                    {allowExpr && <option value="expr">{t('cfg.valueTransform.exprOption')}</option>}
                 </select>
             </div>
             {isExpr && (
                 <div>
                     <label className="text-[11px] mb-1 block" style={labelSty}>
-                        Ausdruck
+                        {t('cfg.valueTransform.expr')}
                     </label>
                     <input
                         type="text"
@@ -201,20 +201,22 @@ export function ValueTransformFields({
                         style={sty}
                     />
                     <p className="text-[10px] mt-1" style={{ color: 'var(--text-secondary)', opacity: 0.6 }}>
-                        <code>dp</code> = Wert des Datenpunkts, JSON-Felder mit <code>dp.feld</code> bzw.{' '}
-                        <code>dp.liste[0].feld</code>. Rechnen mit + − × ÷, <code>? :</code>, <code>round()</code> u.
-                        a.; Filter mit <code>|</code>: <code>fixed(2)</code>, <code>round(1)</code>,{' '}
-                        <code>formatValue(2)</code>, <code>upper</code>…
+                        <code>dp</code> {t('cfg.valueTransform.exprHint1')} <code>dp.feld</code>{' '}
+                        {t('cfg.valueTransform.exprHint2')} <code>dp.liste[0].feld</code>
+                        {t('cfg.valueTransform.exprHint3')} <code>? :</code>, <code>round()</code>{' '}
+                        {t('cfg.valueTransform.exprHint4')} <code>|</code>: <code>fixed(2)</code>, <code>round(1)</code>
+                        , <code>formatValue(2)</code>, <code>upper</code>…
                     </p>
                     <p className="text-[10px] mt-1" style={{ color: 'var(--text-secondary)', opacity: 0.6 }}>
-                        Eigene Logik: Funktion in Custom JS mit <code>aura.registerFn('name', (dp) =&gt; …)</code>{' '}
-                        anmelden und hier mit <code>callback("name", dp)</code> aufrufen.
+                        {t('cfg.valueTransform.exprCustom1')} <code>aura.registerFn('name', (dp) =&gt; …)</code>{' '}
+                        {t('cfg.valueTransform.exprCustom2')} <code>callback("name", dp)</code>
+                        {t('cfg.valueTransform.exprCustom3')}
                     </p>
                     {dpId?.trim() && (
                         <p className="text-[10px] mt-1" style={{ color: 'var(--text-secondary)' }}>
-                            Vorschau:{' '}
+                            {t('cfg.valueTransform.preview')}{' '}
                             <span className="font-mono" style={{ color: 'var(--text-primary)' }}>
-                                {exprPreview(applyValueExpr(previewVal, expr, ops))}
+                                {exprPreview(applyValueExpr(previewVal, expr, ops), t)}
                             </span>
                         </p>
                     )}
@@ -225,14 +227,14 @@ export function ValueTransformFields({
             {!writable && !isExpr && (
                 <label className="flex items-center gap-2 text-[11px] cursor-pointer" style={labelSty}>
                     <input type="checkbox" checked={inverted} onChange={toggleInvert} className="cursor-pointer" />
-                    Negativ darstellen (× −1)
+                    {t('cfg.valueTransform.negative')}
                 </label>
             )}
             {selected === 'custom' && (
                 <div className="flex gap-2">
                     <div className="flex-1">
                         <label className="text-[11px] mb-1 block" style={labelSty}>
-                            Anzeigefaktor
+                            {t('cfg.valueTransform.factor')}
                         </label>
                         <input
                             type="number"
@@ -251,7 +253,7 @@ export function ValueTransformFields({
                     </div>
                     <div className="flex-1">
                         <label className="text-[11px] mb-1 block" style={labelSty}>
-                            Anzeige-Offset
+                            {t('cfg.valueTransform.offset')}
                         </label>
                         <input
                             type="number"
@@ -272,9 +274,7 @@ export function ValueTransformFields({
             )}
             {!isExpr && (
                 <p className="text-[10px]" style={{ color: 'var(--text-secondary)', opacity: 0.6 }}>
-                    {writable
-                        ? 'Anzeige = Wert × Faktor + Offset. Min/Max/Schritt und der angezeigte Wert gelten in der umgerechneten Einheit; beim Schreiben wird zurückgerechnet.'
-                        : 'Nur für die Anzeige. Der Datenpunktwert wird nicht verändert. Anzeige = Wert × Faktor + Offset'}
+                    {writable ? t('cfg.valueTransform.hintWritable') : t('cfg.valueTransform.hintDisplay')}
                 </p>
             )}
             {allowTimeFormat && (
@@ -287,13 +287,13 @@ export function ValueTransformFields({
                             className="cursor-pointer"
                             data-testid="value-auto-unit"
                         />
-                        Einheit automatisch anpassen (Wh → kWh → MWh)
+                        {t('cfg.valueTransform.autoUnit')}
                     </label>
                     {autoOn && (
                         <>
                             <div>
                                 <label className="text-[11px] mb-1 block" style={labelSty}>
-                                    Nachkommastellen ab der größeren Einheit
+                                    {t('cfg.valueTransform.autoUnitDecimals')}
                                 </label>
                                 <input
                                     type="number"
@@ -301,7 +301,7 @@ export function ValueTransformFields({
                                     max={6}
                                     step={1}
                                     value={autoUnitDecimals ?? ''}
-                                    placeholder="wie Wert"
+                                    placeholder={t('cfg.valueTransform.autoUnitDecimalsPh')}
                                     onChange={(e) =>
                                         onPatch({
                                             // Own decimals need an own switch, or the list's pair would win.
@@ -317,15 +317,16 @@ export function ValueTransformFields({
                                 />
                             </div>
                             <p className="text-[10px]" style={{ color: 'var(--text-secondary)', opacity: 0.6 }}>
-                                {autoUnitFromSuffix ? 'Das Suffix ist die Einheit.' : 'Ausgangspunkt ist die Einheit.'}{' '}
-                                Ab 1000 eine Stufe höher, unter 1 eine tiefer: 850 Wh, 1,25 kWh, 3,4 MWh. Erkannt werden
-                                Wh, W, VA, var, V, A, Hz, g, m, l, B und bit/s mit ihren Vorsilben.
+                                {autoUnitFromSuffix
+                                    ? t('cfg.valueTransform.autoUnitSuffix')
+                                    : t('cfg.valueTransform.autoUnitUnit')}{' '}
+                                {t('cfg.valueTransform.autoUnitHint')}
                             </p>
                         </>
                     )}
                     <div>
                         <label className="text-[11px] mb-1 block" style={labelSty}>
-                            Zeit-Formatierung
+                            {t('cfg.valueTransform.timeFormatting')}
                         </label>
                         <select
                             value={selectedTime}
@@ -338,7 +339,7 @@ export function ValueTransformFields({
                                     {t(p.labelKey)}
                                 </option>
                             ))}
-                            <option value="custom">Eigenes Format…</option>
+                            <option value="custom">{t('historytable.cfg.colCustomPattern')}</option>
                         </select>
                     </div>
                     {selectedTime === 'custom' && (
@@ -357,17 +358,18 @@ export function ValueTransformFields({
                                 style={sty}
                             />
                             <p className="text-[10px] mt-1" style={{ color: 'var(--text-secondary)', opacity: 0.6 }}>
-                                Tokens: HH mm ss · dd MM yyyy yy · EEEE (Wochentag) · EE · MMMM (Monat) · ww (KW)
+                                {t('cfg.valueTransform.timeTokens')}
                             </p>
                         </div>
                     )}
                     {previewText && (
                         <p className="text-[10px]" style={{ color: 'var(--text-secondary)' }}>
-                            Vorschau: <span style={{ color: 'var(--text-primary)' }}>{previewText}</span>
+                            {t('cfg.valueTransform.preview')}{' '}
+                            <span style={{ color: 'var(--text-primary)' }}>{previewText}</span>
                         </p>
                     )}
                     <p className="text-[10px]" style={{ color: 'var(--text-secondary)', opacity: 0.6 }}>
-                        Zeitstempel (Sekunden/Millisekunden), ISO-Zeitangaben und HH:mm werden automatisch erkannt.
+                        {t('cfg.valueTransform.timeAutoHint')}
                     </p>
                 </div>
             )}

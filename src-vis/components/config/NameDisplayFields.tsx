@@ -2,6 +2,7 @@ import { lazy, Suspense, useState } from 'react';
 import { SlidersHorizontal } from 'lucide-react';
 import type { NameFilterRule, NameSource } from '../../utils/nameFilter';
 import { ConfigModal } from './ConfigModal';
+import { useT } from '../../i18n';
 
 // Lazy — the rule editor is only needed once the sub-editor is opened.
 const NameFilterEditor = lazy(() => import('./NameFilterEditor').then((m) => ({ default: m.NameFilterEditor })));
@@ -16,10 +17,11 @@ export function NamePatternField({
     pattern?: string;
     onChange: (patch: { namePattern?: string }) => void;
 }) {
+    const t = useT();
     return (
         <div>
             <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                Namensmuster (leer = Standard)
+                {t('cfg.nameFilter.patternLabel')}
             </label>
             <input
                 type="text"
@@ -34,17 +36,13 @@ export function NamePatternField({
                 }}
             />
             <p className="text-[11px] mt-1" style={{ color: 'var(--text-secondary)', opacity: 0.8 }}>
-                Platzhalter: &lt;Raum&gt;, &lt;Gerät&gt;, &lt;DPName&gt;, &lt;Name&gt;, &lt;ID&gt;. Beispiel:{' '}
-                {'„<Raum> <Gerät>“'}.
+                {t('cfg.nameFilter.patternHelpTokens')}
             </p>
             <p className="text-[11px] mt-1" style={{ color: 'var(--text-secondary)', opacity: 0.8 }}>
-                Steht der Name in einem eigenen Datenpunkt: {'[[…]]'} liest dessen Wert live, {'{{parent}}'} /{' '}
-                {'{{parent2}}'} (eine Ebene höher) / {'{{dp}}'} / {'{{name}}'} setzen die ID der Zeile ein. Beispiel:{' '}
-                {'„[[{{parent}}.DeviceName]]“'}.
+                {t('cfg.nameFilter.patternHelpLive')}
             </p>
             <p className="text-[11px] mt-1" style={{ color: 'var(--text-secondary)', opacity: 0.8 }}>
-                Objektnamen: {'{{dpname}}'} = Name des Datenpunkts, {'{{parentname}}'} / {'{{parent2name}}'} … = Name
-                des Kanals bzw. Geräts darüber. Beispiel: {'„{{parent2name}} – {{dpname}}“'}.
+                {t('cfg.nameFilter.patternHelpNames')}
             </p>
         </div>
     );
@@ -77,6 +75,7 @@ export function NameDisplayFields({
      *  z-tier would only stack overlays for no gain. */
     inline?: boolean;
 }) {
+    const t = useT();
     const [open, setOpen] = useState(false);
     const count = rules?.length ?? 0;
 
@@ -88,7 +87,7 @@ export function NameDisplayFields({
                     <Suspense
                         fallback={
                             <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                                Lädt …
+                                {t('design.icons.preloading')}
                             </div>
                         }
                     >
@@ -113,7 +112,7 @@ export function NameDisplayFields({
                         }}
                     >
                         <span className="flex items-center gap-1.5">
-                            <SlidersHorizontal size={13} /> Namens-Filter
+                            <SlidersHorizontal size={13} /> {t('cfg.nameFilter.title')}
                         </span>
                         <span
                             className="text-[10px] px-1.5 py-0.5 rounded-full"
@@ -126,12 +125,11 @@ export function NameDisplayFields({
                         </span>
                     </button>
                     <p className="text-[11px] mt-1" style={{ color: 'var(--text-secondary)', opacity: 0.8 }}>
-                        Schneidet die Platzhalter-Texte zurecht (z. B. {'„ACTUAL_TEMPERATURE“'} → {'„Temperatur“'}) — in
-                        Klartext oder per Regex, mit Vorschau. Ohne eigenes Muster wird &lt;Name&gt; angenommen.
+                        {t('cfg.nameFilter.buttonHint')}
                     </p>
                     {open && (
                         <ConfigModal
-                            title="Namens-Filter"
+                            title={t('cfg.nameFilter.title')}
                             maxWidth={640}
                             maxHeight={700}
                             padded
@@ -141,7 +139,7 @@ export function NameDisplayFields({
                             <Suspense
                                 fallback={
                                     <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                                        Lädt …
+                                        {t('design.icons.preloading')}
                                     </div>
                                 }
                             >

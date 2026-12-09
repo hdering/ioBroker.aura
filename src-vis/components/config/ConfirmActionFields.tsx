@@ -3,6 +3,8 @@
  * writes (shutter, thermostat — #977): the confirmAction toggle plus the optional
  * question text. Same options as switch and enum, so the MCP schema stays uniform.
  */
+import { useT } from '../../i18n';
+
 export function ConfirmActionFields({
     options,
     setO,
@@ -15,6 +17,7 @@ export function ConfirmActionFields({
     hintText: string;
     placeholder: string;
 }) {
+    const t = useT();
     const on = options.confirmAction === true;
     const hint = { color: 'var(--text-secondary)' };
     return (
@@ -22,7 +25,7 @@ export function ConfirmActionFields({
             <div className="flex items-start justify-between gap-2">
                 <div>
                     <label className="text-[11px] font-medium block" style={hint}>
-                        Sicherheitsabfrage
+                        {t('cfg.cellEditor.confirm')}
                     </label>
                     <p className="text-[10px]" style={{ ...hint, opacity: 0.7 }}>
                         {hintText}
@@ -43,7 +46,7 @@ export function ConfirmActionFields({
             {on && (
                 <div style={{ borderLeft: '2px solid var(--app-border)', paddingLeft: 10, marginLeft: 2 }}>
                     <label className="text-[11px] mb-1 block" style={hint}>
-                        Abfragetext (optional)
+                        {t('cfg.cellEditor.confirmText')}
                     </label>
                     <input
                         type="text"

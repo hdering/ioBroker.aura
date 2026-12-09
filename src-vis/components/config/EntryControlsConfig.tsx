@@ -12,7 +12,7 @@ import { ColorPicker } from '../common/ColorPicker';
 import { lucidePascalToIconify } from '../../utils/iconifyLoader';
 import { getObjectDirect } from '../../hooks/useIoBroker';
 import { useDatapoint } from '../../hooks/useDatapoint';
-import { useT } from '../../i18n';
+import { t as tStatic, useT, type TranslationKey } from '../../i18n';
 import { TIME_DISPLAY_PRESETS, formatTimeDisplay } from '../../utils/timeDisplay';
 import { ensureDatapointCache, type DatapointEntry } from '../../hooks/useDatapointList';
 import type { ConditionOperator } from '../../types';
@@ -129,32 +129,36 @@ const TYPE_LABEL_COLLATOR = new Intl.Collator('de');
  * rest sorted by label. The sort runs here, so a new display type only has to be
  * added to the list, never placed by hand.
  */
-export const TYPE_OPTIONS: { value: EntryDisplayType; label: string }[] = (
-    [
-        { value: 'auto', label: 'Auto' },
-        { value: 'switch', label: 'Schalter' },
-        { value: 'slider', label: 'Schieberegler' },
-        { value: 'value', label: 'Wert' },
-        { value: 'time', label: 'Datum/Zeit' },
-        { value: 'datepicker', label: 'Datumswähler' },
-        { value: 'shutter', label: 'Rollladen' },
-        { value: 'stepper', label: '+/−' },
-        { value: 'buttons', label: 'Tasten' },
-        { value: 'momentary', label: 'Taster' },
-        { value: 'states', label: 'Wertzuordnung' },
-        { value: 'contact', label: 'Fenster-/Türkontakt' },
-        { value: 'input', label: 'Eingabefeld' },
-        { value: 'select', label: 'Auswahlfeld' },
-    ] as { value: EntryDisplayType; label: string }[]
-).sort((a, b) =>
-    a.value === 'auto' || b.value === 'auto'
-        ? Number(b.value === 'auto') - Number(a.value === 'auto')
-        : TYPE_LABEL_COLLATOR.compare(a.label, b.label),
-);
+export const TYPE_OPTIONS: { value: EntryDisplayType; labelKey: TranslationKey }[] = [
+    { value: 'auto', labelKey: 'cfg.entryControls.type.auto' },
+    { value: 'switch', labelKey: 'cfg.entryControls.type.switch' },
+    { value: 'slider', labelKey: 'cfg.entryControls.type.slider' },
+    { value: 'value', labelKey: 'cfg.entryControls.type.value' },
+    { value: 'time', labelKey: 'cfg.entryControls.type.time' },
+    { value: 'datepicker', labelKey: 'cfg.entryControls.type.datepicker' },
+    { value: 'shutter', labelKey: 'cfg.entryControls.type.shutter' },
+    { value: 'stepper', labelKey: 'cfg.entryControls.type.stepper' },
+    { value: 'buttons', labelKey: 'cfg.entryControls.type.buttons' },
+    { value: 'momentary', labelKey: 'cfg.entryControls.type.momentary' },
+    { value: 'states', labelKey: 'cfg.entryControls.type.states' },
+    { value: 'contact', labelKey: 'cfg.entryControls.type.contact' },
+    { value: 'input', labelKey: 'cfg.entryControls.type.input' },
+    { value: 'select', labelKey: 'cfg.entryControls.type.select' },
+];
+
+/** TYPE_OPTIONS with labels in the current language, sorted by label ('auto' first). */
+function sortedTypeOptions(t: (key: TranslationKey) => string): { value: EntryDisplayType; label: string }[] {
+    return TYPE_OPTIONS.map((o) => ({ value: o.value, label: t(o.labelKey) })).sort((a, b) =>
+        a.value === 'auto' || b.value === 'auto'
+            ? Number(b.value === 'auto') - Number(a.value === 'auto')
+            : TYPE_LABEL_COLLATOR.compare(a.label, b.label),
+    );
+}
 
 /** Human label of a display type, e.g. 'switch' -> 'Schalter'. */
 export function entryDisplayTypeLabel(dt: EntryDisplayType | undefined): string {
-    return TYPE_OPTIONS.find((o) => o.value === (dt ?? 'auto'))?.label ?? 'Auto';
+    const opt = TYPE_OPTIONS.find((o) => o.value === (dt ?? 'auto'));
+    return tStatic(opt?.labelKey ?? 'cfg.entryControls.type.auto');
 }
 
 const iSty = {
@@ -203,6 +207,7 @@ function ToggleRow({
 
 /** A single shutter command-DP picker row. */
 function DpRow({ label, value, onPick }: { label: string; value?: string; onPick: () => void }) {
+    const t = useT();
     return (
         <div>
             <Label>{label}</Label>
@@ -212,7 +217,7 @@ function DpRow({ label, value, onPick }: { label: string; value?: string; onPick
                 style={iSty}
             >
                 <Database size={9} className="shrink-0" />
-                <span className="truncate flex-1">{value || '— wählen —'}</span>
+                <span className="truncate flex-1">{value || t('cfg.entryControls.pick')}</span>
             </button>
         </div>
     );
@@ -276,9 +281,9 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
         const parsed = parseCommonStates(obj?.common?.states);
         if (parsed.length) {
             onUpdate({ states: parsed });
-            setStateMsg(`${parsed.length} Zustände aus common.states übernommen`);
+            setStateMsg(t('cfg.entryControls.statesLoaded', { n: parsed.length }));
         } else {
-            setStateMsg('Keine common.states im Objekt gefunden');
+            setStateMsg(t('cfg.entryControls.noStates'));
         }
     };
 
@@ -292,7 +297,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
             const parsed = parseCommonStates(obj?.common?.states);
             if (parsed.length) {
                 onUpdate({ states: parsed });
-                setStateMsg(`${parsed.length} Zustände aus common.states übernommen`);
+                setStateMsg(t('cfg.entryControls.statesLoaded', { n: parsed.length }));
             }
         });
         return () => {
@@ -313,7 +318,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                 shutterDownDp: det.down,
             });
             const n = [det.up, det.stop, det.down].filter(Boolean).length;
-            setAutoMsg(`Befehls-DPs erkannt (${n})`);
+            setAutoMsg(t('cfg.entryControls.commandsDetected', { n }));
         } else {
             // No discrete up/down DPs (e.g. HomeMatic) → position control over the LEVEL DP.
             onUpdate({
@@ -322,18 +327,16 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                 shutterUpDp: undefined,
                 shutterDownDp: undefined,
             });
-            setAutoMsg(
-                det.stop ? 'Positionssteuerung (LEVEL) + Stop-DP erkannt' : 'Positionssteuerung über LEVEL (Haupt-DP)',
-            );
+            setAutoMsg(det.stop ? t('cfg.entryControls.positionStopDetected') : t('cfg.entryControls.positionLevel'));
         }
     };
 
     return (
         <div className="space-y-1.5">
             <div>
-                {!hideLabel && <Label>Darstellung</Label>}
+                {!hideLabel && <Label>{t('cfg.entryControls.display')}</Label>}
                 <div className="flex flex-wrap gap-1">
-                    {TYPE_OPTIONS.map((o) => {
+                    {sortedTypeOptions(t).map((o) => {
                         const active = dt === o.value;
                         return (
                             <button
@@ -367,14 +370,14 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
             {dt === 'switch' && (
                 <div className="space-y-1.5">
                     <div>
-                        <Label>Schalter-Stil</Label>
+                        <Label>{t('cfg.entryControls.switchStyle')}</Label>
                         <div className="flex gap-1">
                             {(
                                 [
-                                    ['slide', 'Schiebeschalter'],
-                                    ['checkbox', 'Checkbox'],
-                                    ['icon', 'Icon'],
-                                    ['image', 'Bild'],
+                                    ['slide', 'cfg.groupAction.slide'],
+                                    ['checkbox', 'cfg.groupAction.checkbox'],
+                                    ['icon', 'wf.edit.icon'],
+                                    ['image', 'widget.image'],
                                 ] as const
                             ).map(([v, lbl]) => {
                                 const active = switchStyle === v;
@@ -389,7 +392,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                                             border: `1px solid ${active ? 'var(--accent)' : 'var(--app-border)'}`,
                                         }}
                                     >
-                                        {lbl}
+                                        {t(lbl)}
                                     </button>
                                 );
                             })}
@@ -400,11 +403,15 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                             <div className="grid grid-cols-3 gap-1.5 items-end">
                                 {(['trueIcon', 'falseIcon'] as const).map((key) => (
                                     <div key={key}>
-                                        <Label>{key === 'trueIcon' ? 'Icon AN' : 'Icon AUS'}</Label>
+                                        <Label>
+                                            {key === 'trueIcon'
+                                                ? t('cfg.entryControls.iconOn')
+                                                : t('cfg.entryControls.iconOff')}
+                                        </Label>
                                         <div className="relative">
                                             <button
                                                 onClick={() => setSwitchIconFor(key)}
-                                                title={entry[key] || 'Icon wählen'}
+                                                title={entry[key] || t('cfg.entryControls.pickIcon')}
                                                 className="w-full flex items-center justify-center rounded hover:opacity-80"
                                                 style={{ ...iSty, height: 28 }}
                                             >
@@ -420,7 +427,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                                             {entry[key] && (
                                                 <button
                                                     onClick={() => onUpdate({ [key]: undefined })}
-                                                    title="Icon entfernen"
+                                                    title={t('cfg.enum.removeIcon')}
                                                     className="absolute -top-1 -right-1 flex items-center justify-center rounded-full hover:opacity-80"
                                                     style={{
                                                         width: 13,
@@ -440,7 +447,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                                     {/* Size of the SWITCH icon only — the icon in front of the name has its
                                         own field in the entry's "Beschriftung" section (issue #616). Reads
                                         the old shared `iconSize` while nothing has been set here yet. */}
-                                    <Label>Größe (px)</Label>
+                                    <Label>{t('badge.sizePx')}</Label>
                                     <input
                                         type="number"
                                         min={8}
@@ -462,7 +469,11 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                                         const img = entry[key] ?? '';
                                         return (
                                             <div key={key}>
-                                                <Label>{key === 'onImage' ? 'Bild AN' : 'Bild AUS'}</Label>
+                                                <Label>
+                                                    {key === 'onImage'
+                                                        ? t('cfg.entryControls.imageOn')
+                                                        : t('cfg.entryControls.imageOff')}
+                                                </Label>
                                                 <div className="flex items-center gap-1.5">
                                                     {img && (
                                                         <img
@@ -480,7 +491,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                                                     <input
                                                         className={`${iCls} font-mono min-w-0`}
                                                         style={iSty}
-                                                        placeholder="https://…/bild.png · /adapter/… · data:image/…"
+                                                        placeholder={t('cfg.entryControls.imageUrlPlaceholder')}
                                                         value={img}
                                                         onChange={(e) =>
                                                             onUpdate({ [key]: e.target.value.trim() || undefined })
@@ -489,7 +500,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                                                     <input
                                                         type="file"
                                                         accept="image/*"
-                                                        title="Bild hochladen"
+                                                        title={t('cfg.entryControls.uploadImage')}
                                                         onChange={(e) => {
                                                             const file = e.target.files?.[0];
                                                             if (!file) return;
@@ -510,7 +521,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                                         className="text-[9px] leading-tight"
                                         style={{ color: 'var(--text-secondary)', opacity: 0.7 }}
                                     >
-                                        Ohne Bild greift das Icon des jeweiligen Zustands.
+                                        {t('cfg.entryControls.imageFallback')}
                                     </p>
                                 </div>
                             )}
@@ -518,7 +529,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                     )}
                     <div className="grid grid-cols-2 gap-1.5">
                         <div>
-                            <Label>Wert AN (Standard: true)</Label>
+                            <Label>{t('cfg.entryControls.onValue')}</Label>
                             <input
                                 className={`${iCls} font-mono`}
                                 style={iSty}
@@ -528,7 +539,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                             />
                         </div>
                         <div>
-                            <Label>Wert AUS (Standard: false)</Label>
+                            <Label>{t('cfg.entryControls.offValue')}</Label>
                             <input
                                 className={`${iCls} font-mono`}
                                 style={iSty}
@@ -539,10 +550,10 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                         </div>
                     </div>
                     <p className="text-[9px] leading-tight" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
-                        Schreibwerte, z.B. 0/100, 0/255, ON/OFF. Leer = wie der Datenpunkt (true/false bzw. 1/0).
+                        {t('cfg.entryControls.writeValuesHint')}
                     </p>
                     <DpRow
-                        label="Status-Datenpunkt (optional)"
+                        label={t('cfg.entryControls.statusDp')}
                         value={entry.statusDp}
                         onPick={() => setPickFor('statusDp')}
                     />
@@ -552,21 +563,19 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                             className="text-[9px] hover:opacity-70"
                             style={{ color: 'var(--accent)' }}
                         >
-                            Status-Datenpunkt entfernen
+                            {t('cfg.entryControls.removeStatusDp')}
                         </button>
                     )}
                     <p className="text-[9px] leading-tight" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
-                        Für Geräte, die Schalten und Rückmeldung trennen (Tasmota: cmnd.POWER schaltet, stat.POWER
-                        meldet ON/OFF). Zustand und Farben kommen dann von hier, geschrieben wird weiter auf den
-                        Datenpunkt der Zeile.
+                        {t('cfg.entryControls.statusDpHint')}
                     </p>
                     <div>
-                        <Label>Auswertung</Label>
+                        <Label>{t('cfg.entryControls.evaluation')}</Label>
                         <div className="flex gap-1">
                             {(
                                 [
-                                    ['boolean', 'Automatisch'],
-                                    ['condition', 'Bedingung'],
+                                    ['boolean', 'autolist.auto'],
+                                    ['condition', 'cfg.entryControls.condition'],
                                 ] as const
                             ).map(([mode, lbl]) => {
                                 const active = switchStateMode === mode;
@@ -583,7 +592,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                                             border: `1px solid ${active ? 'var(--accent)' : 'var(--app-border)'}`,
                                         }}
                                     >
-                                        {lbl}
+                                        {t(lbl)}
                                     </button>
                                 );
                             })}
@@ -591,7 +600,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                         {switchStateMode === 'condition' ? (
                             <div className="flex items-center gap-1 mt-1">
                                 <span className="text-[9px] shrink-0" style={{ color: 'var(--text-secondary)' }}>
-                                    An wenn
+                                    {t('cfg.entryControls.onWhen')}
                                 </span>
                                 <select
                                     value={entry.stateOperator ?? '>'}
@@ -618,13 +627,12 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                                 className="text-[9px] leading-tight mt-1"
                                 style={{ color: 'var(--text-secondary)', opacity: 0.7 }}
                             >
-                                An bei true, Zahlen ungleich 0 und Texten wie ON; aus bei false, 0, off und leer. Andere
-                                Werte über {'„Bedingung“'} vergleichen.
+                                {t('cfg.entryControls.booleanHint')}
                             </p>
                         )}
                     </div>
                     <ToggleRow
-                        label="Sicherheitsabfrage"
+                        label={t('cfg.entryControls.confirm')}
                         checked={!!entry.confirm}
                         onChange={(v) => onUpdate({ confirm: v || undefined })}
                     />
@@ -632,7 +640,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                         <input
                             className={iCls}
                             style={iSty}
-                            placeholder="Wirklich schalten?"
+                            placeholder={t('widget.confirm.defaultPrompt')}
                             value={entry.confirmText ?? ''}
                             onChange={(e) => onUpdate({ confirmText: e.target.value || undefined })}
                         />
@@ -675,7 +683,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                             />
                         </div>
                         <div>
-                            <Label>Schritt</Label>
+                            <Label>{t('cfg.entryControls.step')}</Label>
                             <input
                                 type="number"
                                 className={iCls}
@@ -689,12 +697,12 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                         </div>
                     </div>
                     <div>
-                        <Label>Optik</Label>
+                        <Label>{t('cfg.entryControls.look')}</Label>
                         <div className="flex gap-1">
                             {(
                                 [
-                                    [false, 'Regler'],
-                                    [true, 'Balken'],
+                                    [false, 'cfg.entryControls.slider'],
+                                    [true, 'cfg.entryControls.bar'],
                                 ] as const
                             ).map(([bar, label]) => {
                                 const active = !!entry.sliderBarStyle === bar;
@@ -709,7 +717,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                                             border: `1px solid ${active ? 'var(--accent)' : 'var(--app-border)'}`,
                                         }}
                                     >
-                                        {label}
+                                        {t(label)}
                                     </button>
                                 );
                             })}
@@ -717,7 +725,11 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                     </div>
                     <div className="grid grid-cols-2 gap-1.5">
                         <div>
-                            <Label>{entry.sliderBarStyle ? 'Balkenhöhe (%)' : 'Dicke (px)'}</Label>
+                            <Label>
+                                {entry.sliderBarStyle
+                                    ? t('cfg.entryControls.barHeight')
+                                    : t('cfg.entryControls.thickness')}
+                            </Label>
                             {entry.sliderBarStyle ? (
                                 <input
                                     type="number"
@@ -749,7 +761,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                             )}
                         </div>
                         <div>
-                            <Label>Breite (px, leer = 80)</Label>
+                            <Label>{t('cfg.entryControls.sliderWidth')}</Label>
                             <input
                                 type="number"
                                 min={40}
@@ -766,7 +778,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                         </div>
                     </div>
                     <div>
-                        <Label>Farbe</Label>
+                        <Label>{t('wf.edit.header.color')}</Label>
                         <div className="flex gap-1 items-center">
                             <ColorPicker
                                 // The whole value: half a `light-dark()` pair would be
@@ -786,29 +798,29 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                         </div>
                     </div>
                     <ToggleRow
-                        label="Wert anzeigen"
+                        label={t('cfg.entryControls.showValue')}
                         checked={entry.sliderShowValue !== false}
                         onChange={(v) => onUpdate({ sliderShowValue: v ? undefined : false })}
                     />
                     <ToggleRow
-                        label="Einheit anzeigen"
+                        label={t('cfg.entryControls.showUnit')}
                         checked={entry.sliderShowUnit !== false}
                         onChange={(v) => onUpdate({ sliderShowUnit: v ? undefined : false })}
                     />
                     <ToggleRow
-                        label="Min/Max-Beschriftung"
+                        label={t('sl.fields.minMax')}
                         checked={!!entry.sliderShowMinMax}
                         onChange={(v) => onUpdate({ sliderShowMinMax: v || undefined })}
                     />
                     <ToggleRow
-                        label="Skala (Schritte)"
+                        label={t('sl.fields.scale')}
                         checked={!!entry.sliderShowScale}
                         onChange={(v) => onUpdate({ sliderShowScale: v || undefined })}
                     />
                     {entry.sliderShowScale && (
                         <>
                             <div>
-                                <Label>Beschriftung: jeden n-ten Schritt (leer = automatisch)</Label>
+                                <Label>{t('cfg.entryControls.scaleLabelEvery')}</Label>
                                 <input
                                     type="number"
                                     min={1}
@@ -823,7 +835,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                                 />
                             </div>
                             <ToggleRow
-                                label="Skalenstriche zeichnen"
+                                label={t('sl.style.scaleTicks')}
                                 checked={entry.sliderScaleTicks !== false}
                                 onChange={(v) => onUpdate({ sliderScaleTicks: v ? undefined : false })}
                             />
@@ -831,23 +843,22 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                                 className="text-[9px] leading-tight"
                                 style={{ color: 'var(--text-secondary)', opacity: 0.7 }}
                             >
-                                In der Zeile ist der Regler standardmäßig 80 px breit — dort bleiben meist nur Min und
-                                Max stehen. Mehr Zahlen brauchen mehr Breite oder ein Card-Layout.
+                                {t('cfg.entryControls.scaleHint')}
                             </p>
                         </>
                     )}
                     <ToggleRow
-                        label="Erst beim Loslassen schreiben"
+                        label={t('cfg.entryControls.commitOnRelease')}
                         checked={!!entry.sliderCommitOnRelease}
                         onChange={(v) => onUpdate({ sliderCommitOnRelease: v || undefined })}
                     />
                     <ToggleRow
-                        label="Fortschrittsanzeige (nicht bedienbar)"
+                        label={t('cfg.entryControls.readOnlyProgress')}
                         checked={!!entry.sliderReadOnly}
                         onChange={(v) => onUpdate({ sliderReadOnly: v || undefined })}
                     />
                     <p className="text-[9px] leading-tight" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
-                        Die Einheit stammt aus dem Feld {'„Einheit“'} des Eintrags; ohne Angabe steht {'„%“'} daneben.
+                        {t('cfg.entryControls.unitHint')}
                     </p>
                 </div>
             )}
@@ -855,7 +866,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
             {dt === 'time' && (
                 <div className="space-y-1.5">
                     <div>
-                        <Label>Format</Label>
+                        <Label>{t('countdown.cfg.format')}</Label>
                         <select
                             value={entry.timeFormat || 'time'}
                             onChange={(e) =>
@@ -875,12 +886,12 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                                     {t(p.labelKey)}
                                 </option>
                             ))}
-                            <option value="custom">Eigenes Format…</option>
+                            <option value="custom">{t('historytable.cfg.colCustomPattern')}</option>
                         </select>
                     </div>
                     {entry.timeFormat === 'custom' && (
                         <div>
-                            <Label>Muster</Label>
+                            <Label>{t('cfg.entryControls.pattern')}</Label>
                             <input
                                 className={`${iCls} font-mono`}
                                 style={iSty}
@@ -889,14 +900,14 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                                 placeholder="dd.MM.yyyy HH:mm"
                             />
                             <p className="text-[9px] mt-0.5" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
-                                Tokens: HH mm ss · dd MM yyyy yy · EEEE (Wochentag) · EE · MMMM (Monat) · ww (KW)
+                                {t('cfg.entryControls.timeTokens')}
                             </p>
                         </div>
                     )}
                     <p className="text-[9px]" style={{ color: 'var(--text-secondary)', opacity: 0.75 }}>
                         {timePreview
-                            ? `Vorschau: ${timePreview}`
-                            : 'Zeitstempel (Sekunden/Millisekunden), ISO-Zeitangaben und HH:mm werden automatisch erkannt.'}
+                            ? t('cfg.entryControls.preview', { value: timePreview })
+                            : t('cfg.entryControls.timeAutoHint')}
                     </p>
                 </div>
             )}
@@ -905,7 +916,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
             {dt === 'datepicker' && (
                 <div className="space-y-1.5">
                     <div>
-                        <Label>Eingabeformat</Label>
+                        <Label>{t('cfg.entryControls.inputFormat')}</Label>
                         <select
                             value={entry.dateInputFormat ?? 'picker'}
                             onChange={(e) =>
@@ -914,30 +925,31 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                             className={iCls}
                             style={iSty}
                         >
-                            <option value="picker">Datums-/Zeitwähler</option>
-                            <option value="custom">Eigenes Format…</option>
+                            <option value="picker">{t('cfg.entryControls.dateTimePicker')}</option>
+                            <option value="custom">{t('historytable.cfg.colCustomPattern')}</option>
                         </select>
                     </div>
                     {entry.dateInputFormat === 'custom' ? (
                         <div>
-                            <Label>Eingabe-Muster</Label>
+                            <Label>{t('cfg.entryControls.inputPattern')}</Label>
                             <input
                                 className={`${iCls} font-mono`}
                                 style={iSty}
-                                placeholder="z.B. MM.yyyy"
+                                placeholder={t('cfg.entryControls.egPattern')}
                                 value={entry.dateInputPattern ?? ''}
                                 onChange={(e) => onUpdate({ dateInputPattern: e.target.value || undefined })}
                             />
                             <p className="text-[9px] mt-0.5" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
-                                Das Muster bestimmt die Auswahl: <code>MM.yyyy</code> → Monatswähler,{' '}
-                                <code>dd.MM.yyyy</code> → Kalender, <code>HH:mm</code> → Uhrzeit; sonst freies Textfeld.
-                                Nicht genannte Teile bleiben erhalten. Tokens: {DATE_PATTERN_TOKENS}
+                                {t('cfg.entryControls.patternHint1')} <code>MM.yyyy</code>{' '}
+                                {t('cfg.entryControls.patternHint2')} <code>dd.MM.yyyy</code>{' '}
+                                {t('cfg.entryControls.patternHint3')} <code>HH:mm</code>{' '}
+                                {t('cfg.entryControls.patternHint4')} {DATE_PATTERN_TOKENS}
                             </p>
                         </div>
                     ) : (
                         <>
                             <ToggleRow
-                                label="Nur Uhrzeit (kein Datum)"
+                                label={t('cfg.entryControls.timeOnly')}
                                 checked={!!entry.dateTimeOnly}
                                 onChange={(v) =>
                                     onUpdate({
@@ -948,7 +960,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                             />
                             {!entry.dateTimeOnly && (
                                 <ToggleRow
-                                    label="Uhrzeit-Eingabe anzeigen"
+                                    label={t('cfg.entryControls.showTimeInput')}
                                     checked={!!entry.dateShowTime}
                                     onChange={(v) => onUpdate({ dateShowTime: v || undefined })}
                                 />
@@ -956,7 +968,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                         </>
                     )}
                     <div>
-                        <Label>Ausgabeformat</Label>
+                        <Label>{t('cfg.entryControls.outputFormat')}</Label>
                         <select
                             value={entry.dateOutputFormat ?? 'timestamp_ms'}
                             onChange={(e) => {
@@ -981,7 +993,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                     </div>
                     {entry.dateOutputFormat === 'custom' && (
                         <div>
-                            <Label>Ausgabe-Muster</Label>
+                            <Label>{t('cfg.entryControls.outputPattern')}</Label>
                             <input
                                 className={`${iCls} font-mono`}
                                 style={iSty}
@@ -990,14 +1002,14 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                                 onChange={(e) => onUpdate({ dateOutputPattern: e.target.value || undefined })}
                             />
                             <p className="text-[9px] mt-0.5" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
-                                Tokens: {DATE_PATTERN_TOKENS}
+                                {t('cfg.entryControls.tokens', { tokens: DATE_PATTERN_TOKENS })}
                             </p>
                         </div>
                     )}
                     <p className="text-[9px]" style={{ color: 'var(--text-secondary)', opacity: 0.75 }}>
                         {datePreview && datePreview !== '–'
-                            ? `Gesetzt: ${datePreview}`
-                            : 'Der gewählte Wert wird im Ausgabeformat in den Datenpunkt geschrieben.'}
+                            ? t('cfg.entryControls.dateSet', { value: datePreview })
+                            : t('cfg.entryControls.dateWriteHint')}
                     </p>
                 </div>
             )}
@@ -1008,7 +1020,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                     <button
                         onClick={autoDetectShutter}
                         disabled={!entry.id}
-                        title="Steuerung & DPs anhand benachbarter Datenpunkte automatisch erkennen (Befehls-DPs oder LEVEL)"
+                        title={t('cfg.entryControls.autoDetectTitle')}
                         className="w-full flex items-center justify-center gap-1 text-[10px] py-1 rounded hover:opacity-80 disabled:opacity-40"
                         style={{
                             background: 'color-mix(in srgb, var(--accent) 12%, transparent)',
@@ -1016,7 +1028,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                             border: '1px solid color-mix(in srgb, var(--accent) 30%, transparent)',
                         }}
                     >
-                        <Wand2 size={10} /> Auto-Erkennung
+                        <Wand2 size={10} /> {t('cfg.entryControls.autoDetect')}
                     </button>
                     {autoMsg && (
                         <p className="text-[9px]" style={{ color: 'var(--text-secondary)', opacity: 0.75 }}>
@@ -1026,12 +1038,12 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
 
                     {/* Steuerungs-Modell: separate Befehls-DPs oder Position über LEVEL */}
                     <div>
-                        <Label>Steuerung</Label>
+                        <Label>{t('cfg.entryControls.control')}</Label>
                         <div className="flex gap-1">
                             {(
                                 [
-                                    ['commands', 'Befehls-DPs'],
-                                    ['position', 'Position (LEVEL)'],
+                                    ['commands', 'cfg.entryControls.commandDps'],
+                                    ['position', 'cfg.entryControls.positionMode'],
                                 ] as const
                             ).map(([v, lbl]) => {
                                 const active = sMode === v;
@@ -1046,7 +1058,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                                             border: `1px solid ${active ? 'var(--accent)' : 'var(--app-border)'}`,
                                         }}
                                     >
-                                        {lbl}
+                                        {t(lbl)}
                                     </button>
                                 );
                             })}
@@ -1056,13 +1068,11 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                     {sMode === 'position' ? (
                         <>
                             <p className="text-[9px]" style={{ color: 'var(--text-secondary)', opacity: 0.65 }}>
-                                {
-                                    'Steuert den Haupt-DP des Eintrags (z.B. LEVEL): „Auf“ / „Ab“ schreiben den jeweiligen Wert, „Stop“ schreibt die aktuelle Position zurück (oder nutzt den Stop-DP).'
-                                }
+                                {t('cfg.entryControls.positionHint')}
                             </p>
                             <div className="grid grid-cols-2 gap-1.5">
                                 <div>
-                                    <Label>Auf-Wert (Standard: 100)</Label>
+                                    <Label>{t('cfg.entryControls.openValue')}</Label>
                                     <input
                                         type="number"
                                         className={iCls}
@@ -1078,7 +1088,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                                     />
                                 </div>
                                 <div>
-                                    <Label>Ab-Wert (Standard: 0)</Label>
+                                    <Label>{t('cfg.entryControls.closeValue')}</Label>
                                     <input
                                         type="number"
                                         className={iCls}
@@ -1095,7 +1105,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                                 </div>
                             </div>
                             <DpRow
-                                label="Stop-DP (optional)"
+                                label={t('cfg.entryControls.stopDpOptional')}
                                 value={entry.shutterStopDp}
                                 onPick={() => setPickFor('shutterStopDp')}
                             />
@@ -1104,23 +1114,23 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                         <>
                             <div className="grid grid-cols-3 gap-1.5">
                                 <DpRow
-                                    label="Auf-DP"
+                                    label={t('cfg.entryControls.upDp')}
                                     value={entry.shutterUpDp}
                                     onPick={() => setPickFor('shutterUpDp')}
                                 />
                                 <DpRow
-                                    label="Stop-DP"
+                                    label={t('cfg.entryControls.stopDp')}
                                     value={entry.shutterStopDp}
                                     onPick={() => setPickFor('shutterStopDp')}
                                 />
                                 <DpRow
-                                    label="Ab-DP"
+                                    label={t('cfg.entryControls.downDp')}
                                     value={entry.shutterDownDp}
                                     onPick={() => setPickFor('shutterDownDp')}
                                 />
                             </div>
                             <div>
-                                <Label>Schreibwert (Standard: true)</Label>
+                                <Label>{t('cfg.entryControls.writeValue')}</Label>
                                 <input
                                     className={iCls}
                                     style={iSty}
@@ -1137,7 +1147,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                     )}
 
                     <div>
-                        <Label>Knopfgröße (px, leer = 26)</Label>
+                        <Label>{t('cfg.entryControls.buttonSize')}</Label>
                         <input
                             type="number"
                             min={16}
@@ -1155,39 +1165,39 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
 
                     {/* ── Position: Anzeige und Regler in der Zeile ── */}
                     <div className="pt-1" style={{ borderTop: '1px solid var(--app-border)' }}>
-                        <Label>Position</Label>
+                        <Label>{t('shutter.position')}</Label>
                     </div>
                     <DpRow
-                        label="Ist-Position (optional, nur lesend)"
+                        label={t('cfg.entryControls.actualPosition')}
                         value={entry.shutterActualDp}
                         onPick={() => setPickFor('shutterActualDp')}
                     />
                     <ToggleRow
-                        label="Position umkehren (0 = offen)"
+                        label={t('cfg.entryControls.invertPosition')}
                         checked={!!entry.shutterInvert}
                         onChange={(v) => onUpdate({ shutterInvert: v || undefined })}
                     />
                     <ToggleRow
-                        label="Positionswert anzeigen"
+                        label={t('cfg.entryControls.showPosition')}
                         checked={!!entry.shutterShowValue}
                         onChange={(v) => onUpdate({ shutterShowValue: v || undefined })}
                     />
                     {entry.shutterShowValue && (
                         <ToggleRow
-                            label="Als Geschlossen-Prozent"
+                            label={t('cfg.entryControls.closedPercent')}
                             checked={!!entry.shutterShowClosedPercent}
                             onChange={(v) => onUpdate({ shutterShowClosedPercent: v || undefined })}
                         />
                     )}
                     <ToggleRow
-                        label="Schieberegler in der Zeile"
+                        label={t('cfg.entryControls.sliderInRow')}
                         checked={!!entry.shutterShowSlider}
                         onChange={(v) => onUpdate({ shutterShowSlider: v || undefined })}
                     />
                     {entry.shutterShowSlider && (
                         <>
                             <div>
-                                <Label>Reglerbreite (px, leer = 64)</Label>
+                                <Label>{t('cfg.entryControls.shutterSliderWidth')}</Label>
                                 <input
                                     type="number"
                                     min={30}
@@ -1203,12 +1213,12 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                                 />
                             </div>
                             <ToggleRow
-                                label="Erst beim Loslassen schreiben"
+                                label={t('cfg.entryControls.commitOnRelease')}
                                 checked={entry.shutterSendOnRelease !== false}
                                 onChange={(v) => onUpdate({ shutterSendOnRelease: v ? undefined : false })}
                             />
                             <ToggleRow
-                                label="Wert folgt dem Regler"
+                                label={t('cfg.entryControls.livePreview')}
                                 checked={!!entry.shutterLivePreview}
                                 onChange={(v) => onUpdate({ shutterLivePreview: v || undefined })}
                             />
@@ -1217,19 +1227,23 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
 
                     {/* ── Lamellen ── */}
                     <div className="pt-1" style={{ borderTop: '1px solid var(--app-border)' }}>
-                        <Label>Lamellen (optional)</Label>
+                        <Label>{t('cfg.entryControls.tiltOptional')}</Label>
                     </div>
-                    <DpRow label="Lamellen-DP" value={entry.shutterTiltDp} onPick={() => setPickFor('shutterTiltDp')} />
+                    <DpRow
+                        label={t('cfg.entryControls.tiltDp')}
+                        value={entry.shutterTiltDp}
+                        onPick={() => setPickFor('shutterTiltDp')}
+                    />
                     {entry.shutterTiltDp && (
                         <>
                             <DpRow
-                                label="Ist-Lamellen-DP (optional)"
+                                label={t('cfg.entryControls.tiltActualDp')}
                                 value={entry.shutterTiltActualDp}
                                 onPick={() => setPickFor('shutterTiltActualDp')}
                             />
                             <div className="grid grid-cols-2 gap-1.5">
                                 <div>
-                                    <Label>Wert „geschlossen“</Label>
+                                    <Label>{t('cfg.entryControls.tiltClosed')}</Label>
                                     <input
                                         type="number"
                                         className={iCls}
@@ -1245,7 +1259,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                                     />
                                 </div>
                                 <div>
-                                    <Label>Wert „offen“</Label>
+                                    <Label>{t('cfg.entryControls.tiltOpen')}</Label>
                                     <input
                                         type="number"
                                         className={iCls}
@@ -1262,32 +1276,32 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                                 </div>
                             </div>
                             <div>
-                                <Label>Beschriftung</Label>
+                                <Label>{t('cond.partLabel')}</Label>
                                 <input
                                     className={iCls}
                                     style={iSty}
-                                    placeholder="Lamellen"
+                                    placeholder={t('shutter.tilt')}
                                     value={entry.shutterTiltLabel ?? ''}
                                     onChange={(e) => onUpdate({ shutterTiltLabel: e.target.value || undefined })}
                                 />
                             </div>
                             <ToggleRow
-                                label="Lamellen umkehren"
+                                label={t('cfg.entryControls.tiltInvert')}
                                 checked={!!entry.shutterTiltInvert}
                                 onChange={(v) => onUpdate({ shutterTiltInvert: v || undefined })}
                             />
                             <ToggleRow
-                                label="Lamellenwert anzeigen"
+                                label={t('cfg.entryControls.tiltShowValue')}
                                 checked={!!entry.shutterShowTiltValue}
                                 onChange={(v) => onUpdate({ shutterShowTiltValue: v || undefined })}
                             />
                             <ToggleRow
-                                label="Vorschau folgt dem Regler"
+                                label={t('cfg.entryControls.tiltLivePreview')}
                                 checked={entry.shutterTiltLivePreview !== false}
                                 onChange={(v) => onUpdate({ shutterTiltLivePreview: v ? undefined : false })}
                             />
                             <ToggleRow
-                                label="Erst beim Loslassen schreiben"
+                                label={t('cfg.entryControls.commitOnRelease')}
                                 checked={entry.shutterTiltSendOnRelease !== false}
                                 onChange={(v) => onUpdate({ shutterTiltSendOnRelease: v ? undefined : false })}
                             />
@@ -1296,16 +1310,16 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
 
                     {/* ── Rückmeldungen ── */}
                     <div className="pt-1" style={{ borderTop: '1px solid var(--app-border)' }}>
-                        <Label>Rückmeldungen (optional)</Label>
+                        <Label>{t('cfg.entryControls.feedback')}</Label>
                     </div>
                     <DpRow
-                        label="Fährt-DP"
+                        label={t('cfg.entryControls.activityDp')}
                         value={entry.shutterActivityDp}
                         onPick={() => setPickFor('shutterActivityDp')}
                     />
                     {entry.shutterActivityDp && (
                         <div>
-                            <Label>Werte „fährt“ (kommagetrennt)</Label>
+                            <Label>{t('cfg.entryControls.movingValues')}</Label>
                             <input
                                 className={`${iCls} font-mono`}
                                 style={iSty}
@@ -1316,18 +1330,18 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                         </div>
                     )}
                     <DpRow
-                        label="Richtung-DP (1 = auf, 2 = ab)"
+                        label={t('cfg.entryControls.directionDp')}
                         value={entry.shutterDirectionDp}
                         onPick={() => setPickFor('shutterDirectionDp')}
                     />
                     <DpRow
-                        label="Verriegelung"
+                        label={t('cfg.entryControls.lock')}
                         value={entry.shutterLockDp}
                         onPick={() => setPickFor('shutterLockDp')}
                     />
                     {entry.shutterLockDp && (
                         <div>
-                            <Label>Werte „verriegelt“ (kommagetrennt)</Label>
+                            <Label>{t('cfg.entryControls.lockedValues')}</Label>
                             <input
                                 className={`${iCls} font-mono`}
                                 style={iSty}
@@ -1346,7 +1360,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                     {/* Zeit-Formate (#827): Anzeige/Lesen als Dauer, Schreiben getrennt wählbar —
                         Sprinkle Control zeigt "05:00", nimmt aber Minuten als Zahl an. */}
                     <div>
-                        <Label>Format</Label>
+                        <Label>{t('countdown.cfg.format')}</Label>
                         <select
                             value={entry.stepTimeFormat ?? ''}
                             onChange={(e) => {
@@ -1364,14 +1378,14 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                             className={iCls}
                             style={iSty}
                         >
-                            <option value="">Zahl</option>
+                            <option value="">{t('cfg.entryControls.number')}</option>
                             <option value="mm:ss">mm:ss</option>
                             <option value="hh:mm">hh:mm</option>
                             <option value="hh:mm:ss">hh:mm:ss</option>
                         </select>
                     </div>
                     <div>
-                        <Label>Einheit</Label>
+                        <Label>{t('wf.edit.unit')}</Label>
                         <select
                             value={entry.stepUnit ?? ''}
                             disabled={!entry.stepTimeFormat}
@@ -1381,14 +1395,18 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                             className={`${iCls} disabled:opacity-40`}
                             style={iSty}
                         >
-                            <option value="">{entry.stepTimeFormat === 'hh:mm' ? 'Minuten' : 'Sekunden'}</option>
-                            <option value="s">Sekunden</option>
-                            <option value="min">Minuten</option>
-                            <option value="h">Stunden</option>
+                            <option value="">
+                                {entry.stepTimeFormat === 'hh:mm'
+                                    ? t('cfg.entryControls.minutes')
+                                    : t('cfg.entryControls.seconds')}
+                            </option>
+                            <option value="s">{t('cfg.entryControls.seconds')}</option>
+                            <option value="min">{t('cfg.entryControls.minutes')}</option>
+                            <option value="h">{t('cfg.entryControls.hours')}</option>
                         </select>
                     </div>
                     <div>
-                        <Label>Schreibt</Label>
+                        <Label>{t('cfg.entryControls.writes')}</Label>
                         <select
                             value={entry.stepWrite ?? 'number'}
                             onChange={(e) =>
@@ -1402,8 +1420,8 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                             className={iCls}
                             style={iSty}
                         >
-                            <option value="number">Zahl</option>
-                            <option value="string">Zahl als Text</option>
+                            <option value="number">{t('cfg.entryControls.number')}</option>
+                            <option value="string">{t('cfg.entryControls.numberAsText')}</option>
                             {entry.stepTimeFormat && <option value="time">{entry.stepTimeFormat}</option>}
                         </select>
                     </div>
@@ -1432,7 +1450,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                         />
                     </div>
                     <div>
-                        <Label>Schritt</Label>
+                        <Label>{t('cfg.entryControls.step')}</Label>
                         <input
                             type="number"
                             className={iCls}
@@ -1454,12 +1472,12 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                 <div className="space-y-1">
                     {/* Herkunft der Werte — Liste oder JSON-Datenpunkt, wie beim Auswahl-Widget. */}
                     <div>
-                        <Label>Herkunft</Label>
+                        <Label>{t('cfg.entryControls.source')}</Label>
                         <div className="flex gap-1">
                             {(
                                 [
-                                    [undefined, 'Liste'],
-                                    ['json', 'JSON-Datenpunkt'],
+                                    [undefined, 'cfg.entryControls.list'],
+                                    ['json', 'cfg.enum.jsonDp'],
                                 ] as const
                             ).map(([src, label]) => {
                                 const active = (entry.presetsSource ?? undefined) === src;
@@ -1474,7 +1492,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                                             border: `1px solid ${active ? 'var(--accent)' : 'var(--app-border)'}`,
                                         }}
                                     >
-                                        {label}
+                                        {t(label)}
                                     </button>
                                 );
                             })}
@@ -1482,7 +1500,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                     </div>
                     {dt === 'buttons' && (
                         <ToggleRow
-                            label="Als Auswahlliste (Dropdown)"
+                            label={t('cfg.entryControls.asDropdown')}
                             checked={!!entry.presetSelect}
                             onChange={(v) => onUpdate({ presetSelect: v || undefined })}
                         />
@@ -1490,18 +1508,18 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                     {dt === 'select' && (
                         <>
                             <ToggleRow
-                                label="Auswahlliste anzeigen"
+                                label={t('cfg.entryControls.showSelect')}
                                 checked={entry.selectShowSelect !== false}
                                 onChange={(v) => onUpdate({ selectShowSelect: v ? undefined : false })}
                             />
                             <ToggleRow
-                                label="Aktuellen Wert anzeigen"
+                                label={t('cfg.entryControls.showCurrent')}
                                 checked={entry.selectShowValue ?? entry.selectShowSelect === false}
                                 onChange={(v) => onUpdate({ selectShowValue: v || undefined })}
                             />
                             <div className="grid grid-cols-2 gap-1.5">
                                 <div>
-                                    <Label>Wert-Darstellung</Label>
+                                    <Label>{t('cfg.entryControls.valueDisplay')}</Label>
                                     <select
                                         value={entry.selectEntryDisplay ?? 'text'}
                                         onChange={(e) =>
@@ -1515,13 +1533,13 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                                         className={iCls}
                                         style={iSty}
                                     >
-                                        <option value="text">Text</option>
-                                        <option value="icon-text">Icon + Text</option>
-                                        <option value="icon">Nur Icon</option>
+                                        <option value="text">{t('wf.edit.style.text')}</option>
+                                        <option value="icon-text">{t('cfg.enum.iconText')}</option>
+                                        <option value="icon">{t('cfg.entryControls.iconOnly')}</option>
                                     </select>
                                 </div>
                                 <div>
-                                    <Label>Breite (px)</Label>
+                                    <Label>{t('cfg.entryControls.width')}</Label>
                                     <input
                                         type="number"
                                         min={40}
@@ -1542,26 +1560,25 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                     {entry.presetsSource === 'json' ? (
                         <>
                             <DpRow
-                                label="Datenpunkt mit JSON"
+                                label={t('cfg.entryControls.jsonDp')}
                                 value={entry.presetsDp}
                                 onPick={() => setPickFor('presetsDp')}
                             />
                             <p className="text-[9px] leading-tight" style={{ color: 'var(--text-secondary)' }}>
-                                Array von Objekten oder ein Wert-zu-Text-Objekt. Die Feldnamen werden erkannt; die
-                                Felder unten überschreiben sie.
+                                {t('cfg.entryControls.jsonHint')}
                             </p>
                             <div className="grid grid-cols-2 gap-1.5">
                                 {(
                                     [
-                                        ['presetsValueKey', 'Wert-Feld', 'value'],
-                                        ['presetsLabelKey', 'Text-Feld', 'label'],
-                                        ['presetsColorKey', 'Farb-Feld', 'color'],
-                                        ['presetsIconKey', 'Icon-Feld', 'icon'],
-                                        ['presetsImageKey', 'Bild-Feld', 'image'],
+                                        ['presetsValueKey', 'cfg.entryControls.valueField', 'value'],
+                                        ['presetsLabelKey', 'cfg.entryControls.textField', 'label'],
+                                        ['presetsColorKey', 'cfg.entryControls.colorField', 'color'],
+                                        ['presetsIconKey', 'cfg.entryControls.iconField', 'icon'],
+                                        ['presetsImageKey', 'cfg.entryControls.imageField', 'image'],
                                     ] as const
                                 ).map(([key, label, ph]) => (
                                     <div key={key}>
-                                        <Label>{label}</Label>
+                                        <Label>{t(label)}</Label>
                                         <input
                                             className={`${iCls} font-mono`}
                                             style={iSty}
@@ -1576,7 +1593,11 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                     ) : (
                         <>
                             <div className="flex items-center justify-between">
-                                <Label>{dt === 'select' ? 'Auswahl-Einträge' : 'Werte-Tasten'}</Label>
+                                <Label>
+                                    {dt === 'select'
+                                        ? t('cfg.entryControls.selectEntries')
+                                        : t('cfg.entryControls.valueButtons')}
+                                </Label>
                                 <button
                                     onClick={() => onUpdate({ presets: [...presets, { value: '', label: '' }] })}
                                     className="text-[10px] px-1.5 py-0.5 rounded hover:opacity-80"
@@ -1585,7 +1606,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                                         color: 'var(--accent)',
                                     }}
                                 >
-                                    + Hinzufügen
+                                    {t('cfg.entryControls.add')}
                                 </button>
                             </div>
                             {presets.map((p, i) => (
@@ -1593,7 +1614,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                                     <div className="flex items-center gap-1">
                                         <button
                                             onClick={() => setPresetIconFor(i)}
-                                            title={p.icon || 'Icon wählen'}
+                                            title={p.icon || t('cfg.entryControls.pickIcon')}
                                             className="shrink-0 flex items-center justify-center rounded hover:opacity-80"
                                             style={{ ...iSty, width: 26, height: 26 }}
                                         >
@@ -1609,7 +1630,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                                         <input
                                             className={`${iCls} font-mono`}
                                             style={{ ...iSty, width: 56 }}
-                                            placeholder="Wert"
+                                            placeholder={t('cond.value')}
                                             value={String(p.value)}
                                             onChange={(e) => {
                                                 const raw = e.target.value;
@@ -1620,7 +1641,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                                         <input
                                             className={iCls}
                                             style={iSty}
-                                            placeholder="Label"
+                                            placeholder={t('cfg.enum.fieldLabel')}
                                             value={p.label ?? ''}
                                             onChange={(e) => setPreset(i, { label: e.target.value || undefined })}
                                         />
@@ -1650,16 +1671,16 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                                             className={iCls}
                                             style={{ ...iSty, width: 78 }}
                                         >
-                                            <option value="text">Text</option>
-                                            <option value="icon">Icon</option>
-                                            <option value="image">Bild</option>
+                                            <option value="text">{t('wf.edit.style.text')}</option>
+                                            <option value="icon">{t('wf.edit.icon')}</option>
+                                            <option value="image">{t('widget.image')}</option>
                                             <option value="html">HTML</option>
                                         </select>
                                         {p.render === 'image' && (
                                             <input
                                                 className={`${iCls} font-mono`}
                                                 style={iSty}
-                                                placeholder="Bildpfad / URL"
+                                                placeholder={t('cfg.entryControls.imagePath')}
                                                 value={p.image ?? ''}
                                                 onChange={(e) => setPreset(i, { image: e.target.value || undefined })}
                                             />
@@ -1672,7 +1693,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                                                 className={iCls}
                                                 style={{ ...iSty, width: 52 }}
                                                 placeholder="14"
-                                                title="Größe in px"
+                                                title={t('cfg.entryControls.sizePx')}
                                                 value={p.size ?? ''}
                                                 onChange={(e) => {
                                                     const n = parseInt(e.target.value, 10);
@@ -1689,8 +1710,8 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                                     style={{ color: 'var(--text-secondary)', opacity: 0.45 }}
                                 >
                                     {dt === 'select'
-                                        ? 'Noch keine Werte. „Hinzufügen“ für einen Eintrag.'
-                                        : 'Noch keine Werte. „Hinzufügen“ für eine Taste.'}
+                                        ? t('cfg.entryControls.noValuesSelect')
+                                        : t('cfg.entryControls.noValuesButtons')}
                                 </p>
                             )}
                             <ImagePathHint values={presets.map((p) => p.image)} />
@@ -1703,17 +1724,17 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                 <div className="space-y-1.5">
                     <div className="grid grid-cols-2 gap-1.5">
                         <div>
-                            <Label>Beschriftung</Label>
+                            <Label>{t('cond.partLabel')}</Label>
                             <input
                                 className={iCls}
                                 style={iSty}
-                                placeholder="Auslösen"
+                                placeholder={t('entry.trigger')}
                                 value={entry.pulseLabel ?? ''}
                                 onChange={(e) => onUpdate({ pulseLabel: e.target.value || undefined })}
                             />
                         </div>
                         <div>
-                            <Label>Wert (Standard: true)</Label>
+                            <Label>{t('cfg.groupAction.pulseValue')}</Label>
                             <input
                                 className={`${iCls} font-mono`}
                                 style={iSty}
@@ -1727,7 +1748,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                     </div>
                     <div className="flex items-center justify-between">
                         <label className="text-[10px]" style={{ color: 'var(--text-secondary)' }}>
-                            Nach Verzögerung zurücksetzen
+                            {t('cfg.groupAction.pulseReset')}
                         </label>
                         <button
                             onClick={() => onUpdate({ pulseReset: !entry.pulseReset })}
@@ -1743,7 +1764,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                     {entry.pulseReset && (
                         <div className="grid grid-cols-2 gap-1.5">
                             <div>
-                                <Label>Reset-Wert (Standard: false)</Label>
+                                <Label>{t('cfg.groupAction.pulseResetValue')}</Label>
                                 <input
                                     className={`${iCls} font-mono`}
                                     style={iSty}
@@ -1757,7 +1778,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                                 />
                             </div>
                             <div>
-                                <Label>Verzögerung (ms)</Label>
+                                <Label>{t('cfg.groupAction.pulseDelay')}</Label>
                                 <input
                                     type="number"
                                     className={`${iCls} tabular-nums`}
@@ -1774,7 +1795,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                         </div>
                     )}
                     <ToggleRow
-                        label="Sicherheitsabfrage"
+                        label={t('cfg.entryControls.confirm')}
                         checked={!!entry.confirm}
                         onChange={(v) => onUpdate({ confirm: v || undefined })}
                     />
@@ -1782,7 +1803,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                         <input
                             className={iCls}
                             style={iSty}
-                            placeholder="Wirklich auslösen?"
+                            placeholder={t('cfg.entryControls.confirmTrigger')}
                             value={entry.confirmText ?? ''}
                             onChange={(e) => onUpdate({ confirmText: e.target.value || undefined })}
                         />
@@ -1796,7 +1817,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                     <button
                         onClick={loadStatesFromObject}
                         disabled={!entry.id}
-                        title="Zustände aus common.states des Datenpunkts übernehmen"
+                        title={t('cfg.entryControls.loadStatesTitle')}
                         className="w-full flex items-center justify-center gap-1 text-[10px] py-1 rounded hover:opacity-80 disabled:opacity-40"
                         style={{
                             background: 'color-mix(in srgb, var(--accent) 12%, transparent)',
@@ -1804,7 +1825,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                             border: '1px solid color-mix(in srgb, var(--accent) 30%, transparent)',
                         }}
                     >
-                        <Wand2 size={10} /> Aus common.states laden
+                        <Wand2 size={10} /> {t('cfg.entryControls.loadStates')}
                     </button>
                     {stateMsg && (
                         <p className="text-[9px]" style={{ color: 'var(--text-secondary)', opacity: 0.75 }}>
@@ -1812,7 +1833,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                         </p>
                     )}
                     <div className="flex items-center justify-between">
-                        <Label>Wertzuordnung (Wert → Anzeige)</Label>
+                        <Label>{t('cfg.entryControls.stateMapping')}</Label>
                         <button
                             onClick={() =>
                                 onUpdate({ states: [...stateMaps, { value: '', label: '', color: undefined }] })
@@ -1823,7 +1844,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                                 color: 'var(--accent)',
                             }}
                         >
-                            + Hinzufügen
+                            {t('cfg.entryControls.add')}
                         </button>
                     </div>
                     {stateMaps.map((s, i) => (
@@ -1831,7 +1852,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                             <div className="flex items-center gap-1">
                                 <button
                                     onClick={() => setStatePickFor(i)}
-                                    title={s.icon || 'Icon wählen'}
+                                    title={s.icon || t('cfg.entryControls.pickIcon')}
                                     className="shrink-0 flex items-center justify-center rounded hover:opacity-80"
                                     style={{ ...iSty, width: 26, height: 26 }}
                                 >
@@ -1843,7 +1864,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                                 </button>
                                 <select
                                     value={s.op ?? '=='}
-                                    title="Vergleich"
+                                    title={t('cfg.entryControls.comparison')}
                                     onChange={(e) => {
                                         const v = e.target.value;
                                         setStateMap(i, { op: v === '==' ? undefined : (v as ConditionOperator) });
@@ -1857,12 +1878,12 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                                     <option value=">=">≥</option>
                                     <option value="<">&lt;</option>
                                     <option value="<=">≤</option>
-                                    <option value="contains">enth.</option>
+                                    <option value="contains">{t('cfg.entryControls.contains')}</option>
                                 </select>
                                 <input
                                     className={`${iCls} font-mono`}
                                     style={{ ...iSty, width: 56 }}
-                                    placeholder="Wert"
+                                    placeholder={t('cond.value')}
                                     value={String(s.value)}
                                     onChange={(e) => {
                                         const raw = e.target.value;
@@ -1873,7 +1894,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                                 <input
                                     className={iCls}
                                     style={iSty}
-                                    placeholder="Text"
+                                    placeholder={t('wf.edit.style.text')}
                                     value={s.label ?? ''}
                                     onChange={(e) => setStateMap(i, { label: e.target.value || undefined })}
                                 />
@@ -1901,16 +1922,16 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                                     className={iCls}
                                     style={{ ...iSty, width: 78 }}
                                 >
-                                    <option value="text">Text</option>
-                                    <option value="icon">Icon</option>
-                                    <option value="image">Bild</option>
+                                    <option value="text">{t('wf.edit.style.text')}</option>
+                                    <option value="icon">{t('wf.edit.icon')}</option>
+                                    <option value="image">{t('widget.image')}</option>
                                     <option value="html">HTML</option>
                                 </select>
                                 {s.render === 'image' && (
                                     <input
                                         className={`${iCls} font-mono`}
                                         style={iSty}
-                                        placeholder="Bildpfad / URL"
+                                        placeholder={t('cfg.entryControls.imagePath')}
                                         value={s.image ?? ''}
                                         onChange={(e) => setStateMap(i, { image: e.target.value || undefined })}
                                     />
@@ -1923,7 +1944,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                                         className={iCls}
                                         style={{ ...iSty, width: 52 }}
                                         placeholder="16"
-                                        title="Größe in px"
+                                        title={t('cfg.entryControls.sizePx')}
                                         value={s.size ?? ''}
                                         onChange={(e) => {
                                             const n = parseInt(e.target.value, 10);
@@ -1935,13 +1956,12 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                         </div>
                     ))}
                     <p className="text-[9px] leading-tight" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
-                        Ohne Vergleich gilt Gleichheit. Mit Vergleich wird die Zeile zum Bereich (z. B. ≥ 30) — die
-                        erste passende Zeile gewinnt, also von eng nach weit sortieren.
+                        {t('cfg.entryControls.statesHint')}
                     </p>
                     <ImagePathHint values={stateMaps.map((s) => s.image)} />
                     {stateMaps.length === 0 && (
                         <p className="text-[9px] italic" style={{ color: 'var(--text-secondary)', opacity: 0.45 }}>
-                            {'z.B. Drehgriffkontakt: 0 → Geschlossen, 1 → Gekippt, 2 → Offen'}
+                            {t('cfg.entryControls.statesExample')}
                         </p>
                     )}
                 </div>
@@ -1951,7 +1971,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
             {dt === 'contact' && (
                 <div className="space-y-1">
                     <div>
-                        <Label>Wertemapping</Label>
+                        <Label>{t('cfg.entryControls.valueMapping')}</Label>
                         <select
                             value={contactPreset}
                             onChange={(e) => {
@@ -1993,7 +2013,9 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                                       : entry.contactValuesOpen;
                             return (
                                 <div key={st}>
-                                    <Label>Werte {WC_FALLBACK[st].label} (kommagetrennt)</Label>
+                                    <Label>
+                                        {t('cfg.entryControls.contactValues', { state: WC_FALLBACK[st].label })}
+                                    </Label>
                                     <input
                                         className={`${iCls} font-mono`}
                                         style={iSty}
@@ -2013,7 +2035,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                                 </div>
                             );
                         })}
-                    <Label>Aussehen je Zustand</Label>
+                    <Label>{t('cfg.entryControls.appearance')}</Label>
                     {(['closed', 'tilted', 'open'] as const).map((st) => {
                         const ov = entry.contactAppearance?.[st];
                         const fb = WC_FALLBACK[st];
@@ -2049,14 +2071,14 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                     })}
                     {/* Verriegelung - das Schloss-Datenpunkt-Feld des Kontakt-Widgets. */}
                     <DpRow
-                        label="Verriegelung (optional)"
+                        label={t('cfg.entryControls.lockOptional')}
                         value={entry.contactLockDp}
                         onPick={() => setPickFor('contactLockDp')}
                     />
                     {entry.contactLockDp && (
                         <>
                             <div>
-                                <Label>Werte "abgeschlossen" (kommagetrennt)</Label>
+                                <Label>{t('cfg.entryControls.lockClosedValues')}</Label>
                                 <input
                                     className={`${iCls} font-mono`}
                                     style={iSty}
@@ -2070,7 +2092,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                                 className="text-[9px] px-1.5 py-0.5 rounded hover:opacity-80"
                                 style={{ background: 'var(--app-bg)', color: 'var(--text-secondary)' }}
                             >
-                                Verriegelung entfernen
+                                {t('cfg.entryControls.removeLock')}
                             </button>
                         </>
                     )}
@@ -2081,18 +2103,18 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
             {dt === 'input' && (
                 <div className="space-y-1.5">
                     <div>
-                        <Label>Platzhalter</Label>
+                        <Label>{t('cfg.entryControls.placeholder')}</Label>
                         <input
                             className={iCls}
                             style={iSty}
-                            placeholder="z.B. Nachricht eingeben…"
+                            placeholder={t('cfg.entryControls.egPlaceholder')}
                             value={entry.inputPlaceholder ?? ''}
                             onChange={(e) => onUpdate({ inputPlaceholder: e.target.value || undefined })}
                         />
                     </div>
                     <div className="grid grid-cols-2 gap-1.5">
                         <div>
-                            <Label>Feldbreite (px, leer = Standard)</Label>
+                            <Label>{t('cfg.entryControls.fieldWidth')}</Label>
                             <input
                                 type="number"
                                 min={40}
@@ -2108,7 +2130,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                             />
                         </div>
                         <div>
-                            <Label>Eingabeart</Label>
+                            <Label>{t('cfg.entryControls.inputMode')}</Label>
                             <select
                                 value={entry.inputMode ?? 'text'}
                                 onChange={(e) =>
@@ -2117,8 +2139,8 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                                 className={iCls}
                                 style={iSty}
                             >
-                                <option value="text">Text</option>
-                                <option value="number">Zahl</option>
+                                <option value="text">{t('wf.edit.style.text')}</option>
+                                <option value="number">{t('cfg.entryControls.number')}</option>
                             </select>
                         </div>
                     </div>
@@ -2154,7 +2176,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                                 />
                             </div>
                             <div>
-                                <Label>Schritt</Label>
+                                <Label>{t('cfg.entryControls.step')}</Label>
                                 <input
                                     type="number"
                                     className={iCls}
@@ -2171,13 +2193,13 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                         </div>
                     )}
                     <ToggleRow
-                        label="Mehrzeilig"
+                        label={t('cfg.entryControls.multiline')}
                         checked={!!entry.inputMultiline}
                         onChange={(v) => onUpdate({ inputMultiline: v || undefined })}
                     />
                     {entry.inputMultiline && (
                         <div>
-                            <Label>Höhe (px, leer = 48)</Label>
+                            <Label>{t('cfg.entryControls.inputHeight')}</Label>
                             <input
                                 type="number"
                                 min={24}
@@ -2195,7 +2217,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                     )}
                     <div className="grid grid-cols-2 gap-1.5">
                         <div>
-                            <Label>Übertragen</Label>
+                            <Label>{t('cfg.entryControls.submit')}</Label>
                             <select
                                 value={entry.inputSubmitMode ?? 'submit'}
                                 onChange={(e) =>
@@ -2204,12 +2226,12 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                                 className={iCls}
                                 style={iSty}
                             >
-                                <option value="submit">Nach Bestätigung</option>
-                                <option value="live">Bei jedem Tastenschlag</option>
+                                <option value="submit">{t('cfg.entryControls.afterConfirm')}</option>
+                                <option value="live">{t('cfg.entryControls.everyKey')}</option>
                             </select>
                         </div>
                         <div>
-                            <Label>Textausrichtung</Label>
+                            <Label>{t('cfg.entryControls.textAlign')}</Label>
                             <select
                                 value={entry.inputTextAlign ?? 'left'}
                                 onChange={(e) => {
@@ -2221,9 +2243,9 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                                 className={iCls}
                                 style={iSty}
                             >
-                                <option value="left">Links</option>
-                                <option value="center">Zentriert</option>
-                                <option value="right">Rechts</option>
+                                <option value="left">{t('wf.edit.alignLeft')}</option>
+                                <option value="center">{t('cfg.entryControls.center')}</option>
+                                <option value="right">{t('wf.edit.alignRight')}</option>
                             </select>
                         </div>
                     </div>
@@ -2231,7 +2253,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                         Eintrags - in der dynamischen Liste kommt sie beim Abgleich aus
                         common.unit, in der statischen aus dem Feld "Einheit". */}
                     <ToggleRow
-                        label="Einheit neben dem Feld"
+                        label={t('cfg.entryControls.unitNextTo')}
                         checked={!!entry.inputShowUnit}
                         onChange={(v) => onUpdate({ inputShowUnit: v || undefined })}
                     />
@@ -2240,25 +2262,24 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                             className="text-[9px] leading-tight"
                             style={{ color: 'var(--text-secondary)', opacity: 0.7 }}
                         >
-                            Noch keine Einheit hinterlegt - sie kommt aus dem Feld {'„'}Einheit{'“'} des Eintrags bzw.
-                            beim Abgleich aus dem Datenpunkt.
+                            {t('cfg.entryControls.noUnitHint')}
                         </p>
                     )}
                     <p className="text-[9px] leading-tight" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
                         {inputSubmitMode === 'live'
-                            ? 'Jeder Tastenschlag schreibt sofort in den Datenpunkt.'
-                            : 'Geschrieben wird mit Enter, beim Verlassen des Felds oder über den Senden-Button.'}
+                            ? t('cfg.entryControls.liveHint')
+                            : t('cfg.entryControls.submitHint')}
                     </p>
                     {/* Alles darunter gilt nur für „Nach Bestätigung“ und ohne Schreibschutz. */}
                     {inputSubmitMode === 'submit' && !entry.inputReadOnly && (
                         <>
                             <ToggleRow
-                                label="Senden-Button anzeigen"
+                                label={t('cfg.entryControls.showSubmit')}
                                 checked={entry.inputShowSubmit !== false}
                                 onChange={(v) => onUpdate({ inputShowSubmit: v ? undefined : false })}
                             />
                             <ToggleRow
-                                label="Feld nach dem Senden leeren"
+                                label={t('cfg.entryControls.clearAfterSubmit')}
                                 checked={!!entry.inputClearAfterSubmit}
                                 onChange={(v) => onUpdate({ inputClearAfterSubmit: v || undefined })}
                             />
@@ -2267,12 +2288,11 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                                     className="text-[9px] leading-tight"
                                     style={{ color: 'var(--text-secondary)', opacity: 0.7 }}
                                 >
-                                    Befehlsfeld: zeigt nie den Datenpunkt-Wert, sendet nur beim Klick auf Senden bzw.
-                                    mit Enter.
+                                    {t('cfg.entryControls.commandFieldHint')}
                                 </p>
                             )}
                             <ToggleRow
-                                label="Sicherheitsabfrage"
+                                label={t('cfg.entryControls.confirm')}
                                 checked={!!entry.confirm}
                                 onChange={(v) => onUpdate({ confirm: v || undefined })}
                             />
@@ -2280,7 +2300,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                                 <input
                                     className={iCls}
                                     style={iSty}
-                                    placeholder="Wirklich senden?"
+                                    placeholder={t('cfg.entryControls.confirmSend')}
                                     value={entry.confirmText ?? ''}
                                     onChange={(e) => onUpdate({ confirmText: e.target.value || undefined })}
                                 />
@@ -2288,7 +2308,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                         </>
                     )}
                     <ToggleRow
-                        label="Schreibschutz"
+                        label={t('cfg.entryControls.readOnly')}
                         checked={!!entry.inputReadOnly}
                         onChange={(v) => onUpdate({ inputReadOnly: v || undefined })}
                     />

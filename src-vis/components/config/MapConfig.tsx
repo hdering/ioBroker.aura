@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ChevronRight, Database, Plus, Trash2, MapPin } from 'lucide-react';
 import { ConfigSection, SubGroup } from './ConfigSection';
-import { useT } from '../../i18n';
+import { useT, type TranslationKey } from '../../i18n';
 import { VisibleFieldsSection, type VisibleField } from './VisibleFieldsSection';
 import { ColorPicker } from '../common/ColorPicker';
 import { Unavailable } from './Unavailable';
@@ -22,11 +22,11 @@ import type {
 } from '../widgets/MapWidget';
 import type { RouteProfile } from '../../utils/mapTrack';
 
-const MAP_STYLES: { value: MapStyle; label: string }[] = [
-    { value: 'standard', label: 'Karte' },
-    { value: 'satellite', label: 'Satellit' },
-    { value: 'terrain', label: 'Gelände / Topo' },
-    { value: 'custom', label: 'Eigener Kachel-Server' },
+const MAP_STYLES: { value: MapStyle; labelKey: TranslationKey }[] = [
+    { value: 'standard', labelKey: 'map.style.standard' },
+    { value: 'satellite', labelKey: 'map.style.satellite' },
+    { value: 'terrain', labelKey: 'cfg.map.style.terrain' },
+    { value: 'custom', labelKey: 'cfg.map.style.custom' },
 ];
 
 /** Placeholders a tile URL template needs, so missing ones can be pointed out. */
@@ -43,16 +43,16 @@ interface Props {
     onPickLineDp: (idx: number) => void;
 }
 
-const LINE_SOURCES: { value: MapLineSource; label: string }[] = [
-    { value: 'route', label: 'Route zwischen zwei Markern' },
-    { value: 'json', label: 'Strecke aus JSON-DP (Punkteliste)' },
-    { value: 'history', label: 'Strecke aus Verlauf eines Positions-DPs' },
+const LINE_SOURCES: { value: MapLineSource; labelKey: TranslationKey }[] = [
+    { value: 'route', labelKey: 'cfg.map.line.route' },
+    { value: 'json', labelKey: 'cfg.map.line.json' },
+    { value: 'history', labelKey: 'cfg.map.line.history' },
 ];
 
-const ROUTE_PROFILES: { value: RouteProfile; label: string }[] = [
-    { value: 'car', label: 'Auto' },
-    { value: 'bike', label: 'Fahrrad' },
-    { value: 'foot', label: 'Zu Fuß' },
+const ROUTE_PROFILES: { value: RouteProfile; labelKey: TranslationKey }[] = [
+    { value: 'car', labelKey: 'cfg.map.profile.car' },
+    { value: 'bike', labelKey: 'cfg.map.profile.bike' },
+    { value: 'foot', labelKey: 'cfg.map.profile.foot' },
 ];
 
 const iCls = 'w-full text-xs rounded-lg px-2.5 py-2 focus:outline-none';
@@ -79,18 +79,18 @@ function Toggle({ value, onToggle }: { value: boolean; onToggle: () => void }) {
     );
 }
 
-const CORNER_LABELS: { value: MapChipsCorner; label: string }[] = [
-    { value: 'top-left', label: 'Oben links' },
-    { value: 'top-right', label: 'Oben rechts' },
-    { value: 'bottom-left', label: 'Unten links' },
-    { value: 'bottom-right', label: 'Unten rechts' },
+const CORNER_LABELS: { value: MapChipsCorner; labelKey: TranslationKey }[] = [
+    { value: 'top-left', labelKey: 'cfg.map.corner.topLeft' },
+    { value: 'top-right', labelKey: 'cfg.map.corner.topRight' },
+    { value: 'bottom-left', labelKey: 'cfg.map.corner.bottomLeft' },
+    { value: 'bottom-right', labelKey: 'cfg.map.corner.bottomRight' },
 ];
 
-const MODE_LABELS: { value: MapMarkerMode; label: string }[] = [
-    { value: 'json', label: 'JSON-/Objekt-DP (lat/lon)' },
-    { value: 'latlon', label: 'Zwei DPs (Lat + Lon)' },
-    { value: 'static', label: 'Feste Koordinaten' },
-    { value: 'address', label: 'Adresse' },
+const MODE_LABELS: { value: MapMarkerMode; labelKey: TranslationKey }[] = [
+    { value: 'json', labelKey: 'cfg.map.mode.json' },
+    { value: 'latlon', labelKey: 'cfg.map.mode.latlon' },
+    { value: 'static', labelKey: 'cfg.map.mode.static' },
+    { value: 'address', labelKey: 'cfg.map.mode.address' },
 ];
 
 function genId(): string {
@@ -108,6 +108,7 @@ function DpField({
     onChange: (v: string) => void;
     onPick: () => void;
 }) {
+    const t = useT();
     return (
         <div className="flex gap-1">
             <input
@@ -127,7 +128,7 @@ function DpField({
                     color: 'var(--text-secondary)',
                     border: '1px solid var(--app-border)',
                 }}
-                title="Aus ioBroker wählen"
+                title={t('wf.edit.fromIoBroker')}
             >
                 <Database size={13} />
             </button>
@@ -235,14 +236,14 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
     const visibleFields: VisibleField[] = [
         {
             key: 'showStyleChips',
-            label: 'Kartentyp-Umschalter',
+            label: t('cfg.map.styleChips'),
             def: false,
-            hint: 'Chips über der Karte, mit denen der Kartentyp im Betrieb gewechselt wird',
+            hint: t('cfg.map.styleChipsHint'),
             children: (
                 <div className="mt-2 space-y-2">
                     <div>
                         <label className={lblCls} style={lblSty}>
-                            Ecke der Chips
+                            {t('cfg.map.styleChipsCorner')}
                         </label>
                         <select
                             value={styleChipsCorner}
@@ -252,14 +253,14 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                         >
                             {CORNER_LABELS.map((c) => (
                                 <option key={c.value} value={c.value}>
-                                    {c.label}
+                                    {t(c.labelKey)}
                                 </option>
                             ))}
                         </select>
                     </div>
                     <div>
                         <label className={lblCls} style={lblSty}>
-                            Auswählbare Kartentypen
+                            {t('cfg.map.styleChoices')}
                         </label>
                         <div className="flex flex-wrap gap-1">
                             {MAP_STYLES.filter((s) => s.value !== 'custom' || isCustom).map((s) => {
@@ -276,13 +277,13 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                             border: `1px solid ${on ? 'var(--accent)' : 'var(--app-border)'}`,
                                         }}
                                     >
-                                        {s.label}
+                                        {t(s.labelKey)}
                                     </button>
                                 );
                             })}
                         </div>
                         <p className="text-[10px] mt-0.5" style={{ color: 'var(--text-secondary)', opacity: 0.6 }}>
-                            Ohne Auswahl werden alle Kartentypen angeboten.
+                            {t('cfg.map.styleChoicesHint')}
                         </p>
                     </div>
                 </div>
@@ -290,13 +291,13 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
         },
         {
             key: 'showDistance',
-            label: 'Entfernung',
+            label: t('cfg.map.distance'),
             def: false,
             children: (
                 <div>
                     <label className={lblCls} style={lblSty}>
                         <MapPin size={11} className="inline mr-1" />
-                        Bezugspunkt (Entfernung wird ab hier berechnet)
+                        {t('cfg.map.homeMarker')}
                     </label>
                     <select
                         value={(o.homeMarkerId as string | undefined) ?? ''}
@@ -304,7 +305,7 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                         className={iCls}
                         style={iSty}
                     >
-                        <option value="">– kein Bezugspunkt –</option>
+                        <option value="">{t('cfg.map.homeMarkerNone')}</option>
                         {markers.map((m) => (
                             <option key={m.id} value={m.id}>
                                 {m.label || m.id}
@@ -321,7 +322,7 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
             <VisibleFieldsSection fields={visibleFields} values={o} onChange={set} />
             <ConfigSection title={t('cfg.section.datapoints')} sectionKey="datapoints">
                 <SubGroup
-                    title="Marker"
+                    title={t('cfg.map.markers')}
                     count={String(markers.length)}
                     action={
                         <button
@@ -330,15 +331,14 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                             className="flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] normal-case tracking-normal hover:opacity-80"
                             style={{ background: 'var(--accent)', color: '#fff' }}
                         >
-                            <Plus size={12} /> Marker
+                            <Plus size={12} /> {t('cfg.map.addMarker')}
                         </button>
                     }
                 >
                     <div>
                         {markers.length === 0 && (
                             <p className="text-[10px]" style={{ color: 'var(--text-secondary)', opacity: 0.6 }}>
-                                Noch keine Marker. Jeder Marker zeigt eine Position aus einem Datenpunkt (z.B. Auto,
-                                Kind).
+                                {t('cfg.map.markersEmpty')}
                             </p>
                         )}
 
@@ -355,7 +355,9 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                             onClick={() => toggleItem(m.id)}
                                             className="p-1 rounded hover:opacity-80 shrink-0"
                                             style={{ color: 'var(--text-secondary)' }}
-                                            title={isItemOpen(m.id) ? 'Einklappen' : 'Ausklappen'}
+                                            title={
+                                                isItemOpen(m.id) ? t('wf.collapse.collapse') : t('wf.collapse.expand')
+                                            }
                                             aria-expanded={isItemOpen(m.id)}
                                             data-aura-map-item-toggle
                                         >
@@ -369,7 +371,7 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                             type="text"
                                             value={m.label ?? ''}
                                             onChange={(e) => patchMarker(idx, { label: e.target.value })}
-                                            placeholder="Bezeichnung (z.B. Auto)"
+                                            placeholder={t('cfg.map.markerLabelPh')}
                                             className={`${iCls} flex-1 min-w-0`}
                                             style={iSty}
                                         />
@@ -380,7 +382,7 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                             placeholder="📍"
                                             className="w-10 text-center text-base rounded-lg px-1 py-1 focus:outline-none"
                                             style={iSty}
-                                            title="Emoji"
+                                            title={t('cfg.map.emoji')}
                                         />
                                         <ColorPicker
                                             value={m.color ?? '#2563eb'}
@@ -390,14 +392,14 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                                 background: 'var(--app-bg)',
                                                 border: '1px solid var(--app-border)',
                                             }}
-                                            title="Farbe"
+                                            title={t('wf.edit.header.color')}
                                         />
                                         <button
                                             type="button"
                                             onClick={() => removeMarker(idx)}
                                             className="p-1.5 rounded-lg hover:opacity-80 shrink-0"
                                             style={{ color: 'var(--danger, #ef4444)' }}
-                                            title="Marker entfernen"
+                                            title={t('cfg.map.removeMarker')}
                                         >
                                             <Trash2 size={14} />
                                         </button>
@@ -415,7 +417,7 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                             >
                                                 {MODE_LABELS.map((opt) => (
                                                     <option key={opt.value} value={opt.value}>
-                                                        {opt.label}
+                                                        {t(opt.labelKey)}
                                                     </option>
                                                 ))}
                                             </select>
@@ -424,7 +426,7 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                                 <>
                                                     <DpField
                                                         value={m.jsonDp ?? ''}
-                                                        placeholder="z.B. tr-064.0.location"
+                                                        placeholder={t('cfg.map.egPh', { v: 'tr-064.0.location' })}
                                                         onChange={(v) => patchMarker(idx, { jsonDp: v || undefined })}
                                                         onPick={() => onPickMarkerDp(idx, 'jsonDp')}
                                                     />
@@ -432,9 +434,8 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                                         className="text-[10px]"
                                                         style={{ color: 'var(--text-secondary)', opacity: 0.6 }}
                                                     >
-                                                        DP mit Objekt/JSON wie {'{ "lat": 52.5, "lon": 13.4 }'} –
-                                                        Schlüssel lat/latitude und lon/lng/longitude werden automatisch
-                                                        erkannt.
+                                                        {t('cfg.map.jsonHintA')} {'{ "lat": 52.5, "lon": 13.4 }'}{' '}
+                                                        {t('cfg.map.jsonHintB')}
                                                     </p>
                                                 </>
                                             )}
@@ -443,13 +444,13 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                                 <div className="grid grid-cols-1 gap-1">
                                                     <DpField
                                                         value={m.latDp ?? ''}
-                                                        placeholder="Latitude-DP"
+                                                        placeholder={t('cfg.map.latDpPh')}
                                                         onChange={(v) => patchMarker(idx, { latDp: v || undefined })}
                                                         onPick={() => onPickMarkerDp(idx, 'latDp')}
                                                     />
                                                     <DpField
                                                         value={m.lonDp ?? ''}
-                                                        placeholder="Longitude-DP"
+                                                        placeholder={t('cfg.map.lonDpPh')}
                                                         onChange={(v) => patchMarker(idx, { lonDp: v || undefined })}
                                                         onPick={() => onPickMarkerDp(idx, 'lonDp')}
                                                     />
@@ -464,7 +465,7 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                                         onChange={(e) =>
                                                             patchMarker(idx, { address: e.target.value || undefined })
                                                         }
-                                                        placeholder="z.B. Marienplatz 1, München"
+                                                        placeholder={t('cfg.map.addressPh')}
                                                         className={iCls}
                                                         style={iSty}
                                                     />
@@ -472,8 +473,7 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                                         className="text-[10px]"
                                                         style={{ color: 'var(--text-secondary)', opacity: 0.6 }}
                                                     >
-                                                        Wird per OpenStreetMap (Photon) in Koordinaten umgewandelt –
-                                                        feste Position, keine Live-Verfolgung.
+                                                        {t('cfg.map.addressHint')}
                                                     </p>
                                                 </>
                                             )}
@@ -492,7 +492,7 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                                                         : Number(e.target.value),
                                                             })
                                                         }
-                                                        placeholder="Lat (z.B. 52.52)"
+                                                        placeholder={t('cfg.map.latPh')}
                                                         className={iCls}
                                                         style={iSty}
                                                     />
@@ -508,7 +508,7 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                                                         : Number(e.target.value),
                                                             })
                                                         }
-                                                        placeholder="Lon (z.B. 13.405)"
+                                                        placeholder={t('cfg.map.lonPh')}
                                                         className={iCls}
                                                         style={iSty}
                                                     />
@@ -522,7 +522,7 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                     </div>
                 </SubGroup>
                 <SubGroup
-                    title="Linien"
+                    title={t('cfg.map.lines')}
                     count={String(lines.length)}
                     action={
                         <button
@@ -532,21 +532,20 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                             style={{ background: 'var(--accent)', color: '#fff' }}
                             data-aura-map-add-line
                         >
-                            <Plus size={12} /> Linie
+                            <Plus size={12} /> {t('cfg.map.addLine')}
                         </button>
                     }
                 >
                     <div>
                         {lines.length === 0 ? (
                             <p className="text-[10px]" style={{ color: 'var(--text-secondary)', opacity: 0.6 }}>
-                                Route zwischen zwei Markern (z.B. Zuhause → Tankstelle) oder eine aufgezeichnete Strecke
-                                aus einem Datenpunkt.
+                                {t('cfg.map.linesEmpty')}
                             </p>
                         ) : (
                             <>
                                 <div className="mb-2">
                                     <label className={lblCls} style={lblSty}>
-                                        Infokasten mit Länge
+                                        {t('cfg.map.lineInfo')}
                                     </label>
                                     <select
                                         value={lineInfo}
@@ -563,17 +562,17 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                     >
                                         {CORNER_LABELS.map((c) => (
                                             <option key={c.value} value={c.value}>
-                                                {c.label}
+                                                {t(c.labelKey)}
                                             </option>
                                         ))}
-                                        <option value="off">Ausblenden</option>
+                                        <option value="off">{t('cfg.map.lineInfoOff')}</option>
                                     </select>
                                 </div>
 
                                 <div className="mb-2 space-y-2">
                                     <div className="flex items-center justify-between gap-2">
                                         <label className="text-[11px]" style={lblSty}>
-                                            Linien per Chips umschalten
+                                            {t('cfg.map.lineChips')}
                                         </label>
                                         <Toggle
                                             value={o.lineChips === true}
@@ -583,7 +582,7 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                     {o.lineChips === true && (
                                         <div className="flex items-center justify-between gap-2 pl-3">
                                             <label className="text-[11px]" style={lblSty}>
-                                                Mehrere Linien gleichzeitig (sonst immer nur eine)
+                                                {t('cfg.map.lineChipsMulti')}
                                             </label>
                                             <Toggle
                                                 value={o.lineChipsMulti === true}
@@ -597,7 +596,7 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                     )}
                                     <div className="flex items-center justify-between gap-2">
                                         <label className="text-[11px]" style={lblSty}>
-                                            Zeitleiste mit Aufenthalten und Fahrten
+                                            {t('cfg.map.timeline')}
                                         </label>
                                         <Toggle
                                             value={o.timeline === true}
@@ -609,7 +608,7 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                             <div className="grid grid-cols-2 gap-1 pl-3">
                                                 <div>
                                                     <label className={lblCls} style={lblSty}>
-                                                        Aufenthalt: Radius (m)
+                                                        {t('cfg.map.stayRadius')}
                                                     </label>
                                                     <input
                                                         type="number"
@@ -625,7 +624,7 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                                 </div>
                                                 <div>
                                                     <label className={lblCls} style={lblSty}>
-                                                        Aufenthalt: ab Minuten
+                                                        {t('cfg.map.stayMinutes')}
                                                     </label>
                                                     <input
                                                         type="number"
@@ -644,10 +643,7 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                                 className="text-[10px] pl-3"
                                                 style={{ color: 'var(--text-secondary)', opacity: 0.6 }}
                                             >
-                                                Für die erste sichtbare Strecke (JSON oder Verlauf, mit Zeitstempeln).
-                                                Adressen kommen von OpenStreetMap (Photon); liegt ein Aufenthalt an
-                                                einem Marker mit festen Koordinaten oder Adresse, erscheint dessen Name
-                                                mit ★.
+                                                {t('cfg.map.timelineHint')}
                                             </p>
                                         </>
                                     )}
@@ -669,7 +665,11 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                                     onClick={() => toggleItem(l.id)}
                                                     className="p-1 rounded hover:opacity-80 shrink-0"
                                                     style={{ color: 'var(--text-secondary)' }}
-                                                    title={isItemOpen(l.id) ? 'Einklappen' : 'Ausklappen'}
+                                                    title={
+                                                        isItemOpen(l.id)
+                                                            ? t('wf.collapse.collapse')
+                                                            : t('wf.collapse.expand')
+                                                    }
                                                     aria-expanded={isItemOpen(l.id)}
                                                     data-aura-map-item-toggle
                                                 >
@@ -687,7 +687,7 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                                     onChange={(e) =>
                                                         patchLine(idx, { label: e.target.value || undefined })
                                                     }
-                                                    placeholder="Bezeichnung (optional)"
+                                                    placeholder={t('cfg.map.lineLabelPh')}
                                                     className={`${iCls} flex-1 min-w-0`}
                                                     style={iSty}
                                                 />
@@ -699,7 +699,7 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                                         background: 'var(--app-bg)',
                                                         border: '1px solid var(--app-border)',
                                                     }}
-                                                    title="Linienfarbe"
+                                                    title={t('cfg.map.lineColor')}
                                                 />
                                                 <input
                                                     type="number"
@@ -712,14 +712,14 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                                     placeholder="4"
                                                     className="w-12 text-xs rounded-lg px-1.5 py-2 focus:outline-none shrink-0"
                                                     style={iSty}
-                                                    title="Linienstärke (px)"
+                                                    title={t('cfg.map.lineWidth')}
                                                 />
                                                 <button
                                                     type="button"
                                                     onClick={() => removeLine(idx)}
                                                     className="p-1.5 rounded-lg hover:opacity-80 shrink-0"
                                                     style={{ color: 'var(--danger, #ef4444)' }}
-                                                    title="Linie entfernen"
+                                                    title={t('cfg.map.removeLine')}
                                                 >
                                                     <Trash2 size={14} />
                                                 </button>
@@ -737,7 +737,7 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                                     >
                                                         {LINE_SOURCES.map((opt) => (
                                                             <option key={opt.value} value={opt.value}>
-                                                                {opt.label}
+                                                                {t(opt.labelKey)}
                                                             </option>
                                                         ))}
                                                     </select>
@@ -746,11 +746,11 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                                         reason={
                                                             o.lineChips === true
                                                                 ? undefined
-                                                                : 'Nur mit „Linien per Chips umschalten“'
+                                                                : t('cfg.map.lineMarkerUnavailable')
                                                         }
                                                     >
                                                         <label className={lblCls} style={lblSty}>
-                                                            Chip schaltet auch diese Markierung
+                                                            {t('cfg.map.lineMarker')}
                                                         </label>
                                                         <select
                                                             value={l.markerId ?? ''}
@@ -762,7 +762,7 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                                             className={iCls}
                                                             style={iSty}
                                                         >
-                                                            <option value="">– keine –</option>
+                                                            <option value="">{t('cfg.map.none')}</option>
                                                             {markers.map((m) => (
                                                                 <option key={m.id} value={m.id}>
                                                                     {m.label || m.id}
@@ -779,8 +779,8 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                                                         <div key={field}>
                                                                             <label className={lblCls} style={lblSty}>
                                                                                 {field === 'fromMarkerId'
-                                                                                    ? 'Start'
-                                                                                    : 'Ziel'}
+                                                                                    ? t('cfg.map.routeFrom')
+                                                                                    : t('cfg.map.routeTo')}
                                                                             </label>
                                                                             <select
                                                                                 value={l[field] ?? ''}
@@ -793,7 +793,9 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                                                                 className={iCls}
                                                                                 style={iSty}
                                                                             >
-                                                                                <option value="">– Marker –</option>
+                                                                                <option value="">
+                                                                                    {t('cfg.map.pickMarker')}
+                                                                                </option>
                                                                                 {markers.map((m) => (
                                                                                     <option key={m.id} value={m.id}>
                                                                                         {m.label || m.id}
@@ -806,7 +808,7 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                                             </div>
                                                             <div>
                                                                 <label className={lblCls} style={lblSty}>
-                                                                    Fortbewegung
+                                                                    {t('cfg.map.profile')}
                                                                 </label>
                                                                 <select
                                                                     value={l.profile ?? 'car'}
@@ -823,7 +825,7 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                                                 >
                                                                     {ROUTE_PROFILES.map((p) => (
                                                                         <option key={p.value} value={p.value}>
-                                                                            {p.label}
+                                                                            {t(p.labelKey)}
                                                                         </option>
                                                                     ))}
                                                                 </select>
@@ -832,9 +834,7 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                                                 className="text-[10px]"
                                                                 style={{ color: 'var(--text-secondary)', opacity: 0.6 }}
                                                             >
-                                                                Berechnet über OpenStreetMap (OSRM, FOSSGIS) entlang der
-                                                                Straßen. Bewegt sich ein Marker, wird die Route
-                                                                höchstens alle 30 s neu berechnet.
+                                                                {t('cfg.map.routeHint')}
                                                             </p>
                                                         </>
                                                     )}
@@ -845,8 +845,8 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                                                 value={l.dp ?? ''}
                                                                 placeholder={
                                                                     l.source === 'json'
-                                                                        ? 'DP mit Punkteliste (JSON)'
-                                                                        : 'Positions-DP mit Verlauf'
+                                                                        ? t('cfg.map.lineJsonDpPh')
+                                                                        : t('cfg.map.lineHistoryDpPh')
                                                                 }
                                                                 onChange={(v) => patchLine(idx, { dp: v || undefined })}
                                                                 onPick={() => onPickLineDp(idx)}
@@ -856,8 +856,10 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                                                 style={{ color: 'var(--text-secondary)', opacity: 0.6 }}
                                                             >
                                                                 {l.source === 'json'
-                                                                    ? 'Liste von Punkten ({ "lat", "lon", "timestamp", "speed", "accuracy" }), auch unter "points" in einem Objekt mit "name"/"lineColor", oder GeoJSON.'
-                                                                    : 'DP mit Position als JSON-Objekt oder "lat,lon" und aktivem History-/InfluxDB-/SQL-Adapter.'}
+                                                                    ? t('cfg.map.lineJsonHint', {
+                                                                          v: '{ "lat", "lon", "timestamp", "speed", "accuracy" }',
+                                                                      })
+                                                                    : t('cfg.map.lineHistoryHint')}
                                                             </p>
                                                             {l.source === 'json' && (
                                                                 <input
@@ -868,7 +870,7 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                                                             pointsPath: e.target.value || undefined,
                                                                         })
                                                                     }
-                                                                    placeholder="Pfad zur Liste (leer = automatisch)"
+                                                                    placeholder={t('cfg.map.pointsPathPh')}
                                                                     className={`${iCls} font-mono`}
                                                                     style={iSty}
                                                                 />
@@ -882,7 +884,7 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                                                             latPath: e.target.value || undefined,
                                                                         })
                                                                     }
-                                                                    placeholder="Lat-Schlüssel (auto)"
+                                                                    placeholder={t('cfg.map.latPathPh')}
                                                                     className={`${iCls} font-mono`}
                                                                     style={iSty}
                                                                 />
@@ -894,7 +896,7 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                                                             lonPath: e.target.value || undefined,
                                                                         })
                                                                     }
-                                                                    placeholder="Lon-Schlüssel (auto)"
+                                                                    placeholder={t('cfg.map.lonPathPh')}
                                                                     className={`${iCls} font-mono`}
                                                                     style={iSty}
                                                                 />
@@ -904,7 +906,7 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                                                     <div className="grid grid-cols-2 gap-1">
                                                                         <div>
                                                                             <label className={lblCls} style={lblSty}>
-                                                                                Zeitraum (Std., ohne Chips)
+                                                                                {t('cfg.map.historyHours')}
                                                                             </label>
                                                                             <input
                                                                                 type="number"
@@ -924,7 +926,7 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                                                         </div>
                                                                         <div>
                                                                             <label className={lblCls} style={lblSty}>
-                                                                                Max. Punkte
+                                                                                {t('cfg.map.maxPoints')}
                                                                             </label>
                                                                             <input
                                                                                 type="number"
@@ -952,7 +954,7 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                                                                     e.target.value.trim() || undefined,
                                                                             })
                                                                         }
-                                                                        placeholder="History-Instanz (leer = automatisch, z.B. history.0)"
+                                                                        placeholder={t('cfg.map.historyInstancePh')}
                                                                         className={`${iCls} font-mono`}
                                                                         style={iSty}
                                                                     />
@@ -960,8 +962,7 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                                             )}
                                                             <div className="flex items-center justify-between gap-2">
                                                                 <label className="text-[11px]" style={lblSty}>
-                                                                    Einzelne Punkte anzeigen (Klick: Zeit, Tempo,
-                                                                    Genauigkeit)
+                                                                    {t('cfg.map.showPoints')}
                                                                 </label>
                                                                 <Toggle
                                                                     value={l.showPoints === true}
@@ -987,18 +988,13 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                     </div>
                 </SubGroup>
                 {/* Range chips + paging like the charts, shared through the link group (#929). */}
-                <SubGroup title="Zeitraum">
+                <SubGroup title={t('echart.timeRange')}>
                     <div data-aura-map-time-settings>
                         <Unavailable
-                            reason={
-                                lines.some((l) => l.source !== 'route')
-                                    ? undefined
-                                    : 'Gilt für aufgezeichnete Strecken (Verlauf oder Punkteliste) – noch keine angelegt.'
-                            }
+                            reason={lines.some((l) => l.source !== 'route') ? undefined : t('cfg.map.rangeUnavailable')}
                         >
                             <p className="text-[10px] mb-1" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
-                                Mit Chips oder Blättern zeigen aufgezeichnete Strecken diesen Zeitraum statt des
-                                Zeitraums der Linie. {'Lange Strecken werden auf „Max. Punkte“ vereinfacht.'}
+                                {t('cfg.map.rangeHint')}
                             </p>
                             <RangeChipsEditor
                                 value={o.rangeChips}
@@ -1014,7 +1010,7 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                     </div>
                 </SubGroup>
                 <SubGroup
-                    title="Schnellzugriff-Chips"
+                    title={t('cfg.map.quickViews')}
                     count={String(quickViews.length)}
                     action={
                         <button
@@ -1023,22 +1019,20 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                             className="flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] normal-case tracking-normal hover:opacity-80"
                             style={{ background: 'var(--accent)', color: '#fff' }}
                         >
-                            <Plus size={12} /> Chip
+                            <Plus size={12} /> {t('cfg.map.addChip')}
                         </button>
                     }
                 >
                     <div>
                         {quickViews.length === 0 ? (
                             <p className="text-[10px]" style={{ color: 'var(--text-secondary)', opacity: 0.6 }}>
-                                Chips springen per Klick zu einer festen Position auf der Karte (z.B.{' '}
-                                {'„Zuhause“, „Büro“'}
-                                ).
+                                {t('cfg.map.quickViewsEmpty')}
                             </p>
                         ) : (
                             <>
                                 <div className="mb-2">
                                     <label className={lblCls} style={lblSty}>
-                                        Position der Chips
+                                        {t('cfg.map.chipsPosition')}
                                     </label>
                                     <select
                                         value={chipsPosition}
@@ -1046,15 +1040,15 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                         className={iCls}
                                         style={iSty}
                                     >
-                                        <option value="overlay">Über der Karte (Overlay)</option>
-                                        <option value="below">Unter der Karte</option>
+                                        <option value="overlay">{t('cfg.map.chipsOverlay')}</option>
+                                        <option value="below">{t('cfg.map.chipsBelow')}</option>
                                     </select>
                                 </div>
 
                                 {chipsPosition === 'overlay' && (
                                     <div className="mb-2">
                                         <label className={lblCls} style={lblSty}>
-                                            Ecke des Overlays
+                                            {t('cfg.map.chipsCorner')}
                                         </label>
                                         <select
                                             value={chipsCorner}
@@ -1064,7 +1058,7 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                         >
                                             {CORNER_LABELS.map((c) => (
                                                 <option key={c.value} value={c.value}>
-                                                    {c.label}
+                                                    {t(c.labelKey)}
                                                 </option>
                                             ))}
                                         </select>
@@ -1087,7 +1081,11 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                                     onClick={() => toggleItem(v.id)}
                                                     className="p-1 rounded hover:opacity-80 shrink-0"
                                                     style={{ color: 'var(--text-secondary)' }}
-                                                    title={isItemOpen(v.id) ? 'Einklappen' : 'Ausklappen'}
+                                                    title={
+                                                        isItemOpen(v.id)
+                                                            ? t('wf.collapse.collapse')
+                                                            : t('wf.collapse.expand')
+                                                    }
                                                     aria-expanded={isItemOpen(v.id)}
                                                     data-aura-map-item-toggle
                                                 >
@@ -1103,7 +1101,7 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                                     type="text"
                                                     value={v.label ?? ''}
                                                     onChange={(e) => patchQuickView(idx, { label: e.target.value })}
-                                                    placeholder="Bezeichnung (z.B. Zuhause)"
+                                                    placeholder={t('cfg.map.chipLabelPh')}
                                                     className={`${iCls} flex-1 min-w-0`}
                                                     style={iSty}
                                                 />
@@ -1114,7 +1112,7 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                                     placeholder="📍"
                                                     className="w-10 text-center text-base rounded-lg px-1 py-1 focus:outline-none"
                                                     style={iSty}
-                                                    title="Emoji"
+                                                    title={t('cfg.map.emoji')}
                                                 />
                                                 <ColorPicker
                                                     value={v.color ?? '#2563eb'}
@@ -1124,14 +1122,14 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                                         background: 'var(--app-bg)',
                                                         border: '1px solid var(--app-border)',
                                                     }}
-                                                    title="Farbe"
+                                                    title={t('wf.edit.header.color')}
                                                 />
                                                 <button
                                                     type="button"
                                                     onClick={() => removeQuickView(idx)}
                                                     className="p-1.5 rounded-lg hover:opacity-80 shrink-0"
                                                     style={{ color: 'var(--danger, #ef4444)' }}
-                                                    title="Chip entfernen"
+                                                    title={t('cfg.map.removeChip')}
                                                 >
                                                     <Trash2 size={14} />
                                                 </button>
@@ -1141,7 +1139,7 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                                 <>
                                                     <div className="flex items-center justify-between gap-2">
                                                         <label className="text-[11px]" style={lblSty}>
-                                                            Farbe als Füllung (statt nur Rahmen)
+                                                            {t('cfg.map.chipFilled')}
                                                         </label>
                                                         <Toggle
                                                             value={v.filled === true}
@@ -1165,7 +1163,7 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                                     >
                                                         {MODE_LABELS.map((opt) => (
                                                             <option key={opt.value} value={opt.value}>
-                                                                {opt.label}
+                                                                {t(opt.labelKey)}
                                                             </option>
                                                         ))}
                                                     </select>
@@ -1174,7 +1172,9 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                                         <>
                                                             <DpField
                                                                 value={v.jsonDp ?? ''}
-                                                                placeholder="z.B. tr-064.0.location"
+                                                                placeholder={t('cfg.map.egPh', {
+                                                                    v: 'tr-064.0.location',
+                                                                })}
                                                                 onChange={(val) =>
                                                                     patchQuickView(idx, { jsonDp: val || undefined })
                                                                 }
@@ -1184,9 +1184,9 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                                                 className="text-[10px]"
                                                                 style={{ color: 'var(--text-secondary)', opacity: 0.6 }}
                                                             >
-                                                                DP mit Objekt/JSON wie {'{ "lat": 52.5, "lon": 13.4 }'}{' '}
-                                                                – Schlüssel lat/latitude und lon/lng/longitude werden
-                                                                automatisch erkannt.
+                                                                {t('cfg.map.jsonHintA')}{' '}
+                                                                {'{ "lat": 52.5, "lon": 13.4 }'}{' '}
+                                                                {t('cfg.map.jsonHintB')}
                                                             </p>
                                                         </>
                                                     )}
@@ -1195,7 +1195,7 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                                         <div className="grid grid-cols-1 gap-1">
                                                             <DpField
                                                                 value={v.latDp ?? ''}
-                                                                placeholder="Latitude-DP"
+                                                                placeholder={t('cfg.map.latDpPh')}
                                                                 onChange={(val) =>
                                                                     patchQuickView(idx, { latDp: val || undefined })
                                                                 }
@@ -1203,7 +1203,7 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                                             />
                                                             <DpField
                                                                 value={v.lonDp ?? ''}
-                                                                placeholder="Longitude-DP"
+                                                                placeholder={t('cfg.map.lonDpPh')}
                                                                 onChange={(val) =>
                                                                     patchQuickView(idx, { lonDp: val || undefined })
                                                                 }
@@ -1222,7 +1222,7 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                                                         address: e.target.value || undefined,
                                                                     })
                                                                 }
-                                                                placeholder="z.B. Marienplatz 1, München"
+                                                                placeholder={t('cfg.map.addressPh')}
                                                                 className={iCls}
                                                                 style={iSty}
                                                             />
@@ -1230,8 +1230,7 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                                                 className="text-[10px]"
                                                                 style={{ color: 'var(--text-secondary)', opacity: 0.6 }}
                                                             >
-                                                                Wird per OpenStreetMap (Photon) in Koordinaten
-                                                                umgewandelt.
+                                                                {t('cfg.map.addressHintShort')}
                                                             </p>
                                                         </>
                                                     )}
@@ -1250,7 +1249,7 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                                                                 : Number(e.target.value),
                                                                     })
                                                                 }
-                                                                placeholder="Lat (z.B. 52.52)"
+                                                                placeholder={t('cfg.map.latPh')}
                                                                 className={iCls}
                                                                 style={iSty}
                                                             />
@@ -1266,7 +1265,7 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                                                                 : Number(e.target.value),
                                                                     })
                                                                 }
-                                                                placeholder="Lon (z.B. 13.405)"
+                                                                placeholder={t('cfg.map.lonPh')}
                                                                 className={iCls}
                                                                 style={iSty}
                                                             />
@@ -1275,7 +1274,7 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
 
                                                     <div>
                                                         <label className={lblCls} style={lblSty}>
-                                                            Zoomstufe beim Springen (1–{MAX_MAP_ZOOM}, optional)
+                                                            {t('cfg.map.chipZoom', { max: MAX_MAP_ZOOM })}
                                                         </label>
                                                         <input
                                                             type="number"
@@ -1290,7 +1289,7 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                                                             : Number(e.target.value),
                                                                 })
                                                             }
-                                                            placeholder="aktuelle Zoomstufe beibehalten"
+                                                            placeholder={t('cfg.map.chipZoomPh')}
                                                             className={iCls}
                                                             style={iSty}
                                                         />
@@ -1306,10 +1305,10 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                 </SubGroup>
             </ConfigSection>
             <ConfigSection title={t('cfg.section.settings')} sectionKey="settings">
-                <SubGroup title="Kartentyp">
+                <SubGroup title={t('cfg.map.style')}>
                     <div>
                         <label className={lblCls} style={lblSty}>
-                            Kartentyp
+                            {t('cfg.map.style')}
                         </label>
                         <select
                             value={styleValue}
@@ -1319,7 +1318,7 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                         >
                             {MAP_STYLES.map((s) => (
                                 <option key={s.value} value={s.value}>
-                                    {s.label}
+                                    {t(s.labelKey)}
                                 </option>
                             ))}
                         </select>
@@ -1328,7 +1327,7 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                         <div className="space-y-2" data-aura-map-custom-tiles>
                             <div>
                                 <label className={lblCls} style={lblSty}>
-                                    URL-Vorlage
+                                    {t('cfg.map.tileUrl')}
                                 </label>
                                 <input
                                     type="text"
@@ -1349,16 +1348,21 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                     }}
                                 >
                                     {!tileUrl
-                                        ? 'Ohne URL zeigt die Karte den Standard-Kartentyp.'
+                                        ? t('cfg.map.tileUrlEmpty')
                                         : missingPlaceholders.length
-                                          ? `Es fehlt: ${missingPlaceholders.join(' ')}`
-                                          : 'Platzhalter {z}/{x}/{y}, optional {s} für Subdomains (a, b, c).'}
+                                          ? t('cfg.map.tileUrlMissing', { list: missingPlaceholders.join(' ') })
+                                          : t('cfg.map.tileUrlHint', {
+                                                z: '{z}',
+                                                x: '{x}',
+                                                y: '{y}',
+                                                s: '{s}',
+                                            })}
                                 </p>
                             </div>
                             <div className="grid grid-cols-2 gap-1">
                                 <div>
                                     <label className={lblCls} style={lblSty}>
-                                        Min. Zoom
+                                        {t('cfg.map.tileMinZoom')}
                                     </label>
                                     <input
                                         type="number"
@@ -1373,7 +1377,7 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                 </div>
                                 <div>
                                     <label className={lblCls} style={lblSty}>
-                                        Max. Zoom
+                                        {t('cfg.map.tileMaxZoom')}
                                     </label>
                                     <input
                                         type="number"
@@ -1388,12 +1392,11 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                                 </div>
                             </div>
                             <p className="text-[10px] -mt-1" style={{ color: 'var(--text-secondary)', opacity: 0.6 }}>
-                                Die Stufen, für die der Server Kacheln hat. Weiter hinein oder hinaus lässt sich die
-                                Karte nicht zoomen.
+                                {t('cfg.map.tileZoomHint')}
                             </p>
                             <div>
                                 <label className={lblCls} style={lblSty}>
-                                    Quellenangabe
+                                    {t('cfg.map.attribution')}
                                 </label>
                                 <input
                                     type="text"
@@ -1408,7 +1411,7 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                     )}
                     <div className="flex items-center justify-between">
                         <label className={lblCls} style={lblSty}>
-                            Ortsnamen auf Satellitenbild
+                            {t('cfg.map.satelliteLabels')}
                         </label>
                         <Toggle
                             value={o.satelliteLabels !== false}
@@ -1416,16 +1419,16 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                         />
                     </div>
                 </SubGroup>
-                <SubGroup title="Ansicht">
+                <SubGroup title={t('cfg.map.view')}>
                     <div className="flex items-center justify-between">
                         <label className={lblCls} style={lblSty}>
-                            Ansicht automatisch auf Marker zentrieren
+                            {t('cfg.map.followMarkers')}
                         </label>
                         <Toggle value={followMarkers} onToggle={() => set({ followMarkers: !followMarkers })} />
                     </div>
                     <div className="flex items-center justify-between">
                         <label className={lblCls} style={lblSty}>
-                            Marker am selben Ort nebeneinander zeigen
+                            {t('cfg.map.markerSpread')}
                         </label>
                         <Toggle
                             value={o.markerSpread !== false}
@@ -1465,7 +1468,9 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                     {/* ── Zoom level (fixed zoom when not following; max zoom cap when following) ── */}
                     <div>
                         <label className={lblCls} style={lblSty}>
-                            {followMarkers ? 'Maximale Zoomstufe' : 'Zoomstufe'} (1–{isCustom ? tileMax : MAX_MAP_ZOOM})
+                            {t(followMarkers ? 'cfg.map.maxZoom' : 'cfg.map.zoom', {
+                                max: isCustom ? tileMax : MAX_MAP_ZOOM,
+                            })}
                         </label>
                         <input
                             type="number"
@@ -1473,14 +1478,12 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
                             max={isCustom ? tileMax : MAX_MAP_ZOOM}
                             value={(o.zoom as number | undefined) ?? ''}
                             onChange={(e) => set({ zoom: e.target.value === '' ? undefined : Number(e.target.value) })}
-                            placeholder={followMarkers ? 'automatisch' : '6'}
+                            placeholder={followMarkers ? t('cfg.map.zoomAuto') : '6'}
                             className={iCls}
                             style={iSty}
                         />
                         <p className="text-[10px] mt-0.5" style={{ color: 'var(--text-secondary)', opacity: 0.6 }}>
-                            {followMarkers
-                                ? 'Begrenzt, wie weit beim automatischen Zentrieren hineingezoomt wird. Leer = automatisch.'
-                                : 'Feste Zoomstufe der Karte. Höher = näher; ab etwa 19 werden die Kacheln vergrößert.'}
+                            {followMarkers ? t('cfg.map.maxZoomHint') : t('cfg.map.zoomHint')}
                         </p>
                     </div>
                 </SubGroup>

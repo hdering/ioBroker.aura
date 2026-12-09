@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { ColorPicker } from '../../common/ColorPicker';
+import { useT } from '../../../i18n';
 
 /**
  * Small field primitives shared by the static and the dynamic list config.
@@ -78,6 +79,7 @@ export function ColorField({
     fallback: string;
     onChange: (v: string | undefined) => void;
 }) {
+    const t = useT();
     return (
         <div>
             <label className="text-[9px] block mb-0.5" style={{ color: 'var(--text-secondary)' }}>
@@ -100,7 +102,7 @@ export function ColorField({
                 {value ? (
                     <button
                         onClick={() => onChange(undefined)}
-                        title="Zurücksetzen"
+                        title={t('common.reset')}
                         className="text-[9px] px-1.5 py-0.5 rounded hover:opacity-70"
                         style={{
                             background: 'var(--app-bg)',

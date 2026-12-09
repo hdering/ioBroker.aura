@@ -290,7 +290,7 @@ export function AirControlConfig({ config, onConfigChange }: Props) {
                 </SubGroup>
             </ConfigSection>
             <ConfigSection title={t('cfg.section.settings')} sectionKey="settings">
-                <SubGroup title={'Temperaturbereich'}>
+                <SubGroup title={t('cfg.airControl.tempRange')}>
                     <div className="grid grid-cols-3 gap-1.5">
                         <div>
                             <label className={labelCls} style={labelStyle}>

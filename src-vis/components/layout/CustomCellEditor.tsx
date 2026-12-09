@@ -20,7 +20,7 @@ import { JsonPathButton } from '../config/JsonPathButton';
 import type { CustomCell, StatusItem, WidgetType } from '../../types';
 import { WidgetCellEditor } from './WidgetCellEditor';
 import { COMPONENT_OPTIONS, componentOptionLabel } from '../../utils/customGridComponents';
-import { t as tr } from '../../i18n';
+import { t as tr, useT, type TranslationKey } from '../../i18n';
 import { STATUS_ITEM_CELL_PREFIX } from '../widgets/StatusBadges';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { CLICKABLE_CELL_TYPES, CONTENT_BG_TYPES } from '../widgets/CustomGridView';
@@ -48,29 +48,35 @@ const ENTRY_KEY_OPTION: Record<keyof EnumJsonKeys, string> = {
     image: 'entriesImageKey',
 };
 
+const CELL_LABEL_KEYS: Record<string, TranslationKey> = {
+    title: 'cond.setTitle',
+    value: 'cond.value',
+    unit: 'wf.edit.unit',
+    text: 'cond.colorText',
+    field: 'dashboard.brokenDps.colField',
+    component: 'cfg.cellEditor.type.component',
+    switch: 'endpoints.dp.typeSwitch',
+    slider: 'cfg.cellEditor.type.slider',
+    'state-icon': 'cgc.statusIcon',
+    datepicker: 'cfg.cellEditor.type.datepicker',
+    input: 'cfg.cellEditor.type.input',
+    progress: 'cfg.cellEditor.type.progress',
+    'state-text': 'cgc.statusText',
+    select: 'countdown.cfg.announceTarget.clients',
+    lastchange: 'listSort.mode.lastChange',
+    widget: 'echart.formatFollowChart',
+};
+
+/** Cell type → name. The translated names are getters, so every read follows the editor language. */
 export const CELL_LABELS: Record<string, string> = {
     empty: '–',
-    title: 'Titel',
-    value: 'Wert',
-    unit: 'Einheit',
-    text: 'Text',
     dp: 'DP',
-    field: 'Feld',
-    component: 'Aktion',
-    switch: 'Schalter',
-    slider: 'Regler',
     button: 'Button',
     icon: 'Icon',
-    'state-icon': 'Status-Icon',
-    datepicker: 'Datumswähler',
     stepper: 'Stepper',
-    input: 'Eingabe',
-    progress: 'Fortschritt',
-    'state-text': 'Status-Text',
-    select: 'Auswahl',
-    lastchange: 'Letzte Änderung',
-    widget: 'Diagramm',
 };
+for (const [type, key] of Object.entries(CELL_LABEL_KEYS))
+    Object.defineProperty(CELL_LABELS, type, { get: () => tr(key), enumerable: true });
 
 /** Has a 'component' entry in COMPONENT_OPTIONS for the given widget type. */
 export function hasComponentOptions(widgetType: WidgetType): boolean {
@@ -80,44 +86,48 @@ export function hasComponentOptions(widgetType: WidgetType): boolean {
 type CellOpt = { key: string; label: string };
 const sortDe = (a: CellOpt, b: CellOpt) => a.label.localeCompare(b.label, 'de');
 
+/** A picker entry whose label is looked up when read, so it follows the editor language. */
+function lbl(key: string, labelKey: TranslationKey, vars?: () => Record<string, string | number>): CellOpt {
+    return {
+        key,
+        get label() {
+            return tr(labelKey, vars?.());
+        },
+    };
+}
+
 // "Vom Widget (Haupt-DP)" — base items; 'component' added conditionally at render time
-const WIDGET_CELL_OPTS: CellOpt[] = (
-    [
-        { key: 'field', label: 'Widget-Feld' },
-        { key: 'title', label: 'Titel' },
-        { key: 'unit', label: 'Einheit (DP1)' },
-        { key: 'value', label: 'Hauptwert (DP1)' },
-    ] satisfies CellOpt[]
-).sort(sortDe);
+const WIDGET_CELL_OPTS: CellOpt[] = [
+    lbl('field', 'cfg.cellEditor.widgetField'),
+    lbl('title', 'cond.setTitle'),
+    lbl('unit', 'cfg.cellEditor.unitDp1'),
+    lbl('value', 'cfg.cellEditor.mainValueDp1'),
+] satisfies CellOpt[];
 
 // "Eigener Datenpunkt" — add new entries anywhere; list self-sorts.
 // NOTE: 'button' (Button (DP schreiben)) is deprecated — superseded by the
 // 'switch' cell's button control mode. Kept out of the picker but still
 // rendered (and editable) for existing configs; see deprecated option below.
-const OWN_DP_CELL_OPTS: CellOpt[] = (
-    [
-        { key: 'datepicker', label: 'Datumswähler' },
-        { key: 'dp', label: 'Datenpunkt-Wert' },
-        { key: 'input', label: 'Eingabefeld' },
-        { key: 'lastchange', label: 'Letzte Änderung' },
-        { key: 'progress', label: 'Fortschrittsbalken' },
-        { key: 'select', label: 'Auswahlfeld' },
-        { key: 'slider', label: 'Schieberegler' },
-        { key: 'state-icon', label: 'Status-Icon' },
-        { key: 'state-text', label: 'Status-Text' },
-        { key: 'stepper', label: 'Stepper +/−' },
-        { key: 'switch', label: 'Schalter' },
-    ] satisfies CellOpt[]
-).sort(sortDe);
+const OWN_DP_CELL_OPTS: CellOpt[] = [
+    lbl('datepicker', 'cfg.cellEditor.type.datepicker'),
+    lbl('dp', 'cfg.cellEditor.opt.dpValue'),
+    lbl('input', 'widget.input'),
+    lbl('lastchange', 'listSort.mode.lastChange'),
+    lbl('progress', 'countdown.cfg.showProgress'),
+    lbl('select', 'widget.enum'),
+    lbl('slider', 'theme.vars.elSlider'),
+    lbl('state-icon', 'cgc.statusIcon'),
+    lbl('state-text', 'cgc.statusText'),
+    { key: 'stepper', label: 'Stepper +/−' },
+    lbl('switch', 'endpoints.dp.typeSwitch'),
+] satisfies CellOpt[];
 
 // "Statisch" — add new entries anywhere; list self-sorts
-const STATIC_CELL_OPTS: CellOpt[] = (
-    [
-        { key: 'icon', label: 'Statisches Icon' },
-        { key: 'image', label: 'Bild (URL / Base64)' },
-        { key: 'text', label: 'Freitext' },
-    ] satisfies CellOpt[]
-).sort(sortDe);
+const STATIC_CELL_OPTS: CellOpt[] = [
+    lbl('icon', 'cfg.cellEditor.opt.staticIcon'),
+    lbl('image', 'cfg.cellEditor.opt.image'),
+    lbl('text', 'camera.slot.text'),
+] satisfies CellOpt[];
 
 /**
  * Kalender-Felder, die es fuer JEDEN sichtbaren Termin gibt. Das Widget haengt die
@@ -152,213 +162,205 @@ function splitEventKey(key: string): { base: string; index: number } {
 
 const FIELD_OPTIONS: Record<string, { key: string; label: string }[]> = {
     climate: [
-        { key: 'target', label: 'Solltemperatur' },
-        { key: 'humidity', label: 'Luftfeuchtigkeit' },
-        { key: 'pressure', label: 'Luftdruck' },
-        { key: 'average', label: 'Durchschnitt' },
-        { key: 'comfort', label: 'Komfort' },
-        { key: 'battery', label: 'Batterie' },
-        { key: 'reach', label: 'Erreichbarkeit' },
-        { key: 'window', label: 'Fenster' },
+        lbl('target', 'cfg.cellEditor.field.setpoint'),
+        lbl('humidity', 'weather.humidity'),
+        lbl('pressure', 'wf.weather.showPressure'),
+        lbl('average', 'cfg.cellEditor.field.average'),
+        lbl('comfort', 'cfg.cellEditor.field.comfort'),
+        lbl('battery', 'statusItems.fixedBattery'),
+        lbl('reach', 'statusItems.fixedReach'),
+        lbl('window', 'statusItems.fixedWindow'),
     ],
     calendar: [
-        { key: 'summary', label: 'Terminname' },
-        { key: 'date', label: 'Datum / Zeit' },
-        { key: 'time', label: 'Uhrzeit (von)' },
-        { key: 'endtime', label: 'Uhrzeit (bis)' },
-        { key: 'timespan', label: 'Uhrzeit von – bis' },
-        { key: 'calname', label: 'Kalendername' },
-        { key: 'location', label: 'Ort' },
-        { key: 'running', label: 'Laufzeit-Badge (mehrtägig)' },
-        { key: 'count', label: 'Anzahl Termine (gesamt)' },
-        { key: 'week', label: 'Kalenderwoche (Nr.)' },
-        { key: 'kw', label: 'Kalenderwoche (KW xx)' },
-        { key: 'kwnew', label: 'Kalenderwoche (nur bei Wochenwechsel)' },
-        { key: 'day', label: 'Tag des Termins (bei „jeden Tag einzeln“)' },
-        { key: 'daycount', label: 'Tage gesamt (bei „jeden Tag einzeln“)' },
+        lbl('summary', 'cfg.cellEditor.field.summary'),
+        lbl('date', 'cfg.cellEditor.field.dateTime'),
+        lbl('time', 'cfg.cellEditor.field.timeFrom'),
+        lbl('endtime', 'cfg.cellEditor.field.timeTo'),
+        lbl('timespan', 'cfg.cellEditor.field.timespan'),
+        lbl('calname', 'cfg.cellEditor.field.calname'),
+        lbl('location', 'dashboard.brokenDps.colLocation'),
+        lbl('running', 'cfg.cellEditor.field.running'),
+        lbl('count', 'cfg.cellEditor.field.count'),
+        lbl('week', 'cfg.cellEditor.field.week'),
+        lbl('kw', 'cfg.cellEditor.field.kw'),
+        lbl('kwnew', 'cfg.cellEditor.field.kwnew'),
+        lbl('day', 'cfg.cellEditor.field.day'),
+        lbl('daycount', 'cfg.cellEditor.field.daycount'),
     ],
     clock: [
-        { key: 'time', label: 'Uhrzeit' },
-        { key: 'date', label: 'Datum' },
-        { key: 'custom', label: 'Benutzerdefiniert' },
-        { key: 'city', label: '📍 Ort' },
-        { key: 'sunrise', label: '🌅 Sonnenaufgang' },
-        { key: 'sunset', label: '🌇 Sonnenuntergang' },
-        { key: 'week', label: 'Kalenderwoche (Nr.)' },
-        { key: 'kw', label: 'Kalenderwoche (KW xx)' },
-        { key: 'relative', label: '⏳ Relativ (in 3 h 12 min)' },
+        lbl('time', 'cfg.cellEditor.field.time'),
+        lbl('date', 'slideshow.caption.date'),
+        lbl('custom', 'windowContact.preset.custom'),
+        lbl('city', 'cfg.cellEditor.field.city'),
+        lbl('sunrise', 'cfg.cellEditor.field.sunrise'),
+        lbl('sunset', 'cfg.cellEditor.field.sunset'),
+        lbl('week', 'cfg.cellEditor.field.week'),
+        lbl('kw', 'cfg.cellEditor.field.kw'),
+        lbl('relative', 'cfg.cellEditor.field.relative'),
     ],
     value: [
-        { key: 'unit', label: 'Einheit' },
-        { key: 'battery', label: 'Batterie' },
-        { key: 'reach', label: 'Erreichbarkeit' },
+        lbl('unit', 'wf.edit.unit'),
+        lbl('battery', 'statusItems.fixedBattery'),
+        lbl('reach', 'statusItems.fixedReach'),
     ],
-    switch: [
-        { key: 'battery', label: 'Batterie' },
-        { key: 'reach', label: 'Erreichbarkeit' },
-    ],
+    switch: [lbl('battery', 'statusItems.fixedBattery'), lbl('reach', 'statusItems.fixedReach')],
     thermostat: [
-        { key: 'setpoint', label: 'Solltemperatur' },
-        { key: 'actual', label: 'Isttemperatur' },
-        { key: 'status', label: 'Heizstatus' },
-        { key: 'battery', label: 'Batterie' },
-        { key: 'reach', label: 'Erreichbarkeit' },
-        { key: 'window', label: 'Fenster' },
+        lbl('setpoint', 'cfg.cellEditor.field.setpoint'),
+        lbl('actual', 'cfg.cellEditor.field.actual'),
+        lbl('status', 'cfg.cellEditor.field.heatStatus'),
+        lbl('battery', 'statusItems.fixedBattery'),
+        lbl('reach', 'statusItems.fixedReach'),
+        lbl('window', 'statusItems.fixedWindow'),
     ],
     shutter: [
         { key: 'position', label: 'Position (%)' },
-        { key: 'tilt', label: 'Neigung (%)' },
+        lbl('tilt', 'cfg.cellEditor.field.tilt'),
         { key: 'status', label: 'Status' },
-        { key: 'moving', label: 'Fährt' },
-        { key: 'battery', label: 'Batterie' },
-        { key: 'reach', label: 'Erreichbarkeit' },
-        { key: 'window', label: 'Fenster' },
+        lbl('moving', 'cfg.cellEditor.field.moving'),
+        lbl('battery', 'statusItems.fixedBattery'),
+        lbl('reach', 'statusItems.fixedReach'),
+        lbl('window', 'statusItems.fixedWindow'),
     ],
     dimmer: [
-        { key: 'level', label: 'Helligkeit (%)' },
+        lbl('level', 'cfg.cellEditor.field.level'),
         { key: 'status', label: 'Status' },
-        { key: 'on', label: 'Ein/Aus' },
-        { key: 'battery', label: 'Batterie' },
-        { key: 'reach', label: 'Erreichbarkeit' },
+        lbl('on', 'cfg.cellEditor.field.onOff'),
+        lbl('battery', 'statusItems.fixedBattery'),
+        lbl('reach', 'statusItems.fixedReach'),
     ],
     gauge: [
-        { key: 'value', label: 'Wert' },
-        { key: 'unit', label: 'Einheit' },
-        { key: 'percent', label: 'Prozent' },
+        lbl('value', 'cond.value'),
+        lbl('unit', 'wf.edit.unit'),
+        lbl('percent', 'cfg.cellEditor.field.percent'),
         { key: 'min', label: 'Minimum' },
         { key: 'max', label: 'Maximum' },
     ],
-    echart: [
-        { key: 'current', label: 'Aktueller Wert' },
-        { key: 'unit', label: 'Einheit' },
-    ],
+    echart: [lbl('current', 'echart.showCurrentValue'), lbl('unit', 'wf.edit.unit')],
     windowcontact: [
-        { key: 'label', label: 'Status-Text' },
-        { key: 'open', label: 'Geöffnet' },
-        { key: 'tilted', label: 'Gekippt' },
-        { key: 'closed', label: 'Geschlossen' },
-        { key: 'lock', label: 'Schloss' },
-        { key: 'battery', label: 'Batterie' },
-        { key: 'reach', label: 'Erreichbarkeit' },
+        lbl('label', 'cgc.statusText'),
+        lbl('open', 'shutter.opened'),
+        lbl('tilted', 'windowContact.tilted'),
+        lbl('closed', 'stateImage.closed'),
+        lbl('lock', 'cfg.cellEditor.field.lock'),
+        lbl('battery', 'statusItems.fixedBattery'),
+        lbl('reach', 'statusItems.fixedReach'),
     ],
     binarysensor: [
-        { key: 'label', label: 'Status-Text' },
-        { key: 'active', label: 'Aktiv' },
-        { key: 'labelOn', label: 'Text aktiv' },
-        { key: 'labelOff', label: 'Text inaktiv' },
-        { key: 'battery', label: 'Batterie' },
-        { key: 'reach', label: 'Erreichbarkeit' },
+        lbl('label', 'cgc.statusText'),
+        lbl('active', 'theme.vars.elActive'),
+        lbl('labelOn', 'cfg.cellEditor.field.labelOn'),
+        lbl('labelOff', 'cfg.cellEditor.field.labelOff'),
+        lbl('battery', 'statusItems.fixedBattery'),
+        lbl('reach', 'statusItems.fixedReach'),
     ],
     stateimage: [
-        { key: 'label', label: 'Status-Text' },
-        { key: 'battery', label: 'Batterie' },
-        { key: 'reach', label: 'Erreichbarkeit' },
+        lbl('label', 'cgc.statusText'),
+        lbl('battery', 'statusItems.fixedBattery'),
+        lbl('reach', 'statusItems.fixedReach'),
     ],
     evcc: [
         { key: 'pvPower', label: 'Solar (kW)' },
-        { key: 'homePower', label: 'Verbrauch (kW)' },
-        { key: 'gridPower', label: 'Netz (kW)' },
-        { key: 'gridImport', label: 'Netzbezug' },
-        { key: 'gridExport', label: 'Netzeinspeisung' },
-        { key: 'batterySoc', label: 'Batterie (%)' },
-        { key: 'batteryPower', label: 'Batterie-Leistung' },
+        lbl('homePower', 'cfg.cellEditor.field.homePower'),
+        lbl('gridPower', 'cfg.cellEditor.field.gridPower'),
+        lbl('gridImport', 'evcc.bar.gridImport'),
+        lbl('gridExport', 'cfg.cellEditor.field.gridExport'),
+        lbl('batterySoc', 'cfg.cellEditor.field.batterySoc'),
+        lbl('batteryPower', 'evcc.slot.batteryPower'),
     ],
-    image: [
-        { key: 'url', label: 'Bild-URL' },
-        { key: 'dp', label: 'Datenpunkt-ID' },
-    ],
+    image: [lbl('url', 'cfg.cellEditor.field.imageUrl'), lbl('dp', 'cond.datapointId')],
     weather: (() => {
         const base: { key: string; label: string }[] = [
-            { key: 'title', label: 'Widget-Titel' },
-            { key: 'temp', label: 'Temperatur (mit °C)' },
-            { key: 'tempValue', label: 'Temperatur (nur Zahl)' },
-            { key: 'feelsLike', label: 'Gefühlt (mit °C)' },
-            { key: 'feelsLikeValue', label: 'Gefühlt (nur Zahl)' },
-            { key: 'feelsLikeLine', label: 'Gefühlt-Zeile (kombiniert)' },
-            { key: 'humidity', label: 'Luftfeuchtigkeit (mit %)' },
-            { key: 'humidityValue', label: 'Luftfeuchtigkeit (nur Zahl)' },
-            { key: 'humidityLine', label: 'Luftfeuchtigkeit-Zeile (💧 …)' },
-            { key: 'humidityCloud', label: 'Luftfeuchtigkeit + Bewölkung (Zeile)' },
-            { key: 'wind', label: 'Wind (mit km/h)' },
-            { key: 'windValue', label: 'Wind (nur Zahl)' },
-            { key: 'condition', label: 'Wetterlage' },
-            { key: 'emoji', label: 'Wetter-Emoji (Text)' },
-            { key: 'cloudCover', label: 'Bewölkung (mit %)' },
-            { key: 'cloudCoverValue', label: 'Bewölkung (nur Zahl)' },
-            { key: 'pressure', label: 'Luftdruck (mit hPa)' },
-            { key: 'pressureValue', label: 'Luftdruck (nur Zahl)' },
-            { key: 'rainNow', label: 'Regen aktuell (mit mm)' },
-            { key: 'rainNowValue', label: 'Regen aktuell (nur Zahl)' },
-            { key: 'rainLine', label: 'Regen-Zeile (💧 % · mm)' },
-            { key: 'location', label: 'Standort' },
-            { key: 'warningsLine', label: 'DWD-Warnungen (Text-Zeile)' },
+            lbl('title', 'cfg.cellEditor.field.widgetTitle'),
+            lbl('temp', 'cfg.cellEditor.field.w.temp'),
+            lbl('tempValue', 'cfg.cellEditor.field.w.tempValue'),
+            lbl('feelsLike', 'cfg.cellEditor.field.w.feelsLike'),
+            lbl('feelsLikeValue', 'cfg.cellEditor.field.w.feelsLikeValue'),
+            lbl('feelsLikeLine', 'cfg.cellEditor.field.w.feelsLikeLine'),
+            lbl('humidity', 'cfg.cellEditor.field.w.humidity'),
+            lbl('humidityValue', 'cfg.cellEditor.field.w.humidityValue'),
+            lbl('humidityLine', 'cfg.cellEditor.field.w.humidityLine'),
+            lbl('humidityCloud', 'cfg.cellEditor.field.w.humidityCloud'),
+            lbl('wind', 'cfg.cellEditor.field.w.wind'),
+            lbl('windValue', 'cfg.cellEditor.field.w.windValue'),
+            lbl('condition', 'cfg.cellEditor.field.w.condition'),
+            lbl('emoji', 'cfg.cellEditor.field.w.emoji'),
+            lbl('cloudCover', 'cfg.cellEditor.field.w.cloudCover'),
+            lbl('cloudCoverValue', 'cfg.cellEditor.field.w.cloudCoverValue'),
+            lbl('pressure', 'cfg.cellEditor.field.w.pressure'),
+            lbl('pressureValue', 'cfg.cellEditor.field.w.pressureValue'),
+            lbl('rainNow', 'cfg.cellEditor.field.w.rainNow'),
+            lbl('rainNowValue', 'cfg.cellEditor.field.w.rainNowValue'),
+            lbl('rainLine', 'cfg.cellEditor.field.w.rainLine'),
+            lbl('location', 'cfg.cellEditor.field.w.location'),
+            lbl('warningsLine', 'cfg.cellEditor.field.w.warningsLine'),
         ];
-        const dayLabel = (i: number) => (i === 0 ? 'Heute' : i === 1 ? 'Morgen' : `+${i} Tage`);
+        const dayLabel = (i: number) =>
+            i === 0 ? tr('weather.today') : i === 1 ? tr('calendar.tomorrow') : tr('cfg.cellEditor.day.plus', { n: i });
         for (let i = 0; i < 7; i++) {
-            const dl = dayLabel(i);
+            const dl = () => ({ day: dayLabel(i) });
             base.push(
-                { key: `day${i}`, label: `${dl} — Tagesname` },
-                { key: `emoji${i}`, label: `${dl} — Wetter-Emoji (Text)` },
-                { key: `condition${i}`, label: `${dl} — Wetterlage` },
-                { key: `tempMax${i}`, label: `${dl} — Max-Temperatur` },
-                { key: `tempMin${i}`, label: `${dl} — Min-Temperatur` },
-                { key: `tempRange${i}`, label: `${dl} — Min / Max` },
-                { key: `rainProb${i}`, label: `${dl} — Regenwahrsch. (%)` },
-                { key: `rainSum${i}`, label: `${dl} — Regenmenge (mm)` },
-                { key: `rainLine${i}`, label: `${dl} — Regen-Zeile (💧 % · mm)` },
+                lbl(`day${i}`, 'cfg.cellEditor.field.w.day.dayName', dl),
+                lbl(`emoji${i}`, 'cfg.cellEditor.field.w.day.emoji', dl),
+                lbl(`condition${i}`, 'cfg.cellEditor.field.w.day.condition', dl),
+                lbl(`tempMax${i}`, 'cfg.cellEditor.field.w.day.tempMax', dl),
+                lbl(`tempMin${i}`, 'cfg.cellEditor.field.w.day.tempMin', dl),
+                lbl(`tempRange${i}`, 'cfg.cellEditor.field.w.day.tempRange', dl),
+                lbl(`rainProb${i}`, 'cfg.cellEditor.field.w.day.rainProb', dl),
+                lbl(`rainSum${i}`, 'cfg.cellEditor.field.w.day.rainSum', dl),
+                lbl(`rainLine${i}`, 'cfg.cellEditor.field.w.day.rainLine', dl),
             );
         }
         base.push(
-            { key: 'dayTomorrow', label: '⏳ Morgen (alt) — Tagesname' },
-            { key: 'emojiTomorrow', label: '⏳ Morgen (alt) — Emoji' },
-            { key: 'conditionTomorrow', label: '⏳ Morgen (alt) — Wetterlage' },
-            { key: 'tempMaxTomorrow', label: '⏳ Morgen (alt) — Max' },
-            { key: 'tempMinTomorrow', label: '⏳ Morgen (alt) — Min' },
-            { key: 'tempRangeTomorrow', label: '⏳ Morgen (alt) — Min / Max' },
-            { key: 'rainProbTomorrow', label: '⏳ Morgen (alt) — Regenwahrsch.' },
-            { key: 'rainSumTomorrow', label: '⏳ Morgen (alt) — Regenmenge' },
-            { key: 'rainLineTomorrow', label: '⏳ Morgen (alt) — Regen-Zeile (💧 % · mm)' },
+            lbl('dayTomorrow', 'cfg.cellEditor.field.w.old.day'),
+            lbl('emojiTomorrow', 'cfg.cellEditor.field.w.old.emoji'),
+            lbl('conditionTomorrow', 'cfg.cellEditor.field.w.old.condition'),
+            lbl('tempMaxTomorrow', 'cfg.cellEditor.field.w.old.max'),
+            lbl('tempMinTomorrow', 'cfg.cellEditor.field.w.old.min'),
+            lbl('tempRangeTomorrow', 'cfg.cellEditor.field.w.old.range'),
+            lbl('rainProbTomorrow', 'cfg.cellEditor.field.w.old.rainProb'),
+            lbl('rainSumTomorrow', 'cfg.cellEditor.field.w.old.rainSum'),
+            lbl('rainLineTomorrow', 'cfg.cellEditor.field.w.old.rainLine'),
         );
         return base;
     })(),
     mediaplayer: [
-        { key: 'title', label: 'Titel' },
-        { key: 'artist', label: 'Künstler' },
+        lbl('title', 'cond.setTitle'),
+        lbl('artist', 'cfg.cellEditor.field.artist'),
         { key: 'album', label: 'Album' },
-        { key: 'source', label: 'Quelle / Player' },
-        { key: 'volume', label: 'Lautstärke (%)' },
-        { key: 'battery', label: 'Batterie' },
-        { key: 'reach', label: 'Erreichbarkeit' },
+        lbl('source', 'cfg.cellEditor.field.source'),
+        lbl('volume', 'slideshow.cfg.videoVolume'),
+        lbl('battery', 'statusItems.fixedBattery'),
+        lbl('reach', 'statusItems.fixedReach'),
     ],
     slider: [
-        { key: 'value', label: 'Wert' },
-        { key: 'unit', label: 'Einheit' },
+        lbl('value', 'cond.value'),
+        lbl('unit', 'wf.edit.unit'),
         { key: 'min', label: 'Minimum' },
         { key: 'max', label: 'Maximum' },
-        { key: 'battery', label: 'Batterie' },
-        { key: 'reach', label: 'Erreichbarkeit' },
+        lbl('battery', 'statusItems.fixedBattery'),
+        lbl('reach', 'statusItems.fixedReach'),
     ],
     knob: [
-        { key: 'value', label: 'Wert' },
-        { key: 'unit', label: 'Einheit' },
+        lbl('value', 'cond.value'),
+        lbl('unit', 'wf.edit.unit'),
         { key: 'min', label: 'Minimum' },
         { key: 'max', label: 'Maximum' },
-        { key: 'battery', label: 'Batterie' },
-        { key: 'reach', label: 'Erreichbarkeit' },
+        lbl('battery', 'statusItems.fixedBattery'),
+        lbl('reach', 'statusItems.fixedReach'),
     ],
-    httpRequest: [{ key: 'status', label: 'Status (letzter Request)' }],
+    httpRequest: [lbl('status', 'cfg.cellEditor.field.httpStatus')],
     timer: [
         { key: 'status', label: 'Status (X/Y)' },
-        { key: 'count', label: 'Anzahl Ereignisse' },
-        { key: 'enabled', label: 'Aktive Ereignisse' },
-        { key: 'target', label: 'Ziel-DP' },
-        { key: 'value', label: 'Ziel-Wert' },
+        lbl('count', 'cfg.cellEditor.field.timerCount'),
+        lbl('enabled', 'cfg.cellEditor.field.timerEnabled'),
+        lbl('target', 'cfg.cellEditor.field.targetDp'),
+        lbl('value', 'cfg.cellEditor.field.targetValue'),
     ],
     countdown: [
-        { key: 'remaining', label: 'Restzeit (Ziffern)' },
-        { key: 'state', label: 'Zustand (Text)' },
-        { key: 'duration', label: 'Eingestellte Dauer' },
-        { key: 'target', label: 'Ziel-DP' },
+        lbl('remaining', 'cfg.cellEditor.field.remaining'),
+        lbl('state', 'cfg.cellEditor.field.stateText'),
+        lbl('duration', 'cfg.cellEditor.field.duration'),
+        lbl('target', 'cfg.cellEditor.field.targetDp'),
     ],
 };
 
@@ -378,12 +380,13 @@ const STATE_FALSE_DEFAULT = 'var(--text-secondary)';
 
 /** Icon size slider for 'icon' / 'state-icon' cells — both render `fontSize` as the icon's px size (default 28). */
 function IconSizeRow({ cell, onChange }: { cell: CustomCell; onChange: (patch: Partial<CustomCell>) => void }) {
+    const t = useT();
     const size = cell.fontSize ?? 28;
     return (
         <div>
             <div className="flex items-center justify-between mb-1">
                 <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                    Icon-Größe
+                    {t('cond.setIconSize')}
                 </label>
                 <span className="text-[11px] tabular-nums" style={{ color: 'var(--text-primary)' }}>
                     {size} px
@@ -406,17 +409,18 @@ function IconSizeRow({ cell, onChange }: { cell: CustomCell; onChange: (patch: P
 /** Shared active-state detection editor: boolean coercion vs. an operator/value comparison.
  *  Used by 'state-icon' (#467) and by 'switch' / 'state-text' (#567). */
 function StateEvalRow({ cell, onChange }: { cell: CustomCell; onChange: (patch: Partial<CustomCell>) => void }) {
+    const t = useT();
     const mode = cell.stateMode ?? 'boolean';
     return (
         <div>
             <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                Auswertung
+                {t('cfg.cellEditor.evaluation')}
             </label>
             <div className="flex gap-1">
                 {(
                     [
                         ['boolean', 'Boolean'],
-                        ['condition', 'Bedingung'],
+                        ['condition', t('cfg.cellEditor.condition')],
                     ] as const
                 ).map(([m, lbl]) => (
                     <button
@@ -436,7 +440,7 @@ function StateEvalRow({ cell, onChange }: { cell: CustomCell; onChange: (patch: 
             {mode === 'condition' && (
                 <div className="flex gap-1 items-center mt-1.5">
                     <span className="text-[11px] shrink-0" style={{ color: 'var(--text-secondary)' }}>
-                        Wert
+                        {t('cond.value')}
                     </span>
                     <select
                         value={cell.stateOperator ?? '>'}
@@ -470,7 +474,7 @@ function StateEvalRow({ cell, onChange }: { cell: CustomCell; onChange: (patch: 
             )}
             {mode === 'boolean' && (
                 <p className="text-[10px] mt-1" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
-                    An bei true / 1 / "on". Andere Werte (z.B. "OPEN") über "Bedingung" mit == vergleichen.
+                    {t('cfg.cellEditor.boolHint')}
                 </p>
             )}
         </div>
@@ -540,6 +544,7 @@ export function CustomCellEditor({
 }: CustomCellEditorProps) {
     // Only for the small previews in this panel: a colour may be a light/dark
     // pair (#689), and a preview has to show the half that applies right now.
+    const t = useT();
     const dark = useIsDarkTheme();
     const preview = (v: string | undefined, fallback: string) => (v ? pickDual(v, dark) : fallback);
 
@@ -550,7 +555,7 @@ export function CustomCellEditor({
     // Select cell: import DP-value → label pairs from the datapoint's common.states.
     const importSelectStates = async () => {
         if (!cell.dpId) {
-            setImportStatus('Keine Datenpunkt-ID');
+            setImportStatus(t('cfg.cellEditor.noDpId'));
             return;
         }
         setImporting(true);
@@ -570,14 +575,14 @@ export function CustomCellEditor({
                 });
             }
             if (!parsed || Object.keys(parsed).length === 0) {
-                setImportStatus('Keine common.states am Datenpunkt');
+                setImportStatus(t('cfg.cellEditor.noStates'));
                 return;
             }
             const imported = Object.entries(parsed).map(([k, v]) => ({ value: String(k), label: String(v) }));
             onChange({ entries: imported });
-            setImportStatus(`${imported.length} Einträge importiert`);
+            setImportStatus(t('cfg.cellEditor.imported', { n: imported.length }));
         } catch (err) {
-            setImportStatus('Fehler beim Lesen des DP');
+            setImportStatus(t('cfg.cellEditor.readError'));
             console.error('[CustomCellEditor] states import failed', err);
         } finally {
             setImporting(false);
@@ -586,13 +591,17 @@ export function CustomCellEditor({
     return (
         <>
             <p className="text-[10px] font-medium" style={{ color: 'var(--text-secondary)' }}>
-                Zeile {Math.floor(index / cols) + 1}, Spalte {(index % cols) + 1} · CSS: .aura-custom-cell-{index}
+                {t('cfg.cellEditor.position', {
+                    row: Math.floor(index / cols) + 1,
+                    col: (index % cols) + 1,
+                    index,
+                })}
             </p>
 
             {/* Type */}
             <div>
                 <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                    Inhalt
+                    {t('alarm.cfg.pinPayload')}
                 </label>
                 <select
                     value={cell.type}
@@ -600,13 +609,13 @@ export function CustomCellEditor({
                     className={inputCls}
                     style={inputSty}
                 >
-                    <option value="empty">– leer –</option>
+                    <option value="empty">{t('cfg.cellEditor.empty')}</option>
                     {!isUniversal && (
-                        <optgroup label="Vom Widget (Haupt-DP)">
+                        <optgroup label={t('cfg.cellEditor.fromWidget')}>
                             {[
                                 ...WIDGET_CELL_OPTS,
                                 ...(COMPONENT_OPTIONS[widgetType]
-                                    ? [{ key: 'component', label: 'Aktion / Icon' }]
+                                    ? [{ key: 'component', label: t('cfg.cellEditor.actionIcon') }]
                                     : []),
                             ]
                                 .sort(sortDe)
@@ -617,25 +626,27 @@ export function CustomCellEditor({
                                 ))}
                         </optgroup>
                     )}
-                    {isUniversal && <option value="title">Titel</option>}
-                    <optgroup label="Eigener Datenpunkt">
-                        {OWN_DP_CELL_OPTS.map(({ key, label }) => (
+                    {isUniversal && <option value="title">{t('cond.setTitle')}</option>}
+                    <optgroup label={t('cfg.cellEditor.ownDp')}>
+                        {[...OWN_DP_CELL_OPTS].sort(sortDe).map(({ key, label }) => (
                             <option key={key} value={key}>
                                 {label}
                             </option>
                         ))}
                         {/* Deprecated: only shown when an existing cell still uses it. */}
-                        {cell.type === 'button' && <option value="button">Button (DP, veraltet)</option>}
+                        {cell.type === 'button' && (
+                            <option value="button">{t('cfg.cellEditor.deprecatedButton')}</option>
+                        )}
                     </optgroup>
-                    <optgroup label="Statisch">
-                        {STATIC_CELL_OPTS.map(({ key, label }) => (
+                    <optgroup label={t('cfg.cellEditor.static')}>
+                        {[...STATIC_CELL_OPTS].sort(sortDe).map(({ key, label }) => (
                             <option key={key} value={key}>
                                 {label}
                             </option>
                         ))}
                     </optgroup>
-                    <optgroup label="Eingebettet">
-                        <option value="widget">Diagramm</option>
+                    <optgroup label={t('cfg.cellEditor.embedded')}>
+                        <option value="widget">{t('echart.formatFollowChart')}</option>
                     </optgroup>
                 </select>
             </div>
@@ -664,7 +675,7 @@ export function CustomCellEditor({
                 <>
                     <div>
                         <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                            Bild-URL oder Base64
+                            {t('cfg.cellEditor.imageUrl')}
                         </label>
                         <div className="flex gap-1">
                             <input
@@ -683,7 +694,7 @@ export function CustomCellEditor({
                                     color: 'var(--text-secondary)',
                                     border: '1px solid var(--app-border)',
                                 }}
-                                title="Lokale Datei vom Server wählen"
+                                title={t('cfg.cellEditor.pickServerFile')}
                             >
                                 <FolderOpen size={13} />
                             </button>
@@ -695,22 +706,21 @@ export function CustomCellEditor({
                         )}
                         {!(cell.imageUrl ?? '').startsWith('aura-file:') && (
                             <p className="text-[10px] mt-1" style={{ color: 'var(--text-secondary)' }}>
-                                Tipp: Auch Base64-kodierte Bilder werden unterstützt — z.&nbsp;B. kleine Icons oder
-                                Logos ohne externen Server. Bei gesetztem Datenpunkt dient dies als Fallback.
+                                {t('cfg.cellEditor.base64Tip')}
                             </p>
                         )}
                         <ImagePathHint className="mt-1.5" values={[cell.imageUrl]} />
                     </div>
                     <div>
                         <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                            Bild aus Datenpunkt (optional)
+                            {t('bgImage.dp')}
                         </label>
                         <div className="flex gap-1">
                             <input
                                 type="text"
                                 value={cell.dpId ?? ''}
                                 onChange={(e) => onChange({ dpId: e.target.value || undefined })}
-                                placeholder="DP mit URL / Pfad / Base64"
+                                placeholder={t('cfg.cellEditor.imageDpPlaceholder')}
                                 className="flex-1 text-xs rounded-lg px-2 py-1.5 focus:outline-none"
                                 style={inputSty}
                             />
@@ -718,20 +728,19 @@ export function CustomCellEditor({
                                 onClick={() => onOpenDpPicker('dpId')}
                                 className="text-xs px-2 py-1.5 rounded-lg shrink-0"
                                 style={{ background: 'var(--accent)', color: '#fff', border: 'none' }}
-                                title="Datenpunkt wählen"
+                                title={t('cfg.cellEditor.pickDp')}
                             >
                                 <Database size={12} />
                             </button>
                         </div>
                         <p className="text-[10px] mt-1" style={{ color: 'var(--text-secondary)' }}>
-                            Der Wert des Datenpunkts liefert das Bild (URL, Pfad oder Base64) und hat Vorrang vor der
-                            festen URL oben. Leer = feste URL verwenden.
+                            {t('cfg.cellEditor.imageDpHint')}
                         </p>
                     </div>
                     <div className="flex gap-2">
                         <div className="flex-1">
                             <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                                Breite (px)
+                                {t('cfg.cellEditor.widthPx')}
                             </label>
                             <input
                                 type="number"
@@ -748,7 +757,7 @@ export function CustomCellEditor({
                         </div>
                         <div className="flex-1">
                             <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                                Höhe (px)
+                                {t('cfg.cellEditor.heightPx')}
                             </label>
                             <input
                                 type="number"
@@ -765,11 +774,11 @@ export function CustomCellEditor({
                         </div>
                     </div>
                     <p className="text-[10px] -mt-1" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
-                        Leer = Zelle füllen. Feste Pixel-Maße überschreiben die Zellengröße.
+                        {t('cfg.cellEditor.sizeHint')}
                     </p>
                     <div>
                         <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                            Darstellung
+                            {t('menuItem.idleReturn.show')}
                         </label>
                         <div className="flex gap-1">
                             {(['contain', 'cover', 'fill'] as const).map((fit) => {
@@ -785,7 +794,11 @@ export function CustomCellEditor({
                                             border: `1px solid ${active ? 'var(--accent)' : 'var(--app-border)'}`,
                                         }}
                                     >
-                                        {fit === 'contain' ? 'Einpassen' : fit === 'cover' ? 'Ausfüllen' : 'Strecken'}
+                                        {fit === 'contain'
+                                            ? t('cfg.cellEditor.fitContain')
+                                            : fit === 'cover'
+                                              ? t('cfg.cellEditor.fitCover')
+                                              : t('bgImage.fit.stretch')}
                                     </button>
                                 );
                             })}
@@ -815,7 +828,7 @@ export function CustomCellEditor({
                     return (
                         <div>
                             <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                                Widget-Feld
+                                {t('cfg.cellEditor.widgetField')}
                             </label>
                             {options.length > 0 ? (
                                 <select
@@ -824,7 +837,7 @@ export function CustomCellEditor({
                                     className={inputCls}
                                     style={inputSty}
                                 >
-                                    <option value="">– Feld wählen –</option>
+                                    <option value="">{t('cfg.cellEditor.chooseField')}</option>
                                     {options.map(({ key, label }) => (
                                         <option key={key} value={key}>
                                             {label}
@@ -836,7 +849,7 @@ export function CustomCellEditor({
                                     type="text"
                                     value={cell.fieldKey ?? ''}
                                     onChange={(e) => onChange({ fieldKey: e.target.value })}
-                                    placeholder="z.B. summary"
+                                    placeholder={t('cfg.cellEditor.eg', { example: 'summary' })}
                                     className={inputCls}
                                     style={inputSty}
                                 />
@@ -844,7 +857,7 @@ export function CustomCellEditor({
                             {indexed && (
                                 <div className="flex items-center gap-2 mt-1.5">
                                     <label className="text-[11px] shrink-0" style={{ color: 'var(--text-secondary)' }}>
-                                        Termin
+                                        {t('cfg.cellEditor.event')}
                                     </label>
                                     <input
                                         type="number"
@@ -856,7 +869,7 @@ export function CustomCellEditor({
                                         style={inputSty}
                                     />
                                     <span className="text-[10px]" style={{ color: 'var(--text-secondary)' }}>
-                                        1 = nächster Termin
+                                        {t('cfg.cellEditor.eventHint')}
                                     </span>
                                 </div>
                             )}
@@ -877,7 +890,7 @@ export function CustomCellEditor({
                               ...fixedOptions,
                               ...(statusItems ?? []).map((it) => ({
                                   key: STATUS_ITEM_CELL_PREFIX + it.id,
-                                  label: `Eigenes Symbol: ${it.label || it.dp || it.id}`,
+                                  label: t('cfg.cellEditor.ownSymbol', { name: it.label || it.dp || it.id }),
                               })),
                           ]
                         : fixedOptions;
@@ -897,7 +910,7 @@ export function CustomCellEditor({
                         <>
                             <div>
                                 <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                                    Aktion / Icon
+                                    {t('cfg.cellEditor.actionIcon')}
                                 </label>
                                 <select
                                     value={base}
@@ -905,7 +918,7 @@ export function CustomCellEditor({
                                     className={inputCls}
                                     style={inputSty}
                                 >
-                                    <option value="">– wählen –</option>
+                                    <option value="">{t('cfg.cellEditor.choose')}</option>
                                     {options.map(({ key, label }) => (
                                         <option key={key} value={key}>
                                             {label}
@@ -916,7 +929,7 @@ export function CustomCellEditor({
                             {indexed && (
                                 <div className="flex items-center gap-2">
                                     <label className="text-[11px] shrink-0" style={{ color: 'var(--text-secondary)' }}>
-                                        Termin
+                                        {t('cfg.cellEditor.event')}
                                     </label>
                                     <input
                                         type="number"
@@ -928,13 +941,13 @@ export function CustomCellEditor({
                                         style={inputSty}
                                     />
                                     <span className="text-[10px]" style={{ color: 'var(--text-secondary)' }}>
-                                        1 = nächster Termin
+                                        {t('cfg.cellEditor.eventHint')}
                                     </span>
                                 </div>
                             )}
                             <div className="flex items-center gap-2">
                                 <label className="text-[11px] shrink-0" style={{ color: 'var(--text-secondary)' }}>
-                                    Größe
+                                    {t('echart.controlSize')}
                                 </label>
                                 <input
                                     type="number"
@@ -950,7 +963,7 @@ export function CustomCellEditor({
                                     style={inputSty}
                                 />
                                 <span className="text-[10px]" style={{ color: 'var(--text-secondary)' }}>
-                                    px (leer = Zelle füllen)
+                                    {t('cfg.cellEditor.pxFill')}
                                 </span>
                             </div>
                         </>
@@ -972,14 +985,14 @@ export function CustomCellEditor({
                 cell.type === 'lastchange') && (
                 <div>
                     <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                        Datenpunkt
+                        {t('cond.srcDatapoint')}
                     </label>
                     <div className="flex gap-1">
                         <input
                             type="text"
                             value={cell.dpId ?? ''}
                             onChange={(e) => onChange({ dpId: e.target.value })}
-                            placeholder="z.B. hm-rpc.0.ABC.TEMP"
+                            placeholder={t('cfg.cellEditor.eg', { example: 'hm-rpc.0.ABC.TEMP' })}
                             className="flex-1 text-xs rounded-lg px-2 py-1.5 focus:outline-none"
                             style={inputSty}
                         />
@@ -1022,7 +1035,7 @@ export function CustomCellEditor({
                                     border: '1px solid var(--app-border)',
                                 }}
                             >
-                                {importing ? 'Lese …' : 'Aus common.states importieren'}
+                                {importing ? t('cfg.cellEditor.reading') : t('cfg.cellEditor.importStates')}
                             </button>
                             {importStatus && (
                                 <span className="text-[10px]" style={{ color: 'var(--text-secondary)' }}>
@@ -1038,7 +1051,7 @@ export function CustomCellEditor({
                 <>
                     <div>
                         <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                            Status-Datenpunkt (optional)
+                            {t('cfg.cellEditor.statusDp')}
                         </label>
                         <div className="flex gap-1">
                             <input
@@ -1047,8 +1060,8 @@ export function CustomCellEditor({
                                 onChange={(e) => onChange({ statusDpId: e.target.value || undefined })}
                                 placeholder={
                                     cell.type === 'slider'
-                                        ? 'z.B. mqtt.1.dimmer1.stat.Dimmer'
-                                        : 'z.B. mqtt.1.plug1.stat.POWER'
+                                        ? t('cfg.cellEditor.eg', { example: 'mqtt.1.dimmer1.stat.Dimmer' })
+                                        : t('cfg.cellEditor.eg', { example: 'mqtt.1.plug1.stat.POWER' })
                                 }
                                 className="flex-1 text-xs rounded-lg px-2 py-1.5 focus:outline-none"
                                 style={inputSty}
@@ -1068,8 +1081,8 @@ export function CustomCellEditor({
                         </div>
                         <p className="text-[10px] mt-1" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
                             {cell.type === 'slider'
-                                ? 'Reglerstellung, Wert und Bedingungen kommen von hier, geschrieben wird weiter auf den Datenpunkt oben. Leer = beides derselbe Datenpunkt.'
-                                : 'Zustand, Beschriftung und Farben kommen von hier, geschaltet wird weiter auf den Datenpunkt oben. Leer = beides derselbe Datenpunkt.'}
+                                ? t('cfg.cellEditor.statusDpSliderHint')
+                                : t('cfg.cellEditor.statusDpSwitchHint')}
                         </p>
                     </div>
                     {cell.type === 'switch' && <StateEvalRow cell={cell} onChange={onChange} />}
@@ -1079,14 +1092,14 @@ export function CustomCellEditor({
             {cell.type === 'switch' && (
                 <div>
                     <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                        An/Aus-Werte (optional)
+                        {t('cfg.cellEditor.onOffValues')}
                     </label>
                     <div className="flex gap-1">
                         <input
                             type="text"
                             value={cell.trueValue ?? ''}
                             onChange={(e) => onChange({ trueValue: e.target.value || undefined })}
-                            placeholder="AN: true"
+                            placeholder={t('cfg.cellEditor.onTrue')}
                             className={inputCls}
                             style={inputSty}
                         />
@@ -1094,13 +1107,13 @@ export function CustomCellEditor({
                             type="text"
                             value={cell.falseValue ?? ''}
                             onChange={(e) => onChange({ falseValue: e.target.value || undefined })}
-                            placeholder="AUS: false"
+                            placeholder={t('cfg.cellEditor.offFalse')}
                             className={inputCls}
                             style={inputSty}
                         />
                     </div>
                     <p className="text-[10px] mt-1" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
-                        Schreibwerte (z.B. 0/100, 0/255, true/false, an/aus). Leer = true/false.
+                        {t('cfg.cellEditor.writeValuesHint')}
                     </p>
                 </div>
             )}
@@ -1145,7 +1158,7 @@ export function CustomCellEditor({
                                 className="flex-1 truncate text-[11px]"
                                 style={{ color: name ? 'var(--text-primary)' : 'var(--text-secondary)' }}
                             >
-                                {name ?? 'Icon wählen…'}
+                                {name ?? t('cfg.cellEditor.pickIcon')}
                             </span>
                         </button>
                     );
@@ -1157,15 +1170,15 @@ export function CustomCellEditor({
                         <>
                             <div>
                                 <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                                    Bedienelement
+                                    {t('cfg.cellEditor.control')}
                                 </label>
                                 <div className="flex gap-1">
                                     {(
                                         [
-                                            ['toggle', 'Schiebeschalter'],
+                                            ['toggle', t('cfg.cellEditor.toggle')],
                                             ['checkbox', 'Checkbox'],
                                             ['icon', 'Icon'],
-                                            ['image', 'Bild'],
+                                            ['image', t('widget.image')],
                                             ['button', 'Button'],
                                         ] as const
                                     ).map(([val, lbl]) => (
@@ -1192,7 +1205,7 @@ export function CustomCellEditor({
                                                 className="text-[11px] mb-1 block"
                                                 style={{ color: 'var(--text-secondary)' }}
                                             >
-                                                Icon AN
+                                                {t('cfg.cellEditor.iconOn')}
                                             </label>
                                             {pickBtn('trueIcon', TruePrev, cell.trueIcon, trueCol)}
                                         </div>
@@ -1201,7 +1214,7 @@ export function CustomCellEditor({
                                                 className="text-[11px] mb-1 block"
                                                 style={{ color: 'var(--text-secondary)' }}
                                             >
-                                                Icon AUS
+                                                {t('cfg.cellEditor.iconOff')}
                                             </label>
                                             {pickBtn('falseIcon', FalsePrev, cell.falseIcon, falseCol)}
                                         </div>
@@ -1212,7 +1225,7 @@ export function CustomCellEditor({
                                                 className="text-[11px] mb-1 block"
                                                 style={{ color: 'var(--text-secondary)' }}
                                             >
-                                                Farbe AN
+                                                {t('cfg.cellEditor.colorOn')}
                                             </label>
                                             <ColorPicker
                                                 // The whole value, not just a hex: the
@@ -1229,7 +1242,7 @@ export function CustomCellEditor({
                                                 className="text-[11px] mb-1 block"
                                                 style={{ color: 'var(--text-secondary)' }}
                                             >
-                                                Farbe AUS
+                                                {t('cfg.cellEditor.colorOff')}
                                             </label>
                                             <ColorPicker
                                                 value={cell.falseColor || STATE_FALSE_DEFAULT}
@@ -1241,7 +1254,7 @@ export function CustomCellEditor({
                                     <div>
                                         <div className="flex items-center justify-between mb-1">
                                             <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                                                Icon-Größe
+                                                {t('cond.setIconSize')}
                                             </label>
                                             <span
                                                 className="text-[11px] tabular-nums"
@@ -1268,17 +1281,23 @@ export function CustomCellEditor({
                                     {(['trueImage', 'falseImage'] as const).map((slot) => (
                                         <ImageSourceField
                                             key={slot}
-                                            label={slot === 'trueImage' ? 'Bild AN' : 'Bild AUS'}
+                                            label={
+                                                slot === 'trueImage'
+                                                    ? t('cfg.cellEditor.imageOn')
+                                                    : t('cfg.cellEditor.imageOff')
+                                            }
                                             value={cell[slot]}
                                             onChange={(v) => onChange({ [slot]: v })}
-                                            placeholder={slot === 'falseImage' ? 'leer = wie AN' : undefined}
+                                            placeholder={
+                                                slot === 'falseImage' ? t('cfg.cellEditor.sameAsOn') : undefined
+                                            }
                                         />
                                     ))}
                                     <ImagePathHint values={[cell.trueImage, cell.falseImage]} />
                                     <div>
                                         <div className="flex items-center justify-between mb-1">
                                             <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                                                Bildgröße
+                                                {t('slideshow.cfg.fit')}
                                             </label>
                                             <span
                                                 className="text-[11px] tabular-nums"
@@ -1308,13 +1327,13 @@ export function CustomCellEditor({
                                                 className="text-[11px] mb-1 block"
                                                 style={{ color: 'var(--text-secondary)' }}
                                             >
-                                                Beschriftung AN
+                                                {t('cfg.cellEditor.labelOn')}
                                             </label>
                                             <input
                                                 type="text"
                                                 value={cell.trueText ?? ''}
                                                 onChange={(e) => onChange({ trueText: e.target.value || undefined })}
-                                                placeholder={cell.text || 'AN'}
+                                                placeholder={cell.text || t('toggle.onCaps')}
                                                 className={inputCls}
                                                 style={inputSty}
                                             />
@@ -1324,13 +1343,13 @@ export function CustomCellEditor({
                                                 className="text-[11px] mb-1 block"
                                                 style={{ color: 'var(--text-secondary)' }}
                                             >
-                                                Beschriftung AUS
+                                                {t('cfg.cellEditor.labelOff')}
                                             </label>
                                             <input
                                                 type="text"
                                                 value={cell.falseText ?? ''}
                                                 onChange={(e) => onChange({ falseText: e.target.value || undefined })}
-                                                placeholder={cell.text || 'AUS'}
+                                                placeholder={cell.text || t('toggle.offCaps')}
                                                 className={inputCls}
                                                 style={inputSty}
                                             />
@@ -1342,7 +1361,7 @@ export function CustomCellEditor({
                                                 className="text-[11px] mb-1 block"
                                                 style={{ color: 'var(--text-secondary)' }}
                                             >
-                                                Hintergrundfarbe AN
+                                                {t('cfg.cellEditor.bgOn')}
                                             </label>
                                             <ColorPicker
                                                 value={cell.buttonTrueColor || baseBg}
@@ -1355,7 +1374,7 @@ export function CustomCellEditor({
                                                 className="text-[11px] mb-1 block"
                                                 style={{ color: 'var(--text-secondary)' }}
                                             >
-                                                Hintergrundfarbe AUS
+                                                {t('cfg.cellEditor.bgOff')}
                                             </label>
                                             <ColorPicker
                                                 value={cell.buttonFalseColor || baseBg}
@@ -1370,7 +1389,7 @@ export function CustomCellEditor({
                                                 className="text-[11px] mb-1 block"
                                                 style={{ color: 'var(--text-secondary)' }}
                                             >
-                                                Textfarbe AN
+                                                {t('cfg.cellEditor.textColorOn')}
                                             </label>
                                             <ColorPicker
                                                 value={cell.buttonTrueTextColor || baseFg}
@@ -1383,7 +1402,7 @@ export function CustomCellEditor({
                                                 className="text-[11px] mb-1 block"
                                                 style={{ color: 'var(--text-secondary)' }}
                                             >
-                                                Textfarbe AUS
+                                                {t('cfg.cellEditor.textColorOff')}
                                             </label>
                                             <ColorPicker
                                                 value={cell.buttonFalseTextColor || baseFg}
@@ -1395,7 +1414,7 @@ export function CustomCellEditor({
                                     <div>
                                         <div className="flex items-center justify-between mb-1">
                                             <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                                                Buttongröße
+                                                {t('cfg.cellEditor.buttonSize')}
                                             </label>
                                             <span
                                                 className="text-[11px] tabular-nums"
@@ -1420,7 +1439,7 @@ export function CustomCellEditor({
                                             className="text-[11px] block mb-1"
                                             style={{ color: 'var(--text-secondary)' }}
                                         >
-                                            Button-Breite
+                                            {t('cfg.cellEditor.buttonWidth')}
                                         </label>
                                         <select
                                             value={cell.buttonWidth ?? 'auto'}
@@ -1432,15 +1451,15 @@ export function CustomCellEditor({
                                             className={inputCls}
                                             style={inputSty}
                                         >
-                                            <option value="auto">Automatisch (Textbreite)</option>
-                                            <option value="full">Volle Zellenbreite</option>
-                                            <option value="uniform">Einheitlich (längstes Label)</option>
+                                            <option value="auto">{t('cfg.cellEditor.widthAuto')}</option>
+                                            <option value="full">{t('cfg.cellEditor.widthFull')}</option>
+                                            <option value="uniform">{t('cfg.cellEditor.widthUniform')}</option>
                                         </select>
                                     </div>
                                     <div>
                                         <div className="flex items-center justify-between mb-1">
                                             <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                                                Textgröße
+                                                {t('cond.styleFontSize')}
                                             </label>
                                             <span
                                                 className="text-[11px] tabular-nums"
@@ -1469,13 +1488,13 @@ export function CustomCellEditor({
                                             className="text-[11px] font-medium"
                                             style={{ color: 'var(--text-secondary)' }}
                                         >
-                                            Taster-Modus
+                                            {t('cfg.cellEditor.momentary')}
                                         </label>
                                         <p
                                             className="text-[10px]"
                                             style={{ color: 'var(--text-secondary)', opacity: 0.7 }}
                                         >
-                                            Impuls statt Umschalten
+                                            {t('cfg.cellEditor.momentaryHint')}
                                         </p>
                                     </div>
                                     <button
@@ -1495,7 +1514,7 @@ export function CustomCellEditor({
                                             className="text-[11px] mb-1 block"
                                             style={{ color: 'var(--text-secondary)' }}
                                         >
-                                            Taster-Dauer (ms)
+                                            {t('cfg.cellEditor.momentaryDelay')}
                                         </label>
                                         <input
                                             type="number"
@@ -1522,13 +1541,13 @@ export function CustomCellEditor({
                                             className="text-[11px] font-medium"
                                             style={{ color: 'var(--text-secondary)' }}
                                         >
-                                            Sicherheitsabfrage
+                                            {t('cfg.cellEditor.confirm')}
                                         </label>
                                         <p
                                             className="text-[10px]"
                                             style={{ color: 'var(--text-secondary)', opacity: 0.7 }}
                                         >
-                                            Bestätigung vor dem Schalten
+                                            {t('cfg.cellEditor.confirmHint')}
                                         </p>
                                     </div>
                                     <button
@@ -1550,13 +1569,13 @@ export function CustomCellEditor({
                                             className="text-[11px] mb-1 block"
                                             style={{ color: 'var(--text-secondary)' }}
                                         >
-                                            Abfragetext (optional)
+                                            {t('cfg.cellEditor.confirmText')}
                                         </label>
                                         <input
                                             type="text"
                                             value={cell.confirmText ?? ''}
                                             onChange={(e) => onChange({ confirmText: e.target.value || undefined })}
-                                            placeholder="Wirklich schalten?"
+                                            placeholder={t('widget.confirm.defaultPrompt')}
                                             className={inputCls}
                                             style={inputSty}
                                         />
@@ -1603,13 +1622,13 @@ export function CustomCellEditor({
                 <div className="flex flex-col gap-2">
                     <div>
                         <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                            Stil
+                            {t('wf.edit.style')}
                         </label>
                         <div className="flex gap-1">
                             {(
                                 [
-                                    ['false', 'Standard'],
-                                    ['true', 'Balken'],
+                                    ['false', t('wf.edit.layout.standard')],
+                                    ['true', t('echart.bar')],
                                 ] as const
                             ).map(([val, lbl]) => {
                                 const active = val === 'true' ? !!cell.barStyle : !cell.barStyle;
@@ -1632,13 +1651,13 @@ export function CustomCellEditor({
                     </div>
                     <div>
                         <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                            Ausrichtung
+                            {t('settings.frontend.layoutDrawerItemAlign')}
                         </label>
                         <div className="flex gap-1">
                             {(
                                 [
                                     ['horizontal', 'Horizontal'],
-                                    ['vertical', 'Vertikal'],
+                                    ['vertical', t('sl.style.vertical')],
                                 ] as const
                             ).map(([val, lbl]) => {
                                 const active = (cell.orientation ?? 'horizontal') === val;
@@ -1663,7 +1682,7 @@ export function CustomCellEditor({
                         <div>
                             <div className="flex items-center justify-between mb-1">
                                 <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                                    Balkengröße
+                                    {t('cfg.cellEditor.barSize')}
                                 </label>
                                 <span className="text-[11px] tabular-nums" style={{ color: 'var(--text-primary)' }}>
                                     {cell.barSize ?? 100}%
@@ -1684,7 +1703,7 @@ export function CustomCellEditor({
                     {/* Skala: Zahlen entlang der Spur, ersetzt keine Wert-Anzeige */}
                     <div className="flex items-center justify-between">
                         <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                            Skala (Schritte)
+                            {t('sl.fields.scale')}
                         </label>
                         <button
                             onClick={() => onChange({ showScale: cell.showScale ? undefined : true })}
@@ -1701,7 +1720,7 @@ export function CustomCellEditor({
                         <>
                             <div>
                                 <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                                    Beschriftung: jeden n-ten Schritt (leer = automatisch)
+                                    {t('cfg.cellEditor.scaleEvery')}
                                 </label>
                                 <input
                                     type="number"
@@ -1719,7 +1738,7 @@ export function CustomCellEditor({
                             </div>
                             <div className="flex items-center justify-between">
                                 <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                                    Skalenstriche zeichnen
+                                    {t('sl.style.scaleTicks')}
                                 </label>
                                 <button
                                     onClick={() =>
@@ -1740,16 +1759,16 @@ export function CustomCellEditor({
                     )}
                     <div>
                         <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                            Wert-Anzeige
+                            {t('widget.value')}
                         </label>
                         <div className="flex gap-1">
                             {(
                                 [
-                                    ['none', 'Aus'],
-                                    ['left', 'Links'],
-                                    ['right', 'Rechts'],
-                                    ['top', 'Oben'],
-                                    ['bottom', 'Unten'],
+                                    ['none', t('common.off')],
+                                    ['left', t('wf.edit.alignLeft')],
+                                    ['right', t('wf.edit.alignRight')],
+                                    ['top', t('settings.frontend.layoutDrawerItemPosTop')],
+                                    ['bottom', t('settings.frontend.layoutDrawerItemPosBottom')],
                                 ] as const
                             ).map(([val, lbl]) => {
                                 const active = (cell.valuePosition ?? 'none') === val;
@@ -1788,30 +1807,30 @@ export function CustomCellEditor({
                             border: '1px solid var(--app-border)',
                         }}
                     >
-                        ⚠ Veraltet: stattdessen {'„Schalter“'} mit Bedienelement {'„Button“'} verwenden.
+                        {t('cfg.cellEditor.deprecatedHint')}
                     </p>
                     <div>
                         <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                            Beschriftung
+                            {t('cond.partLabel')}
                         </label>
                         <input
                             type="text"
                             value={cell.text ?? ''}
                             onChange={(e) => onChange({ text: e.target.value })}
-                            placeholder="z.B. AUS"
+                            placeholder={t('cfg.cellEditor.eg', { example: 'AUS' })}
                             className={inputCls}
                             style={inputSty}
                         />
                     </div>
                     <div>
                         <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                            Wert beim Klick (true/false, Zahl oder Text)
+                            {t('cfg.cellEditor.sendValue')}
                         </label>
                         <input
                             type="text"
                             value={cell.sendValue ?? ''}
                             onChange={(e) => onChange({ sendValue: e.target.value })}
-                            placeholder="z.B. true"
+                            placeholder={t('cfg.cellEditor.eg', { example: 'true' })}
                             className={inputCls}
                             style={inputSty}
                         />
@@ -1850,7 +1869,7 @@ export function CustomCellEditor({
                                     className="flex-1 truncate text-[11px]"
                                     style={{ color: iconName ? 'var(--text-primary)' : 'var(--text-secondary)' }}
                                 >
-                                    {iconName ?? 'Icon wählen…'}
+                                    {iconName ?? t('cfg.cellEditor.pickIcon')}
                                 </span>
                             </button>
                             <div className="mt-2">
@@ -1896,7 +1915,7 @@ export function CustomCellEditor({
                                 className="flex-1 truncate text-[11px]"
                                 style={{ color: name ? 'var(--text-primary)' : 'var(--text-secondary)' }}
                             >
-                                {name ?? 'Icon wählen…'}
+                                {name ?? t('cfg.cellEditor.pickIcon')}
                             </span>
                         </button>
                     );
@@ -1911,7 +1930,9 @@ export function CustomCellEditor({
                                         className="text-[11px] mb-1 block"
                                         style={{ color: 'var(--text-secondary)' }}
                                     >
-                                        Icon ({stateMode === 'condition' ? 'aktiv' : 'an / true'})
+                                        {stateMode === 'condition'
+                                            ? t('cfg.cellEditor.iconActive')
+                                            : t('cfg.cellEditor.iconTrue')}
                                     </label>
                                     {pickBtn('trueIcon', TruePrev, cell.trueIcon, trueCol)}
                                 </div>
@@ -1920,7 +1941,9 @@ export function CustomCellEditor({
                                         className="text-[11px] mb-1 block"
                                         style={{ color: 'var(--text-secondary)' }}
                                     >
-                                        Icon ({stateMode === 'condition' ? 'inaktiv' : 'aus / false'})
+                                        {stateMode === 'condition'
+                                            ? t('cfg.cellEditor.iconInactive')
+                                            : t('cfg.cellEditor.iconFalse')}
                                     </label>
                                     {pickBtn('falseIcon', FalsePrev, cell.falseIcon, falseCol)}
                                 </div>
@@ -1931,7 +1954,7 @@ export function CustomCellEditor({
                                         className="text-[11px] mb-1 block"
                                         style={{ color: 'var(--text-secondary)' }}
                                     >
-                                        Farbe an
+                                        {t('cfg.cellEditor.colorOnLc')}
                                     </label>
                                     <ColorPicker
                                         value={cell.trueColor || cell.color || STATE_ICON_TRUE_DEFAULT}
@@ -1944,7 +1967,7 @@ export function CustomCellEditor({
                                         className="text-[11px] mb-1 block"
                                         style={{ color: 'var(--text-secondary)' }}
                                     >
-                                        Farbe aus
+                                        {t('cfg.cellEditor.colorOffLc')}
                                     </label>
                                     <ColorPicker
                                         value={cell.falseColor || cell.color || STATE_FALSE_DEFAULT}
@@ -1994,13 +2017,13 @@ export function CustomCellEditor({
                 <div className="flex flex-col gap-2">
                     <div>
                         <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                            Ausrichtung
+                            {t('settings.frontend.layoutDrawerItemAlign')}
                         </label>
                         <div className="flex gap-1">
                             {(
                                 [
                                     ['horizontal', 'Horizontal'],
-                                    ['vertical', 'Vertikal'],
+                                    ['vertical', t('sl.style.vertical')],
                                 ] as const
                             ).map(([val, lbl]) => {
                                 const active = (cell.orientation ?? 'horizontal') === val;
@@ -2024,7 +2047,7 @@ export function CustomCellEditor({
                     <div>
                         <div className="flex items-center justify-between mb-1">
                             <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                                Balkengröße
+                                {t('cfg.cellEditor.barSize')}
                             </label>
                             <span className="text-[11px] tabular-nums" style={{ color: 'var(--text-primary)' }}>
                                 {cell.barSize ?? 100}%
@@ -2043,7 +2066,7 @@ export function CustomCellEditor({
                     </div>
                     <div className="flex items-center justify-between">
                         <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                            Wert anzeigen
+                            {t('echart.refShowValue')}
                         </label>
                         <button
                             onClick={() => onChange({ showValue: !cell.showValue })}
@@ -2077,7 +2100,7 @@ export function CustomCellEditor({
                 <>
                     <div className="flex items-center justify-between">
                         <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                            Mehrzeilig (textarea)
+                            {t('cfg.cellEditor.multiline')}
                         </label>
                         <button
                             onClick={() => onChange({ multiline: cell.multiline ? undefined : true })}
@@ -2093,7 +2116,7 @@ export function CustomCellEditor({
                     <div className="flex gap-2">
                         <div style={{ flex: '2 1 0%', minWidth: 0 }}>
                             <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                                Platzhalter
+                                {t('cfg.cellEditor.placeholder')}
                             </label>
                             <input
                                 type="text"
@@ -2107,13 +2130,13 @@ export function CustomCellEditor({
                         {/* Leer = keine Einheit — die Zelle sieht dann aus wie bisher. */}
                         <div style={{ flex: '1 1 0%', minWidth: 0 }}>
                             <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                                Einheit
+                                {t('wf.edit.unit')}
                             </label>
                             <input
                                 type="text"
                                 value={cell.inputUnit ?? ''}
                                 onChange={(e) => onChange({ inputUnit: e.target.value || undefined })}
-                                placeholder="z.B. °C"
+                                placeholder={t('cfg.cellEditor.eg', { example: '°C' })}
                                 className={inputCls}
                                 style={inputSty}
                             />
@@ -2122,13 +2145,13 @@ export function CustomCellEditor({
                     {!cell.multiline && (
                         <div>
                             <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                                Eingabeart
+                                {t('cfg.cellEditor.inputMode')}
                             </label>
                             <div className="flex gap-1">
                                 {(
                                     [
                                         ['text', 'Text'],
-                                        ['number', 'Zahl'],
+                                        ['number', t('endpoints.dp.typeNum')],
                                     ] as const
                                 ).map(([val, lbl]) => {
                                     const active = (cell.inputMode ?? 'text') === val;
@@ -2189,13 +2212,13 @@ export function CustomCellEditor({
                     {/* Schreib-Modus */}
                     <div>
                         <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                            Schreib-Modus
+                            {t('cfg.cellEditor.submitMode')}
                         </label>
                         <div className="flex gap-1">
                             {(
                                 [
-                                    ['submit', 'Nach Bestätigung (Enter / Senden)'],
-                                    ['live', 'Bei jedem Tastenschlag'],
+                                    ['submit', t('cfg.cellEditor.submitOnConfirm')],
+                                    ['live', t('cfg.cellEditor.submitLive')],
                                 ] as const
                             ).map(([val, lbl]) => {
                                 const active = (cell.submitMode ?? 'submit') === val;
@@ -2224,7 +2247,7 @@ export function CustomCellEditor({
                         >
                             <div className="flex items-center justify-between">
                                 <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                                    Senden-Button anzeigen
+                                    {t('cfg.cellEditor.showSubmit')}
                                 </label>
                                 <button
                                     onClick={() =>
@@ -2247,10 +2270,10 @@ export function CustomCellEditor({
                                         className="text-[11px] font-medium"
                                         style={{ color: 'var(--text-secondary)' }}
                                     >
-                                        Feld nach dem Senden leeren
+                                        {t('cfg.cellEditor.clearAfterSubmit')}
                                     </label>
                                     <p className="text-[10px]" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
-                                        Kommandofeld: zeigt den Datenpunkt-Wert nicht an
+                                        {t('cfg.cellEditor.clearAfterSubmitHint')}
                                     </p>
                                 </div>
                                 <button
@@ -2275,13 +2298,13 @@ export function CustomCellEditor({
                                             className="text-[11px] font-medium"
                                             style={{ color: 'var(--text-secondary)' }}
                                         >
-                                            Sicherheitsabfrage
+                                            {t('cfg.cellEditor.confirm')}
                                         </label>
                                         <p
                                             className="text-[10px]"
                                             style={{ color: 'var(--text-secondary)', opacity: 0.7 }}
                                         >
-                                            Bestätigung vor dem Schalten
+                                            {t('cfg.cellEditor.confirmHint')}
                                         </p>
                                     </div>
                                     <button
@@ -2310,13 +2333,13 @@ export function CustomCellEditor({
                                             className="text-[11px] mb-1 block"
                                             style={{ color: 'var(--text-secondary)' }}
                                         >
-                                            Abfragetext (optional)
+                                            {t('cfg.cellEditor.confirmText')}
                                         </label>
                                         <input
                                             type="text"
                                             value={cell.confirmText ?? ''}
                                             onChange={(e) => onChange({ confirmText: e.target.value || undefined })}
-                                            placeholder="Wirklich senden?"
+                                            placeholder={t('cfg.cellEditor.confirmSend')}
                                             className={inputCls}
                                             style={inputSty}
                                         />
@@ -2328,14 +2351,14 @@ export function CustomCellEditor({
                     {/* Textausrichtung */}
                     <div>
                         <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                            Textausrichtung
+                            {t('cfg.cellEditor.textAlign')}
                         </label>
                         <div className="flex gap-1">
                             {(
                                 [
-                                    ['left', 'Links'],
-                                    ['center', 'Zentriert'],
-                                    ['right', 'Rechts'],
+                                    ['left', t('wf.edit.alignLeft')],
+                                    ['center', t('cfg.cellEditor.centered')],
+                                    ['right', t('wf.edit.alignRight')],
                                 ] as const
                             ).map(([val, lbl]) => {
                                 const active = (cell.align ?? 'left') === val;
@@ -2366,26 +2389,26 @@ export function CustomCellEditor({
                     <div className="flex gap-2">
                         <div className="flex-1 min-w-0">
                             <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                                Text (an / true)
+                                {t('cfg.cellEditor.textTrue')}
                             </label>
                             <input
                                 type="text"
                                 value={cell.trueText ?? ''}
                                 onChange={(e) => onChange({ trueText: e.target.value })}
-                                placeholder="z.B. AN"
+                                placeholder={t('cfg.cellEditor.eg', { example: 'AN' })}
                                 className={inputCls}
                                 style={inputSty}
                             />
                         </div>
                         <div className="flex-1 min-w-0">
                             <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                                Text (aus / false)
+                                {t('cfg.cellEditor.textFalse')}
                             </label>
                             <input
                                 type="text"
                                 value={cell.falseText ?? ''}
                                 onChange={(e) => onChange({ falseText: e.target.value })}
-                                placeholder="z.B. AUS"
+                                placeholder={t('cfg.cellEditor.eg', { example: 'AUS' })}
                                 className={inputCls}
                                 style={inputSty}
                             />
@@ -2394,7 +2417,7 @@ export function CustomCellEditor({
                     <div className="flex gap-2">
                         <div className="flex-1">
                             <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                                Farbe an
+                                {t('cfg.cellEditor.colorOnLc')}
                             </label>
                             <ColorPicker
                                 value={cell.trueColor || '#22c55e'}
@@ -2404,7 +2427,7 @@ export function CustomCellEditor({
                         </div>
                         <div className="flex-1">
                             <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                                Farbe aus
+                                {t('cfg.cellEditor.colorOffLc')}
                             </label>
                             <ColorPicker
                                 value={cell.falseColor || '#64748b'}
@@ -2444,7 +2467,7 @@ export function CustomCellEditor({
                                 dieselben Optionen wie beim Auswahlfeld-Widget. */}
                             <div className="flex items-center justify-between gap-2">
                                 <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                                    Einträge
+                                    {t('cfg.cellEditor.entries')}
                                 </label>
                                 <div
                                     className="flex rounded-lg overflow-hidden shrink-0"
@@ -2452,8 +2475,8 @@ export function CustomCellEditor({
                                 >
                                     {(
                                         [
-                                            { key: 'manual', label: 'Manuell' },
-                                            { key: 'json', label: 'JSON-Datenpunkt' },
+                                            { key: 'manual', label: t('trashSchedule.cfg.manual') },
+                                            { key: 'json', label: t('cfg.cellEditor.jsonDp') },
                                         ] as const
                                     ).map(({ key, label }) => {
                                         const active = (fromJson ? 'json' : 'manual') === key;
@@ -2495,7 +2518,7 @@ export function CustomCellEditor({
                                 <div>
                                     <div className="mb-1">
                                         <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                                            Wert → Eintrag ({entries.length})
+                                            {t('cfg.cellEditor.valueToEntry', { n: entries.length })}
                                         </label>
                                     </div>
                                     {entries.length === 0 && (
@@ -2503,8 +2526,7 @@ export function CustomCellEditor({
                                             className="text-[10px]"
                                             style={{ color: 'var(--text-secondary)', opacity: 0.7 }}
                                         >
-                                            Bilde DP-Werte (z.B. 0, 1, 2) auf Labels ab. Beim Auswählen wird der Wert in
-                                            den Datenpunkt geschrieben.
+                                            {t('cfg.cellEditor.entriesHint')}
                                         </p>
                                     )}
                                     <div className="flex flex-col gap-1">
@@ -2516,13 +2538,15 @@ export function CustomCellEditor({
                                                         type="text"
                                                         value={e.value}
                                                         onChange={(ev) => patchEntry(i, { value: ev.target.value })}
-                                                        placeholder="Wert"
+                                                        placeholder={t('cond.value')}
                                                         className="text-xs rounded-lg px-2 py-1 focus:outline-none"
                                                         style={{ ...inputSty, width: valueColWidth, flexShrink: 0 }}
                                                     />
                                                     <button
                                                         onClick={() => setEntryIconPicker(i)}
-                                                        title={e.icon ? `Icon: ${e.icon}` : 'Icon wählen…'}
+                                                        title={
+                                                            e.icon ? `Icon: ${e.icon}` : t('cfg.cellEditor.pickIcon')
+                                                        }
                                                         className="h-7 w-7 rounded flex items-center justify-center shrink-0"
                                                         style={{
                                                             background: 'var(--app-bg)',
@@ -2541,7 +2565,7 @@ export function CustomCellEditor({
                                                     {e.icon && (
                                                         <button
                                                             onClick={() => patchEntry(i, { icon: undefined })}
-                                                            title="Icon entfernen"
+                                                            title={t('cfg.cond.removeIcon')}
                                                             className="text-[10px] px-1 py-1 rounded shrink-0"
                                                             style={{
                                                                 background: 'var(--app-bg)',
@@ -2563,13 +2587,13 @@ export function CustomCellEditor({
                                                     <ColorPicker
                                                         value={e.color || '#ffffff'}
                                                         onChange={(v) => patchEntry(i, { color: v })}
-                                                        title="Farbe (optional)"
+                                                        title={t('cfg.cellEditor.colorOptional')}
                                                         className="h-7 w-7 rounded cursor-pointer border-0 p-0 shrink-0"
                                                     />
                                                     {e.color && (
                                                         <button
                                                             onClick={() => patchEntry(i, { color: undefined })}
-                                                            title="Farbe zurücksetzen"
+                                                            title={t('cfg.cellEditor.colorReset')}
                                                             className="text-[10px] px-1 py-1 rounded shrink-0"
                                                             style={{
                                                                 background: 'var(--app-bg)',
@@ -2606,7 +2630,7 @@ export function CustomCellEditor({
                                                     </div>
                                                     <button
                                                         onClick={() => removeEntry(i)}
-                                                        title="Eintrag löschen"
+                                                        title={t('cfg.cellEditor.deleteEntry')}
                                                         className="text-[11px] px-1.5 py-1 rounded shrink-0"
                                                         style={{
                                                             background: 'var(--app-bg)',
@@ -2629,7 +2653,7 @@ export function CustomCellEditor({
                                             border: '1px dashed var(--app-border)',
                                         }}
                                     >
-                                        <Plus size={12} /> Einträge hinzufügen
+                                        <Plus size={12} /> {t('cfg.cellEditor.addEntries')}
                                     </button>
                                     {entryIconPicker !== null && entries[entryIconPicker] && (
                                         <IconPickerModal
@@ -2645,7 +2669,7 @@ export function CustomCellEditor({
                             )}
                             <div className="flex items-center justify-between gap-2">
                                 <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                                    Darstellung
+                                    {t('menuItem.idleReturn.show')}
                                 </label>
                                 <div
                                     className="aura-select-display flex rounded-lg overflow-hidden shrink-0"
@@ -2654,7 +2678,7 @@ export function CustomCellEditor({
                                     {(
                                         [
                                             { key: 'dropdown', label: 'Dropdown' },
-                                            { key: 'circle', label: 'Kreismenü' },
+                                            { key: 'circle', label: t('wf.edit.layout.circle') },
                                         ] as const
                                     ).map(({ key, label }) => {
                                         const active = (cell.selectDisplay ?? 'dropdown') === key;
@@ -2680,15 +2704,14 @@ export function CustomCellEditor({
                             {cell.selectDisplay === 'circle' && (
                                 <div className="aura-select-circle space-y-2">
                                     <p className="text-[10px]" style={{ color: 'var(--text-secondary)' }}>
-                                        Runder Knopf mit dem aktuellen Eintrag; ein Tipp fächert alle Einträge im Kreis
-                                        auf. Mit Schrittweite kommen − und + für Zahlen dazu.
+                                        {t('cfg.cellEditor.circleHint')}
                                     </p>
                                     <div className="aura-select-circle-value">
                                         <label
                                             className="text-[11px] mb-1 block"
                                             style={{ color: 'var(--text-secondary)' }}
                                         >
-                                            Große Anzeige
+                                            {t('cfg.cellEditor.circlePrimary')}
                                         </label>
                                         <select
                                             value={cell.circlePrimary === 'dp' ? 'dp' : 'entry'}
@@ -2700,13 +2723,13 @@ export function CustomCellEditor({
                                             className={inputCls}
                                             style={inputSty}
                                         >
-                                            <option value="entry">Wert der Auswahl (Datenpunkt oben)</option>
-                                            <option value="dp">Anderer Datenpunkt (z. B. Isttemperatur)</option>
+                                            <option value="entry">{t('cfg.cellEditor.circlePrimaryEntry')}</option>
+                                            <option value="dp">{t('cfg.cellEditor.circlePrimaryDp')}</option>
                                         </select>
                                         <p className="text-[10px] mt-0.5" style={{ color: 'var(--text-secondary)' }}>
                                             {cell.circlePrimary === 'dp'
-                                                ? 'Der Wert dieses Datenpunkts steht groß im Knopf, der Wert der Auswahl klein darunter. Geschaltet wird weiter der Datenpunkt oben.'
-                                                : 'Der Wert des Datenpunkts oben steht groß im Knopf.'}
+                                                ? t('cfg.cellEditor.circlePrimaryDpHint')
+                                                : t('cfg.cellEditor.circlePrimaryEntryHint')}
                                         </p>
                                     </div>
                                     {cell.circlePrimary === 'dp' && (
@@ -2718,7 +2741,7 @@ export function CustomCellEditor({
                                                     onChange={(e) =>
                                                         onChange({ circleValueDp: e.target.value || undefined })
                                                     }
-                                                    placeholder="Datenpunkt für die große Anzeige"
+                                                    placeholder={t('cfg.cellEditor.circleValueDp')}
                                                     className="flex-1 text-xs rounded-lg px-2 py-1.5 focus:outline-none"
                                                     style={inputSty}
                                                 />
@@ -2740,7 +2763,7 @@ export function CustomCellEditor({
                                                         className="text-[10px] mb-0.5 block"
                                                         style={{ color: 'var(--text-secondary)' }}
                                                     >
-                                                        Präfix
+                                                        {t('historytable.cfg.colPrefix')}
                                                     </label>
                                                     <input
                                                         type="text"
@@ -2775,7 +2798,7 @@ export function CustomCellEditor({
                                                         className="text-[10px] mb-0.5 block"
                                                         style={{ color: 'var(--text-secondary)' }}
                                                     >
-                                                        Nachkommast.
+                                                        {t('cfg.cellEditor.decimals')}
                                                     </label>
                                                     <input
                                                         type="number"
@@ -2801,7 +2824,7 @@ export function CustomCellEditor({
                                     <div className="grid grid-cols-3 gap-2">
                                         {(
                                             [
-                                                ['circleStep', 'Schritt − / +'],
+                                                ['circleStep', t('cfg.cellEditor.circleStep')],
                                                 ['min', 'Min'],
                                                 ['max', 'Max'],
                                             ] as const
@@ -2837,7 +2860,7 @@ export function CustomCellEditor({
                                                 className="text-[10px] mb-0.5 block"
                                                 style={{ color: 'var(--text-secondary)' }}
                                             >
-                                                Richtung
+                                                {t('presetDp.directionDp')}
                                             </label>
                                             <select
                                                 value={cell.circleDirection ?? 'auto'}
@@ -2852,12 +2875,12 @@ export function CustomCellEditor({
                                                 className={inputCls}
                                                 style={inputSty}
                                             >
-                                                <option value="auto">Automatisch</option>
-                                                <option value="full">Vollkreis</option>
-                                                <option value="top">Halbkreis oben</option>
-                                                <option value="right">Halbkreis rechts</option>
-                                                <option value="bottom">Halbkreis unten</option>
-                                                <option value="left">Halbkreis links</option>
+                                                <option value="auto">{t('common.auto')}</option>
+                                                <option value="full">{t('cfg.cellEditor.dirFull')}</option>
+                                                <option value="top">{t('cfg.cellEditor.dirTop')}</option>
+                                                <option value="right">{t('cfg.cellEditor.dirRight')}</option>
+                                                <option value="bottom">{t('cfg.cellEditor.dirBottom')}</option>
+                                                <option value="left">{t('cfg.cellEditor.dirLeft')}</option>
                                             </select>
                                         </div>
                                         <div>
@@ -2865,7 +2888,7 @@ export function CustomCellEditor({
                                                 className="text-[10px] mb-0.5 block"
                                                 style={{ color: 'var(--text-secondary)' }}
                                             >
-                                                Eintragsgröße px
+                                                {t('cfg.cellEditor.circleItemSize')}
                                             </label>
                                             <input
                                                 type="number"
@@ -2887,7 +2910,7 @@ export function CustomCellEditor({
                                     </div>
                                     <div className="flex items-center justify-between">
                                         <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                                            Nach Auswahl offen bleiben
+                                            {t('cfg.cellEditor.circleKeepOpen')}
                                         </label>
                                         <button
                                             onClick={() =>
@@ -2908,7 +2931,7 @@ export function CustomCellEditor({
                             )}
                             <div className="flex items-center justify-between">
                                 <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                                    Sicherheitsabfrage
+                                    {t('cfg.cellEditor.confirm')}
                                 </label>
                                 <button
                                     data-aura-cfg="cell-confirmAction"
@@ -2927,7 +2950,7 @@ export function CustomCellEditor({
                                     type="text"
                                     value={cell.confirmText ?? ''}
                                     onChange={(e) => onChange({ confirmText: e.target.value || undefined })}
-                                    placeholder="Abfragetext (optional)"
+                                    placeholder={t('cfg.cellEditor.confirmText')}
                                     className={inputCls}
                                     style={inputSty}
                                 />
@@ -2935,7 +2958,7 @@ export function CustomCellEditor({
                             {cell.selectDisplay !== 'circle' && (
                                 <div className="flex items-center justify-between">
                                     <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                                        Aktuelles Label anzeigen
+                                        {t('cfg.cellEditor.showSelectedLabel')}
                                     </label>
                                     <button
                                         onClick={() => onChange({ showSelectedLabel: !cell.showSelectedLabel })}
@@ -2954,7 +2977,7 @@ export function CustomCellEditor({
                             {cell.selectDisplay !== 'circle' && (
                                 <div className="flex items-center justify-between">
                                     <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                                        Dropdown ausblenden (nur Einträge)
+                                        {t('cfg.cellEditor.hideSelect')}
                                     </label>
                                     <button
                                         onClick={() => onChange({ hideSelect: !cell.hideSelect })}
@@ -2970,7 +2993,7 @@ export function CustomCellEditor({
                             )}
                             <div className="flex items-center justify-between gap-2">
                                 <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                                    Anzeige aktueller Eintrag
+                                    {t('cfg.cellEditor.entryDisplay')}
                                 </label>
                                 <div
                                     className="flex rounded-lg overflow-hidden shrink-0"
@@ -3013,7 +3036,7 @@ export function CustomCellEditor({
                         <>
                             <div>
                                 <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                                    Eingabeformat
+                                    {t('cfg.cellEditor.inputFormat')}
                                 </label>
                                 <select
                                     value={cell.dateInput ?? 'picker'}
@@ -3021,8 +3044,8 @@ export function CustomCellEditor({
                                     className={inputCls}
                                     style={inputSty}
                                 >
-                                    <option value="picker">Datums-/Zeitwähler</option>
-                                    <option value="custom">Eigenes Format…</option>
+                                    <option value="picker">{t('cfg.cellEditor.datePicker')}</option>
+                                    <option value="custom">{t('historytable.cfg.colCustomPattern')}</option>
                                 </select>
                             </div>
                             {cell.dateInput === 'custom' && (
@@ -3031,19 +3054,20 @@ export function CustomCellEditor({
                                         className="text-[11px] mb-1 block"
                                         style={{ color: 'var(--text-secondary)' }}
                                     >
-                                        Eingabe-Muster
+                                        {t('cfg.cellEditor.inputPattern')}
                                     </label>
                                     <input
                                         type="text"
                                         value={cell.dateInputPattern ?? ''}
                                         onChange={(e) => onChange({ dateInputPattern: e.target.value || undefined })}
-                                        placeholder="z.B. MM.yyyy"
+                                        placeholder={t('cfg.cellEditor.eg', { example: 'MM.yyyy' })}
                                         className={`${inputCls} font-mono`}
                                         style={inputSty}
                                     />
                                     <p className="text-[10px] mt-1" style={{ color: 'var(--text-secondary)' }}>
-                                        Muster bestimmt die Auswahl: MM.yyyy → Monatswähler, dd.MM.yyyy → Kalender,
-                                        HH:mm → Uhrzeit; sonst Textfeld. Tokens: {DATE_PATTERN_TOKENS}
+                                        {t('cfg.cellEditor.inputPatternHint', {
+                                            tokens: DATE_PATTERN_TOKENS,
+                                        })}
                                     </p>
                                 </div>
                             )}
@@ -3052,7 +3076,7 @@ export function CustomCellEditor({
                                 <>
                                     <div className="flex items-center justify-between">
                                         <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                                            Nur Uhrzeit (kein Datum)
+                                            {t('cfg.cellEditor.timeOnly')}
                                         </label>
                                         <button
                                             onClick={() =>
@@ -3075,7 +3099,7 @@ export function CustomCellEditor({
                                     {!cell.timeOnly && (
                                         <div className="flex items-center justify-between">
                                             <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                                                Uhrzeit-Eingabe anzeigen
+                                                {t('cfg.cellEditor.showTime')}
                                             </label>
                                             <button
                                                 onClick={() => onChange({ showTime: !cell.showTime })}
@@ -3095,7 +3119,7 @@ export function CustomCellEditor({
                             )}
                             <div>
                                 <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                                    Ausgabeformat
+                                    {t('cfg.cellEditor.outputFormat')}
                                 </label>
                                 <select
                                     value={fmt}
@@ -3118,7 +3142,7 @@ export function CustomCellEditor({
                                         className="text-[11px] mb-1 block"
                                         style={{ color: 'var(--text-secondary)' }}
                                     >
-                                        Ausgabe-Muster
+                                        {t('cfg.cellEditor.outputPattern')}
                                     </label>
                                     <input
                                         type="text"
@@ -3148,7 +3172,7 @@ export function CustomCellEditor({
                             type="text"
                             value={cell.prefix ?? ''}
                             onChange={(e) => onChange({ prefix: e.target.value || undefined })}
-                            placeholder="z.B. ~"
+                            placeholder={t('cfg.cellEditor.eg', { example: '~' })}
                             className="w-full text-xs rounded-lg px-2 py-1.5 focus:outline-none"
                             style={inputSty}
                         />
@@ -3161,7 +3185,7 @@ export function CustomCellEditor({
                             type="text"
                             value={cell.suffix ?? ''}
                             onChange={(e) => onChange({ suffix: e.target.value || undefined })}
-                            placeholder="z.B. °C"
+                            placeholder={t('cfg.cellEditor.eg', { example: '°C' })}
                             className="w-full text-xs rounded-lg px-2 py-1.5 focus:outline-none"
                             style={inputSty}
                         />
@@ -3179,7 +3203,7 @@ export function CustomCellEditor({
                 <>
                     <div>
                         <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                            Ausrichtung
+                            {t('settings.frontend.layoutDrawerItemAlign')}
                         </label>
                         <div className="flex gap-1">
                             {(['left', 'center', 'right'] as const).map((a) => {
@@ -3195,7 +3219,11 @@ export function CustomCellEditor({
                                             border: `1px solid ${active ? 'var(--accent)' : 'var(--app-border)'}`,
                                         }}
                                     >
-                                        {a === 'left' ? 'Links' : a === 'center' ? 'Mitte' : 'Rechts'}
+                                        {a === 'left'
+                                            ? t('wf.edit.alignLeft')
+                                            : a === 'center'
+                                              ? t('wf.edit.iconPlace.r1-center')
+                                              : t('wf.edit.alignRight')}
                                     </button>
                                 );
                             })}
@@ -3203,7 +3231,7 @@ export function CustomCellEditor({
                     </div>
                     <div>
                         <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                            Vertikale Ausrichtung
+                            {t('cfg.cellEditor.valign')}
                         </label>
                         <div className="flex gap-1">
                             {(['top', 'middle', 'bottom'] as const).map((v) => {
@@ -3219,7 +3247,11 @@ export function CustomCellEditor({
                                             border: `1px solid ${active ? 'var(--accent)' : 'var(--app-border)'}`,
                                         }}
                                     >
-                                        {v === 'top' ? 'Oben' : v === 'middle' ? 'Mitte' : 'Unten'}
+                                        {v === 'top'
+                                            ? t('settings.frontend.layoutDrawerItemPosTop')
+                                            : v === 'middle'
+                                              ? t('wf.edit.iconPlace.r1-center')
+                                              : t('settings.frontend.layoutDrawerItemPosBottom')}
                                     </button>
                                 );
                             })}
@@ -3242,9 +3274,9 @@ export function CustomCellEditor({
                         <div className="flex gap-1">
                             {(
                                 [
-                                    ['relative', 'Relativ'],
-                                    ['time', 'Uhrzeit'],
-                                    ['datetime', 'Datum+Zeit'],
+                                    ['relative', t('cfg.cellEditor.relative')],
+                                    ['time', t('cfg.cellEditor.field.time')],
+                                    ['datetime', t('cfg.cellEditor.dateTime')],
                                 ] as const
                             ).map(([val, lbl]) => {
                                 const active = (cell.lastChangeFormat ?? 'relative') === val;
@@ -3280,10 +3312,10 @@ export function CustomCellEditor({
                         <div className="flex items-center justify-between">
                             <div>
                                 <label className="text-[11px] font-medium" style={{ color: 'var(--text-secondary)' }}>
-                                    Letzte Änderung
+                                    {t('listSort.mode.lastChange')}
                                 </label>
                                 <p className="text-[10px]" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
-                                    Zeitstempel unter dem Wert anzeigen
+                                    {t('cfg.cellEditor.showLastChange')}
                                 </p>
                             </div>
                             <button
@@ -3311,9 +3343,9 @@ export function CustomCellEditor({
                                 <div className="flex gap-1">
                                     {(
                                         [
-                                            ['relative', 'Relativ'],
-                                            ['time', 'Uhrzeit'],
-                                            ['datetime', 'Datum+Zeit'],
+                                            ['relative', t('cfg.cellEditor.relative')],
+                                            ['time', t('cfg.cellEditor.field.time')],
+                                            ['datetime', t('cfg.cellEditor.dateTime')],
                                         ] as const
                                     ).map(([val, lbl]) => {
                                         const active = (cell.lastChangeFormat ?? 'relative') === val;
@@ -3343,7 +3375,7 @@ export function CustomCellEditor({
                 <div className="flex gap-2">
                     <div className="flex-1">
                         <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                            Spaltenbreite
+                            {t('cfg.cellEditor.colSpan')}
                         </label>
                         <div className="flex gap-1 flex-wrap">
                             {Array.from({ length: cols }, (_, i) => i + 1).map((v) => {
@@ -3368,7 +3400,7 @@ export function CustomCellEditor({
                     </div>
                     <div className="flex-1">
                         <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                            Zeilenhöhe
+                            {t('cfg.cellEditor.rowSpan')}
                         </label>
                         <div className="flex gap-1 flex-wrap">
                             {Array.from({ length: rows }, (_, i) => i + 1).map((v) => {
@@ -3404,12 +3436,12 @@ export function CustomCellEditor({
                                 <label
                                     className="flex items-center gap-1.5 text-[11px]"
                                     style={{ color: 'var(--text-secondary)' }}
-                                    title="Schriftgröße in px — leer = automatisch"
+                                    title={t('cfg.cellEditor.fontSizeHint')}
                                 >
-                                    Größe
+                                    {t('echart.controlSize')}
                                     <input
                                         type="number"
-                                        aria-label="Schriftgröße"
+                                        aria-label={t('settings.frontend.layoutDrawerFontSize')}
                                         min={8}
                                         max={192}
                                         step={1}
@@ -3425,12 +3457,12 @@ export function CustomCellEditor({
                                 <label
                                     className="flex items-center gap-1.5 text-[11px]"
                                     style={{ color: 'var(--text-secondary)' }}
-                                    title="Zeilenabstand als Vielfaches der Schriftgröße — leer = 1,3 mit Reserve für Unterlängen; 1 lässt große Werte in flache Zellen passen"
+                                    title={t('cfg.cellEditor.lineHeightHint')}
                                 >
-                                    Abstand
+                                    {t('cfg.cellEditor.lineHeight')}
                                     <input
                                         type="number"
-                                        aria-label="Zeilenabstand"
+                                        aria-label={t('cfg.cellEditor.lineHeightAria')}
                                         min={0.5}
                                         max={3}
                                         step={0.05}
@@ -3450,8 +3482,18 @@ export function CustomCellEditor({
                         <div className="flex gap-1">
                             {(
                                 [
-                                    { key: 'bold', label: 'Fett', glyph: 'B', glyphSty: { fontWeight: 700 } },
-                                    { key: 'italic', label: 'Kursiv', glyph: 'I', glyphSty: { fontStyle: 'italic' } },
+                                    {
+                                        key: 'bold',
+                                        label: t('cond.styleBold'),
+                                        glyph: 'B',
+                                        glyphSty: { fontWeight: 700 },
+                                    },
+                                    {
+                                        key: 'italic',
+                                        label: t('cond.styleItalic'),
+                                        glyph: 'I',
+                                        glyphSty: { fontStyle: 'italic' },
+                                    },
                                 ] as const
                             ).map(({ key, label, glyph, glyphSty }) => {
                                 const val = !!cell[key];
@@ -3480,7 +3522,7 @@ export function CustomCellEditor({
                         {/* Text color + background (#732), pushed to the right edge */}
                         <div className="flex items-center gap-1.5 ml-auto">
                             <label className="text-[11px] shrink-0" style={{ color: 'var(--text-secondary)' }}>
-                                Farbe
+                                {t('wf.edit.header.color')}
                             </label>
                             <ColorPicker
                                 value={cell.color || '#ffffff'}
@@ -3503,7 +3545,7 @@ export function CustomCellEditor({
                         {/* e.g. a semi-transparent label over a photo */}
                         <div className="flex items-center gap-1.5">
                             <label className="text-[11px] shrink-0" style={{ color: 'var(--text-secondary)' }}>
-                                Hintergrund
+                                {t('cond.colorBg')}
                             </label>
                             <ColorPicker
                                 value={cell.bg || '#00000080'}
@@ -3522,7 +3564,7 @@ export function CustomCellEditor({
                                         border: '1px solid var(--app-border)',
                                     }}
                                 >
-                                    Keiner
+                                    {t('cfg.cellEditor.bgNone')}
                                 </button>
                             )}
                         </div>
@@ -3542,7 +3584,7 @@ export function CustomCellEditor({
                                             border: `1px solid ${active ? 'var(--accent)' : 'var(--app-border)'}`,
                                         }}
                                     >
-                                        {m === 'cell' ? 'Ganze Zelle' : 'Nur hinter dem Inhalt'}
+                                        {m === 'cell' ? t('cfg.cellEditor.bgCell') : t('cfg.cellEditor.bgContent')}
                                     </button>
                                 );
                             })}
@@ -3552,7 +3594,7 @@ export function CustomCellEditor({
                     {/* Horizontal align */}
                     <div>
                         <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                            Ausrichtung
+                            {t('settings.frontend.layoutDrawerItemAlign')}
                         </label>
                         <div className="flex gap-1">
                             {(['left', 'center', 'right'] as const).map((a) => {
@@ -3568,7 +3610,11 @@ export function CustomCellEditor({
                                             border: `1px solid ${active ? 'var(--accent)' : 'var(--app-border)'}`,
                                         }}
                                     >
-                                        {a === 'left' ? 'Links' : a === 'center' ? 'Mitte' : 'Rechts'}
+                                        {a === 'left'
+                                            ? t('wf.edit.alignLeft')
+                                            : a === 'center'
+                                              ? t('wf.edit.iconPlace.r1-center')
+                                              : t('wf.edit.alignRight')}
                                     </button>
                                 );
                             })}
@@ -3578,7 +3624,7 @@ export function CustomCellEditor({
                     {/* Vertical align */}
                     <div>
                         <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                            Vertikale Ausrichtung
+                            {t('cfg.cellEditor.valign')}
                         </label>
                         <div className="flex gap-1">
                             {(['top', 'middle', 'bottom', 'baseline'] as const).map((v) => {
@@ -3597,8 +3643,8 @@ export function CustomCellEditor({
                                             v !== 'baseline'
                                                 ? undefined
                                                 : noBaseline
-                                                  ? 'Nur für waagerechten Text – wirkt hier wie „Unten“'
-                                                  : 'Unten, Schriftlinie mit allen „Schriftlinie“-Zellen derselben Zeile gleich (z. B. Wert und Einheit in verschiedenen Größen). Die Zelle ist dann nur so groß wie ihr Inhalt.'
+                                                  ? t('cfg.cellEditor.baselineNo')
+                                                  : t('cfg.cellEditor.baselineHint')
                                         }
                                         className="flex-1 text-[10px] py-1 rounded"
                                         style={{
@@ -3610,12 +3656,12 @@ export function CustomCellEditor({
                                         }}
                                     >
                                         {v === 'top'
-                                            ? 'Oben'
+                                            ? t('settings.frontend.layoutDrawerItemPosTop')
                                             : v === 'middle'
-                                              ? 'Mitte'
+                                              ? t('wf.edit.iconPlace.r1-center')
                                               : v === 'bottom'
-                                                ? 'Unten'
-                                                : 'Schriftlinie'}
+                                                ? t('settings.frontend.layoutDrawerItemPosBottom')
+                                                : t('cfg.cellEditor.baseline')}
                                     </button>
                                 );
                             })}
@@ -3625,7 +3671,7 @@ export function CustomCellEditor({
                     {/* Text overflow */}
                     <div>
                         <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                            Text-Überlauf
+                            {t('cfg.cellEditor.overflow')}
                         </label>
                         <div className="flex gap-1">
                             {([false, true] as const).map((v) => {
@@ -3641,7 +3687,7 @@ export function CustomCellEditor({
                                             border: `1px solid ${active ? 'var(--accent)' : 'var(--app-border)'}`,
                                         }}
                                     >
-                                        {v ? 'Überlaufen' : 'Abschneiden'}
+                                        {v ? t('cfg.cellEditor.overflowShow') : t('cfg.cellEditor.overflowClip')}
                                     </button>
                                 );
                             })}
@@ -3651,7 +3697,7 @@ export function CustomCellEditor({
                     {/* Textumbruch */}
                     <div>
                         <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                            Textumbruch
+                            {t('cfg.cellEditor.wrap')}
                         </label>
                         <div className="flex gap-1">
                             {([false, true] as const).map((v) => {
@@ -3667,7 +3713,7 @@ export function CustomCellEditor({
                                             border: `1px solid ${active ? 'var(--accent)' : 'var(--app-border)'}`,
                                         }}
                                     >
-                                        {v ? 'Umbrechen' : 'Eine Zeile'}
+                                        {v ? t('cfg.cellEditor.wrapOn') : t('cfg.cellEditor.wrapOff')}
                                     </button>
                                 );
                             })}
@@ -3678,23 +3724,19 @@ export function CustomCellEditor({
                     {CONTENT_BG_TYPES.has(cell.type) && (
                         <div>
                             <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                                Textrichtung
+                                {t('cfg.cellEditor.textDirection')}
                             </label>
                             <div className="grid grid-cols-4 gap-1">
                                 {(
                                     [
-                                        ['horizontal', 'Waagrecht', 'Normal von links nach rechts'],
                                         [
-                                            'vertical-cw',
-                                            '↻ 90°',
-                                            'Im Uhrzeigersinn gedreht, liest sich von oben nach unten',
+                                            'horizontal',
+                                            t('cfg.cellEditor.dirHorizontal'),
+                                            t('cfg.cellEditor.dirHorizontalHint'),
                                         ],
-                                        [
-                                            'vertical-ccw',
-                                            '↺ 90°',
-                                            'Gegen den Uhrzeigersinn gedreht, liest sich von unten nach oben',
-                                        ],
-                                        ['stacked', 'Gestapelt', 'Buchstaben aufrecht untereinander'],
+                                        ['vertical-cw', '↻ 90°', t('cfg.cellEditor.dirCwHint')],
+                                        ['vertical-ccw', '↺ 90°', t('cfg.cellEditor.dirCcwHint')],
+                                        ['stacked', t('cfg.cellEditor.dirStacked'), t('cfg.cellEditor.dirStackedHint')],
                                     ] as const
                                 ).map(([v, label, hint]) => {
                                     const active = (cell.textDirection ?? 'horizontal') === v;
@@ -3719,8 +3761,7 @@ export function CustomCellEditor({
                             </div>
                             {(cell.textDirection ?? 'horizontal') !== 'horizontal' && (
                                 <p className="text-[10px] mt-1" style={{ color: 'var(--text-secondary)' }}>
-                                    Senkrechter Text braucht Höhe – Zelle über mehrere Zeilen spannen oder die Zeile
-                                    höher machen.
+                                    {t('cfg.cellEditor.verticalHint')}
                                 </p>
                             )}
                         </div>
@@ -3742,7 +3783,7 @@ export function CustomCellEditor({
                     >
                         <span className="flex items-center gap-1.5">
                             <MousePointerClick size={14} />
-                            Klick-Aktion
+                            {t('wf.menu.clickAction')}
                         </span>
                         <span
                             className="text-[10px] px-1.5 py-0.5 rounded-full"
@@ -3751,11 +3792,11 @@ export function CustomCellEditor({
                                 color: cell.clickAction ? '#fff' : 'var(--text-secondary)',
                             }}
                         >
-                            {cell.clickAction ? 'an' : 'aus'}
+                            {cell.clickAction ? t('design.override.on') : t('design.override.off')}
                         </span>
                     </button>
                     <p className="text-[10px] mt-1" style={{ color: 'var(--text-secondary)' }}>
-                        Klick auf diese Zelle öffnet ein eigenes Popup oder springt zu einem Tab.
+                        {t('cfg.cellEditor.clickActionHint')}
                     </p>
                 </div>
             )}
@@ -3774,7 +3815,7 @@ export function CustomCellEditor({
                     >
                         <span className="flex items-center gap-1.5">
                             <SlidersHorizontal size={14} />
-                            Bedingungen
+                            {t('wf.edit.conditions')}
                         </span>
                         <span
                             className="text-[10px] px-1.5 py-0.5 rounded-full"
@@ -3787,7 +3828,7 @@ export function CustomCellEditor({
                         </span>
                     </button>
                     <p className="text-[10px] mt-1" style={{ color: 'var(--text-secondary)' }}>
-                        Auf Werte reagieren — Farbe, Hintergrund, Icon oder Ausblenden nur für diese Zelle.
+                        {t('cfg.cellEditor.conditionsHint')}
                     </p>
                 </div>
             )}

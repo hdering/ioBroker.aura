@@ -1,5 +1,5 @@
 import { ConfigSection, SubGroup } from './ConfigSection';
-import { useT } from '../../i18n';
+import { useT, type TranslationKey } from '../../i18n';
 import { VisibleFieldsSection, type VisibleField } from './VisibleFieldsSection';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { ChevronDown, Plus, SlidersHorizontal } from 'lucide-react';
@@ -26,11 +26,11 @@ import { Unavailable } from './Unavailable';
 import { headerShowsStatusHints } from '../../utils/headerItems';
 
 /** Labels of the battery datapoint kinds (option batteryKinds, #1000). */
-const BATTERY_KIND_LABELS: Record<BatteryKind, string> = {
-    bool: 'Boolesch (LOWBAT)',
-    percent: 'Prozent (%)',
-    volt: 'Spannung (V)',
-    millivolt: 'Spannung (mV)',
+const BATTERY_KIND_LABELS: Record<BatteryKind, TranslationKey> = {
+    bool: 'cfg.statusOverview.batteryKind.bool',
+    percent: 'cfg.statusOverview.batteryKind.percent',
+    volt: 'cfg.statusOverview.batteryKind.volt',
+    millivolt: 'cfg.statusOverview.batteryKind.millivolt',
 };
 import { DeviceNamesEditor, deviceRowsOf, type DeviceNameRow } from './StatusDeviceNamesEditor';
 import type { NameSource } from '../../utils/nameFilter';
@@ -69,33 +69,33 @@ const AdminBatteries = lazy(() =>
 
 type LatchActionKey = keyof NonNullable<StatusOverviewOptions['latchActionColors']>;
 /** The picker's swatch when unset — "Gewechselt" really takes the row colour (Zweizeilig: green). */
-const LATCH_ACTION_COLOR_FIELDS: { key: LatchActionKey; label: string; fallback: string }[] = [
-    { key: 'ack', label: 'Gewechselt / Quittieren', fallback: '#22c55e' },
-    { key: 'snooze', label: 'Später', fallback: '#94a3b8' },
-    { key: 'dismiss', label: 'Verwerfen', fallback: '#94a3b8' },
-    { key: 'ignore', label: 'Ignorieren', fallback: '#94a3b8' },
+const LATCH_ACTION_COLOR_FIELDS: { key: LatchActionKey; labelKey: TranslationKey; fallback: string }[] = [
+    { key: 'ack', labelKey: 'cfg.statusOverview.latchColor.ack', fallback: '#22c55e' },
+    { key: 'snooze', labelKey: 'statusOverview.btn.later', fallback: '#94a3b8' },
+    { key: 'dismiss', labelKey: 'statusOverview.btn.dismiss', fallback: '#94a3b8' },
+    { key: 'ignore', labelKey: 'statusOverview.btn.ignore', fallback: '#94a3b8' },
 ];
 
 /** Tabs of the "Statusübersicht konfigurieren" dialog. */
 type StatusTab = 'categories' | 'datapoints' | 'latch' | 'rows' | 'actions' | 'names' | 'batteries';
 
 /** Category names in the dialog's category list. */
-const CAT_LABEL: Record<CategoryKey, string> = {
-    window: 'Offene Fenster & Türen',
-    battery: 'Schwache Batterien',
-    light: 'Eingeschaltete Lichter',
-    alarm: 'Rauch- & Wasser-Alarme',
-    unreach: 'Nicht erreichbar / offline',
-    update: 'Firmware-Updates',
+const CAT_LABEL: Record<CategoryKey, TranslationKey> = {
+    window: 'cfg.statusOverview.cat.window',
+    battery: 'cfg.statusOverview.cat.battery',
+    light: 'cfg.statusOverview.cat.light',
+    alarm: 'cfg.statusOverview.cat.alarm',
+    unreach: 'cfg.statusOverview.cat.unreach',
+    update: 'cfg.statusOverview.cat.update',
 };
 /** The on/off option of each category. */
 const CAT_OPTION = CATEGORY_OPTION;
 
 /** The categories the Merkliste can remember, in panel order, and their option keys. */
-const LATCH_TOGGLES: { cat: 'battery' | 'unreach' | 'alarm'; label: string; short: string }[] = [
-    { cat: 'battery', label: 'Schwache Batterien merken', short: 'Batterien' },
-    { cat: 'unreach', label: 'Nicht erreichbare Geräte merken', short: 'Erreichbarkeit' },
-    { cat: 'alarm', label: 'Ausgelöste Rauch- & Wasser-Alarme merken', short: 'Alarme' },
+const LATCH_TOGGLES: { cat: 'battery' | 'unreach' | 'alarm'; label: TranslationKey; short: TranslationKey }[] = [
+    { cat: 'battery', label: 'cfg.statusOverview.latch.battery', short: 'cfg.statusOverview.latch.batteryShort' },
+    { cat: 'unreach', label: 'cfg.statusOverview.latch.unreach', short: 'cfg.statusOverview.latch.unreachShort' },
+    { cat: 'alarm', label: 'cfg.statusOverview.latch.alarm', short: 'cfg.statusOverview.latch.alarmShort' },
 ];
 const LATCH_KEY = { battery: 'latchBattery', unreach: 'latchUnreach', alarm: 'latchAlarm' } as const;
 const CAT_KEY = { battery: 'catBattery', unreach: 'catUnreach', alarm: 'catAlarm' } as const;
@@ -384,10 +384,17 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
     // Merkliste: which categories are on (a switched-off category cannot be remembered).
     const catOn = (cat: keyof typeof CAT_KEY) => o[CAT_KEY[cat]] !== false;
     const latchOn = (cat: keyof typeof LATCH_KEY) => o[LATCH_KEY[cat]] === true;
-    const latchActive = LATCH_TOGGLES.filter(({ cat }) => catOn(cat) && latchOn(cat)).map((t) => t.short);
+    const latchActive = LATCH_TOGGLES.filter(({ cat }) => catOn(cat) && latchOn(cat)).map((l) => t(l.short));
     const latchSummary =
-        (latchActive.length ? `an: ${latchActive.join(', ')}` : 'aus') + (o.latchIgnore ? ' · Ignorieren' : '');
+        (latchActive.length
+            ? t('cfg.statusOverview.latch.summaryOn', { cats: latchActive.join(', ') })
+            : t('cfg.statusOverview.latch.summaryOff')) +
+        (o.latchIgnore ? t('cfg.statusOverview.latch.summaryIgnore') : '');
     const rowActionCount = (o.rowActions ?? []).filter((a) => a.label && a.targetDp).length;
+    const buttonCount =
+        rowActionCount === 1
+            ? t('cfg.statusOverview.actions.count.one')
+            : t('cfg.statusOverview.actions.count.other', { n: rowActionCount });
 
     // Default highlight colour per category (severity): crit = red, warn = amber.
     const DEFAULT_CAT_HEX: Record<CategoryKey, string> = {
@@ -423,7 +430,7 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
             <div className="flex gap-4">
                 <div>
                     <label className={labelCls} style={labelStyle}>
-                        Hervorhebungsfarbe
+                        {t('cfg.statusOverview.highlightColor')}
                     </label>
                     <div className="flex items-center gap-2">
                         <ColorPicker
@@ -438,14 +445,14 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
                                 className="text-[11px] hover:opacity-80"
                                 style={{ color: 'var(--text-secondary)' }}
                             >
-                                ↩ Standard
+                                {t('cfg.statusOverview.resetDefault')}
                             </button>
                         )}
                     </div>
                 </div>
                 <div>
                     <label className={labelCls} style={labelStyle}>
-                        Hintergrundfarbe
+                        {t('cfg.statusOverview.bgColor')}
                     </label>
                     <div className="flex items-center gap-2">
                         <ColorPicker
@@ -460,11 +467,11 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
                                 className="text-[11px] hover:opacity-80"
                                 style={{ color: 'var(--text-secondary)' }}
                             >
-                                ↩ Standard
+                                {t('cfg.statusOverview.resetDefault')}
                             </button>
                         ) : (
                             <span className="text-[11px]" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
-                                automatisch
+                                {t('cfg.statusOverview.auto')}
                             </span>
                         )}
                     </div>
@@ -477,43 +484,47 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
     const visibleFields: VisibleField[] = [
         {
             key: 'showMore',
-            label: '„+N weitere“-Zeile',
-            hint: 'Abgeschnittene Zeilen zusammenfassen',
+            label: t('cfg.statusOverview.vis.showMore'),
+            hint: t('cfg.statusOverview.vis.showMoreHint'),
             hidden: !o.maxRows,
         },
-        { key: 'showReason', label: 'Kennzeichen „per Knopf“ / „automatisch“', hidden: config.layout !== 'history' },
-        { key: 'showDuration', label: 'Dauer der schwachen Batterie', hidden: config.layout !== 'history' },
+        { key: 'showReason', label: t('cfg.statusOverview.vis.showReason'), hidden: config.layout !== 'history' },
+        { key: 'showDuration', label: t('cfg.statusOverview.vis.showDuration'), hidden: config.layout !== 'history' },
         {
             key: 'showLifetime',
-            label: 'Laufzeit seit dem Wechsel',
-            hint: '„hielt 14 Monate“',
+            label: t('cfg.statusOverview.vis.showLifetime'),
+            hint: t('cfg.statusOverview.vis.showLifetimeHint'),
             hidden: config.layout !== 'history',
         },
         {
             key: 'showCount',
-            label: 'Anzahl der Hinweise',
-            hint: 'oben rechts',
+            label: t('cfg.statusOverview.vis.showCount'),
+            hint: t('cfg.statusOverview.vis.showCountHint'),
             disabledReason:
                 config.layout !== 'history' && config.layout !== 'count' && headerShowsStatusHints(config.options)
-                    ? 'Die Kopfzeile zeigt die Anzahl schon (Eintrag „Hinweise gesamt“ bzw. {hints}) – der Chip entfällt dann von selbst.'
+                    ? t('cfg.statusOverview.vis.showCountInHeader')
                     : undefined,
         },
         {
             key: 'showRoom',
-            label: 'Raum',
-            hint: 'hinter dem Gerätenamen (Layouts Standard, Kompakt, Tabelle, Zweizeilig) – Platz unter „Statusübersicht konfigurieren“ → Zeilenaufbau',
+            label: t('cfg.statusOverview.vis.showRoom'),
+            hint: t('cfg.statusOverview.vis.showRoomHint'),
         },
         {
             key: 'showSince',
-            label: '„seit …“',
-            hint: 'Fenster/Türen ab dem Öffnen, Batterien und Erreichbarkeit ab der letzten Änderung; gemerkte Hinweise zeigen den Tag der ersten Meldung',
+            label: t('cfg.statusOverview.vis.showSince'),
+            hint: t('cfg.statusOverview.vis.showSinceHint'),
             children: (
                 <div className="flex flex-wrap gap-1">
                     {(['window', 'battery', 'unreach'] as CategoryKey[]).map((cat) => {
                         const cur = o.sinceCategories ?? ['window'];
                         const on = cur.includes(cat);
                         const label =
-                            cat === 'window' ? 'Fenster & Türen' : cat === 'battery' ? 'Batterien' : 'Erreichbarkeit';
+                            cat === 'window'
+                                ? t('cfg.statusOverview.vis.since.window')
+                                : cat === 'battery'
+                                  ? t('cfg.statusOverview.vis.since.battery')
+                                  : t('cfg.statusOverview.vis.since.unreach');
                         return (
                             <button
                                 key={cat}
@@ -540,24 +551,24 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
         },
         {
             key: 'showOkCategories',
-            label: 'Kategorien ohne Hinweise',
+            label: t('cfg.statusOverview.vis.showOkCategories'),
             def: false,
-            hint: 'Jede aktive Kategorie mit „ok“-Häkchen, auch wenn nichts anliegt (nur Layout Standard)',
+            hint: t('cfg.statusOverview.vis.showOkCategoriesHint'),
         },
         {
             key: 'showAllClear',
-            label: 'Hinweis „Alles in Ordnung“',
-            hint: 'Aus: liegt nichts an, bleibt das Widget leer (nur Titel und Zähler)',
+            label: t('cfg.statusOverview.vis.showAllClear'),
+            hint: t('cfg.statusOverview.vis.showAllClearHint'),
             children: (
                 <div>
                     <label className={labelCls} style={labelStyle}>
-                        Text bei {'„Alles in Ordnung“'}
+                        {t('cfg.statusOverview.vis.allClearText')}
                     </label>
                     <input
                         type="text"
                         value={o.allClearText ?? ''}
                         onChange={(e) => set({ allClearText: e.target.value || undefined })}
-                        placeholder="Alles in Ordnung"
+                        placeholder={t('statusOverview.allClear')}
                         className={inputCls}
                         style={inputStyle}
                     />
@@ -585,27 +596,26 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
                 style={{ borderTop: '1px solid var(--app-border)' }}
             >
                 <label className={labelCls} style={labelStyle}>
-                    Merkliste
+                    {t('cfg.statusOverview.latch.title')}
                 </label>
                 <Toggle
                     checked={latchOn(cat)}
                     onChange={(v) => set({ [LATCH_KEY[cat]]: v || undefined })}
-                    label={def.label}
+                    label={t(def.label)}
                 />
                 {cat === 'battery' && (
                     <div data-track-battery-changes>
                         <Unavailable
-                            reason={latchOn('battery') ? 'Die Merkliste dokumentiert die Wechsel schon mit' : undefined}
+                            reason={latchOn('battery') ? t('cfg.statusOverview.latch.trackAlready') : undefined}
                         >
                             <Toggle
                                 checked={latchOn('battery') || !!o.trackBatteryChanges}
                                 onChange={(v) => set({ trackBatteryChanges: v || undefined })}
-                                label="Batteriewechsel dokumentieren"
+                                label={t('cfg.statusOverview.latch.track')}
                             />
                         </Unavailable>
                         <p className={hintCls} style={hintStyle}>
-                            {'„Gewechselt“'} in jeder Batteriezeile, auch ohne Warnung (vorsorglicher Wechsel) – der
-                            Wechsel landet im Verlauf ({'„Zuletzt gewechselt“'}). Braucht den AURA-Adapter.
+                            {t('cfg.statusOverview.latch.trackHint')}
                         </p>
                     </div>
                 )}
@@ -614,11 +624,10 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
                         <Toggle
                             checked={!!o.latchAutoClose}
                             onChange={(v) => set({ latchAutoClose: v || undefined })}
-                            label="Batterie automatisch schließen, wenn die Spannung deutlich steigt"
+                            label={t('cfg.statusOverview.latch.autoClose')}
                         />
                         <p className={hintCls} style={hintStyle}>
-                            Mit OPERATING_VOLTAGE: mindestens 0,3 V und 25 % über dem tiefsten Wert. Mit Prozentwert:
-                            mindestens 40 % und 30 Punkte darüber.
+                            {t('cfg.statusOverview.latch.autoCloseHint')}
                         </p>
                     </>
                 )}
@@ -652,12 +661,12 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
                     type="button"
                     data-extra-pick
                     onClick={() => setPickExtra({ value: p.value, apply: p.onChange })}
-                    title="Einzelne Datenpunkte auswählen und anhängen"
+                    title={t('cfg.statusOverview.pickExtra')}
                     className="shrink-0 flex items-center gap-1 text-xs rounded-lg px-2.5 hover:opacity-80"
                     style={{ border: '1px solid var(--app-border)', color: 'var(--text-secondary)' }}
                 >
                     <Plus size={12} />
-                    Datenpunkt
+                    {t('cfg.statusOverview.pickExtraBtn')}
                 </button>
             </div>
             {p.hint && (
@@ -683,7 +692,7 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
     ) =>
         patternField({
             attr: { 'data-extra-patterns': key, ...attr },
-            label: `${label} (Muster, Text oder /regex/)`,
+            label: t('cfg.statusOverview.extraLabel', { label }),
             value: o[key] ?? '',
             onChange: (v) => set({ [key]: v || undefined }),
             placeholder,
@@ -698,9 +707,9 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
                         <CatColor cat="window" />
                         {extraField(
                             'windowExtraPatterns',
-                            'Zusätzliche Fenster- und Tür-Datenpunkte',
+                            t('cfg.statusOverview.window.extra'),
                             'mqtt.0.shelly., /.contact$/',
-                            'Für Kontakte ohne Fenster-Rolle, z. B. über MQTT gespiegelte Geräte. Kommagetrennt; jeder Treffer zählt als Fenster/Tür: true, 1 oder „open“ = offen, 2 bzw. „tilted“ = gekippt.',
+                            t('cfg.statusOverview.window.extraHint'),
                         )}
                     </>
                 );
@@ -710,7 +719,7 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
                         <CatColor cat="battery" />
                         <div>
                             <label className={labelCls} style={labelStyle}>
-                                Berücksichtigte Datenpunkte
+                                {t('cfg.statusOverview.battery.kinds')}
                             </label>
                             <div className="grid grid-cols-2 gap-x-3 gap-y-1.5">
                                 {BATTERY_KINDS.map((k) => (
@@ -726,39 +735,43 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
                                                 next.every((x) => DEFAULT_BATTERY_KINDS.includes(x));
                                             set({ batteryKinds: isDefault ? undefined : next });
                                         }}
-                                        label={BATTERY_KIND_LABELS[k]}
+                                        label={t(BATTERY_KIND_LABELS[k])}
                                     />
                                 ))}
                             </div>
                             <p className={hintCls} style={hintStyle}>
-                                Hat ein Gerät mehrere, zählt Prozent vor Spannung und Spannung vor LOWBAT.
+                                {t('cfg.statusOverview.battery.kindsHint')}
                             </p>
                         </div>
                         <Unavailable
-                            reason={batteryKinds.includes('bool') ? undefined : 'Nur mit booleschen Datenpunkten'}
+                            reason={
+                                batteryKinds.includes('bool') ? undefined : t('cfg.statusOverview.battery.onlyBool')
+                            }
                         >
                             <Toggle
                                 checked={o.includeLowbatBoolean !== false}
                                 onChange={(v) => set({ includeLowbatBoolean: v })}
-                                label="Auch LOWBAT-Datenpunkte ohne Batterie-Rolle (nach Name)"
+                                label={t('cfg.statusOverview.battery.lowbatByName')}
                             />
                         </Unavailable>
                         {extraField(
                             'batteryExtraPatterns',
-                            'Zusätzliche Batterie-Datenpunkte',
+                            t('cfg.statusOverview.battery.extra'),
                             'mqtt.0.shelly., /.battery$/',
-                            'Für Datenpunkte ohne Batterie-Rolle, z. B. über MQTT gespiegelte Geräte. Kommagetrennt; jeder Treffer zählt als Batterie: Zahl oder Text = Ladestand in %, boolesch = LOWBAT (true = schwach). Muster möglichst genau fassen, sonst landen z. B. Hausspeicher mit in der Liste.',
+                            t('cfg.statusOverview.battery.extraHint'),
                             { 'data-battery-extra': '' },
                         )}
                         <div className="flex gap-3 items-start">
                             <div className="flex-1">
                                 <Unavailable
                                     reason={
-                                        batteryKinds.includes('percent') ? undefined : 'Nur mit Prozent-Datenpunkten'
+                                        batteryKinds.includes('percent')
+                                            ? undefined
+                                            : t('cfg.statusOverview.battery.onlyPercent')
                                     }
                                 >
                                     <label className={labelCls} style={labelStyle}>
-                                        Warnschwelle (%)
+                                        {t('cfg.statusOverview.battery.thresholdPct')}
                                     </label>
                                     <input
                                         type="number"
@@ -776,9 +789,11 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
                                 </Unavailable>
                             </div>
                             <div className="flex-1">
-                                <Unavailable reason={hasVoltKind ? undefined : 'Nur mit Spannungs-Datenpunkten'}>
+                                <Unavailable
+                                    reason={hasVoltKind ? undefined : t('cfg.statusOverview.battery.onlyVolt')}
+                                >
                                     <label className={labelCls} style={labelStyle}>
-                                        Warnschwelle (V)
+                                        {t('cfg.statusOverview.battery.thresholdVolt')}
                                     </label>
                                     <input
                                         type="number"
@@ -799,13 +814,15 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
                                 </Unavailable>
                             </div>
                             <div className="flex-1">
-                                <Unavailable reason={hasVoltKind ? undefined : 'Nur mit Spannungs-Datenpunkten'}>
+                                <Unavailable
+                                    reason={hasVoltKind ? undefined : t('cfg.statusOverview.battery.onlyVolt')}
+                                >
                                     <label
                                         className={labelCls}
                                         style={labelStyle}
-                                        title="Für Geräte mit nur einer 1,5-V-Zelle (1× AA/AAA), erkannt über den Batterietyp bzw. die manuelle Zuordnung"
+                                        title={t('cfg.statusOverview.battery.threshold1CellTitle')}
                                     >
-                                        Schwelle 1× 1,5 V
+                                        {t('cfg.statusOverview.battery.threshold1Cell')}
                                     </label>
                                     <input
                                         type="number"
@@ -828,20 +845,19 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
                         </div>
                         {hasVoltKind && (
                             <p className={hintCls} style={hintStyle}>
-                                Geräte mit nur einer 1,5-V-Zelle (1× AA/AAA laut Batterietyp oder manueller Zuordnung)
-                                nutzen die Schwelle „1× 1,5 V“.
+                                {t('cfg.statusOverview.battery.threshold1CellHint')}
                             </p>
                         )}
                         <Toggle
                             checked={o.batteryTypeEnabled !== false}
                             onChange={(v) => set({ batteryTypeEnabled: v ? undefined : false })}
-                            label="Batterietyp & Anzahl anzeigen"
+                            label={t('cfg.statusOverview.battery.showType')}
                         />
                         <p className={hintCls} style={hintStyle}>
-                            Typen werden automatisch erkannt (falls bekannt). Nicht erkannte Geräte manuell zuordnen:
+                            {t('cfg.statusOverview.battery.typeHint')}
                         </p>
                         <button onClick={() => goTo('batteries')} className={jumpBtnCls} style={jumpBtnStyle}>
-                            Batterietypen zuordnen →
+                            {t('cfg.statusOverview.battery.assignTypes')}
                         </button>
                         {latchToggle('battery')}
                     </>
@@ -852,7 +868,7 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
                         <CatColor cat="light" />
                         <div>
                             <label className={labelCls} style={labelStyle}>
-                                Welche Schalter zählen als Licht?
+                                {t('cfg.statusOverview.light.scope')}
                             </label>
                             <select
                                 value={lightScope}
@@ -860,27 +876,27 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
                                 className={inputCls}
                                 style={inputStyle}
                             >
-                                <option value="light">Nur Lichter (Rolle switch.light)</option>
-                                <option value="all">Alle Schalter (switch, switch.power)</option>
+                                <option value="light">{t('cfg.statusOverview.light.scopeLight')}</option>
+                                <option value="all">{t('cfg.statusOverview.light.scopeAll')}</option>
                             </select>
                         </div>
-                        <Unavailable reason={lightScope === 'all' ? undefined : 'Nur bei „Alle Schalter“'}>
+                        <Unavailable reason={lightScope === 'all' ? undefined : t('cfg.statusOverview.light.onlyAll')}>
                             <Toggle
                                 checked={!!o.lightsOnlyFunction}
                                 onChange={(v) => set({ lightsOnlyFunction: v })}
-                                label={'Nur Schalter in Funktion „Licht“'}
+                                label={t('cfg.statusOverview.light.onlyFunction')}
                             />
                         </Unavailable>
                         <Toggle
                             checked={o.lightIncludeDimmers !== false}
                             onChange={(v) => set({ lightIncludeDimmers: v })}
-                            label={'Dimmer in Funktion „Licht“ mitzählen (an ab 1 %, mit Helligkeit)'}
+                            label={t('cfg.statusOverview.light.dimmers')}
                         />
                         {extraField(
                             'lightExtraPatterns',
-                            'Zusätzliche Licht-Datenpunkte',
+                            t('cfg.statusOverview.light.extra'),
                             'mqtt.0.shelly., /.light.0.on$/',
-                            'Für Lampen ohne Licht-Rolle, z. B. über MQTT gespiegelte Geräte oder Steckdosen mit Stehlampe. Kommagetrennt; jeder Treffer zählt als Licht: boolesch = an/aus, Zahl = Helligkeit (an ab 1 %).',
+                            t('cfg.statusOverview.light.extraHint'),
                         )}
                     </>
                 );
@@ -890,9 +906,9 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
                         <CatColor cat="alarm" />
                         {extraField(
                             'alarmExtraPatterns',
-                            'Zusätzliche Alarm-Datenpunkte',
+                            t('cfg.statusOverview.alarm.extra'),
                             '/.sensor.flood$/',
-                            'Für Rauch- oder Wassermelder ohne Alarm-Rolle, z. B. über MQTT gespiegelte Geräte. Kommagetrennt; jeder Treffer zählt als Alarm, ausgelöst bei true bzw. 1.',
+                            t('cfg.statusOverview.alarm.extraHint'),
                         )}
                         {latchToggle('alarm')}
                     </>
@@ -902,12 +918,11 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
                     <>
                         <CatColor cat="unreach" />
                         <p className={hintCls} style={hintStyle}>
-                            UNREACH/offline/reachable/connected werden automatisch erkannt (STICKY_UNREACH wird
-                            ignoriert). Nur für Sonderfälle: zusätzliche Offline-Datenpunkte.
+                            {t('cfg.statusOverview.unreach.hint')}
                         </p>
                         {patternField({
                             attr: { 'data-extra-patterns': 'offlineExtraPatterns' },
-                            label: 'Zusätzliche Offline-Datenpunkte (Muster, Text oder /regex/) · gilt für alle Widgets',
+                            label: t('cfg.statusOverview.unreach.extra'),
                             value: offlineExtraPatterns,
                             onChange: (v) => updateFrontend({ offlineExtraPatterns: v }),
                             placeholder: '.UNREACHABLE, /\\.offline$/',
@@ -915,7 +930,7 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
                         <Toggle
                             checked={offlineInvert}
                             onChange={(v) => updateFrontend({ offlineInvert: v })}
-                            label="Bei diesen Mustern bedeutet FALSE = offline (gilt für alle Widgets)"
+                            label={t('cfg.statusOverview.unreach.invert')}
                         />
                         {latchToggle('unreach')}
                     </>
@@ -925,15 +940,13 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
                     <>
                         <CatColor cat="update" />
                         <p className={hintCls} style={hintStyle}>
-                            Erkannt werden UPDATE_PENDING (HomeMatic), update_available bzw. update.state (zigbee2mqtt),
-                            firmware (Shelly), upgradable (UniFi) und ähnlich benannte Datenpunkte. Zeile: „Update
-                            verfügbar“ bzw. „Update läuft“.
+                            {t('cfg.statusOverview.update.hint')}
                         </p>
                         {extraField(
                             'updateExtraPatterns',
-                            'Zusätzliche Update-Datenpunkte',
+                            t('cfg.statusOverview.update.extra'),
                             '/.info.update$/',
-                            'Für Geräte, deren Update-Hinweis anders heißt. Kommagetrennt; jeder Treffer zählt als Update-Hinweis: true bzw. 1 oder ein Text wie „available“ = Update verfügbar.',
+                            t('cfg.statusOverview.update.extraHint'),
                         )}
                     </>
                 );
@@ -969,12 +982,14 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
                                 className="flex-1 min-w-0 text-left text-xs truncate"
                                 style={{ color: sel ? '#fff' : 'var(--text-primary)', opacity: on || sel ? 1 : 0.6 }}
                             >
-                                {CAT_LABEL[cat]}
+                                {t(CAT_LABEL[cat])}
                             </button>
                             <Switch
                                 checked={on}
                                 onChange={(v) => set({ [CAT_OPTION[cat]]: v })}
-                                label={`${CAT_LABEL[cat]} ${on ? 'ausschalten' : 'einschalten'}`}
+                                label={t(on ? 'cfg.statusOverview.catSwitchOff' : 'cfg.statusOverview.catSwitchOn', {
+                                    cat: t(CAT_LABEL[cat]),
+                                })}
                                 onAccent={sel}
                             />
                         </div>
@@ -988,9 +1003,9 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
             >
                 {/* Switched in the list on the left - here only the name, no second switch. */}
                 <h3 className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
-                    {CAT_LABEL[selCat]}
+                    {t(CAT_LABEL[selCat])}
                 </h3>
-                <Unavailable reason={catEnabled(selCat) ? undefined : 'Kategorie ist ausgeschaltet'}>
+                <Unavailable reason={catEnabled(selCat) ? undefined : t('cfg.statusOverview.catOff')}>
                     <div className="space-y-2.5" style={catEnabled(selCat) ? undefined : { pointerEvents: 'none' }}>
                         {catBody(selCat, goTo)}
                     </div>
@@ -1003,13 +1018,9 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
     const merklisteTab = (goTo: (key: string) => void) => (
         <div className="space-y-2.5 aura-status-merkliste">
             <p className={hintCls} style={hintStyle}>
-                Ein Hinweis bleibt stehen, bis er erledigt ist – auch wenn das Gerät zwischendurch wieder {'„ok“'}{' '}
-                meldet: eine Batterie, deren LOWBAT bei Kälte kurz auf true springt, ein Gerät, das nachts kurz weg war,
-                ein Rauchmelder, der ausgelöst hat. Geschlossen wird mit {'„Gewechselt“'} bzw. {'„Quittieren“'} in der
-                Zeile, {'„Später“'} stellt zurück. Meldet das Gerät zurzeit nichts, entfernt {'„Verwerfen“'} einen
-                veralteten Hinweis ohne Eintrag im Verlauf. Der Adapter führt die Liste für alle Geräte.
+                {t('cfg.statusOverview.latch.intro')}
             </p>
-            <SubGroup title="Gemerkt wird" count={latchSummary}>
+            <SubGroup title={t('cfg.statusOverview.latch.remembered')} count={latchSummary}>
                 <div className="flex flex-wrap gap-1.5" data-latch-summary>
                     {LATCH_TOGGLES.map(({ cat, short }) => {
                         const on = catOn(cat) && latchOn(cat);
@@ -1023,7 +1034,11 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
                                     setLatchFlash((f) => ({ cat, n: (f?.n ?? 0) + 1 }));
                                 }}
                                 className="text-[11px] rounded-full px-2 py-0.5"
-                                title={catOn(cat) ? 'In der Kategorie einstellen' : 'Kategorie ist ausgeschaltet'}
+                                title={
+                                    catOn(cat)
+                                        ? t('cfg.statusOverview.latch.jumpTitle')
+                                        : t('cfg.statusOverview.catOff')
+                                }
                                 style={{
                                     background: on ? 'var(--accent)' : 'transparent',
                                     color: on ? '#fff' : 'var(--text-secondary)',
@@ -1031,22 +1046,27 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
                                     opacity: catOn(cat) ? 1 : 0.5,
                                 }}
                             >
-                                {short}: {on ? 'an' : 'aus'} →
+                                {t('cfg.statusOverview.latch.chip', {
+                                    cat: t(short),
+                                    state: on
+                                        ? t('cfg.statusOverview.latch.on')
+                                        : t('cfg.statusOverview.latch.summaryOff'),
+                                })}
                             </button>
                         );
                     })}
                 </div>
                 <p className={hintCls} style={hintStyle}>
-                    Ein- und ausgeschaltet wird die Merkliste in der jeweiligen Kategorie.
+                    {t('cfg.statusOverview.latch.switchHint')}
                 </p>
             </SubGroup>
-            <SubGroup title="Gemeinsame Einstellungen">
-                <Unavailable reason={anyLatch ? undefined : 'Erst in einer Kategorie die Merkliste einschalten'}>
+            <SubGroup title={t('cfg.statusOverview.latch.common')}>
+                <Unavailable reason={anyLatch ? undefined : t('cfg.statusOverview.latch.needOne')}>
                     <div className="space-y-2" style={anyLatch ? undefined : { pointerEvents: 'none' }}>
                         <div className="flex gap-3">
                             <div className="flex-1">
                                 <label className={labelCls} style={labelStyle}>
-                                    {'„Später“'} stellt zurück um (Tage)
+                                    {t('cfg.statusOverview.latch.snoozeDays')}
                                 </label>
                                 <input
                                     type="number"
@@ -1062,7 +1082,7 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
                             </div>
                             <div className="flex-1">
                                 <label className={labelCls} style={labelStyle}>
-                                    Nachkontrolle nach Schließen (Tage)
+                                    {t('cfg.statusOverview.latch.recheckDays')}
                                 </label>
                                 <input
                                     type="number"
@@ -1081,56 +1101,54 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
                             </div>
                         </div>
                         <p className={hintCls} style={hintStyle}>
-                            Meldet ein Gerät in der Nachkontrolle erneut, öffnet sich der Eintrag wieder (
-                            {'„trotz Wechsel am …“'}). Es zählt nur eine Meldung, die mindestens 10 Minuten nach dem
-                            Schließen kommt.
+                            {t('cfg.statusOverview.latch.recheckHint')}
                         </p>
                         <Toggle
                             checked={o.latchConfirm !== false}
                             onChange={(v) => set({ latchConfirm: v ? undefined : false })}
-                            label="Vor „Gewechselt“/„Quittieren“ zweimal tippen"
+                            label={t('cfg.statusOverview.latch.confirm')}
                         />
                         <div data-mark-snoozed>
                             <Unavailable
-                                reason={config.layout === 'twoline' ? undefined : 'Nur im Layout „Zweizeilig“'}
+                                reason={
+                                    config.layout === 'twoline' ? undefined : t('cfg.statusOverview.latch.onlyTwoLine')
+                                }
                             >
                                 <Toggle
                                     checked={!!o.markSnoozed}
                                     onChange={(v) => set({ markSnoozed: v || undefined })}
-                                    label="Zurückgestellte kennzeichnen („später · bis …“)"
+                                    label={t('cfg.statusOverview.latch.markSnoozed')}
                                 />
                             </Unavailable>
                         </div>
                     </div>
                 </Unavailable>
             </SubGroup>
-            <SubGroup title="Ignorieren">
+            <SubGroup title={t('cfg.statusOverview.ignore.title')}>
                 <div className="space-y-2" data-ignore-settings>
                     <Toggle
                         checked={!!o.latchIgnore}
                         onChange={(v) => set({ latchIgnore: v || undefined })}
-                        label="Knopf „Ignorieren“ in der Zeile"
+                        label={t('cfg.statusOverview.ignore.button')}
                     />
                     <p className={hintCls} style={hintStyle}>
-                        Für Fehlalarme, die nie von selbst verschwinden (z. B. eine leere Wallbox mit 0 %). Der Adapter
-                        merkt den Datenpunkt nie mehr, und keine Statusübersicht zeigt ihn – fragt vorher nach. Wirkt
-                        auch ohne Merkliste.
+                        {t('cfg.statusOverview.ignore.hint')}
                     </p>
                     <Toggle
                         checked={!!o.showIgnored}
                         onChange={(v) => set({ showIgnored: v || undefined })}
-                        label="Ignorierte anzeigen (mit „Aufnehmen“)"
+                        label={t('cfg.statusOverview.ignore.show')}
                     />
                 </div>
             </SubGroup>
-            <SubGroup title="Farbe der Knöpfe (Text und Rahmen)">
+            <SubGroup title={t('cfg.statusOverview.buttonColors')}>
                 <div className="flex flex-wrap gap-4" data-latch-action-colors>
-                    {LATCH_ACTION_COLOR_FIELDS.map(({ key, label, fallback }) => {
+                    {LATCH_ACTION_COLOR_FIELDS.map(({ key, labelKey, fallback }) => {
                         const custom = o.latchActionColors?.[key];
                         return (
                             <div key={key}>
                                 <span className="block text-[11px] mb-0.5" style={labelStyle}>
-                                    {label}
+                                    {t(labelKey)}
                                 </span>
                                 <div className="flex items-center gap-2">
                                     <ColorPicker
@@ -1145,14 +1163,14 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
                                             className="text-[11px] hover:opacity-80"
                                             style={{ color: 'var(--text-secondary)' }}
                                         >
-                                            ↩ Standard
+                                            {t('cfg.statusOverview.resetDefault')}
                                         </button>
                                     ) : (
                                         <span
                                             className="text-[11px]"
                                             style={{ color: 'var(--text-secondary)', opacity: 0.7 }}
                                         >
-                                            Standard
+                                            {t('cfg.statusOverview.default')}
                                         </span>
                                     )}
                                 </div>
@@ -1185,25 +1203,32 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
     );
     const datapointsTab = (
         <>
-            <SubGroup title="Einschränkung (optional)">
+            <SubGroup title={t('cfg.statusOverview.filter.title')}>
                 <div className="grid gap-2 sm:grid-cols-2">
-                    {filterField('filterRooms', 'Räume (Komma-getrennt, leer = alle)', 'z. B. Wohnzimmer, Küche')}
-                    {filterField('filterFuncs', 'Funktionen (Komma-getrennt)', 'z. B. Licht, Fenster')}
                     {filterField(
-                        'filterAdapters',
-                        'Nur diese Adapter (Komma-getrennt, leer = alle)',
-                        'zigbee.0, hm-rpc.0',
+                        'filterRooms',
+                        t('cfg.statusOverview.filter.rooms'),
+                        t('cfg.statusOverview.filter.roomsPlaceholder'),
                     )}
                     {filterField(
+                        'filterFuncs',
+                        t('cfg.statusOverview.filter.funcs'),
+                        t('cfg.statusOverview.filter.funcsPlaceholder'),
+                    )}
+                    {filterField('filterAdapters', t('cfg.statusOverview.filter.adapters'), 'zigbee.0, hm-rpc.0')}
+                    {filterField(
                         'excludeIdPatterns',
-                        'Ausschluss-Muster (Text oder /regex/, z. B. homee.0. blendet einen Adapter aus)',
+                        t('cfg.statusOverview.filter.exclude'),
                         'homee.0., .info., _REMOTE_',
                     )}
                 </div>
             </SubGroup>
-            <SubGroup title="Erkannte Datenpunkte" count={excludedCount ? `${excludedCount} ausgeblendet` : undefined}>
+            <SubGroup
+                title={t('cfg.statusOverview.found.title')}
+                count={excludedCount ? t('cfg.statusOverview.found.hidden', { n: excludedCount }) : undefined}
+            >
                 <p className={hintCls} style={hintStyle}>
-                    Alle gefundenen Datenpunkte mit Haken; doppelte über Alias und Original werden markiert.
+                    {t('cfg.statusOverview.found.hint')}
                 </p>
                 <StatusDatapointsEditor
                     found={found}
@@ -1215,7 +1240,7 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
     );
 
     const rowsTab = (
-        <SubGroup title="Zeilenaufbau" className="aura-status-rowparts">
+        <SubGroup title={t('cfg.statusOverview.rows.title')} className="aura-status-rowparts">
             <StatusRowPartsEditor opts={o} layout={config.layout ?? 'default'} set={set} />
         </SubGroup>
     );
@@ -1223,18 +1248,16 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
     const actionsTab = (
         <>
             <SubGroup
-                title="Zeilen-Aktionen"
-                count={rowActionCount ? `${rowActionCount} ${rowActionCount === 1 ? 'Knopf' : 'Knöpfe'}` : 'keine'}
+                title={t('cfg.statusOverview.actions.title')}
+                count={rowActionCount ? buttonCount : t('cfg.statusOverview.actions.none')}
                 className="aura-status-row-actions"
             >
                 <p className={hintCls} style={hintStyle}>
-                    Eigene Knöpfe am Zeilenende (Layouts Standard und Kompakt), die einen Wert in einen Datenpunkt
-                    schreiben – z. B. {'„Aus“'} bei einem eingeschalteten Licht oder eine Meldung an ein Skript.
-                    Unabhängig von der Merkliste.
+                    {t('cfg.statusOverview.actions.hint')}
                 </p>
                 <StatusRowActionsEditor actions={o.rowActions ?? []} onChange={(v) => set({ rowActions: v })} />
             </SubGroup>
-            <SubGroup title="Klick auf Zeile" className="aura-status-row-click">
+            <SubGroup title={t('cfg.statusOverview.rowClick')} className="aura-status-row-click">
                 <RowClickSection config={config} opts={o} onChange={set} bare />
             </SubGroup>
         </>
@@ -1250,8 +1273,8 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
                 style={{ background: 'var(--app-bg)', border: '1px solid var(--app-border)' }}
             >
                 <div className="grid grid-cols-2 gap-3 text-[11px] font-semibold" style={labelStyle}>
-                    <span>Erkannt</span>
-                    <span>Angezeigt</span>
+                    <span>{t('cfg.statusOverview.names.detected')}</span>
+                    <span>{t('cfg.statusOverview.names.shown')}</span>
                 </div>
                 <NamePreview
                     samples={namedSamples}
@@ -1261,21 +1284,27 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
                     detected={detectedNames}
                 />
             </div>
-            <NameStep n={1} title="Aufbau" text="Setzt den Namen aus Platzhaltern zusammen. Gilt für alle Geräte.">
+            <NameStep n={1} title={t('cfg.statusOverview.names.step1')} text={t('cfg.statusOverview.names.step1Text')}>
                 <NamePatternField pattern={o.namePattern} onChange={set} />
             </NameStep>
             <NameStep
                 n={2}
-                title="Bereinigen"
-                count={ruleCount ? `${ruleCount} ${ruleCount === 1 ? 'Regel' : 'Regeln'}` : 'keine Regeln'}
-                text="Schneidet die Texte der Platzhalter zurecht, z. B. „:1“ weg oder „ACTUAL_TEMPERATURE“ → „Temperatur“. Gilt für alle Geräte."
+                title={t('cfg.statusOverview.names.step2')}
+                count={
+                    ruleCount
+                        ? ruleCount === 1
+                            ? t('cfg.statusOverview.names.rules.one')
+                            : t('cfg.statusOverview.names.rules.other', { n: ruleCount })
+                        : t('cfg.statusOverview.names.noRules')
+                }
+                text={t('cfg.statusOverview.names.step2Text')}
                 foldable
                 defaultOpen={ruleCount > 0}
             >
                 <Suspense
                     fallback={
                         <div className="text-xs" style={labelStyle}>
-                            Lädt …
+                            {t('cfg.statusOverview.loading')}
                         </div>
                     }
                 >
@@ -1291,9 +1320,15 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
             </NameStep>
             <NameStep
                 n={3}
-                title="Ausnahmen"
-                count={namedCount ? `${namedCount} ${namedCount === 1 ? 'Gerät' : 'Geräte'}` : undefined}
-                text="Eigener Name für einzelne Geräte. Er tritt an die Stelle des erkannten Gerätenamens – Aufbau und Bereinigen gelten auch für ihn. Gilt für alle Zeilen des Geräts (Batterie, Fenster, offline)."
+                title={t('cfg.statusOverview.names.step3')}
+                count={
+                    namedCount
+                        ? namedCount === 1
+                            ? t('cfg.statusOverview.names.devices.one')
+                            : t('cfg.statusOverview.names.devices.other', { n: namedCount })
+                        : undefined
+                }
+                text={t('cfg.statusOverview.names.step3Text')}
             >
                 <DeviceNamesEditor devices={devices} names={o.deviceNames} onChange={(v) => set({ deviceNames: v })} />
             </NameStep>
@@ -1301,26 +1336,32 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
     );
 
     const tabs: TabbedConfigTab[] = [
-        { key: 'categories', label: `Kategorien (${activeCatCount})`, node: categoriesTab },
-        { key: 'datapoints', label: 'Datenpunkte', node: datapointsTab },
-        { key: 'latch', label: 'Merkliste', node: merklisteTab },
-        { key: 'rows', label: 'Zeilenaufbau', node: rowsTab },
+        {
+            key: 'categories',
+            label: t('cfg.statusOverview.tab.categories', { n: activeCatCount }),
+            node: categoriesTab,
+        },
+        { key: 'datapoints', label: t('cfg.statusOverview.tab.datapoints'), node: datapointsTab },
+        { key: 'latch', label: t('cfg.statusOverview.latch.title'), node: merklisteTab },
+        { key: 'rows', label: t('cfg.statusOverview.rows.title'), node: rowsTab },
         {
             key: 'actions',
-            label: rowActionCount ? `Zeilen-Aktionen (${rowActionCount})` : 'Zeilen-Aktionen',
+            label: rowActionCount
+                ? t('cfg.statusOverview.tab.actionsCount', { n: rowActionCount })
+                : t('cfg.statusOverview.actions.title'),
             node: actionsTab,
         },
-        { key: 'names', label: 'Namen', node: namesTab },
+        { key: 'names', label: t('cfg.statusOverview.tab.names'), node: namesTab },
     ];
     if (o.catBattery !== false)
         tabs.push({
             key: 'batteries',
-            label: 'Batterietypen',
+            label: t('cfg.statusOverview.tab.batteries'),
             node: (
                 <Suspense
                     fallback={
                         <div className="p-8 text-sm" style={{ color: 'var(--text-secondary)' }}>
-                            Lädt …
+                            {t('cfg.statusOverview.loading')}
                         </div>
                     }
                 >
@@ -1330,10 +1371,10 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
         });
 
     const cfgSummary = [
-        `${activeCatCount} von ${CATEGORY_ORDER.length} Kategorien`,
-        excludedCount ? `${excludedCount} ausgeblendet` : null,
-        `Merkliste ${latchSummary}`,
-        rowActionCount ? `${rowActionCount} ${rowActionCount === 1 ? 'Knopf' : 'Knöpfe'}` : null,
+        t('cfg.statusOverview.summary.cats', { n: activeCatCount, total: CATEGORY_ORDER.length }),
+        excludedCount ? t('cfg.statusOverview.found.hidden', { n: excludedCount }) : null,
+        t('cfg.statusOverview.summary.latch', { state: latchSummary }),
+        rowActionCount ? buttonCount : null,
     ]
         .filter(Boolean)
         .join(' · ');
@@ -1370,16 +1411,16 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
                         className="w-full flex items-center gap-1.5 text-xs rounded-lg px-2.5 py-2 hover:opacity-80 transition-opacity"
                         style={{ background: 'var(--accent)', color: '#fff' }}
                     >
-                        <SlidersHorizontal size={13} /> Statusübersicht konfigurieren
+                        <SlidersHorizontal size={13} /> {t('cfg.statusOverview.configure')}
                     </button>
                     <p className={`${hintCls} mt-1`} style={hintStyle} data-status-config-summary>
                         {cfgSummary}
                     </p>
                     <p className={`${hintCls} mt-1`} style={hintStyle}>
-                        Kategorien, Datenpunkte, Merkliste, Zeilen und Gerätenamen.
+                        {t('cfg.statusOverview.configureHint')}
                     </p>
                 </div>
-                <SubGroup title="Veröffentlichen">
+                <SubGroup title={t('cfg.statusOverview.publish')}>
                     <PublishSection widgetId={config.id} opts={o} setOpts={set} kind="status" />
                 </SubGroup>
             </ConfigSection>
@@ -1387,7 +1428,7 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
                 <div className="space-y-2 mt-2">
                     <div>
                         <label className={labelCls} style={labelStyle}>
-                            Textausrichtung
+                            {t('cfg.statusOverview.align')}
                         </label>
                         <select
                             value={o.contentAlign ?? 'left'}
@@ -1400,15 +1441,15 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
                             className={inputCls}
                             style={inputStyle}
                         >
-                            <option value="left">Linksbündig</option>
-                            <option value="center">Mittig</option>
-                            <option value="right">Rechtsbündig</option>
+                            <option value="left">{t('cfg.statusOverview.align.left')}</option>
+                            <option value="center">{t('wf.edit.alignCenter')}</option>
+                            <option value="right">{t('cfg.statusOverview.align.right')}</option>
                         </select>
                     </div>
                     {config.layout === 'card' && (
                         <div>
                             <label className={labelCls} style={labelStyle}>
-                                Kartengröße (min. Breite in px)
+                                {t('cfg.statusOverview.cardMinWidth')}
                             </label>
                             <input
                                 type="number"
@@ -1429,13 +1470,13 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
                             <Toggle
                                 checked={o.cardTextWrap === true}
                                 onChange={(v) => set({ cardTextWrap: v || undefined })}
-                                label="Lange Werte umbrechen (statt mit „…“ abzuschneiden)"
+                                label={t('cfg.statusOverview.cardTextWrap')}
                             />
                         </div>
                     )}
                     <div>
                         <label className={labelCls} style={labelStyle}>
-                            Welche Geräte anzeigen
+                            {t('cfg.statusOverview.valueFilter')}
                         </label>
                         <select
                             value={o.valueFilter ?? 'alerts'}
@@ -1443,13 +1484,13 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
                             className={inputCls}
                             style={inputStyle}
                         >
-                            <option value="alerts">Nur Auffällige (z. B. schwache Batterie)</option>
-                            <option value="all">Alle gefundenen Geräte</option>
+                            <option value="alerts">{t('cfg.statusOverview.valueFilter.alerts')}</option>
+                            <option value="all">{t('cfg.statusOverview.valueFilter.all')}</option>
                         </select>
                     </div>
                     <div>
                         <label className={labelCls} style={labelStyle}>
-                            Höchstzahl angezeigter Zeilen (0 = alle)
+                            {t('cfg.statusOverview.maxRows')}
                         </label>
                         <input
                             type="number"
@@ -1462,15 +1503,13 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
                             style={inputStyle}
                         />
                         <p className={`${hintCls} mt-1`} style={hintStyle}>
-                            Die Zeilen entstehen erst zur Laufzeit, die Höhe ist damit nicht planbar. Mit einer
-                            Obergrenze passt das Widget verlässlich auf den Bildschirm; die Sortierung entscheidet,
-                            welche Zeilen bleiben.
+                            {t('cfg.statusOverview.maxRowsHint')}
                         </p>
                     </div>
                     {config.layout === 'history' && (
                         <div>
                             <label className={labelCls} style={labelStyle}>
-                                Nur Wechsel der letzten … Tage (0 = alle)
+                                {t('cfg.statusOverview.maxAgeDays')}
                             </label>
                             <input
                                 type="number"
@@ -1483,8 +1522,7 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
                                 style={inputStyle}
                             />
                             <p className={`${hintCls} mt-1`} style={hintStyle}>
-                                „Zuletzt gewechselt“ liest den Verlauf des Adapters (aura.0.status.battery.history). Die
-                                Merkliste-Optionen gehören an die Live-Übersicht daneben, nicht hierher.
+                                {t('cfg.statusOverview.maxAgeDaysHint')}
                             </p>
                         </div>
                     )}
@@ -1492,12 +1530,12 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
                         <Unavailable
                             reason={
                                 ['count', 'compact', 'card', 'minimal'].includes(config.layout ?? 'default')
-                                    ? 'Nur in den Layouts mit Kategorie-Überschriften: Standard, Zweizeilig und Tabelle (ab zwei Kategorien).'
+                                    ? t('cfg.statusOverview.catCount.onlyLayouts')
                                     : undefined
                             }
                         >
                             <label className={labelCls} style={labelStyle}>
-                                Zahl in der Kategorie-Überschrift
+                                {t('cfg.statusOverview.catCount')}
                             </label>
                             <select
                                 value={o.categoryCount ?? 'hints'}
@@ -1513,20 +1551,18 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
                                 style={inputStyle}
                                 data-status-category-count
                             >
-                                <option value="hints">Hinweise</option>
-                                <option value="devices">Geräte gesamt</option>
-                                <option value="both">Hinweise / Geräte</option>
+                                <option value="hints">{t('cfg.statusOverview.catCount.hints')}</option>
+                                <option value="devices">{t('cfg.statusOverview.catCount.devices')}</option>
+                                <option value="both">{t('cfg.statusOverview.catCount.both')}</option>
                             </select>
                             <p className={`${hintCls} mt-1`} style={hintStyle}>
-                                „Batterien 3 / 10“: 3 Hinweise von 10 Geräten. Alle Zahlen gibt es auch als Wert für die
-                                Kopfzeile (Kopfzeile → Quelle „Widget-Wert“ oder Text mit {'{hints}'}, {'{devices}'},{' '}
-                                {'{battery_hints}'} …).
+                                {t('cfg.statusOverview.catCount.hint')}
                             </p>
                         </Unavailable>
                     )}
                     <div>
                         <label className={labelCls} style={labelStyle}>
-                            Sortierung
+                            {t('cfg.statusOverview.sort')}
                         </label>
                         <select
                             value={o.sortBy ?? 'severity'}
@@ -1534,17 +1570,16 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
                             className={inputCls}
                             style={inputStyle}
                         >
-                            <option value="severity">Nach Dringlichkeit</option>
-                            <option value="room">Nach Raum</option>
+                            <option value="severity">{t('cfg.statusOverview.sort.severity')}</option>
+                            <option value="room">{t('cfg.statusOverview.sort.room')}</option>
                         </select>
                         <p className={`${hintCls} mt-1`} style={hintStyle}>
-                            Dringlichkeit: kritisch zuerst (offene Fenster, Rauch/Wasser), dann Warnungen (schwache
-                            Batterien, Lichter, offline), dann OK.
+                            {t('cfg.statusOverview.sort.hint')}
                         </p>
                     </div>
                     <div>
                         <label className={labelCls} style={labelStyle}>
-                            Danach sortieren
+                            {t('cfg.statusOverview.sortThen')}
                         </label>
                         <select
                             value={o.sortThen && o.sortThen !== (o.sortBy ?? 'severity') ? o.sortThen : 'name'}
@@ -1553,34 +1588,37 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
                             style={inputStyle}
                             data-status-sort-then
                         >
-                            <option value="name">Nach Name</option>
-                            {(o.sortBy ?? 'severity') !== 'room' && <option value="room">Nach Raum</option>}
-                            {o.sortBy === 'room' && <option value="severity">Nach Dringlichkeit</option>}
+                            <option value="name">{t('cfg.statusOverview.sort.name')}</option>
+                            {(o.sortBy ?? 'severity') !== 'room' && (
+                                <option value="room">{t('cfg.statusOverview.sort.room')}</option>
+                            )}
+                            {o.sortBy === 'room' && (
+                                <option value="severity">{t('cfg.statusOverview.sort.severity')}</option>
+                            )}
                         </select>
                         <p className={`${hintCls} mt-1`} style={hintStyle}>
-                            Reihenfolge bei Gleichstand der ersten Regel, z. B. Dringlichkeit, dann Raum. Zuletzt
-                            entscheidet immer der Name.
+                            {t('cfg.statusOverview.sortThen.hint')}
                         </p>
                     </div>
                     <button onClick={() => openConfig('rows')} className={jumpBtnCls} style={jumpBtnStyle}>
-                        Zeilenaufbau →
+                        {t('cfg.statusOverview.jump.rows')}
                     </button>
                     <button
                         onClick={() => openConfig('actions')}
                         className={`${jumpBtnCls} ml-1.5`}
                         style={jumpBtnStyle}
                     >
-                        Zeilen-Aktionen →
+                        {t('cfg.statusOverview.jump.actions')}
                     </button>
                     <button onClick={() => openConfig('names')} className={`${jumpBtnCls} ml-1.5`} style={jumpBtnStyle}>
-                        Gerätenamen{namedCount ? ` (${namedCount})` : ''} →
+                        {t('cfg.statusOverview.jump.names', { count: namedCount ? ` (${namedCount})` : '' })}
                     </button>
                 </div>
             </ConfigSection>
 
             {cfgTab && (
                 <TabbedConfigModal
-                    title="Statusübersicht konfigurieren"
+                    title={t('cfg.statusOverview.configure')}
                     storageKey="aura-status-config-modal"
                     tabs={tabs}
                     active={tabs.some((tb) => tb.key === cfgTab) ? cfgTab : 'categories'}

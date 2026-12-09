@@ -81,7 +81,7 @@ export function ListFilterSection({
                     }}
                 >
                     <span className="flex items-center gap-1.5">
-                        <Filter size={13} /> Eigene Filter
+                        <Filter size={13} /> {t('cfg.list.filter.ownFilters')}
                     </span>
                     <span
                         className="text-[10px] px-1.5 py-0.5 rounded-full"
@@ -94,14 +94,14 @@ export function ListFilterSection({
                     </span>
                 </button>
                 <p className="text-[11px] mt-1" style={{ color: 'var(--text-secondary)', opacity: 0.8 }}>
-                    Regeln auf Haupt-Datenpunkt und/oder die weiteren Datenpunkte der zweiten Zeile.
+                    {t('cfg.list.filter.ownFiltersHint')}
                 </p>
             </div>
 
             <div className="grid grid-cols-2 gap-1.5">
                 <div>
                     <label className="text-[10px] block mb-0.5" style={{ color: 'var(--text-secondary)' }}>
-                        Filter im Editor
+                        {t('cfg.list.filter.inEditor')}
                     </label>
                     <select
                         value={opts.backendValueFilter ?? 'all'}
@@ -110,7 +110,7 @@ export function ListFilterSection({
                         }
                         className="w-full text-[11px] rounded px-2 py-1.5 focus:outline-none"
                         style={iSty}
-                        title="Was die Vorschau im Editor zeigt"
+                        title={t('cfg.list.filter.inEditorHint')}
                     >
                         {choices.map((c) => (
                             <option key={c.key} value={c.key}>
@@ -121,14 +121,14 @@ export function ListFilterSection({
                 </div>
                 <div>
                     <label className="text-[10px] block mb-0.5" style={{ color: 'var(--text-secondary)' }}>
-                        Filter im Frontend
+                        {t('cfg.list.filter.inFrontend')}
                     </label>
                     <select
                         value={opts.valueFilter ?? 'all'}
                         onChange={(e) => setOpts({ valueFilter: e.target.value })}
                         className="w-full text-[11px] rounded px-2 py-1.5 focus:outline-none"
                         style={iSty}
-                        title="Womit die Liste im Frontend startet – Betrachter können umschalten"
+                        title={t('cfg.list.filter.inFrontendHint')}
                     >
                         {choices.map((c) => (
                             <option key={c.key} value={c.key}>
@@ -141,7 +141,7 @@ export function ListFilterSection({
 
             <div className="flex items-center justify-between gap-2">
                 <label className="text-[10px]" style={{ color: 'var(--text-secondary)' }}>
-                    Freitext-Suche im Filter-Menü
+                    {t('cfg.list.filter.search')}
                 </label>
                 <Toggle
                     on={!(opts.hideFilterSearch ?? false)}
@@ -152,7 +152,7 @@ export function ListFilterSection({
                 <input
                     className="w-full text-[10px] rounded px-2 py-1 focus:outline-none"
                     style={iSty}
-                    placeholder="Platzhalter der Suche (Standard: Suchen …)"
+                    placeholder={t('cfg.list.filter.searchPlaceholder')}
                     value={opts.filterSearchPlaceholder ?? ''}
                     onChange={(e) => setOpts({ filterSearchPlaceholder: e.target.value || undefined })}
                 />
@@ -160,7 +160,7 @@ export function ListFilterSection({
 
             <div className="flex items-center justify-between gap-2">
                 <label className="text-[10px]" style={{ color: 'var(--text-secondary)' }}>
-                    „Nur aktive/inaktive“ im Menü anbieten
+                    {t('cfg.list.filter.builtin')}
                 </label>
                 <Toggle
                     on={!(opts.hideBuiltinFilters ?? false)}
@@ -171,24 +171,24 @@ export function ListFilterSection({
                 <div className="grid grid-cols-2 gap-1.5">
                     <div>
                         <label className="text-[9px] block mb-0.5" style={{ color: 'var(--text-secondary)' }}>
-                            Label &quot;aktiv&quot;
+                            {t('cfg.list.filter.activeLabel')}
                         </label>
                         <input
                             className="w-full text-[10px] rounded px-2 py-1 focus:outline-none"
                             style={iSty}
-                            placeholder="Nur aktive"
+                            placeholder={t('listFilter.onlyActive')}
                             value={opts.filterActiveLabel ?? ''}
                             onChange={(e) => setOpts({ filterActiveLabel: e.target.value || undefined })}
                         />
                     </div>
                     <div>
                         <label className="text-[9px] block mb-0.5" style={{ color: 'var(--text-secondary)' }}>
-                            Label &quot;inaktiv&quot;
+                            {t('cfg.list.filter.inactiveLabel')}
                         </label>
                         <input
                             className="w-full text-[10px] rounded px-2 py-1 focus:outline-none"
                             style={iSty}
-                            placeholder="Nur inaktive"
+                            placeholder={t('listFilter.onlyInactive')}
                             value={opts.filterInactiveLabel ?? ''}
                             onChange={(e) => setOpts({ filterInactiveLabel: e.target.value || undefined })}
                         />
@@ -200,7 +200,7 @@ export function ListFilterSection({
                 <Suspense
                     fallback={
                         <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                            Lädt …
+                            {t('design.icons.preloading')}
                         </div>
                     }
                 >

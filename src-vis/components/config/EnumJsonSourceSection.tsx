@@ -18,6 +18,7 @@ import { copyToClipboard } from '../../utils/clipboard';
 import type { EnumEntry } from '../widgets/enumEntry';
 import { DatapointPicker } from './DatapointPicker';
 import { JsonPathButton } from './JsonPathButton';
+import { useT, type TranslationKey } from '../../i18n';
 
 /** Shown as the "so muss das JSON aussehen" example in the panel and the docs. */
 export const ENUM_JSON_EXAMPLE = `[
@@ -34,12 +35,12 @@ const iSty: React.CSSProperties = {
 const fieldCls = 'text-xs rounded-lg px-2 py-1.5 focus:outline-none';
 
 /** The field-name rows, in the order they are offered. */
-const KEY_FIELDS: { field: keyof EnumJsonKeys; label: string; placeholder: string }[] = [
-    { field: 'value', label: 'Wert', placeholder: 'value' },
-    { field: 'label', label: 'Label', placeholder: 'label' },
-    { field: 'color', label: 'Farbe', placeholder: 'color' },
-    { field: 'icon', label: 'Icon', placeholder: 'icon' },
-    { field: 'image', label: 'Bild', placeholder: 'image' },
+const KEY_FIELDS: { field: keyof EnumJsonKeys; labelKey: TranslationKey; placeholder: string }[] = [
+    { field: 'value', labelKey: 'cond.value', placeholder: 'value' },
+    { field: 'label', labelKey: 'cfg.enum.fieldLabel', placeholder: 'label' },
+    { field: 'color', labelKey: 'wf.edit.header.color', placeholder: 'color' },
+    { field: 'icon', labelKey: 'wf.edit.icon', placeholder: 'icon' },
+    { field: 'image', labelKey: 'widget.image', placeholder: 'image' },
 ];
 
 /** One "Feldname" row of the JSON mapping (empty = auto-detect). */
@@ -90,10 +91,11 @@ export function EnumJsonSourceSection({
      */
     compact?: boolean;
 }) {
+    const t = useT();
     const [showPicker, setShowPicker] = useState(false);
     const [showExample, setShowExample] = useState(false);
     const [showKeys, setShowKeys] = useState(false);
-    const [preview, setPreview] = useState<{ entries: EnumEntry[]; error: string | null } | null>(null);
+    const [preview, setPreview] = useState<{ entries: EnumEntry[]; error: TranslationKey | null } | null>(null);
 
     const valueKey = keys.value ?? '';
     const labelKey = keys.label ?? '';
@@ -115,7 +117,7 @@ export function EnumJsonSourceSection({
                 const state = await getStateDirect(id);
                 if (cancelled) return;
                 if (!state) {
-                    setPreview({ entries: [], error: 'Datenpunkt nicht lesbar' });
+                    setPreview({ entries: [], error: 'alarm.cfg.json.unreadable' });
                     return;
                 }
                 const raw = path ? extractJsonPath(state.val, path) : state.val;
@@ -126,9 +128,9 @@ export function EnumJsonSourceSection({
                     icon: iconKey || undefined,
                     image: imageKey || undefined,
                 });
-                setPreview({ entries, error: entries.length ? null : 'Kein verwertbares JSON gefunden' });
+                setPreview({ entries, error: entries.length ? null : 'alarm.cfg.json.invalid' });
             } catch {
-                if (!cancelled) setPreview({ entries: [], error: 'Fehler beim Lesen des DP' });
+                if (!cancelled) setPreview({ entries: [], error: 'cfg.enum.readError' });
             }
         })();
         return () => {
@@ -152,7 +154,7 @@ export function EnumJsonSourceSection({
                     onClick={() => setShowPicker(true)}
                     className="px-2 rounded-lg hover:opacity-80 shrink-0"
                     style={{ ...iSty, color: 'var(--text-secondary)' }}
-                    title="Aus ioBroker wählen"
+                    title={t('wf.edit.fromIoBroker')}
                 >
                     <Database size={iconSize} />
                 </button>
@@ -164,7 +166,7 @@ export function EnumJsonSourceSection({
                     className="text-[10px]"
                     style={{ color: preview.error ? 'var(--accent-yellow, #f59e0b)' : 'var(--text-secondary)' }}
                 >
-                    {preview.error ?? `${preview.entries.length} Einträge erkannt`}
+                    {preview.error ? t(preview.error) : t('cfg.enum.entriesDetected', { n: preview.entries.length })}
                     {preview.entries.length > 0 && (
                         <span style={{ opacity: 0.75 }}>
                             {' · '}
@@ -184,14 +186,14 @@ export function EnumJsonSourceSection({
                     className="text-[10px] px-2 py-1 rounded-lg hover:opacity-80"
                     style={{ ...iSty, color: 'var(--text-secondary)' }}
                 >
-                    {showExample ? 'Beispiel ausblenden' : 'Beispiel-JSON'}
+                    {showExample ? t('cfg.enum.hideExample') : t('alarm.cfg.json.example')}
                 </button>
                 <button
                     onClick={() => setShowKeys((v) => !v)}
                     className="text-[10px] px-2 py-1 rounded-lg hover:opacity-80"
                     style={{ ...iSty, color: 'var(--text-secondary)' }}
                 >
-                    {showKeys ? 'Feldnamen ausblenden' : 'Feldnamen'}
+                    {showKeys ? t('cfg.enum.hideFieldNames') : t('cfg.enum.fieldNames')}
                 </button>
             </div>
 
@@ -204,10 +206,11 @@ export function EnumJsonSourceSection({
                             className="text-[10px] px-1.5 py-0.5 rounded hover:opacity-80 flex items-center gap-1"
                             style={iSty}
                         >
-                            <Copy size={10} /> Kopieren
+                            <Copy size={10} /> {t('common.copy')}
                         </button>
                         <span className="text-[10px]" style={{ opacity: 0.8 }}>
-                            Auch erlaubt: {'{ "0": "Aus", "1": "An" }'} oder {'["Aus", "An"]'}
+                            {t('cfg.enum.alsoAllowed')} {'{ "0": "Aus", "1": "An" }'} {t('cfg.enum.or')}{' '}
+                            {'["Aus", "An"]'}
                         </span>
                     </div>
                 </div>
@@ -216,13 +219,12 @@ export function EnumJsonSourceSection({
             {showKeys && (
                 <div className="space-y-1">
                     <p className="text-[10px]" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
-                        Leer = automatisch erkennen (value/val/id/key bzw. label/name/text …). Pfade wie
-                        {' attributes.name'} sind erlaubt.
+                        {t('cfg.enum.fieldNamesHint')}
                     </p>
-                    {KEY_FIELDS.map(({ field, label, placeholder }) => (
+                    {KEY_FIELDS.map(({ field, labelKey, placeholder }) => (
                         <KeyField
                             key={field}
-                            label={label}
+                            label={t(labelKey)}
                             value={keys[field] ?? ''}
                             placeholder={placeholder}
                             onChange={(v) => onKeyChange(field, v)}

@@ -18,6 +18,7 @@ import { ensureDatapointCache, lookupDatapointEntry, type DatapointEntry } from 
 import { hasScaleFromDatapoint, scaleOptionsFromDatapoint } from '../../utils/dpScale';
 import { controlValueTransform } from '../../utils/valueTransform';
 import { baseDpId } from '../../utils/dpRef';
+import { useT } from '../../i18n';
 
 interface DpRangeHintProps {
     /** Widget type — decides which option keys the range is written to. */
@@ -31,6 +32,7 @@ interface DpRangeHintProps {
 }
 
 export function DpRangeHint({ type, datapoint, options, onApply }: DpRangeHintProps) {
+    const t = useT();
     const id = baseDpId(datapoint);
     const [entry, setEntry] = useState<DatapointEntry | null>(() => (id ? lookupDatapointEntry(id) : null));
 
@@ -77,8 +79,9 @@ export function DpRangeHint({ type, datapoint, options, onApply }: DpRangeHintPr
         <div className="flex items-center justify-between gap-2 flex-wrap">
             <span className="text-[10px]" style={{ color: 'var(--text-secondary)', opacity: 0.8 }}>
                 {keys.length
-                    ? `Datenpunkt meldet ${shown.min} … ${shown.max}${unit}${tr.active ? ' (umgerechnet)' : ''}`
-                    : 'Datenpunkt meldet keinen Bereich (kein Min/Max am Objekt)'}
+                    ? t('cfg.misc.rangeReports', { min: String(shown.min), max: String(shown.max), unit }) +
+                      (tr.active ? t('cfg.misc.rangeConverted') : '')
+                    : t('cfg.misc.rangeNone')}
             </span>
             {keys.length > 0 && !onIt && (
                 <button
@@ -91,7 +94,7 @@ export function DpRangeHint({ type, datapoint, options, onApply }: DpRangeHintPr
                         border: '1px solid var(--app-border)',
                     }}
                 >
-                    Übernehmen
+                    {t('countdown.apply')}
                 </button>
             )}
         </div>

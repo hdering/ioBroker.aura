@@ -1,12 +1,15 @@
 import { useMemo, useState } from 'react';
 import { Database, Minus, Search } from 'lucide-react';
 import { EntryListItem, type ManagedEntry } from './EntryListItem';
+import { t as tr, useT } from '../../../i18n';
 
 /** Above this many entries a local filter box appears. */
 const SEARCH_THRESHOLD = 8;
 
 export function entryDisplayName(entry: ManagedEntry, resolvedNames: Record<string, string>): string {
-    return entry.label || resolvedNames[entry.id] || entry.id?.split('.').pop() || entry.id || '(ohne ID)';
+    return (
+        entry.label || resolvedNames[entry.id] || entry.id?.split('.').pop() || entry.id || tr('cfg.list.master.noId')
+    );
 }
 
 /**
@@ -22,12 +25,12 @@ export function EntryMasterList({
     onRemove,
     onRemoveAll,
     onAdd,
-    addLabel = 'Datenpunkt hinzufügen',
+    addLabel,
     onAddDivider,
     onReorder,
     sortHint,
     keepDraggable,
-    heading = 'Datenpunkte',
+    heading,
 }: {
     entries: ManagedEntry[];
     resolvedNames: Record<string, string>;
@@ -48,6 +51,7 @@ export function EntryMasterList({
     /** Name above the list, without the count. The chart lists "Serien", not datapoints. */
     heading?: string;
 }) {
+    const t = useT();
     const [query, setQuery] = useState('');
     const [dragIdx, setDragIdx] = useState<number | null>(null);
     const [dragOverIdx, setDragOverIdx] = useState<number | null>(null);
@@ -82,7 +86,7 @@ export function EntryMasterList({
         <div className="flex flex-col h-full min-h-0 gap-1.5">
             <div className="flex items-center justify-between shrink-0">
                 <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                    {heading} ({entries.filter((e) => !e.divider).length})
+                    {heading ?? t('cfg.section.datapoints')} ({entries.filter((e) => !e.divider).length})
                 </label>
                 {entries.length > 0 && (
                     <button
@@ -90,7 +94,7 @@ export function EntryMasterList({
                         className="text-[10px] hover:opacity-70"
                         style={{ color: 'var(--accent-red, #ef4444)' }}
                     >
-                        Alle löschen
+                        {t('cfg.list.master.removeAll')}
                     </button>
                 )}
             </div>
@@ -106,7 +110,7 @@ export function EntryMasterList({
                         type="text"
                         value={query}
                         onChange={(e) => setQuery(e.target.value)}
-                        placeholder="Liste filtern…"
+                        placeholder={t('cfg.list.master.search')}
                         className="w-full text-[11px] rounded-lg pl-6 pr-2 py-1.5 focus:outline-none"
                         style={{
                             background: 'var(--app-bg)',
@@ -146,14 +150,14 @@ export function EntryMasterList({
                 ))}
                 {entries.length > 0 && filtered.length === 0 && (
                     <p className="text-[10px] px-1 py-2" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
-                        Kein Eintrag passt zum Filter.
+                        {t('listFilter.empty.filter')}
                     </p>
                 )}
             </div>
 
             {(sortHint || (filterActive && onReorder)) && (
                 <p className="text-[9px] shrink-0" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
-                    {sortHint ?? 'Reihenfolge lässt sich nur in der ungefilterten Liste ändern.'}
+                    {sortHint ?? t('cfg.list.master.reorderFiltered')}
                 </p>
             )}
 
@@ -165,13 +169,13 @@ export function EntryMasterList({
                             className="flex-1 min-w-0 flex items-center justify-center gap-1.5 text-xs py-2 rounded-lg hover:opacity-80"
                             style={{ background: 'var(--accent)', color: '#fff' }}
                         >
-                            <Database size={12} /> {addLabel}
+                            <Database size={12} /> {addLabel ?? t('endpoints.dp.add')}
                         </button>
                     )}
                     {onAddDivider && (
                         <button
                             onClick={onAddDivider}
-                            title="Trennlinie am Ende einfügen — danach an die gewünschte Stelle ziehen"
+                            title={t('cfg.list.master.addDividerHint')}
                             className="shrink-0 flex items-center justify-center gap-1.5 text-xs py-2 px-2.5 rounded-lg hover:opacity-80 whitespace-nowrap"
                             style={{
                                 background: 'var(--app-bg)',
@@ -179,7 +183,7 @@ export function EntryMasterList({
                                 color: 'var(--text-secondary)',
                             }}
                         >
-                            <Minus size={12} /> Trennlinie
+                            <Minus size={12} /> {t('hdr.divider')}
                         </button>
                     )}
                 </div>

@@ -16,8 +16,14 @@ import { EntryControlsConfig, entryDisplayTypeLabel } from '../EntryControlsConf
 import { rowSpecificDps } from '../../../utils/listDisplayDefaults';
 import type { EntryControlConfig } from '../../widgets/entryControls';
 import type { AutoListOptions } from '../../widgets/AutoListWidget';
+import { useT } from '../../../i18n';
 
 const PREVIEW_ROWS = 6;
+
+/** A translation whose `<b>…</b>` parts become <strong>. */
+function withStrong(text: string): React.ReactNode {
+    return text.split(/<b>(.*?)<\/b>/).map((part, i) => (i % 2 === 1 ? <strong key={i}>{part}</strong> : part));
+}
 
 export function ListDisplayPanel({
     opts,
@@ -29,6 +35,7 @@ export function ListDisplayPanel({
     /** `id → name` from the config panel's datapoint cache, for the preview labels. */
     resolvedNames: Record<string, string>;
 }) {
+    const t = useT();
     const entries = (opts.entries ?? []).filter((e) => !!e?.id);
     const display = (opts.entryDisplay ?? {}) as EntryControlConfig;
     const ownCount = entries.filter((e) => !!e.displayType).length;
@@ -72,35 +79,32 @@ export function ListDisplayPanel({
     return (
         <div className="aura-list-display space-y-3">
             <p className="text-[11px]" style={{ ...label, opacity: 0.85 }}>
-                Wie die Datenpunkte dargestellt werden — für <strong>alle</strong> Einträge der Liste. Die Datenpunkte
-                kommen aus einem Filter und ändern sich beim Abgleich, deshalb wird die Darstellung hier einmal zentral
-                gesetzt. Ein Datenpunkt mit eigener Darstellung (Tab {'„Einträge“'}) behält seine — samt deren
-                Einstellungen.
+                {withStrong(t('cfg.list.display.intro'))}
             </p>
 
             <div className="rounded-lg px-2.5 py-2" style={{ border: '1px solid var(--app-border)' }}>
                 <EntryControlsConfig
                     entry={{ ...display, id: sampleId }}
                     onUpdate={patchDisplay}
-                    autoLabel="Auto (keine Vorgabe)"
+                    autoLabel={t('cfg.list.display.autoLabel')}
                 />
             </div>
 
             {rowDps.length > 0 && (
                 <p className="text-[10px] rounded-lg px-2.5 py-2" style={{ ...label, border: '1px solid #f59e0b' }}>
-                    Achtung: {rowDps.join(', ')} zeigt auf einen festen Datenpunkt und gilt so für <em>jede</em> Zeile.
-                    Solche Befehls- und Status-Datenpunkte gehören pro Eintrag gesetzt.
+                    {t('cfg.list.display.fixedDpWarnA', { dps: rowDps.join(', ') })}
+                    <em>{t('cfg.list.display.fixedDpWarnEvery')}</em>
+                    {t('cfg.list.display.fixedDpWarnB')}
                 </p>
             )}
 
             {ownCount > 0 && (
                 <div className="rounded-lg px-2.5 py-2 space-y-1.5" style={{ border: '1px solid var(--app-border)' }}>
                     <p className="text-[10px]" style={{ ...label, opacity: 0.85 }}>
-                        {ownCount} von {entries.length} Datenpunkten haben eine eigene Darstellung und ignorieren die
-                        Vorgabe oben.
+                        {t('cfg.list.display.ownCount', { n: ownCount, total: entries.length })}
                     </p>
                     <button onClick={clearOwn} className="text-[10px] rounded px-2 py-1 hover:opacity-80" style={box}>
-                        Eigene Darstellungen entfernen ({ownCount})
+                        {t('cfg.list.display.clearOwn', { n: ownCount })}
                     </button>
                 </div>
             )}
@@ -111,7 +115,7 @@ export function ListDisplayPanel({
                         className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide"
                         style={{ ...label, borderBottom: '1px solid var(--app-border)' }}
                     >
-                        Vorschau ({preview.length} von {entries.length})
+                        {t('cfg.list.display.preview', { n: preview.length, total: entries.length })}
                     </div>
                     <div>
                         {preview.map((p, i) => (
@@ -125,7 +129,7 @@ export function ListDisplayPanel({
                                 </span>
                                 <span className="text-[9px] shrink-0" style={{ ...label, opacity: p.own ? 1 : 0.7 }}>
                                     {p.type}
-                                    {p.own ? ' (eigene)' : ''}
+                                    {p.own ? t('cfg.list.display.ownSuffix') : ''}
                                 </span>
                             </div>
                         ))}
@@ -135,7 +139,7 @@ export function ListDisplayPanel({
 
             {entries.length === 0 && (
                 <p className="text-[11px]" style={label}>
-                    Noch keine Datenpunkte – im Tab {'„Suchen & Filter“'} welche finden.
+                    {t('cfg.list.display.empty')}
                 </p>
             )}
         </div>

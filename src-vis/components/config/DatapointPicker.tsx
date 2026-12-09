@@ -850,7 +850,7 @@ function DpModeBody({
                         {countLabel}
                         {multiSelect && checkedIds.size > 0 && (
                             <span className="ml-2 font-medium" style={{ color: 'var(--accent)' }}>
-                                · {checkedIds.size} ausgewählt
+                                · {t('cfg.misc.dpSelected', { n: checkedIds.size })}
                             </span>
                         )}
                     </p>
@@ -864,21 +864,21 @@ function DpModeBody({
                                     color: 'var(--accent)',
                                 }}
                             >
-                                Relevante
+                                {t('cfg.misc.dpRelevant')}
                             </button>
                             <button
                                 onClick={selectAllShown}
                                 className="text-[10px] hover:opacity-70"
                                 style={{ color: 'var(--text-secondary)' }}
                             >
-                                Alle
+                                {t('common.all')}
                             </button>
                             <button
                                 onClick={clearAll}
                                 className="text-[10px] hover:opacity-70"
                                 style={{ color: 'var(--text-secondary)' }}
                             >
-                                Keine
+                                {t('echart.periodNone')}
                             </button>
                         </div>
                     )}
@@ -1098,7 +1098,7 @@ function DpModeBody({
                             border: '1px solid var(--app-border)',
                         }}
                     >
-                        Abbrechen
+                        {t('feed.cfg.cancel')}
                     </button>
                     <button
                         onClick={confirmMulti}
@@ -1106,7 +1106,7 @@ function DpModeBody({
                         className="px-4 py-2 text-sm font-medium text-white rounded-lg hover:opacity-80 disabled:opacity-30 flex items-center gap-1.5"
                         style={{ background: 'var(--accent-green, #22c55e)' }}
                     >
-                        <Check size={14} /> {checkedIds.size} hinzufügen
+                        <Check size={14} /> {t('cfg.misc.dpAddN', { n: checkedIds.size })}
                     </button>
                 </div>
             )}
@@ -1716,7 +1716,7 @@ export function DatapointPicker({
                 {/* Resize handle – bottom-right corner */}
                 <div
                     onMouseDown={onResizeMouseDown}
-                    title="Größe ändern"
+                    title={t('cfg.misc.resize')}
                     style={{
                         position: 'absolute',
                         bottom: 0,

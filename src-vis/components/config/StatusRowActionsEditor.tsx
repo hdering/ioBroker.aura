@@ -7,7 +7,7 @@ import {
     type CategoryKey,
     type StatusRowAction,
 } from '../../utils/statusOverview';
-import { useT } from '../../i18n';
+import { useT, type TranslationKey } from '../../i18n';
 import { DatapointPicker } from './DatapointPicker';
 
 const inputCls = 'w-full text-xs rounded-lg px-2.5 py-2 focus:outline-none';
@@ -22,14 +22,19 @@ const labelStyle: React.CSSProperties = { color: 'var(--text-secondary)' };
 /** Example targets of the presets: still there = not adjusted yet. */
 const EXAMPLE_TARGETS = new Set(ROW_ACTION_PRESETS.filter((p) => p.needsDp).map((p) => p.action.targetDp));
 
-const CAT_LABEL: Record<CategoryKey, string> = {
-    alarm: 'Rauch & Wasser',
-    window: 'Fenster & Türen',
-    unreach: 'Nicht erreichbar',
-    battery: 'Batterien',
-    light: 'Lichter',
-    update: 'Firmware-Updates',
+const CAT_LABEL: Record<CategoryKey, TranslationKey> = {
+    alarm: 'statusOverview.cat.alarm',
+    window: 'statusOverview.cat.window',
+    unreach: 'statusOverview.cat.unreach',
+    battery: 'statusOverview.cat.battery',
+    light: 'statusOverview.cat.light',
+    update: 'statusOverview.cat.update',
 };
+
+/** Turns `<code>…</code>` in a translation into code elements. */
+function withCode(text: string): React.ReactNode {
+    return text.split(/<code>(.*?)<\/code>/).map((part, i) => (i % 2 === 1 ? <code key={i}>{part}</code> : part));
+}
 
 /**
  * Editor for the Statusübersicht's row buttons (option `rowActions`). Lives in a
@@ -84,14 +89,11 @@ export function StatusRowActionsEditor({
     return (
         <div className="space-y-3">
             <p className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                Jeder Knopf schreibt einen Wert in einen Datenpunkt. Platzhalter aus der Zeile: <code>{'{id}'}</code>{' '}
-                Datenpunkt, <code>{'{device}'}</code> Gerät, <code>{'{serial}'}</code> Seriennummer (letzter Teil der
-                Geräte-Id), <code>{'{name}'}</code>, <code>{'{room}'}</code>. Die Knöpfe stehen in den Layouts Standard
-                und Kompakt am Zeilenende.
+                {withCode(t('cfg.statusOverview.actions.intro'))}
             </p>
             <div className="space-y-1.5" data-row-action-presets="">
                 <span className={labelCls} style={labelStyle}>
-                    Vorlage hinzufügen
+                    {t('cfg.statusOverview.actions.addPreset')}
                 </span>
                 <div className="flex flex-wrap gap-1.5">
                     {rowActionPresets(t).map((p) => {
@@ -102,7 +104,7 @@ export function StatusRowActionsEditor({
                             <button
                                 key={p.key}
                                 disabled={present}
-                                title={present ? 'Schon vorhanden' : p.hint}
+                                title={present ? t('cfg.statusOverview.actions.presetPresent') : p.hint}
                                 onClick={() => add({ ...p.action })}
                                 className="inline-flex items-center gap-1 text-[11px] rounded-full px-2.5 py-1 hover:opacity-80 disabled:opacity-40"
                                 style={{
@@ -133,7 +135,7 @@ export function StatusRowActionsEditor({
                                 aria-expanded={isOpen}
                                 data-row-action-toggle
                                 className="p-1 -ml-1 rounded hover:opacity-80 shrink-0"
-                                title={isOpen ? 'Einklappen' : 'Aufklappen'}
+                                title={isOpen ? t('wf.collapse.collapse') : t('relocate.expand')}
                             >
                                 <ChevronRight
                                     size={13}
@@ -154,12 +156,12 @@ export function StatusRowActionsEditor({
                                         className="font-semibold truncate shrink-0 max-w-[40%]"
                                         style={{ color: 'var(--text-primary)' }}
                                     >
-                                        {a.label || '(ohne Beschriftung)'}
+                                        {a.label || t('cfg.statusOverview.actions.noLabel')}
                                     </span>
                                     <span className="truncate" style={{ color: 'var(--text-secondary)' }}>
                                         → {a.targetDp || '–'}
                                         {a.categories?.length
-                                            ? ` · nur ${a.categories.map((c) => CAT_LABEL[c]).join(', ')}`
+                                            ? ` · ${t('cfg.statusOverview.actions.onlyCats', { cats: a.categories.map((c) => t(CAT_LABEL[c])).join(', ') })}`
                                             : ''}
                                         {a.idPattern ? ` · ${a.idPattern}` : ''}
                                     </span>
@@ -168,7 +170,7 @@ export function StatusRowActionsEditor({
                                             size={12}
                                             className="shrink-0"
                                             style={{ color: 'var(--badge-warn, #f59e0b)' }}
-                                            aria-label="Noch nicht fertig eingestellt"
+                                            aria-label={t('cfg.statusOverview.actions.unfinished')}
                                         />
                                     )}
                                 </button>
@@ -177,17 +179,17 @@ export function StatusRowActionsEditor({
                                     type="text"
                                     value={a.label}
                                     onChange={(e) => update(i, { label: e.target.value })}
-                                    placeholder="Beschriftung, z. B. Gewechselt"
+                                    placeholder={t('cfg.statusOverview.actions.labelPlaceholder')}
                                     className={inputCls}
                                     style={inputStyle}
-                                    aria-label="Beschriftung"
+                                    aria-label={t('cond.partLabel')}
                                 />
                             )}
                             <button
                                 onClick={() => move(i, -1)}
                                 disabled={i === 0}
                                 className="p-1 rounded hover:opacity-80 disabled:opacity-30"
-                                title="Nach oben"
+                                title={t('common.moveUp')}
                             >
                                 <ArrowUp size={13} style={{ color: 'var(--text-secondary)' }} />
                             </button>
@@ -195,14 +197,14 @@ export function StatusRowActionsEditor({
                                 onClick={() => move(i, 1)}
                                 disabled={i === actions.length - 1}
                                 className="p-1 rounded hover:opacity-80 disabled:opacity-30"
-                                title="Nach unten"
+                                title={t('common.moveDown')}
                             >
                                 <ArrowDown size={13} style={{ color: 'var(--text-secondary)' }} />
                             </button>
                             <button
                                 onClick={() => remove(i)}
                                 className="p-1 rounded hover:opacity-80"
-                                title="Entfernen"
+                                title={t('common.remove')}
                             >
                                 <Trash2 size={13} style={{ color: 'var(--accent-red, #ef4444)' }} />
                             </button>
@@ -211,7 +213,7 @@ export function StatusRowActionsEditor({
                             <>
                                 <div>
                                     <label className={labelCls} style={labelStyle}>
-                                        Ziel-Datenpunkt
+                                        {t('countdown.cfg.targetDp')}
                                     </label>
                                     <div className="flex gap-1.5">
                                         <input
@@ -221,13 +223,13 @@ export function StatusRowActionsEditor({
                                             placeholder="0_userdata.0.Batterien.Befehl"
                                             className={`${inputCls} font-mono`}
                                             style={inputStyle}
-                                            aria-label="Ziel-Datenpunkt"
+                                            aria-label={t('countdown.cfg.targetDp')}
                                         />
                                         <button
                                             onClick={() => setPickFor(i)}
                                             className="px-2 rounded-lg hover:opacity-80 shrink-0"
                                             style={inputStyle}
-                                            title="Datenpunkt wählen"
+                                            title={t('dp.picker.title')}
                                         >
                                             <Database size={13} style={{ color: 'var(--text-secondary)' }} />
                                         </button>
@@ -237,18 +239,18 @@ export function StatusRowActionsEditor({
                                             className="text-[10px] mt-1"
                                             style={{ color: 'var(--text-secondary)', opacity: 0.8 }}
                                         >
-                                            {'{id}'} = der Datenpunkt der Zeile selbst.
+                                            {t('cfg.statusOverview.actions.idSelf')}
                                         </p>
                                     )}
                                     {EXAMPLE_TARGETS.has(a.targetDp) && (
                                         <p className="text-[10px] mt-1" style={{ color: 'var(--badge-warn, #f59e0b)' }}>
-                                            Beispiel aus der Vorlage – auf einen Datenpunkt deiner Installation ändern.
+                                            {t('cfg.statusOverview.actions.exampleTarget')}
                                         </p>
                                     )}
                                 </div>
                                 <div>
                                     <label className={labelCls} style={labelStyle}>
-                                        Wert
+                                        {t('cond.value')}
                                     </label>
                                     <input
                                         type="text"
@@ -257,20 +259,18 @@ export function StatusRowActionsEditor({
                                         placeholder="gewechselt:{serial}"
                                         className={`${inputCls} font-mono`}
                                         style={inputStyle}
-                                        aria-label="Wert"
+                                        aria-label={t('cond.value')}
                                     />
                                     <p
                                         className="text-[10px] mt-1"
                                         style={{ color: 'var(--text-secondary)', opacity: 0.8 }}
                                     >
-                                        {
-                                            '„true“, „false“ und reine Zahlen werden typgerecht geschrieben, alles andere als Text.'
-                                        }
+                                        {t('cfg.statusOverview.actions.valueHint')}
                                     </p>
                                 </div>
                                 <div>
                                     <label className={labelCls} style={labelStyle}>
-                                        Nur bei (keine Auswahl = alle Zeilen)
+                                        {t('cfg.statusOverview.actions.onlyCatsLabel')}
                                     </label>
                                     <div className="flex flex-wrap gap-1">
                                         {CATEGORY_ORDER.map((cat) => {
@@ -286,7 +286,7 @@ export function StatusRowActionsEditor({
                                                         border: `1px solid ${on ? 'var(--accent)' : 'var(--app-border)'}`,
                                                     }}
                                                 >
-                                                    {CAT_LABEL[cat]}
+                                                    {t(CAT_LABEL[cat])}
                                                 </button>
                                             );
                                         })}
@@ -294,7 +294,7 @@ export function StatusRowActionsEditor({
                                 </div>
                                 <div>
                                     <label className={labelCls} style={labelStyle}>
-                                        Nur Datenpunkte mit (Muster, Text oder /regex/, leer = alle)
+                                        {t('cfg.statusOverview.actions.idPatternLabel')}
                                     </label>
                                     <input
                                         type="text"
@@ -303,7 +303,7 @@ export function StatusRowActionsEditor({
                                         placeholder="shelly."
                                         className={`${inputCls} font-mono`}
                                         style={inputStyle}
-                                        aria-label="Nur Datenpunkte mit"
+                                        aria-label={t('cfg.statusOverview.actions.idPatternAria')}
                                         data-row-action-idpattern
                                     />
                                 </div>
@@ -314,7 +314,7 @@ export function StatusRowActionsEditor({
                                         onChange={(e) => update(i, { confirm: e.target.checked || undefined })}
                                     />
                                     <span style={{ color: 'var(--text-primary)' }}>
-                                        Rückfrage: erst nach zweitem Tippen ausführen
+                                        {t('cfg.statusOverview.actions.confirm')}
                                     </span>
                                 </label>
                                 {a.confirm && (
@@ -322,10 +322,10 @@ export function StatusRowActionsEditor({
                                         type="text"
                                         value={a.confirmLabel ?? ''}
                                         onChange={(e) => update(i, { confirmLabel: e.target.value || undefined })}
-                                        placeholder="Wirklich?"
+                                        placeholder={t('statusOverview.confirm')}
                                         className={inputCls}
                                         style={inputStyle}
-                                        aria-label="Text der Rückfrage"
+                                        aria-label={t('cfg.statusOverview.actions.confirmText')}
                                     />
                                 )}
                             </>
@@ -338,7 +338,7 @@ export function StatusRowActionsEditor({
                 className="inline-flex items-center gap-1.5 text-xs rounded-lg px-2.5 py-2 hover:opacity-80"
                 style={{ background: 'var(--accent)', color: '#fff' }}
             >
-                <Plus size={13} /> Knopf hinzufügen
+                <Plus size={13} /> {t('cfg.statusOverview.actions.add')}
             </button>
             {pickFor !== null && (
                 <DatapointPicker

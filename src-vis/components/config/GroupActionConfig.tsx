@@ -6,6 +6,7 @@
  * which extra fields are shown.
  */
 import type { GroupActionConfigOpts, GroupActionType, GroupCandidate } from '../../utils/groupTargets';
+import { useT, type TranslationKey } from '../../i18n';
 
 interface Props {
     opts: GroupActionConfigOpts;
@@ -21,11 +22,11 @@ const iSty = {
 } as React.CSSProperties;
 const iCls = 'w-full text-[10px] rounded px-2 py-1 focus:outline-none tabular-nums';
 
-const TYPE_OPTIONS: { value: GroupActionType; label: string }[] = [
-    { value: 'switch', label: 'Schalter' },
-    { value: 'dimmer', label: 'Dimmer' },
-    { value: 'shutter', label: 'Rollladen' },
-    { value: 'momentary', label: 'Taster' },
+const TYPE_OPTIONS: { value: GroupActionType; labelKey: TranslationKey }[] = [
+    { value: 'switch', labelKey: 'widget.switch' },
+    { value: 'dimmer', labelKey: 'widget.dimmer' },
+    { value: 'shutter', labelKey: 'widget.shutter' },
+    { value: 'momentary', labelKey: 'cfg.groupAction.momentary' },
 ];
 
 function Toggle({ on, onClick }: { on: boolean; onClick: () => void }) {
@@ -52,6 +53,7 @@ function Info({ children }: { children: React.ReactNode }) {
 }
 
 export function GroupActionConfig({ opts, setOpts, candidates }: Props) {
+    const t = useT();
     const enabled = !!opts.groupSwitch;
     const type = (opts.groupActionType ?? 'switch') as GroupActionType;
     const includeNumbers = !!opts.groupIncludeNumbers;
@@ -66,7 +68,7 @@ export function GroupActionConfig({ opts, setOpts, candidates }: Props) {
         <div>
             <div className="flex items-center justify-between">
                 <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                    Gruppen-Aktion
+                    {t('cfg.groupAction.title')}
                 </label>
                 <Toggle on={enabled} onClick={() => setOpts({ groupSwitch: !enabled })} />
             </div>
@@ -75,7 +77,7 @@ export function GroupActionConfig({ opts, setOpts, candidates }: Props) {
                     {/* Action type */}
                     <div>
                         <label className="text-[9px] block mb-0.5" style={{ color: 'var(--text-secondary)' }}>
-                            Typ
+                            {t('editor.manual.type')}
                         </label>
                         <div className="flex flex-wrap gap-1">
                             {TYPE_OPTIONS.map((o) => {
@@ -93,7 +95,7 @@ export function GroupActionConfig({ opts, setOpts, candidates }: Props) {
                                             border: `1px solid ${active ? 'var(--accent)' : 'var(--app-border)'}`,
                                         }}
                                     >
-                                        {o.label}
+                                        {t(o.labelKey)}
                                     </button>
                                 );
                             })}
@@ -103,7 +105,7 @@ export function GroupActionConfig({ opts, setOpts, candidates }: Props) {
                     {/* Delay between devices (#974) — for every type */}
                     <div>
                         <label className="text-[9px] block mb-0.5" style={{ color: 'var(--text-secondary)' }}>
-                            Versatz zwischen Geräten (Sek.)
+                            {t('cfg.groupAction.stagger')}
                         </label>
                         <input
                             type="number"
@@ -111,7 +113,7 @@ export function GroupActionConfig({ opts, setOpts, candidates }: Props) {
                             step={0.1}
                             className={iCls}
                             style={iSty}
-                            placeholder="0 = alle gleichzeitig"
+                            placeholder={t('cfg.groupAction.staggerPlaceholder')}
                             value={opts.groupStaggerMs ? opts.groupStaggerMs / 1000 : ''}
                             onChange={(e) => {
                                 const sec = Number(e.target.value);
@@ -123,28 +125,22 @@ export function GroupActionConfig({ opts, setOpts, candidates }: Props) {
                                 });
                             }}
                         />
-                        <Info>
-                            Schaltet die Geräte nacheinander statt gleichzeitig — z. B. damit nicht alle Rollläden
-                            zugleich anlaufen. Läuft im Adapter weiter, auch wenn das Tablet in den Standby geht. Stopp
-                            wirkt immer sofort auf alle.
-                        </Info>
+                        <Info>{t('cfg.groupAction.staggerHint')}</Info>
                     </div>
 
                     {/* ── Schalter (An/Aus) ── */}
                     {type === 'switch' && (
                         <>
-                            <Info>
-                                Schaltet alle steuerbaren Datenpunkte gemeinsam. Mittelstellung = gemischter Zustand.
-                            </Info>
+                            <Info>{t('cfg.groupAction.switchHint')}</Info>
                             <div>
                                 <label className="text-[9px] block mb-0.5" style={{ color: 'var(--text-secondary)' }}>
-                                    Darstellung
+                                    {t('cfg.groupAction.style')}
                                 </label>
                                 <div className="flex gap-1">
                                     {(
                                         [
-                                            ['slide', 'Schiebeschalter'],
-                                            ['checkbox', 'Checkbox'],
+                                            ['slide', 'cfg.groupAction.slide'],
+                                            ['checkbox', 'cfg.groupAction.checkbox'],
                                         ] as const
                                     ).map(([v, lbl]) => {
                                         const active = (opts.groupSwitchStyle ?? 'slide') === v;
@@ -161,7 +157,7 @@ export function GroupActionConfig({ opts, setOpts, candidates }: Props) {
                                                     border: `1px solid ${active ? 'var(--accent)' : 'var(--app-border)'}`,
                                                 }}
                                             >
-                                                {lbl}
+                                                {t(lbl)}
                                             </button>
                                         );
                                     })}
@@ -169,14 +165,14 @@ export function GroupActionConfig({ opts, setOpts, candidates }: Props) {
                             </div>
                             <div>
                                 <label className="text-[9px] block mb-0.5" style={{ color: 'var(--text-secondary)' }}>
-                                    Klick aus Mittelstellung
+                                    {t('cfg.groupAction.mixedClick')}
                                 </label>
                                 <div className="flex gap-1">
                                     {(
                                         [
-                                            ['on', 'Alle an'],
-                                            ['off', 'Alle aus'],
-                                            ['ask', 'Fragen'],
+                                            ['on', 'widget.group.allOn'],
+                                            ['off', 'widget.group.allOff'],
+                                            ['ask', 'cfg.groupAction.ask'],
                                         ] as const
                                     ).map(([v, lbl]) => {
                                         const active = (opts.groupMixedAction ?? 'on') === v;
@@ -193,7 +189,7 @@ export function GroupActionConfig({ opts, setOpts, candidates }: Props) {
                                                     border: `1px solid ${active ? 'var(--accent)' : 'var(--app-border)'}`,
                                                 }}
                                             >
-                                                {lbl}
+                                                {t(lbl)}
                                             </button>
                                         );
                                     })}
@@ -201,7 +197,7 @@ export function GroupActionConfig({ opts, setOpts, candidates }: Props) {
                             </div>
                             <div>
                                 <label className="text-[9px] block mb-0.5" style={{ color: 'var(--text-secondary)' }}>
-                                    {'Dimmer „AN“-Wert (AUS = 0)'}
+                                    {t('cfg.groupAction.dimmerOn')}
                                 </label>
                                 <input
                                     type="number"
@@ -219,7 +215,7 @@ export function GroupActionConfig({ opts, setOpts, candidates }: Props) {
                             </div>
                             <div className="flex items-center justify-between">
                                 <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                                    Zahlenwerte einbeziehen
+                                    {t('cfg.groupAction.includeNumbers')}
                                 </label>
                                 <Toggle
                                     on={includeNumbers}
@@ -233,7 +229,7 @@ export function GroupActionConfig({ opts, setOpts, candidates }: Props) {
                                             className="text-[9px] block mb-0.5"
                                             style={{ color: 'var(--text-secondary)' }}
                                         >
-                                            {'Zahl „AN“-Wert'}
+                                            {t('cfg.groupAction.numberOn')}
                                         </label>
                                         <input
                                             type="number"
@@ -255,7 +251,7 @@ export function GroupActionConfig({ opts, setOpts, candidates }: Props) {
                                             className="text-[9px] block mb-0.5"
                                             style={{ color: 'var(--text-secondary)' }}
                                         >
-                                            {'Zahl „AUS“-Wert'}
+                                            {t('cfg.groupAction.numberOff')}
                                         </label>
                                         <input
                                             type="number"
@@ -278,37 +274,27 @@ export function GroupActionConfig({ opts, setOpts, candidates }: Props) {
                     )}
 
                     {/* ── Dimmer ── */}
-                    {type === 'dimmer' && (
-                        <Info>
-                            Schieberegler im Header setzt alle Dimmer-/Level-Datenpunkte gemeinsam (Wert beim
-                            Loslassen).
-                        </Info>
-                    )}
+                    {type === 'dimmer' && <Info>{t('cfg.groupAction.dimmerHint')}</Info>}
 
                     {/* ── Rollladen ── */}
-                    {type === 'shutter' && (
-                        <Info>
-                            ▲ ■ ▼ steuern alle Rollläden. Auf/Stop/Ab werden automatisch aus den Einträgen (Darstellung{' '}
-                            {'„Rollladen“'}) bzw. den Rollladen-Widgets der Gruppe übernommen.
-                        </Info>
-                    )}
+                    {type === 'shutter' && <Info>{t('cfg.groupAction.shutterHint')}</Info>}
 
                     {/* ── Taster ── */}
                     {type === 'momentary' && (
                         <div className="space-y-1.5">
-                            <Info>Schreibt einen Impuls an alle Datenpunkte der Liste/Gruppe.</Info>
+                            <Info>{t('cfg.groupAction.momentaryHint')}</Info>
                             <div className="grid grid-cols-2 gap-1.5">
                                 <div>
                                     <label
                                         className="text-[9px] block mb-0.5"
                                         style={{ color: 'var(--text-secondary)' }}
                                     >
-                                        Beschriftung
+                                        {t('cond.partLabel')}
                                     </label>
                                     <input
                                         className={iCls.replace(' tabular-nums', '')}
                                         style={iSty}
-                                        placeholder="Auslösen"
+                                        placeholder={t('entry.trigger')}
                                         value={opts.groupPulseLabel ?? ''}
                                         onChange={(e) => setOpts({ groupPulseLabel: e.target.value || undefined })}
                                     />
@@ -318,7 +304,7 @@ export function GroupActionConfig({ opts, setOpts, candidates }: Props) {
                                         className="text-[9px] block mb-0.5"
                                         style={{ color: 'var(--text-secondary)' }}
                                     >
-                                        Wert (Standard: true)
+                                        {t('cfg.groupAction.pulseValue')}
                                     </label>
                                     <input
                                         className={`${iCls} font-mono`}
@@ -335,7 +321,7 @@ export function GroupActionConfig({ opts, setOpts, candidates }: Props) {
                             </div>
                             <div className="flex items-center justify-between">
                                 <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                                    Nach Verzögerung zurücksetzen
+                                    {t('cfg.groupAction.pulseReset')}
                                 </label>
                                 <Toggle
                                     on={!!opts.groupPulseReset}
@@ -349,7 +335,7 @@ export function GroupActionConfig({ opts, setOpts, candidates }: Props) {
                                             className="text-[9px] block mb-0.5"
                                             style={{ color: 'var(--text-secondary)' }}
                                         >
-                                            Reset-Wert (Standard: false)
+                                            {t('cfg.groupAction.pulseResetValue')}
                                         </label>
                                         <input
                                             className={`${iCls} font-mono`}
@@ -373,7 +359,7 @@ export function GroupActionConfig({ opts, setOpts, candidates }: Props) {
                                             className="text-[9px] block mb-0.5"
                                             style={{ color: 'var(--text-secondary)' }}
                                         >
-                                            Verzögerung (ms)
+                                            {t('cfg.groupAction.pulseDelay')}
                                         </label>
                                         <input
                                             type="number"
@@ -400,7 +386,7 @@ export function GroupActionConfig({ opts, setOpts, candidates }: Props) {
                                 className="text-[10px] cursor-pointer select-none"
                                 style={{ color: 'var(--text-secondary)' }}
                             >
-                                Betroffene Datenpunkte ({includedCount}/{candidates.length})
+                                {t('cfg.groupAction.targets', { n: includedCount, total: candidates.length })}
                             </summary>
                             <div className="mt-1 space-y-0.5 max-h-40 overflow-y-auto aura-scroll">
                                 {candidates.map((c) => (
@@ -422,7 +408,7 @@ export function GroupActionConfig({ opts, setOpts, candidates }: Props) {
                             </div>
                             {includedCount === 0 && (
                                 <p className="text-[9px] mt-1" style={{ color: 'var(--accent-red, #ef4444)' }}>
-                                    Keine Datenpunkte ausgewählt – die Aktion bewirkt nichts.
+                                    {t('cfg.groupAction.noTargets')}
                                 </p>
                             )}
                         </details>

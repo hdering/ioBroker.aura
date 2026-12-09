@@ -36,6 +36,7 @@ function Toggle({ value, onToggle }: { value: boolean; onToggle: () => void }) {
 }
 
 export function HtmlConfig({ options: o, onChange, onOpenPicker, interactionSlot }: Props) {
+    const t = useT();
     const set = (patch: Record<string, unknown>) => onChange(patch);
 
     return (
@@ -43,14 +44,14 @@ export function HtmlConfig({ options: o, onChange, onOpenPicker, interactionSlot
             {/* Datenpunkt */}
             <div>
                 <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                    Datenpunkt (optional)
+                    {t('cfg.html.dp')}
                 </label>
                 <div className="flex gap-1">
                     <input
                         type="text"
                         value={(o.htmlDatapoint as string) ?? ''}
                         onChange={(e) => set({ htmlDatapoint: e.target.value || undefined })}
-                        placeholder="z.B. javascript.0.myHtml"
+                        placeholder={t('cfg.html.dpPh')}
                         className={`${iCls} flex-1 font-mono min-w-0`}
                         style={iSty}
                     />
@@ -63,27 +64,27 @@ export function HtmlConfig({ options: o, onChange, onOpenPicker, interactionSlot
                             color: 'var(--text-secondary)',
                             border: '1px solid var(--app-border)',
                         }}
-                        title="Aus ioBroker wählen"
+                        title={t('wf.edit.fromIoBroker')}
                     >
                         <Database size={13} />
                     </button>
                 </div>
                 <p className="text-[10px] mt-0.5" style={{ color: 'var(--text-secondary)', opacity: 0.6 }}>
-                    Wenn gesetzt, wird der DP-Wert als HTML angezeigt (überschreibt statisches HTML).
+                    {t('cfg.html.dpHint')}
                 </p>
             </div>
 
             {/* Werte-Datenpunkt fuer {dp} */}
             <div>
                 <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                    Werte-Datenpunkt für <span className="font-mono">{'{dp}'}</span> (optional)
+                    {t('cfg.html.valueDp')} <span className="font-mono">{'{dp}'}</span> {t('cfg.html.optional')}
                 </label>
                 <div className="flex gap-1">
                     <input
                         type="text"
                         value={(o.valueDatapoint as string) ?? ''}
                         onChange={(e) => set({ valueDatapoint: e.target.value || undefined })}
-                        placeholder="z.B. 0_userdata.0.Temperatur"
+                        placeholder={t('cfg.html.valueDpPh')}
                         className={`${iCls} flex-1 font-mono min-w-0`}
                         style={iSty}
                     />
@@ -96,26 +97,26 @@ export function HtmlConfig({ options: o, onChange, onOpenPicker, interactionSlot
                             color: 'var(--text-secondary)',
                             border: '1px solid var(--app-border)',
                         }}
-                        title="Aus ioBroker wählen"
+                        title={t('wf.edit.fromIoBroker')}
                     >
                         <Database size={13} />
                     </button>
                 </div>
                 <p className="text-[10px] mt-0.5" style={{ color: 'var(--text-secondary)', opacity: 0.6 }}>
-                    Wird im HTML als <span className="font-mono">{'{dp}'}</span> eingesetzt. Ohne Angabe gilt der
-                    Haupt-Datenpunkt des Widgets.
+                    {t('cfg.html.valueDpHintA')} <span className="font-mono">{'{dp}'}</span>{' '}
+                    {t('cfg.html.valueDpHintB')}
                 </p>
             </div>
 
             {/* Static HTML */}
             <div>
                 <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                    Statisches HTML
+                    {t('cfg.html.static')}
                 </label>
                 <textarea
                     value={(o.htmlContent as string) ?? ''}
                     onChange={(e) => set({ htmlContent: e.target.value || undefined })}
-                    placeholder="<b>Hallo</b> <span style='color:red'>Welt</span>"
+                    placeholder={t('cfg.html.staticPh')}
                     rows={6}
                     className={iCls}
                     style={{ ...iSty, resize: 'vertical', fontFamily: 'monospace', lineHeight: 1.5 }}
@@ -134,7 +135,7 @@ export function HtmlConfig({ options: o, onChange, onOpenPicker, interactionSlot
             {/* Nachkommastellen für Zahlen aus Platzhaltern */}
             <div className="flex items-center justify-between gap-2">
                 <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                    Nachkommastellen (Platzhalter)
+                    {t('cfg.html.decimals')}
                 </label>
                 <input
                     type="number"
@@ -151,12 +152,10 @@ export function HtmlConfig({ options: o, onChange, onOpenPicker, interactionSlot
             </div>
 
             {/* Scrollable — moot under autoHeight, the frame takes the content's height (#940) */}
-            <Unavailable
-                reason={o.autoHeight === true ? 'Die Höhe folgt dem Inhalt – es gibt nichts zu scrollen.' : undefined}
-            >
+            <Unavailable reason={o.autoHeight === true ? t('cfg.html.scrollMoot') : undefined}>
                 <div className="flex items-center justify-between">
                     <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                        Scrollen erlauben
+                        {t('cfg.html.scrollable')}
                     </label>
                     <Toggle
                         value={(o.scrollable as boolean) ?? true}
@@ -173,7 +172,7 @@ export function HtmlConfig({ options: o, onChange, onOpenPicker, interactionSlot
             <div>
                 <div className="flex items-center justify-between">
                     <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                        Datenpunkte schreiben erlauben
+                        {t('cfg.html.api')}
                     </label>
                     <Toggle
                         value={(o.htmlApi as boolean | undefined) ?? true}
@@ -181,9 +180,9 @@ export function HtmlConfig({ options: o, onChange, onOpenPicker, interactionSlot
                     />
                 </div>
                 <p className="text-[10px] mt-0.5" style={{ color: 'var(--text-secondary)', opacity: 0.6 }}>
-                    Stellt im HTML{' '}
-                    <span className="font-mono">aura.setState / toggle / getState / subscribe / sendTo</span> bereit.
-                    Braucht eine Sandbox, die Skripte erlaubt.
+                    {t('cfg.html.apiHintA')}{' '}
+                    <span className="font-mono">aura.setState / toggle / getState / subscribe / sendTo</span>{' '}
+                    {t('cfg.html.apiHintB')}
                 </p>
             </div>
 
@@ -203,24 +202,25 @@ export function HtmlConfig({ options: o, onChange, onOpenPicker, interactionSlot
 function PlaceholderHint() {
     const code = 'font-mono px-1 rounded';
     const codeSty: React.CSSProperties = { background: 'var(--app-bg)', border: '1px solid var(--app-border)' };
+    const t = useT();
     return (
         <div
             className="text-[10px] mt-1 leading-relaxed space-y-0.5"
             style={{ color: 'var(--text-secondary)', opacity: 0.85 }}
         >
-            <p>Platzhalter im HTML werden live durch Datenpunkt-Werte ersetzt (auch in HTML aus einem Datenpunkt):</p>
+            <p>{t('cfg.html.ph.intro')}</p>
             <p>
                 <span className={code} style={codeSty}>
                     {'{0_userdata.0.Temperatur}'}
                 </span>{' '}
-                beliebiger Datenpunkt ·{' '}
+                {t('cfg.html.ph.anyDp')} ·{' '}
                 <span className={code} style={codeSty}>
                     {'{dp}'}
                 </span>{' '}
-                Haupt-Datenpunkt des Widgets
+                {t('cfg.html.ph.mainDp')}
             </p>
             <p>
-                JSON-Wert:{' '}
+                {t('cfg.html.ph.json')}{' '}
                 <span className={code} style={codeSty}>
                     {'{dp}#battery.soc'}
                 </span>{' '}
@@ -230,7 +230,7 @@ function PlaceholderHint() {
                 </span>
             </p>
             <p>
-                Rechnen:{' '}
+                {t('cfg.html.ph.calc')}{' '}
                 <span className={code} style={codeSty}>
                     {'{0_userdata.0.Netz;round(0)}'}
                 </span>{' '}
@@ -244,8 +244,7 @@ function PlaceholderHint() {
                 </span>
             </p>
             <p style={{ opacity: 0.75 }}>
-                CSS-Klammern wie {'{ color: red }'} bleiben unangetastet. Alle Operationen und Funktionen: Doku →
-                Widgets → Bindings &amp; Berechnungen.
+                {t('cfg.html.ph.cssA')} {'{ color: red }'} {t('cfg.html.ph.cssB')}
             </p>
         </div>
     );
@@ -267,7 +266,7 @@ function SandboxPicker({
     return (
         <div>
             <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                Sandbox
+                {t('cfg.html.sandbox')}
             </label>
             <select
                 value={preset}

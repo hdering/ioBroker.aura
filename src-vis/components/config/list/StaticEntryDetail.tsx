@@ -20,6 +20,7 @@ import { EntryThresholdsFields } from './EntryThresholdsFields';
 import { isStampSub } from '../../../utils/subDpStamp';
 import { AuraIcon } from '../../common/AuraIcon';
 import { LastChangeSourcePicker } from '../LastChangeSourcePicker';
+import { useT } from '../../../i18n';
 
 function toIconifyId(name: string): string {
     return name.includes(':') ? name : lucidePascalToIconify(name);
@@ -47,6 +48,7 @@ export function StaticEntryDetail({
     onUpdate: (patch: Partial<StaticListEntry>) => void;
     onChangeId: (newId: string, unit?: string, role?: string, writable?: boolean) => void;
 }) {
+    const t = useT();
     const [iconPickerOpen, setIconPickerOpen] = useState(false);
     const [dpPickerOpen, setDpPickerOpen] = useState(false);
     // The datapoint id doubles as the entry's React key, so writing it on every
@@ -96,7 +98,7 @@ export function StaticEntryDetail({
 
     return (
         <>
-            <DetailSection title="Datenpunkt">
+            <DetailSection title={t('cfg.list.autoEntry.secDatapoint')}>
                 {/* Same field as the value widget's datapoint row: a long ID needs the
                     room to be read, so this one block breaks out of the compact 10px
                     grid the rest of the detail pane uses. */}
@@ -111,13 +113,13 @@ export function StaticEntryDetail({
                             else if (e.key === 'Escape') setIdDraft(entry.id ?? '');
                         }}
                         title={idDraft}
-                        placeholder="Datenpunkt-ID"
+                        placeholder={t('wf.edit.datapointId')}
                         className="flex-1 min-w-0 text-xs rounded-lg px-2.5 py-2 font-mono focus:outline-none"
                         style={iSty}
                     />
                     <button
                         onClick={() => setDpPickerOpen(true)}
-                        title="Aus ioBroker wählen"
+                        title={t('wf.edit.fromIoBroker')}
                         className="px-2 rounded-lg hover:opacity-80 shrink-0 flex items-center justify-center"
                         style={{
                             color: 'var(--text-secondary)',
@@ -152,17 +154,17 @@ export function StaticEntryDetail({
                 </div>
             </DetailSection>
 
-            <DetailSection title="Beschriftung">
+            <DetailSection title={t('cfg.list.autoEntry.secLabel')}>
                 {/* Icon (kompakt) + Bezeichnung + Einheit in einer Zeile */}
                 <div className="flex items-end gap-1.5">
                     <div className="shrink-0">
                         <label className="text-[9px] block mb-0.5" style={{ color: 'var(--text-secondary)' }}>
-                            Icon
+                            {t('wf.edit.icon')}
                         </label>
                         <div className="relative" style={{ width: 40 }}>
                             <button
                                 onClick={() => setIconPickerOpen(true)}
-                                title={entry.icon || 'Icon wählen'}
+                                title={entry.icon || t('cfg.list.autoEntry.chooseIcon')}
                                 className="w-full flex items-center justify-center rounded hover:opacity-80"
                                 style={{ ...iSty, height: 23 }}
                             >
@@ -175,7 +177,7 @@ export function StaticEntryDetail({
                             {entry.icon && (
                                 <button
                                     onClick={() => onUpdate({ icon: undefined })}
-                                    title="Icon entfernen"
+                                    title={t('cfg.list.autoEntry.removeIcon')}
                                     className="absolute -top-1 -right-1 flex items-center justify-center rounded-full hover:opacity-80"
                                     style={{
                                         width: 13,
@@ -205,7 +207,7 @@ export function StaticEntryDetail({
                                 className={iCls}
                                 style={iSty}
                                 placeholder="11"
-                                title="Icon-Größe in px"
+                                title={t('cfg.list.autoEntry.iconSizePx')}
                                 value={entry.iconSize ?? ''}
                                 onChange={(e) => {
                                     const n = parseInt(e.target.value, 10);
@@ -219,12 +221,12 @@ export function StaticEntryDetail({
                     )}
                     <div className="flex-1 min-w-0">
                         <label className="text-[9px] block mb-0.5" style={{ color: 'var(--text-secondary)' }}>
-                            Bezeichnung
+                            {t('endpoints.dp.label')}
                         </label>
                         <input
                             className={iCls}
                             style={iSty}
-                            placeholder="Auto"
+                            placeholder={t('cfg.list.staticEntry.auto')}
                             value={entry.label ?? ''}
                             onChange={(e) => onUpdate({ label: e.target.value || undefined })}
                         />
@@ -246,7 +248,7 @@ export function StaticEntryDetail({
                     </div>
                     <div className="flex-[1_1_90px] min-w-0">
                         <label className="text-[9px] block mb-0.5" style={{ color: 'var(--text-secondary)' }}>
-                            Schriftgröße (px)
+                            {t('feed.cfg.fontSizePx')}
                         </label>
                         <input
                             type="number"
@@ -254,7 +256,7 @@ export function StaticEntryDetail({
                             max={96}
                             className={iCls}
                             style={iSty}
-                            placeholder="Auto"
+                            placeholder={t('cfg.list.staticEntry.auto')}
                             value={entry.fontSize ?? ''}
                             onChange={(e) => {
                                 const n = parseInt(e.target.value, 10);
@@ -265,30 +267,30 @@ export function StaticEntryDetail({
                 </div>
             </DetailSection>
 
-            <DetailSection title="Darstellung" badge={entryDisplayTypeLabel(entry.displayType)}>
+            <DetailSection title={t('cfg.list.autoEntry.secDisplay')} badge={entryDisplayTypeLabel(entry.displayType)}>
                 <EntryControlsConfig entry={entry} onUpdate={onUpdate} hideLabel />
                 {showOnOffLabels && (
                     <div className="grid grid-cols-2 gap-1.5">
                         <div>
                             <label className="text-[9px] block mb-0.5" style={{ color: 'var(--text-secondary)' }}>
-                                Text aktiv
+                                {t('cfg.list.staticEntry.textActive')}
                             </label>
                             <input
                                 className={iCls}
                                 style={iSty}
-                                placeholder="AN"
+                                placeholder={t('toggle.onCaps')}
                                 value={entry.trueLabel ?? ''}
                                 onChange={(e) => onUpdate({ trueLabel: e.target.value || undefined })}
                             />
                         </div>
                         <div>
                             <label className="text-[9px] block mb-0.5" style={{ color: 'var(--text-secondary)' }}>
-                                Text inaktiv
+                                {t('cfg.list.staticEntry.textInactive')}
                             </label>
                             <input
                                 className={iCls}
                                 style={iSty}
-                                placeholder="AUS"
+                                placeholder={t('toggle.offCaps')}
                                 value={entry.falseLabel ?? ''}
                                 onChange={(e) => onUpdate({ falseLabel: e.target.value || undefined })}
                             />
@@ -299,25 +301,25 @@ export function StaticEntryDetail({
                 {isSwitch && (
                     <div className="grid grid-cols-2 gap-1.5">
                         <ColorField
-                            label="Textfarbe AN"
+                            label={t('cfg.list.autoEntry.textOn')}
                             value={entry.activeColor}
                             fallback="#22c55e"
                             onChange={(v) => onUpdate({ activeColor: v })}
                         />
                         <ColorField
-                            label="Textfarbe AUS"
+                            label={t('cfg.list.autoEntry.textOff')}
                             value={entry.inactiveColor}
                             fallback="#94a3b8"
                             onChange={(v) => onUpdate({ inactiveColor: v })}
                         />
                         <ColorField
-                            label="Hintergrund AN"
+                            label={t('cfg.list.autoEntry.bgOn')}
                             value={entry.activeBg}
                             fallback="#22c55e"
                             onChange={(v) => onUpdate({ activeBg: v })}
                         />
                         <ColorField
-                            label="Hintergrund AUS"
+                            label={t('cfg.list.autoEntry.bgOff')}
                             value={entry.inactiveBg}
                             fallback="#1f2937"
                             onChange={(v) => onUpdate({ inactiveBg: v })}
@@ -326,10 +328,12 @@ export function StaticEntryDetail({
                 )}
             </DetailSection>
 
-            <DetailSection title="Zweite Zeile" badge={subDpCount > 0 ? `${subDpCount} DP` : undefined}>
+            <DetailSection
+                title={t('cfg.list.autoEntry.secSubLine')}
+                badge={subDpCount > 0 ? `${subDpCount} DP` : undefined}
+            >
                 <p className="text-[9px]" style={{ color: 'var(--text-secondary)', opacity: 0.65 }}>
-                    Weitere Datenpunkte unter dem Wert dieser Zeile — beliebige Datenpunkte, nicht nur die des Geräts.
-                    Nur Anzeige, Position frei wählbar. Nicht im Badges-Layout.
+                    {t('cfg.list.staticEntry.subLineHint')}
                 </p>
                 <SubDpFields
                     subDps={entry.subDps ?? []}
@@ -341,12 +345,11 @@ export function StaticEntryDetail({
             </DetailSection>
 
             <DetailSection
-                title="Bedingungen"
+                title={t('wf.edit.conditions')}
                 badge={entry.conditions?.length ? String(entry.conditions.length) : undefined}
             >
                 <p className="text-[9px] leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                    Nur für diese Zeile. Listenweite Regeln (Dialog → Tab {'„Bedingungen“'}) laufen davor, diese hier
-                    gewinnen je Eigenschaft.
+                    {t('cfg.list.autoEntry.condHint')}
                 </p>
                 <ElementConditionEditor
                     rules={entry.conditions ?? []}
@@ -355,23 +358,23 @@ export function StaticEntryDetail({
                     allowIconSize
                     allowNotify
                     sampleDp={entry.id}
-                    ownHint="{dp} = Wert dieser Zeile; Pille umschalten für einen anderen Datenpunkt."
-                    intro="Noch keine Regel. Regeln reagieren auf den Zeilenwert (oder einen fremden Datenpunkt) und ändern Farbe, Icon, Text oder blenden die Zeile aus."
+                    ownHint={t('cfg.list.autoEntry.condOwnHint')}
+                    intro={t('cfg.list.autoEntry.condIntro')}
                 />
             </DetailSection>
 
-            <DetailSection title="Farbschwellen">
+            <DetailSection title={t('cfg.list.autoEntry.secThresholds')}>
                 <EntryThresholdsFields
                     thresholds={entry.colorThresholds}
                     onChange={(next) => onUpdate({ colorThresholds: next })}
                 />
             </DetailSection>
 
-            <DetailSection title="Verhalten">
+            <DetailSection title={t('cfg.section.behavior')}>
                 {/* Letzte Änderung anzeigen */}
                 <div className="flex items-center justify-between">
                     <label className="text-[10px]" style={{ color: 'var(--text-secondary)' }}>
-                        Letzte Änderung anzeigen
+                        {t('wf.edit.showLastChange')}
                     </label>
                     <button
                         onClick={() => onUpdate({ showLastChange: !entry.showLastChange })}
@@ -400,7 +403,7 @@ export function StaticEntryDetail({
                     popupTitle={entry.popupTitle}
                     onPopupTitleChange={(next) => onUpdate({ popupTitle: next })}
                     titlePlaceholder={
-                        (listConfig.options?.rowPopupTitle as string) || entry.label || 'Name des Datenpunkts'
+                        (listConfig.options?.rowPopupTitle as string) || entry.label || t('cfg.list.autoEntry.dpNamePh')
                     }
                     popupHideTitle={entry.popupHideTitle}
                     onPopupHideTitleChange={(next) => onUpdate({ popupHideTitle: next })}

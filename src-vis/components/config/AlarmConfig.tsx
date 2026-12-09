@@ -157,6 +157,7 @@ function DpInput({
     dense?: boolean;
     testId?: string;
 }) {
+    const t = useT();
     const [picking, setPicking] = useState(false);
     return (
         <div className="flex gap-1 min-w-0">
@@ -173,7 +174,7 @@ function DpInput({
                 onClick={() => setPicking(true)}
                 className="px-1.5 rounded-lg hover:opacity-80 shrink-0"
                 style={{ ...inputSty, color: 'var(--text-secondary)' }}
-                title="Aus ioBroker wählen"
+                title={t('wf.edit.fromIoBroker')}
             >
                 <Database size={dense ? 11 : 13} />
             </button>
@@ -289,27 +290,37 @@ function RowTools({
     hidden?: boolean;
     onToggleHidden?: () => void;
 }) {
+    const t = useT();
     const btn = 'p-1 rounded hover:opacity-80 disabled:opacity-30';
     return (
         <div className="flex items-center gap-0.5 shrink-0" style={{ color: 'var(--text-secondary)' }}>
             {onToggleHidden && (
-                <button className={btn} onClick={onToggleHidden} title={hidden ? 'Einblenden' : 'Ausblenden'}>
+                <button
+                    className={btn}
+                    onClick={onToggleHidden}
+                    title={hidden ? t('dashboard.toggle.show') : t('dashboard.toggle.hide')}
+                >
                     {hidden ? <EyeOff size={12} /> : <Eye size={12} />}
                 </button>
             )}
-            <button className={btn} disabled={index === 0} onClick={() => onMove(index, index - 1)} title="Nach oben">
+            <button
+                className={btn}
+                disabled={index === 0}
+                onClick={() => onMove(index, index - 1)}
+                title={t('common.moveUp')}
+            >
                 <ArrowUp size={12} />
             </button>
             <button
                 className={btn}
                 disabled={index === count - 1}
                 onClick={() => onMove(index, index + 1)}
-                title="Nach unten"
+                title={t('common.moveDown')}
             >
                 <ArrowDown size={12} />
             </button>
             {onRemove && (
-                <button className={btn} onClick={onRemove} title="Entfernen" style={{ color: '#ef4444' }}>
+                <button className={btn} onClick={onRemove} title={t('common.remove')} style={{ color: '#ef4444' }}>
                     <Trash2 size={12} />
                 </button>
             )}
@@ -382,7 +393,7 @@ function ModesEditor({
                     </div>
                     <div className="grid gap-1.5" style={{ gridTemplateColumns: 'auto 1fr' }}>
                         <ColorField
-                            label="Farbe"
+                            label={t('wf.edit.header.color')}
                             value={m.color}
                             fallback="#3b82f6"
                             onChange={(color) => patch(i, { color })}
@@ -910,7 +921,7 @@ function StateMapEditor({
                         onClick={() => set(map.filter((_, j) => j !== i))}
                         className="p-1 rounded hover:opacity-80 shrink-0"
                         style={{ color: '#ef4444' }}
-                        title="Entfernen"
+                        title={t('common.remove')}
                     >
                         <Trash2 size={12} />
                     </button>
@@ -967,7 +978,7 @@ function ContactsEditor({
                         onClick={() => set(contacts.filter((_, j) => j !== i))}
                         className="p-1 rounded hover:opacity-80 shrink-0"
                         style={{ color: '#ef4444' }}
-                        title="Entfernen"
+                        title={t('common.remove')}
                     >
                         <Trash2 size={12} />
                     </button>

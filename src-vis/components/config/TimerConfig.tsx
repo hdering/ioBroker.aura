@@ -13,9 +13,14 @@ import { IconPickerModal } from './IconPickerModal';
 import { lucidePascalToIconify } from '../../utils/iconifyLoader';
 import { AuraIcon } from '../common/AuraIcon';
 import { ConfigSection, SubGroup } from './ConfigSection';
-import { useT } from '../../i18n';
+import { useT, type TranslationKey } from '../../i18n';
 import { VisibleFieldsSection } from './VisibleFieldsSection';
 import { Unavailable } from './Unavailable';
+
+/** A translation whose <b>…</b> parts render bold. */
+function withBold(text: string): React.ReactNode {
+    return text.split(/<b>(.*?)<\/b>/).map((part, i) => (i % 2 === 1 ? <b key={i}>{part}</b> : part));
+}
 
 function toIconifyId(name: string): string {
     if (!name) return '';
@@ -44,38 +49,39 @@ const hintCls = 'text-[10px] mt-0.5';
 const hintStyle: React.CSSProperties = { color: 'var(--text-secondary)', opacity: 0.7 };
 
 // Example DP values for the special-day lists — collapsed by default to keep the panel short.
-const HOLIDAY_EXAMPLES: { title: string; value: string }[] = [
-    { title: 'Boolean (z. B. feiertage.0.heute.boolean)', value: 'true' },
+const HOLIDAY_EXAMPLES: { titleKey: TranslationKey; value: string }[] = [
+    { titleKey: 'cfg.timer.ex.holidayBool', value: 'true' },
     {
-        title: 'JSON – einzelne Tage',
+        titleKey: 'cfg.timer.ex.days',
         value: '[\n  "2026-01-01",\n  "2026-04-03",\n  "2026-12-25",\n  "2026-12-26"\n]',
     },
-    { title: 'JSON – mit Zeitraum', value: '[\n  "2026-01-01",\n  "2026-12-24/2026-12-26"\n]' },
+    { titleKey: 'cfg.timer.ex.withRange', value: '[\n  "2026-01-01",\n  "2026-12-24/2026-12-26"\n]' },
 ];
-const VACATION_EXAMPLES: { title: string; value: string }[] = [
-    { title: 'Boolean – Schalter „Urlaubsmodus“', value: 'true' },
+const VACATION_EXAMPLES: { titleKey: TranslationKey; value: string }[] = [
+    { titleKey: 'cfg.timer.ex.vacationBool', value: 'true' },
     {
-        title: 'JSON – Zeiträume (Start/Ende, inklusive)',
+        titleKey: 'cfg.timer.ex.ranges',
         value: '[\n  "2026-07-20/2026-08-07",\n  "2026-10-26/2026-10-30"\n]',
     },
-    { title: 'JSON – gemischt mit Einzeltagen', value: '[\n  "2026-05-15",\n  "2026-07-20/2026-08-07"\n]' },
+    { titleKey: 'cfg.timer.ex.mixed', value: '[\n  "2026-05-15",\n  "2026-07-20/2026-08-07"\n]' },
     {
-        title: 'JSON – Zeitraum als Objekt (praktisch in Skripten)',
+        titleKey: 'cfg.timer.ex.object',
         value: '[\n  { "from": "2026-07-20", "to": "2026-08-07" }\n]',
     },
 ];
 
-function SpecialDayExamples({ examples }: { examples: { title: string; value: string }[] }) {
+function SpecialDayExamples({ examples }: { examples: { titleKey: TranslationKey; value: string }[] }) {
+    const t = useT();
     return (
         <details className="mt-1">
             <summary className="text-[10px] cursor-pointer select-none" style={{ color: 'var(--text-secondary)' }}>
-                Beispiele
+                {t('countdown.cfg.examples')}
             </summary>
             <div className="mt-1 space-y-1">
                 {examples.map((ex) => (
-                    <div key={ex.title}>
+                    <div key={ex.titleKey}>
                         <p className="text-[10px]" style={{ color: 'var(--text-secondary)' }}>
-                            {ex.title}
+                            {t(ex.titleKey)}
                         </p>
                         <pre
                             className="text-[10px] px-2 py-1 rounded-md font-mono whitespace-pre-wrap"
@@ -106,10 +112,11 @@ function ExceptionValueField({
     placeholder: string;
     onChange: (v: string) => void;
 }) {
+    const t = useT();
     return (
         <div className="mt-1.5" style={{ opacity: disabled ? 0.5 : 1 }}>
             <label className={labelCls} style={labelStyle}>
-                Wert während der Ausnahme (optional)
+                {t('cfg.timer.exceptionValue')}
             </label>
             <input
                 type="text"
@@ -121,9 +128,7 @@ function ExceptionValueField({
                 style={inputStyle}
             />
             <p className={hintCls} style={hintStyle}>
-                Wird einmal geschrieben, sobald der Tag als Sondertag gilt. Bis dahin pausieren alle anderen Ereignisse,
-                außer denen mit genau diesem Filter. Am Ende stellt die Uhr den Wert des zuletzt fälligen Ereignisses
-                wieder her.
+                {t('cfg.timer.exceptionValueHint')}
             </p>
         </div>
     );
@@ -139,15 +144,15 @@ function FrontendEditableToggle({
     disabled: boolean;
     onChange: (v: boolean) => void;
 }) {
+    const t = useT();
     return (
         <div className="flex items-center justify-between mt-1.5" style={{ opacity: disabled ? 0.5 : 1 }}>
             <div className="min-w-0 pr-2">
                 <p className="text-[11px]" style={{ color: 'var(--text-primary)' }}>
-                    Im Frontend bearbeitbar
+                    {t('cfg.timer.frontendEditable')}
                 </p>
                 <p className={hintCls} style={hintStyle}>
-                    Tage per Datumswähler hinzufügen/entfernen (Kalender-Taste am Widget). Ein DP mit true/false wird
-                    nie überschrieben.
+                    {t('cfg.timer.frontendEditableHint')}
                 </p>
             </div>
             <button
@@ -259,16 +264,16 @@ export function TimerConfig({ config, onConfigChange }: Props) {
                     values={o}
                     onChange={setOpts}
                     fields={[
-                        { key: 'showMasterSwitch', label: 'Master-Schalter' },
-                        { key: 'showEvents', label: 'Ereignis-Liste' },
+                        { key: 'showMasterSwitch', label: t('cfg.timer.show.master') },
+                        { key: 'showEvents', label: t('cgc.timerEvents') },
                         {
                             key: 'showAddButton',
-                            label: '+ Ereignis-Button',
+                            label: t('cfg.timer.show.addButton'),
                             children: (
                                 <>
                                     <div>
                                         <label className={labelCls} style={labelStyle}>
-                                            Icon statt Text (Hinzufügen-Button)
+                                            {t('cfg.timer.addIcon')}
                                         </label>
                                         <div className="flex items-center gap-1">
                                             <button
@@ -283,7 +288,7 @@ export function TimerConfig({ config, onConfigChange }: Props) {
                                                     </>
                                                 ) : (
                                                     <span style={{ color: 'var(--text-secondary)' }}>
-                                                        {'Kein Icon — Text „+ Ereignis hinzufügen“'}
+                                                        {t('cfg.timer.addIconNone')}
                                                     </span>
                                                 )}
                                             </button>
@@ -292,7 +297,7 @@ export function TimerConfig({ config, onConfigChange }: Props) {
                                                     onClick={() => setOpts({ addIcon: undefined })}
                                                     className="shrink-0 hover:opacity-70 p-1"
                                                     style={{ color: 'var(--text-secondary)' }}
-                                                    title="Icon entfernen"
+                                                    title={t('cfg.timer.addIconRemove')}
                                                 >
                                                     <X size={11} />
                                                 </button>
@@ -305,7 +310,7 @@ export function TimerConfig({ config, onConfigChange }: Props) {
                                                 className="text-[11px] shrink-0"
                                                 style={{ color: 'var(--text-secondary)' }}
                                             >
-                                                Größe
+                                                {t('hdr.iconSize')}
                                             </label>
                                             <input
                                                 type="range"
@@ -327,30 +332,29 @@ export function TimerConfig({ config, onConfigChange }: Props) {
                                 </>
                             ),
                         },
-                        { key: 'showAstroSymbol', label: 'Astro-Symbol (☀↑/☀↓)' },
-                        { key: 'showTargetState', label: 'Zustand des Ziel-Datenpunkts' },
-                        { key: 'showLastRun', label: 'Letzte Schaltung' },
-                        { key: 'showNextRun', label: 'Nächste Schaltung' },
-                        { key: 'showSpecialDaysButton', label: 'Ausnahmetage-Taste (Urlaub/Feiertage)' },
+                        { key: 'showAstroSymbol', label: t('cfg.timer.show.astro') },
+                        { key: 'showTargetState', label: t('cfg.timer.show.targetState') },
+                        { key: 'showLastRun', label: t('cfg.timer.show.lastRun') },
+                        { key: 'showNextRun', label: t('cfg.timer.show.nextRun') },
+                        { key: 'showSpecialDaysButton', label: t('cfg.timer.show.specialDays') },
                     ]}
                 />
 
                 <ConfigSection title={t('cfg.section.datapoints')} sectionKey="datapoints">
-                    <SubGroup title="Ziel-Aktion">
+                    <SubGroup title={t('countdown.cfg.target')}>
                         <p className={hintCls} style={hintStyle}>
-                            Was das Widget tut, wenn ein Ereignis auslöst. Nur hier (Admin) konfigurierbar — der
-                            Anwender legt nur Zeiten fest.
+                            {t('cfg.timer.targetIntro')}
                         </p>
                         <div>
                             <label className={labelCls} style={labelStyle}>
-                                Ziel-Datenpunkt
+                                {t('countdown.cfg.targetDp')}
                             </label>
                             <div className="flex gap-1">
                                 <input
                                     type="text"
                                     value={targetDp}
                                     onChange={(e) => setOpts({ targetDp: e.target.value || undefined })}
-                                    placeholder="z.B. hue.0.light.1.on"
+                                    placeholder={t('cfg.timer.targetDpPh')}
                                     className={`flex-1 font-mono min-w-0 ${inputCls}`}
                                     style={inputStyle}
                                 />
@@ -372,7 +376,7 @@ export function TimerConfig({ config, onConfigChange }: Props) {
                                         <span
                                             className="w-14 shrink-0 text-[10px] self-center text-right pr-1 tabular-nums"
                                             style={{ color: 'var(--text-secondary)' }}
-                                            title="Der erste Datenpunkt schaltet sofort"
+                                            title={t('cfg.timer.firstImmediate')}
                                         >
                                             +0 s
                                         </span>
@@ -390,7 +394,7 @@ export function TimerConfig({ config, onConfigChange }: Props) {
                                         onChange={(e) =>
                                             setExtra(extraTargetDps.map((v, j) => (j === i ? e.target.value : v)))
                                         }
-                                        placeholder="weiterer Datenpunkt"
+                                        placeholder={t('cfg.timer.extraDpPh')}
                                         className={`flex-1 font-mono min-w-0 ${inputCls}`}
                                         style={inputStyle}
                                     />
@@ -413,8 +417,8 @@ export function TimerConfig({ config, onConfigChange }: Props) {
                                         value={delayOf(i) > 0 ? delayOf(i) / 1000 : ''}
                                         onChange={(e) => setDelay(i, e.target.value)}
                                         placeholder="+0 s"
-                                        title="Verzögerung nach dem Auslösen in Sekunden"
-                                        aria-label="Verzögerung in Sekunden"
+                                        title={t('cfg.timer.delayTitle')}
+                                        aria-label={t('cfg.timer.delayAria')}
                                         className={smallInputCls}
                                         style={inputStyle}
                                     />
@@ -423,7 +427,7 @@ export function TimerConfig({ config, onConfigChange }: Props) {
                                         onClick={() => removeExtra(i)}
                                         className="px-1.5 rounded-lg shrink-0 hover:opacity-70"
                                         style={{ color: 'var(--text-secondary)' }}
-                                        title="Datenpunkt entfernen"
+                                        title={t('echart.boundDpClear')}
                                     >
                                         <X size={13} />
                                     </button>
@@ -435,18 +439,20 @@ export function TimerConfig({ config, onConfigChange }: Props) {
                                 className="mt-1 flex items-center gap-1 text-[11px] hover:opacity-80"
                                 style={{ color: 'var(--accent)' }}
                             >
-                                <Plus size={12} /> Weiterer Datenpunkt
+                                <Plus size={12} /> {t('cfg.timer.addExtraDp')}
                             </button>
                             {extraTargetDps.length > 0 && (
                                 <div className="mt-1 flex items-center gap-1 text-[11px]">
-                                    <span style={{ color: 'var(--text-secondary)' }}>Nacheinander alle</span>
+                                    <span style={{ color: 'var(--text-secondary)' }}>
+                                        {t('cfg.timer.staggerEvery')}
+                                    </span>
                                     <input
                                         type="number"
                                         min={0}
                                         step={0.5}
                                         value={staggerStep}
                                         onChange={(e) => setStaggerStep(e.target.value)}
-                                        aria-label="Abstand in Sekunden"
+                                        aria-label={t('cfg.timer.staggerAria')}
                                         className={smallInputCls}
                                         style={inputStyle}
                                     />
@@ -457,42 +463,37 @@ export function TimerConfig({ config, onConfigChange }: Props) {
                                         className="hover:opacity-80"
                                         style={{ color: 'var(--accent)' }}
                                     >
-                                        staffeln
+                                        {t('cfg.timer.stagger')}
                                     </button>
                                 </div>
                             )}
                             <p className={hintCls} style={hintStyle}>
-                                Alle Datenpunkte bekommen beim Auslösen denselben Wert — z. B. mehrere Thermostate. Mit
-                                einer Verzögerung (Sek. nach dem Auslösen) schalten sie nacheinander, z. B. damit nicht
-                                alle Rollläden zugleich anlaufen.
+                                {t('cfg.timer.extraDpHint')}
                             </p>
                         </div>
                         <div>
                             <label className={labelCls} style={labelStyle}>
-                                Wert beim Auslösen
+                                {t('timer.valueOnFire')}
                             </label>
                             <input
                                 type="text"
                                 value={value}
                                 onChange={(e) => setOpts({ value: e.target.value })}
-                                placeholder="true / false / 50 / Text"
+                                placeholder={t('cfg.timer.valuePh')}
                                 className={inputCls}
                                 style={inputStyle}
                             />
                             <p className={hintCls} style={hintStyle}>
-                                {
-                                    'Wird automatisch als Boolean / Zahl / Text geparst. Bei „Zeitraum“-Ereignissen wird am Ende der invertierte Wert geschrieben.'
-                                }
+                                {t('cfg.timer.valueHint')}
                             </p>
                         </div>
                         <div className="flex items-center justify-between pt-1">
                             <div className="min-w-0 pr-2">
                                 <p className="text-[11px]" style={{ color: 'var(--text-primary)' }}>
-                                    Wert pro Ereignis erlauben
+                                    {t('cfg.timer.allowEventValue')}
                                 </p>
                                 <p className={hintCls} style={hintStyle}>
-                                    Anwender darf pro Ereignis einen eigenen Wert setzen (überschreibt den
-                                    Standardwert).
+                                    {t('cfg.timer.allowEventValueHint')}
                                 </p>
                             </div>
                             <button
@@ -509,11 +510,10 @@ export function TimerConfig({ config, onConfigChange }: Props) {
                         <div className="flex items-center justify-between pt-1">
                             <div className="min-w-0 pr-2">
                                 <p className="text-[11px]" style={{ color: 'var(--text-primary)' }}>
-                                    Ansage pro Ereignis
+                                    {t('cfg.timer.allowAnnounce')}
                                 </p>
                                 <p className={hintCls} style={hintStyle}>
-                                    Im Ereignis-Popup ein Feld {'„Ansage“'} (Text oder Sounddatei), gesprochen, wenn das
-                                    Ereignis auslöst. Damit geht die Zeitschaltuhr auch ohne Ziel-Datenpunkt.
+                                    {t('cfg.timer.allowAnnounceHint')}
                                 </p>
                             </div>
                             <button
@@ -528,12 +528,10 @@ export function TimerConfig({ config, onConfigChange }: Props) {
                                 />
                             </button>
                         </div>
-                        <Unavailable
-                            reason={allowEventAnnounce ? undefined : 'Erst „Ansage pro Ereignis“ einschalten.'}
-                        >
+                        <Unavailable reason={allowEventAnnounce ? undefined : t('cfg.timer.announceFirst')}>
                             <div>
                                 <label className={labelCls} style={labelStyle}>
-                                    Ansage auf
+                                    {t('cfg.timer.announceTarget')}
                                 </label>
                                 <select
                                     value={announceTarget}
@@ -544,19 +542,18 @@ export function TimerConfig({ config, onConfigChange }: Props) {
                                     style={inputStyle}
                                     data-field="announceTarget"
                                 >
-                                    <option value="device">dem Gerät, auf dem das Ereignis gespeichert wurde</option>
-                                    <option value="all">allen Geräten</option>
+                                    <option value="device">{t('cfg.timer.announceDevice')}</option>
+                                    <option value="all">{t('cfg.timer.announceAll')}</option>
                                 </select>
                             </div>
                         </Unavailable>
                         <div className="flex items-center justify-between pt-1">
                             <div className="min-w-0 pr-2">
                                 <p className="text-[11px]" style={{ color: 'var(--text-primary)' }}>
-                                    Plan beim Adapterstart nachholen
+                                    {t('cfg.timer.reapply')}
                                 </p>
                                 <p className={hintCls} style={hintStyle}>
-                                    Schreibt nach einem Neustart den Wert, der laut Plan gerade gilt. Von außen geht das
-                                    jederzeit über den DP{' '}
+                                    {t('cfg.timer.reapplyHint')}{' '}
                                     <code className="font-mono">
                                         {stateBaseId ? `${stateBaseId}.reapply` : 'timers.<id>.reapply'}
                                     </code>{' '}
@@ -575,34 +572,32 @@ export function TimerConfig({ config, onConfigChange }: Props) {
                             </button>
                         </div>
                     </SubGroup>
-                    <SubGroup title="Sondertage">
+                    <SubGroup title={t('cfg.timer.specialDays')}>
                         <div className={hintCls} style={hintStyle}>
-                            <p>
-                                Quell-DPs für die Filter {'„Feiertage“'} / {'„Urlaub“'} / {'„ohne Sondertage“'}. Der
-                                DP-Wert ist <b>entweder</b>:
-                            </p>
+                            <p>{withBold(t('cfg.timer.sd.intro'))}</p>
                             <ul className="list-disc pl-4 mt-0.5 space-y-0.5">
                                 <li>
-                                    <b>Boolean</b> – <code className="font-mono">true</code> = heute ist Sondertag,{' '}
-                                    <code className="font-mono">false</code> = nicht
+                                    <b>Boolean</b> – <code className="font-mono">true</code> ={' '}
+                                    {t('cfg.timer.sd.boolTrue')} <code className="font-mono">false</code> ={' '}
+                                    {t('cfg.timer.sd.boolFalse')}
                                 </li>
                                 <li>
-                                    <b>oder JSON-Array</b> – Tage <code className="font-mono">YYYY-MM-DD</code> und
-                                    Zeiträume <code className="font-mono">YYYY-MM-DD/YYYY-MM-DD</code> (beide Enden
-                                    inklusive), beliebig gemischt
+                                    <b>{t('cfg.timer.sd.orJson')}</b> – {t('cfg.timer.sd.days')}{' '}
+                                    <code className="font-mono">YYYY-MM-DD</code> {t('cfg.timer.sd.andRanges')}{' '}
+                                    <code className="font-mono">YYYY-MM-DD/YYYY-MM-DD</code> {t('cfg.timer.sd.mixed')}
                                 </li>
                             </ul>
                         </div>
                         <div>
                             <label className={labelCls} style={labelStyle}>
-                                Feiertage-DP
+                                {t('cfg.timer.holidaysDp')}
                             </label>
                             <div className="flex gap-1">
                                 <input
                                     type="text"
                                     value={holidaysDp}
                                     onChange={(e) => setOpts({ holidaysDp: e.target.value || undefined })}
-                                    placeholder="z.B. 0_userdata.0.feiertage"
+                                    placeholder={t('cfg.timer.holidaysDpPh')}
                                     className={`flex-1 font-mono min-w-0 ${inputCls}`}
                                     style={inputStyle}
                                 />
@@ -623,14 +618,14 @@ export function TimerConfig({ config, onConfigChange }: Props) {
                         </div>
                         <div>
                             <label className={labelCls} style={labelStyle}>
-                                Urlaub-DP
+                                {t('cfg.timer.vacationDp')}
                             </label>
                             <div className="flex gap-1">
                                 <input
                                     type="text"
                                     value={vacationDp}
                                     onChange={(e) => setOpts({ vacationDp: e.target.value || undefined })}
-                                    placeholder="z.B. 0_userdata.0.urlaub"
+                                    placeholder={t('cfg.timer.vacationDpPh')}
                                     className={`flex-1 font-mono min-w-0 ${inputCls}`}
                                     style={inputStyle}
                                 />
@@ -650,18 +645,17 @@ export function TimerConfig({ config, onConfigChange }: Props) {
                             <SpecialDayExamples examples={VACATION_EXAMPLES} />
                         </div>
                         <p className={hintCls} style={hintStyle}>
-                            Tipp: Listen lassen sich im Frontend über die Kalender-Taste des Widgets pflegen — oder z.
-                            B. mit dem Adapter <code className="font-mono">iobroker.javascript</code> bzw. einer
-                            Blockly-Routine.
+                            {t('cfg.timer.sd.tipA')} <code className="font-mono">iobroker.javascript</code>{' '}
+                            {t('cfg.timer.sd.tipB')}
                         </p>
                         <div>
                             <p className={labelCls} style={labelStyle}>
-                                Feiertage
+                                {t('timer.holidays')}
                             </p>
                             <ExceptionValueField
                                 value={holidaysValue}
                                 disabled={!holidaysDp}
-                                placeholder="z.B. 18"
+                                placeholder={t('cfg.timer.exceptionPh', { v: 18 })}
                                 onChange={(v) => setOpts({ holidaysValue: v || undefined })}
                             />
                             <FrontendEditableToggle
@@ -672,12 +666,12 @@ export function TimerConfig({ config, onConfigChange }: Props) {
                         </div>
                         <div>
                             <p className={labelCls} style={labelStyle}>
-                                Urlaub
+                                {t('timer.vacation')}
                             </p>
                             <ExceptionValueField
                                 value={vacationValue}
                                 disabled={!vacationDp}
-                                placeholder="z.B. 16"
+                                placeholder={t('cfg.timer.exceptionPh', { v: 16 })}
                                 onChange={(v) => setOpts({ vacationValue: v || undefined })}
                             />
                             <FrontendEditableToggle

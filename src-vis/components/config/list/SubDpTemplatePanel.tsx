@@ -16,8 +16,25 @@ import { SubDpFields } from './SubDpFields';
 import { resolveSubDpTemplate } from '../../../utils/subDpTemplate';
 import { isStampSub } from '../../../utils/subDpStamp';
 import { ensureDatapointCache } from '../../../hooks/useDatapointList';
+import { useT } from '../../../i18n';
 
 const PREVIEW_ROWS = 6;
+
+/** A translation whose `<b>…</b>` become bold and `<code>…</code>` monospace. */
+function withMarkup(text: string): React.ReactNode {
+    return text.split(/(<b>.*?<\/b>|<code>.*?<\/code>)/).map((part, i) => {
+        const b = /^<b>(.*)<\/b>$/.exec(part);
+        if (b) return <strong key={i}>{b[1]}</strong>;
+        const c = /^<code>(.*)<\/code>$/.exec(part);
+        if (c)
+            return (
+                <span key={i} className="font-mono">
+                    {c[1]}
+                </span>
+            );
+        return part;
+    });
+}
 
 export function SubDpTemplatePanel({
     opts,
@@ -29,6 +46,7 @@ export function SubDpTemplatePanel({
     /** `id → name` from the config panel's datapoint cache, for the preview labels. */
     resolvedNames: Record<string, string>;
 }) {
+    const t = useT();
     const entries = (opts.entries ?? []).filter((e) => !!e?.id);
     const template = opts.subDpTemplate ?? [];
     const hideMissing = opts.subDpTemplateHideMissing !== false;
@@ -73,25 +91,17 @@ export function SubDpTemplatePanel({
     return (
         <div className="space-y-3">
             <p className="text-[11px]" style={{ ...label, opacity: 0.85 }}>
-                Zusätzliche Datenpunkte in einer zweiten Zeile — für <strong>alle</strong> Einträge der Liste. Die
-                Datenpunkt-ID darf die Platzhalter <span className="font-mono">{'{{parent}}'}</span> (Strang ohne
-                letztes Segment), <span className="font-mono">{'{{parent2}}'}</span> (eine Ebene höher,{' '}
-                <span className="font-mono">{'{{parent3}}'}</span> usw.), <span className="font-mono">{'{{dp}}'}</span>{' '}
-                (ganze ID) und <span className="font-mono">{'{{name}}'}</span> (letztes Segment) enthalten; sie werden
-                pro Zeile gegen deren eigenen Datenpunkt aufgelöst. Beispiel:{' '}
-                <span className="font-mono">{'{{parent}}.BATTERY'}</span>, für den Wartungskanal eines HomeMatic-Geräts{' '}
-                <span className="font-mono">{'{{parent2}}.0.OPERATING_VOLTAGE'}</span>. Ohne Platzhalter gilt derselbe
-                Datenpunkt für jede Zeile. Nicht im Badges-Layout.
+                {withMarkup(t('cfg.list.subDpTemplate.intro'))}
             </p>
 
             {entries.length === 0 ? (
                 <p className="text-[11px]" style={label}>
-                    Noch keine Datenpunkte – im Tab {'„Suchen & Filter“'} welche finden.
+                    {t('cfg.list.subDpTemplate.noEntries')}
                 </p>
             ) : (
                 <div>
                     <label className="text-[10px] block mb-0.5" style={label}>
-                        Beispiel-Eintrag (für Auswahl und Vorschau)
+                        {t('cfg.list.subDpTemplate.sample')}
                     </label>
                     <select
                         value={sampleId}
@@ -125,7 +135,7 @@ export function SubDpTemplatePanel({
 
             <div className="flex items-center justify-between gap-2">
                 <label className="text-[11px]" style={label}>
-                    Fehlende Datenpunkte ausblenden
+                    {t('cfg.list.subDpTemplate.hideMissing')}
                 </label>
                 <button
                     onClick={() => onOptsChange({ subDpTemplateHideMissing: !hideMissing })}
@@ -139,8 +149,7 @@ export function SubDpTemplatePanel({
                 </button>
             </div>
             <p className="text-[9px] -mt-2" style={{ ...label, opacity: 0.65 }}>
-                Aus: Zeilen ohne den Datenpunkt zeigen einen Strich. An: sie bleiben leer — sinnvoll, wenn nur ein Teil
-                der Geräte z. B. eine Batterie hat.
+                {t('cfg.list.subDpTemplate.hideMissingHint')}
             </p>
 
             {template.length > 0 && preview.length > 0 && (
@@ -149,7 +158,7 @@ export function SubDpTemplatePanel({
                         className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide"
                         style={{ ...label, borderBottom: '1px solid var(--app-border)' }}
                     >
-                        Vorschau ({preview.length} von {entries.length})
+                        {t('cfg.list.subDpTemplate.preview', { n: preview.length, total: entries.length })}
                     </div>
                     <div>
                         {preview.map((p, i) => (
@@ -163,11 +172,11 @@ export function SubDpTemplatePanel({
                                 </div>
                                 {p.own > 0 ? (
                                     <div className="text-[9px]" style={{ ...label, opacity: 0.7 }}>
-                                        eigene Datenpunkte ({p.own}) – Vorlage gilt hier nicht
+                                        {t('cfg.list.subDpTemplate.ownDps', { n: p.own })}
                                     </div>
                                 ) : p.resolved.length === 0 ? (
                                     <div className="text-[9px]" style={{ ...label, opacity: 0.7 }}>
-                                        keine Platzhalter auflösbar – zweite Zeile bleibt leer
+                                        {t('cfg.list.subDpTemplate.unresolved')}
                                     </div>
                                 ) : (
                                     p.resolved.map((id) => {
@@ -181,7 +190,7 @@ export function SubDpTemplatePanel({
                                                     opacity: missing ? 0.45 : 0.8,
                                                     textDecoration: missing ? 'line-through' : undefined,
                                                 }}
-                                                title={missing ? `${id} – nicht vorhanden` : id}
+                                                title={missing ? t('cfg.list.subDpTemplate.missingTitle', { id }) : id}
                                             >
                                                 {id}
                                             </div>

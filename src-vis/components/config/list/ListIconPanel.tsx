@@ -17,11 +17,17 @@ import { ColorField } from './listFieldUi';
 import { lucidePascalToIconify } from '../../../utils/iconifyLoader';
 import type { AutoListOptions } from '../../widgets/AutoListWidget';
 import { AuraIcon } from '../../common/AuraIcon';
+import { useT } from '../../../i18n';
 
 const PREVIEW_ROWS = 6;
 const DEFAULT_SIZE = 13;
 /** What an icon without a colour renders as — the picker starts there. */
 const DEFAULT_COLOR = '#6b7280';
+
+/** A translation whose `<b>…</b>` parts become <strong>. */
+function withStrong(text: string): React.ReactNode {
+    return text.split(/<b>(.*?)<\/b>/).map((part, i) => (i % 2 === 1 ? <strong key={i}>{part}</strong> : part));
+}
 
 function toIconifyId(name: string): string {
     return name.includes(':') ? name : lucidePascalToIconify(name);
@@ -37,6 +43,7 @@ export function ListIconPanel({
     /** `id → name` from the config panel's datapoint cache, for the preview labels. */
     resolvedNames: Record<string, string>;
 }) {
+    const t = useT();
     const [pickerOpen, setPickerOpen] = useState(false);
 
     const entries = (opts.entries ?? []).filter((e) => !!e?.id);
@@ -75,21 +82,18 @@ export function ListIconPanel({
     return (
         <div className="space-y-3">
             <p className="text-[11px]" style={{ ...label, opacity: 0.85 }}>
-                Icon vor dem Namen — für <strong>alle</strong> Einträge der Liste. Die Datenpunkte kommen aus einem
-                Filter und ändern sich beim Abgleich, deshalb wird das Icon hier einmal zentral gesetzt. Ein Datenpunkt
-                mit eigenem Icon (Tab {'„Einträge“'}) behält seins, und Bedingungen überschreiben Icon, Größe und Farbe
-                pro Zeile.
+                {withStrong(t('cfg.list.icon.intro'))}
             </p>
 
             <div className="flex items-end gap-2">
                 <div>
                     <label className="text-[10px] block mb-0.5" style={label}>
-                        Icon
+                        {t('layouts.field.icon')}
                     </label>
                     <div className="relative" style={{ width: 52 }}>
                         <button
                             onClick={() => setPickerOpen(true)}
-                            title={icon || 'Icon wählen'}
+                            title={icon || t('cfg.list.icon.pick')}
                             className="w-full flex items-center justify-center rounded-lg hover:opacity-80"
                             style={{ ...box, height: 32 }}
                         >
@@ -108,7 +112,7 @@ export function ListIconPanel({
                                         entryIconColor: undefined,
                                     })
                                 }
-                                title="Icon entfernen"
+                                title={t('cfg.list.icon.remove')}
                                 className="absolute -top-1.5 -right-1.5 flex items-center justify-center rounded-full hover:opacity-80"
                                 style={{
                                     width: 15,
@@ -126,7 +130,7 @@ export function ListIconPanel({
                 {icon && (
                     <div style={{ width: 64 }}>
                         <label className="text-[10px] block mb-0.5" style={label}>
-                            Größe (px)
+                            {t('badge.sizePx')}
                         </label>
                         <input
                             type="number"
@@ -147,7 +151,7 @@ export function ListIconPanel({
                 {icon && (
                     <div className="pb-0.5">
                         <ColorField
-                            label="Farbe"
+                            label={t('wf.edit.header.color')}
                             value={color}
                             fallback={DEFAULT_COLOR}
                             onChange={(v) => onOptsChange({ entryIconColor: v })}
@@ -155,22 +159,21 @@ export function ListIconPanel({
                     </div>
                 )}
                 <p className="text-[10px] flex-1 min-w-0 pb-1.5" style={{ ...label, opacity: 0.7 }}>
-                    {icon ? icon : 'Ohne Icon bleibt der Platz vor dem Namen leer.'}
+                    {icon ? icon : t('cfg.list.icon.none')}
                 </p>
             </div>
 
             {ownIconCount > 0 && (
                 <div className="rounded-lg px-2.5 py-2 space-y-1.5" style={{ border: '1px solid var(--app-border)' }}>
                     <p className="text-[10px]" style={{ ...label, opacity: 0.85 }}>
-                        {ownIconCount} von {entries.length} Datenpunkten haben ein eigenes Icon und ignorieren die
-                        Vorgabe oben.
+                        {t('cfg.list.icon.ownCount', { n: ownIconCount, total: entries.length })}
                     </p>
                     <button
                         onClick={clearOwnIcons}
                         className="text-[10px] rounded px-2 py-1 hover:opacity-80"
                         style={box}
                     >
-                        Eigene Icons entfernen ({ownIconCount})
+                        {t('cfg.list.icon.clearOwn', { n: ownIconCount })}
                     </button>
                 </div>
             )}
@@ -181,7 +184,7 @@ export function ListIconPanel({
                         className="px-2 py-1 text-[10px] font-semibold uppercase tracking-wide"
                         style={{ ...label, borderBottom: '1px solid var(--app-border)' }}
                     >
-                        Vorschau ({preview.length} von {entries.length})
+                        {t('cfg.list.display.preview', { n: preview.length, total: entries.length })}
                     </div>
                     <div>
                         {preview.map((p, i) => (
@@ -205,7 +208,7 @@ export function ListIconPanel({
                                 </span>
                                 {p.own && (
                                     <span className="text-[9px] shrink-0" style={{ ...label, opacity: 0.7 }}>
-                                        eigenes Icon
+                                        {t('cfg.list.icon.ownIcon')}
                                     </span>
                                 )}
                             </div>
@@ -216,7 +219,7 @@ export function ListIconPanel({
 
             {entries.length === 0 && (
                 <p className="text-[11px]" style={label}>
-                    Noch keine Datenpunkte – im Tab {'„Suchen & Filter“'} welche finden.
+                    {t('cfg.list.display.empty')}
                 </p>
             )}
 

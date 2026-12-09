@@ -17,6 +17,7 @@ import { OWN_DP_TOKEN } from '../../utils/conditionEval';
 import { ELEMENT_TARGETS } from '../../utils/rowConditions';
 import { ELEMENT_EFFECTS, isIconOnlyEffect, isTextOnlyEffect } from '../../utils/condEffects';
 import { EffectPicker } from './EffectPicker';
+import { useT, type TranslationKey } from '../../i18n';
 import type { ElementConditionRule, ElementConditionTarget } from '../../types';
 
 // Conditional formatting of a single element — a custom-grid cell, a list row, or a
@@ -41,11 +42,11 @@ export function newElementRule(target?: ElementConditionTarget): ElementConditio
     };
 }
 
-const TARGET_LABELS: Record<ElementConditionTarget, string> = {
-    row: 'Ganze Zeile',
-    name: 'Name',
-    value: 'Wert',
-    icon: 'Icon',
+const TARGET_LABELS: Record<ElementConditionTarget, TranslationKey> = {
+    row: 'cfg.cond.targetRow',
+    name: 'wf.edit.name',
+    value: 'cond.value',
+    icon: 'cond.setIcon',
 };
 
 const fieldStyle: React.CSSProperties = {
@@ -132,6 +133,7 @@ function RuleEditor({
     /** Makes the card a drag source and a drop target. */
     dragProps: RuleDragProps;
 }) {
+    const t = useT();
     const [open, setOpen] = useState(true);
     const [showIcon, setShowIcon] = useState(false);
     const [editingNotify, setEditingNotify] = useState(false);
@@ -169,7 +171,7 @@ function RuleEditor({
     const target = rule.target ?? 'row';
     const disableReason =
         noDisableReason ??
-        (targets.length > 0 && !DISABLE_TARGETS.includes(target) ? 'nur „Ganze Zeile“ oder „Wert“' : undefined);
+        (targets.length > 0 && !DISABLE_TARGETS.includes(target) ? t('cfg.cond.onlyRowOrValue') : undefined);
     const paintsIcon = targets.length === 0 || target === 'row' || target === 'icon';
     const paintsText = targets.length === 0 || target !== 'icon';
     const IconPrev = rule.icon ? getWidgetIcon(rule.icon, HelpCircle) : null;
@@ -195,13 +197,13 @@ function RuleEditor({
                     value={rule.label ?? ''}
                     onChange={(e) => update({ label: e.target.value })}
                     onClick={(e) => e.stopPropagation()}
-                    placeholder="Regelname (optional)"
+                    placeholder={t('cfg.cond.ruleName')}
                     className="flex-1 text-xs bg-transparent focus:outline-none"
                     style={{ color: 'var(--text-primary)' }}
                 />
                 {targets.length > 0 && (
                     <span className="text-[9px] shrink-0" style={{ color: 'var(--text-secondary)' }}>
-                        {TARGET_LABELS[target]}
+                        {t(TARGET_LABELS[target])}
                     </span>
                 )}
                 {swatches.length > 0 && (
@@ -237,7 +239,7 @@ function RuleEditor({
                         onChange={(clauses) => update({ clauses })}
                         ownToken={OWN_DP_TOKEN}
                         makeClause={newOwnClause}
-                        addLabel="Bedingung hinzufügen"
+                        addLabel={t('cfg.cond.addCondition')}
                     />
                     <p className="text-[9px] leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
                         {ownHint}
@@ -249,11 +251,11 @@ function RuleEditor({
                         left, what the element shows on the right. */}
                     <div className="aura-rule-cols">
                         <div className="space-y-1.5">
-                            <SectionLabel>Stil wenn aktiv</SectionLabel>
+                            <SectionLabel>{t('cond.activeStyle')}</SectionLabel>
                             {/* Above the colour: the size is the coarser decision of the
                                 two, and the icon size sits above the icon colour too. */}
                             {paintsText && (
-                                <Row label="Textgröße">
+                                <Row label={t('cond.styleFontSize')}>
                                     <input
                                         type="number"
                                         min={6}
@@ -266,7 +268,7 @@ function RuleEditor({
                                             update({ fontSize: e.target.value !== '' && n > 0 ? n : undefined });
                                         }}
                                         placeholder="px"
-                                        title="Textgröße in px — leer lässt die eingestellte Größe"
+                                        title={t('cond.styleFontSizeHint')}
                                         className="aura-cond-fontsize w-11 shrink-0 text-[10px] rounded px-1.5 py-1 focus:outline-none text-center"
                                         style={fieldStyle}
                                     />
@@ -274,7 +276,7 @@ function RuleEditor({
                             )}
                             {paintsText && (
                                 <ColorField
-                                    label="Textfarbe"
+                                    label={t('cond.partColor')}
                                     value={rule.color}
                                     compact
                                     onChange={(v) => update({ color: v })}
@@ -282,7 +284,7 @@ function RuleEditor({
                             )}
                             {target === 'row' && (
                                 <ColorField
-                                    label="Hintergrund"
+                                    label={t('cond.colorBg')}
                                     value={rule.bg}
                                     compact
                                     onChange={(v) => update({ bg: v })}
@@ -290,7 +292,7 @@ function RuleEditor({
                             )}
                             {paintsIcon && (
                                 <ColorField
-                                    label="Icon-Farbe"
+                                    label={t('cond.partIconColor')}
                                     value={rule.iconColor}
                                     compact
                                     onChange={(v) => update({ iconColor: v })}
@@ -301,12 +303,12 @@ function RuleEditor({
                                     <Toggle
                                         on={!!rule.bold}
                                         onClick={() => update({ bold: !rule.bold })}
-                                        label="Fett"
+                                        label={t('cond.styleBold')}
                                     />
                                     <Toggle
                                         on={!!rule.italic}
                                         onClick={() => update({ italic: !rule.italic })}
-                                        label="Kursiv"
+                                        label={t('cond.styleItalic')}
                                     />
                                 </div>
                             )}
@@ -314,7 +316,7 @@ function RuleEditor({
                             {/* A section of its own, as in the widget dialog — on one line
                                 with a stub label it read like a leftover of the block above. */}
                             <div className="h-px mt-2" style={{ background: 'var(--app-border)' }} />
-                            <SectionLabel className="pt-1">Effekt</SectionLabel>
+                            <SectionLabel className="pt-1">{t('cond.effect')}</SectionLabel>
                             {/* In a Row like every other field, even without a label of its
                                 own — otherwise this one select runs the full column while
                                 the fields opposite start 64 px in, and the two blocks stop
@@ -341,9 +343,9 @@ function RuleEditor({
                         </div>
 
                         <div className="space-y-1.5">
-                            <SectionLabel>Element</SectionLabel>
+                            <SectionLabel>{t('cond.partTarget')}</SectionLabel>
                             {targets.length > 0 && (
-                                <Row label="Wirkt auf">
+                                <Row label={t('cfg.cond.appliesTo')}>
                                     <select
                                         value={target}
                                         onChange={(e) => {
@@ -372,30 +374,32 @@ function RuleEditor({
                                     >
                                         {targets.map((tg) => (
                                             <option key={tg} value={tg}>
-                                                {TARGET_LABELS[tg]}
+                                                {t(TARGET_LABELS[tg])}
                                             </option>
                                         ))}
                                     </select>
                                 </Row>
                             )}
-                            <Row label="Sichtbar">
+                            <Row label={t('cond.elVisible')}>
                                 <select
                                     value={mode}
                                     onChange={(e) => setMode(e.target.value as Mode)}
                                     className="flex-1 text-[10px] rounded px-1.5 py-1 focus:outline-none min-w-0"
                                     style={fieldStyle}
                                 >
-                                    <option value="unchanged">unverändert</option>
-                                    <option value="adjust">anpassen</option>
+                                    <option value="unchanged">{t('cond.setUnchanged')}</option>
+                                    <option value="adjust">{t('cond.setOn')}</option>
                                     {/* Greyed out, not dropped, where there is nothing to operate (#889). */}
                                     <option
                                         value="disable"
                                         disabled={!!disableReason}
-                                        title="Grau und nicht bedienbar, solange die Regel zutrifft"
+                                        title={t('cfg.cond.disableTitle')}
                                     >
-                                        {disableReason ? `deaktivieren (${disableReason})` : 'deaktivieren'}
+                                        {disableReason
+                                            ? t('cfg.cond.disableWithReason', { reason: disableReason })
+                                            : t('cfg.cond.disable')}
                                     </option>
-                                    <option value="hide">ausblenden</option>
+                                    <option value="hide">{t('cond.setOff')}</option>
                                 </select>
                             </Row>
                             {mode === 'disable' && (
@@ -403,27 +407,25 @@ function RuleEditor({
                                     className="aura-cond-disable-hint text-[9px] leading-tight"
                                     style={{ color: 'var(--text-secondary)' }}
                                 >
-                                    {target === 'value'
-                                        ? 'Wert grau, das Bedienelement nimmt keine Eingabe an. Ein Klick auf die Zeile wirkt weiter.'
-                                        : 'Grau, nicht bedienbar und nicht anklickbar, solange die Regel zutrifft.'}
+                                    {target === 'value' ? t('cfg.cond.disableHintValue') : t('cfg.cond.disableHint')}
                                 </p>
                             )}
                             {/* Content only once the element is actively adjusted — a field
                                 behind the word "unverändert" would change it after all. */}
                             {mode === 'adjust' && paintsText && (
-                                <Row label="Text">
+                                <Row label={t('cond.colorText')}>
                                     <input
                                         type="text"
                                         value={rule.text ?? ''}
                                         onChange={(e) => update({ text: e.target.value || undefined })}
-                                        placeholder="unverändert"
+                                        placeholder={t('cond.setUnchanged')}
                                         className="flex-1 text-[10px] rounded px-1.5 py-1 focus:outline-none min-w-0"
                                         style={fieldStyle}
                                     />
                                 </Row>
                             )}
                             {mode === 'adjust' && paintsIcon && (
-                                <Row label="Icon">
+                                <Row label={t('cond.setIcon')}>
                                     <button
                                         onClick={() => setShowIcon(true)}
                                         className="flex-1 min-w-0 flex items-center gap-2 px-1.5 py-1 rounded"
@@ -453,7 +455,7 @@ function RuleEditor({
                                                 color: rule.icon ? 'var(--text-primary)' : 'var(--text-secondary)',
                                             }}
                                         >
-                                            {rule.icon ?? 'Icon wählen …'}
+                                            {rule.icon ?? t('cfg.cond.pickIcon')}
                                         </span>
                                     </button>
                                     {rule.icon && (
@@ -461,7 +463,7 @@ function RuleEditor({
                                             onClick={() => update({ icon: undefined })}
                                             className="shrink-0 hover:opacity-60"
                                             style={{ color: 'var(--text-secondary)' }}
-                                            title="Icon entfernen"
+                                            title={t('cfg.cond.removeIcon')}
                                         >
                                             <Trash2 size={12} />
                                         </button>
@@ -482,7 +484,7 @@ function RuleEditor({
                                                 update({ iconSize: isFinite(n) && n > 0 ? n : undefined });
                                             }}
                                             placeholder="px"
-                                            title="Icon-Größe in px — leer lässt die eingestellte Größe"
+                                            title={t('cfg.cond.iconSizeHint')}
                                             className="w-11 shrink-0 text-[10px] rounded px-1.5 py-1 focus:outline-none text-center"
                                             style={fieldStyle}
                                         />
@@ -502,12 +504,10 @@ function RuleEditor({
                             <div className="flex items-center justify-between gap-2 pt-1">
                                 <div className="min-w-0">
                                     <p className="text-[10px] font-medium" style={{ color: 'var(--text-primary)' }}>
-                                        Meldung senden
+                                        {t('cond.notify')}
                                     </p>
                                     <p className="text-[9px] mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-                                        {rule.notify
-                                            ? 'Eine Meldung je Zeile, sobald die Regel dort zutrifft.'
-                                            : 'Erzeugt eine Meldung, sobald die Regel zutrifft.'}
+                                        {rule.notify ? t('cfg.cond.notifyPerRowHint') : t('cfg.cond.notifyMatchHint')}
                                     </p>
                                 </div>
                                 <div className="flex items-center gap-1.5 shrink-0">
@@ -521,7 +521,7 @@ function RuleEditor({
                                                 border: '1px solid var(--app-border)',
                                             }}
                                         >
-                                            Bearbeiten
+                                            {t('common.edit')}
                                         </button>
                                     )}
                                     <button
@@ -550,7 +550,7 @@ function RuleEditor({
 
                     {editingNotify && rule.notify && (
                         <ConfigModal
-                            title="Meldung senden"
+                            title={t('cond.notify')}
                             maxWidth={980}
                             padded
                             storageKey="aura-row-cond-notify-modal"
@@ -616,28 +616,26 @@ export function ElementConditionEditor({
     /** Sample datapoint for the message preview: what `{{parent}}` & co. resolve to. */
     sampleDp?: string;
 }) {
+    const t = useT();
     const update = (i: number, r: ElementConditionRule) => onChange(rules.map((x, j) => (j === i ? r : x)));
     const remove = (i: number) => onChange(rules.filter((_, j) => j !== i));
     const { itemProps, reorderProps } = useRuleReorder(rules, onChange);
-    const hint =
-        ownHint ??
-        `${OWN_DP_TOKEN} = eigener Wert (kein erneutes Eintragen des DP); Pille umschalten für einen anderen Datenpunkt.`;
+    const hint = ownHint ?? t('cfg.cond.ownHint', { token: OWN_DP_TOKEN });
 
     return (
         <div className="p-3 space-y-2.5" style={{ width: '100%' }} onMouseDown={(e) => e.stopPropagation()}>
             <div className="flex items-center justify-between mb-1">
                 <p className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
-                    Bedingungen
+                    {t('wf.edit.conditions')}
                 </p>
                 <p className="text-[10px]" style={{ color: 'var(--text-secondary)' }}>
-                    Mehrere Regeln greifen der Reihe nach — die letzte gewinnt je Eigenschaft
+                    {t('cfg.cond.orderHint')}
                 </p>
             </div>
 
             {rules.length === 0 && (
                 <p className="text-xs text-center py-3" style={{ color: 'var(--text-secondary)' }}>
-                    {intro ??
-                        'Noch keine Regel. Regeln reagieren auf den eigenen Wert (oder einen fremden Datenpunkt) und ändern Farbe, Hintergrund, Schrift, Icon oder Text.'}
+                    {intro ?? t('cfg.cond.intro')}
                 </p>
             )}
 
@@ -667,7 +665,7 @@ export function ElementConditionEditor({
                     border: '1px dashed var(--accent)55',
                 }}
             >
-                <Plus size={13} /> Neue Regel
+                <Plus size={13} /> {t('cond.newRule')}
             </button>
         </div>
     );

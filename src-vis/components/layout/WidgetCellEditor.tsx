@@ -47,7 +47,7 @@ export function WidgetCellEditor({
     return (
         <div className="aura-widget-cell-editor">
             <label className="text-[11px] mb-1 block" style={hint}>
-                Diagramm-Widget
+                {t('cfg.cellEditor.chartWidget')}
             </label>
             <select
                 value={cell.embedWidgetId ?? ''}
@@ -55,7 +55,7 @@ export function WidgetCellEditor({
                 className={inputCls}
                 style={inputSty}
             >
-                <option value="">– wählen –</option>
+                <option value="">{t('cfg.cellEditor.choose')}</option>
                 {charts.map(({ w, where }) => (
                     <option key={w.id} value={w.id}>
                         {`${w.title || t(`widget.${w.type as 'chart' | 'echart' | 'echartsPreset'}`)} — ${where}`}
@@ -63,10 +63,7 @@ export function WidgetCellEditor({
                 ))}
             </select>
             <p className="text-[10px] mt-1" style={hint}>
-                {charts.length === 0
-                    ? 'Im Dashboard gibt es noch kein Diagramm-Widget.'
-                    : 'Zeigt das Diagramm hier noch einmal; Änderungen daran gelten für das Original. ' +
-                      'Ein Diagramm aus einem Popup wird als Vorlage gezeigt — {{dp}}-Platzhalter darin bleiben leer.'}
+                {charts.length === 0 ? t('cfg.cellEditor.noChart') : t('cfg.cellEditor.chartHint')}
             </p>
         </div>
     );

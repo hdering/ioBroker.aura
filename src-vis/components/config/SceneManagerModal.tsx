@@ -301,7 +301,7 @@ export function SceneManagerModal({
                                                 void changeDatapoint(m.key, e.target.value);
                                         }}
                                         onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-                                        placeholder="z. B. hm-rpc.0.ABC123.1.STATE"
+                                        placeholder={t('cfg.cellEditor.eg', { example: 'hm-rpc.0.ABC123.1.STATE' })}
                                         className="flex-1 min-w-0 text-xs rounded-lg px-2.5 py-2 font-mono focus:outline-none"
                                         style={inputStyle}
                                         data-testid="scene-member-dp"

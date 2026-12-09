@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Check, Copy } from 'lucide-react';
 import { NS } from '../../utils/namespace';
+import { useT } from '../../i18n';
 
 /**
  * "How do I actually send this" — the payload from the builder rendered as the
@@ -12,7 +13,8 @@ import { NS } from '../../utils/namespace';
  */
 
 /** Small copy-to-clipboard button with a short confirmation. */
-export function CopyButton({ text, label = 'Kopieren' }: { text: string; label?: string }) {
+export function CopyButton({ text, label }: { text: string; label?: string }) {
+    const t = useT();
     const [done, setDone] = useState(false);
     return (
         <button
@@ -33,7 +35,7 @@ export function CopyButton({ text, label = 'Kopieren' }: { text: string; label?:
             }}
         >
             {done ? <Check size={11} /> : <Copy size={11} />}
-            {done ? 'Kopiert' : label}
+            {done ? t('cfg.message.copied') : (label ?? t('common.copy'))}
         </button>
     );
 }
@@ -74,6 +76,7 @@ function asJsArg(payload: Record<string, unknown>): string {
 }
 
 export function MessageSnippets({ payload }: { payload: Record<string, unknown> }) {
+    const t = useT();
     const hasContent = Object.keys(payload).length > 0;
     const example: Record<string, unknown> = hasContent
         ? payload
@@ -87,23 +90,18 @@ export function MessageSnippets({ payload }: { payload: Record<string, unknown> 
         <div className="flex flex-col gap-3">
             {!hasContent && (
                 <p className="text-[10px]" style={{ color: 'var(--text-secondary)' }}>
-                    Noch nichts eingetragen — die Beispiele zeigen eine Muster-Meldung. Sobald du oben etwas
-                    zusammenstellst, stehen hier deine eigenen Werte.
+                    {t('cfg.message.snippets.empty')}
                 </p>
             )}
             <Snippet
-                title="Datenpunkt beschreiben"
-                hint="Aus einem Skript, aus Blockly oder aus jedem anderen Adapter."
+                title={t('cfg.message.snippets.setStateTitle')}
+                hint={t('cfg.message.snippets.setStateHint')}
                 code={setStateCode}
             />
+            <Snippet title="sendTo" hint={t('cfg.message.snippets.sendToHint')} code={sendToCode} />
             <Snippet
-                title="sendTo"
-                hint="Antwortet mit der vergebenen ID — damit lässt sich die Meldung später bestätigen oder schließen."
-                code={sendToCode}
-            />
-            <Snippet
-                title="Nur ein Text"
-                hint="Ohne geschweifte Klammer wird der ganze Wert zur Info-Meldung."
+                title={t('cfg.message.snippets.plainTitle')}
+                hint={t('cfg.message.snippets.plainHint')}
                 code={plainCode}
             />
         </div>

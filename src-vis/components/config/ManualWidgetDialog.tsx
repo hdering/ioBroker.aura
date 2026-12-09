@@ -619,14 +619,14 @@ export function ManualWidgetDialog({
                 {/* DP field */}
                 <div className="px-6 pt-4 pb-2">
                     <label className="text-xs font-medium block mb-1.5" style={{ color: 'var(--text-secondary)' }}>
-                        Datenpunkt{' '}
-                        <span className="font-normal opacity-60">(optional – Typ wird automatisch erkannt)</span>
+                        {t('dashboard.nav.datapoint')}{' '}
+                        <span className="font-normal opacity-60">{t('cfg.misc.manualDpOptional')}</span>
                     </label>
                     <div className="flex gap-1.5">
                         <input
                             value={datapoint}
                             onChange={(e) => setDatapoint(e.target.value)}
-                            placeholder="z.B. hm-rpc.0.ABC123.LEVEL"
+                            placeholder={t('cfg.misc.manualDpPh')}
                             className={`flex-1 font-mono min-w-0 ${inputCls}`}
                             style={inputStyle}
                         />
@@ -651,7 +651,7 @@ export function ManualWidgetDialog({
                         }}
                     >
                         <Check size={11} />
-                        Erkannt als: <strong>{selectedTemplate?.label ?? ' '}</strong>
+                        {t('cfg.manual.detectedAs')} <strong>{selectedTemplate?.label ?? ' '}</strong>
                     </p>
                 </div>
 
@@ -775,7 +775,7 @@ export function ManualWidgetDialog({
                                 opacity: searching && !furtherHits.length ? 0.35 : 1,
                             }}
                         >
-                            Weitere
+                            {t('cfg.misc.manualFurther')}
                         </button>
                         <button
                             type="button"
@@ -903,7 +903,7 @@ export function ManualWidgetDialog({
                                     className="text-[10px] font-semibold uppercase tracking-wider mb-1.5"
                                     style={{ color: 'var(--text-secondary)', opacity: 0.5 }}
                                 >
-                                    Weitere Widgets
+                                    {t('cfg.misc.manualFurtherWidgets')}
                                 </p>
                                 <div className="grid grid-cols-4 gap-2">
                                     {furtherHits.map((w) => {

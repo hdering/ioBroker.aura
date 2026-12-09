@@ -63,7 +63,7 @@ function MockContent({ type, layout, title }: { type: WidgetType; layout: Widget
                     </p>
                     <span style={{ color: 'var(--app-border)' }}>·</span>
                     <p className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                        Mo., 7. Apr.
+                        {tr('cfg.misc.previewDate')}
                     </p>
                 </div>
             );
@@ -225,9 +225,9 @@ function MockContent({ type, layout, title }: { type: WidgetType; layout: Widget
                 </div>
                 <div className="flex gap-1 pt-1" style={{ borderTop: '1px solid var(--app-border)' }}>
                     {[
-                        ['Mo', '☁️', '18°'],
-                        ['Di', '🌧️', '15°'],
-                        ['Mi', '☀️', '22°'],
+                        [tr('cal.day.1'), '☁️', '18°'],
+                        [tr('cal.day.2'), '🌧️', '15°'],
+                        [tr('cal.day.3'), '☀️', '22°'],
                     ].map(([d, e, tmp]) => (
                         <div
                             key={d}
@@ -294,7 +294,7 @@ function MockContent({ type, layout, title }: { type: WidgetType; layout: Widget
                             {t}
                         </p>
                         <p className="text-sm font-bold leading-tight" style={{ color: 'var(--text-primary)' }}>
-                            45% geöffnet
+                            {tr('shutter.pctOpen', { pct: 45 })}
                         </p>
                     </div>
                     <div className="flex gap-0.5 shrink-0" style={{ fontSize: 10, color: 'var(--text-secondary)' }}>
@@ -381,7 +381,7 @@ function MockContent({ type, layout, title }: { type: WidgetType; layout: Widget
                     </div>
                 </div>
                 <div className="flex justify-between text-[10px]">
-                    <span style={{ color: 'var(--text-secondary)' }}>45% geöffnet</span>
+                    <span style={{ color: 'var(--text-secondary)' }}>{tr('shutter.pctOpen', { pct: 45 })}</span>
                     <span style={{ color: 'var(--text-primary)', fontWeight: 700 }}>45%</span>
                 </div>
             </div>

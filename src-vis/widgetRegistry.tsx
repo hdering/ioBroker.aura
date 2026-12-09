@@ -71,6 +71,7 @@ import {
     type LucideIcon,
 } from 'lucide-react';
 import type { WidgetType, ConditionSlot } from './types';
+import type { TranslationKey } from './i18n';
 
 export type AddMode =
     | 'datapoint' // requires an ioBroker state ID
@@ -1045,6 +1046,36 @@ export const WIDGET_REGISTRY: WidgetMeta[] = [
         hint: 'RSS-/Atom-Feeds oder den rssfeed-Adapter anzeigen – als Liste, Karten, Laufschrift oder wechselnde Schlagzeile',
     },
 ];
+
+// ── Language ──────────────────────────────────────────────────────────────────
+// Names, short names, hints and group names are written in German above; the app hands
+// in its translate function (main.tsx) and they are read in the frontend language from
+// then on. Without one - the schema generator, node tests - they stay German.
+
+type RegistryTranslator = (key: TranslationKey) => string;
+let registryTranslator: RegistryTranslator | null = null;
+
+/** Called once by the app with its `t`, so names and hints follow the frontend language. */
+export function setWidgetRegistryTranslator(fn: RegistryTranslator): void {
+    registryTranslator = fn;
+}
+
+function localize<T extends object>(obj: T, field: keyof T & string, key: string): void {
+    const de = obj[field] as unknown;
+    if (typeof de !== 'string') return;
+    Object.defineProperty(obj, field, {
+        enumerable: true,
+        configurable: true,
+        get: () => (registryTranslator ? registryTranslator(key as TranslationKey) : de),
+    });
+}
+
+for (const g of WIDGET_GROUPS) localize(g, 'label', `wreg.group.${g.id}`);
+for (const m of WIDGET_REGISTRY) {
+    localize(m, 'label', `wreg.${m.type}.label`);
+    localize(m, 'shortLabel', `wreg.${m.type}.shortLabel`);
+    localize(m, 'hint', `wreg.${m.type}.hint`);
+}
 
 /** Fast lookup by type */
 export const WIDGET_BY_TYPE = Object.fromEntries(WIDGET_REGISTRY.map((m) => [m.type, m])) as Record<

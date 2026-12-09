@@ -87,7 +87,7 @@ export function AutoEntryDetail({
 
     return (
         <>
-            <DetailSection title="Datenpunkt">
+            <DetailSection title={t('cfg.list.autoEntry.secDatapoint')}>
                 {/* Same field as the value widget's datapoint row - read-only here, the
                     id comes from the discovery. Wraps instead of truncating: the pane is
                     wide enough for the whole path, and a cut-off id is unusable. */}
@@ -122,19 +122,21 @@ export function AutoEntryDetail({
                 </div>
             </DetailSection>
 
-            <DetailSection title="Beschriftung">
+            <DetailSection title={t('cfg.list.autoEntry.secLabel')}>
                 {/* Icon (kompakt) + Bezeichnung + Einheit in einer Zeile */}
                 <div className="flex items-end gap-1.5">
                     <div className="shrink-0">
                         <label className="text-[9px] block mb-0.5" style={{ color: 'var(--text-secondary)' }}>
-                            Icon
+                            {t('wf.edit.icon')}
                         </label>
                         <div className="relative" style={{ width: 40 }}>
                             <button
                                 onClick={() => setIconPickerOpen(true)}
                                 title={
                                     entry.icon ||
-                                    (listIcon ? `${listIcon} — Icon der Liste (Tab „Icon“)` : 'Icon wählen')
+                                    (listIcon
+                                        ? t('cfg.list.autoEntry.listIconTitle', { icon: listIcon })
+                                        : t('cfg.list.autoEntry.chooseIcon'))
                                 }
                                 className="w-full flex items-center justify-center rounded hover:opacity-80"
                                 style={{ ...iSty, height: 23 }}
@@ -157,7 +159,7 @@ export function AutoEntryDetail({
                             {entry.icon && (
                                 <button
                                     onClick={() => onUpdate({ icon: undefined })}
-                                    title="Icon entfernen"
+                                    title={t('cfg.list.autoEntry.removeIcon')}
                                     className="absolute -top-1 -right-1 flex items-center justify-center rounded-full hover:opacity-80"
                                     style={{
                                         width: 13,
@@ -184,7 +186,7 @@ export function AutoEntryDetail({
                                 className={iCls}
                                 style={iSty}
                                 placeholder={String(listIconSize ?? 13)}
-                                title="Icon-Größe in px"
+                                title={t('cfg.list.autoEntry.iconSizePx')}
                                 value={entry.iconSize ?? ''}
                                 onChange={(e) =>
                                     onUpdate({
@@ -224,24 +226,27 @@ export function AutoEntryDetail({
             </DetailSection>
 
             <DetailSection
-                title="Darstellung"
+                title={t('cfg.list.autoEntry.secDisplay')}
                 badge={
                     inheritedType
-                        ? `${entryDisplayTypeLabel(inheritedType)} · Liste`
+                        ? t('cfg.list.autoEntry.fromList', { type: entryDisplayTypeLabel(inheritedType) })
                         : entryDisplayTypeLabel(entry.displayType)
                 }
             >
                 {inheritedType && (
                     <p className="text-[9px] leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                        Diese Zeile übernimmt die Darstellung der Liste (Tab {'„Darstellung“'}) samt deren
-                        Einstellungen. Eine eigene Darstellung hier ersetzt sie vollständig.
+                        {t('cfg.list.autoEntry.inheritsDisplay')}
                     </p>
                 )}
                 <EntryControlsConfig
                     entry={entry}
                     onUpdate={onUpdate}
                     hideLabel
-                    autoLabel={inheritedType ? `Wie Liste (${entryDisplayTypeLabel(inheritedType)})` : undefined}
+                    autoLabel={
+                        inheritedType
+                            ? t('cfg.list.autoEntry.likeList', { type: entryDisplayTypeLabel(inheritedType) })
+                            : undefined
+                    }
                 />
                 {showOnOffLabels && (
                     <div className="grid grid-cols-2 gap-1.5">
@@ -252,7 +257,7 @@ export function AutoEntryDetail({
                             <input
                                 className={iCls}
                                 style={iSty}
-                                placeholder="AN"
+                                placeholder={t('toggle.onCaps')}
                                 value={entry.trueLabel ?? ''}
                                 onChange={(e) => onUpdate({ trueLabel: e.target.value || undefined })}
                             />
@@ -264,7 +269,7 @@ export function AutoEntryDetail({
                             <input
                                 className={iCls}
                                 style={iSty}
-                                placeholder="AUS"
+                                placeholder={t('toggle.offCaps')}
                                 value={entry.falseLabel ?? ''}
                                 onChange={(e) => onUpdate({ falseLabel: e.target.value || undefined })}
                             />
@@ -274,25 +279,25 @@ export function AutoEntryDetail({
                 {isSwitch && (
                     <div className="grid grid-cols-2 gap-1.5">
                         <ColorField
-                            label="Textfarbe AN"
+                            label={t('cfg.list.autoEntry.textOn')}
                             value={entry.activeColor}
                             fallback="#22c55e"
                             onChange={(v) => onUpdate({ activeColor: v })}
                         />
                         <ColorField
-                            label="Textfarbe AUS"
+                            label={t('cfg.list.autoEntry.textOff')}
                             value={entry.inactiveColor}
                             fallback="#94a3b8"
                             onChange={(v) => onUpdate({ inactiveColor: v })}
                         />
                         <ColorField
-                            label="Hintergrund AN"
+                            label={t('cfg.list.autoEntry.bgOn')}
                             value={entry.activeBg}
                             fallback="#22c55e"
                             onChange={(v) => onUpdate({ activeBg: v })}
                         />
                         <ColorField
-                            label="Hintergrund AUS"
+                            label={t('cfg.list.autoEntry.bgOff')}
                             value={entry.inactiveBg}
                             fallback="#1f2937"
                             onChange={(v) => onUpdate({ inactiveBg: v })}
@@ -302,13 +307,24 @@ export function AutoEntryDetail({
             </DetailSection>
 
             <DetailSection
-                title="Zweite Zeile"
-                badge={subDpCount > 0 ? `${subDpCount} DP` : templateCount > 0 ? 'Vorlage' : undefined}
+                title={t('cfg.list.autoEntry.secSubLine')}
+                badge={
+                    subDpCount > 0
+                        ? `${subDpCount} DP`
+                        : templateCount > 0
+                          ? t('cfg.list.autoEntry.templateBadge')
+                          : undefined
+                }
             >
                 <p className="text-[9px]" style={{ color: 'var(--text-secondary)', opacity: 0.65 }}>
                     {templateCount > 0 && subDpCount === 0
-                        ? `Die Liste hat eine Vorlage mit ${templateCount} Datenpunkt${templateCount === 1 ? '' : 'en'} — sie gilt hier. Eigene Datenpunkte ersetzen sie für diese Zeile.`
-                        : 'Weitere Datenpunkte unter dem Wert dieser Zeile — beliebige Datenpunkte, nicht nur die des Geräts. Nur Anzeige, Position frei wählbar. Nicht im Badges-Layout. Gesetzte Datenpunkte ersetzen die Vorlage der Liste.'}
+                        ? t(
+                              templateCount === 1
+                                  ? 'cfg.list.autoEntry.templateAppliesOne'
+                                  : 'cfg.list.autoEntry.templateAppliesMany',
+                              { count: templateCount },
+                          )
+                        : t('cfg.list.autoEntry.subLineHint')}
                 </p>
                 <SubDpFields
                     subDps={entry.subDps ?? []}
@@ -320,12 +336,11 @@ export function AutoEntryDetail({
             </DetailSection>
 
             <DetailSection
-                title="Bedingungen"
+                title={t('wf.edit.conditions')}
                 badge={entry.conditions?.length ? String(entry.conditions.length) : undefined}
             >
                 <p className="text-[9px] leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                    Nur für diese Zeile. Listenweite Regeln (Dialog → Tab {'„Bedingungen“'}) laufen davor, diese hier
-                    gewinnen je Eigenschaft.
+                    {t('cfg.list.autoEntry.condHint')}
                 </p>
                 <ElementConditionEditor
                     rules={entry.conditions ?? []}
@@ -334,14 +349,14 @@ export function AutoEntryDetail({
                     allowIconSize
                     allowNotify
                     sampleDp={entry.id}
-                    ownHint="{dp} = Wert dieser Zeile; Pille umschalten für einen anderen Datenpunkt."
-                    intro="Noch keine Regel. Regeln reagieren auf den Zeilenwert (oder einen fremden Datenpunkt) und ändern Farbe, Icon, Text oder blenden die Zeile aus."
+                    ownHint={t('cfg.list.autoEntry.condOwnHint')}
+                    intro={t('cfg.list.autoEntry.condIntro')}
                 />
             </DetailSection>
 
-            <DetailSection title="Farbschwellen">
+            <DetailSection title={t('cfg.list.autoEntry.secThresholds')}>
                 <p className="text-[9px]" style={{ color: 'var(--text-secondary)', opacity: 0.65 }}>
-                    Eigene Skala dieser Zeile — ohne Eintrag gilt die Farbskala der Liste.
+                    {t('cfg.list.autoEntry.thresholdsHint')}
                 </p>
                 <EntryThresholdsFields
                     thresholds={entry.colorThresholds}
@@ -349,7 +364,7 @@ export function AutoEntryDetail({
                 />
             </DetailSection>
 
-            <DetailSection title="Verhalten">
+            <DetailSection title={t('cfg.section.behavior')}>
                 <RowClickEntryField
                     config={listConfig}
                     value={entry.clickAction}
@@ -357,7 +372,7 @@ export function AutoEntryDetail({
                     popupTitle={entry.popupTitle}
                     onPopupTitleChange={(next) => onUpdate({ popupTitle: next })}
                     titlePlaceholder={
-                        (listConfig.options?.rowPopupTitle as string) || entry.label || 'Name des Datenpunkts'
+                        (listConfig.options?.rowPopupTitle as string) || entry.label || t('cfg.list.autoEntry.dpNamePh')
                     }
                     popupHideTitle={entry.popupHideTitle}
                     onPopupHideTitleChange={(next) => onUpdate({ popupHideTitle: next })}

@@ -15,6 +15,7 @@ import { IconPickerModal } from './IconPickerModal';
 import { ColorField } from './ConditionEditor';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { layoutHasLimits, type FillLimit } from '../../utils/fillLimits';
+import { useT } from '../../i18n';
 
 const cls = 'text-xs rounded-lg px-2 py-1.5 focus:outline-none w-full';
 const inputStyle: React.CSSProperties = {
@@ -25,6 +26,11 @@ const inputStyle: React.CSSProperties = {
 
 export function newFillLimit(): FillLimit {
     return { id: `lim-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`, editable: true, step: 1 };
+}
+
+/** Turns `<b>…</b>` in a translation into bold elements. */
+function withBold(text: string): React.ReactNode {
+    return text.split(/<b>(.*?)<[/]b>/).map((part, i) => (i % 2 === 1 ? <b key={i}>{part}</b> : part));
 }
 
 function Label({ children }: { children: React.ReactNode }) {
@@ -90,6 +96,7 @@ function LimitRow({
     onChange: (patch: Partial<FillLimit>) => void;
     onDelete: () => void;
 }) {
+    const t = useT();
     const [picker, setPicker] = useState(false);
     const [iconPicker, setIconPicker] = useState(false);
     const hasDp = !!limit.datapoint?.trim();
@@ -107,7 +114,7 @@ function LimitRow({
                 <input
                     value={limit.label ?? ''}
                     onChange={(e) => onChange({ label: e.target.value || undefined })}
-                    placeholder="Bezeichnung, z. B. Ladelimit"
+                    placeholder={t('cfg.fill.limits.labelPlaceholder')}
                     className={cls}
                     style={inputStyle}
                 />
@@ -115,19 +122,19 @@ function LimitRow({
                     onClick={onDelete}
                     className="w-7 h-7 flex items-center justify-center rounded shrink-0 hover:opacity-80"
                     style={{ color: 'var(--text-secondary)', border: '1px solid var(--app-border)' }}
-                    title="Grenze entfernen"
+                    title={t('cfg.fill.limits.remove')}
                 >
                     <Trash2 size={13} />
                 </button>
             </div>
 
             <div>
-                <Label>Datenpunkt der Grenze</Label>
+                <Label>{t('cfg.fill.limits.datapoint')}</Label>
                 <div className="flex gap-1">
                     <input
                         value={limit.datapoint ?? ''}
                         onChange={(e) => onChange({ datapoint: e.target.value || undefined })}
-                        placeholder="leer = fester Wert"
+                        placeholder={t('cfg.fill.limits.datapointPlaceholder')}
                         className={cls}
                         style={inputStyle}
                     />
@@ -139,7 +146,7 @@ function LimitRow({
                             color: 'var(--text-secondary)',
                             border: '1px solid var(--app-border)',
                         }}
-                        title="Aus ioBroker wählen"
+                        title={t('cond.fromIoBroker')}
                     >
                         <Database size={13} />
                     </button>
@@ -149,7 +156,10 @@ function LimitRow({
             <div className="grid grid-cols-2 gap-2">
                 {!hasDp && (
                     <div>
-                        <Label>Fester Wert{unit ? ` (${unit})` : ''}</Label>
+                        <Label>
+                            {t('cfg.fill.limits.fixedValue')}
+                            {unit ? ` (${unit})` : ''}
+                        </Label>
                         <input
                             type="number"
                             value={limit.value ?? ''}
@@ -162,7 +172,7 @@ function LimitRow({
                     </div>
                 )}
                 <div>
-                    <Label>Schrittweite beim Ziehen</Label>
+                    <Label>{t('cfg.fill.limits.step')}</Label>
                     <input
                         type="number"
                         min={0}
@@ -176,7 +186,7 @@ function LimitRow({
             </div>
 
             <div>
-                <Label>Icon im Abschnitt darüber</Label>
+                <Label>{t('cfg.fill.limits.icon')}</Label>
                 <button
                     onClick={() => setIconPicker(true)}
                     className="flex items-center gap-2 rounded-lg px-2 py-1.5 w-full hover:opacity-80"
@@ -184,7 +194,7 @@ function LimitRow({
                 >
                     {Icon ? <Icon size={15} /> : null}
                     <span className="text-xs truncate" style={{ color: 'var(--text-secondary)' }}>
-                        {limit.icon || 'kein Icon'}
+                        {limit.icon || t('cfg.fill.limits.noIcon')}
                     </span>
                 </button>
             </div>
@@ -192,28 +202,31 @@ function LimitRow({
             {/* ColorField, not a bare ColorPicker: an optional colour needs a way back
                 to "unset", which the picker alone cannot express. */}
             <div className="space-y-1.5">
-                <ColorField label="Linie" value={limit.color} onChange={(v) => onChange({ color: v })} />
-                <ColorField label="Abschnitt" value={limit.bandColor} onChange={(v) => onChange({ bandColor: v })} />
+                <ColorField label={t('echart.line')} value={limit.color} onChange={(v) => onChange({ color: v })} />
                 <ColorField
-                    label="Erreicht"
+                    label={t('cfg.fill.limits.band')}
+                    value={limit.bandColor}
+                    onChange={(v) => onChange({ bandColor: v })}
+                />
+                <ColorField
+                    label={t('cfg.fill.limits.reached')}
                     value={limit.reachedColor}
                     onChange={(v) => onChange({ reachedColor: v })}
                 />
                 <p className="text-[10px] leading-snug" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
-                    Linie = die Markierung selbst · Abschnitt = Füllfarbe über der Grenze · Erreicht = Füllfarbe, sobald
-                    der Wert die Grenze erreicht. Leer = Standard.
+                    {t('cfg.fill.limits.colorHint')}
                 </p>
             </div>
 
             <Toggle
-                label="Im Dashboard verstellbar"
+                label={t('cfg.fill.limits.editable')}
                 value={limit.editable !== false}
                 disabled={!hasDp}
-                hint={hasDp ? undefined : 'Braucht einen Datenpunkt – ein fester Wert ist Konfiguration.'}
+                hint={hasDp ? undefined : t('cfg.fill.limits.editableNeedsDp')}
                 onChange={(v) => onChange({ editable: v })}
             />
             <Toggle
-                label="Wert an der Grenze anzeigen"
+                label={t('cfg.fill.limits.showValue')}
                 value={limit.showValue !== false}
                 onChange={(v) => onChange({ showValue: v })}
             />
@@ -267,13 +280,14 @@ export function FillLimitsEditor({
     onChange,
     onClose,
 }: FillLimitsEditorProps) {
+    const t = useT();
     const [baseIconPicker, setBaseIconPicker] = useState(false);
     const set = (next: FillLimit[]) => onChange({ limits: next });
     const BaseIcon = baseIcon ? getWidgetIcon(baseIcon, null) : null;
 
     return (
         <ConfigModal
-            title="Grenzen"
+            title={t('cfg.fill.limits.title')}
             maxWidth={560}
             maxHeight={780}
             padded
@@ -282,9 +296,7 @@ export function FillLimitsEditor({
         >
             <div className="space-y-3">
                 <p className="text-[11px] leading-snug" style={{ color: 'var(--text-secondary)' }}>
-                    Jede Grenze ist eine Linie über dem Balken. Mit Datenpunkt kann sie im Dashboard gezogen werden und
-                    schreibt den neuen Wert zurück. Icon und Abschnittsfarbe gelten für den Abschnitt <b>über</b> der
-                    Grenze.
+                    {withBold(t('cfg.fill.limits.intro'))}
                 </p>
 
                 {zonesActive && limits.length > 0 && (
@@ -295,8 +307,7 @@ export function FillLimitsEditor({
                             background: 'color-mix(in srgb, #f59e0b 14%, transparent)',
                         }}
                     >
-                        Farbzonen sind ebenfalls aktiv. Sobald ein Abschnitt eine eigene Farbe hat, gewinnen die
-                        Abschnitte – die Zonen werden dann nicht gezeichnet.
+                        {t('cfg.fill.limits.zonesActive')}
                     </p>
                 )}
 
@@ -316,7 +327,7 @@ export function FillLimitsEditor({
                     className="flex items-center gap-1 text-[11px] hover:opacity-80"
                     style={{ color: 'var(--accent)' }}
                 >
-                    <Plus size={12} /> Grenze hinzufügen
+                    <Plus size={12} /> {t('cfg.fill.limits.add')}
                 </button>
 
                 <div className="pt-2 space-y-2.5" style={{ borderTop: '1px solid var(--app-border)' }}>
@@ -324,14 +335,13 @@ export function FillLimitsEditor({
                         className="text-[10px] font-semibold uppercase tracking-wider"
                         style={{ color: 'var(--text-secondary)' }}
                     >
-                        Unterster Abschnitt
+                        {t('cfg.fill.limits.base')}
                     </div>
                     <p className="text-[10px] leading-snug" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
-                        Der Abschnitt unter der niedrigsten Grenze hat keine Grenze über sich, an der er hängen könnte —
-                        Icon und Farbe stehen deshalb hier.
+                        {t('cfg.fill.limits.baseHint')}
                     </p>
                     <div>
-                        <Label>Icon</Label>
+                        <Label>{t('layouts.field.icon')}</Label>
                         <button
                             onClick={() => setBaseIconPicker(true)}
                             className="flex items-center gap-2 rounded-lg px-2 py-1.5 w-full hover:opacity-80"
@@ -339,11 +349,15 @@ export function FillLimitsEditor({
                         >
                             {BaseIcon ? <BaseIcon size={15} /> : null}
                             <span className="text-xs truncate" style={{ color: 'var(--text-secondary)' }}>
-                                {baseIcon || 'kein Icon'}
+                                {baseIcon || t('cfg.fill.limits.noIcon')}
                             </span>
                         </button>
                     </div>
-                    <ColorField label="Farbe" value={baseBandColor} onChange={(v) => onChange({ baseBandColor: v })} />
+                    <ColorField
+                        label={t('wf.edit.header.color')}
+                        value={baseBandColor}
+                        onChange={(v) => onChange({ baseBandColor: v })}
+                    />
                 </div>
 
                 <div className="pt-2 space-y-2.5" style={{ borderTop: '1px solid var(--app-border)' }}>
@@ -351,22 +365,22 @@ export function FillLimitsEditor({
                         className="text-[10px] font-semibold uppercase tracking-wider"
                         style={{ color: 'var(--text-secondary)' }}
                     >
-                        Verhalten
+                        {t('cfg.section.behavior')}
                     </div>
                     <Toggle
-                        label="Grenzen im Dashboard verstellbar"
+                        label={t('cfg.fill.limits.allEditable')}
                         value={limitsEditable}
-                        hint="Aus = nur Anzeige, unabhängig von den einzelnen Grenzen."
+                        hint={t('cfg.fill.limits.allEditableHint')}
                         onChange={(v) => onChange({ limitsEditable: v })}
                     />
                     <Toggle
-                        label="Erst beim Loslassen schreiben"
+                        label={t('cfg.fill.limits.commitOnRelease')}
                         value={commitOnRelease}
-                        hint="Aus = jede Bewegung schreibt den Datenpunkt."
+                        hint={t('cfg.fill.limits.commitOnReleaseHint')}
                         onChange={(v) => onChange({ limitCommitOnRelease: v })}
                     />
                     <Toggle
-                        label="Nachbargrenzen nicht überholen"
+                        label={t('cfg.fill.limits.clamp')}
                         value={clampNeighbours}
                         onChange={(v) => onChange({ limitClampNeighbours: v })}
                     />
@@ -405,6 +419,7 @@ export function FillLimitsSection({
     layout: string | undefined;
     set: (patch: Record<string, unknown>) => void;
 }) {
+    const t = useT();
     const [open, setOpen] = useState(false);
     const limits = (options.limits as FillLimit[] | undefined) ?? [];
     const draggable = limits.filter((l) => !!l.datapoint?.trim() && l.editable !== false).length;
@@ -414,7 +429,7 @@ export function FillLimitsSection({
         // configured would leave the author hunting for markers that never appear.
         if (!limits.length) return null;
         return (
-            <SubGroup title="Grenzen">
+            <SubGroup title={t('cfg.fill.limits.title')}>
                 <p
                     className="text-[10px] leading-snug rounded-lg px-2 py-1.5"
                     style={{
@@ -422,16 +437,16 @@ export function FillLimitsSection({
                         background: 'color-mix(in srgb, #f59e0b 14%, transparent)',
                     }}
                 >
-                    {limits.length === 1 ? 'Eine Grenze ist' : `${limits.length} Grenzen sind`} eingerichtet, dieses
-                    Layout zeigt sie aber nicht. Grenzen gibt es in Tank, Batterie und Balken. Die Einstellungen bleiben
-                    erhalten.
+                    {limits.length === 1
+                        ? t('cfg.fill.limits.hiddenByLayout.one')
+                        : t('cfg.fill.limits.hiddenByLayout.other', { n: limits.length })}
                 </p>
             </SubGroup>
         );
     }
 
     return (
-        <SubGroup title="Grenzen">
+        <SubGroup title={t('cfg.fill.limits.title')}>
             <button
                 onClick={() => setOpen(true)}
                 className="w-full text-xs rounded-lg px-2.5 py-2 text-left hover:opacity-80"
@@ -442,13 +457,15 @@ export function FillLimitsSection({
                 }}
             >
                 {limits.length === 0
-                    ? 'Grenzen einrichten …'
-                    : `${limits.length} ${limits.length === 1 ? 'Grenze' : 'Grenzen'} bearbeiten …`}
+                    ? t('cfg.fill.limits.setup')
+                    : limits.length === 1
+                      ? t('cfg.fill.limits.edit.one')
+                      : t('cfg.fill.limits.edit.other', { n: limits.length })}
             </button>
             <p className="text-[10px] leading-snug" style={{ color: 'var(--text-secondary)' }}>
                 {limits.length === 0
-                    ? 'Verstellbare Linien im Balken — Ladelimit, Entladegrenze, Priorisierungsschwelle. Jede Grenze mit eigenem Datenpunkt, Icon und Abschnittsfarbe.'
-                    : `${draggable} davon im Dashboard verstellbar.`}
+                    ? t('cfg.fill.limits.setupHint')
+                    : t('cfg.fill.limits.draggable', { n: draggable })}
             </p>
             {open && (
                 <FillLimitsEditor

@@ -1,6 +1,7 @@
 import { ElementConditionEditor } from './ElementConditionEditor';
 import { OWN_VALUE_TOKEN } from '../../hooks/useCellConditionStyle';
 import type { CellConditionRule } from '../../types';
+import { useT } from '../../i18n';
 
 // Per-cell conditional formatting for the Universal Widget's custom grid.
 //
@@ -17,12 +18,13 @@ export function CellConditionEditor({
     ownDpId?: string;
     onChange: (next: CellConditionRule[]) => void;
 }) {
+    const t = useT();
     return (
         <ElementConditionEditor
             rules={rules}
             onChange={onChange}
-            ownHint={`${OWN_VALUE_TOKEN} = eigener Zellwert (kein erneutes Eintragen des DP); Pille umschalten für einen anderen Datenpunkt.`}
-            intro="Noch keine Regel. Regeln reagieren auf den Zellwert (oder einen fremden Datenpunkt) und ändern Farbe, Hintergrund, Schrift, Icon oder blenden die Zelle aus."
+            ownHint={t('cfg.cond.ownCellHint', { token: OWN_VALUE_TOKEN })}
+            intro={t('cfg.cond.cellIntro')}
         />
     );
 }

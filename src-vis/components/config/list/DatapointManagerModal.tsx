@@ -4,6 +4,7 @@ import { ConfigModal } from '../ConfigModal';
 import { ConfigModalTabBar } from '../ConfigModalTabs';
 import { EntryMasterList, entryDisplayName } from './EntryMasterList';
 import type { ManagedEntry } from './EntryListItem';
+import { useT } from '../../../i18n';
 
 /** Handed to the detail renderer so it can retarget the selection. */
 export interface DetailApi {
@@ -65,7 +66,7 @@ export function DatapointManagerModal({
     tabs = [],
     entriesTabIndex = 0,
     entriesTabLabel,
-    selectHint = 'Links einen Datenpunkt wählen.',
+    selectHint,
     header,
     emptyState,
     onClose,
@@ -101,6 +102,7 @@ export function DatapointManagerModal({
     emptyState?: ReactNode;
     onClose: () => void;
 }) {
+    const t = useT();
     // Derived, not synced by an effect: an effect would fight the user on every
     // options change (the panel re-renders on each keystroke).
     const [selectedId, setSelectedId] = useState<string | null>(() => entries[0]?.id ?? null);
@@ -135,7 +137,7 @@ export function DatapointManagerModal({
     const allTabs = [...tabs];
     allTabs.splice(Math.min(entriesTabIndex, allTabs.length), 0, {
         key: TAB_ENTRIES,
-        label: `${entriesTabLabel ?? 'Einträge'} (${entries.filter((e) => !e.divider).length})`,
+        label: `${entriesTabLabel ?? t('cfg.list.dpManager.entries')} (${entries.filter((e) => !e.divider).length})`,
         node: null,
     });
 
@@ -166,7 +168,8 @@ export function DatapointManagerModal({
                             }}
                         >
                             <span className="shrink-0" style={{ color: 'var(--text-secondary)' }}>
-                                {entriesTabLabel ?? 'Einträge'} ({entries.filter((e) => !e.divider).length})
+                                {entriesTabLabel ?? t('cfg.list.dpManager.entries')} (
+                                {entries.filter((e) => !e.divider).length})
                             </span>
                             {selected && !listOpen && (
                                 <span className="font-medium truncate min-w-0">
@@ -218,7 +221,9 @@ export function DatapointManagerModal({
                                 className="h-full flex items-center justify-center text-center text-xs px-6"
                                 style={{ color: 'var(--text-secondary)' }}
                             >
-                                {entries.length > 0 ? selectHint : (emptyState ?? 'Noch keine Datenpunkte.')}
+                                {entries.length > 0
+                                    ? (selectHint ?? t('cfg.list.dpManager.selectHint'))
+                                    : (emptyState ?? t('list.empty'))}
                             </div>
                         )}
                     </div>

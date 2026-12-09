@@ -1,6 +1,7 @@
 import { GripVertical, X } from 'lucide-react';
 import { lucidePascalToIconify } from '../../../utils/iconifyLoader';
 import { AuraIcon } from '../../common/AuraIcon';
+import { useT } from '../../../i18n';
 
 function toIconifyId(name: string): string {
     return name.includes(':') ? name : lucidePascalToIconify(name);
@@ -54,6 +55,7 @@ export function EntryListItem({
     onRemove: () => void;
     drag?: DragProps;
 }) {
+    const t = useT();
     const draggable = !!drag?.onDragStart;
     // A separator row reads as what it renders: no border box, a rule instead of a name.
     // Same handles though — it is dragged, selected and deleted like a datapoint.
@@ -110,7 +112,7 @@ export function EntryListItem({
                             : undefined
                     }
                     onDragEnd={drag.onDragEnd}
-                    title={draggable ? 'Ziehen zum Sortieren' : 'Sortierung aktiv – Reihenfolge wirkt nicht'}
+                    title={draggable ? t('cfg.list.entryItem.dragToSort') : t('cfg.list.entryItem.sortActive')}
                     className={`shrink-0 flex items-center ${draggable ? 'cursor-grab active:cursor-grabbing hover:opacity-80' : 'cursor-default'}`}
                     style={{ color: 'var(--text-secondary)', opacity: draggable ? 1 : 0.3 }}
                     onClick={(e) => e.stopPropagation()}
@@ -167,7 +169,7 @@ export function EntryListItem({
                     e.stopPropagation();
                     onRemove();
                 }}
-                title="Entfernen"
+                title={t('common.remove')}
                 className="shrink-0 hover:opacity-70"
                 style={{ color: 'var(--text-secondary)' }}
             >

@@ -1,6 +1,7 @@
 import { Eye, EyeOff } from 'lucide-react';
 import { applyCircleOrder } from '../widgets/CircleMenu';
 import { RuleDragHandle, RuleMoveButtons, useRuleReorder } from './ruleReorder';
+import { useT } from '../../i18n';
 
 /**
  * Order of the circle menu's entries (`circleOrder`, #815) — shared by every
@@ -22,6 +23,7 @@ export function CircleOrderEditor({
     hidden?: unknown;
     onHiddenChange?: (hidden: string[] | undefined) => void;
 }) {
+    const t = useT();
     const list = applyCircleOrder(entries, order);
     const keys = new Set(entries.map((e) => e.key));
     // Only keys that still exist count — a removed preset must not keep a slot hidden.
@@ -45,7 +47,7 @@ export function CircleOrderEditor({
         <div data-aura-circle-order="">
             <div className="flex items-center justify-between mb-1">
                 <label className="text-[11px]" style={hint}>
-                    Reihenfolge
+                    {t('cfg.circleMenu.order')}
                 </label>
                 {!isDefault && (
                     <button
@@ -54,7 +56,7 @@ export function CircleOrderEditor({
                         className="text-[10px] hover:opacity-70"
                         style={{ color: 'var(--accent)' }}
                     >
-                        Standard
+                        {t('cfg.circleMenu.orderDefault')}
                     </button>
                 )}
             </div>
@@ -95,10 +97,10 @@ export function CircleOrderEditor({
                                     onClick={() => toggleHidden(e.key)}
                                     title={
                                         lockShown
-                                            ? 'Mindestens ein Eintrag bleibt sichtbar'
+                                            ? t('cfg.circleMenu.lastVisible')
                                             : isHidden
-                                              ? 'Im Kreis anzeigen'
-                                              : 'Im Kreis ausblenden'
+                                              ? t('cfg.circleMenu.show')
+                                              : t('cfg.circleMenu.hide')
                                     }
                                     className="shrink-0 p-0.5 hover:opacity-70 disabled:opacity-30"
                                     style={{ color: isHidden ? 'var(--text-secondary)' : 'var(--text-primary)' }}
@@ -112,8 +114,7 @@ export function CircleOrderEditor({
                 })}
             </div>
             <p className="text-[10px] mt-1" style={hint}>
-                Vollkreis: der erste Eintrag oben, dann im Uhrzeigersinn. Halbkreis: von links nach rechts bzw. von oben
-                nach unten. Das Auge blendet einen Eintrag im Kreis aus.
+                {t('cfg.circleMenu.orderHint')}
             </p>
         </div>
     );

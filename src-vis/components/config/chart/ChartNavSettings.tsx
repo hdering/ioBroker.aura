@@ -348,7 +348,7 @@ export function ChartNavSettings({
                     type="text"
                     value={str(keys.group) ?? ''}
                     onChange={(e) => set({ [keys.group]: e.target.value || undefined })}
-                    placeholder="z.B. energie"
+                    placeholder={t('cfg.cellEditor.eg', { example: 'energie' })}
                     className={`${inputCls} w-full`}
                     style={inputStyle}
                 />

@@ -8,6 +8,7 @@ import { SubGroup } from './ConfigSection';
 import { NumberListInput } from './NumberListInput';
 import { CircleMenuSettings, PrimaryValueSelect, showsCircleMenu } from './CircleMenuSettings';
 import { DEFAULT_SETPOINT_PRESETS, setpointCircleEntries } from '../widgets/SetpointCircle';
+import { useT } from '../../i18n';
 
 const hint: React.CSSProperties = { color: 'var(--text-secondary)' };
 const inputCls = 'w-full text-xs rounded-lg px-2.5 py-2 focus:outline-none';
@@ -26,21 +27,20 @@ export function ClimateSetpointConfig({
     set: (patch: Record<string, unknown>) => void;
     layout: string | undefined;
 }) {
+    const t = useT();
     const on = o.targetControl === true;
     const hasDp = !!o.targetDatapoint;
     const presets = o.showPresets !== false ? ((o.presets as number[] | undefined) ?? DEFAULT_SETPOINT_PRESETS) : [];
     return (
         <>
-            <SubGroup title="Soll bedienen" className="aura-climate-setpoint">
+            <SubGroup title={t('cfg.climate.setpoint.title')} className="aura-climate-setpoint">
                 <div className="flex items-start justify-between gap-2">
                     <div>
                         <label className="text-[11px] block" style={hint}>
-                            Solltemperatur bedienbar
+                            {t('cfg.climate.setpoint.enable')}
                         </label>
                         <p className="text-[10px]" style={hint}>
-                            {hasDp
-                                ? '− / + neben dem Sollwert, Schnellwahl darunter; im eigenen Layout auch als Kreismenü.'
-                                : 'Braucht einen Datenpunkt für die Soll-Temperatur.'}
+                            {hasDp ? t('cfg.climate.setpoint.enableHint') : t('cfg.climate.setpoint.needsDp')}
                         </p>
                     </div>
                     <button
@@ -60,7 +60,7 @@ export function ClimateSetpointConfig({
                         <div className="flex gap-2">
                             <div className="flex-1 min-w-0">
                                 <label className="text-[11px] mb-1 block" style={hint}>
-                                    Min °C
+                                    {t('wf.thermo.minTemp')}
                                 </label>
                                 <input
                                     type="number"
@@ -72,7 +72,7 @@ export function ClimateSetpointConfig({
                             </div>
                             <div className="flex-1 min-w-0">
                                 <label className="text-[11px] mb-1 block" style={hint}>
-                                    Max °C
+                                    {t('wf.thermo.maxTemp')}
                                 </label>
                                 <input
                                     type="number"
@@ -84,7 +84,7 @@ export function ClimateSetpointConfig({
                             </div>
                             <div className="flex-1 min-w-0">
                                 <label className="text-[11px] mb-1 block" style={hint}>
-                                    Schritt
+                                    {t('aircontrol.tempStep')}
                                 </label>
                                 <select
                                     value={(o.step as number) ?? 0.5}
@@ -100,7 +100,7 @@ export function ClimateSetpointConfig({
                         </div>
                         <div>
                             <label className="text-[11px] mb-1 block" style={hint}>
-                                Schnellwahl (mit ; getrennt, leer = keine)
+                                {t('cfg.climate.setpoint.presets')}
                             </label>
                             <NumberListInput
                                 value={presets}
@@ -117,7 +117,7 @@ export function ClimateSetpointConfig({
                 <CircleMenuSettings
                     o={o}
                     setO={set}
-                    intro="Kreismenü-Zelle: Kälter (−), die Schnellwahl-Temperaturen und Wärmer (+). − und + lassen das Menü offen; in der Mitte steht der Sollwert."
+                    intro={t('cfg.climate.setpoint.circleIntro')}
                     entries={setpointCircleEntries(true, presets)}
                     iconPlaceholder="Thermometer"
                     extra={<PrimaryValueSelect o={o} setO={set} />}

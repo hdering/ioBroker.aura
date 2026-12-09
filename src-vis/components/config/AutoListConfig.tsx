@@ -126,17 +126,17 @@ export function AutoListConfig({ config, onConfigChange }: Props) {
     const visibleFields: VisibleField[] = [
         {
             key: 'showMore',
-            label: '„+N weitere“-Zeile',
-            hint: 'Abgeschnittene Zeilen zusammengefasst',
+            label: t('cfg.list.main.showMore'),
+            hint: t('cfg.list.main.showMoreHint'),
             hidden: !opts.maxRows,
         },
-        { key: 'showCount', label: 'Anzahl' },
-        { key: 'showRoom', label: 'Raum', def: false },
-        { key: 'showId', label: 'DP-ID', def: false },
-        { key: 'showDividers', label: 'Trennlinien' },
+        { key: 'showCount', label: t('widgetLayouts.count') },
+        { key: 'showRoom', label: t('autolist.room'), def: false },
+        { key: 'showId', label: t('cfg.list.main.showId'), def: false },
+        { key: 'showDividers', label: t('cfg.list.main.showDividers') },
         {
             key: 'showEntryLastChange',
-            label: 'Letzte Änderung pro Eintrag',
+            label: t('cfg.list.main.showEntryLastChange'),
             def: false,
             children: (
                 <LastChangeSourcePicker
@@ -145,7 +145,7 @@ export function AutoListConfig({ config, onConfigChange }: Props) {
                 />
             ),
         },
-        { key: 'hideFilterButton', label: 'Filter-Button', invert: true, def: true },
+        { key: 'hideFilterButton', label: t('cfg.list.main.filterButton'), invert: true, def: true },
     ];
 
     return (
@@ -159,16 +159,16 @@ export function AutoListConfig({ config, onConfigChange }: Props) {
                 <>
                     {/* -- Datapoints (own dialog) -- */}
                     <DatapointManagerField
-                        title="Datenpunkte verwalten"
+                        title={t('echart.manageSeries')}
                         storageKey="aura-autolist-dp-modal"
                         count={(opts.entries ?? []).length}
-                        hint="Datenpunkte suchen, übernehmen und im Detail konfigurieren."
+                        hint={t('cfg.list.main.dpHintAuto')}
                         entries={opts.entries ?? []}
                         resolvedNames={resolvedNames}
                         entriesTabIndex={3}
                         onRemove={removeEntry}
                         onRemoveAll={discovery.removeAllEntries}
-                        emptyState={'Noch keine Datenpunkte – im Tab „Suchen & Filter“ welche finden.'}
+                        emptyState={t('cfg.list.main.emptyAuto')}
                         renderDetail={(id) => (
                             <AutoEntryDetail
                                 entry={(opts.entries ?? []).find((e) => e.id === id)!}
@@ -179,7 +179,7 @@ export function AutoListConfig({ config, onConfigChange }: Props) {
                         tabs={[
                             {
                                 key: 'discovery',
-                                label: 'Suchen & Filter',
+                                label: t('cfg.list.main.tabDiscovery'),
                                 node: (api) => (
                                     <AutoDiscoveryPanel
                                         opts={opts}
@@ -194,14 +194,14 @@ export function AutoListConfig({ config, onConfigChange }: Props) {
                             },
                             {
                                 key: 'icon',
-                                label: 'Icon',
+                                label: t('layouts.field.icon'),
                                 node: (
                                     <ListIconPanel opts={opts} onOptsChange={setOpts} resolvedNames={resolvedNames} />
                                 ),
                             },
                             {
                                 key: 'display',
-                                label: 'Darstellung',
+                                label: t('cfg.list.main.tabDisplay'),
                                 node: (
                                     <ListDisplayPanel
                                         opts={opts}
@@ -212,7 +212,7 @@ export function AutoListConfig({ config, onConfigChange }: Props) {
                             },
                             {
                                 key: 'rowconds',
-                                label: 'Bedingungen',
+                                label: t('wf.edit.conditions'),
                                 node: (
                                     <RowConditionsPanel
                                         rules={opts.rowConditions}
@@ -223,7 +223,7 @@ export function AutoListConfig({ config, onConfigChange }: Props) {
                             },
                             {
                                 key: 'subline',
-                                label: 'Zweite Zeile',
+                                label: t('cfg.list.main.tabSubline'),
                                 node: (
                                     <SubDpTemplatePanel
                                         opts={opts}
@@ -234,7 +234,7 @@ export function AutoListConfig({ config, onConfigChange }: Props) {
                             },
                             {
                                 key: 'rowclick',
-                                label: 'Klick auf Zeile',
+                                label: t('cfg.list.main.tabRowClick'),
                                 node: (
                                     <RowClickSection
                                         config={config}
@@ -246,7 +246,7 @@ export function AutoListConfig({ config, onConfigChange }: Props) {
                             },
                             {
                                 key: 'names',
-                                label: 'Namen',
+                                label: t('trashSchedule.cfg.names'),
                                 node: (
                                     <NameDisplayFields
                                         pattern={opts.namePattern}
@@ -263,12 +263,12 @@ export function AutoListConfig({ config, onConfigChange }: Props) {
                 </>
             </ConfigSection>
             <ConfigSection title={t('cfg.section.settings')} sectionKey="settings">
-                <SubGroup title="Werte">
+                <SubGroup title={t('echart.valuesTab')}>
                     <ValueFormatRow decimals={opts.decimals} numberFormat={opts.numberFormat} onChange={setOpts} />
                     {/* ── Wert-Umrechnung / Zeit (global) ── */}
                     <div>
                         <label className="text-[11px] mb-1.5 block" style={{ color: 'var(--text-secondary)' }}>
-                            Wert-Umrechnung / Zeit (global)
+                            {t('cfg.list.main.valueTransform')}
                         </label>
                         <ValueTransformFields
                             factor={opts.valueFactor}
@@ -286,15 +286,15 @@ export function AutoListConfig({ config, onConfigChange }: Props) {
                             inputClassName="w-full text-[10px] rounded px-2 py-1 focus:outline-none"
                         />
                         <p className="text-[9px] mt-1" style={{ color: 'var(--text-secondary)', opacity: 0.65 }}>
-                            Gilt für jeden Datenpunkt ohne eigene Umrechnung (Datenpunkte verwalten → ƒx).
+                            {t('cfg.list.main.valueTransformHint')}
                         </p>
                     </div>
                 </SubGroup>
-                <SubGroup title="Statistik">
+                <SubGroup title={t('cfg.list.main.stats')}>
                     <div>
                         <div className="flex items-center justify-between">
                             <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                                Statistik anzeigen
+                                {t('cfg.list.main.showStats')}
                             </label>
                             <button
                                 onClick={() => setOpts({ showSum: !(opts.showSum ?? false) })}
@@ -317,15 +317,15 @@ export function AutoListConfig({ config, onConfigChange }: Props) {
                                         className="text-[9px] block mb-0.5"
                                         style={{ color: 'var(--text-secondary)' }}
                                     >
-                                        Werte
+                                        {t('echart.valuesTab')}
                                     </label>
                                     <div className="flex flex-wrap gap-1">
                                         {(
                                             [
-                                                ['sum', 'Summe'],
-                                                ['avg', 'Mittelwert'],
-                                                ['min', 'Minimum'],
-                                                ['max', 'Maximum'],
+                                                ['sum', t('cfg.list.main.statSum')],
+                                                ['avg', t('echart.periodAverage')],
+                                                ['min', t('echart.aggMin')],
+                                                ['max', t('echart.aggMax')],
                                             ] as const
                                         ).map(([key, lbl]) => {
                                             const sel = (opts.sumStats ?? ['sum']) as ('sum' | 'avg' | 'min' | 'max')[];
@@ -363,15 +363,15 @@ export function AutoListConfig({ config, onConfigChange }: Props) {
                                         className="text-[9px] block mb-0.5"
                                         style={{ color: 'var(--text-secondary)' }}
                                     >
-                                        Präfix / Icon / Text
+                                        {t('cfg.list.main.statPrefix')}
                                     </label>
                                     <div className="grid grid-cols-2 gap-1.5">
                                         {(
                                             [
-                                                ['sum', 'Summe', 'Σ'],
-                                                ['avg', 'Mittelwert', 'ø'],
-                                                ['min', 'Minimum', '↓'],
-                                                ['max', 'Maximum', '↑'],
+                                                ['sum', t('cfg.list.main.statSum'), 'Σ'],
+                                                ['avg', t('echart.periodAverage'), 'ø'],
+                                                ['min', t('echart.aggMin'), '↓'],
+                                                ['max', t('echart.aggMax'), '↑'],
                                             ] as const
                                         )
                                             .filter(([key]) =>
@@ -390,7 +390,7 @@ export function AutoListConfig({ config, onConfigChange }: Props) {
                                                     <div className="flex items-center gap-1">
                                                         <button
                                                             onClick={() => setStatIconPicker(key)}
-                                                            title={opts.statIcons?.[key] || 'Icon wählen'}
+                                                            title={opts.statIcons?.[key] || t('cfg.list.main.pickIcon')}
                                                             className="shrink-0 flex items-center justify-center rounded hover:opacity-80"
                                                             style={{
                                                                 background: 'var(--app-bg)',
@@ -448,7 +448,7 @@ export function AutoListConfig({ config, onConfigChange }: Props) {
                                             className="text-[9px] block mb-0.5"
                                             style={{ color: 'var(--text-secondary)' }}
                                         >
-                                            Ausrichtung
+                                            {t('historytable.cfg.colAlign')}
                                         </label>
                                         <div
                                             className="flex rounded-lg overflow-hidden"
@@ -456,7 +456,11 @@ export function AutoListConfig({ config, onConfigChange }: Props) {
                                         >
                                             {(['left', 'center', 'right'] as const).map((v) => {
                                                 const lbl =
-                                                    v === 'left' ? 'Links' : v === 'center' ? 'Mitte' : 'Rechts';
+                                                    v === 'left'
+                                                        ? t('settings.tabBar.posLeft')
+                                                        : v === 'center'
+                                                          ? t('settings.tabBar.posCenter')
+                                                          : t('settings.tabBar.posRight');
                                                 const active = (opts.sumAlign ?? 'left') === v;
                                                 return (
                                                     <button
@@ -485,7 +489,7 @@ export function AutoListConfig({ config, onConfigChange }: Props) {
                                             className="text-[9px] block mb-0.5"
                                             style={{ color: 'var(--text-secondary)' }}
                                         >
-                                            Schriftgröße (px)
+                                            {t('historytable.cfg.fontSize')}
                                         </label>
                                         <input
                                             type="number"
@@ -522,7 +526,7 @@ export function AutoListConfig({ config, onConfigChange }: Props) {
                         )}
                     </div>
                 </SubGroup>
-                <SubGroup title="Filter & Sortierung">
+                <SubGroup title={t('cfg.list.main.filterSort')}>
                     <ListFilterSection
                         opts={opts}
                         setOpts={setOpts}
@@ -532,15 +536,15 @@ export function AutoListConfig({ config, onConfigChange }: Props) {
                     {/* Devices that are gone (#925) - before every other filter. */}
                     <ToggleRow
                         visKey="hideUnreachable"
-                        label="Nicht erreichbare Geräte ausblenden"
-                        hint="Liest den Erreichbarkeits-Datenpunkt des Geräts (UNREACH, available, online …) live – die Zeile kommt wieder, sobald das Gerät antwortet."
+                        label={t('cfg.list.main.hideUnreachable')}
+                        hint={t('cfg.list.main.hideUnreachableHint')}
                         on={opts.hideUnreachable === true}
                         onChange={(v) => setOpts({ hideUnreachable: v || undefined })}
                     />
                     <ToggleRow
                         visKey="hideAliasWithoutTarget"
-                        label="Aliase ohne Ziel ausblenden"
-                        hint="Alias-Zeilen, deren Ziel-Datenpunkt es nicht gibt. Wird alle 5 Minuten neu geprüft."
+                        label={t('cfg.list.main.hideAliasNoTarget')}
+                        hint={t('cfg.list.main.hideAliasNoTargetHint')}
                         on={opts.hideAliasWithoutTarget === true}
                         onChange={(v) => setOpts({ hideAliasWithoutTarget: v || undefined })}
                     />
@@ -552,12 +556,12 @@ export function AutoListConfig({ config, onConfigChange }: Props) {
                         storageKey="aura-autolist-sort-modal"
                     />
                 </SubGroup>
-                <SubGroup title="Veröffentlichen">
+                <SubGroup title={t('cfg.list.main.publish')}>
                     <PublishSection widgetId={config.id} opts={opts} setOpts={setOpts} kind="autolist" />
                 </SubGroup>
             </ConfigSection>
             <ConfigSection title={t('cfg.section.look')} sectionKey="look">
-                <SubGroup title="Darstellung">
+                <SubGroup title={t('cfg.list.main.tabDisplay')}>
                     <div>
                         <label className="text-[11px] block mb-1" style={{ color: 'var(--text-secondary)' }}>
                             {t('autolist.maxRows')}
@@ -583,7 +587,7 @@ export function AutoListConfig({ config, onConfigChange }: Props) {
                     <div>
                         <div className="flex items-center justify-between">
                             <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                                Nach Raum gruppieren
+                                {t('cfg.list.main.groupByRoom')}
                             </label>
                             <button
                                 onClick={() => setOpts({ groupByRoom: !(opts.groupByRoom ?? false) })}
@@ -601,7 +605,7 @@ export function AutoListConfig({ config, onConfigChange }: Props) {
                         {opts.groupByRoom && (
                             <div className="mt-1.5">
                                 <label className="text-[9px] block mb-0.5" style={{ color: 'var(--text-secondary)' }}>
-                                    Überschrift ohne Raum
+                                    {t('cfg.list.main.noRoomHeading')}
                                 </label>
                                 <input
                                     className="w-full text-[10px] rounded px-2 py-1 focus:outline-none"
@@ -610,7 +614,7 @@ export function AutoListConfig({ config, onConfigChange }: Props) {
                                         color: 'var(--text-primary)',
                                         border: '1px solid var(--app-border)',
                                     }}
-                                    placeholder="Ohne Raum"
+                                    placeholder={t('cfg.list.main.noRoom')}
                                     value={opts.noRoomLabel ?? ''}
                                     onChange={(e) => setOpts({ noRoomLabel: e.target.value || undefined })}
                                 />
@@ -618,14 +622,14 @@ export function AutoListConfig({ config, onConfigChange }: Props) {
                                     className="text-[9px] mt-0.5"
                                     style={{ color: 'var(--text-secondary)', opacity: 0.65 }}
                                 >
-                                    Raumname wird als Abschnitts-Überschrift angezeigt; DPs darunter gruppiert.
+                                    {t('cfg.list.main.groupByRoomHint')}
                                 </p>
                                 <div className="mt-2">
                                     <label
                                         className="text-[9px] block mb-0.5"
                                         style={{ color: 'var(--text-secondary)' }}
                                     >
-                                        Überschrift – Schriftgröße (px)
+                                        {t('cfg.list.main.headingFontSize')}
                                     </label>
                                     <input
                                         type="number"
@@ -647,13 +651,13 @@ export function AutoListConfig({ config, onConfigChange }: Props) {
                                 </div>
                                 <div className="grid grid-cols-2 gap-1.5 mt-1.5">
                                     <ColorField
-                                        label="Überschrift – Textfarbe"
+                                        label={t('cfg.list.main.headingColor')}
                                         value={opts.roomHeaderColor}
                                         fallback="#94a3b8"
                                         onChange={(v) => setOpts({ roomHeaderColor: v })}
                                     />
                                     <ColorField
-                                        label="Überschrift – Hintergrund"
+                                        label={t('cfg.list.main.headingBg')}
                                         value={opts.roomHeaderBg}
                                         fallback="#1f2937"
                                         onChange={(v) => setOpts({ roomHeaderBg: v })}
@@ -670,7 +674,7 @@ export function AutoListConfig({ config, onConfigChange }: Props) {
                     <div>
                         <div className="flex items-center justify-between">
                             <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                                Lange Texte umbrechen
+                                {t('cfg.list.main.wrapText')}
                             </label>
                             <button
                                 onClick={() => setOpts({ wrapText: !(opts.wrapText ?? false) })}
@@ -686,7 +690,7 @@ export function AutoListConfig({ config, onConfigChange }: Props) {
                         {opts.wrapText && (
                             <div className="mt-1.5 flex items-center gap-2">
                                 <label className="text-[10px] shrink-0" style={{ color: 'var(--text-secondary)' }}>
-                                    Label-Mindestbreite
+                                    {t('cfg.list.main.labelMinWidth')}
                                 </label>
                                 <input
                                     type="range"
@@ -711,7 +715,7 @@ export function AutoListConfig({ config, onConfigChange }: Props) {
                     {config.layout === 'card' && (
                         <div>
                             <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                                Kachel-Mindestbreite (px)
+                                {t('cfg.list.main.cardMinWidth')}
                             </label>
                             <input
                                 type="number"
@@ -724,21 +728,21 @@ export function AutoListConfig({ config, onConfigChange }: Props) {
                                 onChange={(e) => setOpts({ cardMinWidth: Number(e.target.value) || undefined })}
                             />
                             <p className="text-[9px] mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-                                Mindestbreite je Kachel – größere Werte = weniger Spalten
+                                {t('cfg.list.main.cardMinWidthHint')}
                             </p>
                         </div>
                     )}
                 </SubGroup>
-                <SubGroup title="AN/AUS">
+                <SubGroup title={t('cfg.list.main.onOff')}>
                     {/* ── Darstellung AN/AUS (global) ── */}
                     <div>
                         <label className="text-[11px] mb-1.5 block" style={{ color: 'var(--text-secondary)' }}>
-                            Darstellung AN/AUS (global)
+                            {t('cfg.list.main.onOffGlobal')}
                         </label>
                         <div className="grid grid-cols-2 gap-1.5">
                             <div>
                                 <label className="text-[9px] block mb-0.5" style={{ color: 'var(--text-secondary)' }}>
-                                    Text AN
+                                    {t('cfg.list.main.textOn')}
                                 </label>
                                 <input
                                     className="w-full text-[10px] rounded px-2 py-1 focus:outline-none"
@@ -747,14 +751,14 @@ export function AutoListConfig({ config, onConfigChange }: Props) {
                                         color: 'var(--text-primary)',
                                         border: '1px solid var(--app-border)',
                                     }}
-                                    placeholder="AN"
+                                    placeholder={t('toggle.onCaps')}
                                     value={opts.trueText ?? ''}
                                     onChange={(e) => setOpts({ trueText: e.target.value || undefined })}
                                 />
                             </div>
                             <div>
                                 <label className="text-[9px] block mb-0.5" style={{ color: 'var(--text-secondary)' }}>
-                                    Text AUS
+                                    {t('cfg.list.main.textOff')}
                                 </label>
                                 <input
                                     className="w-full text-[10px] rounded px-2 py-1 focus:outline-none"
@@ -763,51 +767,51 @@ export function AutoListConfig({ config, onConfigChange }: Props) {
                                         color: 'var(--text-primary)',
                                         border: '1px solid var(--app-border)',
                                     }}
-                                    placeholder="AUS"
+                                    placeholder={t('toggle.offCaps')}
                                     value={opts.falseText ?? ''}
                                     onChange={(e) => setOpts({ falseText: e.target.value || undefined })}
                                 />
                             </div>
                             <ColorField
-                                label="Textfarbe AN"
+                                label={t('cfg.list.main.textColorOn')}
                                 value={opts.activeColor}
                                 fallback="#22c55e"
                                 onChange={(v) => setOpts({ activeColor: v })}
                             />
                             <ColorField
-                                label="Textfarbe AUS"
+                                label={t('cfg.list.main.textColorOff')}
                                 value={opts.inactiveColor}
                                 fallback="#94a3b8"
                                 onChange={(v) => setOpts({ inactiveColor: v })}
                             />
                             <ColorField
-                                label="Hintergrund AN"
+                                label={t('cfg.list.main.bgOn')}
                                 value={opts.activeBg}
                                 fallback="#22c55e"
                                 onChange={(v) => setOpts({ activeBg: v })}
                             />
                             <ColorField
-                                label="Hintergrund AUS"
+                                label={t('cfg.list.main.bgOff')}
                                 value={opts.inactiveBg}
                                 fallback="#1f2937"
                                 onChange={(v) => setOpts({ inactiveBg: v })}
                             />
                         </div>
                         <p className="text-[9px] mt-1" style={{ color: 'var(--text-secondary)', opacity: 0.65 }}>
-                            Defaults pro Widget. Pro DP überschreibbar.
+                            {t('cfg.list.main.onOffHint')}
                         </p>
                     </div>
                 </SubGroup>
-                <SubGroup title="Farbschwellen">
+                <SubGroup title={t('cfg.list.main.thresholds')}>
                     {/* ── Farbschwellen (global) ── */}
                     <div>
                         <ColorThresholdsEditor
-                            label="Farbschwellen (global)"
+                            label={t('cfg.list.main.thresholdsGlobal')}
                             thresholds={opts.colorThresholds ?? []}
                             onChange={(next) => setOpts({ colorThresholds: next.length ? next : undefined })}
                         />
                         <p className="text-[9px] mt-1" style={{ color: 'var(--text-secondary)', opacity: 0.65 }}>
-                            Färbt den Werttext jeder Zeile.
+                            {t('cfg.list.main.thresholdsHintAuto')}
                         </p>
                     </div>
                 </SubGroup>

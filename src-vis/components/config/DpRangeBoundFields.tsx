@@ -9,6 +9,7 @@
 import { X } from 'lucide-react';
 import type { CSSProperties } from 'react';
 import { useDpRange } from '../../hooks/useDpRange';
+import { useT } from '../../i18n';
 
 interface Bound {
     /** Option key, e.g. `ctMin`. */
@@ -40,6 +41,7 @@ export function DpRangeBoundFields({
     inputStyle,
     labelStyle,
 }: DpRangeBoundFieldsProps) {
+    const t = useT();
     const range = useDpRange(datapoint);
     const placeholderDp = !!datapoint && datapoint.includes('{{');
 
@@ -47,10 +49,10 @@ export function DpRangeBoundFields({
         const raw = options[bound.key];
         const value = typeof raw === 'number' && Number.isFinite(raw) ? raw : undefined;
         const placeholder = placeholderDp
-            ? 'aus Datenpunkt'
+            ? t('cfg.misc.rangeFromDp')
             : dpValue !== undefined
-              ? `${dpValue} (Datenpunkt)`
-              : `${bound.fallback} (Standard)`;
+              ? t('cfg.misc.rangeDpValue', { v: dpValue })
+              : t('cfg.misc.rangeDefault', { v: bound.fallback });
         return (
             <div>
                 <label className="text-[10px]" style={labelStyle}>
@@ -73,7 +75,7 @@ export function DpRangeBoundFields({
                         <button
                             type="button"
                             onClick={() => onChange({ [bound.key]: undefined })}
-                            title="Leeren – Wert aus dem Datenpunkt übernehmen"
+                            title={t('cfg.misc.rangeClear')}
                             className="absolute right-1.5 top-1/2 -translate-y-1/2 opacity-60 hover:opacity-100"
                             style={labelStyle}
                         >
@@ -92,7 +94,7 @@ export function DpRangeBoundFields({
                 {field(max, range?.max)}
             </div>
             <p className="text-[10px] mt-1" style={labelStyle}>
-                Leer = Bereich aus dem Datenpunkt (common.min/max), sonst Standard.
+                {t('cfg.misc.rangeHint')}
             </p>
         </>
     );

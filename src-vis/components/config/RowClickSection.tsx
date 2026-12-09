@@ -12,14 +12,15 @@ import { lookupDatapointEntry, lookupDatapointName } from '../../hooks/useDatapo
 import { usePopupConfigStore } from '../../store/popupConfigStore';
 import { ROW_TYPE_LABEL } from '../../utils/rowPopupViews';
 import { ClickActionEditor } from './ClickActionEditor';
+import { useT, type TranslationKey } from '../../i18n';
 
 type Mode = 'auto' | 'off' | 'custom';
 
-const ENTRY_MODE_HINT: Record<string, string> = {
-    inherit: 'Übernimmt, was im Tab „Klick auf Zeile“ für die ganze Liste eingestellt ist.',
-    auto: 'Leitet das Popup aus der Rolle dieses Datenpunkts ab – auch wenn die Liste auf „Aus“ oder eine eigene Aktion steht.',
-    off: 'Diese Zeile reagiert nicht auf Klicks.',
-    own: 'Gilt nur für diese Zeile. Popup-Größe kommt weiterhin aus der Listen-Einstellung.',
+const ENTRY_MODE_HINT: Record<string, TranslationKey> = {
+    inherit: 'cfg.rowClick.hintInherit',
+    auto: 'cfg.rowClick.hintAuto',
+    off: 'cfg.rowClick.hintOff',
+    own: 'cfg.rowClick.hintOwn',
 };
 
 /**
@@ -55,6 +56,7 @@ export function RowClickEntryField({
     /** The list-wide setting, so "Wie Liste" can show what it resolves to. */
     listHidesTitle?: boolean;
 }) {
+    const t = useT();
     const current = value === undefined ? 'inherit' : value === 'auto' ? 'auto' : value.kind === 'none' ? 'off' : 'own';
     const custom = current === 'own' ? (value as ClickAction) : undefined;
     // Navigation actions have no header of their own, so the field would be dead.
@@ -64,7 +66,7 @@ export function RowClickEntryField({
         <div className="space-y-1">
             <div className="flex items-center justify-between gap-2">
                 <label className="text-[10px] shrink-0" style={{ color: 'var(--text-secondary)' }}>
-                    Klick auf Zeile
+                    {t('cfg.rowClick.label')}
                 </label>
                 <select
                     value={current}
@@ -83,14 +85,14 @@ export function RowClickEntryField({
                         border: '1px solid var(--app-border)',
                     }}
                 >
-                    <option value="inherit">Wie Liste</option>
-                    <option value="auto">Automatisch</option>
-                    <option value="off">Aus</option>
-                    <option value="own">Eigene Aktion</option>
+                    <option value="inherit">{t('cfg.rowClick.asList')}</option>
+                    <option value="auto">{t('autolist.auto')}</option>
+                    <option value="off">{t('common.off')}</option>
+                    <option value="own">{t('cfg.rowClick.custom')}</option>
                 </select>
             </div>
             <p className="text-[9px] leading-tight" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
-                {ENTRY_MODE_HINT[current]}
+                {t(ENTRY_MODE_HINT[current])}
             </p>
             {current === 'own' && (
                 <div
@@ -111,7 +113,7 @@ export function RowClickEntryField({
             {opensPopup && onPopupHideTitleChange && (
                 <div className="flex items-center justify-between gap-2 pt-0.5">
                     <label className="text-[10px] shrink-0" style={{ color: 'var(--text-secondary)' }}>
-                        Popup-Titelzeile
+                        {t('cfg.rowClick.titleBar')}
                     </label>
                     <select
                         value={popupHideTitle === undefined ? 'inherit' : popupHideTitle ? 'hide' : 'show'}
@@ -127,22 +129,24 @@ export function RowClickEntryField({
                             border: '1px solid var(--app-border)',
                         }}
                     >
-                        <option value="inherit">Wie Liste ({listHidesTitle ? 'aus' : 'an'})</option>
-                        <option value="show">Anzeigen</option>
-                        <option value="hide">Ausblenden</option>
+                        <option value="inherit">
+                            {listHidesTitle ? t('cfg.rowClick.asListOff') : t('cfg.rowClick.asListOn')}
+                        </option>
+                        <option value="show">{t('statusItems.show')}</option>
+                        <option value="hide">{t('dashboard.toggle.hide')}</option>
                     </select>
                 </div>
             )}
             {opensPopup && onPopupTitleChange && !(popupHideTitle ?? listHidesTitle) && (
                 <div className="pt-0.5">
                     <label className="text-[9px] block mb-0.5" style={{ color: 'var(--text-secondary)' }}>
-                        Popup-Titel
+                        {t('cfg.rowClick.popupTitle')}
                     </label>
                     <input
                         type="text"
                         value={popupTitle ?? ''}
                         onChange={(e) => onPopupTitleChange(e.target.value || undefined)}
-                        placeholder={titlePlaceholder || 'Name des Datenpunkts'}
+                        placeholder={titlePlaceholder || t('cfg.rowClick.dpName')}
                         className="w-full text-[10px] rounded px-2 py-0.5 focus:outline-none"
                         style={{
                             background: 'var(--app-bg)',
@@ -157,8 +161,8 @@ export function RowClickEntryField({
                     >
                         <span className="font-mono">{'{{name}}'}</span> /{' '}
                         <span className="font-mono">{'{{parent}}'}</span> /{' '}
-                        <span className="font-mono">{'{{parent2}}'}</span> der geklickten Zeile;{' '}
-                        <span className="font-mono">[[dp.id]]</span> zeigt einen Wert.
+                        <span className="font-mono">{'{{parent2}}'}</span> {t('cfg.rowClick.ofClickedRow')}{' '}
+                        <span className="font-mono">[[dp.id]]</span> {t('cfg.rowClick.showsValue')}
                     </p>
                 </div>
             )}
@@ -180,6 +184,7 @@ export interface RowOverviewEntry {
  * story - type defaults, a deleted row popup and a row's own setting included.
  */
 function RowAutoOverview({ entries, listSetting }: { entries: RowOverviewEntry[]; listSetting: RowClickSetting }) {
+    const t = useT();
     const typeDefaults = usePopupConfigStore((s) => s.typeDefaults);
     const views = usePopupConfigStore((s) => s.views);
     const rowTypeViews = usePopupConfigStore((s) => s.rowTypeViews);
@@ -197,16 +202,16 @@ function RowAutoOverview({ entries, listSetting }: { entries: RowOverviewEntry[]
                 { role, type },
             );
             const popup = !action
-                ? 'kein Popup'
+                ? t('cfg.rowClick.noPopup')
                 : action.kind === 'popup-view'
                   ? action.viewId === ROW_FALLBACK_VIEW_ID
-                      ? 'Standard: Datenpunkt'
+                      ? t('cfg.rowClick.defaultDp')
                       : (views.find((v) => v.id === action.viewId)?.name ?? action.viewId)
-                  : 'eigene Aktion';
+                  : t('cfg.rowClick.ownAction');
             return {
                 id: e.id,
                 name: e.label || lookupDatapointName(e.id) || e.id,
-                kind: kind ? (ROW_TYPE_LABEL[kind] ?? kind) : 'nicht erkannt',
+                kind: kind ? (ROW_TYPE_LABEL[kind] ?? kind) : t('cfg.rowClick.notDetected'),
                 popup,
             };
         });
@@ -220,9 +225,9 @@ function RowAutoOverview({ entries, listSetting }: { entries: RowOverviewEntry[]
             >
                 <thead>
                     <tr style={{ color: 'var(--text-primary)' }}>
-                        <th className={`${cell} text-left font-medium`}>Eintrag</th>
-                        <th className={`${cell} text-left font-medium`}>erkannt als</th>
-                        <th className={`${cell} text-left font-medium`}>öffnet</th>
+                        <th className={`${cell} text-left font-medium`}>{t('cfg.rowClick.colEntry')}</th>
+                        <th className={`${cell} text-left font-medium`}>{t('cfg.rowClick.colKind')}</th>
+                        <th className={`${cell} text-left font-medium`}>{t('cfg.rowClick.colOpens')}</th>
                     </tr>
                 </thead>
                 <tbody>
@@ -238,16 +243,16 @@ function RowAutoOverview({ entries, listSetting }: { entries: RowOverviewEntry[]
                 </tbody>
             </table>
             <p className="text-[10px] mt-1.5" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
-                Welches Popup ein Typ öffnet, legt Admin › Popups › Listenzeilen für alle Listen fest.
+                {t('cfg.rowClick.overviewHint')}
             </p>
         </>
     );
 }
 
-const MODES: { value: Mode; label: string }[] = [
-    { value: 'auto', label: 'Automatisch' },
-    { value: 'off', label: 'Aus' },
-    { value: 'custom', label: 'Eigene Aktion' },
+const MODES: { value: Mode; labelKey: TranslationKey }[] = [
+    { value: 'auto', labelKey: 'autolist.auto' },
+    { value: 'off', labelKey: 'common.off' },
+    { value: 'custom', labelKey: 'cfg.rowClick.custom' },
 ];
 
 /**
@@ -286,6 +291,7 @@ export function RowClickSection({
     /** Without the divider and the "Klick auf Zeile" label - the owner puts its own heading above. */
     bare?: boolean;
 }) {
+    const t = useT();
     const stored = opts.rowClickAction;
     // undefined = not configured = off, so rows stay inert until an action is picked.
     const mode: Mode =
@@ -305,7 +311,7 @@ export function RowClickSection({
                 <>
                     <div style={{ height: 1, background: 'var(--app-border)', marginBottom: 10 }} />
                     <label className="text-[11px] mb-1.5 block" style={{ color: 'var(--text-secondary)' }}>
-                        Klick auf Zeile
+                        {t('cfg.rowClick.label')}
                     </label>
                 </>
             )}
@@ -321,17 +327,14 @@ export function RowClickSection({
                             border: `1px solid ${mode === m.value ? 'var(--accent)' : 'var(--app-border)'}`,
                         }}
                     >
-                        {m.label}
+                        {t(m.labelKey)}
                     </button>
                 ))}
             </div>
             {mode === 'auto' && (
                 <>
                     <p className="text-[10px] leading-tight" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
-                        Das Popup wird aus der Rolle des Datenpunkts abgeleitet: ein eigenes Popup aus Admin › Popups ›
-                        Widget-Typ-Standards, sonst das passende {'„Liste: …“'}-Popup (Licht, Schalter, Dimmer,
-                        Rollladen, Thermostat, Fensterkontakt, Sensor, Wert), sonst das Datenpunkt-Popup. Klicks auf
-                        Schalter oder Regler in der Zeile schalten weiterhin direkt.
+                        {t('cfg.rowClick.autoHint')}
                     </p>
                     {entries && <RowAutoOverview entries={entries} listSetting="auto" />}
                 </>

@@ -135,8 +135,7 @@ export function ListFilterEditor({
     return (
         <div className="space-y-2">
             <p className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                Eigene Filter für das Filter-Menü der Liste. Jede Regel prüft den Haupt-Datenpunkt einer Zeile, die
-                weiteren Datenpunkte der zweiten Zeile – oder beide.
+                {t('cfg.list.filter.intro')}
             </p>
 
             {presets.length === 0 && (
@@ -144,7 +143,7 @@ export function ListFilterEditor({
                     className="text-[11px] rounded-lg px-2.5 py-2"
                     style={{ background: 'var(--app-bg)', color: 'var(--text-secondary)' }}
                 >
-                    Noch keine eigenen Filter. Das Menü zeigt nur {'„Alle“'}, {'„Nur aktive“'} und {'„Nur inaktive“'}.
+                    {t('cfg.list.filter.empty')}
                 </p>
             )}
 
@@ -166,7 +165,7 @@ export function ListFilterEditor({
                             <button
                                 onClick={() => setOpenId(open ? null : preset.id)}
                                 className="shrink-0 hover:opacity-70"
-                                title={open ? 'Zuklappen' : 'Aufklappen'}
+                                title={open ? t('relocate.collapse') : t('relocate.expand')}
                                 style={{ color: 'var(--text-secondary)' }}
                             >
                                 <ChevronRight
@@ -177,7 +176,7 @@ export function ListFilterEditor({
                             </button>
                             <button
                                 onClick={() => setIconPickerFor(preset.id)}
-                                title={preset.icon || 'Icon wählen'}
+                                title={preset.icon || t('cfg.list.subDp.pickIcon')}
                                 className="shrink-0 flex items-center justify-center rounded hover:opacity-80"
                                 style={{ ...iSty, width: 26, height: 24 }}
                             >
@@ -190,7 +189,7 @@ export function ListFilterEditor({
                             <input
                                 value={preset.label}
                                 onChange={(e) => patchPreset(preset.id, { label: e.target.value })}
-                                placeholder="Filtername"
+                                placeholder={t('cfg.list.filter.namePlaceholder')}
                                 className="flex-1 min-w-0 text-[11px] rounded px-2 py-1 focus:outline-none"
                                 style={iSty}
                             />
@@ -198,8 +197,8 @@ export function ListFilterEditor({
                                 className="text-[10px] px-1.5 py-0.5 rounded-full shrink-0 tabular-nums"
                                 title={
                                     samples.length
-                                        ? `z. B. ${samples.join(', ')}`
-                                        : 'Kein konfigurierter Eintrag passt aktuell'
+                                        ? t('cfg.list.filter.samplesTitle', { list: samples.join(', ') })
+                                        : t('cfg.list.filter.noMatchTitle')
                                 }
                                 style={{
                                     background: matches
@@ -213,7 +212,7 @@ export function ListFilterEditor({
                             <button
                                 onClick={() => move(pIdx, -1)}
                                 disabled={pIdx === 0}
-                                title="Nach oben"
+                                title={t('common.moveUp')}
                                 className="shrink-0 w-4 text-[10px] disabled:opacity-25"
                                 style={{ color: 'var(--text-secondary)' }}
                             >
@@ -222,7 +221,7 @@ export function ListFilterEditor({
                             <button
                                 onClick={() => move(pIdx, 1)}
                                 disabled={pIdx === presets.length - 1}
-                                title="Nach unten"
+                                title={t('common.moveDown')}
                                 className="shrink-0 w-4 text-[10px] disabled:opacity-25"
                                 style={{ color: 'var(--text-secondary)' }}
                             >
@@ -230,7 +229,7 @@ export function ListFilterEditor({
                             </button>
                             <button
                                 onClick={() => duplicate(preset)}
-                                title="Duplizieren"
+                                title={t('common.duplicate')}
                                 className="shrink-0 hover:opacity-70"
                                 style={{ color: 'var(--text-secondary)' }}
                             >
@@ -241,7 +240,7 @@ export function ListFilterEditor({
                                     commit(presets.filter((p) => p.id !== preset.id));
                                     if (openId === preset.id) setOpenId(null);
                                 }}
-                                title="Filter löschen"
+                                title={t('cfg.list.filter.delete')}
                                 className="shrink-0 hover:opacity-70"
                                 style={{ color: 'var(--text-secondary)' }}
                             >
@@ -254,7 +253,7 @@ export function ListFilterEditor({
                                 {preset.rules.length > 1 && (
                                     <div className="flex items-center gap-1.5 pt-1.5">
                                         <span className="text-[10px]" style={{ color: 'var(--text-secondary)' }}>
-                                            Regeln verknüpfen
+                                            {t('cfg.list.filter.combineRules')}
                                         </span>
                                         <div
                                             className="flex rounded overflow-hidden"
@@ -276,7 +275,9 @@ export function ListFilterEditor({
                                                             color: active ? '#fff' : 'var(--text-secondary)',
                                                         }}
                                                     >
-                                                        {v === 'AND' ? 'UND (alle)' : 'ODER (eine)'}
+                                                        {v === 'AND'
+                                                            ? t('cfg.list.filter.logicAnd')
+                                                            : t('cfg.list.filter.logicOr')}
                                                     </button>
                                                 );
                                             })}
@@ -332,7 +333,7 @@ export function ListFilterEditor({
                                                             rules: preset.rules.filter((_, i) => i !== rIdx),
                                                         })
                                                     }
-                                                    title="Regel entfernen"
+                                                    title={t('cfg.list.filter.removeRule')}
                                                     className="shrink-0 hover:opacity-70"
                                                     style={{ color: 'var(--text-secondary)' }}
                                                 >
@@ -355,9 +356,9 @@ export function ListFilterEditor({
                                                         }
                                                         className="flex-1 min-w-0 text-[10px] rounded px-1.5 py-1 focus:outline-none"
                                                         style={iSty}
-                                                        title="Auf welchen weiteren Datenpunkt die Regel schaut"
+                                                        title={t('cfg.list.filter.subKeyHint')}
                                                     >
-                                                        <option value="">Alle weiteren DPs</option>
+                                                        <option value="">{t('cfg.list.filter.allSubDps')}</option>
                                                         {subKeys.map((k) => (
                                                             <option key={k.key} value={k.key}>
                                                                 {k.key}
@@ -371,7 +372,7 @@ export function ListFilterEditor({
                                                                 subKey: e.target.value || undefined,
                                                             })
                                                         }
-                                                        placeholder="oder Bezeichnung / DP-Endung"
+                                                        placeholder={t('cfg.list.filter.subKeyPlaceholder')}
                                                         className="flex-1 min-w-0 text-[10px] rounded px-1.5 py-1 focus:outline-none font-mono"
                                                         style={iSty}
                                                     />
@@ -402,11 +403,13 @@ export function ListFilterEditor({
                                                         onChange={(e) =>
                                                             patchRule(preset.id, rIdx, { value: e.target.value })
                                                         }
-                                                        placeholder="Wert"
+                                                        placeholder={t('cond.value')}
                                                         title={
                                                             valueOptions.length
-                                                                ? `Freitext – oder aus ${valueOptions.length} aktuellen Werten wählen`
-                                                                : 'Vergleichswert'
+                                                                ? t('cfg.list.filter.valueHint', {
+                                                                      n: valueOptions.length,
+                                                                  })
+                                                                : t('cfg.list.filter.compareValue')
                                                         }
                                                         className="flex-1 min-w-0 text-[10px] rounded px-1.5 py-1 focus:outline-none"
                                                         style={iSty}
@@ -427,8 +430,11 @@ export function ListFilterEditor({
                                                         className="text-[9px]"
                                                         style={{ color: 'var(--text-secondary)' }}
                                                     >
-                                                        Alle geprüften Werte müssen passen
-                                                        <span className="opacity-60"> (sonst genügt einer)</span>
+                                                        {t('cfg.list.filter.every')}
+                                                        <span className="opacity-60">
+                                                            {' '}
+                                                            {t('cfg.list.filter.everyNote')}
+                                                        </span>
                                                     </label>
                                                     <button
                                                         onClick={() =>
@@ -463,17 +469,17 @@ export function ListFilterEditor({
                                     className="w-full flex items-center justify-center gap-1 text-[10px] rounded py-1 hover:opacity-80"
                                     style={{ ...iSty, color: 'var(--text-secondary)' }}
                                 >
-                                    <Plus size={10} /> Regel
+                                    <Plus size={10} /> {t('cfg.list.filter.addRule')}
                                 </button>
 
                                 <p className="text-[9px]" style={{ color: 'var(--text-secondary)', opacity: 0.75 }}>
                                     {liveRows.length === 0
-                                        ? 'Noch keine Datenpunkte in der Liste – die Vorschau bleibt leer.'
+                                        ? t('cfg.list.filter.noRows')
                                         : samples.length
-                                          ? `Trifft aktuell zu: ${samples.join(', ')}${matches > samples.length ? ` … (+${matches - samples.length})` : ''}`
-                                          : 'Trifft aktuell auf keinen Eintrag zu.'}
+                                          ? `${t('cfg.list.filter.matchesNow', { list: samples.join(', ') })}${matches > samples.length ? ` … (+${matches - samples.length})` : ''}`
+                                          : t('cfg.list.filter.matchesNone')}
                                     {rows.length > previewRows.length
-                                        ? ` Vorschau auf Basis der ersten ${previewRows.length} von ${rows.length} Einträgen.`
+                                        ? ` ${t('cfg.list.filter.previewLimit', { n: previewRows.length, total: rows.length })}`
                                         : ''}
                                 </p>
                             </div>
@@ -487,7 +493,7 @@ export function ListFilterEditor({
                 className="w-full flex items-center justify-center gap-1 text-[11px] rounded-lg py-1.5 hover:opacity-80"
                 style={{ ...iSty, color: 'var(--text-primary)' }}
             >
-                <Plus size={12} /> Filter hinzufügen
+                <Plus size={12} /> {t('cfg.list.filter.add')}
             </button>
 
             {iconPickerFor !== null && (

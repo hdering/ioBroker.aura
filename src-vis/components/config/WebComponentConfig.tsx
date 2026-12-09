@@ -200,7 +200,7 @@ export function WebComponentConfig({ options: o, onChange, title, onTitle }: Pro
         <>
             <div>
                 <label className={labelCls} style={{ color: 'var(--text-secondary)' }}>
-                    Komponente
+                    {t('wc.source.component')}
                 </label>
                 <div className="flex gap-1">
                     <select
@@ -213,10 +213,10 @@ export function WebComponentConfig({ options: o, onChange, title, onTitle }: Pro
                         className={`${iCls} flex-1 min-w-0`}
                         style={iSty}
                     >
-                        <option value="">{loading ? 'Lade…' : '– wählen –'}</option>
+                        <option value="">{loading ? t('common.loading') : t('cfg.webComponent.choose')}</option>
                         {typeof o.wcTag === 'string' && o.wcTag && !component && (
                             <option value={`${String(o.wcAdapter ?? '')}|${o.wcTag}`}>
-                                {knownName || o.wcTag} (nicht installiert)
+                                {t('cfg.webComponent.notInstalled', { name: knownName || o.wcTag })}
                             </option>
                         )}
                         {components.map((c) => (
@@ -230,20 +230,23 @@ export function WebComponentConfig({ options: o, onChange, title, onTitle }: Pro
                         onClick={reload}
                         className="px-2 rounded-lg hover:opacity-80 shrink-0"
                         style={{ ...iSty, color: 'var(--text-secondary)' }}
-                        title="Komponenten neu einlesen"
+                        title={t('cfg.webComponent.reloadTitle')}
                     >
                         <RefreshCw size={13} />
                     </button>
                 </div>
                 {!loading && known && (
                     <p className="text-[11px] mt-1.5" style={{ color: 'var(--accent-yellow)' }}>
-                        Der Adapter {`„${known.adapter}“`} fehlt: {knownName} braucht ioBroker.{known.adapter} ab
-                        Version {known.minVersion}. Nach der Installation mit ↻ neu einlesen.
+                        {t('cfg.webComponent.missingAdapter', {
+                            adapter: known.adapter,
+                            name: knownName,
+                            version: known.minVersion,
+                        })}
                     </p>
                 )}
                 {!loading && !known && !components.length && (
                     <p className="text-[10px] mt-0.5" style={hintSty}>
-                        Kein installierter Adapter bietet Web-Komponenten an (io-package: common.webComponents).
+                        {t('cfg.webComponent.noneAvailable')}
                     </p>
                 )}
                 {component && (

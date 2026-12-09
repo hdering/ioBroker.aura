@@ -76,7 +76,7 @@ export function EnumConfig({ config, onConfigChange, mainDpField }: Props) {
 
     const importFromStates = async () => {
         if (!config.datapoint) {
-            setImportStatus('Kein Datenpunkt gewählt');
+            setImportStatus(t('cfg.enum.noDp'));
             return;
         }
         setImporting(true);
@@ -84,7 +84,7 @@ export function EnumConfig({ config, onConfigChange, mainDpField }: Props) {
         try {
             const parsed = await readCommonStates(config.datapoint);
             if (!parsed) {
-                setImportStatus('Keine common.states am Datenpunkt');
+                setImportStatus(t('cfg.enum.noStates'));
                 return;
             }
             const imported: EnumEntry[] = Object.entries(parsed).map(([k, v]) => ({
@@ -92,9 +92,9 @@ export function EnumConfig({ config, onConfigChange, mainDpField }: Props) {
                 label: String(v),
             }));
             setO({ entries: imported });
-            setImportStatus(`${imported.length} Einträge importiert`);
+            setImportStatus(t('cfg.enum.imported', { n: imported.length }));
         } catch (err) {
-            setImportStatus('Fehler beim Lesen des DP');
+            setImportStatus(t('cfg.enum.readError'));
 
             console.error('[EnumConfig] import failed', err);
         } finally {
@@ -109,11 +109,11 @@ export function EnumConfig({ config, onConfigChange, mainDpField }: Props) {
                 <StatusDpField value={o.statusDp as string | undefined} onChange={(id) => setO({ statusDp: id })} />
             </ConfigSection>
             <ConfigSection title={t('cfg.section.settings')} sectionKey="settings">
-                <SubGroup title="Einträge">
+                <SubGroup title={t('cfg.enum.entries')}>
                     {/* Quelle der Einträge: von Hand gepflegt oder aus einem JSON-DP (#577) */}
                     <div className="flex items-center justify-between gap-2">
                         <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                            Einträge
+                            {t('cfg.enum.entries')}
                         </label>
                         <div
                             className="flex rounded-lg overflow-hidden shrink-0"
@@ -121,8 +121,8 @@ export function EnumConfig({ config, onConfigChange, mainDpField }: Props) {
                         >
                             {(
                                 [
-                                    { key: 'manual', label: 'Manuell' },
-                                    { key: 'json', label: 'JSON-Datenpunkt' },
+                                    { key: 'manual', label: t('cfg.enum.manual') },
+                                    { key: 'json', label: t('cfg.enum.jsonDp') },
                                 ] as const
                             ).map(({ key, label }) => {
                                 const active = (fromJson ? 'json' : 'manual') === key;
@@ -172,7 +172,7 @@ export function EnumConfig({ config, onConfigChange, mainDpField }: Props) {
                                         border: '1px solid var(--app-border)',
                                     }}
                                 >
-                                    {importing ? 'Lese …' : 'Aus common.states importieren'}
+                                    {importing ? t('cfg.enum.reading') : t('cfg.enum.importStates')}
                                 </button>
                                 {importStatus && (
                                     <span className="text-[10px]" style={{ color: 'var(--text-secondary)' }}>
@@ -184,7 +184,7 @@ export function EnumConfig({ config, onConfigChange, mainDpField }: Props) {
                             <EnumEntriesEditor
                                 entries={entries}
                                 onChange={(next) => setO({ entries: next })}
-                                emptyHint="Noch keine Einträge. Lege Wert→Eintrag-Paare an oder importiere sie aus dem Datenpunkt."
+                                emptyHint={t('cfg.enum.emptyHint')}
                             />
                         </>
                     )}
@@ -195,8 +195,8 @@ export function EnumConfig({ config, onConfigChange, mainDpField }: Props) {
                     <CircleMenuSettings
                         o={o}
                         setO={setO}
-                        intro="Im Kreis: die Einträge in der Reihenfolge der Liste oben – mit Icon oder Bild, sonst mit Text. Der Knopf zeigt den aktiven Eintrag."
-                        iconPlaceholder="Bild des aktiven Eintrags, sonst Widget-Icon"
+                        intro={t('cfg.enum.circleIntro')}
+                        iconPlaceholder={t('cfg.enum.circleIconPlaceholder')}
                         widgetIconFallback={false}
                     />
                 )}
@@ -204,7 +204,7 @@ export function EnumConfig({ config, onConfigChange, mainDpField }: Props) {
                 <div className="space-y-1.5 pt-1">
                     <div className="flex items-center justify-between gap-2">
                         <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                            Anzeige aktueller Eintrag
+                            {t('cfg.enum.entryDisplay')}
                         </label>
                         <div
                             className="flex rounded-lg overflow-hidden shrink-0"
@@ -212,9 +212,9 @@ export function EnumConfig({ config, onConfigChange, mainDpField }: Props) {
                         >
                             {(
                                 [
-                                    { key: 'text', label: 'Text' },
-                                    { key: 'icon-text', label: 'Icon + Text' },
-                                    { key: 'icon', label: 'Icon' },
+                                    { key: 'text', label: t('wf.edit.style.text') },
+                                    { key: 'icon-text', label: t('cfg.enum.iconText') },
+                                    { key: 'icon', label: t('wf.edit.icon') },
                                 ] as const
                             ).map(({ key, label }) => {
                                 const active = ((o.entryDisplay as string) ?? 'text') === key;
@@ -241,7 +241,7 @@ export function EnumConfig({ config, onConfigChange, mainDpField }: Props) {
                 <div className="space-y-1.5 pt-1" hidden={isCircle}>
                     <div className="flex items-center justify-between gap-2">
                         <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                            Größe Auswahlfeld
+                            {t('cfg.enum.selectSize')}
                         </label>
                         <div
                             className="flex rounded-lg overflow-hidden shrink-0"
@@ -249,9 +249,9 @@ export function EnumConfig({ config, onConfigChange, mainDpField }: Props) {
                         >
                             {(
                                 [
-                                    { key: 'sm', label: 'Klein' },
-                                    { key: 'md', label: 'Mittel' },
-                                    { key: 'lg', label: 'Groß' },
+                                    { key: 'sm', label: t('common.sizeSmall') },
+                                    { key: 'md', label: t('common.sizeMedium') },
+                                    { key: 'lg', label: t('common.sizeLarge') },
                                 ] as const
                             ).map(({ key, label }) => {
                                 const active = ((o.selectSize as string) ?? 'sm') === key;
@@ -275,10 +275,10 @@ export function EnumConfig({ config, onConfigChange, mainDpField }: Props) {
                     <div className="flex items-center justify-between gap-2">
                         <div>
                             <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                                Breite Auswahlfeld (px)
+                                {t('cfg.enum.selectWidth')}
                             </label>
                             <p className="text-[10px]" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
-                                Leer = so breit wie der Eintrag
+                                {t('cfg.enum.selectWidthHint')}
                             </p>
                         </div>
                         <input
@@ -303,10 +303,10 @@ export function EnumConfig({ config, onConfigChange, mainDpField }: Props) {
                     <div className="flex items-center justify-between gap-2">
                         <div>
                             <label className="text-[11px] font-medium" style={{ color: 'var(--text-secondary)' }}>
-                                Sicherheitsabfrage
+                                {t('cfg.enum.confirm')}
                             </label>
                             <p className="text-[10px]" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
-                                Bestätigung vor dem Schalten
+                                {t('cfg.enum.confirmHint')}
                             </p>
                         </div>
                         <Toggle on={!!o.confirmAction} onClick={() => setO({ confirmAction: !o.confirmAction })} />
@@ -314,13 +314,13 @@ export function EnumConfig({ config, onConfigChange, mainDpField }: Props) {
                     {o.confirmAction === true && (
                         <div style={{ borderLeft: '2px solid var(--app-border)', paddingLeft: 10, marginLeft: 2 }}>
                             <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                                Abfragetext (optional)
+                                {t('cfg.enum.confirmText')}
                             </label>
                             <input
                                 type="text"
                                 value={(o.confirmText as string) ?? ''}
                                 onChange={(e) => setO({ confirmText: e.target.value || undefined })}
-                                placeholder="Wirklich umschalten?"
+                                placeholder={t('cfg.enum.confirmPlaceholder')}
                                 className={`${fieldCls} w-full`}
                                 style={iSty}
                             />

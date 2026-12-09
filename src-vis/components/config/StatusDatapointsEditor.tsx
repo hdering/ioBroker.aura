@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { deviceIdFallback, type StatusCandidate } from '../../utils/statusOverview';
+import { useT } from '../../i18n';
 import { CAT_LABEL } from './StatusDeviceNamesEditor';
 
 /**
@@ -51,7 +52,12 @@ export function aliasPairsOf(found: StatusCandidate[]): Map<string, string> {
 }
 
 /** The found datapoints folded into one group per device, sorted by room and name. */
-function groupsOf(found: StatusCandidate[], pairs: Map<string, string>, excluded: Set<string>): DeviceGroup[] {
+function groupsOf(
+    found: StatusCandidate[],
+    pairs: Map<string, string>,
+    excluded: Set<string>,
+    orphanName: string,
+): DeviceGroup[] {
     const aliasedBy = new Map<string, string>();
     for (const [alias, orig] of pairs) aliasedBy.set(orig, alias);
     const map = new Map<string, DeviceGroup>();
@@ -82,7 +88,7 @@ function groupsOf(found: StatusCandidate[], pairs: Map<string, string>, excluded
     if (orphans.length) {
         groups.push({
             key: '',
-            name: 'Nicht mehr gefunden',
+            name: orphanName,
             rows: orphans.map((id) => ({ id, label: id })),
         });
     }
@@ -127,6 +133,7 @@ export function StatusDatapointsEditor({
     excludeIds: string[] | undefined;
     onChange: (v: string[] | undefined) => void;
 }) {
+    const t = useT();
     const [query, setQuery] = useState('');
     const [mode, setMode] = useState<Mode>('all');
     const [limit, setLimit] = useState(PAGE);
@@ -134,7 +141,8 @@ export function StatusDatapointsEditor({
     useEffect(() => setLimit(PAGE), [query, mode]);
     const excluded = useMemo(() => new Set(excludeIds ?? []), [excludeIds]);
     const pairs = useMemo(() => aliasPairsOf(found), [found]);
-    const groups = useMemo(() => groupsOf(found, pairs, excluded), [found, pairs, excluded]);
+    const orphanName = t('cfg.statusOverview.dps.orphans');
+    const groups = useMemo(() => groupsOf(found, pairs, excluded, orphanName), [found, pairs, excluded, orphanName]);
 
     const commit = (next: Set<string>) => onChange(next.size ? [...next] : undefined);
     const setShown = (ids: string[], shown: boolean) => {
@@ -167,15 +175,14 @@ export function StatusDatapointsEditor({
     return (
         <div className="space-y-2" data-aura-status-datapoints>
             <p className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                Haken weg = Datenpunkt wird in diesem Widget nicht angezeigt. Ausschluss-Muster wirken zusätzlich; was
-                sie ausblenden, steht hier nicht.
+                {t('cfg.statusOverview.dps.intro')}
             </p>
             <div className="flex flex-wrap gap-2 items-center">
                 <input
                     type="search"
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Suchen (Name, Raum, ID) …"
+                    placeholder={t('cfg.statusOverview.names.search')}
                     className={`${inputCls} flex-1 min-w-[160px]`}
                     style={inputStyle}
                 />
@@ -184,16 +191,16 @@ export function StatusDatapointsEditor({
                     onChange={(e) => setMode(e.target.value as Mode)}
                     className={inputCls}
                     style={inputStyle}
-                    aria-label="Anzeigen"
+                    aria-label={t('statusItems.show')}
                 >
-                    <option value="all">Alle</option>
-                    <option value="hidden">Nur ausgeblendete</option>
-                    <option value="dupes">Nur Alias-Doppelte</option>
+                    <option value="all">{t('common.all')}</option>
+                    <option value="hidden">{t('cfg.statusOverview.dps.onlyHidden')}</option>
+                    <option value="dupes">{t('cfg.statusOverview.dps.onlyDupes')}</option>
                 </select>
             </div>
             <div className="text-[11px]" style={{ color: 'var(--text-secondary)' }} data-status-dp-summary>
-                {foundCount} erkannt · {hiddenCount} ausgeblendet
-                {pairs.size ? ` · ${pairs.size} Alias-Doppelte` : ''}
+                {t('cfg.statusOverview.dps.summary', { found: foundCount, hidden: hiddenCount })}
+                {pairs.size ? ` · ${t('cfg.statusOverview.dps.summaryDupes', { n: pairs.size })}` : ''}
             </div>
             {pairs.size > 0 && (
                 <div className="flex flex-wrap gap-2">
@@ -210,7 +217,7 @@ export function StatusDatapointsEditor({
                         }}
                         data-status-dp-hide="originals"
                     >
-                        Originale ausblenden, Aliase behalten ({originals.length})
+                        {t('cfg.statusOverview.dps.hideOriginals', { n: originals.length })}
                     </button>
                     <button
                         type="button"
@@ -225,7 +232,7 @@ export function StatusDatapointsEditor({
                         }}
                         data-status-dp-hide="aliases"
                     >
-                        Aliase ausblenden, Originale behalten ({aliases.length})
+                        {t('cfg.statusOverview.dps.hideAliases', { n: aliases.length })}
                     </button>
                 </div>
             )}
@@ -237,12 +244,12 @@ export function StatusDatapointsEditor({
                     disabled={!hiddenCount}
                     onClick={() => onChange(undefined)}
                 >
-                    Alle wieder einblenden
+                    {t('cfg.statusOverview.dps.showAll')}
                 </button>
             </div>
             {!foundCount && !hiddenCount && (
                 <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                    Noch keine Datenpunkte gefunden (werden geladen oder keine Kategorie aktiv).
+                    {t('cfg.statusOverview.dps.empty')}
                 </p>
             )}
             {visible.length > 0 && (
@@ -273,7 +280,7 @@ export function StatusDatapointsEditor({
                                                 checked={hidden === 0}
                                                 indeterminate={hidden > 0 && hidden < ids.length}
                                                 onChange={(v) => setShown(ids, v)}
-                                                label={`${g.name} anzeigen`}
+                                                label={t('cfg.statusOverview.dps.showGroup', { name: g.name })}
                                             />
                                             <span
                                                 className="text-xs font-medium truncate"
@@ -322,7 +329,10 @@ export function StatusDatapointsEditor({
                     onClick={() => setLimit((n) => n + PAGE)}
                     data-status-dp-more
                 >
-                    Weitere {Math.min(PAGE, visible.length - limit)} von {visible.length - limit} Geräten anzeigen
+                    {t('cfg.statusOverview.dps.more', {
+                        n: Math.min(PAGE, visible.length - limit),
+                        total: visible.length - limit,
+                    })}
                 </button>
             )}
         </div>
@@ -343,8 +353,14 @@ function DpLine({
     shown: boolean;
     onChange: (v: boolean) => void;
 }) {
-    const cat = row.cat && CAT_LABEL[row.cat] !== title ? CAT_LABEL[row.cat] : '';
-    const dupe = row.aliasOf ? `Alias von ${row.aliasOf}` : row.aliasedBy ? `auch als Alias ${row.aliasedBy}` : '';
+    const t = useT();
+    const catLabel = row.cat ? t(CAT_LABEL[row.cat]) : '';
+    const cat = catLabel !== title ? catLabel : '';
+    const dupe = row.aliasOf
+        ? t('cfg.statusOverview.dps.aliasOf', { id: row.aliasOf })
+        : row.aliasedBy
+          ? t('cfg.statusOverview.dps.aliasedBy', { id: row.aliasedBy })
+          : '';
     return (
         <label className="flex items-start gap-2 cursor-pointer min-w-0 py-0.5" data-status-dp={row.id}>
             <input
@@ -376,7 +392,7 @@ function DpLine({
                             title={dupe}
                             data-status-dp-dupe={row.aliasOf ? 'alias' : 'original'}
                         >
-                            {row.aliasOf ? 'Alias' : 'Original'}
+                            {row.aliasOf ? t('cfg.statusOverview.dps.alias') : t('cfg.statusOverview.dps.original')}
                         </span>
                     )}
                 </span>

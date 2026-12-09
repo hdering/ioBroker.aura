@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Database } from 'lucide-react';
 import { DatapointPicker } from './DatapointPicker';
+import { useT } from '../../i18n';
 
 interface Props {
     /** `options.wcValueDp` */
@@ -23,12 +24,13 @@ const hintSty: React.CSSProperties = { color: 'var(--text-secondary)', opacity: 
  * one is set, so it can be removed again.
  */
 export function WebComponentValueField({ value, onChange }: Props) {
+    const t = useT();
     const [picking, setPicking] = useState(false);
     const current = typeof value === 'string' ? value : '';
     return (
         <div data-field="wcValueDp">
             <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                Wert-Datenpunkt
+                {t('cfg.webComponent.valueDp')}
             </label>
             <div className="flex gap-1">
                 <input
@@ -44,14 +46,13 @@ export function WebComponentValueField({ value, onChange }: Props) {
                     onClick={() => setPicking(true)}
                     className="px-2 rounded-lg hover:opacity-80 shrink-0"
                     style={{ ...iSty, color: 'var(--text-secondary)' }}
-                    title="Aus ioBroker wählen"
+                    title={t('wf.edit.fromIoBroker')}
                 >
                     <Database size={13} />
                 </button>
             </div>
             <p className="text-[10px] mt-0.5" style={hintSty}>
-                Der Datenpunkt liefert den Wert, den diese Komponente bearbeitet (z. B. einen Zeitplan oder eine Liste).
-                Änderungen in der Komponente werden hineingeschrieben. JSON-Text kommt als Objekt an.
+                {t('cfg.webComponent.valueDpHint')}
             </p>
             {picking && (
                 <DatapointPicker

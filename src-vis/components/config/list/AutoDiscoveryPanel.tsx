@@ -4,23 +4,26 @@ import { MultiSelect } from '../MultiSelect';
 import { DatapointPicker } from '../DatapointPicker';
 import type { AutoListOptions, DiscoveredDp } from '../../widgets/AutoListWidget';
 import type { DpDiscovery } from '../../../hooks/useDpDiscovery';
-import { useT } from '../../../i18n';
+import { useT, type TranslationKey } from '../../../i18n';
 
-const PRESETS_ID: { label: string; value: string }[] = [
-    { label: 'endet auf .POWER', value: '/\\.POWER$/i' },
-    { label: 'endet auf .STATE', value: '/\\.STATE$/i' },
-    { label: 'endet auf .SET', value: '/\\.SET$/i' },
-    { label: 'enthält .ENERGY', value: '/\\.ENERGY/i' },
-    { label: 'endet auf .ACTUAL', value: '/\\.ACTUAL$/i' },
+/** A preset chip: either a literal label (technical token) or a translation key + vars. */
+type Preset = { label?: string; labelKey?: TranslationKey; vars?: Record<string, string>; value: string };
+
+const PRESETS_ID: Preset[] = [
+    { labelKey: 'cfg.list.discovery.endsWith', vars: { s: '.POWER' }, value: '/\\.POWER$/i' },
+    { labelKey: 'cfg.list.discovery.endsWith', vars: { s: '.STATE' }, value: '/\\.STATE$/i' },
+    { labelKey: 'cfg.list.discovery.endsWith', vars: { s: '.SET' }, value: '/\\.SET$/i' },
+    { labelKey: 'cfg.list.discovery.contains', vars: { s: '.ENERGY' }, value: '/\\.ENERGY/i' },
+    { labelKey: 'cfg.list.discovery.endsWith', vars: { s: '.ACTUAL' }, value: '/\\.ACTUAL$/i' },
 ];
 
-const PRESETS_EXCLUDE: { label: string; value: string }[] = [
+const PRESETS_EXCLUDE: Preset[] = [
     { label: '.info.', value: '.info.' },
     { label: '.connection', value: '.connection' },
     { label: 'powerSave', value: '/powerSaveMode/i' },
     { label: 'powerFactor', value: '/powerFactor/i' },
     { label: '_REMOTE_', value: '_REMOTE_' },
-    { label: 'Indikatoren', value: '/\\.indicator\\./i' },
+    { labelKey: 'cfg.list.discovery.indicators', value: '/\\.indicator\\./i' },
 ];
 
 function appendPattern(current: string, value: string): string {
@@ -28,7 +31,8 @@ function appendPattern(current: string, value: string): string {
     return trimmed ? `${trimmed}, ${value}` : value;
 }
 
-function PresetChips({ presets, onAdd }: { presets: { label: string; value: string }[]; onAdd: (v: string) => void }) {
+function PresetChips({ presets, onAdd }: { presets: Preset[]; onAdd: (v: string) => void }) {
+    const t = useT();
     return (
         <div className="flex flex-wrap gap-1 mt-1">
             {presets.map((p) => (
@@ -41,7 +45,7 @@ function PresetChips({ presets, onAdd }: { presets: { label: string; value: stri
                     style={{ background: 'var(--app-border)', color: 'var(--text-secondary)' }}
                 >
                     <PlusCircle size={8} />
-                    {p.label}
+                    {p.labelKey ? t(p.labelKey, p.vars) : p.label}
                 </button>
             ))}
         </div>
@@ -194,7 +198,7 @@ export function AutoDiscoveryPanel({
                     </p>
                 </div>
                 <MultiSelect
-                    label="Typen"
+                    label={t('cfg.list.discovery.types')}
                     options={availTypes}
                     selected={selTypes}
                     onChange={(v) => {
@@ -205,7 +209,7 @@ export function AutoDiscoveryPanel({
                 />
                 <div className="col-span-2">
                     <label className="text-xs mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                        {t('autolist.idContains')} <span className="opacity-60">(kommagetrennt, OR)</span>
+                        {t('autolist.idContains')} <span className="opacity-60">{t('cfg.list.discovery.commaOr')}</span>
                     </label>
                     <input
                         className={iCls}
@@ -219,7 +223,8 @@ export function AutoDiscoveryPanel({
                         onKeyDown={(e) => e.key === 'Enter' && canSearch && search()}
                     />
                     <p className="text-[9px] mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-                        Text = Teilstring · <span className="font-mono">/regex/flags</span> möglich
+                        {t('cfg.list.discovery.patternHintText')} <span className="font-mono">/regex/flags</span>{' '}
+                        {t('cfg.list.discovery.patternHintPossible')}
                     </p>
                     <PresetChips
                         presets={PRESETS_ID}
@@ -236,12 +241,13 @@ export function AutoDiscoveryPanel({
                 <div className="flex items-center gap-1.5">
                     <Ban size={10} style={{ color: 'var(--text-secondary)' }} />
                     <span className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                        Ausschlüsse
+                        {t('cfg.list.discovery.excludes')}
                     </span>
                 </div>
                 <div>
                     <label className="text-[10px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                        ID-Muster ausschließen <span className="opacity-60">(kommagetrennt)</span>
+                        {t('cfg.list.discovery.excludePatterns')}{' '}
+                        <span className="opacity-60">{t('cfg.list.discovery.commaSeparated')}</span>
                     </label>
                     <input
                         className={iCls}
@@ -254,7 +260,8 @@ export function AutoDiscoveryPanel({
                         }}
                     />
                     <p className="text-[9px] mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-                        Text = Teilstring · <span className="font-mono">/regex/flags</span> möglich
+                        {t('cfg.list.discovery.patternHintText')} <span className="font-mono">/regex/flags</span>{' '}
+                        {t('cfg.list.discovery.patternHintPossible')}
                     </p>
                     <PresetChips
                         presets={PRESETS_EXCLUDE}
@@ -267,7 +274,7 @@ export function AutoDiscoveryPanel({
                 <div>
                     <div className="flex items-center justify-between mb-1">
                         <label className="text-[10px]" style={{ color: 'var(--text-secondary)' }}>
-                            DPs gezielt ausschließen{' '}
+                            {t('cfg.list.discovery.excludeIds')}{' '}
                             {excludeIds.length > 0 && <span className="opacity-60">({excludeIds.length})</span>}
                         </label>
                         <button
@@ -276,7 +283,7 @@ export function AutoDiscoveryPanel({
                             className="flex items-center gap-0.5 text-[10px] px-1.5 py-0.5 rounded hover:opacity-80"
                             style={{ background: 'var(--app-border)', color: 'var(--text-secondary)' }}
                         >
-                            <Plus size={9} /> Auswählen
+                            <Plus size={9} /> {t('fs.picker.select')}
                         </button>
                     </div>
                     {excludeIds.length > 0 && (
@@ -409,7 +416,7 @@ export function AutoDiscoveryPanel({
                                             style={{ background: 'var(--app-border)', color: 'var(--text-secondary)' }}
                                         >
                                             {showOthers ? <ChevronUp size={10} /> : <ChevronDown size={10} />}
-                                            <span>Weitere Datenpunkte ({others.length})</span>
+                                            <span>{t('cfg.list.discovery.moreDps', { count: others.length })}</span>
                                         </button>
                                         {showOthers && others.map((dp) => <DpRow key={dp.id} dp={dp} dimmed />)}
                                     </>
@@ -444,7 +451,7 @@ export function AutoDiscoveryPanel({
                 </div>
                 <div className="flex-1 flex items-center justify-between gap-2 pb-2">
                     <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                        Nur relevante DPs (Auto-Sync)
+                        {t('cfg.list.discovery.onlyRelevant')}
                     </label>
                     <button
                         onClick={() => onOptsChange({ filterRelevant: !(opts.filterRelevant ?? true) })}
@@ -462,9 +469,9 @@ export function AutoDiscoveryPanel({
                 <label
                     className="text-[11px]"
                     style={{ color: 'var(--text-secondary)' }}
-                    title="Einträge ohne eigene Einstellungen, die die Filter nicht mehr finden (z. B. aus dem Gewerk genommen), fliegen beim Abgleich wieder raus."
+                    title={t('cfg.list.discovery.syncRemoveHint')}
                 >
-                    Nicht mehr Gefundenes entfernen (Auto-Sync)
+                    {t('cfg.list.discovery.syncRemove')}
                 </label>
                 <button
                     onClick={() => onOptsChange({ syncRemove: !opts.syncRemove })}

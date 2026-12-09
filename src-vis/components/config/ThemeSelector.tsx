@@ -3,21 +3,22 @@ import { useThemeStore } from '../../store/themeStore';
 import { getTheme, type ThemeVars } from '../../themes';
 import { useAllThemes } from '../../hooks/useAllThemes';
 import { ColorPicker } from '../common/ColorPicker';
+import { useT, type TranslationKey } from '../../i18n';
 
-const VAR_LABELS: Partial<Record<keyof ThemeVars, string>> = {
-    '--app-bg': 'App Hintergrund',
-    '--app-surface': 'Oberfläche',
-    '--app-border': 'Rahmen',
-    '--widget-bg': 'Widget Hintergrund',
-    '--widget-border': 'Widget Rahmen',
-    '--widget-radius': 'Eckenradius',
-    '--widget-shadow': 'Schatten',
-    '--text-primary': 'Text Primär',
-    '--text-secondary': 'Text Sekundär',
-    '--accent': 'Akzentfarbe',
-    '--accent-green': 'Grün',
-    '--accent-yellow': 'Gelb',
-    '--accent-red': 'Rot',
+const VAR_LABELS: Partial<Record<keyof ThemeVars, TranslationKey>> = {
+    '--app-bg': 'cfg.misc.themeAppBg',
+    '--app-surface': 'theme.vars.surface',
+    '--app-border': 'theme.vars.border',
+    '--widget-bg': 'cfg.misc.themeWidgetBg',
+    '--widget-border': 'cfg.misc.themeWidgetBorder',
+    '--widget-radius': 'theme.vars.radius',
+    '--widget-shadow': 'theme.vars.shadow',
+    '--text-primary': 'cfg.misc.themeTextPrimary',
+    '--text-secondary': 'cfg.misc.themeTextSecondary',
+    '--accent': 'wf.edit.style.accent',
+    '--accent-green': 'theme.vars.green',
+    '--accent-yellow': 'theme.vars.yellow',
+    '--accent-red': 'theme.vars.red',
 };
 
 // Prüft ob ein String eine CSS-Farbe ist (für den Colorpicker)
@@ -26,6 +27,7 @@ function isColor(v: string) {
 }
 
 export function ThemeSelector() {
+    const t = useT();
     const { themeId, customVars, applyThemePreset, setCustomVar, resetCustom } = useThemeStore();
     const themes = useAllThemes();
     const [open, setOpen] = useState(false);
@@ -40,7 +42,7 @@ export function ThemeSelector() {
                 onClick={() => setOpen((o) => !o)}
                 className="w-8 h-8 flex items-center justify-center rounded-full hover:opacity-80 transition-opacity text-sm"
                 style={{ background: 'var(--app-surface)', color: 'var(--text-secondary)' }}
-                title="Theme wählen"
+                title={t('cfg.misc.themeChoose')}
             >
                 🎨
             </button>
@@ -52,17 +54,17 @@ export function ThemeSelector() {
                 >
                     {/* Tabs */}
                     <div className="flex border-b" style={{ borderColor: 'var(--app-border)' }}>
-                        {(['presets', 'custom'] as const).map((t) => (
+                        {(['presets', 'custom'] as const).map((id) => (
                             <button
-                                key={t}
-                                onClick={() => setTab(t)}
+                                key={id}
+                                onClick={() => setTab(id)}
                                 className="flex-1 py-2.5 text-sm font-medium transition-colors"
                                 style={{
-                                    color: tab === t ? 'var(--accent)' : 'var(--text-secondary)',
-                                    borderBottom: tab === t ? '2px solid var(--accent)' : '2px solid transparent',
+                                    color: tab === id ? 'var(--accent)' : 'var(--text-secondary)',
+                                    borderBottom: tab === id ? '2px solid var(--accent)' : '2px solid transparent',
                                 }}
                             >
-                                {t === 'presets' ? 'Presets' : 'Anpassen'}
+                                {id === 'presets' ? 'Presets' : t('cfg.misc.themeCustomize')}
                             </button>
                         ))}
                     </div>
@@ -108,11 +110,11 @@ export function ThemeSelector() {
                     {tab === 'custom' && (
                         <div className="aura-scroll p-3 space-y-2 max-h-80 overflow-y-auto">
                             <p className="text-xs mb-3" style={{ color: 'var(--text-secondary)' }}>
-                                Basierend auf:{' '}
+                                {t('cfg.misc.themeBasedOn')}{' '}
                                 <strong style={{ color: 'var(--text-primary)' }}>{activeTheme.name}</strong>
                             </p>
                             {(Object.keys(VAR_LABELS) as (keyof ThemeVars)[]).map((key) => {
-                                const label = VAR_LABELS[key]!;
+                                const label = t(VAR_LABELS[key]!);
                                 const currentVal = effectiveVars[key] ?? '';
                                 const isColorVal = isColor(currentVal);
                                 return (
@@ -160,7 +162,7 @@ export function ThemeSelector() {
                                     border: '1px solid var(--app-border)',
                                 }}
                             >
-                                Anpassungen zurücksetzen
+                                {t('cfg.misc.themeReset')}
                             </button>
                         </div>
                     )}

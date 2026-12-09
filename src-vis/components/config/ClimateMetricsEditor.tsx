@@ -23,7 +23,7 @@ import {
     templateText,
     type ClimateMetricTemplate,
 } from '../../utils/climateMetrics';
-import { useT } from '../../i18n';
+import { useT, type TranslationKey } from '../../i18n';
 import type { ClimateMetric, ClimateMetricDisplay, ClimateMetricSlot, ClimateValueMapEntry } from '../../types';
 import type { ColorThreshold } from '../../utils/colorThresholds';
 
@@ -34,24 +34,24 @@ const inputStyle: React.CSSProperties = {
 };
 const cls = 'text-xs rounded-lg px-2 py-1.5 focus:outline-none w-full';
 
-const SOURCES: { value: NonNullable<ClimateMetric['source']>; label: string }[] = [
-    { value: 'datapoint', label: 'Datenpunkt' },
-    { value: 'dewpoint', label: 'Taupunkt (gerechnet)' },
-    { value: 'absoluteHumidity', label: 'Absolute Feuchte (gerechnet)' },
-    { value: 'comfort', label: 'Behaglichkeit (gerechnet)' },
+const SOURCES: { value: NonNullable<ClimateMetric['source']>; labelKey: TranslationKey }[] = [
+    { value: 'datapoint', labelKey: 'cfg.climate.metrics.datapoint' },
+    { value: 'dewpoint', labelKey: 'cfg.climate.metrics.src.dewpoint' },
+    { value: 'absoluteHumidity', labelKey: 'cfg.climate.metrics.src.absHumidity' },
+    { value: 'comfort', labelKey: 'cfg.climate.metrics.src.comfort' },
 ];
 
-const DISPLAYS: { value: ClimateMetricDisplay; label: string }[] = [
-    { value: 'value', label: 'Wert' },
-    { value: 'badge', label: 'Pille' },
-    { value: 'dot', label: 'Punkt' },
-    { value: 'text', label: 'Text ohne Einheit' },
+const DISPLAYS: { value: ClimateMetricDisplay; labelKey: TranslationKey }[] = [
+    { value: 'value', labelKey: 'cond.value' },
+    { value: 'badge', labelKey: 'cfg.climate.metrics.disp.badge' },
+    { value: 'dot', labelKey: 'badge.styleDot' },
+    { value: 'text', labelKey: 'cfg.climate.metrics.disp.text' },
 ];
 
-const SLOTS: { value: ClimateMetricSlot; label: string }[] = [
-    { value: 'grid', label: 'Raster unter den Hauptwerten' },
-    { value: 'secondary', label: 'Rechte Spalte' },
-    { value: 'primary', label: 'Groß, neben der Temperatur' },
+const SLOTS: { value: ClimateMetricSlot; labelKey: TranslationKey }[] = [
+    { value: 'grid', labelKey: 'cfg.climate.metrics.slot.grid' },
+    { value: 'secondary', labelKey: 'cfg.climate.metrics.slot.secondary' },
+    { value: 'primary', labelKey: 'cfg.climate.metrics.slot.primary' },
 ];
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -84,6 +84,7 @@ function ValueMapEditor({
     rows: ClimateValueMapEntry[];
     onChange: (next: ClimateValueMapEntry[] | undefined) => void;
 }) {
+    const t = useT();
     const patch = (i: number, p: Partial<ClimateValueMapEntry>) => {
         const next = rows.map((r, j) => (j === i ? { ...r, ...p } : r));
         onChange(next);
@@ -92,7 +93,7 @@ function ValueMapEditor({
         <div>
             <div className="flex items-center justify-between mb-1.5">
                 <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                    Wertzuordnung
+                    {t('cfg.climate.metrics.valueMap')}
                 </label>
                 <button
                     onClick={() => onChange([...rows, { v: rows.length, label: '' }])}
@@ -102,12 +103,12 @@ function ValueMapEditor({
                         color: 'var(--accent)',
                     }}
                 >
-                    + Hinzufügen
+                    + {t('common.add')}
                 </button>
             </div>
             {rows.length > 0 && (
                 <p className="text-[10px] mb-1.5" style={{ color: 'var(--text-secondary)', opacity: 0.65 }}>
-                    Passt der Wert, steht der Text statt der Zahl da. Einheit entfällt.
+                    {t('cfg.climate.metrics.valueMapHint')}
                 </p>
             )}
             <div className="space-y-1">
@@ -130,13 +131,13 @@ function ValueMapEditor({
                             }}
                             className="text-xs rounded-lg px-2 py-1 focus:outline-none w-16 shrink-0"
                             style={inputStyle}
-                            title="Wert des Datenpunkts"
+                            title={t('cfg.climate.metrics.dpValue')}
                         />
                         <input
                             type="text"
                             value={row.label}
                             onChange={(e) => patch(i, { label: e.target.value })}
-                            placeholder="Text"
+                            placeholder={t('cfg.climate.metrics.textPh')}
                             className="text-xs rounded-lg px-2 py-1 focus:outline-none flex-1 min-w-0"
                             style={inputStyle}
                         />
@@ -174,6 +175,7 @@ function MetricCard({
     reorder: React.ReactNode;
     drag: React.ReactNode;
 }) {
+    const t = useT();
     const [iconPicker, setIconPicker] = useState(false);
     const source = metric.source ?? 'datapoint';
     const display = metric.display ?? 'value';
@@ -202,7 +204,7 @@ function MetricCard({
                     onClick={() => onChange({ hidden: metric.hidden ? undefined : true })}
                     className="shrink-0 hover:opacity-70"
                     style={{ color: 'var(--text-secondary)' }}
-                    title={metric.hidden ? 'Wird nicht angezeigt' : 'Wird angezeigt'}
+                    title={metric.hidden ? t('cfg.climate.metrics.hidden') : t('cfg.climate.metrics.shown')}
                 >
                     {metric.hidden ? <EyeOff size={13} /> : <Eye size={13} />}
                 </button>
@@ -211,7 +213,7 @@ function MetricCard({
                     onClick={onRemove}
                     className="shrink-0 hover:opacity-70"
                     style={{ color: 'var(--accent-red, #ef4444)' }}
-                    title="Entfernen"
+                    title={t('common.remove')}
                 >
                     <Trash2 size={13} />
                 </button>
@@ -219,7 +221,7 @@ function MetricCard({
 
             {open && (
                 <div className="mt-2">
-                    <Field label="Quelle">
+                    <Field label={t('cfg.climate.metrics.source')}>
                         <select
                             value={source}
                             onChange={(e) => onChange({ source: e.target.value as ClimateMetric['source'] })}
@@ -228,14 +230,14 @@ function MetricCard({
                         >
                             {SOURCES.map((s) => (
                                 <option key={s.value} value={s.value}>
-                                    {s.label}
+                                    {t(s.labelKey)}
                                 </option>
                             ))}
                         </select>
                     </Field>
 
                     {source === 'datapoint' && (
-                        <Field label="Datenpunkt">
+                        <Field label={t('cfg.climate.metrics.datapoint')}>
                             <div className="flex gap-1">
                                 <input
                                     type="text"
@@ -249,7 +251,7 @@ function MetricCard({
                                     onClick={onPick}
                                     className="px-2 rounded-lg hover:opacity-80 shrink-0"
                                     style={inputStyle}
-                                    title="Aus ioBroker wählen"
+                                    title={t('wf.edit.fromIoBroker')}
                                 >
                                     <Database size={13} />
                                 </button>
@@ -259,24 +261,24 @@ function MetricCard({
 
                     {source !== 'datapoint' && (
                         <p className="text-[10px] mb-1.5" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
-                            Wird aus Ist-Temperatur und Luftfeuchtigkeit gerechnet — kein Datenpunkt nötig.
+                            {t('cfg.climate.metrics.computedHint')}
                         </p>
                     )}
 
-                    <Field label="Icon">
+                    <Field label={t('wf.edit.icon')}>
                         <button
                             onClick={() => setIconPicker(true)}
                             className="text-xs rounded-lg px-2 py-1.5 w-full text-left truncate"
                             style={inputStyle}
                         >
-                            {metric.icon || 'Icon auswählen…'}
+                            {metric.icon || t('tabBar.selectIcon')}
                         </button>
                     </Field>
 
                     <div className="flex gap-1.5 mb-1.5">
                         <div className="flex-1">
                             <label className="text-[10px] block mb-1" style={{ color: 'var(--text-secondary)' }}>
-                                Einheit
+                                {t('wf.edit.unit')}
                             </label>
                             <input
                                 type="text"
@@ -288,7 +290,7 @@ function MetricCard({
                         </div>
                         <div className="w-24 shrink-0">
                             <label className="text-[10px] block mb-1" style={{ color: 'var(--text-secondary)' }}>
-                                Nachkomma
+                                {t('statusItems.decimals')}
                             </label>
                             <input
                                 type="number"
@@ -306,8 +308,8 @@ function MetricCard({
                         </div>
                     </div>
 
-                    <Section title="Darstellung">
-                        <Field label="Als">
+                    <Section title={t('cfg.climate.metrics.display')}>
+                        <Field label={t('cfg.climate.metrics.as')}>
                             <select
                                 value={display}
                                 onChange={(e) => onChange({ display: e.target.value as ClimateMetricDisplay })}
@@ -316,12 +318,12 @@ function MetricCard({
                             >
                                 {DISPLAYS.map((d) => (
                                     <option key={d.value} value={d.value}>
-                                        {d.label}
+                                        {t(d.labelKey)}
                                     </option>
                                 ))}
                             </select>
                         </Field>
-                        <Field label="Platz">
+                        <Field label={t('cfg.climate.metrics.slot')}>
                             <select
                                 value={slot}
                                 onChange={(e) => onChange({ slot: e.target.value as ClimateMetricSlot })}
@@ -330,12 +332,12 @@ function MetricCard({
                             >
                                 {SLOTS.map((s) => (
                                     <option key={s.value} value={s.value}>
-                                        {s.label}
+                                        {t(s.labelKey)}
                                     </option>
                                 ))}
                             </select>
                         </Field>
-                        <Field label="Schriftgröße">
+                        <Field label={t('theme.typography.fontSize')}>
                             <input
                                 type="number"
                                 min={8}
@@ -351,17 +353,17 @@ function MetricCard({
                             />
                         </Field>
                         <ColorField
-                            label="Farbe"
+                            label={t('wf.edit.header.color')}
                             value={metric.color}
                             onChange={(v) => onChange({ color: v || undefined })}
                         />
                     </Section>
 
-                    <Section title="Umrechnung">
+                    <Section title={t('cfg.climate.metrics.transform')}>
                         <div className="flex gap-1.5">
                             <div className="flex-1">
                                 <label className="text-[10px] block mb-1" style={{ color: 'var(--text-secondary)' }}>
-                                    Faktor
+                                    {t('cfg.climate.metrics.factor')}
                                 </label>
                                 <input
                                     type="number"
@@ -378,7 +380,7 @@ function MetricCard({
                             </div>
                             <div className="flex-1">
                                 <label className="text-[10px] block mb-1" style={{ color: 'var(--text-secondary)' }}>
-                                    Versatz
+                                    {t('cfg.climate.metrics.offset')}
                                 </label>
                                 <input
                                     type="number"
@@ -396,7 +398,7 @@ function MetricCard({
                         </div>
                     </Section>
 
-                    <Section title="Farben nach Wert">
+                    <Section title={t('cfg.climate.metrics.colors')}>
                         <ColorThresholdsEditor
                             thresholds={(metric.thresholds as ColorThreshold[]) ?? []}
                             onChange={(next) => onChange({ thresholds: next.length ? next : undefined })}
@@ -409,12 +411,12 @@ function MetricCard({
                         </div>
                         {hasMap && (
                             <p className="text-[10px] mt-1" style={{ color: 'var(--text-secondary)', opacity: 0.65 }}>
-                                Eine passende Zuordnung sticht die Farbschwelle.
+                                {t('cfg.climate.metrics.mapBeatsThreshold')}
                             </p>
                         )}
                     </Section>
 
-                    <Section title="Diagramm">
+                    <Section title={t('cfg.climate.metrics.chart')}>
                         <label className="flex items-center gap-2 text-[11px]" style={{ color: 'var(--text-primary)' }}>
                             <input
                                 type="checkbox"
@@ -422,16 +424,16 @@ function MetricCard({
                                 disabled={source !== 'datapoint'}
                                 onChange={(e) => onChange({ inChart: e.target.checked ? true : undefined })}
                             />
-                            Als eigene Reihe zeichnen
+                            {t('cfg.climate.metrics.inChart')}
                         </label>
                         {source !== 'datapoint' && (
                             <p className="text-[10px] mt-1" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
-                                Nur Datenpunkte haben einen Verlauf — gerechnete Werte nicht.
+                                {t('cfg.climate.metrics.inChartHint')}
                             </p>
                         )}
                         {metric.inChart && (
                             <div className="mt-1.5">
-                                <Field label="Achse">
+                                <Field label={t('cfg.climate.metrics.axis')}>
                                     <select
                                         value={metric.chartAxis ?? 'left'}
                                         onChange={(e) =>
@@ -440,11 +442,11 @@ function MetricCard({
                                         className={cls}
                                         style={inputStyle}
                                     >
-                                        <option value="left">Links (wie die Temperatur)</option>
-                                        <option value="right">Rechts (eigene Skala)</option>
+                                        <option value="left">{t('cfg.climate.metrics.axisLeft')}</option>
+                                        <option value="right">{t('cfg.climate.metrics.axisRight')}</option>
                                     </select>
                                 </Field>
-                                <Field label="Form">
+                                <Field label={t('cfg.climate.metrics.shape')}>
                                     <select
                                         value={metric.chartType ?? 'line'}
                                         onChange={(e) =>
@@ -453,8 +455,8 @@ function MetricCard({
                                         className={cls}
                                         style={inputStyle}
                                     >
-                                        <option value="line">Linie</option>
-                                        <option value="area">Fläche</option>
+                                        <option value="line">{t('echart.line')}</option>
+                                        <option value="area">{t('echart.area')}</option>
                                     </select>
                                 </Field>
                             </div>
@@ -503,8 +505,7 @@ export function ClimateMetricsEditor({
     return (
         <div>
             <p className="text-[11px] mb-2" style={{ color: 'var(--text-secondary)' }}>
-                Jeder Eintrag ist ein weiterer Messwert der Kachel — CO₂, VOC, Taupunkt, Helligkeit, Bewegung. Soll,
-                Feuchte und Luftdruck bleiben in ihren eigenen Feldern im Options-Panel.
+                {t('cfg.climate.metrics.intro')}
             </p>
 
             <div className="space-y-1.5">
@@ -526,7 +527,7 @@ export function ClimateMetricsEditor({
 
             {metrics.length === 0 && (
                 <p className="text-[11px] py-3 text-center" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
-                    Noch kein weiterer Wert.
+                    {t('cfg.climate.metrics.empty')}
                 </p>
             )}
 
@@ -539,7 +540,7 @@ export function ClimateMetricsEditor({
                     border: '1px solid color-mix(in srgb, var(--accent) 40%, transparent)',
                 }}
             >
-                <Plus size={12} /> Wert hinzufügen
+                <Plus size={12} /> {t('alarm.cfg.stateMap.add')}
             </button>
 
             {adding && (

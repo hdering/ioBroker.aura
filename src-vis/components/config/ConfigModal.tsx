@@ -5,6 +5,7 @@ import { usePortalTarget } from '../../contexts/PortalTargetContext';
 import { OverlayZContext } from '../../contexts/OverlayZContext';
 import { clampModalPos, usePersistedModalSize } from '../../utils/modalGeometry';
 import { useEscapeLayer } from '../../utils/escapeStack';
+import { useT } from '../../i18n';
 
 /**
  * Popup for sub-editors of a widget's options panel (battery assignment, name filters, …).
@@ -34,6 +35,7 @@ export function ConfigModal({
     onClose: () => void;
     children: React.ReactNode;
 }) {
+    const t = useT();
     const portalTarget = usePortalTarget();
     const panelRef = useRef<HTMLDivElement>(null);
     // null = stay centered via CSS; once dragged, holds an absolute pixel position.
@@ -142,7 +144,7 @@ export function ConfigModal({
                             border: '1px solid var(--app-border)',
                             color: 'var(--text-secondary)',
                         }}
-                        title="Schließen"
+                        title={t('common.close')}
                     >
                         <X size={16} />
                     </button>
@@ -155,7 +157,7 @@ export function ConfigModal({
                 {storageKey && (
                     <div
                         onMouseDown={onResizeMouseDown}
-                        title="Größe ändern"
+                        title={t('cfg.misc.resize')}
                         className="absolute bottom-0 right-0 cursor-nwse-resize select-none"
                         style={{
                             // 20px: the panel's rounded corner clips the outermost few pixels,

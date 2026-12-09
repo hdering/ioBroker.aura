@@ -1,4 +1,5 @@
 import { Power } from 'lucide-react';
+import { useT } from '../../i18n';
 import { useDatapoint } from '../../hooks/useDatapoint';
 import { asPinAction, runAsOne, useWidgetPinGate } from '../../hooks/widgetPinGate';
 import { useIoBroker } from '../../hooks/useIoBroker';
@@ -27,6 +28,7 @@ function parseVal(raw: string | undefined, fallback: boolean): boolean | number 
 }
 
 export function SwitchWidget({ config }: WidgetProps) {
+    const t = useT();
     const { value } = useDatapoint(config.datapoint);
     const { setState } = useIoBroker();
     const layout = config.layout ?? 'default';
@@ -104,7 +106,9 @@ export function SwitchWidget({ config }: WidgetProps) {
     const stateImage = isOn ? onImage : offImage;
     // A condition rule may replace the state text ("Anzeige überschreiben"). It also
     // drives the accessible name, so what is read out matches what is shown.
-    const stateLabel = valueHidden(config) ? '' : (valueTextOverride(config) ?? (isOn ? 'AN' : 'AUS'));
+    const stateLabel = valueHidden(config)
+        ? ''
+        : (valueTextOverride(config) ?? t(isOn ? 'toggle.onCaps' : 'toggle.offCaps'));
 
     // Bedienelement für Icon- oder Bild-Modus (gemeinsamer Button-Wrapper)
     const iconControlButton = (extraClass = '') => (
@@ -140,7 +144,9 @@ export function SwitchWidget({ config }: WidgetProps) {
     // Button mode: per-state caption and colours, falling back to the state text and the accent.
     const buttonPad = useScaledPx((o.buttonSize as number) ?? 4);
     const buttonCaption =
-        ((isOn ? o.onText : o.offText) as string | undefined) || valueTextOverride(config) || (isOn ? 'AN' : 'AUS');
+        ((isOn ? o.onText : o.offText) as string | undefined) ||
+        valueTextOverride(config) ||
+        t(isOn ? 'toggle.onCaps' : 'toggle.offCaps');
     const buttonControl = (extraClass = '') => (
         <button
             onClick={handleToggle}

@@ -1,3 +1,4 @@
+import { t, type TranslationKey } from '../i18n';
 /**
  * How an iframe widget splits pointer events between its embedded document and
  * the widget's own click action.
@@ -15,11 +16,15 @@
  */
 export type IframeInteractionMode = 'action' | 'content' | 'contentOnly';
 
-export const IFRAME_INTERACTION_MODES: { value: IframeInteractionMode; label: string }[] = [
-    { value: 'action', label: 'Nur Klick-Aktion (Inhalt gesperrt)' },
-    { value: 'content', label: 'Inhalt bedienbar + Aktions-Button' },
-    { value: 'contentOnly', label: 'Nur Inhalt, Klick-Aktion wirkungslos (veraltet)' },
-];
+/** The modes; `label` is read in the frontend language (getter). */
+export const IFRAME_INTERACTION_MODES: { value: IframeInteractionMode; label: string }[] = (
+    ['action', 'content', 'contentOnly'] as const
+).map((value) => ({
+    value,
+    get label() {
+        return t(`iframeInteraction.${value}` as TranslationKey);
+    },
+}));
 
 /**
  * `contentOnly` only ever produced "click action configured, but it never fires" —

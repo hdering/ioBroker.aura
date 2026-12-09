@@ -1,5 +1,6 @@
 import { lazy, Suspense, useRef, useState, type ComponentProps } from 'react';
 import { Database } from 'lucide-react';
+import { useT } from '../../../i18n';
 
 // Lazy: the dialog pulls in the whole per-entry editor tree (EntryControlsConfig
 // alone is ~870 lines) and is only needed once the user actually opens it.
@@ -15,11 +16,12 @@ type ModalProps = ComponentProps<typeof DatapointManagerModal>;
  * NameDisplayFields so both sub-editors read as the same kind of control.
  */
 export function DatapointManagerField({
-    label = 'Datenpunkte verwalten',
+    label,
     hint,
     count,
     ...modalProps
 }: Omit<ModalProps, 'onClose'> & { label?: string; hint?: string; count: number }) {
+    const t = useT();
     const [open, setOpen] = useState(false);
     const buttonRef = useRef<HTMLButtonElement>(null);
 
@@ -36,7 +38,7 @@ export function DatapointManagerField({
                 }}
             >
                 <span className="flex items-center gap-1.5">
-                    <Database size={13} /> {label}
+                    <Database size={13} /> {label ?? t('echart.manageSeries')}
                 </span>
                 <span
                     className="text-[10px] px-1.5 py-0.5 rounded-full"
@@ -57,7 +59,7 @@ export function DatapointManagerField({
                 <Suspense
                     fallback={
                         <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                            Lädt …
+                            {t('design.icons.preloading')}
                         </div>
                     }
                 >

@@ -68,7 +68,7 @@ export function ListSortSection({
                     }}
                 >
                     <span className="flex items-center gap-1.5">
-                        <ArrowDownUp size={13} /> Sortierung
+                        <ArrowDownUp size={13} /> {t('cfg.list.sort.title')}
                     </span>
                     <span
                         className="text-[10px] px-1.5 py-0.5 rounded-full"
@@ -81,7 +81,7 @@ export function ListSortSection({
                     </span>
                 </button>
                 <p className="text-[11px] mt-1" style={{ color: 'var(--text-secondary)', opacity: 0.8 }}>
-                    {summary || 'Ohne Kriterium bleibt die konfigurierte Reihenfolge.'}
+                    {summary || t('cfg.list.sort.summaryNone')}
                 </p>
             </div>
 
@@ -89,7 +89,7 @@ export function ListSortSection({
                 <Suspense
                     fallback={
                         <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                            Lädt …
+                            {t('design.icons.preloading')}
                         </div>
                     }
                 >

@@ -9,7 +9,7 @@
  * clicked.
  */
 import { buildFilterChoices, type ListFilterOptions } from '../../../utils/listFilter';
-import { useT } from '../../../i18n';
+import { useT, type TranslationKey } from '../../../i18n';
 import { NS } from '../../../utils/namespace';
 
 export interface PublishSectionOptions extends ListFilterOptions {
@@ -24,11 +24,11 @@ const iSty: React.CSSProperties = {
     border: '1px solid var(--app-border)',
 };
 
-const STATES: { key: string; hint: string }[] = [
-    { key: 'count', hint: 'Anzahl' },
-    { key: 'items', hint: 'Liste als JSON' },
-    { key: 'text', hint: 'Zeilen „Raum: Name (Wert)“' },
-    { key: 'ts', hint: 'letzte Änderung' },
+const STATES: { key: string; hintKey: TranslationKey }[] = [
+    { key: 'count', hintKey: 'cfg.list.publish.hintCount' },
+    { key: 'items', hintKey: 'cfg.list.publish.hintItems' },
+    { key: 'text', hintKey: 'cfg.list.publish.hintText' },
+    { key: 'ts', hintKey: 'cfg.list.publish.hintTs' },
 ];
 
 export function PublishSection({
@@ -51,7 +51,7 @@ export function PublishSection({
         <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">
                 <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                    In ioBroker veröffentlichen (Anzahl + Liste)
+                    {t('cfg.list.publish.toggle')}
                 </label>
                 <button
                     onClick={() => setOpts({ publishCount: !on })}
@@ -69,7 +69,7 @@ export function PublishSection({
                     {kind !== 'status' && (
                         <div>
                             <label className="text-[10px] block mb-0.5" style={{ color: 'var(--text-secondary)' }}>
-                                Filter für die Veröffentlichung
+                                {t('cfg.list.publish.filter')}
                             </label>
                             <select
                                 value={opts.publishFilter ?? ''}
@@ -77,7 +77,9 @@ export function PublishSection({
                                 className="w-full text-[11px] rounded px-2 py-1.5 focus:outline-none"
                                 style={iSty}
                             >
-                                <option value="">Wie Filter im Frontend ({startLabel})</option>
+                                <option value="">
+                                    {t('cfg.list.publish.filterAsFrontend', { label: startLabel })}
+                                </option>
                                 {choices.map((c) => (
                                     <option key={c.key} value={c.key}>
                                         {c.label}
@@ -92,22 +94,22 @@ export function PublishSection({
                                 key={s.key}
                                 className="text-[10px] font-mono truncate"
                                 style={{ color: 'var(--text-secondary)' }}
-                                title={s.hint}
+                                title={t(s.hintKey)}
                             >
                                 {NS}.lists.{widgetId}.{s.key}
                                 <span className="font-sans" style={{ opacity: 0.7 }}>
                                     {' '}
-                                    – {s.hint}
+                                    – {t(s.hintKey)}
                                 </span>
                             </p>
                         ))}
                     </div>
                     <p className="text-[10px]" style={{ color: 'var(--text-secondary)', opacity: 0.8 }}>
                         {kind === 'status'
-                            ? 'Der Adapter rechnet selbst, auch ohne geöffneten Browser. Welche Datenpunkte dazugehören, erfährt er beim ersten Öffnen des Dashboards nach dem Speichern.'
+                            ? t('cfg.list.publish.noteStatus')
                             : kind === 'autolist'
-                              ? 'Der Adapter rechnet selbst, auch ohne geöffneten Browser. Die Suche bleibt im Browser: neue Geräte kommen nach dem nächsten Öffnen des Dashboards dazu.'
-                              : 'Der Adapter rechnet selbst, auch ohne geöffneten Browser. Die Suche im Frontend zählt nie mit.'}
+                              ? t('cfg.list.publish.noteAutolist')
+                              : t('cfg.list.publish.noteList')}
                     </p>
                 </>
             )}

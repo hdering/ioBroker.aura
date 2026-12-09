@@ -191,11 +191,11 @@ export function JsonTableConfig({ config, datapoint, options: o, onChange, mainD
 
     /** What the first row's cell will look like - also says when a value is no time at all. */
     const previewFormat = (col: JsonColumnDef, sample: unknown): string => {
-        if (sample === null || sample === undefined || sample === '') return 'Kein Beispielwert';
+        if (sample === null || sample === undefined || sample === '') return t('cfg.jsonTable.noSample');
         const value = applyValueTransform(sample, col.valueFactor, col.valueOffset);
         return (
             formatTimeDisplay(value, col.valueTimeFormat ?? 'datetime', t, col.valueTimePattern) ??
-            'Wert ist keine Zeit'
+            t('cfg.valueTransform.notATime')
         );
     };
 
@@ -298,7 +298,7 @@ export function JsonTableConfig({ config, datapoint, options: o, onChange, mainD
     // Columns a sort rule can read: the configured ones (hidden ones too — a hidden
     // timestamp is a fine sort key) plus whatever else the data holds.
     const sortKeys = [...new Set([...colDefs.map((c) => c.key), ...(liveTable?.headers ?? [])])];
-    const visibleFields: VisibleField[] = [{ key: 'showSearch', label: 'Suche', def: false }];
+    const visibleFields: VisibleField[] = [{ key: 'showSearch', label: t('cfg.jsonTable.search'), def: false }];
 
     return (
         <>
@@ -307,15 +307,15 @@ export function JsonTableConfig({ config, datapoint, options: o, onChange, mainD
                 {mainDpField}
             </ConfigSection>
             <ConfigSection title={t('cfg.section.settings')} sectionKey="settings">
-                <SubGroup title="Zeilen & Sortierung">
+                <SubGroup title={t('cfg.jsonTable.rowsSorting')}>
                     {/* Sortable columns */}
                     <div className="flex items-center justify-between">
                         <div>
                             <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                                Sortierbar
+                                {t('cfg.jsonTable.sortable')}
                             </label>
                             <p className="text-[10px]" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
-                                Klick auf Spaltenkopf sortiert (auf/ab/aus)
+                                {t('cfg.jsonTable.sortableHint')}
                             </p>
                         </div>
                         <Toggle value={boolOpt('sortable', false)} onToggle={() => toggleOpt('sortable', false)} />
@@ -333,7 +333,7 @@ export function JsonTableConfig({ config, datapoint, options: o, onChange, mainD
                     {/* Max rows */}
                     <div>
                         <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                            Max. Zeilen (0 = alle)
+                            {t('cfg.jsonTable.maxRows')}
                         </label>
                         <input
                             type="number"
@@ -346,28 +346,28 @@ export function JsonTableConfig({ config, datapoint, options: o, onChange, mainD
                         />
                     </div>
                 </SubGroup>
-                <SubGroup title="Spalten">
+                <SubGroup title={t('historytable.cfg.columns')}>
                     {/* ── Columns editor ── */}
                     <div className="mt-1">
                         <div className="flex items-center justify-between mb-1.5">
                             <label className="text-[11px] font-medium" style={{ color: 'var(--text-secondary)' }}>
-                                Spalten ({colDefs.length === 0 ? 'auto' : colDefs.length})
+                                {t('historytable.cfg.columns')} ({colDefs.length === 0 ? 'auto' : colDefs.length})
                             </label>
                             <button
                                 onClick={loadFromDatapoint}
                                 disabled={!datapoint || loading}
                                 className="flex items-center gap-1 px-2 py-1 rounded text-[10px] transition-opacity disabled:opacity-40"
                                 style={{ background: 'var(--app-border)', color: 'var(--text-primary)' }}
-                                title="Spalten aus aktuellem Datenpunkt-Wert laden"
+                                title={t('cfg.jsonTable.loadColumnsTitle')}
                             >
                                 <RefreshCw size={9} className={loading ? 'animate-spin' : ''} />
-                                Laden
+                                {t('cfg.jsonTable.load')}
                             </button>
                         </div>
 
                         {colDefs.length === 0 && (
                             <p className="text-[10px] mb-2" style={{ color: 'var(--text-secondary)', opacity: 0.6 }}>
-                                Keine Spalten konfiguriert – Reihenfolge und Namen werden aus den JSON-Daten übernommen.
+                                {t('cfg.jsonTable.noColumns')}
                             </p>
                         )}
 
@@ -416,7 +416,7 @@ export function JsonTableConfig({ config, datapoint, options: o, onChange, mainD
                                         type="text"
                                         value={col.label ?? ''}
                                         onChange={(e) => updateCol(idx, { label: e.target.value || undefined })}
-                                        placeholder={`Anzeigename (Standard: ${col.key})`}
+                                        placeholder={t('cfg.jsonTable.displayNamePh', { key: col.key })}
                                         className={jCls}
                                         style={jSty}
                                     />
@@ -435,7 +435,7 @@ export function JsonTableConfig({ config, datapoint, options: o, onChange, mainD
                                                 }
                                             />
                                             <span className="text-[10px]" style={{ color: 'var(--text-secondary)' }}>
-                                                Bild
+                                                {t('widget.image')}
                                             </span>
                                         </label>
                                         <label className="flex items-center gap-1.5 cursor-pointer">
@@ -459,7 +459,7 @@ export function JsonTableConfig({ config, datapoint, options: o, onChange, mainD
                                         {!col.mapValues && (
                                             <label
                                                 className="flex items-center gap-1.5 cursor-pointer"
-                                                title="mdi:..., material-symbols:..., lucide:... inline rendern"
+                                                title={t('cfg.jsonTable.iconsTitle')}
                                             >
                                                 <Toggle
                                                     value={col.iconify ?? false}
@@ -475,7 +475,7 @@ export function JsonTableConfig({ config, datapoint, options: o, onChange, mainD
                                                     className="text-[10px]"
                                                     style={{ color: 'var(--text-secondary)' }}
                                                 >
-                                                    Icons
+                                                    {t('layouts.subtab.icons')}
                                                 </span>
                                             </label>
                                         )}
@@ -485,16 +485,16 @@ export function JsonTableConfig({ config, datapoint, options: o, onChange, mainD
                                                 onToggle={() => updateCol(idx, { hidden: !(col.hidden ?? false) })}
                                             />
                                             <span className="text-[10px]" style={{ color: 'var(--text-secondary)' }}>
-                                                Ausblenden
+                                                {t('historytable.cfg.colHidden')}
                                             </span>
                                         </label>
                                         <label
                                             className="flex items-center gap-1.5 cursor-pointer"
-                                            title="Hintergrund- und Textfarbe der Spaltenzellen"
+                                            title={t('cfg.jsonTable.colorsTitle')}
                                         >
                                             <Toggle value={colorShown(col)} onToggle={() => toggleColor(idx, col)} />
                                             <span className="text-[10px]" style={{ color: 'var(--text-secondary)' }}>
-                                                Farben
+                                                {t('historytable.cfg.colColors')}
                                             </span>
                                         </label>
                                         {/* A path or markup is nothing a value format could sensibly touch,
@@ -503,7 +503,7 @@ export function JsonTableConfig({ config, datapoint, options: o, onChange, mainD
                                             <>
                                                 <label
                                                     className="flex items-center gap-1.5 cursor-pointer"
-                                                    title="Bestimmte Werte als Icon und/oder Text in eigener Farbe anzeigen"
+                                                    title={t('cfg.jsonTable.mapValuesTitle')}
                                                 >
                                                     <Toggle
                                                         value={col.mapValues ?? false}
@@ -517,12 +517,12 @@ export function JsonTableConfig({ config, datapoint, options: o, onChange, mainD
                                                         className="text-[10px]"
                                                         style={{ color: 'var(--text-secondary)' }}
                                                     >
-                                                        Zuordnung
+                                                        {t('cfg.jsonTable.mapValues')}
                                                     </span>
                                                 </label>
                                                 <label
                                                     className="flex items-center gap-1.5 cursor-pointer"
-                                                    title="Zeitstempel als Datum / Uhrzeit anzeigen"
+                                                    title={t('cfg.jsonTable.timeTitle')}
                                                 >
                                                     <Toggle
                                                         value={timeShown(col)}
@@ -532,12 +532,12 @@ export function JsonTableConfig({ config, datapoint, options: o, onChange, mainD
                                                         className="text-[10px]"
                                                         style={{ color: 'var(--text-secondary)' }}
                                                     >
-                                                        Datum/Zeit
+                                                        {t('historytable.cfg.colTime')}
                                                     </span>
                                                 </label>
                                                 <label
                                                     className="flex items-center gap-1.5 cursor-pointer"
-                                                    title="Zahlen umrechnen, runden und mit Tausendertrennzeichen versehen"
+                                                    title={t('cfg.jsonTable.convertTitle')}
                                                 >
                                                     <Toggle
                                                         value={convertShown(col)}
@@ -547,7 +547,7 @@ export function JsonTableConfig({ config, datapoint, options: o, onChange, mainD
                                                         className="text-[10px]"
                                                         style={{ color: 'var(--text-secondary)' }}
                                                     >
-                                                        Zahlenformat
+                                                        {t('echart.formatTab')}
                                                     </span>
                                                 </label>
                                             </>
@@ -562,10 +562,10 @@ export function JsonTableConfig({ config, datapoint, options: o, onChange, mainD
                                                 className="text-[11px] px-2 py-1 rounded-lg hover:opacity-80"
                                                 style={{ ...jSty, color: 'var(--text-secondary)' }}
                                             >
-                                                Zuordnungen bearbeiten ({col.valueMap?.length ?? 0})
+                                                {t('cfg.jsonTable.editMappings', { n: col.valueMap?.length ?? 0 })}
                                             </button>
                                             <span className="text-[10px]" style={hintSty}>
-                                                Nicht zugeordnete Werte erscheinen unverändert
+                                                {t('cfg.jsonTable.unmappedHint')}
                                             </span>
                                         </div>
                                     )}
@@ -573,7 +573,7 @@ export function JsonTableConfig({ config, datapoint, options: o, onChange, mainD
                                     <div className="flex items-center gap-2 flex-wrap">
                                         <div className="flex items-center gap-1">
                                             <label className="text-[10px]" style={{ color: 'var(--text-secondary)' }}>
-                                                Breite
+                                                {t('historytable.cfg.colWidth')}
                                             </label>
                                             <input
                                                 type="number"
@@ -612,7 +612,7 @@ export function JsonTableConfig({ config, datapoint, options: o, onChange, mainD
                                                             background: active ? 'var(--accent)' : 'var(--app-border)',
                                                             color: active ? '#fff' : 'var(--text-secondary)',
                                                         }}
-                                                        title={`Ausrichtung: ${val}`}
+                                                        title={t('cfg.jsonTable.alignTitle', { align: val })}
                                                     >
                                                         <Ico size={12} />
                                                     </button>
@@ -625,7 +625,7 @@ export function JsonTableConfig({ config, datapoint, options: o, onChange, mainD
                                                 onToggle={() => updateCol(idx, { wrap: !(col.wrap ?? false) })}
                                             />
                                             <span className="text-[10px]" style={{ color: 'var(--text-secondary)' }}>
-                                                Umbruch
+                                                {t('historytable.cfg.colWrap')}
                                             </span>
                                         </label>
                                     </div>
@@ -637,7 +637,7 @@ export function JsonTableConfig({ config, datapoint, options: o, onChange, mainD
                                                     className="text-[10px] block mb-1"
                                                     style={{ color: 'var(--text-secondary)' }}
                                                 >
-                                                    Präfix
+                                                    {t('historytable.cfg.colPrefix')}
                                                 </label>
                                                 <input
                                                     type="text"
@@ -645,7 +645,7 @@ export function JsonTableConfig({ config, datapoint, options: o, onChange, mainD
                                                     onChange={(e) =>
                                                         updateCol(idx, { prefix: e.target.value || undefined })
                                                     }
-                                                    placeholder="z.B. €"
+                                                    placeholder={t('cfg.jsonTable.prefixPh')}
                                                     className={jCls}
                                                     style={jSty}
                                                 />
@@ -655,7 +655,7 @@ export function JsonTableConfig({ config, datapoint, options: o, onChange, mainD
                                                     className="text-[10px] block mb-1"
                                                     style={{ color: 'var(--text-secondary)' }}
                                                 >
-                                                    Suffix
+                                                    {t('historytable.cfg.colSuffix')}
                                                 </label>
                                                 <input
                                                     type="text"
@@ -663,7 +663,7 @@ export function JsonTableConfig({ config, datapoint, options: o, onChange, mainD
                                                     onChange={(e) =>
                                                         updateCol(idx, { suffix: e.target.value || undefined })
                                                     }
-                                                    placeholder="z.B. °C"
+                                                    placeholder={t('cfg.jsonTable.suffixPh')}
                                                     className={jCls}
                                                     style={jSty}
                                                 />
@@ -675,8 +675,8 @@ export function JsonTableConfig({ config, datapoint, options: o, onChange, mainD
                                         <div className="flex items-center gap-3 flex-wrap">
                                             {(
                                                 [
-                                                    ['cellBg', 'Hintergrund', '#6366f1'],
-                                                    ['cellColor', 'Textfarbe', '#ffffff'],
+                                                    ['cellBg', t('historytable.cfg.colBg'), '#6366f1'],
+                                                    ['cellColor', t('historytable.cfg.colText'), '#ffffff'],
                                                 ] as const
                                             ).map(([field, label, fallback]) => (
                                                 <div key={field} className="flex items-center gap-1.5">
@@ -702,7 +702,7 @@ export function JsonTableConfig({ config, datapoint, options: o, onChange, mainD
                                                             onClick={() => updateCol(idx, { [field]: undefined })}
                                                             className="p-0.5 rounded hover:opacity-70"
                                                             style={{ color: 'var(--text-secondary)' }}
-                                                            title="Farbe entfernen"
+                                                            title={t('historytable.cfg.removeColor')}
                                                         >
                                                             <X size={11} />
                                                         </button>
@@ -736,7 +736,7 @@ export function JsonTableConfig({ config, datapoint, options: o, onChange, mainD
                                                         {t(pr.labelKey)}
                                                     </option>
                                                 ))}
-                                                <option value="custom">Eigenes Format…</option>
+                                                <option value="custom">{t('historytable.cfg.colCustomPattern')}</option>
                                             </select>
                                             {col.valueTimeFormat === 'custom' && (
                                                 <div>
@@ -753,20 +753,18 @@ export function JsonTableConfig({ config, datapoint, options: o, onChange, mainD
                                                         style={jSty}
                                                     />
                                                     <p className="text-[9px] mt-1" style={hintSty}>
-                                                        Tokens: HH mm ss · dd MM yyyy yy · EEEE (Wochentag) · EE · MMMM
-                                                        (Monat) · ww (KW)
+                                                        {t('cfg.valueTransform.timeTokens')}
                                                     </p>
                                                 </div>
                                             )}
                                             <p className="text-[10px]" style={{ color: 'var(--text-secondary)' }}>
-                                                Vorschau:{' '}
+                                                {t('cfg.valueTransform.preview')}{' '}
                                                 <span style={{ color: 'var(--text-primary)' }}>
                                                     {previewFormat(col, sampleRow?.[col.key])}
                                                 </span>
                                             </p>
                                             <p className="text-[9px]" style={hintSty}>
-                                                Zeitstempel (Sekunden/Millisekunden), ISO-Zeitangaben und HH:mm werden
-                                                automatisch erkannt.
+                                                {t('cfg.valueTransform.timeAutoHint')}
                                             </p>
                                         </div>
                                     )}
@@ -780,7 +778,7 @@ export function JsonTableConfig({ config, datapoint, options: o, onChange, mainD
                                             <div className="flex items-end gap-2">
                                                 <div className="flex-1 min-w-0">
                                                     <label className="text-[9px] block mb-0.5 truncate" style={hintSty}>
-                                                        Umrechnung
+                                                        {t('cfg.valueTransform.conversion')}
                                                     </label>
                                                     <select
                                                         value={selectedTransformPreset(
@@ -806,12 +804,12 @@ export function JsonTableConfig({ config, datapoint, options: o, onChange, mainD
                                                                 {t(pr.labelKey)}
                                                             </option>
                                                         ))}
-                                                        <option value="custom">Eigene…</option>
+                                                        <option value="custom">{t('cfg.valueTransform.custom')}</option>
                                                     </select>
                                                 </div>
                                                 <div className="w-32 shrink-0">
                                                     <label className="text-[9px] block mb-0.5" style={hintSty}>
-                                                        Nachkommastellen
+                                                        {t('hdr.decimals')}
                                                     </label>
                                                     <input
                                                         type="number"
@@ -829,14 +827,14 @@ export function JsonTableConfig({ config, datapoint, options: o, onChange, mainD
                                                                           ),
                                                             })
                                                         }
-                                                        placeholder="unverändert"
+                                                        placeholder={t('cond.setUnchanged')}
                                                         className={fmtCls}
                                                         style={jSty}
                                                     />
                                                 </div>
                                                 <div className="flex-1 min-w-0">
                                                     <label className="text-[9px] block mb-0.5 truncate" style={hintSty}>
-                                                        Tausendertrennzeichen
+                                                        {t('cfg.valueTransform.thousandsSep')}
                                                     </label>
                                                     <select
                                                         value={col.numberFormat ?? 'global'}
@@ -852,15 +850,17 @@ export function JsonTableConfig({ config, datapoint, options: o, onChange, mainD
                                                         style={jSty}
                                                     >
                                                         <option value="global">
-                                                            Global (
+                                                            {t('config.numberFormat.global')} (
                                                             {globalNumFmt && globalNumFmt !== 'plain'
                                                                 ? NUMBER_FORMAT_SAMPLES[globalNumFmt]
-                                                                : 'ohne'}
+                                                                : t('cfg.valueTransform.noSeparator')}
                                                             )
                                                         </option>
                                                         {NUMBER_FORMATS.map((f) => (
                                                             <option key={f} value={f}>
-                                                                {f === 'plain' ? 'ohne' : NUMBER_FORMAT_SAMPLES[f]}
+                                                                {f === 'plain'
+                                                                    ? t('cfg.valueTransform.noSeparator')
+                                                                    : NUMBER_FORMAT_SAMPLES[f]}
                                                             </option>
                                                         ))}
                                                     </select>
@@ -874,7 +874,7 @@ export function JsonTableConfig({ config, datapoint, options: o, onChange, mainD
                                                 <div className="flex items-center gap-2">
                                                     <div className="flex-1">
                                                         <label className="text-[9px] block mb-0.5" style={hintSty}>
-                                                            Faktor
+                                                            {t('cfg.valueTransform.factorShort')}
                                                         </label>
                                                         <input
                                                             type="number"
@@ -917,7 +917,7 @@ export function JsonTableConfig({ config, datapoint, options: o, onChange, mainD
                                                 </div>
                                             )}
                                             <p className="text-[9px]" style={hintSty}>
-                                                Nur für die Anzeige. Anzeige = Wert × Faktor + Offset
+                                                {t('cfg.valueTransform.displayOnlyHint')}
                                             </p>
                                         </div>
                                     )}
@@ -929,7 +929,7 @@ export function JsonTableConfig({ config, datapoint, options: o, onChange, mainD
                                                     className="text-[10px]"
                                                     style={{ color: 'var(--text-secondary)' }}
                                                 >
-                                                    Bildgröße (px)
+                                                    {t('cfg.jsonTable.imageSize')}
                                                 </label>
                                                 <input
                                                     type="number"
@@ -950,7 +950,7 @@ export function JsonTableConfig({ config, datapoint, options: o, onChange, mainD
                                                     className="text-[10px] block mb-1"
                                                     style={{ color: 'var(--text-secondary)' }}
                                                 >
-                                                    Pfad-Präfix (überschreibt globale Admin-URL)
+                                                    {t('cfg.jsonTable.pathPrefix')}
                                                 </label>
                                                 <input
                                                     type="text"
@@ -958,7 +958,7 @@ export function JsonTableConfig({ config, datapoint, options: o, onChange, mainD
                                                     onChange={(e) =>
                                                         updateCol(idx, { imagePathPrefix: e.target.value || undefined })
                                                     }
-                                                    placeholder="z.B. http://192.168.1.10:8081"
+                                                    placeholder={t('cfg.jsonTable.pathPrefixPh')}
                                                     className={jCls}
                                                     style={jSty}
                                                 />
@@ -966,7 +966,7 @@ export function JsonTableConfig({ config, datapoint, options: o, onChange, mainD
                                                     className="text-[9px] mt-0.5"
                                                     style={{ color: 'var(--text-secondary)', opacity: 0.7 }}
                                                 >
-                                                    Leer lassen, wenn die Zellwerte schon vollständige Pfade enthalten.
+                                                    {t('cfg.jsonTable.pathPrefixHint')}
                                                 </p>
                                                 <ImagePathHint className="mt-1.5" />
                                             </div>
@@ -978,7 +978,7 @@ export function JsonTableConfig({ config, datapoint, options: o, onChange, mainD
                                                 className="text-[10px] shrink-0"
                                                 style={{ color: 'var(--text-secondary)' }}
                                             >
-                                                HTML-Breite
+                                                {t('cfg.jsonTable.htmlWidth')}
                                             </label>
                                             <select
                                                 value={col.htmlWidth ?? (col.htmlFill ? 'fill' : 'auto')}
@@ -990,11 +990,11 @@ export function JsonTableConfig({ config, datapoint, options: o, onChange, mainD
                                                 }
                                                 className={`${jCls} flex-1`}
                                                 style={jSty}
-                                                title="Wie das HTML die Spaltenbreite nutzt"
+                                                title={t('cfg.jsonTable.htmlWidthTitle')}
                                             >
-                                                <option value="auto">Inhalt (eigene Breite)</option>
-                                                <option value="fill">Spalte füllen</option>
-                                                <option value="scale">Proportional (längster Wert füllt)</option>
+                                                <option value="auto">{t('cfg.jsonTable.htmlWidthAuto')}</option>
+                                                <option value="fill">{t('cfg.jsonTable.htmlWidthFill')}</option>
+                                                <option value="scale">{t('cfg.jsonTable.htmlWidthScale')}</option>
                                             </select>
                                         </div>
                                     )}
@@ -1003,8 +1003,9 @@ export function JsonTableConfig({ config, datapoint, options: o, onChange, mainD
                                             className="text-[9px]"
                                             style={{ color: 'var(--text-secondary)', opacity: 0.7 }}
                                         >
-                                            Lokale Bilder in <code>{'<img>'}</code> via <code>aura-file:</code>-Präfix,
-                                            z.B.{' '}
+                                            {t('cfg.jsonTable.htmlImgHint1')} <code>{'<img>'}</code>{' '}
+                                            {t('cfg.jsonTable.htmlImgHint2')} <code>aura-file:</code>
+                                            {t('cfg.jsonTable.htmlImgHint3')}{' '}
                                             <code>
                                                 {
                                                     '<img src="aura-file:/opt/iobroker/iobroker-data/files/vis.0/Aura/icon.png">'
@@ -1023,7 +1024,7 @@ export function JsonTableConfig({ config, datapoint, options: o, onChange, mainD
                                 value={newKey}
                                 onChange={(e) => setNewKey(e.target.value)}
                                 onKeyDown={(e) => e.key === 'Enter' && addColumn()}
-                                placeholder="Spalten-Key (z.B. name)"
+                                placeholder={t('cfg.jsonTable.newKeyPh')}
                                 className={`${jCls} flex-1`}
                                 style={jSty}
                             />
@@ -1041,24 +1042,24 @@ export function JsonTableConfig({ config, datapoint, options: o, onChange, mainD
             </ConfigSection>
             <ConfigSection title={t('cfg.section.look')} sectionKey="look">
                 <>
-                    <SubGroup title="Kopf- & Fußzeile">
+                    <SubGroup title={t('cfg.jsonTable.headerFooter')}>
                         <div data-testid="jsontable-header">
                             <ToggleRow
-                                label="Kopfzeile"
+                                label={t('hdr.title')}
                                 on={boolOpt('showHeader', true)}
                                 onChange={(v) => set({ showHeader: v })}
                             >
                                 {boolOpt('showHeader', true) && (
                                     <>
                                         <ColorField
-                                            label="Header-Hintergrund"
+                                            label={t('cfg.jsonTable.headerBg')}
                                             value={o.headerBg as string | undefined}
                                             fallback="var(--accent)"
                                             pickerFallback="#6366f1"
                                             onChange={(v) => set({ headerBg: v })}
                                         />
                                         <ColorField
-                                            label="Header-Textfarbe"
+                                            label={t('cfg.jsonTable.headerColor')}
                                             value={o.headerColor as string | undefined}
                                             fallback="#ffffff"
                                             pickerFallback="#ffffff"
@@ -1070,43 +1071,43 @@ export function JsonTableConfig({ config, datapoint, options: o, onChange, mainD
                         </div>
                         <div data-testid="jsontable-footer">
                             <ToggleRow
-                                label="Fußzeile (letzte Zeile)"
-                                hint="Letzte Datenzeile, z. B. eine Summe – bleibt beim Sortieren und Suchen unten"
+                                label={t('cfg.jsonTable.footerRow')}
+                                hint={t('cfg.jsonTable.footerRowHint')}
                                 on={boolOpt('footerRow', false)}
                                 onChange={(v) => set({ footerRow: v })}
                             >
                                 {boolOpt('footerRow', false) && (
                                     <>
                                         <ColorField
-                                            label="Fußzeile Hintergrund"
+                                            label={t('cfg.jsonTable.footerBg')}
                                             value={o.footerBg as string | undefined}
                                             fallback="var(--app-bg)"
                                             pickerFallback="#1e1e2e"
                                             onChange={(v) => set({ footerBg: v })}
                                         />
                                         <ColorField
-                                            label="Fußzeile Textfarbe"
+                                            label={t('cfg.jsonTable.footerColor')}
                                             value={o.footerColor as string | undefined}
                                             fallback="var(--text-primary)"
                                             pickerFallback="#ffffff"
                                             onChange={(v) => set({ footerColor: v })}
                                         />
                                         <ToggleRow
-                                            label="Fett"
+                                            label={t('cond.styleBold')}
                                             on={boolOpt('footerBold', true)}
                                             onChange={(v) => set({ footerBold: v })}
                                         />
                                         <ToggleRow
-                                            label="Kursiv"
+                                            label={t('cond.styleItalic')}
                                             on={boolOpt('footerItalic', false)}
                                             onChange={(v) => set({ footerItalic: v })}
                                         />
                                         <ToggleRow
-                                            label="Unten fixiert"
-                                            hint="Bleibt beim Scrollen am unteren Rand stehen"
+                                            label={t('cfg.jsonTable.footerSticky')}
+                                            hint={t('cfg.jsonTable.footerStickyHint')}
                                             on={boolOpt('footerSticky', true)}
                                             disabledReason={
-                                                o.transparent ? 'Nicht bei transparentem Hintergrund' : undefined
+                                                o.transparent ? t('cfg.jsonTable.notTransparent') : undefined
                                             }
                                             onChange={(v) => set({ footerSticky: v })}
                                         />
@@ -1119,10 +1120,10 @@ export function JsonTableConfig({ config, datapoint, options: o, onChange, mainD
                     <div className="flex items-center justify-between">
                         <div>
                             <label className="text-[11px] font-medium" style={{ color: 'var(--text-secondary)' }}>
-                                Erste Spalte als Bezeichnung
+                                {t('cfg.jsonTable.firstColHeader')}
                             </label>
                             <p className="text-[10px]" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
-                                Hebt die erste Spalte hervor
+                                {t('cfg.jsonTable.firstColHeaderHint')}
                             </p>
                         </div>
                         <Toggle value={firstColHeader} onToggle={() => toggleOpt('firstColHeader', false)} />
@@ -1130,14 +1131,14 @@ export function JsonTableConfig({ config, datapoint, options: o, onChange, mainD
                     {firstColHeader && (
                         <>
                             <ColorField
-                                label="Bezeichnungsspalte Hintergrund"
+                                label={t('cfg.jsonTable.firstColBg')}
                                 value={o.firstColBg as string | undefined}
                                 fallback="var(--app-bg)"
                                 pickerFallback="#1e1e2e"
                                 onChange={(v) => set({ firstColBg: v })}
                             />
                             <ColorField
-                                label="Bezeichnungsspalte Textfarbe"
+                                label={t('cfg.jsonTable.firstColColor')}
                                 value={o.firstColColor as string | undefined}
                                 fallback="var(--text-secondary)"
                                 pickerFallback="#8b8b9e"
@@ -1149,7 +1150,7 @@ export function JsonTableConfig({ config, datapoint, options: o, onChange, mainD
                     {/* Striped rows */}
                     <div className="flex items-center justify-between">
                         <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                            Zebra-Streifen
+                            {t('cfg.jsonTable.striped')}
                         </label>
                         <Toggle value={boolOpt('striped', true)} onToggle={() => toggleOpt('striped', true)} />
                     </div>
@@ -1157,7 +1158,7 @@ export function JsonTableConfig({ config, datapoint, options: o, onChange, mainD
                     {/* Font size */}
                     <div>
                         <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                            Schriftgröße (px)
+                            {t('historytable.cfg.fontSize')}
                         </label>
                         <input
                             type="number"
@@ -1181,11 +1182,10 @@ export function JsonTableConfig({ config, datapoint, options: o, onChange, mainD
                     hint={
                         <div className="text-[10px] mt-2 space-y-1" style={hintSty}>
                             <p>
-                                Im Popup (Titel, Text-/HTML-Widgets, Datenpunkt-Felder) stehen die Felder der geklickten
-                                Zeile bereit – auch ausgeblendete Spalten:{' '}
-                                <span className="font-mono">{'{{row_<feld>}}'}</span> = Rohwert,{' '}
-                                <span className="font-mono">{'{{rowtext_<feld>}}'}</span> = Text wie in der Tabelle
-                                (Datum, Zahlenformat, Zuordnung).
+                                {t('cfg.jsonTable.rowHint')} <span className="font-mono">{'{{row_<feld>}}'}</span>{' '}
+                                {t('cfg.jsonTable.rowHintRaw')}{' '}
+                                <span className="font-mono">{'{{rowtext_<feld>}}'}</span>{' '}
+                                {t('cfg.jsonTable.rowHintText')}
                             </p>
                             {rowKeys.length > 0 && (
                                 <p className="font-mono break-all">
@@ -1199,7 +1199,7 @@ export function JsonTableConfig({ config, datapoint, options: o, onChange, mainD
 
             {mapEditIdx >= 0 && (
                 <ConfigModal
-                    title={`Zuordnung: ${colDefs[mapEditIdx].label || colDefs[mapEditIdx].key}`}
+                    title={t('cfg.jsonTable.mapTitle', { name: colDefs[mapEditIdx].label || colDefs[mapEditIdx].key })}
                     maxWidth={560}
                     maxHeight={440}
                     padded
@@ -1207,8 +1207,7 @@ export function JsonTableConfig({ config, datapoint, options: o, onChange, mainD
                     onClose={() => setMapEditKey(null)}
                 >
                     <p className="text-[11px] mb-2" style={hintSty}>
-                        Wert, wie er im JSON steht (1, true, Text). Mit Icon erscheint das Icon, ein Text daneben ist
-                        optional; ohne Icon ersetzt der Text den Wert. Die Farbe gilt für beides.
+                        {t('cfg.jsonTable.mapHelp')}
                     </p>
                     <div className="mb-3">
                         <CommonStatesImport
@@ -1227,8 +1226,8 @@ export function JsonTableConfig({ config, datapoint, options: o, onChange, mainD
                     <EnumEntriesEditor
                         entries={colDefs[mapEditIdx].valueMap ?? []}
                         onChange={(next) => updateCol(mapEditIdx, { valueMap: next.length ? next : undefined })}
-                        emptyHint="Noch keine Zuordnungen. Lege Wert→Icon/Text-Paare an."
-                        labelPlaceholder="Text (optional)"
+                        emptyHint={t('cfg.jsonTable.mapEmpty')}
+                        labelPlaceholder={t('alarm.cfg.stateMap.label')}
                     />
                 </ConfigModal>
             )}

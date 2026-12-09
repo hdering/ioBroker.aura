@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { RefreshCw } from 'lucide-react';
 import { getObjectViewDirect, getAuraBaseUrl } from '../../hooks/useIoBroker';
 import type { WidgetConfig } from '../../types';
+import { useT } from '../../i18n';
 
 interface Props {
     config: WidgetConfig;
@@ -12,6 +13,7 @@ const iCls = 'w-full text-xs rounded-lg px-2.5 py-2 focus:outline-none font-mono
 const iSty = { background: 'var(--app-bg)', color: 'var(--text-primary)', border: '1px solid var(--app-border)' };
 
 export function EChartsPresetConfig({ config, onConfigChange }: Props) {
+    const t = useT();
     const o = config.options ?? {};
     const set = (patch: Record<string, unknown>) => onConfigChange({ ...config, options: { ...o, ...patch } });
 
@@ -59,7 +61,7 @@ export function EChartsPresetConfig({ config, onConfigChange }: Props) {
                         disabled={loading}
                         className="p-1 rounded hover:opacity-80 disabled:opacity-40"
                         style={{ color: 'var(--text-secondary)' }}
-                        title="Presets neu laden"
+                        title={t('cfg.misc.echartsReload')}
                     >
                         <RefreshCw size={11} className={loading ? 'animate-spin' : ''} />
                     </button>
@@ -72,7 +74,7 @@ export function EChartsPresetConfig({ config, onConfigChange }: Props) {
                         className={iCls}
                         style={iSty}
                     >
-                        <option value="">— Preset wählen —</option>
+                        <option value="">{t('cfg.misc.echartsChoose')}</option>
                         {presets.map((id) => (
                             <option key={id} value={id}>
                                 {id}
@@ -92,14 +94,15 @@ export function EChartsPresetConfig({ config, onConfigChange }: Props) {
 
                 {!loading && presets.length === 0 && (
                     <p className="text-[10px] mt-1" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
-                        Keine Presets gefunden — ID manuell eingeben
+                        {t('cfg.misc.echartsNone')}
                     </p>
                 )}
             </div>
 
             <div>
                 <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                    Basis-URL <span style={{ opacity: 0.5 }}>(leer = automatisch)</span>
+                    {t('cfg.misc.echartsBaseUrl')}{' '}
+                    <span style={{ opacity: 0.5 }}>{t('cfg.misc.echartsBaseUrlAuto')}</span>
                 </label>
                 <input
                     type="text"

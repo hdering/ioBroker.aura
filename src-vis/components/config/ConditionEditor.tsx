@@ -29,7 +29,7 @@ import {
     materializeJoins,
     type ClauseLogic,
 } from '../../utils/clauseLogic';
-import { useT, t } from '../../i18n';
+import { useT, t, type TranslationKey } from '../../i18n';
 import { ColorPicker } from '../common/ColorPicker';
 import { ConfigModal } from './ConfigModal';
 import { MessageBuilder, emptyDraft } from './MessageBuilder';
@@ -314,7 +314,7 @@ export function ClauseRow({
                                 color: isOwn ? 'var(--accent)' : 'var(--text-secondary)',
                                 border: `1px solid ${isOwn ? 'var(--accent)44' : 'var(--app-border)'}`,
                             }}
-                            title={isOwn ? 'Anderen Datenpunkt angeben' : 'Eigenen Datenpunkt der Zelle verwenden'}
+                            title={isOwn ? t('cfg.cond.useOtherDp') : t('cfg.cond.useOwnDp')}
                         >
                             {ownToken}
                         </button>
@@ -331,7 +331,7 @@ export function ClauseRow({
                             className={`${cls} flex-1 min-w-0 flex items-center`}
                             style={{ ...inputStyle, color: 'var(--text-secondary)' }}
                         >
-                            Eigener Zellwert
+                            {t('cfg.cond.ownCellValue')}
                         </span>
                     ) : srcToken ? (
                         <span
@@ -900,7 +900,11 @@ export interface ConditionSetCurrent {
     iconSize?: number;
 }
 
-const PART_LABELS: Record<ConditionPart, string> = { title: 'Titel', icon: 'Icon', value: 'Wert' };
+const PART_LABELS: Record<ConditionPart, TranslationKey> = {
+    title: 'cond.setTitle',
+    icon: 'cond.setIcon',
+    value: 'cond.value',
+};
 const PART_ORDER: ConditionPart[] = ['title', 'icon', 'value'];
 
 /** True once a rule says anything at all about this element. */
@@ -977,7 +981,7 @@ function ElementBlock({
                     {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
                 </span>
                 <span className="flex-1 text-left">
-                    {nav && part === 'title' ? t('cond.partLabel') : PART_LABELS[part]}
+                    {nav && part === 'title' ? t('cond.partLabel') : t(PART_LABELS[part])}
                 </span>
                 {touched && (
                     <span
@@ -1171,7 +1175,7 @@ function ConditionRule({
                     type="text"
                     value={condition.label ?? ''}
                     onChange={(e) => onChange({ ...condition, label: e.target.value })}
-                    placeholder="Regelname (optional)"
+                    placeholder={t('cfg.cond.ruleName')}
                     onClick={(e) => e.stopPropagation()}
                     className="flex-1 text-xs bg-transparent focus:outline-none"
                     style={{ color: 'var(--text-primary)' }}

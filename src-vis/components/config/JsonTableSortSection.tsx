@@ -95,7 +95,7 @@ export function JsonTableSortSection({
                     }}
                 >
                     <span className="flex items-center gap-1.5">
-                        <ArrowDownUp size={13} /> Sortierung
+                        <ArrowDownUp size={13} /> {t('cfg.jsonTable.sortButton')}
                     </span>
                     <span
                         className="text-[10px] px-1.5 py-0.5 rounded-full"
@@ -108,13 +108,13 @@ export function JsonTableSortSection({
                     </span>
                 </button>
                 <p className="text-[11px] mt-1" style={{ color: 'var(--text-secondary)', opacity: 0.8 }}>
-                    {summary || 'Ohne Kriterium bleibt die Reihenfolge der Daten.'}
+                    {summary || t('cfg.jsonTable.sortEmptySummary')}
                 </p>
             </div>
 
             {open && (
                 <ConfigModal
-                    title="Sortierung"
+                    title={t('cfg.jsonTable.sortButton')}
                     maxWidth={640}
                     maxHeight={760}
                     padded
@@ -196,9 +196,7 @@ function JsonTableSortEditor({
     return (
         <div className="space-y-2">
             <p className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                Kriterien von oben nach unten: das erste entscheidet, die folgenden nur bei Gleichstand. Ist
-                „Sortierbar“ an, übernimmt ein Klick auf einen Spaltenkopf die Führung; der dritte Klick kehrt hierher
-                zurück.
+                {t('cfg.jsonTable.sortIntro')}
             </p>
 
             {rules.length === 0 && (
@@ -206,7 +204,7 @@ function JsonTableSortEditor({
                     className="text-[11px] rounded-lg px-2.5 py-2"
                     style={{ background: 'var(--app-bg)', color: 'var(--text-secondary)' }}
                 >
-                    Keine Sortierung – die Tabelle bleibt in der Reihenfolge der Daten.
+                    {t('cfg.jsonTable.sortNone')}
                 </p>
             )}
 
@@ -233,10 +231,10 @@ function JsonTableSortEditor({
                                     className="text-[9px] px-1.5 py-0.5 rounded-full shrink-0 tabular-nums"
                                     style={{ background: 'var(--app-border)', color: 'var(--text-secondary)' }}
                                 >
-                                    {idx === 0 ? '1.' : `dann ${idx + 1}.`}
+                                    {idx === 0 ? '1.' : t('cfg.jsonTable.sortThen', { n: idx + 1 })}
                                 </span>
                                 <span className="text-[11px] truncate" style={{ color: 'var(--text-primary)' }}>
-                                    {rule.column ? labelOf(rule.column) : 'Spalte wählen'}
+                                    {rule.column ? labelOf(rule.column) : t('cfg.jsonTable.sortPickColumn')}
                                 </span>
                                 <span className="text-[10px] shrink-0" style={{ color: 'var(--text-secondary)' }}>
                                     {order === 'desc' ? labels.desc : labels.asc}
@@ -245,7 +243,7 @@ function JsonTableSortEditor({
                             <button
                                 onClick={() => move(idx, -1)}
                                 disabled={idx === 0}
-                                title="Nach oben"
+                                title={t('common.moveUp')}
                                 className="shrink-0 disabled:opacity-25 hover:opacity-70"
                                 style={{ color: 'var(--text-secondary)' }}
                             >
@@ -254,7 +252,7 @@ function JsonTableSortEditor({
                             <button
                                 onClick={() => move(idx, 1)}
                                 disabled={idx === rules.length - 1}
-                                title="Nach unten"
+                                title={t('common.moveDown')}
                                 className="shrink-0 disabled:opacity-25 hover:opacity-70"
                                 style={{ color: 'var(--text-secondary)' }}
                             >
@@ -265,7 +263,7 @@ function JsonTableSortEditor({
                                     commit(rules.filter((_, i) => i !== idx));
                                     setOpenIdx(-1);
                                 }}
-                                title="Kriterium entfernen"
+                                title={t('cfg.jsonTable.sortRemove')}
                                 className="shrink-0 hover:opacity-70"
                                 style={{ color: 'var(--text-secondary)' }}
                             >
@@ -281,15 +279,15 @@ function JsonTableSortEditor({
                                         onChange={(e) => patch(idx, { column: e.target.value })}
                                         className="flex-1 min-w-0 text-[10px] rounded px-1.5 py-1 focus:outline-none"
                                         style={iSty}
-                                        title="Nach welcher Spalte sortiert wird"
+                                        title={t('cfg.jsonTable.sortColumnTitle')}
                                         data-testid="jsontable-sort-column"
                                     >
-                                        {!rule.column && <option value="">Spalte wählen</option>}
+                                        {!rule.column && <option value="">{t('cfg.jsonTable.sortPickColumn')}</option>}
                                         {options.map((k) => (
                                             <option key={k} value={k}>
                                                 {labelOf(k)}
                                                 {labelOf(k) !== k ? ` (${k})` : ''}
-                                                {keys.includes(k) ? '' : ' – nicht in den Daten'}
+                                                {keys.includes(k) ? '' : t('cfg.jsonTable.sortNotInData')}
                                             </option>
                                         ))}
                                     </select>
@@ -331,8 +329,8 @@ function JsonTableSortEditor({
 
                                 <div className="flex items-center justify-between gap-2">
                                     <label className="text-[9px]" style={{ color: 'var(--text-secondary)' }}>
-                                        Zeilen ohne Wert nach oben
-                                        <span className="opacity-60"> (sonst ans Ende, in beiden Richtungen)</span>
+                                        {t('cfg.jsonTable.sortEmptyFirst')}
+                                        <span className="opacity-60">{t('cfg.jsonTable.sortEmptyFirstNote')}</span>
                                     </label>
                                     <Toggle
                                         on={rule.empty === 'first'}
@@ -359,22 +357,22 @@ function JsonTableSortEditor({
                 className="w-full flex items-center justify-center gap-1 text-[11px] rounded-lg py-1.5 hover:opacity-80 disabled:opacity-40"
                 style={{ ...iSty, color: 'var(--text-primary)' }}
             >
-                <Plus size={12} /> Kriterium hinzufügen
+                <Plus size={12} /> {t('cfg.jsonTable.sortAdd')}
             </button>
             {keys.length === 0 && (
                 <p className="text-[10px]" style={{ color: 'var(--text-secondary)', opacity: 0.75 }}>
-                    Keine Spalten bekannt – erst Spalten laden oder einen Datenpunkt mit Daten wählen.
+                    {t('cfg.jsonTable.sortNoKeys')}
                 </p>
             )}
 
             {/* Live order — a sort setting is only ever wrong in a way you can see. */}
             <div className="rounded-lg px-2 py-1.5" style={{ background: 'var(--app-bg)' }}>
                 <p className="text-[10px] mb-1" style={{ color: 'var(--text-secondary)' }}>
-                    Reihenfolge jetzt
+                    {t('cfg.jsonTable.sortOrderNow')}
                 </p>
                 {rows.length === 0 ? (
                     <p className="text-[10px]" style={{ color: 'var(--text-secondary)', opacity: 0.75 }}>
-                        {emptyRowsText ?? 'Der Datenpunkt liefert gerade keine Zeilen – die Vorschau bleibt leer.'}
+                        {emptyRowsText ?? t('cfg.jsonTable.sortNoRows')}
                     </p>
                 ) : (
                     <ol className="space-y-0.5" data-testid="jsontable-sort-preview">
@@ -403,7 +401,7 @@ function JsonTableSortEditor({
                 )}
                 {ordered.length > PREVIEW_SHOWN && (
                     <p className="text-[9px] mt-1" style={{ color: 'var(--text-secondary)', opacity: 0.75 }}>
-                        … und {ordered.length - PREVIEW_SHOWN} weitere
+                        {t('cfg.jsonTable.sortMore', { n: ordered.length - PREVIEW_SHOWN })}
                     </p>
                 )}
             </div>

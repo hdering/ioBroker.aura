@@ -1,5 +1,6 @@
 import { ColorPicker } from '../common/ColorPicker';
 import type { BarValuePlacement } from '../widgets/BarValueLabel';
+import { useT } from '../../i18n';
 
 /** The keys this block edits — named alike on the fill widget and the progress cell. */
 export interface BarValuePatch {
@@ -45,6 +46,7 @@ export function BarValueFields({
     /** Only the fill colour — the fill widget's other layouts draw no bar track. */
     fillOnly?: boolean;
 }) {
+    const t = useT();
     const row = (label: string, value: string | undefined, fallback: string, set: (v: string | undefined) => void) => (
         <div className="flex items-center justify-between gap-2">
             <label className="text-[11px] min-w-0 truncate" style={{ color: 'var(--text-secondary)' }}>
@@ -61,7 +63,7 @@ export function BarValueFields({
                 {/* Always rendered, only hidden — the swatch would jump sideways otherwise. */}
                 <button
                     onClick={() => set(undefined)}
-                    title="Zurücksetzen"
+                    title={t('common.reset')}
                     aria-hidden={!value}
                     tabIndex={value ? 0 : -1}
                     className="text-[10px] px-1.5 py-0.5 rounded"
@@ -78,19 +80,19 @@ export function BarValueFields({
         </div>
     );
     const inside = showValue && placement === 'inside';
-    if (fillOnly) return row('Farbe Fortschritt', fillColor, fillFallback, onFillColor);
+    if (fillOnly) return row(t('cfg.misc.barFillColor'), fillColor, fillFallback, onFillColor);
     return (
         <div className="flex flex-col gap-2">
             {showValue && (
                 <div className="flex items-center justify-between gap-2">
                     <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                        Wert-Position
+                        {t('cfg.misc.barValuePosition')}
                     </label>
                     <div className="flex rounded-lg overflow-hidden" style={{ border: '1px solid var(--app-border)' }}>
                         {(
                             [
-                                ['outside', 'Neben dem Balken'],
-                                ['inside', 'Im Balken'],
+                                ['outside', t('cfg.misc.barBeside')],
+                                ['inside', t('cfg.misc.barInside')],
                             ] as const
                         ).map(([v, lbl]) => (
                             <button
@@ -109,14 +111,14 @@ export function BarValueFields({
                     </div>
                 </div>
             )}
-            {row('Farbe Fortschritt', fillColor, fillFallback, onFillColor)}
-            {row('Farbe ungefüllte Fläche', trackColor, trackFallback, (v) => onChange({ trackColor: v }))}
+            {row(t('cfg.misc.barFillColor'), fillColor, fillFallback, onFillColor)}
+            {row(t('cfg.misc.barTrackColor'), trackColor, trackFallback, (v) => onChange({ trackColor: v }))}
             {inside && (
                 <>
-                    {row('Schrift im Fortschritt', valueFilledColor, '#ffffff', (v) =>
+                    {row(t('cfg.misc.barTextFilled'), valueFilledColor, '#ffffff', (v) =>
                         onChange({ valueFilledColor: v }),
                     )}
-                    {row('Schrift in ungefüllter Fläche', valueEmptyColor, '#e2e8f0', (v) =>
+                    {row(t('cfg.misc.barTextEmpty'), valueEmptyColor, '#e2e8f0', (v) =>
                         onChange({ valueEmptyColor: v }),
                     )}
                 </>

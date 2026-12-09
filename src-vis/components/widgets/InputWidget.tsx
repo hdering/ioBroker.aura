@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useT } from '../../i18n';
 import { TextCursorInput, Send } from 'lucide-react';
 import { useReadBackDatapoint } from '../../hooks/useReadBackDatapoint';
 import { useIoBroker } from '../../hooks/useIoBroker';
@@ -14,6 +15,7 @@ import { useScaledPx } from '../../contexts/UiScaleContext';
 type SubmitMode = 'live' | 'submit';
 
 export function InputWidget({ config }: WidgetProps) {
+    const t = useT();
     const o = config.options ?? {};
     const layout = config.layout ?? 'default';
     const { setState } = useIoBroker();
@@ -211,7 +213,7 @@ export function InputWidget({ config }: WidgetProps) {
                 type="button"
                 onClick={commit}
                 disabled={!dirty}
-                title="Senden"
+                title={t('httpRequest.send')}
                 className={`nodrag shrink-0 ${fillContainer ? 'w-full h-full' : ''} min-h-[28px] px-2.5 py-1.5 rounded-lg transition-opacity disabled:opacity-40 hover:opacity-80 flex items-center justify-center`}
                 style={{
                     background: dirty ? 'var(--accent)' : 'var(--app-bg)',

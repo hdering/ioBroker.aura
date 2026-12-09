@@ -382,7 +382,7 @@ export function DeviceWizard({ onAdd, onClose }: DeviceWizardProps) {
                                                                                 title: e.target.value,
                                                                             })
                                                                         }
-                                                                        placeholder="Titel"
+                                                                        placeholder={t('editor.manual.titleField')}
                                                                         className="w-full text-xs rounded px-2 py-1.5 focus:outline-none"
                                                                         style={inputStyle}
                                                                     />

@@ -21,7 +21,7 @@ import { chartRangeLabel } from '../../hooks/useChartHistory';
 import type { EChartTimeRange } from '../../hooks/useMultiSeriesData';
 import { useEnergyBalanceValues, type EnergyEntry } from '../../hooks/useEnergyBalanceValues';
 import { AuraIcon } from '../common/AuraIcon';
-import { useT } from '../../i18n';
+import { useT, t as tr } from '../../i18n';
 import { parseRangeChips, rangeKey, rangeLabel, type RangeChip, type RangeUnit } from '../../utils/rangeChips';
 import { useChartNav } from '../../hooks/useChartNav';
 import {
@@ -187,7 +187,9 @@ function toIconifyId(name: string): string {
 const SAMPLE_BARS: EnergyBar[] = [
     {
         id: 'sample-l',
-        title: 'Produktion',
+        get title() {
+            return tr('energyBalance.sample.production');
+        },
         legendSide: 'left',
         entries: [
             { id: 's-pv', datapointId: '', icon: 'Sun', color: '#22c55e' },
@@ -197,7 +199,9 @@ const SAMPLE_BARS: EnergyBar[] = [
     },
     {
         id: 'sample-r',
-        title: 'Verbrauch',
+        get title() {
+            return tr('energyBalance.sample.consumption');
+        },
         legendSide: 'right',
         entries: [
             { id: 's-grid2', datapointId: '', icon: 'Zap', color: '#f59e0b' },
@@ -496,7 +500,11 @@ export function EnergiebilanzWidget({ config, editMode }: WidgetProps) {
                     const totalText = fmtTotal(total);
                     if (rest > 0 && bar.showRest !== false) {
                         computed.push({
-                            entry: { id: restEntryId(bar.id), datapointId: '', label: bar.restLabel ?? 'Rest' },
+                            entry: {
+                                id: restEntryId(bar.id),
+                                datapointId: '',
+                                label: bar.restLabel ?? t('energyBalance.rest'),
+                            },
                             color: bar.restColor ?? REST_COLOR,
                             value: rest,
                             percent: 0,

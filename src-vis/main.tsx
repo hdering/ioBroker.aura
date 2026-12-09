@@ -11,6 +11,8 @@ import 'react-resizable/css/styles.css';
 import './index.css';
 
 import App from './App';
+import { t } from './i18n';
+import { setWidgetRegistryTranslator } from './widgetRegistry';
 import { ThemeProvider } from './ThemeProvider';
 import { lazyWithReload, installChunkErrorRecovery } from './utils/lazyWithReload';
 import { setScreenshotMode, isScreenshotMode } from './store/persistManager';
@@ -22,6 +24,9 @@ import './utils/iconifyLoader';
 import { FEATURES } from './featureFlags';
 import DiagnosticsOverlay from './components/DiagnosticsOverlay';
 import { installDiagErrorLog } from './utils/webComponentDiag';
+
+// Widget names and hints in the frontend language (they are written in German).
+setWidgetRegistryTranslator(t);
 
 // Recharts' ResponsiveContainer logs a "width(-1) and height(-1) of chart should be
 // greater than 0" warning when a chart briefly renders inside a hidden tab (container

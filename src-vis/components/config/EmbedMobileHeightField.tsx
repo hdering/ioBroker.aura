@@ -26,7 +26,7 @@ export function EmbedMobileHeightField({
     return (
         <div>
             <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                Höhe auf dem Handy
+                {t('cfg.misc.mobileHeight')}
             </label>
             <select
                 value={mode}
@@ -54,8 +54,7 @@ export function EmbedMobileHeightField({
                 />
             )}
             <p className="text-[10px] mt-1 leading-tight" style={{ color: 'var(--text-secondary)', opacity: 0.6 }}>
-                Seitenverhältnis passt zu Inhalten, die mit der Breite mitwachsen. Seiten, die sich selbst umbrechen (z.
-                B. Grafana), brauchen die Zeilenhöhe oder eine feste Höhe.
+                {t('cfg.misc.mobileHeightHint')}
             </p>
         </div>
     );

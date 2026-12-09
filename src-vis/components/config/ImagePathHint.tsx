@@ -1,16 +1,18 @@
+import { useT, type TranslationKey } from '../../i18n';
+
 /** Every accepted image source, shared by all places where an image URL or an
  *  image datapoint can be configured (image widget, custom cells, JSON table
  *  columns, image popups, state images, cover art). Rendered collapsed so it
  *  never blows up the options panel. (issue #519) */
-const IMAGE_PATH_EXAMPLES: { path: string; note: string }[] = [
-    { path: 'https://server/bild.png', note: 'externe URL (http läuft auf HTTPS-Seiten über /proxy)' },
-    { path: '/adapter/pirate-weather/icons/icebear/cloudy.svg', note: 'Asset eines Adapters' },
-    { path: '/vis.0/main/bild.png', note: 'Datei aus dem ioBroker-Dateisystem' },
-    { path: 'sonos/coverImage/192.168.1.10.png', note: 'relativer Adapter-Pfad (ohne führenden /)' },
-    { path: 'aura-file:/opt/iobroker/…/icon.png', note: 'Datei vom Aura-Server – per Datei-Picker' },
-    { path: 'data:image/png;base64,iVBORw0…', note: 'Data-URI (landet in der Konfiguration, siehe unten)' },
-    { path: 'iVBORw0KGgo…', note: 'reine Base64-Daten, z.B. Kamera-Snapshot' },
-    { path: '<svg xmlns="…">…</svg>', note: 'SVG-Markup direkt aus dem Datenpunkt, z.B. WLAN-QR-Code' },
+const IMAGE_PATH_EXAMPLES: { path: string; noteKey: TranslationKey }[] = [
+    { path: 'https://server/bild.png', noteKey: 'cfg.image.noteExternal' },
+    { path: '/adapter/pirate-weather/icons/icebear/cloudy.svg', noteKey: 'cfg.image.noteAdapterAsset' },
+    { path: '/vis.0/main/bild.png', noteKey: 'cfg.image.noteFs' },
+    { path: 'sonos/coverImage/192.168.1.10.png', noteKey: 'cfg.image.noteRelative' },
+    { path: 'aura-file:/opt/iobroker/…/icon.png', noteKey: 'cfg.image.noteAuraFile' },
+    { path: 'data:image/png;base64,iVBORw0…', noteKey: 'cfg.image.noteDataUri' },
+    { path: 'iVBORw0KGgo…', noteKey: 'cfg.image.noteBase64' },
+    { path: '<svg xmlns="…">…</svg>', noteKey: 'cfg.image.noteSvg' },
 ];
 
 /** From this size on an embedded image gets a warning — small icons are harmless. */
@@ -34,14 +36,13 @@ export function inlineImageBytes(value: unknown): number {
  * configuration, so every device loads it on every start (#882).
  */
 export function ImagePathHint({ className, values }: { className?: string; values?: unknown[] }) {
+    const t = useT();
     const inlineBytes = (values ?? []).reduce<number>((n, v) => n + inlineImageBytes(v), 0);
     return (
         <>
             {inlineBytes >= INLINE_WARN_BYTES && (
                 <p className="text-[10px] leading-snug" style={{ color: 'var(--accent-yellow, #f59e0b)' }}>
-                    Eingebettetes Bild ({Math.round(inlineBytes / 1024)} kB): steckt in der gespeicherten Konfiguration
-                    und wird bei jedem Start auf jedem Gerät mitgeladen – auf Mobilgeräten spürbar langsamer. Besser als
-                    Datei bzw. URL einbinden (z.B. per Datei-Picker oder aus dem ioBroker-Dateisystem).
+                    {t('cfg.image.inlineWarn', { kb: Math.round(inlineBytes / 1024) })}
                 </p>
             )}
             <details className={className}>
@@ -49,7 +50,7 @@ export function ImagePathHint({ className, values }: { className?: string; value
                     className="text-[10px] cursor-pointer select-none"
                     style={{ color: 'var(--text-secondary)', opacity: 0.8 }}
                 >
-                    Welche Pfade sind möglich?
+                    {t('cfg.image.whichPaths')}
                 </summary>
                 <ul className="mt-1 space-y-0.5">
                     {IMAGE_PATH_EXAMPLES.map((e) => (
@@ -57,14 +58,12 @@ export function ImagePathHint({ className, values }: { className?: string; value
                             <code className="font-mono" style={{ color: 'var(--accent)' }}>
                                 {e.path}
                             </code>
-                            <span style={{ color: 'var(--text-secondary)', opacity: 0.75 }}> — {e.note}</span>
+                            <span style={{ color: 'var(--text-secondary)', opacity: 0.75 }}> — {t(e.noteKey)}</span>
                         </li>
                     ))}
                 </ul>
                 <p className="text-[10px] mt-1" style={{ color: 'var(--text-secondary)', opacity: 0.75 }}>
-                    Adapter- und Dateisystem-Pfade werden automatisch über den ioBroker-Web-Adapter geladen.
-                    Eingebettete Bilder (Base64, Upload-Knopf) werden mit der Konfiguration gespeichert und bei jedem
-                    Start mitgeladen – größere Bilder lieber als Datei/URL.
+                    {t('cfg.image.pathsHint')}
                 </p>
             </details>
         </>

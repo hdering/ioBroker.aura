@@ -8,6 +8,7 @@ import { useRef, useState } from 'react';
 import { FolderOpen, Upload } from 'lucide-react';
 import { resolveImageSource } from '../../utils/assetUrl';
 import { DatapointPicker } from './DatapointPicker';
+import { useT } from '../../i18n';
 
 interface Props {
     label: string;
@@ -24,6 +25,7 @@ const fieldStyle = {
 const iconBtnCls = 'px-2 rounded-lg hover:opacity-80 shrink-0';
 
 export function ImageSourceField({ label, value, onChange, placeholder }: Props) {
+    const t = useT();
     const [picking, setPicking] = useState(false);
     const fileRef = useRef<HTMLInputElement>(null);
     const src = value ?? '';
@@ -48,7 +50,7 @@ export function ImageSourceField({ label, value, onChange, placeholder }: Props)
                     onClick={() => setPicking(true)}
                     className={iconBtnCls}
                     style={{ ...fieldStyle, color: 'var(--text-secondary)' }}
-                    title="Datei vom Server wählen"
+                    title={t('cfg.image.pickServerFile')}
                 >
                     <FolderOpen size={13} />
                 </button>
@@ -57,7 +59,7 @@ export function ImageSourceField({ label, value, onChange, placeholder }: Props)
                     onClick={() => fileRef.current?.click()}
                     className={iconBtnCls}
                     style={{ ...fieldStyle, color: 'var(--text-secondary)' }}
-                    title="Bild vom PC hochladen (wird als Base64 in der Konfiguration gespeichert – große Bilder lieber als Datei vom Server)"
+                    title={t('cfg.image.uploadTitle')}
                 >
                     <Upload size={13} />
                 </button>
@@ -104,7 +106,7 @@ export function ImageSourceField({ label, value, onChange, placeholder }: Props)
                         className="text-[10px] hover:opacity-70 shrink-0"
                         style={{ color: 'var(--accent-red, #ef4444)' }}
                     >
-                        Entfernen
+                        {t('common.remove')}
                     </button>
                 </div>
             )}

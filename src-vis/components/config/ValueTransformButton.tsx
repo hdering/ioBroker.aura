@@ -6,6 +6,7 @@ import { matchValueTransformPreset } from '../../utils/valueTransform';
 import { hasTimeDisplay } from '../../utils/timeDisplay';
 import { useEscapeLayer } from '../../utils/escapeStack';
 import { ValueTransformFields, type ValueTransformPatch } from './ValueTransformFields';
+import { useT } from '../../i18n';
 
 interface ValueTransformButtonProps {
     factor?: number;
@@ -72,6 +73,7 @@ export function ValueTransformButton({
     size = 13,
     className = '',
 }: ValueTransformButtonProps) {
+    const t = useT();
     const themeVars = usePortalThemeVars();
     const [open, setOpen] = useState(false);
     const closePopover = useCallback(() => setOpen(false), []);
@@ -116,10 +118,10 @@ export function ValueTransformButton({
                 onClick={() => setOpen((v) => !v)}
                 title={
                     writable
-                        ? 'Umrechnung (Anzeige & Eingabe)'
+                        ? t('cfg.valueTransform.labelWritable')
                         : allowTimeFormat
-                          ? 'Umrechnung / Zeit-Formatierung (nur Anzeige)'
-                          : 'Umrechnung (nur Anzeige)'
+                          ? t('cfg.valueTransform.btnTitleTime')
+                          : t('cfg.valueTransform.labelDisplay')
                 }
                 className={`px-2 rounded-lg hover:opacity-80 shrink-0 relative flex items-center justify-center ${className}`}
                 style={{
@@ -151,7 +153,9 @@ export function ValueTransformButton({
                     >
                         <div className="flex items-center justify-between mb-1.5">
                             <span className="text-[11px] font-semibold" style={{ color: 'var(--text-primary)' }}>
-                                {allowTimeFormat ? 'Wert-Umrechnung / Zeit' : 'Wert-Umrechnung'}
+                                {allowTimeFormat
+                                    ? t('cfg.valueTransform.popTitleTime')
+                                    : t('cfg.valueTransform.popTitle')}
                             </span>
                             <button
                                 type="button"

@@ -16,7 +16,7 @@ import { SliderScale } from './SliderScale';
 import { stepDecimals } from '../../utils/sliderScale';
 import { applyValueTransform, autoScaleUnit, autoUnitDecimals } from '../../utils/valueTransform';
 import { formatTimeDisplay, hasTimeDisplay } from '../../utils/timeDisplay';
-import { useT } from '../../i18n';
+import { useT, t as tr } from '../../i18n';
 import { baseDpId } from '../../utils/dpRef';
 import { cellStateActive } from '../../utils/cellState';
 import { cellBarColor } from '../../utils/cellBarColor';
@@ -764,7 +764,7 @@ function parseCellValue(raw: string | undefined, fallback: boolean | number | st
 /** Button-mode switch caption: the per-state label (trueText/falseText) wins, then the
  *  state-independent `text`, then the AN/AUS default. */
 function switchButtonLabel(cell: CustomCell, on: boolean): string {
-    return (on ? cell.trueText : cell.falseText) || cell.text || (on ? 'AN' : 'AUS');
+    return (on ? cell.trueText : cell.falseText) || cell.text || tr(on ? 'toggle.onCaps' : 'toggle.offCaps');
 }
 
 /** Boolean toggle bound to a DP. */

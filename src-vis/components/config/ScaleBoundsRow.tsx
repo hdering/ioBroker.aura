@@ -8,6 +8,7 @@
  * straight back to the static value, so nothing has to be reset.
  */
 import { Database } from 'lucide-react';
+import { useT } from '../../i18n';
 
 interface ScaleBoundsRowProps {
     /** Current `minDatapoint` (empty = use the static min). */
@@ -31,20 +32,21 @@ export function ScaleBoundsRow({
     inputClassName,
     inputStyle,
 }: ScaleBoundsRowProps) {
+    const t = useT();
     const row = (which: 'min' | 'max') => {
         const value = (which === 'min' ? minDatapoint : maxDatapoint) ?? '';
         const emit = (v: string | undefined) => onChange(which === 'min' ? { minDatapoint: v } : { maxDatapoint: v });
         return (
             <div>
                 <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                    {which === 'min' ? 'Min aus Datenpunkt' : 'Max aus Datenpunkt'}
+                    {which === 'min' ? t('cfg.misc.scaleMinFromDp') : t('cfg.misc.scaleMaxFromDp')}
                 </label>
                 <div className="flex gap-1">
                     <input
                         type="text"
                         value={value}
                         onChange={(e) => emit(e.target.value || undefined)}
-                        placeholder="Datenpunkt-ID (leer = fester Wert)"
+                        placeholder={t('cfg.misc.scaleDpPh')}
                         className={`${inputClassName} font-mono flex-1 min-w-0`}
                         style={inputStyle}
                     />
@@ -57,7 +59,7 @@ export function ScaleBoundsRow({
                             color: 'var(--text-secondary)',
                             border: '1px solid var(--app-border)',
                         }}
-                        title="Datenpunkt wählen"
+                        title={t('dp.picker.title')}
                     >
                         <Database size={13} />
                     </button>
@@ -71,8 +73,7 @@ export function ScaleBoundsRow({
             {row('min')}
             {row('max')}
             <p className="text-[10px]" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
-                Ein Datenpunkt gewinnt über den festen Wert darüber — so kommt die 100-%-Vorgabe (Abschlag, Budget,
-                Tankgröße) aus ioBroker.
+                {t('cfg.misc.scaleHint')}
             </p>
         </>
     );

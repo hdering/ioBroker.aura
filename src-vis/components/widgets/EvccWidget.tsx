@@ -1034,6 +1034,7 @@ function BatteryView({ site, scale = 1 }: { site: SiteState; scale?: number }) {
 // ── Production-only view ──────────────────────────────────────────────────────
 
 function ProductionView({ site, scale = 1 }: { site: SiteState; scale?: number }) {
+    const t = useT();
     const fmtKW = useFmtPower();
     const feedIn = site.gridPower < -10;
     const feedInW = Math.abs(Math.min(0, site.gridPower));
@@ -1051,12 +1052,12 @@ function ProductionView({ site, scale = 1 }: { site: SiteState; scale?: number }
             {feedIn && (
                 <div className="flex items-center gap-1" style={{ color: '#10b981', fontSize: subFs }}>
                     <span>↗</span>
-                    <span>{fmtKW(feedInW)} Einspeisung</span>
+                    <span>{t('evcc.feedInPower', { power: fmtKW(feedInW) })}</span>
                 </div>
             )}
             {site.greenShareHome > 0 && (
                 <div style={{ color: '#10b981', fontSize: greenFs }}>
-                    🌿 {Math.round(site.greenShareHome * 100)}% Eigenanteil
+                    🌿 {t('evcc.greenShare', { pct: Math.round(site.greenShareHome * 100) })}
                 </div>
             )}
         </div>
@@ -2244,7 +2245,7 @@ function BarConsumersEditor({
                             label={t('evcc.bar.consumerDp')}
                             hint={t('evcc.unitWatt')}
                             optionKey="consumer"
-                            placeholder="z.B. shelly.0.plug.power"
+                            placeholder={t('cfg.cellEditor.eg', { example: 'shelly.0.plug.power' })}
                             value={c.datapoint}
                             onChange={(v) => patch(c.id, { datapoint: v ?? '' })}
                             className={inputCls}
@@ -2615,7 +2616,7 @@ export function EvccConfig({
                             label={t('evcc.pvPowerDp')}
                             hint={t('evcc.unitWatt')}
                             optionKey="pvPowerDatapoint"
-                            placeholder="z.B. sma.0.pv.power"
+                            placeholder={t('cfg.cellEditor.eg', { example: 'sma.0.pv.power' })}
                             value={(o.pvPowerDatapoint as string) ?? ''}
                             onChange={(v) => set({ pvPowerDatapoint: v })}
                             className={inputCls}
@@ -2625,7 +2626,7 @@ export function EvccConfig({
                             label={t('evcc.homePowerDp')}
                             hint={t('evcc.unitWatt')}
                             optionKey="homePowerDatapoint"
-                            placeholder="z.B. shelly.0.em.power"
+                            placeholder={t('cfg.cellEditor.eg', { example: 'shelly.0.em.power' })}
                             value={(o.homePowerDatapoint as string) ?? ''}
                             onChange={(v) => set({ homePowerDatapoint: v })}
                             className={inputCls}
@@ -2635,7 +2636,7 @@ export function EvccConfig({
                             label={t('evcc.gridPowerDp')}
                             hint={t('evcc.gridPowerDpHint')}
                             optionKey="gridPowerDatapoint"
-                            placeholder="z.B. sma.0.grid.power"
+                            placeholder={t('cfg.cellEditor.eg', { example: 'sma.0.grid.power' })}
                             value={(o.gridPowerDatapoint as string) ?? ''}
                             onChange={(v) => set({ gridPowerDatapoint: v })}
                             className={inputCls}
@@ -2647,7 +2648,7 @@ export function EvccConfig({
                                     label={t('evcc.batterySocDp')}
                                     hint={t('evcc.batterySocDpHint')}
                                     optionKey="batterySocDatapoint"
-                                    placeholder="z.B. sma.0.battery.soc"
+                                    placeholder={t('cfg.cellEditor.eg', { example: 'sma.0.battery.soc' })}
                                     value={(o.batterySocDatapoint as string) ?? ''}
                                     onChange={(v) => set({ batterySocDatapoint: v })}
                                     className={inputCls}
@@ -2657,7 +2658,7 @@ export function EvccConfig({
                                     label={t('evcc.batteryPowerDp')}
                                     hint={t('evcc.batteryPowerDpHint')}
                                     optionKey="batteryPowerDatapoint"
-                                    placeholder="z.B. sma.0.battery.power"
+                                    placeholder={t('cfg.cellEditor.eg', { example: 'sma.0.battery.power' })}
                                     value={(o.batteryPowerDatapoint as string) ?? ''}
                                     onChange={(v) => set({ batteryPowerDatapoint: v })}
                                     className={inputCls}
@@ -2788,7 +2789,7 @@ export function EvccConfig({
 
                     <div className="flex items-center justify-between mb-2">
                         <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                            Auto-Skalierung <span style={{ opacity: 0.6 }}>(schrumpft bei schmalem Widget)</span>
+                            {t('evcc.autoScale')} <span style={{ opacity: 0.6 }}>{t('evcc.autoScaleHint')}</span>
                         </label>
                         <button
                             onClick={() => set({ autoScale: !autoScale })}
@@ -2805,14 +2806,10 @@ export function EvccConfig({
                     <div className="space-y-2">
                         <ScaleSlider label="Global" k="sizeScale" val={sizeScale} />
                         <ScaleSlider label="Header" k="headerScale" val={headerScale} />
-                        <ScaleSlider label="Energiefluss" k="flowScale" val={flowScale} />
-                        <ScaleSlider label="Ladepunkte" k="loadpointScale" val={loadpointScale} />
-                        <ScaleSlider
-                            label="Haupt-Bereich (Akku/Erzeugung/Verbrauch/Kompakt)"
-                            k="mainScale"
-                            val={mainScale}
-                        />
-                        <ScaleSlider label="Tarif-Zeile" k="tariffScale" val={tariffScale} />
+                        <ScaleSlider label={t('evcc.scale.flow')} k="flowScale" val={flowScale} />
+                        <ScaleSlider label={t('evcc.scale.loadpoints')} k="loadpointScale" val={loadpointScale} />
+                        <ScaleSlider label={t('evcc.scale.main')} k="mainScale" val={mainScale} />
+                        <ScaleSlider label={t('evcc.scale.tariff')} k="tariffScale" val={tariffScale} />
                     </div>
                 </>
             </ConfigSection>

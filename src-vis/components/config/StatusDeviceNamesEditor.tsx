@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { DatapointEntry } from '../../utils/datapointEntry';
 import { deviceIdFallback, type CategoryKey } from '../../utils/statusOverview';
+import { useT, type TranslationKey } from '../../i18n';
 
 /** One device the Statusübersicht found — what the name popup lists. */
 export interface DeviceNameRow {
@@ -10,13 +11,13 @@ export interface DeviceNameRow {
     cats: CategoryKey[];
 }
 
-export const CAT_LABEL: Record<CategoryKey, string> = {
-    window: 'Fenster',
-    battery: 'Batterie',
-    light: 'Licht',
-    alarm: 'Alarm',
-    unreach: 'Offline',
-    update: 'Update',
+export const CAT_LABEL: Record<CategoryKey, TranslationKey> = {
+    window: 'cfg.statusOverview.catShort.window',
+    battery: 'cfg.statusOverview.catShort.battery',
+    light: 'cfg.statusOverview.catShort.light',
+    alarm: 'cfg.statusOverview.catShort.alarm',
+    unreach: 'cfg.statusOverview.catShort.unreach',
+    update: 'cfg.statusOverview.catShort.update',
 };
 
 /** The discovered candidates folded into one row per device, sorted by room and name. */
@@ -56,6 +57,7 @@ export function DeviceNamesEditor({
     names: Record<string, string> | undefined;
     onChange: (v: Record<string, string> | undefined) => void;
 }) {
+    const t = useT();
     const [query, setQuery] = useState('');
     const own = useMemo(() => names ?? {}, [names]);
 
@@ -85,13 +87,13 @@ export function DeviceNamesEditor({
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Suchen (Name, Raum, ID) …"
+                placeholder={t('cfg.statusOverview.names.search')}
                 className={inputCls}
                 style={inputStyle}
             />
             {!devices.length && (
                 <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                    Noch keine Geräte gefunden (Datenpunkte werden geladen oder keine Kategorie aktiv).
+                    {t('cfg.statusOverview.names.empty')}
                 </p>
             )}
             <div className="space-y-1.5">
@@ -111,8 +113,10 @@ export function DeviceNamesEditor({
                                 title={d.key}
                             >
                                 {d.cats.length
-                                    ? [d.room, d.cats.map((c) => CAT_LABEL[c]).join(', ')].filter(Boolean).join(' · ')
-                                    : 'nicht mehr gefunden'}
+                                    ? [d.room, d.cats.map((c) => t(CAT_LABEL[c])).join(', ')]
+                                          .filter(Boolean)
+                                          .join(' · ')
+                                    : t('cfg.statusOverview.names.notFound')}
                                 {' · '}
                                 {d.key}
                             </div>
@@ -120,10 +124,10 @@ export function DeviceNamesEditor({
                         <input
                             value={own[d.key] ?? ''}
                             onChange={(e) => setName(d.key, e.target.value)}
-                            placeholder={d.cats.length ? d.name : 'leer = entfernen'}
+                            placeholder={d.cats.length ? d.name : t('cfg.statusOverview.names.emptyRemoves')}
                             className={inputCls}
                             style={inputStyle}
-                            aria-label={`Name für ${d.name}`}
+                            aria-label={t('cfg.statusOverview.names.nameFor', { name: d.name })}
                         />
                     </div>
                 ))}

@@ -8,6 +8,7 @@ import {
 } from '../../utils/nameFilter';
 import { useDpTokenResolver } from '../widgets/DynamicTitle';
 import { useDpNameVarsList } from '../../hooks/useDpNameVars';
+import { useT } from '../../i18n';
 
 /**
  * Live "erkannt → angezeigt" preview of a widget's names: the same formatItemName the
@@ -30,6 +31,7 @@ export function NamePreview({
     /** The detected name per id, when it differs from `samples[].name` (own device names). */
     detected?: Record<string, string>;
 }) {
+    const t = useT();
     const rulesKey = JSON.stringify(rules ?? []);
     const nameVars = useDpNameVarsList(
         samples.map((s) => s.id),
@@ -56,7 +58,7 @@ export function NamePreview({
     if (rows.length === 0)
         return (
             <p className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                Keine passenden Datenpunkte gefunden — Kategorien und Filter prüfen.
+                {t('cfg.nameFilter.noMatches')}
             </p>
         );
     return (
@@ -70,7 +72,7 @@ export function NamePreview({
                         → {p.after}
                         {p.own && (
                             <span className="font-normal ml-1" style={{ color: 'var(--text-secondary)' }}>
-                                (eigener Name)
+                                {t('cfg.nameFilter.ownName')}
                             </span>
                         )}
                     </div>
@@ -78,7 +80,7 @@ export function NamePreview({
             ))}
             {sampleTotal > rows.length && (
                 <p className="text-[10px]" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
-                    {rows.length} von {sampleTotal} Datenpunkten
+                    {t('cfg.nameFilter.sampleCount', { n: rows.length, total: sampleTotal })}
                 </p>
             )}
         </div>

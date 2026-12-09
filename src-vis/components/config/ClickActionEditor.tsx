@@ -18,7 +18,7 @@ import { activeBgImage } from '../../utils/backgroundImage';
 import { DatapointPicker } from './DatapointPicker';
 import { ImagePathHint } from './ImagePathHint';
 import { SANDBOX_PRESETS, type SandboxPreset } from '../../utils/iframeSandbox';
-import { useT } from '../../i18n';
+import { useT, type TranslationKey } from '../../i18n';
 
 function normalizeAction(action: ClickAction): ClickAction {
     switch (action.kind) {
@@ -69,17 +69,20 @@ interface Props {
     hideNone?: boolean;
 }
 
-const MODE_GROUPS: { label: string; modes: ClickAction['kind'][] }[] = [
+const MODE_GROUPS: { id: 'none' | 'popup' | 'nav'; labelKey: TranslationKey; modes: ClickAction['kind'][] }[] = [
     {
-        label: 'Aus',
+        id: 'none',
+        labelKey: 'common.off',
         modes: ['none'],
     },
     {
-        label: 'Popup',
+        id: 'popup',
+        labelKey: 'cfg.clickAction.groupPopup',
         modes: ['popup-view', 'popup-dps', 'popup-image', 'popup-iframe', 'popup-json', 'popup-html', 'popup-widget'],
     },
     {
-        label: 'Navigation',
+        id: 'nav',
+        labelKey: 'cfg.clickAction.groupNav',
         modes: ['link-tab', 'link-external', 'link-widget'],
     },
 ];
@@ -93,41 +96,41 @@ const inputStyle: React.CSSProperties = {
 const labelCls = 'text-[11px] mb-1 block';
 const labelStyle: React.CSSProperties = { color: 'var(--text-secondary)' };
 
-function modeLabel(kind: ClickAction['kind']): string {
+function modeLabelKey(kind: ClickAction['kind']): TranslationKey {
     switch (kind) {
         case 'none':
-            return 'Aus';
+            return 'common.off';
         case 'popup-view':
-            return 'Popup: View';
+            return 'carousel.action.popupView';
         case 'popup-image':
-            return 'Popup: Bild';
+            return 'cfg.clickAction.popupImage';
         case 'popup-iframe':
-            return 'Popup: Webseite (iframe)';
+            return 'cfg.clickAction.popupIframe';
         case 'popup-json':
-            return 'Popup: JSON';
+            return 'cfg.clickAction.popupJson';
         case 'popup-html':
-            return 'Popup: HTML';
+            return 'cfg.clickAction.popupHtml';
         case 'popup-widget':
-            return 'Popup: Widget-Inhalt';
+            return 'carousel.action.popupWidget';
         case 'popup-dps':
-            return 'Popup: Alle Datenpunkte des Geräts';
+            return 'cfg.clickAction.popupDps';
         case 'link-tab':
-            return 'Sprung: Tab';
+            return 'cfg.clickAction.linkTab';
         case 'link-external':
-            return 'Sprung: Externe URL';
+            return 'cfg.clickAction.linkExternal';
         case 'link-widget':
-            return 'Sprung: Widget';
+            return 'cfg.clickAction.linkWidget';
         // legacy kinds (normalized at render time)
         case 'popup-dimmer':
-            return 'Popup: Dimmer';
+            return 'cfg.clickAction.popupDimmer';
         case 'popup-thermostat':
-            return 'Popup: Thermostat';
+            return 'cfg.clickAction.popupThermostat';
         case 'popup-switch':
-            return 'Popup: Schalter';
+            return 'cfg.clickAction.popupSwitch';
         case 'popup-shutter':
-            return 'Popup: Rolladen';
+            return 'cfg.clickAction.popupShutter';
         case 'popup-mediaplayer':
-            return 'Popup: Mediaplayer';
+            return 'cfg.clickAction.popupMediaplayer';
     }
 }
 
@@ -151,12 +154,27 @@ function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: 
     );
 }
 
+/** Renders the {{token}} placeholders of a translated hint in monospace. */
+function withMono(text: string) {
+    return text.split(/(\{\{\w+\}\})/).map((part, i) =>
+        i % 2 ? (
+            <span key={i} className="font-mono">
+                {part}
+            </span>
+        ) : (
+            part
+        ),
+    );
+}
+
 /** Placeholders an action URL takes (#1006) — utils/actionUrl. */
 function UrlPlaceholderHint() {
+    const t = useT();
     return (
         <p className="text-[10px] leading-snug mt-1" style={{ color: 'var(--text-secondary)' }}>
-            <code>{'{dp}'}</code> = Wert des eigenen Datenpunkts (in Listen: der angeklickten Zeile),{' '}
-            <code>{'{adapter.0.id}'}</code> = Wert eines anderen. Fehlt <code>http://</code>, wird es ergänzt.
+            <code>{'{dp}'}</code> {t('cfg.clickAction.urlHintOwn')} <code>{'{adapter.0.id}'}</code>{' '}
+            {t('cfg.clickAction.urlHintOther')} <code>http://</code>
+            {t('cfg.clickAction.urlHintAdded')}
         </p>
     );
 }
@@ -305,7 +323,7 @@ export function ClickActionEditor({ config, onConfigChange, popupOnly, hidePopup
             {/* Mode dropdown */}
             <div>
                 <label className={labelCls} style={labelStyle}>
-                    Aktion
+                    {t('cfg.clickAction.action')}
                 </label>
                 <select
                     value={action.kind}
@@ -314,15 +332,15 @@ export function ClickActionEditor({ config, onConfigChange, popupOnly, hidePopup
                     style={inputStyle}
                 >
                     {(popupOnly
-                        ? MODE_GROUPS.filter((g) => g.label === 'Popup')
+                        ? MODE_GROUPS.filter((g) => g.id === 'popup')
                         : hideNone
-                          ? MODE_GROUPS.filter((g) => g.label !== 'Aus')
+                          ? MODE_GROUPS.filter((g) => g.id !== 'none')
                           : MODE_GROUPS
                     ).map((g) => (
-                        <optgroup key={g.label} label={g.label}>
+                        <optgroup key={g.id} label={t(g.labelKey)}>
                             {g.modes.map((m) => (
                                 <option key={m} value={m}>
-                                    {modeLabel(m)}
+                                    {t(modeLabelKey(m))}
                                 </option>
                             ))}
                         </optgroup>
@@ -337,8 +355,7 @@ export function ClickActionEditor({ config, onConfigChange, popupOnly, hidePopup
                             border: '1px solid var(--accent)44',
                         }}
                     >
-                        Vom Typ-Standard geerbt – ändert sich automatisch mit der Admin-Einstellung. Wähle
-                        &bdquo;Aus&rdquo; zum Deaktivieren.
+                        {t('cfg.clickAction.inherited')}
                     </p>
                 )}
                 {rawStoredAction && hasFallback && (
@@ -351,7 +368,7 @@ export function ClickActionEditor({ config, onConfigChange, popupOnly, hidePopup
                             border: '1px solid var(--app-border)',
                         }}
                     >
-                        ↩ Auf Typ-Standard zurücksetzen
+                        {t('cfg.clickAction.resetToType')}
                     </button>
                 )}
             </div>
@@ -362,27 +379,27 @@ export function ClickActionEditor({ config, onConfigChange, popupOnly, hidePopup
                 <div className="space-y-3">
                     <div>
                         <label className={labelCls} style={labelStyle}>
-                            Bild-URL
+                            {t('cfg.clickAction.imageUrl')}
                         </label>
                         <input
                             type="text"
                             value={action.url ?? ''}
                             onChange={(e) => setAction({ ...action, url: e.target.value })}
-                            placeholder="https://… · /adapter/… · leer lassen für Datenpunkt"
+                            placeholder={t('cfg.clickAction.imageUrlPlaceholder')}
                             className={inputCls}
                             style={inputStyle}
                         />
                     </div>
                     <div>
                         <label className={labelCls} style={labelStyle}>
-                            Datenpunkt (URL/Base64)
+                            {t('cfg.clickAction.imageDp')}
                         </label>
                         <div className="flex gap-1">
                             <input
                                 type="text"
                                 value={action.dp ?? ''}
                                 onChange={(e) => setAction({ ...action, dp: e.target.value })}
-                                placeholder="z. B. 0_userdata.0.image"
+                                placeholder={t('cfg.clickAction.egImageDp')}
                                 className={inputCls}
                                 style={{ ...inputStyle, flex: 1 }}
                             />
@@ -402,7 +419,7 @@ export function ClickActionEditor({ config, onConfigChange, popupOnly, hidePopup
                     </div>
                     <div>
                         <label className={labelCls} style={labelStyle}>
-                            Skalierung
+                            {t('cfg.clickAction.scaling')}
                         </label>
                         <select
                             value={action.fit ?? 'contain'}
@@ -427,7 +444,7 @@ export function ClickActionEditor({ config, onConfigChange, popupOnly, hidePopup
                             type="text"
                             value={action.url}
                             onChange={(e) => setAction({ ...action, url: e.target.value })}
-                            placeholder="https://… oder http://{dp}/"
+                            placeholder={t('cfg.clickAction.urlPlaceholder')}
                             className={inputCls}
                             style={inputStyle}
                         />
@@ -495,14 +512,14 @@ export function ClickActionEditor({ config, onConfigChange, popupOnly, hidePopup
                 <div className="space-y-3">
                     <div>
                         <label className={labelCls} style={labelStyle}>
-                            Datenpunkt
+                            {t('cond.srcDatapoint')}
                         </label>
                         <div className="flex gap-1">
                             <input
                                 type="text"
                                 value={action.dp ?? ''}
                                 onChange={(e) => setAction({ ...action, dp: e.target.value })}
-                                placeholder="Datenpunkt-ID oder leer lassen"
+                                placeholder={t('cfg.clickAction.dpOrEmpty')}
                                 className={inputCls}
                                 style={{ ...inputStyle, flex: 1 }}
                             />
@@ -521,7 +538,7 @@ export function ClickActionEditor({ config, onConfigChange, popupOnly, hidePopup
                     </div>
                     <div>
                         <label className={labelCls} style={labelStyle}>
-                            JSON (statisch, falls kein DP)
+                            {t('cfg.clickAction.jsonStatic')}
                         </label>
                         <textarea
                             value={action.json ?? ''}
@@ -539,14 +556,14 @@ export function ClickActionEditor({ config, onConfigChange, popupOnly, hidePopup
                 <div className="space-y-3">
                     <div>
                         <label className={labelCls} style={labelStyle}>
-                            Datenpunkt
+                            {t('cond.srcDatapoint')}
                         </label>
                         <div className="flex gap-1">
                             <input
                                 type="text"
                                 value={action.dp ?? ''}
                                 onChange={(e) => setAction({ ...action, dp: e.target.value })}
-                                placeholder="Datenpunkt-ID oder leer lassen"
+                                placeholder={t('cfg.clickAction.dpOrEmpty')}
                                 className={inputCls}
                                 style={{ ...inputStyle, flex: 1 }}
                             />
@@ -565,13 +582,13 @@ export function ClickActionEditor({ config, onConfigChange, popupOnly, hidePopup
                     </div>
                     <div>
                         <label className={labelCls} style={labelStyle}>
-                            HTML (statisch, falls kein DP)
+                            {t('cfg.clickAction.htmlStatic')}
                         </label>
                         <textarea
                             value={action.html ?? ''}
                             onChange={(e) => setAction({ ...action, html: e.target.value })}
                             rows={5}
-                            placeholder="<p>HTML-Inhalt</p>"
+                            placeholder={t('cfg.clickAction.htmlPlaceholder')}
                             className={inputCls}
                             style={{ ...inputStyle, fontFamily: 'monospace', resize: 'vertical' }}
                         />
@@ -583,14 +600,14 @@ export function ClickActionEditor({ config, onConfigChange, popupOnly, hidePopup
                 <div className="space-y-3">
                     <div>
                         <label className={labelCls} style={labelStyle}>
-                            Soll-Temperatur Datenpunkt
+                            {t('cfg.clickAction.setpointDp')}
                         </label>
                         <div className="flex gap-1">
                             <input
                                 type="text"
                                 value={action.setpointDp ?? ''}
                                 onChange={(e) => setAction({ ...action, setpointDp: e.target.value })}
-                                placeholder="leer = Widget-Datenpunkt"
+                                placeholder={t('cfg.clickAction.setpointPlaceholder')}
                                 className={inputCls}
                                 style={{ ...inputStyle, flex: 1 }}
                             />
@@ -609,14 +626,14 @@ export function ClickActionEditor({ config, onConfigChange, popupOnly, hidePopup
                     </div>
                     <div>
                         <label className={labelCls} style={labelStyle}>
-                            Ist-Temperatur Datenpunkt
+                            {t('wf.thermo.actualDp')}
                         </label>
                         <div className="flex gap-1">
                             <input
                                 type="text"
                                 value={action.modeDp ?? ''}
                                 onChange={(e) => setAction({ ...action, modeDp: e.target.value })}
-                                placeholder="leer = keine Ist-Anzeige"
+                                placeholder={t('cfg.clickAction.actualPlaceholder')}
                                 className={inputCls}
                                 style={{ ...inputStyle, flex: 1 }}
                             />
@@ -661,13 +678,13 @@ export function ClickActionEditor({ config, onConfigChange, popupOnly, hidePopup
                     return (
                         <div className="space-y-1.5">
                             <label className={labelCls} style={labelStyle}>
-                                Ziel-Widget (leer = dieses Widget vergrößert)
+                                {t('cfg.clickAction.targetWidget')}
                             </label>
                             <input
                                 type="text"
                                 value={widgetSearch}
                                 onChange={(e) => setWidgetSearch(e.target.value)}
-                                placeholder="Suchen nach Name oder ID…"
+                                placeholder={t('cfg.clickAction.searchWidget')}
                                 className={inputCls}
                                 style={inputStyle}
                             />
@@ -689,8 +706,8 @@ export function ClickActionEditor({ config, onConfigChange, popupOnly, hidePopup
                                         borderBottom: '1px solid var(--app-border)',
                                     }}
                                 >
-                                    <span>Titel</span>
-                                    <span>Typ</span>
+                                    <span>{t('cgc.title')}</span>
+                                    <span>{t('editor.manual.type')}</span>
                                     <span>ID</span>
                                 </div>
                                 {/* "this widget" row */}
@@ -699,7 +716,7 @@ export function ClickActionEditor({ config, onConfigChange, popupOnly, hidePopup
                                     style={{ ...rowStyle(''), gridTemplateColumns: '1fr 90px 1fr' }}
                                     onClick={() => setAction({ ...action, widgetId: undefined })}
                                 >
-                                    <span className="truncate italic">— Dieses Widget —</span>
+                                    <span className="truncate italic">{t('cfg.clickAction.thisWidget')}</span>
                                     <span />
                                     <span />
                                 </div>
@@ -721,7 +738,7 @@ export function ClickActionEditor({ config, onConfigChange, popupOnly, hidePopup
                                 ))}
                                 {filteredWidgets.length === 0 && (
                                     <div className="px-2 py-1 text-xs" style={{ color: 'var(--text-secondary)' }}>
-                                        Keine Widgets gefunden
+                                        {t('mirror.noWidgets')}
                                     </div>
                                 )}
                             </div>
@@ -733,7 +750,7 @@ export function ClickActionEditor({ config, onConfigChange, popupOnly, hidePopup
                 <div className="space-y-3">
                     <div>
                         <label className={labelCls} style={labelStyle}>
-                            Umfang
+                            {t('cfg.clickAction.scope')}
                         </label>
                         <select
                             value={action.scope ?? 'parent'}
@@ -743,33 +760,32 @@ export function ClickActionEditor({ config, onConfigChange, popupOnly, hidePopup
                             className={inputCls}
                             style={inputStyle}
                         >
-                            <option value="parent">Gleicher Strang (Elternobjekt)</option>
-                            <option value="channel">Kanal</option>
-                            <option value="device">Ganzes Gerät</option>
+                            <option value="parent">{t('cfg.clickAction.scopeParent')}</option>
+                            <option value="channel">{t('cfg.clickAction.scopeChannel')}</option>
+                            <option value="device">{t('cfg.clickAction.scopeDevice')}</option>
                         </select>
                         <p
                             className="text-[10px] mt-1 leading-tight"
                             style={{ color: 'var(--text-secondary)', opacity: 0.7 }}
                         >
-                            {'„Gleicher Strang“'} funktioniert immer, auch ohne Kanal-/Geräteobjekte (z. B. bei
-                            Aliassen). Kanal und Gerät laufen die Objekt-Hierarchie aufwärts.
+                            {t('cfg.clickAction.scopeHint')}
                         </p>
                     </div>
                     <Toggle
                         checked={!!action.relevantOnly}
                         onChange={(v) => setAction({ ...action, relevantOnly: v || undefined })}
-                        label="Nur relevante Datenpunkte"
+                        label={t('cfg.clickAction.relevantOnly')}
                     />
                     <div>
                         <label className={labelCls} style={labelStyle}>
-                            Datenpunkt (leer = Widget-/Zeilen-Datenpunkt)
+                            {t('cfg.clickAction.dpsDp')}
                         </label>
                         <div className="flex gap-1">
                             <input
                                 type="text"
                                 value={action.dp ?? ''}
                                 onChange={(e) => setAction({ ...action, dp: e.target.value || undefined })}
-                                placeholder={config.datapoint || 'z. B. hm-rpc.0.ABC.1.STATE'}
+                                placeholder={config.datapoint || t('cfg.clickAction.egDpsDp')}
                                 className={inputCls}
                                 style={{ ...inputStyle, flex: 1 }}
                             />
@@ -800,7 +816,7 @@ export function ClickActionEditor({ config, onConfigChange, popupOnly, hidePopup
                         className={inputCls}
                         style={inputStyle}
                     >
-                        <option value="">— View wählen —</option>
+                        <option value="">{t('cfg.clickAction.pickView')}</option>
                         {popupViews.map((v) => (
                             <option key={v.id} value={v.id}>
                                 {v.name}
@@ -809,19 +825,19 @@ export function ClickActionEditor({ config, onConfigChange, popupOnly, hidePopup
                     </select>
                     {popupViews.length === 0 && (
                         <p className="text-[11px] mt-1" style={{ color: 'var(--text-secondary)' }}>
-                            Noch keine Views konfiguriert. Unter Admin → Popups anlegen.
+                            {t('cfg.clickAction.noViews')}
                         </p>
                     )}
 
                     <label className={labelCls} style={{ ...labelStyle, marginTop: 12 }}>
-                        Haupt-DP für Popup (leer = Widget-Datenpunkt)
+                        {t('cfg.clickAction.viewDp')}
                     </label>
                     <div className="flex gap-1">
                         <input
                             type="text"
                             value={action.dp ?? ''}
                             onChange={(e) => setAction({ ...action, dp: e.target.value || undefined })}
-                            placeholder={config.datapoint || 'z. B. 0_userdata.0.Anzeige'}
+                            placeholder={config.datapoint || t('cfg.clickAction.egViewDp')}
                             className={inputCls}
                             style={{ ...inputStyle, flex: 1 }}
                         />
@@ -841,11 +857,7 @@ export function ClickActionEditor({ config, onConfigChange, popupOnly, hidePopup
                         className="text-[10px] mt-1 leading-tight"
                         style={{ color: 'var(--text-secondary)', opacity: 0.7 }}
                     >
-                        Wird im Popup als <span className="font-mono">{'{{dp}}'}</span> übergeben; daraus abgeleitet{' '}
-                        <span className="font-mono">{'{{parent}}'}</span> (Strang),{' '}
-                        <span className="font-mono">{'{{parent2}}'}</span> (eine Ebene höher) und{' '}
-                        <span className="font-mono">{'{{name}}'}</span>. Für Universal-Widgets ohne Datenpunkt hier den
-                        DP setzen.
+                        {withMono(t('cfg.clickAction.viewDpHint'))}
                     </p>
                 </div>
             )}
@@ -911,7 +923,7 @@ export function ClickActionEditor({ config, onConfigChange, popupOnly, hidePopup
                             type="text"
                             value={action.url}
                             onChange={(e) => setAction({ ...action, url: e.target.value })}
-                            placeholder="https://… oder http://{dp}/"
+                            placeholder={t('cfg.clickAction.urlPlaceholder')}
                             className={inputCls}
                             style={inputStyle}
                         />
@@ -920,7 +932,7 @@ export function ClickActionEditor({ config, onConfigChange, popupOnly, hidePopup
                     <Toggle
                         checked={action.newTab ?? false}
                         onChange={(v) => setAction({ ...action, newTab: v })}
-                        label="In neuem Tab öffnen"
+                        label={t('feed.open.newTab')}
                     />
                     {!action.newTab && (
                         <p
@@ -931,7 +943,7 @@ export function ClickActionEditor({ config, onConfigChange, popupOnly, hidePopup
                                 border: '1px solid var(--accent-red, #ef4444)33',
                             }}
                         >
-                            Aura wird verlassen – alle nicht gespeicherten Änderungen gehen verloren.
+                            {t('cfg.clickAction.leaveWarning')}
                         </p>
                     )}
                 </div>
@@ -1018,18 +1030,18 @@ export function ClickActionEditor({ config, onConfigChange, popupOnly, hidePopup
                     <Toggle
                         checked={popupHideTitle}
                         onChange={(v) => setOpts({ popupHideTitle: v || undefined })}
-                        label="Titel ausblenden"
+                        label={t('cfg.clickAction.hideTitle')}
                     />
                     {!popupHideTitle && (
                         <div>
                             <label className={labelCls} style={labelStyle}>
-                                Custom Popup-Titel (leer = Widget-Titel)
+                                {t('cfg.clickAction.customTitle')}
                             </label>
                             <input
                                 type="text"
                                 value={popupTitle}
                                 onChange={(e) => setOpts({ popupTitle: e.target.value || undefined })}
-                                placeholder={config.title || 'Widget-Titel'}
+                                placeholder={config.title || t('cfg.clickAction.widgetTitle')}
                                 className={inputCls}
                                 style={inputStyle}
                             />
@@ -1037,21 +1049,21 @@ export function ClickActionEditor({ config, onConfigChange, popupOnly, hidePopup
                                 className="text-[10px] mt-1 leading-tight"
                                 style={{ color: 'var(--text-secondary)', opacity: 0.7 }}
                             >
-                                <span className="font-mono">{'{{parent}}'}</span> u. a. werden ersetzt,{' '}
-                                <span className="font-mono">[[dp.id]]</span> zeigt den Wert eines Datenpunkts.
+                                <span className="font-mono">{'{{parent}}'}</span> {t('cfg.clickAction.titleHint1')}{' '}
+                                <span className="font-mono">[[dp.id]]</span> {t('cfg.clickAction.titleHint2')}
                             </p>
                         </div>
                     )}
                     <Toggle
                         checked={popupFullscreen}
                         onChange={(v) => setOpts({ popupFullscreen: v || undefined })}
-                        label="Vollbild"
+                        label={t('slideshow.fullscreen')}
                     />
                     {!popupFullscreen && (
                         <div className="flex gap-2">
                             <div className="flex-1">
                                 <label className={labelCls} style={labelStyle}>
-                                    Breite (px, leer = auto)
+                                    {t('cfg.clickAction.width')}
                                 </label>
                                 <input
                                     type="number"
@@ -1069,7 +1081,7 @@ export function ClickActionEditor({ config, onConfigChange, popupOnly, hidePopup
                             </div>
                             <div className="flex-1">
                                 <label className={labelCls} style={labelStyle}>
-                                    Höhe (px, leer = auto)
+                                    {t('cfg.clickAction.height')}
                                 </label>
                                 <input
                                     type="number"
@@ -1089,7 +1101,7 @@ export function ClickActionEditor({ config, onConfigChange, popupOnly, hidePopup
                     )}
                     <div>
                         <label className={labelCls} style={labelStyle}>
-                            Auto-Schließen nach (Sek., 0 = aus, leer = View/Global)
+                            {t('cfg.clickAction.autoClose')}
                         </label>
                         <input
                             type="number"
@@ -1110,7 +1122,7 @@ export function ClickActionEditor({ config, onConfigChange, popupOnly, hidePopup
                     </div>
                     <div>
                         <label className={labelCls} style={labelStyle}>
-                            Countdown bis zum Schließen anzeigen
+                            {t('cfg.clickAction.countdown')}
                         </label>
                         <PopupCountdownSelect
                             value={popupAutoCloseCountdown}
@@ -1123,7 +1135,7 @@ export function ClickActionEditor({ config, onConfigChange, popupOnly, hidePopup
                     <div className="flex gap-2">
                         <div className="flex-1">
                             <label className={labelCls} style={labelStyle}>
-                                Transparenz (%, leer = View/Global)
+                                {t('cfg.clickAction.transparency')}
                             </label>
                             <input
                                 type="number"
@@ -1139,7 +1151,7 @@ export function ClickActionEditor({ config, onConfigChange, popupOnly, hidePopup
                         </div>
                         <div className="flex-1">
                             <label className={labelCls} style={labelStyle}>
-                                Hintergrund abdunkeln (%, leer = View/Global)
+                                {t('cfg.clickAction.backdropDim')}
                             </label>
                             <input
                                 type="number"
@@ -1155,7 +1167,7 @@ export function ClickActionEditor({ config, onConfigChange, popupOnly, hidePopup
                         </div>
                     </div>
                     <PopupBackgroundField
-                        label="Hintergrundfarbe (leer = View/Global)"
+                        label={t('cfg.clickAction.background')}
                         value={popupBackground}
                         onChange={(v) => setOpts({ popupBackground: colorOrUndefined(v) })}
                         inheritLabel="View/Global"
@@ -1163,11 +1175,11 @@ export function ClickActionEditor({ config, onConfigChange, popupOnly, hidePopup
                     <BackgroundImageField
                         value={activeBgImage(o.popupBackgroundImage)}
                         onChange={(v) => setOpts({ popupBackgroundImage: v })}
-                        inheritLabel="leer = View/Global"
+                        inheritLabel={t('cfg.clickAction.inheritEmpty')}
                     />
                     <div>
                         <label className={labelCls} style={labelStyle}>
-                            Innenabstand (px, leer = View/Global)
+                            {t('cfg.clickAction.padding')}
                         </label>
                         <input
                             type="number"

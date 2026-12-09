@@ -26,7 +26,7 @@ import { ValueTransformButton } from '../ValueTransformButton';
 import { ColorField } from './listFieldUi';
 import { isStampSub } from '../../../utils/subDpStamp';
 import { TIME_DISPLAY_PRESETS } from '../../../utils/timeDisplay';
-import { useT } from '../../../i18n';
+import { useT, type TranslationKey } from '../../../i18n';
 import { ElementConditionEditor } from '../ElementConditionEditor';
 import { StateMapFields } from './StateMapFields';
 import { ensureDatapointCache, lookupDatapointEntry, type DatapointEntry } from '../../../hooks/useDatapointList';
@@ -40,23 +40,27 @@ function toIconifyId(name: string): string {
 }
 
 const ALIGNS = [
-    ['left', 'Links'],
-    ['center', 'Mitte'],
-    ['right', 'Rechts'],
-] as const;
+    ['left', 'wf.edit.posLeft'],
+    ['center', 'wf.edit.posCenter'],
+    ['right', 'wf.edit.posRight'],
+] as const satisfies readonly (readonly [string, TranslationKey])[];
 
-const ALIGN_LABEL: Record<string, string> = { left: 'Links', center: 'Mitte', right: 'Rechts' };
+const ALIGN_LABEL: Record<string, TranslationKey> = {
+    left: 'wf.edit.posLeft',
+    center: 'wf.edit.posCenter',
+    right: 'wf.edit.posRight',
+};
 
 /** What a slot prints — the value, or one of the datapoint's two timestamps. */
 const SOURCES = [
-    ['value', 'Wert'],
-    ['lastChange', 'Letzte Änderung'],
-    ['lastUpdate', 'Letztes Update'],
-] as const;
+    ['value', 'cond.value'],
+    ['lastChange', 'listSort.mode.lastChange'],
+    ['lastUpdate', 'cfg.list.subDp.lastUpdate'],
+] as const satisfies readonly (readonly [string, TranslationKey])[];
 
-const SOURCE_LABEL: Record<string, string> = {
-    lastChange: 'Letzte Änderung',
-    lastUpdate: 'Letztes Update',
+const SOURCE_LABEL: Record<string, TranslationKey> = {
+    lastChange: 'listSort.mode.lastChange',
+    lastUpdate: 'cfg.list.subDp.lastUpdate',
 };
 
 const iSty: React.CSSProperties = {
@@ -162,8 +166,8 @@ export function SubDpFields({
                 const name =
                     sub.label ||
                     sub.id.split('.').pop() ||
-                    (stampMode ? SOURCE_LABEL[sub.source as string] : '') ||
-                    `Datenpunkt ${i + 1}`;
+                    (stampMode && SOURCE_LABEL[sub.source as string] ? t(SOURCE_LABEL[sub.source as string]) : '') ||
+                    t('cfg.list.subDp.fallbackName', { n: i + 1 });
                 return (
                     <div
                         key={i}
@@ -191,13 +195,13 @@ export function SubDpFields({
                                     className="text-[9px] shrink-0 opacity-60"
                                     style={{ color: 'var(--text-secondary)' }}
                                 >
-                                    {ALIGN_LABEL[sub.align ?? 'left']}
+                                    {ALIGN_LABEL[sub.align ?? 'left'] ? t(ALIGN_LABEL[sub.align ?? 'left']) : undefined}
                                 </span>
                             </button>
                             <button
                                 onClick={() => move(i, -1)}
                                 disabled={i === 0}
-                                title="Nach oben"
+                                title={t('common.moveUp')}
                                 className="w-4 h-4 flex items-center justify-center text-[10px] rounded disabled:opacity-25"
                                 style={{ color: 'var(--text-secondary)' }}
                             >
@@ -206,7 +210,7 @@ export function SubDpFields({
                             <button
                                 onClick={() => move(i, 1)}
                                 disabled={i === subDps.length - 1}
-                                title="Nach unten"
+                                title={t('common.moveDown')}
                                 className="w-4 h-4 flex items-center justify-center text-[10px] rounded disabled:opacity-25"
                                 style={{ color: 'var(--text-secondary)' }}
                             >
@@ -214,7 +218,7 @@ export function SubDpFields({
                             </button>
                             <button
                                 onClick={() => remove(i)}
-                                title="Entfernen"
+                                title={t('common.remove')}
                                 className="w-4 h-4 flex items-center justify-center rounded hover:opacity-70"
                                 style={{ color: 'var(--text-secondary)' }}
                             >
@@ -237,10 +241,10 @@ export function SubDpFields({
                                             title={sub.id}
                                             placeholder={
                                                 stampMode
-                                                    ? 'leer = Datenpunkt der Zeile'
+                                                    ? t('cfg.list.subDp.emptyIsRowDp')
                                                     : templateMode
                                                       ? '{{parent}}.BATTERY'
-                                                      : 'Datenpunkt-ID'
+                                                      : t('wf.edit.datapointId')
                                             }
                                             className="flex-1 min-w-0 text-[10px] rounded px-2 py-1 font-mono focus:outline-none"
                                             style={iSty}
@@ -277,7 +281,7 @@ export function SubDpFields({
                                         >
                                             → {resolveId(sub.id) || '…'}
                                             {cache && sub.id && !cache.some((e) => e.id === resolveId(sub.id))
-                                                ? ' (am Beispiel nicht vorhanden)'
+                                                ? ` ${t('cfg.list.subDp.missingOnSample')}`
                                                 : ''}
                                         </p>
                                     )}
@@ -291,7 +295,7 @@ export function SubDpFields({
                                         className="text-[9px] block mb-0.5"
                                         style={{ color: 'var(--text-secondary)' }}
                                     >
-                                        Anzeigen
+                                        {t('statusItems.show')}
                                     </label>
                                     <div
                                         className="flex rounded overflow-hidden"
@@ -305,10 +309,10 @@ export function SubDpFields({
                                                     onClick={() => patch(i, { source: v === 'value' ? undefined : v })}
                                                     title={
                                                         v === 'lastChange'
-                                                            ? 'Wann sich der Wert zuletzt geaendert hat (lc)'
+                                                            ? t('cfg.list.subDp.lastChangeHint')
                                                             : v === 'lastUpdate'
-                                                              ? 'Wann der Adapter zuletzt geschrieben hat (ts) - auch ohne Aenderung'
-                                                              : 'Den Wert des Datenpunkts anzeigen'
+                                                              ? t('cfg.list.subDp.lastUpdateHint')
+                                                              : t('cfg.list.subDp.valueHint')
                                                     }
                                                     className="flex-1 text-[9px] py-1 transition-colors truncate"
                                                     style={{
@@ -320,7 +324,7 @@ export function SubDpFields({
                                                                 : undefined,
                                                     }}
                                                 >
-                                                    {lbl}
+                                                    {t(lbl)}
                                                 </button>
                                             );
                                         })}
@@ -333,7 +337,7 @@ export function SubDpFields({
                                             className="text-[9px] block mb-0.5"
                                             style={{ color: 'var(--text-secondary)' }}
                                         >
-                                            Format
+                                            {t('countdown.cfg.format')}
                                         </label>
                                         <select
                                             className="w-full text-[10px] rounded px-2 py-0.5 focus:outline-none"
@@ -357,12 +361,12 @@ export function SubDpFields({
                                             className="text-[9px] block mb-0.5"
                                             style={{ color: 'var(--text-secondary)' }}
                                         >
-                                            Icon
+                                            {t('wf.edit.icon')}
                                         </label>
                                         <div className="relative" style={{ width: 40 }}>
                                             <button
                                                 onClick={() => setIconPickerFor(i)}
-                                                title={sub.icon || 'Icon wählen'}
+                                                title={sub.icon || t('cfg.list.subDp.pickIcon')}
                                                 className="w-full flex items-center justify-center rounded hover:opacity-80"
                                                 style={{ ...iSty, height: 23 }}
                                             >
@@ -378,7 +382,7 @@ export function SubDpFields({
                                             {sub.icon && (
                                                 <button
                                                     onClick={() => patch(i, { icon: undefined })}
-                                                    title="Icon entfernen"
+                                                    title={t('cfg.list.subDp.removeIcon')}
                                                     className="absolute -top-1 -right-1 flex items-center justify-center rounded-full hover:opacity-80"
                                                     style={{
                                                         width: 13,
@@ -398,12 +402,12 @@ export function SubDpFields({
                                             className="text-[9px] block mb-0.5"
                                             style={{ color: 'var(--text-secondary)' }}
                                         >
-                                            Bezeichnung
+                                            {t('mp.chips.label')}
                                         </label>
                                         <input
                                             className={iCls}
                                             style={iSty}
-                                            placeholder="leer = nur Wert"
+                                            placeholder={t('cfg.list.subDp.labelPlaceholder')}
                                             value={sub.label ?? ''}
                                             onChange={(e) => patch(i, { label: e.target.value || undefined })}
                                         />
@@ -432,7 +436,7 @@ export function SubDpFields({
                                         className="text-[9px] block mb-0.5"
                                         style={{ color: 'var(--text-secondary)' }}
                                     >
-                                        Position
+                                        {t('wf.edit.position')}
                                     </label>
                                     <div
                                         className="flex rounded overflow-hidden"
@@ -452,7 +456,7 @@ export function SubDpFields({
                                                             v !== 'right' ? '1px solid var(--app-border)' : undefined,
                                                     }}
                                                 >
-                                                    {lbl}
+                                                    {t(lbl)}
                                                 </button>
                                             );
                                         })}
@@ -466,7 +470,7 @@ export function SubDpFields({
                                             className="text-[9px] block mb-0.5 truncate"
                                             style={{ color: 'var(--text-secondary)' }}
                                         >
-                                            Schriftgröße (px)
+                                            {t('historytable.cfg.fontSize')}
                                         </label>
                                         <input
                                             type="number"
@@ -484,7 +488,7 @@ export function SubDpFields({
                                     </div>
                                     <div className="shrink-0">
                                         <ColorField
-                                            label="Textfarbe"
+                                            label={t('cond.partColor')}
                                             value={sub.color}
                                             fallback="#94a3b8"
                                             onChange={(v) => patch(i, { color: v })}
@@ -507,15 +511,16 @@ export function SubDpFields({
                                         className="text-[10px] cursor-pointer select-none"
                                         style={{ color: 'var(--accent)' }}
                                     >
-                                        Bedingungen{sub.conditions?.length ? ` (${sub.conditions.length})` : ''}
+                                        {t('wf.edit.conditions')}
+                                        {sub.conditions?.length ? ` (${sub.conditions.length})` : ''}
                                     </summary>
                                     <ElementConditionEditor
                                         rules={sub.conditions ?? []}
                                         onChange={(next) => patch(i, { conditions: next.length ? next : undefined })}
                                         allowIconSize
-                                        noDisableReason="zweite Zeile hat kein Bedienelement"
-                                        ownHint="{dp} = Wert dieses Datenpunkts; Pille umschalten für einen anderen."
-                                        intro="Noch keine Regel. Regeln ändern Farbe, Icon oder Text dieses Werts."
+                                        noDisableReason={t('cfg.list.subDp.noControl')}
+                                        ownHint={t('cfg.list.subDp.condOwnHint')}
+                                        intro={t('cfg.list.subDp.condIntro')}
                                     />
                                 </details>
                             </div>
@@ -540,16 +545,16 @@ export function SubDpFields({
                     style={{ ...iSty, opacity: siblings.length === 0 ? 0.5 : 1 }}
                     title={
                         siblings.length === 0
-                            ? 'Keine weiteren Datenpunkte am selben Gerät'
+                            ? t('cfg.list.subDp.noSiblingsHint')
                             : templateMode
-                              ? 'Datenpunkt des Beispiel-Geräts als Muster übernehmen'
-                              : 'Datenpunkt des gleichen Geräts hinzufügen'
+                              ? t('cfg.list.subDp.siblingAsPattern')
+                              : t('cfg.list.subDp.addSibling')
                     }
                 >
                     <option value="">
                         {siblings.length === 0
-                            ? 'Keine weiteren DPs am Gerät'
-                            : `+ DP des Geräts (${siblings.length}) …`}
+                            ? t('cfg.list.subDp.noSiblings')
+                            : t('cfg.list.subDp.siblingsOption', { n: siblings.length })}
                     </option>
                     {siblings.map((s) => {
                         // Name und Objekt-ID nebeneinander (#795) — gleich benannte DPs
@@ -567,15 +572,11 @@ export function SubDpFields({
                 </select>
                 <button
                     onClick={() => setPickerOpen(true)}
-                    title={
-                        templateMode
-                            ? 'Beliebigen Datenpunkt aus dem ioBroker-Objektbaum wählen (bleibt absolut und gilt für alle Zeilen)'
-                            : 'Beliebigen Datenpunkt aus dem ioBroker-Objektbaum wählen — auch von einem anderen Gerät'
-                    }
+                    title={templateMode ? t('cfg.list.subDp.anyDpTemplateHint') : t('cfg.list.subDp.anyDpHint')}
                     className="px-2 py-1 rounded hover:opacity-80 shrink-0 flex items-center justify-center gap-1 text-[10px] whitespace-nowrap"
                     style={{ ...iSty, color: 'var(--text-secondary)' }}
                 >
-                    <Database size={11} /> + Beliebiger DP …
+                    <Database size={11} /> {t('cfg.list.subDp.anyDp')}
                 </button>
                 {/* Ohne eigene ID: die letzte Änderung des Datenpunkts dieser Zeile —
                     der häufigste Fall und ohne diesen Knopf nicht erreichbar, weil die
@@ -585,17 +586,15 @@ export function SubDpFields({
                         commit([...subDps, { id: '', source: 'lastChange' }]);
                         setOpenIdx(subDps.length);
                     }}
-                    title="Zeigt, wann sich der Datenpunkt dieser Zeile zuletzt geändert hat"
+                    title={t('cfg.list.subDp.addLastChangeHint')}
                     className="px-2 py-1 rounded hover:opacity-80 shrink-0 flex items-center justify-center gap-1 text-[10px] whitespace-nowrap"
                     style={{ ...iSty, color: 'var(--text-secondary)' }}
                 >
-                    <Clock size={11} /> + Letzte Änderung
+                    <Clock size={11} /> {t('cfg.list.subDp.addLastChange')}
                 </button>
             </div>
             <p className="text-[9px]" style={{ color: 'var(--text-secondary)', opacity: 0.65 }}>
-                {templateMode
-                    ? 'Die zweite Zeile ist nicht auf das Gerät beschränkt: über „Beliebiger DP“ lässt sich jeder Datenpunkt wählen. Ein DP desselben Geräts wird automatisch zum Muster ({{parent}}.BATTERY, über Kanäle hinweg {{parent2}}.0.OPERATING_VOLTAGE) und zeigt je Zeile deren eigenen Wert; ein DP eines anderen Geräts bleibt absolut und damit in jeder Zeile gleich.'
-                    : 'Die zweite Zeile ist nicht auf das Gerät beschränkt: über „Beliebiger DP“ lässt sich jeder Datenpunkt aus ioBroker wählen — auch von einem anderen Gerät oder Adapter. Die ID lässt sich außerdem direkt ins Feld tippen.'}
+                {templateMode ? t('cfg.list.subDp.anyDpTemplateNote') : t('cfg.list.subDp.anyDpNote')}
             </p>
 
             {pickerOpen && (

@@ -336,7 +336,7 @@ export function CountdownConfig({ config, onConfigChange }: Props) {
                                     triggerDp,
                                     (v) => setOpts({ triggerDp: v || undefined }),
                                     'trigger',
-                                    targetDp || 'z.B. shelly.0.plug.on',
+                                    targetDp || t('cfg.cellEditor.eg', { example: 'shelly.0.plug.on' }),
                                 )}
                                 {targetDp.trim() !== '' && triggerDp.trim() !== targetDp.trim() && (
                                     <button

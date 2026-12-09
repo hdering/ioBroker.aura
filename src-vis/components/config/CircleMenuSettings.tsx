@@ -8,6 +8,7 @@ import type { ReactNode } from 'react';
 import { SubGroup } from './ConfigSection';
 import { CircleOrderEditor } from './CircleOrderEditor';
 import { IconButton } from './ConditionEditor';
+import { useT } from '../../i18n';
 
 const hint: React.CSSProperties = { color: 'var(--text-secondary)' };
 const inputCls = 'w-full text-xs rounded-lg px-2.5 py-2 focus:outline-none font-mono';
@@ -40,10 +41,11 @@ export function PrimaryValueSelect({
     o: Record<string, unknown>;
     setO: (patch: Record<string, unknown>) => void;
 }) {
+    const t = useT();
     return (
         <div data-aura-primary-value="">
             <label className="text-[11px] mb-1 block" style={hint}>
-                Große Anzeige
+                {t('cfg.circleMenu.primaryValue')}
             </label>
             <select
                 value={o.primaryValue === 'actual' ? 'actual' : 'setpoint'}
@@ -51,11 +53,11 @@ export function PrimaryValueSelect({
                 className={inputCls}
                 style={inputStyle}
             >
-                <option value="setpoint">Solltemperatur</option>
-                <option value="actual">Isttemperatur</option>
+                <option value="setpoint">{t('cfg.circleMenu.setpoint')}</option>
+                <option value="actual">{t('cfg.circleMenu.actual')}</option>
             </select>
             <p className="text-[10px] mt-0.5" style={hint}>
-                Der andere Wert steht klein darunter. Beim Einstellen ist der Sollwert groß.
+                {t('cfg.circleMenu.primaryValueHint')}
             </p>
         </div>
     );
@@ -162,18 +164,19 @@ export function CircleMenuSettings({
     /** Offer `circleCenter` — the setpoint in the middle of the open menu (thermostat, room climate). */
     centerToggle?: boolean;
 }) {
+    const t = useT();
     const widgetIcon = widgetIconFallback ? (o.icon as string) || undefined : undefined;
     const triggerSize = (o.circleTriggerSize as number) || TRIGGER_MAX;
     const itemSize = (o.circleItemSize as number) || 48;
     return (
-        <SubGroup title="Kreismenü" className="aura-circle-settings">
+        <SubGroup title={t('wf.edit.layout.circle')} className="aura-circle-settings">
             <p className="text-[10px]" style={hint}>
                 {intro}
             </p>
             {extra}
             <div>
                 <label className="text-[11px] mb-1 block" style={hint}>
-                    Richtung
+                    {t('cfg.circleMenu.direction')}
                 </label>
                 <select
                     value={(o.circleDirection as string) || 'auto'}
@@ -181,12 +184,12 @@ export function CircleMenuSettings({
                     className={inputCls}
                     style={inputStyle}
                 >
-                    <option value="auto">Automatisch</option>
-                    <option value="full">Vollkreis</option>
-                    <option value="top">Halbkreis oben</option>
-                    <option value="right">Halbkreis rechts</option>
-                    <option value="bottom">Halbkreis unten</option>
-                    <option value="left">Halbkreis links</option>
+                    <option value="auto">{t('common.auto')}</option>
+                    <option value="full">{t('cfg.circleMenu.dirFull')}</option>
+                    <option value="top">{t('cfg.circleMenu.dirTop')}</option>
+                    <option value="right">{t('cfg.circleMenu.dirRight')}</option>
+                    <option value="bottom">{t('cfg.circleMenu.dirBottom')}</option>
+                    <option value="left">{t('cfg.circleMenu.dirLeft')}</option>
                 </select>
             </div>
             {entries && (
@@ -200,37 +203,37 @@ export function CircleMenuSettings({
             )}
             {centerToggle && (
                 <ToggleRow
-                    label="Sollwert in der Mitte"
-                    text="Zeigt im geöffneten Menü den Sollwert in der Mitte; aus = Schließen-Kreuz."
+                    label={t('cfg.circleMenu.center')}
+                    text={t('cfg.circleMenu.centerHint')}
                     on={o.circleCenter !== false}
                     toggle={() => setO({ circleCenter: o.circleCenter === false ? undefined : false })}
                 />
             )}
             <div>
                 <label className="text-[11px] mb-1 block" style={hint}>
-                    Icon im Knopf
+                    {t('cfg.circleMenu.icon')}
                 </label>
                 <div className="flex items-center gap-2" data-aura-circle-icon="">
                     <IconButton
                         value={(o.circleIcon as string) || undefined}
                         fallback={widgetIcon}
-                        placeholder={widgetIcon ? 'Widget-Icon' : iconPlaceholder}
+                        placeholder={widgetIcon ? t('cgc.widgetIcon') : iconPlaceholder}
                         onChange={(circleIcon) => setO({ circleIcon })}
                     />
                 </div>
             </div>
             <SliderRow
-                label="Größe des Knopfs"
-                shown={o.circleTriggerSize ? `${triggerSize} px` : 'Widget-Größe'}
+                label={t('cfg.circleMenu.triggerSize')}
+                shown={o.circleTriggerSize ? `${triggerSize} px` : t('cfg.circleMenu.widgetSize')}
                 value={triggerSize}
                 min={40}
                 max={TRIGGER_MAX}
                 step={4}
                 onChange={(n) => setO({ circleTriggerSize: n >= TRIGGER_MAX ? undefined : n })}
-                note="Ganz rechts füllt der Knopf das Widget; höchstens so groß wie das Widget."
+                note={t('cfg.circleMenu.triggerSizeHint')}
             />
             <SliderRow
-                label="Größe der Einträge"
+                label={t('cfg.circleMenu.itemSize')}
                 shown={`${itemSize} px`}
                 value={itemSize}
                 min={32}
@@ -239,14 +242,14 @@ export function CircleMenuSettings({
                 onChange={(n) => setO({ circleItemSize: n })}
             />
             <ToggleRow
-                label="Offen lassen"
-                text="Das Menü bleibt nach einer Auswahl offen."
+                label={t('cfg.circleMenu.keepOpen')}
+                text={t('cfg.circleMenu.keepOpenHint')}
                 on={!!o.circleKeepOpen}
                 toggle={() => setO({ circleKeepOpen: !o.circleKeepOpen })}
             />
             <ToggleRow
-                label="Hintergrund abdunkeln"
-                text="Dunkelt die Seite hinter dem geöffneten Menü ab."
+                label={t('cfg.circleMenu.shade')}
+                text={t('cfg.circleMenu.shadeHint')}
                 on={o.circleShade !== false}
                 toggle={() => setO({ circleShade: o.circleShade === false ? undefined : false })}
             />

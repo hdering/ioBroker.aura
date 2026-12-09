@@ -5,6 +5,7 @@ import { IconPickerModal } from '../IconPickerModal';
 import { ColorField } from './listFieldUi';
 import type { EntryStateMap } from '../../widgets/entryControls';
 import { AuraIcon } from '../../common/AuraIcon';
+import { useT } from '../../../i18n';
 
 /**
  * A value → text table (issue #572): `true` becomes "ONLINE", `2` becomes "gekippt".
@@ -32,6 +33,7 @@ export function StateMapFields({
     states?: EntryStateMap[];
     onChange: (next: EntryStateMap[] | undefined) => void;
 }) {
+    const t = useT();
     const [iconFor, setIconFor] = useState<number | null>(null);
     const list = states ?? [];
 
@@ -45,7 +47,7 @@ export function StateMapFields({
     return (
         <div className="mt-1.5 space-y-1">
             <p className="text-[9px]" style={{ color: 'var(--text-secondary)' }}>
-                Werte-Zuordnung — ersetzt den angezeigten Wert (die Einheit entfällt dann).
+                {t('cfg.list.stateMap.hint')}
             </p>
             {list.map((st, i) => (
                 <div key={i} className="flex items-end gap-1">
@@ -53,7 +55,7 @@ export function StateMapFields({
                         <input
                             className={iCls}
                             style={iSty}
-                            placeholder="Wert"
+                            placeholder={t('cond.value')}
                             value={String(st.value ?? '')}
                             onChange={(e) => patch(i, { value: e.target.value })}
                         />
@@ -62,14 +64,14 @@ export function StateMapFields({
                         <input
                             className={iCls}
                             style={iSty}
-                            placeholder="Text"
+                            placeholder={t('cfg.list.stateMap.text')}
                             value={st.label ?? ''}
                             onChange={(e) => patch(i, { label: e.target.value || undefined })}
                         />
                     </div>
                     <button
                         onClick={() => setIconFor(i)}
-                        title={st.icon || 'Icon wählen'}
+                        title={st.icon || t('cfg.list.icon.pick')}
                         className="shrink-0 flex items-center justify-center rounded hover:opacity-80"
                         style={{ ...iSty, width: 26, height: 22 }}
                     >
@@ -91,7 +93,7 @@ export function StateMapFields({
                         onClick={() => remove(i)}
                         className="shrink-0 hover:opacity-70 pb-1"
                         style={{ color: 'var(--accent-red)' }}
-                        title="Zuordnung entfernen"
+                        title={t('cfg.list.stateMap.remove')}
                     >
                         <Trash2 size={11} />
                     </button>
@@ -102,7 +104,7 @@ export function StateMapFields({
                 className="flex items-center gap-1 text-[10px] hover:opacity-80"
                 style={{ color: 'var(--accent)' }}
             >
-                <Plus size={11} /> Wert zuordnen
+                <Plus size={11} /> {t('cfg.list.stateMap.add')}
             </button>
             {iconFor !== null && (
                 <IconPickerModal

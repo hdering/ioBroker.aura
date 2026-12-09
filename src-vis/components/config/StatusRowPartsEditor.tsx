@@ -10,7 +10,7 @@ import {
     type StatusRowPartKey,
     type StatusRowSlot,
 } from '../../utils/statusOverview';
-import { useT } from '../../i18n';
+import { useT, type TranslationKey } from '../../i18n';
 import { Unavailable } from './Unavailable';
 
 /** Parts whose visibility already has its own option — the checkbox writes that one. */
@@ -20,16 +20,16 @@ const VISIBILITY_OPTION: Partial<Record<StatusRowPartKey, 'showRoom' | 'showSinc
     batteryType: 'batteryTypeEnabled',
 };
 
-const SLOT_LABELS: Record<StatusRowSlot, string> = {
-    start: 'links',
-    meta: 'hinter dem Namen',
-    end: 'rechts',
+const SLOT_LABELS: Record<StatusRowSlot, TranslationKey> = {
+    start: 'cfg.statusOverview.parts.slot.start',
+    meta: 'cfg.statusOverview.parts.slot.meta',
+    end: 'cfg.statusOverview.parts.slot.end',
 };
 /** Zweizeilig reads the sides as lines. */
-const SLOT_LABELS_2L: Record<StatusRowSlot, string> = {
-    start: 'Zeile 1',
-    meta: 'Zeile 2',
-    end: 'rechts',
+const SLOT_LABELS_2L: Record<StatusRowSlot, TranslationKey> = {
+    start: 'cfg.statusOverview.parts.slot.line1',
+    meta: 'cfg.statusOverview.parts.slot.line2',
+    end: 'cfg.statusOverview.parts.slot.end',
 };
 
 const btnStyle: React.CSSProperties = {
@@ -94,14 +94,14 @@ export function StatusRowPartsEditor({
     const setSlot = (i: number, slot: StatusRowSlot) => write(parts.map((q, k) => (k === i ? { ...q, slot } : q)));
 
     return (
-        <Unavailable reason={applies ? undefined : 'Nur in den Layouts Standard, Kompakt, Tabelle und Zweizeilig'}>
+        <Unavailable reason={applies ? undefined : t('cfg.statusOverview.parts.onlyLayouts')}>
             <div className="space-y-1">
                 <p className="text-[11px] leading-snug" style={{ color: 'var(--text-secondary)' }}>
                     {isTable
-                        ? 'Jede sichtbare Angabe ist eine Spalte, in dieser Reihenfolge. Wird das Widget schmal, fallen zuerst Raum, „seit …“ und Merk-Hinweise weg, dann der Batterietyp.'
+                        ? t('cfg.statusOverview.parts.hintTable')
                         : isTwoLine
-                          ? 'Reihenfolge und Platz der Angaben: Zeile 1 hinter dem Namen, Zeile 2 darunter oder rechts vor den Knöpfen. Das Symbol ist der farbige Punkt.'
-                          : 'Reihenfolge und Seite der Angaben in einer Zeile. „Hinter dem Namen“ hängt die Angabe gedämpft an den Namen an.'}
+                          ? t('cfg.statusOverview.parts.hintTwoLine')
+                          : t('cfg.statusOverview.parts.hint')}
                 </p>
                 {isTable && (
                     <label
@@ -114,7 +114,7 @@ export function StatusRowPartsEditor({
                             onChange={() => set({ tableHeader: opts.tableHeader === false ? undefined : false })}
                             style={{ accentColor: 'var(--accent)' }}
                         />
-                        Kopfzeile mit Spaltennamen
+                        {t('cfg.statusOverview.parts.tableHeader')}
                     </label>
                 )}
                 {parts.map((p, i) => {
@@ -133,7 +133,7 @@ export function StatusRowPartsEditor({
                                 style={btnStyle}
                                 disabled={i === 0}
                                 onClick={() => move(i, -1)}
-                                aria-label={`${rowPartLabel(p.key, t)} nach oben`}
+                                aria-label={t('cfg.statusOverview.parts.moveUp', { part: rowPartLabel(p.key, t) })}
                             >
                                 <ArrowUp size={12} />
                             </button>
@@ -143,14 +143,14 @@ export function StatusRowPartsEditor({
                                 style={btnStyle}
                                 disabled={i === parts.length - 1}
                                 onClick={() => move(i, 1)}
-                                aria-label={`${rowPartLabel(p.key, t)} nach unten`}
+                                aria-label={t('cfg.statusOverview.parts.moveDown', { part: rowPartLabel(p.key, t) })}
                             >
                                 <ArrowDown size={12} />
                             </button>
                             <label
                                 className="flex items-center gap-1.5 flex-1 min-w-0 text-xs select-none"
                                 style={{ color: 'var(--text-primary)', opacity: on ? 1 : 0.55 }}
-                                title={fixed ? 'Der Name wird immer angezeigt' : undefined}
+                                title={fixed ? t('cfg.statusOverview.parts.nameFixed') : undefined}
                             >
                                 <input
                                     type="checkbox"
@@ -164,7 +164,7 @@ export function StatusRowPartsEditor({
                             <select
                                 value={p.slot}
                                 disabled={isTable}
-                                title={isTable ? 'In der Tabelle zählt nur die Reihenfolge' : undefined}
+                                title={isTable ? t('cfg.statusOverview.parts.tableOrderOnly') : undefined}
                                 onChange={(e) => setSlot(i, e.target.value as StatusRowSlot)}
                                 className="w-36 shrink-0 text-[11px] rounded-md px-1.5 py-1 focus:outline-none disabled:opacity-45"
                                 style={{
@@ -177,7 +177,7 @@ export function StatusRowPartsEditor({
                                     .filter((s) => !(fixed && s === 'meta'))
                                     .map((s) => (
                                         <option key={s} value={s}>
-                                            {slotLabels[s]}
+                                            {t(slotLabels[s])}
                                         </option>
                                     ))}
                             </select>
@@ -191,7 +191,7 @@ export function StatusRowPartsEditor({
                         className="inline-flex items-center gap-1 text-[11px] rounded-md px-2 py-1 hover:opacity-80"
                         style={btnStyle}
                     >
-                        <RotateCcw size={11} /> Standard-Reihenfolge
+                        <RotateCcw size={11} /> {t('cfg.statusOverview.parts.reset')}
                     </button>
                 )}
             </div>

@@ -1,5 +1,6 @@
 import type { StaticListEntry } from '../../widgets/ListWidget';
 import { ColorField, DetailSection } from './listFieldUi';
+import { useT } from '../../../i18n';
 
 /**
  * Detail pane of a separator row of the static list.
@@ -17,6 +18,7 @@ export function DividerDetail({
     entry: StaticListEntry;
     onUpdate: (patch: Partial<StaticListEntry>) => void;
 }) {
+    const t = useT();
     const iSty = {
         background: 'var(--app-bg)',
         color: 'var(--text-primary)',
@@ -27,15 +29,15 @@ export function DividerDetail({
     const line = entry.dividerLine !== false;
 
     return (
-        <DetailSection title="Trennlinie">
+        <DetailSection title={t('hdr.divider')}>
             <div>
                 <label className="text-[9px] block mb-0.5" style={{ color: 'var(--text-secondary)' }}>
-                    Überschrift (optional)
+                    {t('cfg.list.divider.heading')}
                 </label>
                 <input
                     className="w-full text-[10px] rounded px-2 py-0.5 focus:outline-none"
                     style={iSty}
-                    placeholder="leer = nur Linie"
+                    placeholder={t('cfg.list.divider.headingPh')}
                     value={entry.dividerLabel ?? ''}
                     onChange={(e) => onUpdate({ dividerLabel: e.target.value || undefined })}
                 />
@@ -43,14 +45,14 @@ export function DividerDetail({
 
             <div>
                 <label className="text-[9px] block mb-0.5" style={{ color: 'var(--text-secondary)' }}>
-                    Position
+                    {t('wf.edit.position')}
                 </label>
                 <div className="flex rounded overflow-hidden" style={{ border: '1px solid var(--app-border)' }}>
                     {(
                         [
-                            ['left', 'Links'],
-                            ['center', 'Mitte'],
-                            ['right', 'Rechts'],
+                            ['left', t('wf.edit.posLeft')],
+                            ['center', t('wf.edit.posCenter')],
+                            ['right', t('wf.edit.posRight')],
                         ] as const
                     ).map(([v, lbl]) => (
                         <button
@@ -72,7 +74,7 @@ export function DividerDetail({
             <div className="flex items-end gap-1.5">
                 <div className="flex-1 min-w-0">
                     <label className="text-[9px] block mb-0.5" style={{ color: 'var(--text-secondary)' }}>
-                        Schriftgröße (px)
+                        {t('feed.cfg.fontSizePx')}
                     </label>
                     <input
                         type="number"
@@ -90,7 +92,7 @@ export function DividerDetail({
                 </div>
                 <div className="shrink-0">
                     <ColorField
-                        label="Textfarbe"
+                        label={t('cond.partColor')}
                         value={entry.dividerColor}
                         fallback="#94a3b8"
                         onChange={(v) => onUpdate({ dividerColor: v })}
@@ -100,7 +102,7 @@ export function DividerDetail({
 
             <div className="flex items-center justify-between gap-2">
                 <label className="text-[10px]" style={{ color: 'var(--text-secondary)' }}>
-                    Linie zeichnen
+                    {t('cfg.list.divider.drawLine')}
                 </label>
                 <button
                     onClick={() => onUpdate({ dividerLine: line ? false : undefined })}
@@ -115,9 +117,7 @@ export function DividerDetail({
             </div>
 
             <p className="text-[9px]" style={{ color: 'var(--text-secondary)', opacity: 0.65 }}>
-                Trennt die Liste ab hier in einen neuen Abschnitt — per Drag &amp; Drop verschiebbar wie ein Datenpunkt.
-                Bei aktiver Sortierung wird innerhalb der Abschnitte sortiert. Bleibt ein Abschnitt durch Wert-Filter
-                oder Suche leer, entfällt seine Linie.
+                {t('cfg.list.divider.hint')}
             </p>
         </DetailSection>
     );

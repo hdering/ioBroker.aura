@@ -820,7 +820,7 @@ export function EChartConfig({ config, onConfigChange }: EChartConfigProps) {
                 </>
             </ConfigSection>
             <ConfigSection title={t('cfg.section.settings')} sectionKey="settings">
-                <SubGroup title="Zeitraum">
+                <SubGroup title={t('wf.history.timeRange')}>
                     <Unavailable
                         reason={
                             isComparison
@@ -986,7 +986,7 @@ export function EChartConfig({ config, onConfigChange }: EChartConfigProps) {
                         </div>
                     </Unavailable>
                 </SubGroup>
-                <SubGroup title="Achsen">
+                <SubGroup title={t('cfg.echart.axes')}>
                     {/* Left Y-Axis */}
                     <div className="mb-2">
                         <p className="text-[11px] mb-1 font-medium" style={{ color: 'var(--text-secondary)' }}>

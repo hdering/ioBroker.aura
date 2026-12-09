@@ -1,3 +1,4 @@
+import { t } from '../i18n';
 /**
  * Built-in popups for list rows set to "automatic" (#925), one per widget type a row
  * is recognised as. They live in data/builtinPopups/row-*.json and are seeded into
@@ -23,13 +24,30 @@ export const ROW_TYPE_VIEW_IDS: Readonly<Record<string, string>> = {
 };
 
 /** The types in the order Admin › Popups › Listenzeilen lists them, with their names. */
+/** Names of the row types, in the frontend language when read (getters). */
 export const ROW_TYPE_LABEL: Readonly<Record<string, string>> = {
-    light: 'Licht',
-    switch: 'Schalter',
-    dimmer: 'Dimmer',
-    shutter: 'Rollladen',
-    thermostat: 'Thermostat',
-    windowcontact: 'Fensterkontakt',
-    binarysensor: 'Sensor',
-    value: 'Wert',
+    get light() {
+        return t('rowType.light');
+    },
+    get switch() {
+        return t('rowType.switch');
+    },
+    get dimmer() {
+        return t('rowType.dimmer');
+    },
+    get shutter() {
+        return t('rowType.shutter');
+    },
+    get thermostat() {
+        return t('rowType.thermostat');
+    },
+    get windowcontact() {
+        return t('rowType.windowcontact');
+    },
+    get binarysensor() {
+        return t('rowType.binarysensor');
+    },
+    get value() {
+        return t('rowType.value');
+    },
 };

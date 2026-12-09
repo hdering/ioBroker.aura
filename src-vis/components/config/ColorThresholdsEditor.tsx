@@ -9,22 +9,24 @@
  */
 import { ColorPicker } from '../common/ColorPicker';
 import { sortColorThresholds, type ColorThreshold } from '../../utils/colorThresholds';
+import { useT } from '../../i18n';
 
 export function ColorThresholdsEditor({
     thresholds,
     onChange,
-    label = 'Farbschwellen',
+    label,
 }: {
     thresholds: ColorThreshold[];
     /** Receives the new rows; an empty list means "no scale configured". */
     onChange: (next: ColorThreshold[]) => void;
     label?: string;
 }) {
+    const t = useT();
     return (
         <div>
             <div className="flex items-center justify-between mb-1.5">
                 <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                    {label}
+                    {label ?? t('cfg.thresholds.title')}
                 </label>
                 <button
                     onClick={() => onChange([...thresholds, [100, '#22c55e']])}
@@ -34,12 +36,12 @@ export function ColorThresholdsEditor({
                         color: 'var(--accent)',
                     }}
                 >
-                    + Hinzufügen
+                    + {t('common.add')}
                 </button>
             </div>
             {thresholds.length > 0 && (
                 <p className="text-[10px] mb-1.5" style={{ color: 'var(--text-secondary)', opacity: 0.65 }}>
-                    Wert &lt; Schwelle → Farbe · Reihenfolge beliebig
+                    {t('cfg.thresholds.hint')}
                 </p>
             )}
             <div className="space-y-1">
@@ -68,7 +70,7 @@ export function ColorThresholdsEditor({
                             style={{ border: '1px solid var(--app-border)', padding: '1px' }}
                         />
                         <span className="text-[10px] shrink-0" style={{ color: 'var(--text-secondary)' }}>
-                            Wert &lt;
+                            {t('cfg.thresholds.valueLess')}
                         </span>
                         <input
                             type="number"
@@ -92,7 +94,7 @@ export function ColorThresholdsEditor({
             </div>
             {thresholds.length === 0 && (
                 <p className="text-[10px] italic" style={{ color: 'var(--text-secondary)', opacity: 0.45 }}>
-                    Keine Farbschwellen konfiguriert
+                    {t('wf.weather.tempThresholdsEmpty')}
                 </p>
             )}
         </div>
