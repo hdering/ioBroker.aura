@@ -732,6 +732,7 @@ export const en: Record<TranslationKey, string> = {
     'access.openFor': 'open for {sec} s',
     'access.alarmKeypad': 'Arming and disarming',
     'access.inTemplate': 'Group template',
+    'access.inPopup': 'Popup',
     'access.openInEditor': 'Open in editor',
     'pin.keepUnlocked': 'Stay unlocked',
     'pin.keepUnlockedHint':

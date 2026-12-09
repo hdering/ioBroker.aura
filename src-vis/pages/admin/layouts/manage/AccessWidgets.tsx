@@ -9,6 +9,7 @@ import { useNavigate } from 'react-router-dom';
 import { ExternalLink, Eye, Hand } from 'lucide-react';
 import type { DashboardLayout } from '../../../../store/dashboardStore';
 import type { WidgetConfig } from '../../../../types';
+import type { PopupView } from '../../../../store/popupConfigStore';
 import { usePinCodeStore } from '../../../../store/pinCodeStore';
 import { hasPin } from '../../../../utils/pinLock';
 import { DEFAULT_WINDOW_SEC, readActionPin } from '../../../../utils/actionPin';
@@ -36,7 +37,7 @@ export function widgetViewCode(w: WidgetConfig): string | undefined {
 
 interface ProtectedWidget {
     widget: WidgetConfig;
-    /** „Layout › Bereich › Tab“, or empty for a group template. */
+    /** „Layout › Bereich › Tab“, „Popup › name“, or empty for a group template. */
     path: string;
     /** Editor deep link; null where the editor has no place to jump to (group template). */
     link: string | null;
@@ -46,6 +47,8 @@ interface ProtectedWidget {
 export function protectedWidgets(
     layouts: DashboardLayout[],
     groupDefs: Record<string, WidgetConfig[]>,
+    popups: PopupView[],
+    popupLabel: string,
 ): ProtectedWidget[] {
     const out: ProtectedWidget[] = [];
     const guarded = (w: WidgetConfig) => {
@@ -69,6 +72,15 @@ export function protectedWidgets(
                     out.push({ widget: w, path, link });
                 });
             }
+    for (const view of popups)
+        eachWidget(view.widgets, (w) => {
+            if (guarded(w))
+                out.push({
+                    widget: w,
+                    path: `${popupLabel} › ${view.name}`,
+                    link: `/admin/popups/${encodeURIComponent(view.id)}`,
+                });
+        });
     for (const children of Object.values(groupDefs))
         eachWidget(children, (w) => {
             if (guarded(w)) out.push({ widget: w, path: '', link: null });
@@ -79,12 +91,18 @@ export function protectedWidgets(
 export function WidgetsCard({
     layouts,
     groupDefs,
+    popups,
 }: {
     layouts: DashboardLayout[];
     groupDefs: Record<string, WidgetConfig[]>;
+    popups: PopupView[];
 }) {
     const t = useT();
-    const rows = useMemo(() => protectedWidgets(layouts, groupDefs), [layouts, groupDefs]);
+    const popupLabel = t('access.inPopup');
+    const rows = useMemo(
+        () => protectedWidgets(layouts, groupDefs, popups, popupLabel),
+        [layouts, groupDefs, popups, popupLabel],
+    );
     return (
         <Card title={t('access.widgets')} padded={false} testId="access-widgets" footer={t('access.widgetsHint')}>
             <div

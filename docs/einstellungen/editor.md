@@ -328,7 +328,7 @@ Der Hauptpunkt **Zugriffsschutz** im Admin sammelt alle PINs an einer Stelle.
 | --- | --- |
 | PINs | Anlegen, umbenennen, **PIN ändern**, löschen. **Gilt für** listet die Bereiche, Tabs und Widgets, die sie nutzen. Eine geänderte PIN gilt sofort überall, ohne Speichern. Löschen geht erst, wenn nichts sie mehr nutzt |
 | Bereiche und Tabs | Alle Layouts › Bereiche › Tabs mit PIN-Auswahl, **Offen lassen**, **Schloss zeigen** und **PIN entfernen**. **Nur geschützte zeigen** blendet freie Ansichten aus. Zuweisungen werden mit **Speichern** übernommen |
-| Geschützte Widgets | Jedes Widget mit eigener PIN: **Anzeige** (PIN, offen bis Tab-Wechsel oder Neuladen) und **Bedienung** (PIN, welche Aktionen bzw. Datenpunkte, wie lange offen; Alarmanlage: Scharf-/Unscharfschalten). Nur Übersicht — einstellen im Widget-Menü › Zugriffsschutz; der Knopf springt zum Widget im Editor |
+| Geschützte Widgets | Jedes Widget mit eigener PIN, auch in Popups und Gruppen-Vorlagen: **Anzeige** (PIN, offen bis Tab-Wechsel oder Neuladen) und **Bedienung** (PIN, welche Aktionen bzw. Datenpunkte, wie lange offen; Alarmanlage: Scharf-/Unscharfschalten). Nur Übersicht — einstellen im Widget-Menü › Zugriffsschutz; der Knopf springt zum Widget im Editor bzw. ins Popup |
 
 ![Geschützte Widgets](./assets/access-widgets.png)
 

@@ -102,6 +102,20 @@ try {
     await page.goto(`${BASE}/?shot=1#/admin/editor`, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => !!window.__auraShot?.ready, { timeout: 40000 });
     await page.evaluate((l) => window.__auraShot.seed({ layouts: [l] }), LAYOUT);
+    await page.evaluate(
+        (views) => window.__auraShot.popupViews(views),
+        [
+            {
+                id: 'pv-door',
+                name: 'Haustür',
+                createdAt: 1,
+                widgets: [
+                    W('Öffner', 'button', { options: { actionPin: { pinCode: 'pc_kids', relock: 'session' } } }),
+                    W('Klingel', 'value'),
+                ],
+            },
+        ],
+    );
     await page.waitForTimeout(600);
     await page.evaluate(() => {
         location.hash = '#/admin/access';
@@ -122,6 +136,7 @@ try {
         'access-widget-Tresor',
         'access-widget-Alarm',
         'access-widget-Rollo',
+        'access-widget-Öffner',
     ]);
 
     const cell = (id, part) =>
@@ -147,6 +162,25 @@ try {
 
     const where = (await card.locator('[data-testid="access-widget-Rollo"]').innerText()).replace(/\s+/g, ' ');
     check('the row says where the widget is', where.includes('Haus › Sicherheit'), where);
+
+    const door = (await card.locator('[data-testid="access-widget-Öffner"]').innerText()).replace(/\s+/g, ' ');
+    check('a popup widget: where it is', door.includes('Popup › Haustür'), door);
+    check('… and its control PIN', door.includes('Kinder') && door.includes('Bis zum Neuladen'), door);
+    const kidsChips = await page.locator('[data-testid="access-code-pc_kids"]').innerText();
+    check('the PIN list names the popup widget too', kidsChips.includes('Popup › Haustür › Öffner'), kidsChips);
+
+    await card.locator('[data-testid="access-widget-Öffner"] button').click();
+    await page.waitForTimeout(500);
+    eq(
+        'the button of a popup widget opens the popup editor',
+        await page.evaluate(() => decodeURIComponent(location.hash)),
+        '#/admin/popups/pv-door',
+    );
+    await page.evaluate(() => {
+        location.hash = '#/admin/access';
+    });
+    await card.waitFor({ timeout: 10000 });
+    await page.waitForTimeout(400);
 
     await card.locator('[data-testid="access-widget-Rollo"] button').click();
     await page.waitForTimeout(500);

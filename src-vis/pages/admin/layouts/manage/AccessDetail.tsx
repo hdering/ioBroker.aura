@@ -10,6 +10,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { KeyRound, Plus, Trash2 } from 'lucide-react';
 import { useDashboardStore, type DashboardLayout } from '../../../../store/dashboardStore';
 import { useGroupDefsStore } from '../../../../store/groupDefsStore';
+import { usePopupConfigStore, type PopupView } from '../../../../store/popupConfigStore';
 import type { WidgetConfig } from '../../../../types';
 import { usePinCodeStore, sortedCodes } from '../../../../store/pinCodeStore';
 import { hasPin, sectionPinKey, tabPinKey, type PinProtected } from '../../../../utils/pinLock';
@@ -42,7 +43,12 @@ function widgetCodes(w: WidgetConfig): string[] {
 }
 
 /** Every view that puts itself behind a named PIN, by PIN id. Tabs of a protected section are covered by it. */
-function viewsByCode(layouts: DashboardLayout[], groupDefs: Record<string, WidgetConfig[]>): Map<string, ViewRef[]> {
+function viewsByCode(
+    layouts: DashboardLayout[],
+    groupDefs: Record<string, WidgetConfig[]>,
+    popups: PopupView[],
+    popupLabel: string,
+): Map<string, ViewRef[]> {
     const out = new Map<string, ViewRef[]>();
     const add = (code: string | undefined, ref: ViewRef) => {
         if (!code) return;
@@ -82,6 +88,17 @@ function viewsByCode(layouts: DashboardLayout[], groupDefs: Record<string, Widge
                         });
                 });
         }
+    for (const view of popups)
+        eachWidget(view.widgets, (w) => {
+            for (const code of widgetCodes(w))
+                add(code, {
+                    layoutId: '',
+                    sectionId: '',
+                    tabId: null,
+                    widgetId: `popup:${view.id}:${w.id}`,
+                    label: `${popupLabel} › ${view.name} › ${w.title || w.type}`,
+                });
+        });
     for (const [defId, children] of Object.entries(groupDefs))
         eachWidget(children, (w) => {
             for (const code of widgetCodes(w))
@@ -120,7 +137,12 @@ export function AccessDetail() {
     }, [load]);
 
     const groupDefs = useGroupDefsStore((s) => s.defs);
-    const usage = useMemo(() => viewsByCode(layouts, groupDefs), [layouts, groupDefs]);
+    const popups = usePopupConfigStore((s) => s.views);
+    const popupLabel = t('access.inPopup');
+    const usage = useMemo(
+        () => viewsByCode(layouts, groupDefs, popups, popupLabel),
+        [layouts, groupDefs, popups, popupLabel],
+    );
 
     return (
         <div className="space-y-4" data-testid="access-detail">
@@ -162,7 +184,7 @@ export function AccessDetail() {
                 ))}
             </Card>
 
-            <WidgetsCard layouts={layouts} groupDefs={groupDefs} />
+            <WidgetsCard layouts={layouts} groupDefs={groupDefs} popups={popups} />
         </div>
     );
 }

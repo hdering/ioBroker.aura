@@ -738,6 +738,7 @@ export const de = {
     'access.openFor': '{sec} s offen',
     'access.alarmKeypad': 'Scharf- und Unscharfschalten',
     'access.inTemplate': 'Gruppen-Vorlage',
+    'access.inPopup': 'Popup',
     'access.openInEditor': 'Im Editor öffnen',
     'pin.keepUnlocked': 'Offen lassen',
     'pin.keepUnlockedHint':
