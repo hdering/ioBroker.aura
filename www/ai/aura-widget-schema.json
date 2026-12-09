@@ -320,7 +320,7 @@
     },
     "actionPin": {
       "type": "object",
-      "description": "Bedienschutz: jedes Schreiben des Widgets (Schalter, Button, Regler, Popup) fragt erst eine benannte PIN ab (Layouts › Zugriffsschutz). pinCode = Id dieser PIN — das MCP kann PINs nicht anlegen und kennt ihre Ids nicht; nur setzen, wenn der Nutzer die Id nennt. relock: wie lange die Eingabe gilt (Standard \"window\" = windowSec, Standard 30 s; gilt für alle Widgets mit derselben PIN). dps: nur Schreiben auf diese Datenpunkt-Ids schützen, leer = alles. hideLock: kein Schloss-Symbol. Schützt die Bedienung, nicht den Datenpunkt. Ändert die Höhe nicht."
+      "description": "Bedienschutz: jedes Schreiben des Widgets (Schalter, Button, Regler, Popup) fragt erst eine benannte PIN ab (Admin › Zugriffsschutz). pinCode = Id dieser PIN — das MCP kann PINs nicht anlegen und kennt ihre Ids nicht; nur setzen, wenn der Nutzer die Id nennt. relock: wie lange die Eingabe gilt (Standard \"window\" = windowSec, Standard 30 s; gilt für alle Widgets mit derselben PIN). dps: nur Schreiben auf diese Datenpunkt-Ids schützen, leer = alles. hideLock: kein Schloss-Symbol. Schützt die Bedienung, nicht den Datenpunkt. Ändert die Höhe nicht."
     },
     "textLines": {
       "type": "number",
@@ -8247,7 +8247,7 @@
           "description": "Manuell: \"none\" (Standard) = keine PIN; \"dp\" = PIN-Anfrage in pinDp schreiben, ein Skript prüft und schaltet selbst (das Widget schaltet dann nicht direkt); \"aura\" = Aura prüft die benannte PIN pinCode auf dem Server (Rate-Limit) und schreibt erst danach selbst. Schutz der Bedienung, kein Zugriffsschutz."
         },
         "pinCode": {
-          "description": "Manuell mit pinCheck \"aura\": Id einer benannten PIN aus dem Aura-Tresor (Layouts › Zugriffsschutz). Eine so benutzte PIN lässt sich nicht löschen."
+          "description": "Manuell mit pinCheck \"aura\": Id einer benannten PIN aus dem Aura-Tresor (Admin › Zugriffsschutz). Eine so benutzte PIN lässt sich nicht löschen."
         },
         "pinDp": {
           "description": "Manuell mit pinCheck \"dp\": Datenpunkt für die PIN-Anfrage.",
