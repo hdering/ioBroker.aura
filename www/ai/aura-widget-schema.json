@@ -21930,8 +21930,7 @@
         },
         "tiltLabel": {
           "type": "string",
-          "default": "Lamellen",
-          "description": "Beschriftung der Lamellensteuerung."
+          "description": "Beschriftung der Lamellensteuerung. Leer = „Lamellen“ bzw. „Slats“ (Sprache des Frontends)."
         },
         "tiltLivePreview": {
           "type": "boolean",
@@ -22918,8 +22917,7 @@
         },
         "falseLabel": {
           "type": "string",
-          "default": "Geschlossen",
-          "description": "Beschriftung für den falschen Zustand."
+          "description": "Beschriftung für den falschen Zustand. Leer = „Geschlossen“ bzw. „Closed“ (Sprache des Frontends)."
         },
         "falseType": {
           "type": "string",
@@ -22976,8 +22974,7 @@
         },
         "trueLabel": {
           "type": "string",
-          "default": "Offen",
-          "description": "Beschriftung für den wahren Zustand."
+          "description": "Beschriftung für den wahren Zustand. Leer = „Offen“ bzw. „Open“ (Sprache des Frontends)."
         },
         "trueType": {
           "type": "string",
