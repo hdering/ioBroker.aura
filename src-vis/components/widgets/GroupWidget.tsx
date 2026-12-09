@@ -28,6 +28,8 @@ import { getDragBridge, setDragBridge } from '../../utils/dragBridge';
 import { useDashboardMobile } from '../../contexts/DashboardMobileContext';
 import { useGridScale, useStretchedRowHeight } from '../../contexts/GridScaleContext';
 import { useGroupDefsStore, newGroupDefId } from '../../store/groupDefsStore';
+import { GridResizeContext, type GridResizeApi } from '../layout/GridResizeContext';
+import { resizeInGrid } from '../../utils/gridResize';
 import { useWidgetCollapseStore } from '../../store/widgetCollapseStore';
 import { collapseLink, collapsibleWidget } from '../../utils/widgetCollapse';
 import { verticalCompact } from '../../utils/gridCompact';
@@ -800,6 +802,18 @@ export function GroupWidget({ config, editMode, onConfigChange }: WidgetProps) {
         ? [...shownLayout, ...reflowHiddenChildren.map((c) => ({ i: c.id, x: 0, y: 0, w: 0, h: 0 }))]
         : shownLayout;
     const gridDrawn = width > 0 && !isCollapsed;
+    // "Größe" in a child's edit dialog (#1086): same as its corner handle — covered siblings
+    // move down, the group follows its children.
+    const gridResize: GridResizeApi = {
+        cols,
+        item: (id) => layout.find((l) => l.i === id),
+        resize: (id, nw, nh) => {
+            const next = resizeInGrid(children, id, nw, nh, cols);
+            if (next.every((c, idx) => c === children[idx])) return;
+            setChildren(next);
+            shrinkToFit(next);
+        },
+    };
 
     return (
         // A grid, not a stack: children keep their designed rows even on the phone (#1053).
@@ -846,86 +860,91 @@ export function GroupWidget({ config, editMode, onConfigChange }: WidgetProps) {
                     onPointerDown={editMode ? (e) => e.stopPropagation() : undefined}
                 >
                     {gridDrawn && (
-                        <ReactGridLayout
-                            layout={layout}
-                            cols={cols}
-                            rowHeight={rowHeight}
-                            width={width}
-                            isDraggable={gridEdit.editable}
-                            isResizable={gridEdit.editable}
-                            compactType={editMode ? 'vertical' : null}
-                            draggableCancel=".nodrag"
-                            draggableHandle={gridEdit.draggableHandle}
-                            onDragStart={(_l, _o, _n, _p, e, node) => gridEdit.onInteractStart(e, node)}
-                            onDrag={(_l, _o, _n, _p, e, node) => gridEdit.onInteract(e, node)}
-                            onResizeStart={(_l, _o, _n, _p, e, node) => gridEdit.onInteractStart(e, node)}
-                            onDragStop={(newLayout, _o, _n, _p, e) => {
-                                if (!editMode || !gridEdit.mayPersist(e)) return;
-                                let changed = false;
-                                const updated = children.map((c) => {
-                                    const pos = newLayout.find((l) => l.i === c.id);
-                                    if (!pos) return c;
-                                    // A derived (auto-height) h is never written back.
-                                    const h = usesContentAutoHeight(c) ? c.gridPos.h : pos.h;
-                                    if (
-                                        pos.x === c.gridPos.x &&
-                                        pos.y === c.gridPos.y &&
-                                        pos.w === c.gridPos.w &&
-                                        h === c.gridPos.h
-                                    )
-                                        return c;
-                                    changed = true;
-                                    return { ...c, gridPos: { x: pos.x, y: pos.y, w: pos.w, h } };
-                                });
-                                if (changed) {
-                                    setChildren(updated);
-                                    shrinkToFit(updated);
-                                }
-                            }}
-                            onResize={(_l, _o, newItem, _p, e, node) => {
-                                gridEdit.onInteract(e, node);
-                                showResizeSize(node, newItem);
-                            }}
-                            onResizeStop={(newLayout, _o, _n, _p, e, node) => {
-                                clearResizeSize(node);
-                                if (!editMode || !gridEdit.mayPersist(e)) return;
-                                let changed = false;
-                                const updated = children.map((c) => {
-                                    const pos = newLayout.find((l) => l.i === c.id);
-                                    if (!pos) return c;
-                                    // A derived (auto-height) h is never written back.
-                                    const h = usesContentAutoHeight(c) ? c.gridPos.h : pos.h;
-                                    if (
-                                        pos.x === c.gridPos.x &&
-                                        pos.y === c.gridPos.y &&
-                                        pos.w === c.gridPos.w &&
-                                        h === c.gridPos.h
-                                    )
-                                        return c;
-                                    changed = true;
-                                    return { ...c, gridPos: { x: pos.x, y: pos.y, w: pos.w, h } };
-                                });
-                                if (changed) {
-                                    setChildren(updated);
-                                    shrinkToFit(updated);
-                                }
-                            }}
-                            margin={filled ? [pitch.gap, pitch.gap] : [gridGap, gridGap]}
-                            containerPadding={filled ? [pitch.inset, pitch.inset] : [0, 0]}
-                        >
-                            {gridItems.map((child) => (
-                                <div key={child.id} style={gridShown.has(child.id) ? undefined : { display: 'none' }}>
-                                    <WidgetFrame
-                                        config={child}
-                                        editMode={editMode}
-                                        onRemove={removeChild}
-                                        onConfigChange={changeChild}
-                                        onDuplicate={duplicatorOf(child.id)}
-                                        inGroup
-                                    />
-                                </div>
-                            ))}
-                        </ReactGridLayout>
+                        <GridResizeContext.Provider value={gridResize}>
+                            <ReactGridLayout
+                                layout={layout}
+                                cols={cols}
+                                rowHeight={rowHeight}
+                                width={width}
+                                isDraggable={gridEdit.editable}
+                                isResizable={gridEdit.editable}
+                                compactType={editMode ? 'vertical' : null}
+                                draggableCancel=".nodrag"
+                                draggableHandle={gridEdit.draggableHandle}
+                                onDragStart={(_l, _o, _n, _p, e, node) => gridEdit.onInteractStart(e, node)}
+                                onDrag={(_l, _o, _n, _p, e, node) => gridEdit.onInteract(e, node)}
+                                onResizeStart={(_l, _o, _n, _p, e, node) => gridEdit.onInteractStart(e, node)}
+                                onDragStop={(newLayout, _o, _n, _p, e) => {
+                                    if (!editMode || !gridEdit.mayPersist(e)) return;
+                                    let changed = false;
+                                    const updated = children.map((c) => {
+                                        const pos = newLayout.find((l) => l.i === c.id);
+                                        if (!pos) return c;
+                                        // A derived (auto-height) h is never written back.
+                                        const h = usesContentAutoHeight(c) ? c.gridPos.h : pos.h;
+                                        if (
+                                            pos.x === c.gridPos.x &&
+                                            pos.y === c.gridPos.y &&
+                                            pos.w === c.gridPos.w &&
+                                            h === c.gridPos.h
+                                        )
+                                            return c;
+                                        changed = true;
+                                        return { ...c, gridPos: { x: pos.x, y: pos.y, w: pos.w, h } };
+                                    });
+                                    if (changed) {
+                                        setChildren(updated);
+                                        shrinkToFit(updated);
+                                    }
+                                }}
+                                onResize={(_l, _o, newItem, _p, e, node) => {
+                                    gridEdit.onInteract(e, node);
+                                    showResizeSize(node, newItem);
+                                }}
+                                onResizeStop={(newLayout, _o, _n, _p, e, node) => {
+                                    clearResizeSize(node);
+                                    if (!editMode || !gridEdit.mayPersist(e)) return;
+                                    let changed = false;
+                                    const updated = children.map((c) => {
+                                        const pos = newLayout.find((l) => l.i === c.id);
+                                        if (!pos) return c;
+                                        // A derived (auto-height) h is never written back.
+                                        const h = usesContentAutoHeight(c) ? c.gridPos.h : pos.h;
+                                        if (
+                                            pos.x === c.gridPos.x &&
+                                            pos.y === c.gridPos.y &&
+                                            pos.w === c.gridPos.w &&
+                                            h === c.gridPos.h
+                                        )
+                                            return c;
+                                        changed = true;
+                                        return { ...c, gridPos: { x: pos.x, y: pos.y, w: pos.w, h } };
+                                    });
+                                    if (changed) {
+                                        setChildren(updated);
+                                        shrinkToFit(updated);
+                                    }
+                                }}
+                                margin={filled ? [pitch.gap, pitch.gap] : [gridGap, gridGap]}
+                                containerPadding={filled ? [pitch.inset, pitch.inset] : [0, 0]}
+                            >
+                                {gridItems.map((child) => (
+                                    <div
+                                        key={child.id}
+                                        style={gridShown.has(child.id) ? undefined : { display: 'none' }}
+                                    >
+                                        <WidgetFrame
+                                            config={child}
+                                            editMode={editMode}
+                                            onRemove={removeChild}
+                                            onConfigChange={changeChild}
+                                            onDuplicate={duplicatorOf(child.id)}
+                                            inGroup
+                                        />
+                                    </div>
+                                ))}
+                            </ReactGridLayout>
+                        </GridResizeContext.Provider>
                     )}
 
                     {children.length === 0 && !editMode && <GroupEmptyState loading={isLoading} />}

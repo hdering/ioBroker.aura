@@ -19,3 +19,4 @@
 - feat: Widgets - own CSS class names per widget (Edit → Advanced → "Own CSS classes"), several separated by spaces, to target one or several widgets from custom CSS (#1083)
 - feat: CSS & JS - code editor with syntax highlighting, live syntax check (errors underlined in red), bracket matching, search & replace and suggestions for Aura CSS classes, theme variables, own widget classes and the window.aura API; "Format" button (Shift+Alt+F) tidies and indents the code (#1084)
 - fix: Editor - resizing or moving the lowest widget at the bottom of the page no longer makes the page jump and the widget shrink further than the mouse moved (#1085)
+- feat: Editor - widget size can be entered in grid cells (Edit → "Size": width × height, with − / + buttons); widgets that would be covered move down, fields that a setting controls (content auto-height, mirror "Same size as source", folded widget) are greyed out with the reason (#1086)

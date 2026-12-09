@@ -297,6 +297,7 @@ import { TrashScheduleConfig } from '../widgets/TrashScheduleWidget';
 import { getWidgetMap } from '../widgets/widgetMap';
 import { PROBE_SKIP_TYPES, ProbeBox, useIsProbe } from '../../utils/probeContext';
 import { MirrorConfig } from '../config/MirrorConfig';
+import { WidgetSizeSection } from '../config/WidgetSizeSection';
 import { BackgroundImageField } from '../config/BackgroundImageField';
 import { BackgroundImageLayer, BG_IMAGE_HOST_STYLE } from '../common/BackgroundImageLayer';
 import { activeBgImage } from '../../utils/backgroundImage';
@@ -9815,6 +9816,10 @@ function WidgetFrameInner({
                             );
                         })()}
                     </div>
+
+                    {/* ─── GRÖSSE ─────────────────────────────────────────────────────── */}
+                    {/* Width × height in grid cells, the corner handle's alternative (#1086). */}
+                    <WidgetSizeSection config={config} />
 
                     {/* ─── DARSTELLUNG ─────────────────────────────────────────────────── */}
                     {/* Always shown — every widget type uses the same Darstellung template

@@ -78,6 +78,7 @@ Alle Bereiche starten eingeklappt; ein Bereich ohne Inhalt entfällt.
 | Bereich | Inhalt |
 | --- | --- |
 | Name · Widget-Typ · Layout | immer oben |
+| Größe | Breite × Höhe in Rasterzellen, siehe [Größe in Rasterzellen](#größe-in-rasterzellen) |
 | Darstellung / Erweitert | für alle Widgets gleich |
 | Sichtbare Felder | Schalter zum Ein-/Ausblenden einzelner Elemente, Zähler `an/gesamt` |
 | Datenpunkte | alles mit eigenem Datenpunkt – samt Werten, Farbe, Icon |
@@ -85,6 +86,19 @@ Alle Bereiche starten eingeklappt; ein Bereich ohne Inhalt entfällt.
 | Optik | Größen, Farben, Stil, Farbschwellen des ganzen Widgets |
 | Verhalten | Bestätigung, Schreibschutz, Animation |
 | Status-Datenpunkte | immer zuletzt |
+
+## Größe in Rasterzellen
+
+`Bearbeiten` → **Größe** — Alternative zum Ziehen an der Ecke.
+
+| Element | Wirkung |
+| --- | --- |
+| Breite / Höhe | Eingabe übernehmen mit Enter oder beim Verlassen des Feldes; − / + wirkt sofort |
+| Breite größer als das Raster | auf die Spaltenzahl gekürzt; ragt das Widget über den rechten Rand, rückt es nach links |
+| überdeckte Widgets | rücken unter das Widget, wie beim Ziehen |
+| ausgegraut | Höhe bei „Höhe automatisch an Inhalt anpassen“; beides bei Spiegel mit „Größe wie Quelle“, bei eingeklapptem Widget und außerhalb eines Rasters (z. B. Popup-Ansicht) |
+
+Kinder einer Gruppe werden im Raster der Gruppe vergrößert; die Gruppe wächst mit.
 
 ## Datenpunkt wählen
 
