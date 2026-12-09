@@ -337,7 +337,7 @@ Die Datenpunkt-**Werte** eines Bereichs laufen nach dem Entsperren über die nor
 
 ### PIN-Schutz für Widgets und Aktionen
 
-Widget-Menü › **Zugriffsschutz**, zwei unabhängige Teile. Beide nutzen die benannten PINs aus **Zugriffsschutz**.
+Widget-Menü › **Zugriffsschutz**, zwei unabhängige Teile. Ist einer davon aktiv, ist der Menüpunkt markiert. Beide nutzen die benannten PINs aus **Zugriffsschutz**.
 
 **Anzeige schützen** — bis zur PIN zeigt das Widget nur ein Schloss. Titel, Datenpunkte und Einstellungen liegen im Tresor des Adapters, nicht in der Konfiguration.
 
@@ -357,9 +357,11 @@ Nur für Widgets direkt in einem Tab — nicht in Gruppen, Popups oder Vorlagen.
 
 | Option | |
 | --- | --- |
-| PIN | Benannte PIN oder **+ Neue PIN anlegen …**. **Kein PIN-Schutz** = offen |
+| PIN | Benannte PIN oder **+ Neue PIN anlegen …** |
+| PIN entfernen | Hebt den Schutz auf (wirksam nach **Speichern**) |
 | Nach Eingabe offen | **Jedes Mal fragen** · **Für einige Sekunden** (Standard 30 s) · **Bis zum Tab-Wechsel** · **Bis zum Neuladen**. Gilt für alle Widgets mit derselben PIN |
 | Gilt für | **Alle Aktionen des Widgets** · **Nur diese Aktionen** · **Nur Schreiben auf diese Datenpunkte** |
+| Schloss am Widget zeigen | Schloss unten rechts; offen, solange die PIN gilt |
 
 | Nur diese Aktionen | |
 | --- | --- |
@@ -369,7 +371,6 @@ Nur für Widgets direkt in einem Tab — nicht in Gruppen, Popups oder Vorlagen.
 | Auswahlfeld (Enum) | jeder Eintrag einzeln (nicht bei Werten aus einem JSON-Datenpunkt) |
 
 **Nur Schreiben auf diese Datenpunkte** zeigt zu jedem Datenpunkt den Namen der Zeile bzw. Serie — so lassen sich in einer Liste einzelne Zeilen schützen.
-| Schloss am Widget zeigen | Schloss unten rechts; offen, solange die PIN gilt |
 
 - Ein Regler, der während der Abfrage weiterbewegt wird, schreibt nach der PIN nur seinen letzten Wert.
 - **Jedes Mal fragen** lässt 3 s Luft, damit ein Ziehen am Regler oder ein Impuls mit Rücksetzen eine Abfrage bleibt.

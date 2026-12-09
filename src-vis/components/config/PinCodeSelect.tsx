@@ -42,12 +42,15 @@ export function PinCodeSelect({
     onChange,
     className,
     inTable,
+    allowNone,
 }: {
     node: PinProtected;
     onChange: (patch: Partial<PinProtected>) => void;
     className?: string;
     /** Row of the Zugriffsschutz table: the page states once what the editor popover says per view. */
     inTable?: boolean;
+    /** Offer „Kein PIN-Schutz“ — default: while the view is not stored yet. */
+    allowNone?: boolean;
 }) {
     const t = useT();
     const codes = usePinCodeStore((s) => s.codes);
@@ -110,7 +113,7 @@ export function PinCodeSelect({
                     else if (v !== LEGACY) onChange(assignPinCode(node, v));
                 }}
             >
-                {!stored && <option value={NONE}>{t('pin.none')}</option>}
+                {(allowNone ?? !stored) && <option value={NONE}>{t('pin.none')}</option>}
                 {value === LEGACY && <option value={LEGACY}>{t('pin.legacy')}</option>}
                 {node.pinCode && !known && <option value={node.pinCode}>{t('pin.unknownCode')}</option>}
                 {sortedCodes(codes).map(([id, c]) => (
@@ -208,7 +211,8 @@ export function PinRemoveButton({
     onRemove,
     compact,
 }: {
-    vaultKey: string;
+    /** The view's vault key; absent for a protection the vault does not hold (control PIN). */
+    vaultKey?: string;
     stored: boolean;
     onRemove: () => void;
     /** Icon-only, for the rows of the Zugriffsschutz table. */
@@ -225,8 +229,8 @@ export function PinRemoveButton({
                 disabled={busy}
                 title={compact ? t('pin.remove') : undefined}
                 onClick={() => {
-                    if (!stored) {
-                        forget(vaultKey);
+                    if (!stored || !vaultKey) {
+                        if (vaultKey) forget(vaultKey);
                         onRemove();
                         return;
                     }

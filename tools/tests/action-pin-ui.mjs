@@ -207,10 +207,67 @@ await page.waitForTimeout(600);
     );
     if (process.env.SHOT)
         await ed.locator('xpath=ancestor::*[contains(@class,"rounded")][1]').screenshot({ path: process.env.SHOT });
+    // Both parts are lifted the same way: the button, not „Kein PIN-Schutz“ in the list.
+    const ctlOptions = () => ed.locator('select.aura-pin-code option').evaluateAll((os) => os.map((o) => o.value));
+    check('a set control PIN: no „Kein PIN-Schutz“ in the list', !(await ctlOptions()).includes(''));
+    const remove = ed.locator('.aura-pin-remove');
+    eq('… a „PIN entfernen“ button instead', await remove.count(), 1);
+    await remove.click();
+    await page.waitForTimeout(300);
+    eq(
+        'the button lifts the control PIN',
+        (await page.evaluate(() => window.__auraShot.widgetOptions('ap7')))?.actionPin,
+        undefined,
+    );
+    check('… and the list offers „Kein PIN-Schutz“ again', (await ctlOptions()).includes(''));
+    eq('… the button is gone', await remove.count(), 0);
     await page.keyboard.press('Escape');
     await page.waitForTimeout(200);
 }
 eq('edit mode: no padlock drawn', await lockState('ap7'), null);
+
+// ── 11. The menu marks a view PIN as well, not only a control PIN ─────────────
+async function menuMarked(id) {
+    const card = page.locator(`[data-aura-widget="${id}"]`);
+    await card.hover();
+    await card.locator('.aura-edit-chrome button').first().click();
+    await page.waitForTimeout(250);
+    const marked = (await page.locator('[data-testid="wf-menu-pin"] span.rounded-full').count()) === 1;
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(200);
+    return marked;
+}
+await page.evaluate(() => window.__auraShot.setEditMode(false));
+await page.evaluate(
+    ([v]) => {
+        window.__auraShot.mock(v);
+        window.__auraShot.showWidgets([
+            {
+                id: 'ap10',
+                type: 'switch',
+                title: 'Nur Anzeige',
+                datapoint: 'x.y',
+                pinCode: 'garage',
+                pin: '__aura_link__',
+                gridPos: { x: 0, y: 0, w: 8, h: 4 },
+                options: {},
+            },
+            {
+                id: 'ap11',
+                type: 'switch',
+                title: 'Ohne',
+                datapoint: 'x.z',
+                gridPos: { x: 8, y: 0, w: 8, h: 4 },
+                options: {},
+            },
+        ]);
+    },
+    [VALUES],
+);
+await page.evaluate(() => window.__auraShot.setEditMode(true));
+await page.waitForTimeout(600);
+check('view PIN only: the menu entry is marked', await menuMarked('ap10'));
+check('no PIN: the menu entry is not marked', !(await menuMarked('ap11')));
 await page.evaluate(() => window.__auraShot.setEditMode(false));
 
 eq('no page errors', pageErrors, []);

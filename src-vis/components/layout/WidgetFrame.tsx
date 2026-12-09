@@ -74,7 +74,7 @@ import { grantOpen, readActionPin } from '../../utils/actionPin';
 import { ActionPinEditor } from '../config/ActionPinEditor';
 import { LockedWidgetTile } from '../common/LockedWidgetTile';
 import { useUnlockContentStore } from '../../store/unlockContentStore';
-import { widgetPinKey } from '../../utils/pinLock';
+import { hasPin, widgetPinKey } from '../../utils/pinLock';
 import { exportWidget } from '../../utils/widgetExportImport';
 import { ExportAnonymizeDialog } from '../config/ExportAnonymizeDialog';
 import { WidgetRelocateDialog } from './WidgetRelocateDialog';
@@ -6882,6 +6882,8 @@ function WidgetFrameInner({
         () => (editMode ? parentPinGate : makePinGate(actionPin, pinGateTitle, parentPinGate)),
         [editMode, actionPin, pinGateTitle, parentPinGate],
     );
+    // Menu marker: either part of the Zugriffsschutz is set.
+    const anyPin = !!actionPin || hasPin(baseConfig) || !!baseConfig.pinCode;
     const actionPinOpen = useActionPinStore((s) =>
         actionPin ? grantOpen(s.grants[actionPin.pinCode], Date.now()) : false,
     );
@@ -9322,7 +9324,7 @@ function WidgetFrameInner({
                             )}
                         </button>
 
-                        {/* Zugriffsschutz (PIN on the controls) */}
+                        {/* Zugriffsschutz (PIN on the view and/or the controls) */}
                         <button
                             onClick={() => {
                                 openPanelFor('pin');
@@ -9335,12 +9337,12 @@ function WidgetFrameInner({
                             <Lock
                                 size={13}
                                 style={{
-                                    color: actionPin ? 'var(--accent)' : 'var(--text-secondary)',
+                                    color: anyPin ? 'var(--accent)' : 'var(--text-secondary)',
                                     flexShrink: 0,
                                 }}
                             />
                             {t('wf.menu.pin')}
-                            {actionPin && (
+                            {anyPin && (
                                 <span
                                     className="ml-auto w-2 h-2 rounded-full"
                                     style={{ background: 'var(--accent)', flexShrink: 0 }}

@@ -74,11 +74,13 @@ export function ActionPinEditor({
                         {label(t('pin.field'))}
                         <PinCodeSelect
                             node={{ pinCode: pin?.pinCode }}
+                            allowNone={!on}
                             onChange={(patch) => {
                                 if (!patch.pinCode) write(null);
                                 else write({ pinCode: patch.pinCode });
                             }}
                         />
+                        {on && <PinRemoveButton stored={false} onRemove={() => write(null)} />}
                     </div>
 
                     <div style={{ opacity: on ? 1 : 0.5 }} className="space-y-4">
@@ -297,6 +299,7 @@ function ViewPinSection({
                 <Unavailable reason={reason} className="space-y-3">
                     <PinCodeSelect
                         node={config}
+                        allowNone={!on}
                         onChange={(p) =>
                             patch({
                                 pin: p.pin,
