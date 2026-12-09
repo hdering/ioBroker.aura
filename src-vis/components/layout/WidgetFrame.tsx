@@ -53,6 +53,7 @@ import { setDragBridge, getTabDropAccept } from '../../utils/dragBridge';
 import { verticalCompact } from '../../utils/gridCompact';
 import { groupRows, isFramelessGroup, withContentHeights } from '../../utils/groupLayout';
 import { CARD_PAD_MAX, cardPadding } from '../../utils/cardPadding';
+import { invalidCssClasses, parseCssClasses } from '../../utils/cssClassOption';
 import { useAutoHeightStore } from '../../store/autoHeightStore';
 import {
     htmlCanReportHeight,
@@ -7281,6 +7282,8 @@ function WidgetFrameInner({
         ownTitleColor ? 'aura-own-title-color' : '',
         ownTitleSize ? 'aura-own-title-size' : '',
         ownIconColor ? 'aura-own-icon-color' : '',
+        // The user's own class names (#1083) — hooks for their custom CSS, on every type.
+        ...parseCssClasses(config.options?.cssClass),
     ]
         .filter(Boolean)
         .join(' ');
@@ -10910,6 +10913,63 @@ function WidgetFrameInner({
                                     />
                                 </div>
                             )}
+                            {/* Own CSS class names (#1083): hooks for the user's custom CSS. */}
+                            {(() => {
+                                const raw = typeof config.options?.cssClass === 'string' ? config.options.cssClass : '';
+                                const bad = invalidCssClasses(raw);
+                                return (
+                                    <div className="mt-2.5" data-css-class-field="">
+                                        <label
+                                            className="text-[10px] block mb-0.5"
+                                            style={{ color: 'var(--text-secondary)' }}
+                                        >
+                                            {t('wf.edit.cssClass.label')}
+                                        </label>
+                                        <input
+                                            type="text"
+                                            value={raw}
+                                            onChange={(e) => {
+                                                const val = e.target.value;
+                                                onConfigChange({
+                                                    ...config,
+                                                    options: {
+                                                        ...config.options,
+                                                        cssClass: val.trim() ? val : undefined,
+                                                    },
+                                                });
+                                            }}
+                                            placeholder={t('wf.edit.cssClass.placeholder')}
+                                            spellCheck={false}
+                                            autoCapitalize="off"
+                                            autoCorrect="off"
+                                            className="w-full text-[10px] rounded px-1.5 py-1 focus:outline-none font-mono"
+                                            style={{
+                                                background: 'var(--app-bg)',
+                                                color: 'var(--text-primary)',
+                                                border: `1px solid ${bad.length ? 'var(--accent-red, #ef4444)' : 'var(--app-border)'}`,
+                                            }}
+                                            data-css-class-input=""
+                                        />
+                                        {bad.length > 0 && (
+                                            <p
+                                                className="text-[10px] mt-1"
+                                                style={{ color: 'var(--accent-red, #ef4444)' }}
+                                            >
+                                                {t('wf.edit.cssClass.invalid', { names: bad.join(', ') })}
+                                            </p>
+                                        )}
+                                        <p
+                                            className="text-[10px] mt-1 break-all"
+                                            style={{ color: 'var(--text-secondary)', opacity: 0.7 }}
+                                        >
+                                            {t('wf.edit.cssClass.hint', {
+                                                id: `.aura-widget-${config.id}`,
+                                                type: `.aura-widget-type-${config.type}`,
+                                            })}
+                                        </p>
+                                    </div>
+                                );
+                            })()}
                         </details>
                     }
 

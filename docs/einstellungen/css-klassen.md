@@ -52,6 +52,7 @@ Ein Tab mit dem Slug `active` bekäme über `.aura-tab-<slug>` ebenfalls `.aura-
 | `.aura-widget` | jede Widget-Karte |
 | `.aura-widget-<widget-id>` | eine bestimmte Karte |
 | `.aura-widget-type-<typ>` | alle Karten eines Widget-Typs, z. B. `.aura-widget-type-light` |
+| `.<eigene-klasse>` | Karten mit dieser Klasse unter Widget bearbeiten → Erweitert → „Eigene CSS-Klassen“ |
 | `.aura-widget-focused` | Karte, die gerade angesprungen wurde (Puls) |
 | `.aura-widget-fullscreen` | Vollbild-Overlay eines Widgets |
 | `.aura-fullscreen-btn` | Vollbild-Knopf in der Kartenecke |
@@ -120,6 +121,10 @@ Diese vier setzt jedes Widget selbst — sie sind der Weg, Titel, Icon oder Wert
 }
 .aura-widget-type-thermostat .aura-widget-title {
     text-transform: uppercase;
+}
+/* Eigene CSS-Klasse „wichtig“ an mehreren Widgets */
+.aura-widget.wichtig {
+    outline: 2px solid var(--accent-red);
 }
 ```
 

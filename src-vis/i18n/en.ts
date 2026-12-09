@@ -1507,6 +1507,11 @@ export const en: Record<TranslationKey, string> = {
     'wf.edit.style.paddingY': 'Padding top/bottom (px)',
     'wf.edit.style.paddingX': 'Padding left/right (px)',
     'wf.edit.style.paddingHint': "Empty = the layout's padding ({n} px).",
+    'wf.edit.cssClass.label': 'Own CSS classes',
+    'wf.edit.cssClass.placeholder': 'e.g. tile-large important',
+    'wf.edit.cssClass.invalid': 'Not a valid class name, ignored: {names}',
+    'wf.edit.cssClass.hint':
+        'Separate several names with spaces; give several widgets the same class to style them together in custom CSS. Always present: {id} and {type}.',
     'wf.edit.style.paddingNone': 'This widget is drawn without padding.',
     'wf.edit.status.gridNoCell':
         'Own layout: the status symbols only show in a cell holding the "Status badges" component (or a single symbol) – the grid has none yet.',

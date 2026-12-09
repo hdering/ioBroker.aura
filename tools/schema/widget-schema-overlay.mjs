@@ -3157,6 +3157,14 @@ export const UNIVERSAL_OPTIONS = {
         ts: 'Record<string, string>',
         description: 'CSS-Variablen nur für dieses Widget, z. B. { "--accent": "#f00" }.',
     },
+    cssClass: {
+        ts: 'string',
+        description:
+            'Eigene CSS-Klassennamen der Widget-Karte (#1083), mehrere durch Leerzeichen getrennt, z. B. ' +
+            '"kachel-gross wichtig". Landen zusätzlich zu .aura-widget-<id> und .aura-widget-type-<typ> am ' +
+            'Element .aura-widget, damit Custom CSS (Theme/Layout) ein Widget oder mehrere gemeinsam ansprechen ' +
+            'kann. Ungültige Namen werden ignoriert. Ändert ohne passendes Custom CSS nichts.',
+    },
     bgImage: {
         ts: 'BackgroundImage',
         description:

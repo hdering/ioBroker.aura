@@ -1522,6 +1522,11 @@ export const de = {
     'wf.edit.style.paddingY': 'Innenabstand oben/unten (px)',
     'wf.edit.style.paddingX': 'Innenabstand links/rechts (px)',
     'wf.edit.style.paddingHint': 'Leer = Innenabstand des Layouts ({n} px).',
+    'wf.edit.cssClass.label': 'Eigene CSS-Klassen',
+    'wf.edit.cssClass.placeholder': 'z. B. kachel-gross wichtig',
+    'wf.edit.cssClass.invalid': 'Kein gültiger Klassenname, wird ignoriert: {names}',
+    'wf.edit.cssClass.hint':
+        'Mehrere Namen mit Leerzeichen trennen; dieselbe Klasse an mehreren Widgets gemeinsam per Custom CSS ansprechen. Immer vorhanden: {id} und {type}.',
     'wf.edit.style.paddingNone': 'Dieses Widget zeichnet ohne Innenabstand.',
     'wf.edit.status.gridNoCell':
         'Eigenes Layout: Die Status-Symbole erscheinen nur in einer Zelle mit der Komponente „Status-Badges“ (oder einem einzelnen Symbol) – das Raster hat noch keine.',
