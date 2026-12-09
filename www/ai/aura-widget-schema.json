@@ -8889,8 +8889,7 @@
         },
         "noRoomLabel": {
           "type": "string",
-          "description": "Überschrift für Zeilen ohne Raum.",
-          "default": "Ohne Raum"
+          "description": "Überschrift für Zeilen ohne Raum. Leer = „Ohne Raum“ bzw. „No room“ (Sprache des Frontends)."
         },
         "publishCount": {
           "type": "boolean",
