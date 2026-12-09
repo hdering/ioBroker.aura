@@ -179,6 +179,7 @@
     "test:cond-reorder": "node tools/tests/condition-reorder.mjs",
     "test:group-fit": "node tools/tests/group-fit.mjs",
     "test:group-stretch": "node tools/tests/group-stretch.mjs",
+    "test:resize-bottom-edge": "node tools/tests/resize-bottom-edge.mjs",
     "test:group-tab-switch": "node tools/tests/group-tab-switch.mjs",
     "test:tab-switch-renders": "node tools/tests/tab-switch-renders.mjs",
     "test:hidden-tab-heights": "node tools/tests/hidden-tab-heights.mjs",

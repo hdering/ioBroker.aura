@@ -87,6 +87,38 @@ function autoScroll(e: AnyEvent, node: HTMLElement | null | undefined) {
     if (dx || dy) scroller.scrollBy(dx, dy);
 }
 
+// ── Grid height held while dragging/resizing (#1085) ─────────────────────────
+// RGL sizes its container to the lowest item, live. Shrinking (or dragging up) a
+// widget that ends the grid made the page shorter under the pointer: the browser
+// clamped the scroll position, the page jumped up, the pointer suddenly sat higher
+// on the widget and RGL shrank it further — no control at the bottom edge. While
+// the pointer is down the container keeps at least the height it had at the start;
+// it may grow, and it gives the space back once the pointer is released.
+
+function holdGridHeight(node: HTMLElement | null | undefined) {
+    if (typeof window === 'undefined') return;
+    const grid = node?.closest?.('.react-grid-layout') as HTMLElement | null | undefined;
+    if (!grid) return;
+    const prev = grid.style.minHeight;
+    grid.style.minHeight = `${grid.offsetHeight}px`;
+    const release = () => {
+        window.removeEventListener('pointerup', release, true);
+        window.removeEventListener('pointercancel', release, true);
+        window.removeEventListener('mouseup', release, true);
+        window.removeEventListener('touchend', release, true);
+        window.removeEventListener('touchcancel', release, true);
+        // After RGL's own stop handler has written the final layout.
+        requestAnimationFrame(() => {
+            grid.style.minHeight = prev;
+        });
+    };
+    window.addEventListener('pointerup', release, true);
+    window.addEventListener('pointercancel', release, true);
+    window.addEventListener('mouseup', release, true);
+    window.addEventListener('touchend', release, true);
+    window.addEventListener('touchcancel', release, true);
+}
+
 export interface GridEditInteraction {
     /** Primary pointer is touch. */
     coarse: boolean;
@@ -96,8 +128,8 @@ export interface GridEditInteraction {
     editable: boolean;
     /** RGL `draggableHandle`: the grip while arranging on touch, else the whole item. */
     draggableHandle: string | undefined;
-    /** Call from RGL onDragStart / onResizeStart with the event. */
-    onInteractStart: (e: AnyEvent) => void;
+    /** Call from RGL onDragStart / onResizeStart with the event and the item node. */
+    onInteractStart: (e: AnyEvent, node?: HTMLElement | null) => void;
     /** Call from RGL onDrag / onResize with the event and the item node. */
     onInteract: (e: AnyEvent, node?: HTMLElement | null) => void;
     /** Call from RGL onDragStop / onResizeStop: false = do not persist. */
@@ -119,9 +151,10 @@ export function useGridEditInteraction(editMode: boolean): GridEditInteraction {
         const p = pointOf(e);
         if (p && Math.hypot(p.x - start.current.x, p.y - start.current.y) >= MIN_TOUCH_DRAG_PX) far.current = true;
     }, []);
-    const onInteractStart = useCallback((e: AnyEvent) => {
+    const onInteractStart = useCallback((e: AnyEvent, node?: HTMLElement | null) => {
         start.current = pointOf(e);
         far.current = false;
+        holdGridHeight(node);
     }, []);
     const onInteract = useCallback(
         (e: AnyEvent, node?: HTMLElement | null) => {

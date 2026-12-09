@@ -856,9 +856,9 @@ export function GroupWidget({ config, editMode, onConfigChange }: WidgetProps) {
                             compactType={editMode ? 'vertical' : null}
                             draggableCancel=".nodrag"
                             draggableHandle={gridEdit.draggableHandle}
-                            onDragStart={(_l, _o, _n, _p, e) => gridEdit.onInteractStart(e)}
+                            onDragStart={(_l, _o, _n, _p, e, node) => gridEdit.onInteractStart(e, node)}
                             onDrag={(_l, _o, _n, _p, e, node) => gridEdit.onInteract(e, node)}
-                            onResizeStart={(_l, _o, _n, _p, e) => gridEdit.onInteractStart(e)}
+                            onResizeStart={(_l, _o, _n, _p, e, node) => gridEdit.onInteractStart(e, node)}
                             onDragStop={(newLayout, _o, _n, _p, e) => {
                                 if (!editMode || !gridEdit.mayPersist(e)) return;
                                 let changed = false;

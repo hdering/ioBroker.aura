@@ -1446,8 +1446,8 @@ export function Dashboard({
                                                                     isResizable={isActive && gridEditable}
                                                                     draggableCancel=".nodrag"
                                                                     draggableHandle={gridEdit.draggableHandle}
-                                                                    onDragStart={(_nl, _o, _n, _p, e) =>
-                                                                        gridEdit.onInteractStart(e)
+                                                                    onDragStart={(_nl, _o, _n, _p, e, node) =>
+                                                                        gridEdit.onInteractStart(e, node)
                                                                     }
                                                                     onDrag={(_nl, _o, _n, _p, e, node) =>
                                                                         gridEdit.onInteract(e, node)
@@ -1477,8 +1477,8 @@ export function Dashboard({
                                                                         )
                                                                             updateLayouts(updated);
                                                                     }}
-                                                                    onResizeStart={(_nl, oldItem, _n, _p, e) => {
-                                                                        gridEdit.onInteractStart(e);
+                                                                    onResizeStart={(_nl, oldItem, _n, _p, e, node) => {
+                                                                        gridEdit.onInteractStart(e, node);
                                                                         if (!oldItem) return;
                                                                         const rw = tabGridWidgets.find(
                                                                             (x) => x.id === oldItem.i,
