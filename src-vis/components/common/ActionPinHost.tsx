@@ -116,7 +116,7 @@ export function PinKeypadDialog({
     return createPortal(
         <div
             data-aura-app="frontend"
-            className="aura-action-pin fixed inset-0 z-[9000] flex items-center justify-center p-4"
+            className="aura-action-pin fixed inset-0 z-[10100] flex items-center justify-center p-4"
             style={{ background: 'rgba(0,0,0,0.5)', color: 'var(--text-primary)', ...themeVars }}
             onClick={cancel}
             data-testid="action-pin-modal"

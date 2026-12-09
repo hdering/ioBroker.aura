@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Code2, Play, Square, AlertTriangle, Search } from 'lucide-react';
+import { runGuardedAsync, useWidgetPinGate } from '../../hooks/widgetPinGate';
 import {
     getObjectViewDirect,
     subscribeStateDirect,
@@ -208,6 +209,7 @@ function ScriptRow({
 
 export function ScriptStatusWidget({ config }: WidgetProps) {
     const writeLocked = useWidgetWriteLock();
+    const pinGate = useWidgetPinGate();
     const o = config.options ?? {};
     const showTitle = o.showTitle !== false;
     const showIcon = o.showIcon !== false;
@@ -323,7 +325,11 @@ export function ScriptStatusWidget({ config }: WidgetProps) {
         // a locked editor, where the click was meant for the layout. (issue #655)
         if (writeLocked) return;
         setActionError(null);
-        const result = await sendToDirect(auraInstance, 'setScriptEnabled', { id: s.id, enabled: next });
+        // Behind the widget's PIN (options.actionPin); a cancelled prompt does nothing.
+        const result = await runGuardedAsync(pinGate, s.id, () =>
+            sendToDirect(auraInstance, 'setScriptEnabled', { id: s.id, enabled: next }),
+        );
+        if (result === null) return;
         if (handleResult(`${next ? 'Start' : 'Stopp'} ${s.shortId}`, result)) {
             // Optimistic update — state subscription will confirm shortly after.
             setScripts((prev) => prev.map((p) => (p.id === s.id ? { ...p, enabled: next } : p)));

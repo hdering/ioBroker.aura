@@ -13,6 +13,7 @@
  * so the configurer sees where the control will appear once DPs exist.
  */
 import { useId, useRef, useState, type CSSProperties } from 'react';
+import { useWidgetPinGate } from '../../hooks/widgetPinGate';
 import { ChevronUp, ChevronDown, Square } from 'lucide-react';
 import { GroupMasterSwitch } from './GroupMasterSwitch';
 import { ConfirmOverlay } from './ConfirmOverlay';
@@ -104,12 +105,14 @@ export function GroupActionControl({
         cfg.groupMixedAction,
         { key, stepMs: step },
     );
+    const pinGate = useWidgetPinGate();
     /** Write one value per device, device n delayed by n × groupStaggerMs (#974). */
     const writeAll = (writes: { id: string; val: boolean | number | string }[]) =>
         runStaggered(
             key,
             writes.map((w, i): StaggerItem => ({ ...w, delayMs: staggerDelay(i, step) })),
             setState,
+            pinGate,
         );
     const [level, setLevel] = useState(0);
     const [asking, setAsking] = useState(false);
@@ -229,15 +232,14 @@ export function GroupActionControl({
     // momentary
     if (pulseIds.length === 0)
         return editing ? <Placeholder label={placeholderLabel} hint={placeholderHint} className={className} /> : null;
-    const press = () => {
-        if (pulsePendingRef.current) return;
+    const pressNow = () => {
         const pulse = coerce(cfg.groupPulseValue, true);
         const gap = cfg.groupPulseDelay ?? 500;
         // With a delay between devices (#974) each device gets its whole pulse shifted.
         const items: StaggerItem[] = pulseIds.map((id, i) => ({ id, val: pulse, delayMs: staggerDelay(i, step) }));
         const staggered = items.some((it) => it.delayMs > 0);
         if (!cfg.groupPulseReset) {
-            runStaggered(key, items, setState);
+            runStaggered(key, items, setState, pinGate);
             return;
         }
         const resetVal = coerce(cfg.groupPulseResetValue, false);
@@ -251,13 +253,23 @@ export function GroupActionControl({
             return;
         }
         const resets = items.map((it) => ({ id: it.id, val: resetVal, delayMs: it.delayMs + gap }));
-        runStaggered(key, [...items, ...resets], setState);
+        runStaggered(key, [...items, ...resets], setState, pinGate);
         setTimeout(
             () => {
                 pulsePendingRef.current = false;
             },
             Math.max(...resets.map((it) => it.delayMs)),
         );
+    };
+    const press = () => {
+        if (pulsePendingRef.current) return;
+        // Pulse and reset are one action: behind the widget's PIN as a whole, or a
+        // reset parked while the keypad is open would replace the pulse it belongs to.
+        if (pinGate && pulseIds.some((id) => pinGate.covers(id))) {
+            void pinGate.guard(pulseIds[0], pressNow);
+            return;
+        }
+        pressNow();
     };
     return (
         <button

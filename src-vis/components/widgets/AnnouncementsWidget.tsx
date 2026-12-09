@@ -12,6 +12,7 @@
  * named datapoints to choose from instead of a datapoint id.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { runGuardedAsync, useWidgetPinGate } from '../../hooks/widgetPinGate';
 import { Megaphone, Plus, Volume2, Pencil } from 'lucide-react';
 import { getStateDirect, subscribeStateDirect, useIoBroker } from '../../hooks/useIoBroker';
 import { useContentAutoHeight } from '../../hooks/useContentAutoHeight';
@@ -109,16 +110,24 @@ export function AnnouncementsWidget({ config }: WidgetProps) {
         return parts.join(' · ');
     };
 
+    // Edits and test plays sit behind the widget's PIN (options.actionPin).
+    const pinGate = useWidgetPinGate();
     const toggle = async (r: AnnouncementRule) => {
         if (writeLocked) return;
-        const res = await editAnnouncement(clientId, { op: 'toggle', id: r.id, enabled: !r.enabled });
+        const res = await runGuardedAsync(pinGate, 'sendTo:editAnnouncement', () =>
+            editAnnouncement(clientId, { op: 'toggle', id: r.id, enabled: !r.enabled }),
+        );
+        if (!res) return;
         setNotice(res.ok ? null : t('announce.err.generic'));
     };
 
     const test = async (r: AnnouncementRule) => {
         if (writeLocked) return;
         // Own rules speak where they would; the admin's ones only here, not in the whole house.
-        const res = await testAnnouncement(r.owner ? r : { ...r, clientIds: [clientId] });
+        const res = await runGuardedAsync(pinGate, 'sendTo:testAnnouncement', () =>
+            testAnnouncement(r.owner ? r : { ...r, clientIds: [clientId] }),
+        );
+        if (!res) return;
         setNotice(res.ok ? (res.text ? null : t('announce.testEmpty')) : t('announce.err.generic'));
     };
 

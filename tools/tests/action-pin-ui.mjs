@@ -138,6 +138,7 @@ await press('ap2');
 check('relock each: keypad on the first press', (await modal().count()) === 1);
 await type('1234');
 eq('relock each: written after the PIN', (await writes()).length, 1);
+await page.waitForTimeout(3300); // past the grace that keeps one drag together
 await press('ap2');
 check('relock each: asks again on the next press', (await modal().count()) === 1);
 await page.keyboard.press('Escape');

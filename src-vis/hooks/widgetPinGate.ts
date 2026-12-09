@@ -18,6 +18,8 @@ export interface PinGate {
     guard: (dpId: string, write: () => void) => Promise<ActionPinOutcome>;
     /** This gate (without the outer ones) covers every write — a confirm dialog on top adds nothing. */
     coversAll: boolean;
+    /** A write to `dpId` needs a PIN here or further out (open or not). */
+    covers: (dpId: string) => boolean;
 }
 
 export const WidgetPinGateContext = createContext<PinGate | null>(null);
@@ -33,6 +35,7 @@ export function makePinGate(pin: ActionPin | null, title: string, parent: PinGat
         parent ? parent.guard(dpId, write) : (write(), Promise.resolve('written'));
     return {
         coversAll: pinCoversAll(pin),
+        covers: (dpId) => pinCoversWrite(pin, dpId) || !!parent?.covers(dpId),
         guard: (dpId, write) => {
             if (!pinCoversWrite(pin, dpId)) return outer(dpId, write);
             let inner: Promise<ActionPinOutcome> | null = null;
@@ -44,4 +47,32 @@ export function makePinGate(pin: ActionPin | null, title: string, parent: PinGat
                 .then((o) => (o === 'written' && inner ? inner : o));
         },
     };
+}
+
+/**
+ * Run a write that does not go through `useIoBroker().setState` (setStateDirect,
+ * sendToDirect, a bridge) behind the surrounding widget's PIN. `dpId` decides
+ * whether a PIN limited to some datapoints applies; a command without a datapoint
+ * passes a pseudo id (`sendTo:<command>`), which only a PIN on "all actions" covers.
+ */
+export function runGuarded(gate: PinGate | null, dpId: string, write: () => void): Promise<ActionPinOutcome> {
+    if (!gate) {
+        write();
+        return Promise.resolve('written');
+    }
+    return gate.guard(dpId, write);
+}
+
+/** `runGuarded` for a write whose answer the caller needs; `null` when the PIN prompt was cancelled. */
+export function runGuardedAsync<T>(gate: PinGate | null, dpId: string, run: () => Promise<T>): Promise<T | null> {
+    if (!gate) return run();
+    return new Promise<T | null>((resolve, reject) => {
+        void gate
+            .guard(dpId, () => {
+                run().then(resolve, reject);
+            })
+            .then((o) => {
+                if (o === 'cancelled') resolve(null);
+            });
+    });
 }

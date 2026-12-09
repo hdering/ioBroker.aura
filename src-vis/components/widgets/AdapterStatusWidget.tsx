@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ServerCog, RotateCcw, Download, AlertTriangle, CircleDot, Search } from 'lucide-react';
+import { runGuardedAsync, useWidgetPinGate } from '../../hooks/widgetPinGate';
 import {
     getObjectViewDirect,
     subscribeStateDirect,
@@ -295,6 +296,7 @@ function InstanceRow({
 
 export function AdapterStatusWidget({ config }: WidgetProps) {
     const writeLocked = useWidgetWriteLock();
+    const pinGate = useWidgetPinGate();
     const o = config.options ?? {};
     const showTitle = o.showTitle !== false;
     const showIcon = o.showIcon !== false;
@@ -468,7 +470,11 @@ export function AdapterStatusWidget({ config }: WidgetProps) {
         // dashboard — never from a locked editor. (issue #655)
         if (writeLocked) return;
         setActionError(null);
-        const result = await sendToDirect(auraInstance, 'restartAdapter', { id: inst.id });
+        // Behind the widget's PIN (options.actionPin); a cancelled prompt does nothing.
+        const result = await runGuardedAsync(pinGate, 'sendTo:restartAdapter', () =>
+            sendToDirect(auraInstance, 'restartAdapter', { id: inst.id }),
+        );
+        if (result === null) return;
         handleResult(`Neustart ${inst.id}`, result);
     };
 
@@ -476,7 +482,10 @@ export function AdapterStatusWidget({ config }: WidgetProps) {
         if (writeLocked) return;
         setActionError(null);
         // Upgrades take longer than the default 30s — npm install can run 1-3 minutes.
-        const result = await sendToDirect(auraInstance, 'upgradeAdapter', { name: inst.adapter }, 5 * 60 * 1000);
+        const result = await runGuardedAsync(pinGate, 'sendTo:upgradeAdapter', () =>
+            sendToDirect(auraInstance, 'upgradeAdapter', { name: inst.adapter }, 5 * 60 * 1000),
+        );
+        if (result === null) return;
         if (handleResult(`Update ${inst.adapter}`, result)) setRefreshTick((t) => t + 1);
     };
 

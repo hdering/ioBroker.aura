@@ -16,7 +16,7 @@
 
 /** How long an accepted PIN keeps the widgets behind it open. */
 export type ActionPinRelock =
-    /** every single write asks again */
+    /** every operation asks again (a grace of EACH_GRACE_MS keeps one drag / pulse together) */
     | 'each'
     /** open for `windowSec` seconds (default) */
     | 'window'
@@ -78,9 +78,15 @@ export interface ActionPinGrant {
     until?: number;
 }
 
+/**
+ * "Jedes Mal fragen" still needs a moment: a slider drag writes many values, a
+ * group pulse writes its reset after a gap — one operation, one PIN.
+ */
+export const EACH_GRACE_MS = 3000;
+
 export function grantFor(pin: ActionPin, now: number): ActionPinGrant | null {
     const relock = pin.relock ?? 'window';
-    if (relock === 'each') return null;
+    if (relock === 'each') return { relock: 'window', until: now + EACH_GRACE_MS };
     if (relock === 'window') return { relock, until: now + (pin.windowSec ?? DEFAULT_WINDOW_SEC) * 1000 };
     return { relock };
 }

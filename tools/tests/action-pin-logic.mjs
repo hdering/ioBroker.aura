@@ -8,7 +8,7 @@
 // stub so the test decides what the adapter answers.
 import { build } from 'esbuild';
 import { pathToFileURL } from 'node:url';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { mkdirSync, rmSync } from 'node:fs';
 
 const cache = join(process.cwd(), 'node_modules', '.cache');
@@ -95,7 +95,14 @@ eq(
 );
 
 // ── grants ───────────────────────────────────────────────────────────────────
-eq('each grants nothing', m.grantFor(m.readActionPin({ pinCode: 'g', relock: 'each' }), 0), null);
+eq(
+    'each grants only the short grace that keeps one drag together',
+    m.grantFor(m.readActionPin({ pinCode: 'g', relock: 'each' }), 0),
+    {
+        relock: 'window',
+        until: m.EACH_GRACE_MS,
+    },
+);
 eq('window grants until now + sec', m.grantFor(m.readActionPin({ pinCode: 'g', windowSec: 10 }), 1000), {
     relock: 'window',
     until: 11000,
@@ -156,7 +163,11 @@ eq(
     const p = store.getState().request(each, 'G', 'a.0.x', () => {});
     await store.getState().submit('1234');
     await p;
-    eq('relock each: nothing stays open', store.getState().isOpen('garage'), false);
+    eq(
+        'relock each: open for the grace only',
+        store.getState().grants.garage?.until - Date.now() <= m.EACH_GRACE_MS,
+        true,
+    );
 }
 {
     reset();
@@ -235,6 +246,39 @@ eq(
     await tick();
     store.getState().cancel();
     eq('cancel at the outer PIN writes nothing', [await p, w], ['cancelled', []]);
+}
+
+// ── no write path past the gate ──────────────────────────────────────────────
+// A widget that writes through the hook-free helpers must run them behind the PIN
+// gate (runGuarded / runGuardedAsync / gate.guard). The exceptions below write
+// nothing a viewer triggers.
+{
+    const { readdirSync, readFileSync, statSync } = await import('node:fs');
+    const ALLOWED = {
+        'AdapterLogsWidget.tsx': 'reads logs (sendTo query)',
+        'AutoListWidget.tsx': 'list sync with the adapter, no user action',
+        'CalendarWidget.tsx': 'calendar fetch request and error report',
+        'LoadTimesWidget.tsx': 'load-time metrics',
+        'DpPopupTriggers.tsx': 'resets the trigger datapoint after a popup opened by itself',
+        'scenesApi.ts': 'queries; the edits are guarded in SceneEditModal',
+        'announcementsApi.ts': 'api module; callers are guarded',
+    };
+    const walk = (dir) =>
+        readdirSync(dir).flatMap((f) => {
+            const full = join(dir, f);
+            return statSync(full).isDirectory() ? walk(full) : [full];
+        });
+    const writes = /\b(setStateDirect|setStateDirectAsync|setStateEchoed|setStateConfirmed|sendToDirect)\(/;
+    const offenders = walk(join(process.cwd(), 'src-vis', 'components', 'widgets'))
+        .filter((f) => /\.tsx?$/.test(f))
+        .filter((f) => {
+            const src = readFileSync(f, 'utf8');
+            if (!writes.test(src)) return false;
+            if (ALLOWED[basename(f)]) return false;
+            return !/runGuarded|pinGate\.guard|withPinGate/.test(src);
+        })
+        .map((f) => basename(f));
+    eq('every widget write path past useIoBroker is behind the PIN gate', offenders, []);
 }
 
 const failed = results.filter((r) => !r).length;

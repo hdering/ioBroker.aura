@@ -363,6 +363,9 @@ Nur für Widgets direkt in einem Tab — nicht in Gruppen, Popups oder Vorlagen.
 | Schloss am Widget zeigen | Schloss unten rechts; offen, solange die PIN gilt |
 
 - Ein Regler, der während der Abfrage weiterbewegt wird, schreibt nach der PIN nur seinen letzten Wert.
+- **Jedes Mal fragen** lässt 3 s Luft, damit ein Ziehen am Regler oder ein Impuls mit Rücksetzen eine Abfrage bleibt.
+- Geschützt ist jede Bedienung des Widgets: auch Kamera-Tasten und Gegensprechen, Szenen (Auslösen, Bearbeiten), Hinweise der Statusübersicht (Quittieren, Ignorieren …), Skripte starten/stoppen, Adapter neu starten/aktualisieren, Ansagen, Zeitpläne der Zeitschaltuhr, Gruppen-Schalten, Schreiben aus HTML-Widgets und Web-Komponenten.
+- Nicht geschützt: eigenes JavaScript (CSS & JS) und `sendTo` von Web-Komponenten (sie lesen damit auch Daten).
 - Mit PIN entfällt die Rückfrage **Vor dem Schalten bestätigen**.
 - Eine PIN an einer Gruppe schützt alle Widgets darin; ein Widget mit eigener PIN fragt zusätzlich seine ab.
 - Nutzen Anzeige und Bedienung dieselbe PIN, öffnet eine Eingabe beides.

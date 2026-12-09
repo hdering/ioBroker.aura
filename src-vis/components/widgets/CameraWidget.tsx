@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from 'react';
 import { createPortal } from 'react-dom';
+import { runGuarded, useWidgetPinGate, type PinGate } from '../../hooks/widgetPinGate';
 import {
     Camera,
     BatteryMedium,
@@ -247,8 +248,11 @@ function fmtSeconds(s: number): string {
 
 const noopWrite = () => {};
 
-function slotWriter(slot: CameraSlot, editMode: boolean) {
-    return slot.datapoint && !editMode ? setStateDirect : noopWrite;
+function slotWriter(slot: CameraSlot, editMode: boolean, gate: PinGate | null) {
+    // Behind the widget's PIN (options.actionPin) like every other control.
+    return slot.datapoint && !editMode
+        ? (id: string, val: boolean | number | string) => void runGuarded(gate, id, () => setStateDirect(id, val))
+        : noopWrite;
 }
 
 /** True when the toggle's configured on-value matches the datapoint's value.
@@ -259,12 +263,13 @@ function slotToggleOn(slot: CameraSlot, value: unknown): boolean {
 }
 
 function SlotToggle({ slot, value, editMode }: { slot: CameraSlot; value: unknown; editMode: boolean }) {
+    const pinGate = useWidgetPinGate();
     const btnRef = useRef<HTMLButtonElement>(null);
     const on = slotToggleOn(slot, value);
     const write = () => {
         if (!slot.datapoint) return;
         const next = on ? parseWrite(slot.offValue, false) : parseWrite(slot.onValue, true);
-        slotWriter(slot, editMode)(slot.datapoint, next);
+        slotWriter(slot, editMode, pinGate)(slot.datapoint, next);
     };
     const { run, pending, confirm, cancel } = useConfirmAction(write, !!slot.confirm);
     const hasLabels = !!(slot.trueLabel || slot.falseLabel);
@@ -315,6 +320,7 @@ function SlotToggle({ slot, value, editMode }: { slot: CameraSlot; value: unknow
 }
 
 function SlotButton({ slot, editMode }: { slot: CameraSlot; editMode: boolean }) {
+    const pinGate = useWidgetPinGate();
     return (
         // No `icon` here on purpose — the row/tile/chip around the control already
         // renders the slot icon in front of the label.
@@ -329,7 +335,7 @@ function SlotButton({ slot, editMode }: { slot: CameraSlot; editMode: boolean })
                 confirm: slot.confirm,
                 confirmText: slot.confirmText,
             }}
-            setState={slotWriter(slot, editMode)}
+            setState={slotWriter(slot, editMode, pinGate)}
         />
     );
 }
@@ -1023,6 +1029,10 @@ export function CameraWidget({ config, editMode, onNeedsActionButton }: WidgetPr
     const talkEnabled = !!opts.talk && mode === 'iframe';
     const [talking, setTalking] = useState(false);
     const talkingRef = useRef(false);
+    // The widget's PIN (options.actionPin) for the intercom, read from the handlers.
+    const pinGate = useWidgetPinGate();
+    const pinGateRef = useRef(pinGate);
+    pinGateRef.current = pinGate;
     const talkDpRef = useRef('');
     talkDpRef.current = editMode ? '' : ((opts.talkDp as string) ?? '');
     const popupLayer = usePopupLayer();
@@ -1096,7 +1106,16 @@ export function CameraWidget({ config, editMode, onNeedsActionButton }: WidgetPr
         talkingRef.current = true;
         setTalking(true);
         clearCountdown();
-        if (talkDpRef.current) setStateDirect(talkDpRef.current, true);
+        if (talkDpRef.current) {
+            const dp = talkDpRef.current;
+            void runGuarded(pinGateRef.current, dp, () => setStateDirect(dp, true)).then((o) => {
+                // PIN prompt cancelled: the call never started.
+                if (o === 'cancelled' && talkingRef.current) {
+                    talkingRef.current = false;
+                    setTalking(false);
+                }
+            });
+        }
     }
 
     function endCall() {

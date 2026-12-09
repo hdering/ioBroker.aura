@@ -12,6 +12,7 @@
  * the delayed items run on browser timers instead.
  */
 import { sendToDirect, devWritesBlocked } from '../hooks/useIoBroker';
+import type { PinGate } from '../hooks/widgetPinGate';
 import { NS } from './namespace';
 
 export type StaggerValue = boolean | number | string;
@@ -58,7 +59,21 @@ export function staggerDelay(index: number, stepMs: number | undefined): number 
  * Write all items, the delayed ones staggered. Without any delay this is the plain
  * old loop over setState — nothing goes to the adapter.
  */
-export function runStaggered(key: string, items: StaggerItem[], setState: SetState): void {
+export function runStaggered(key: string, items: StaggerItem[], setState: SetState, gate?: PinGate | null): void {
+    const later = items.filter((it) => it.delayMs > 0);
+    // The delayed part goes to the adapter, past the widget's PIN gate — so the
+    // whole run waits for the PIN. The immediate writes park under the same PIN
+    // in the meantime: one prompt for all of it.
+    const guarded = gate ? later.find((it) => gate.covers(it.id)) : undefined;
+    if (gate && guarded) {
+        items.filter((it) => !(it.delayMs > 0)).forEach((it) => setState(it.id, it.val));
+        void gate.guard(guarded.id, () => runStaggeredNow(key, later, setState));
+        return;
+    }
+    runStaggeredNow(key, items, setState);
+}
+
+function runStaggeredNow(key: string, items: StaggerItem[], setState: SetState): void {
     const k = safeKey(key);
     cancelLocal(k);
     const now = items.filter((it) => !(it.delayMs > 0));

@@ -12,6 +12,7 @@
  *   - scrollable list of all events (weekday chips, trigger preview, target DP)
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useWidgetPinGate } from '../../hooks/widgetPinGate';
 import * as SunCalc from 'suncalc';
 import {
     Timer,
@@ -401,13 +402,23 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
     const events = useMemo(() => ownEvents ?? (o.events as TimerEvent[] | undefined) ?? [], [ownEvents, o.events]);
     const masterEnabled = instance?.enabled ?? (o.enabled as boolean | undefined) ?? true;
     /** Write events / master switch — to this device's entry inside a shared template. */
-    const writeTimerState = (patch: Partial<TimerInstanceState>) => {
+    const writeTimerStateNow = (patch: Partial<TimerInstanceState>) => {
         if (!instanceKey) {
             onConfigChange({ ...config, options: { ...o, ...patch } });
             return;
         }
         const next = { events, enabled: masterEnabled, ...patch };
         onConfigChange({ ...config, options: { ...o, timerInstances: { ...instances, [instanceKey]: next } } });
+    };
+    // Changing the schedule or the master switch in the dashboard sits behind the
+    // widget's PIN (options.actionPin) — it reaches the adapter's timer like a write.
+    const pinGate = useWidgetPinGate();
+    const writeTimerState = (patch: Partial<TimerInstanceState>) => {
+        if (pinGate && !editMode) {
+            void pinGate.guard(targetDp || 'sendTo:timerConfig', () => writeTimerStateNow(patch));
+            return;
+        }
+        writeTimerStateNow(patch);
     };
     const targetValue = o.value as string | undefined;
     const allowEventValue = o.allowEventValue === true;

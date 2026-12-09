@@ -10,6 +10,7 @@
  * the rules it created, and without `allowOtherDevices` they speak on it alone.
  */
 import { useState } from 'react';
+import { runGuardedAsync, useWidgetPinGate } from '../../hooks/widgetPinGate';
 import { createPortal } from 'react-dom';
 import { Check, Database, Trash2, Volume2, X } from 'lucide-react';
 import { usePortalTarget, usePortalThemeVars } from '../../contexts/PortalTargetContext';
@@ -117,12 +118,15 @@ export function AnnouncementEditModal({ rule, clientId, triggers, allowOtherDevi
         return r.error ? `${t('announce.err.generic')} (${r.error})` : t('announce.err.generic');
     };
 
+    // Edits and test plays sit behind the widget's PIN (options.actionPin).
+    const pinGate = useWidgetPinGate();
     const run = async (edit: Parameters<typeof editAnnouncement>[1]) => {
         if (busy) return;
         setBusy(true);
         setMsg(null);
         try {
-            const r = await editAnnouncement(clientId, edit);
+            const r = await runGuardedAsync(pinGate, 'sendTo:editAnnouncement', () => editAnnouncement(clientId, edit));
+            if (!r) return;
             if (r.ok) onClose();
             else setMsg({ kind: 'error', text: errorText(r) });
         } finally {
@@ -135,7 +139,10 @@ export function AnnouncementEditModal({ rule, clientId, triggers, allowOtherDevi
         setBusy(true);
         setMsg(null);
         try {
-            const r = await testAnnouncement({ ...draft, clientIds: ownClients });
+            const r = await runGuardedAsync(pinGate, 'sendTo:testAnnouncement', () =>
+                testAnnouncement({ ...draft, clientIds: ownClients }),
+            );
+            if (!r) return;
             setMsg(
                 r.ok
                     ? { kind: 'info', text: r.text ? t('announce.tested', { text: r.text }) : t('announce.testEmpty') }

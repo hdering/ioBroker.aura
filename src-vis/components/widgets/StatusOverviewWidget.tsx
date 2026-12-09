@@ -20,6 +20,7 @@ import {
     type LucideIcon,
 } from 'lucide-react';
 import type { WidgetProps, ioBrokerState } from '../../types';
+import { runGuarded, useWidgetPinGate } from '../../hooks/widgetPinGate';
 import {
     useIoBroker,
     setStateDirect,
@@ -413,6 +414,11 @@ function readingFor(item: StatusItem): string {
 
 function StatusOverviewLive({ config, editMode }: WidgetProps) {
     const { subscribe, getState } = useIoBroker();
+    // Commands and row actions sit behind the widget's PIN (options.actionPin). With a
+    // PIN the row gets no busy state: a cancelled prompt would leave it spinning.
+    const pinGate = useWidgetPinGate();
+    const guardedCmd = (id: string, val: string) =>
+        pinGate ? void runGuarded(pinGate, id, () => void setStateDirectAsync(id, val)) : setStateDirectAsync(id, val);
     // Without a connection nothing is being watched: "Alles in Ordnung" would only
     // repeat the last verdict, so the all-clear turns into "Status unbekannt".
     const connectionLost = useConnectionLost() !== null;
@@ -1077,10 +1083,13 @@ function StatusOverviewLive({ config, editMode }: WidgetProps) {
         if (!dp) return;
         // "Licht aus" writes false — a dimmer row needs 0 instead.
         const target = candidates.find((c) => c.dp.id === dp)?.dp;
-        setStateDirect(dp, coerceActionValue(typedActionValue(fillRowTemplate(a.value ?? '', ctx)), target), false);
+        const val = coerceActionValue(typedActionValue(fillRowTemplate(a.value ?? '', ctx)), target);
+        void runGuarded(pinGate, dp, () => setStateDirect(dp, val, false));
     };
-    const latchCmd = (item: StatusItem, cmd: string) =>
-        setStateDirect(`${NS}.status.${item.category}.cmd`, `${cmd}:${item.id}`, false);
+    const latchCmd = (item: StatusItem, cmd: string) => {
+        const id = `${NS}.status.${item.category}.cmd`;
+        void runGuarded(pinGate, id, () => setStateDirect(id, `${cmd}:${item.id}`, false));
+    };
     /** "Ignorieren": a hint (live or remembered) of a category the adapter keeps. */
     const canIgnore = (item: StatusItem) =>
         opts.latchIgnore === true &&
@@ -1565,7 +1574,7 @@ function StatusOverviewLive({ config, editMode }: WidgetProps) {
                         color={actionColors?.dismiss}
                         kind="dismiss"
                         disabled={editMode}
-                        onRun={() => setStateDirectAsync(`${NS}.status.${item.category}.cmd`, `remove:${item.id}`)}
+                        onRun={() => guardedCmd(`${NS}.status.${item.category}.cmd`, `remove:${item.id}`)}
                     />,
                 );
             } else if (item.latch && !item.latch.snoozedUntil) {
@@ -1578,7 +1587,7 @@ function StatusOverviewLive({ config, editMode }: WidgetProps) {
                         color={actionColors?.snooze}
                         kind="snooze"
                         disabled={editMode}
-                        onRun={() => setStateDirectAsync(`${NS}.status.${item.category}.cmd`, `snooze:${item.id}`)}
+                        onRun={() => guardedCmd(`${NS}.status.${item.category}.cmd`, `snooze:${item.id}`)}
                     />,
                 );
             }
@@ -1593,7 +1602,7 @@ function StatusOverviewLive({ config, editMode }: WidgetProps) {
                     color={actionColors?.ack}
                     kind="ack"
                     disabled={editMode}
-                    onRun={() => setStateDirectAsync(`${NS}.status.${item.category}.cmd`, `ack:${item.id}`)}
+                    onRun={() => guardedCmd(`${NS}.status.${item.category}.cmd`, `ack:${item.id}`)}
                 />,
             );
         }
@@ -1606,7 +1615,7 @@ function StatusOverviewLive({ config, editMode }: WidgetProps) {
                     tone="neutral"
                     kind="unignore"
                     disabled={editMode}
-                    onRun={() => setStateDirectAsync(`${NS}.status.${item.category}.cmd`, `unignore:${item.id}`)}
+                    onRun={() => guardedCmd(`${NS}.status.${item.category}.cmd`, `unignore:${item.id}`)}
                 />,
             );
         } else if (canIgnore(item)) {
@@ -1621,7 +1630,7 @@ function StatusOverviewLive({ config, editMode }: WidgetProps) {
                     color={actionColors?.ignore}
                     kind="ignore"
                     disabled={editMode}
-                    onRun={() => setStateDirectAsync(`${NS}.status.${item.category}.cmd`, `ignore:${item.id}`)}
+                    onRun={() => guardedCmd(`${NS}.status.${item.category}.cmd`, `ignore:${item.id}`)}
                 />,
             );
         }
@@ -2060,6 +2069,8 @@ const HISTORY_ICON: Partial<Record<CategoryKey, LucideIcon>> = {
  */
 function StatusHistoryLayout({ config, editMode }: WidgetProps) {
     const { subscribe, getState } = useIoBroker();
+    // Re-opening an entry sits behind the widget's PIN (options.actionPin).
+    const pinGate = useWidgetPinGate();
     const hiddenDevices = useConfigStore((s) => s.frontend.batteryHiddenDevices) ?? EMPTY_HIDDEN;
     const opts = useMemo(() => (config.options ?? {}) as StatusOverviewOptions, [config.options]);
     const rowPopup = useRowPopup(config, opts, editMode);
@@ -2297,7 +2308,10 @@ function StatusHistoryLayout({ config, editMode }: WidgetProps) {
                     confirmLabel="Wirklich?"
                     color="var(--text-secondary)"
                     disabled={editMode}
-                    onRun={() => setStateDirect(`${NS}.status.${e.category}.cmd`, reopenCommand(e), false)}
+                    onRun={() => {
+                        const id = `${NS}.status.${e.category}.cmd`;
+                        void runGuarded(pinGate, id, () => setStateDirect(id, reopenCommand(e), false));
+                    }}
                 />
             </div>
         );

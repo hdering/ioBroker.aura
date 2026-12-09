@@ -11,6 +11,7 @@
  * narrows the picker to the datapoints the household may add (patterns, see dpPatterns).
  */
 import { useCallback, useEffect, useState } from 'react';
+import { runGuardedAsync, useWidgetPinGate } from '../../hooks/widgetPinGate';
 import { createPortal } from 'react-dom';
 import { X, RefreshCw, Trash2, Plus } from 'lucide-react';
 import { usePortalTarget, usePortalThemeVars } from '../../contexts/PortalTargetContext';
@@ -208,12 +209,15 @@ export function SceneEditModal({ scene, onDone, onClose, allowedDps = [] }: Prop
         return r.error || t('scenes.err.generic');
     };
 
+    const pinGate = useWidgetPinGate();
     const run = async (command: 'saveScene' | 'deleteScene', payload: Record<string, unknown>) => {
         if (busy) return;
         setBusy(true);
         setMsg(null);
         try {
-            const r = await callSceneBackend(command, payload);
+            // Behind the widget's PIN (options.actionPin); a cancelled prompt changes nothing.
+            const r = await runGuardedAsync(pinGate, `sendTo:${command}`, () => callSceneBackend(command, payload));
+            if (!r) return;
             if (r.ok) {
                 onDone(r);
                 onClose();

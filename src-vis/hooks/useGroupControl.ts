@@ -15,6 +15,7 @@
  * actually moves (so genuine external changes still win).
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useWidgetPinGate } from './widgetPinGate';
 import { useIoBroker } from './useIoBroker';
 import { isActiveVal, mixedAsks, nextTurnOn, type GroupMixedAction, type GroupTarget } from '../utils/groupTargets';
 import { runStaggered, staggerDelay } from '../utils/staggeredWrite';
@@ -35,6 +36,7 @@ export function useGroupControl(
     stagger?: { key: string; stepMs?: number },
 ) {
     const { setState, getState } = useIoBroker();
+    const pinGate = useWidgetPinGate();
     const parentAggregate = useMemo(() => aggregateState(targets), [targets]);
     const activeCount = useMemo(() => targets.reduce((n, t) => n + (t.active ? 1 : 0), 0), [targets]);
 
@@ -63,7 +65,7 @@ export function useGroupControl(
             val: allOn ? t.onWrite : t.offWrite,
             delayMs: staggerDelay(i, stagger?.stepMs),
         }));
-        runStaggered(stagger?.key ?? 'group', items, setState);
+        runStaggered(stagger?.key ?? 'group', items, setState, pinGate);
         const lastDelay = items.reduce((m, it) => Math.max(m, it.delayMs), 0);
         // Confirm via getState — a live stateChange push may never arrive.
         globalThis.setTimeout(() => {

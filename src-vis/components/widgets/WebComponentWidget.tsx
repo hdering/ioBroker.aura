@@ -1,5 +1,6 @@
 import { createElement, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Puzzle } from 'lucide-react';
+import { runGuardedAsync, useWidgetPinGate, type PinGate } from '../../hooks/widgetPinGate';
 import {
     importWebComponent,
     isSameTheme,
@@ -7,6 +8,7 @@ import {
     resolveManifestUrl,
     type WebComponentElement,
     type WebComponentTheme,
+    type WebComponentSocket,
 } from '@iobroker/web-components';
 import { useT } from '../../i18n';
 import { useThemeEpoch } from '../../store/themeEpoch';
@@ -64,6 +66,18 @@ type Status = 'loading' | 'ready' | 'missing' | 'failed' | 'unset';
  * widget, the colors and the font of the theme, the edit mode and Aura's dialogs
  * (WebComponentDialog). The element subscribes and writes on its own.
  */
+/** The shared socket, with `setState` (commands, ack false) behind the widget's PIN. */
+function withPinGate(socket: WebComponentSocket, gateRef: { current: PinGate | null }): WebComponentSocket {
+    const wrapped = Object.create(socket) as WebComponentSocket;
+    wrapped.setState = (id: string, val: unknown, ack?: boolean) => {
+        if (ack) return socket.setState(id, val, ack);
+        return runGuardedAsync(gateRef.current, id, () => socket.setState(id, val, ack)).then((r) => {
+            if (r === null) throw new Error('cancelled');
+        });
+    };
+    return wrapped;
+}
+
 export function WebComponentWidget({ config, editMode }: WidgetProps) {
     const t = useT();
     const opts = config.options ?? {};
@@ -131,17 +145,23 @@ export function WebComponentWidget({ config, editMode }: WidgetProps) {
     const elRef = useRef<WebComponentElement | null>(null);
     const hostRef = useRef<HTMLDivElement | null>(null);
 
-    // socket: one bridge for all elements, ready once the system language is known
+    // socket: one bridge for all elements, ready once the system language is known.
+    // With a PIN on the widget's controls (options.actionPin) the element gets a
+    // wrapper whose writes wait for it — sendTo stays open, components read with it.
+    const pinGate = useWidgetPinGate();
+    const pinGateRef = useRef(pinGate);
+    pinGateRef.current = pinGate;
+    const gated = !!pinGate;
     useLayoutEffect(() => {
         if (status !== 'ready') return;
         let alive = true;
         void getWebComponentSocket().then((socket) => {
-            if (alive && elRef.current) elRef.current.socket = socket;
+            if (alive && elRef.current) elRef.current.socket = gated ? withPinGate(socket, pinGateRef) : socket;
         });
         return () => {
             alive = false;
         };
-    }, [status]);
+    }, [status, gated]);
 
     // settings: a new object only when the values changed - the element subscribes anew on each one
     // (without what the widget frame covers itself - the element keeps its defaults there)

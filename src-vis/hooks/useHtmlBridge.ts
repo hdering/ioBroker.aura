@@ -1,4 +1,4 @@
-import { useEffect, type RefObject } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
 import {
     getStateDirect,
     getStateFromCache,
@@ -9,6 +9,7 @@ import {
     subscribeStateDirect,
 } from './useIoBroker';
 import { BRIDGE_CALL, BRIDGE_EVENT, BRIDGE_REPLY, type BridgeCall } from '../utils/htmlBridge';
+import { runGuarded, runGuardedAsync, useWidgetPinGate } from './widgetPinGate';
 import type { ioBrokerState } from '../types';
 
 /**
@@ -28,6 +29,10 @@ function toWritable(v: unknown): boolean | number | string {
 }
 
 export function useHtmlBridge(frameRef: RefObject<HTMLIFrameElement | null>, enabled: boolean): void {
+    // Writes from the frame sit behind the widget's PIN (options.actionPin) like any control.
+    const pinGate = useWidgetPinGate();
+    const pinGateRef = useRef(pinGate);
+    pinGateRef.current = pinGate;
     useEffect(() => {
         if (!enabled) return;
 
@@ -61,8 +66,10 @@ export function useHtmlBridge(frameRef: RefObject<HTMLIFrameElement | null>, ena
 
                 case 'setState':
                     if (!isValidStateId(id)) return reply({ error: 'invalid datapoint id' });
-                    setStateEchoed(id, toWritable(args[1]), args[2] === true);
-                    return reply({ result: true });
+                    void runGuarded(pinGateRef.current, id, () =>
+                        setStateEchoed(id, toWritable(args[1]), args[2] === true),
+                    ).then((o) => reply(o === 'written' ? { result: true } : { error: 'cancelled' }));
+                    return;
 
                 case 'toggle': {
                     if (!isValidStateId(id)) return reply({ error: 'invalid datapoint id' });
@@ -71,8 +78,9 @@ export function useHtmlBridge(frameRef: RefObject<HTMLIFrameElement | null>, ena
                     // anything else is asked for, so the toggle never flips a
                     // value that went stale while nobody was listening (#528).
                     const flip = (st: ioBrokerState | null) => {
-                        setStateEchoed(id, !st?.val);
-                        reply({ result: !st?.val });
+                        void runGuarded(pinGateRef.current, id, () => setStateEchoed(id, !st?.val)).then((o) =>
+                            reply(o === 'written' ? { result: !st?.val } : { error: 'cancelled' }),
+                        );
                     };
                     if (isStateFresh(id)) flip(getStateFromCache(id));
                     else void getStateDirect(id).then(flip);
@@ -109,7 +117,9 @@ export function useHtmlBridge(frameRef: RefObject<HTMLIFrameElement | null>, ena
                     const [target, command, payload] = args;
                     if (typeof target !== 'string' || typeof command !== 'string')
                         return reply({ error: 'sendTo needs a target and a command' });
-                    void sendToDirect(target, command, payload).then((res) => reply({ result: res }));
+                    void runGuardedAsync(pinGateRef.current, `sendTo:${command}`, () =>
+                        sendToDirect(target, command, payload),
+                    ).then((res) => reply(res === null ? { error: 'cancelled' } : { result: res }));
                     return;
                 }
 

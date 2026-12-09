@@ -11,6 +11,7 @@
  * Layouts: `default` = list, `card` = tiles.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { runGuarded, useWidgetPinGate } from '../../hooks/widgetPinGate';
 import { Clapperboard, MoreHorizontal, Plus, AlertTriangle } from 'lucide-react';
 import { getStateDirect, setStateDirect, subscribeStateDirect, useIoBroker } from '../../hooks/useIoBroker';
 import { useContentAutoHeight } from '../../hooks/useContentAutoHeight';
@@ -27,6 +28,7 @@ import { scalePx, useScaledPx, useUiScale } from '../../contexts/UiScaleContext'
 export function ScenesWidget({ config }: WidgetProps) {
     const t = useT();
     const writeLocked = useWidgetWriteLock();
+    const pinGate = useWidgetPinGate();
     const { connected } = useIoBroker();
     const o = config.options ?? {};
     const showTitle = o.showTitle !== false;
@@ -84,7 +86,7 @@ export function ScenesWidget({ config }: WidgetProps) {
     const trigger = (s: SceneInfo) => {
         // A locked editor click is meant for the layout, never for the house (#655).
         if (writeLocked) return;
-        setStateDirect(s.id, true);
+        void runGuarded(pinGate, s.id, () => setStateDirect(s.id, true));
     };
 
     const afterWrite = (r: SceneReply) => {
