@@ -989,6 +989,35 @@ async function build() {
                     '(z. B. [2, 1] = links zwei Drittel, rechts ein Drittel; [1, 2, 1] = Mitte doppelt). Länge muss ' +
                     'tabletBandCols entsprechen, sonst gleich breite Spalten. Fehlt sie, sind alle Spalten gleich breit.',
             },
+            // Sichtschutz eines einzelnen Widgets (Tresor-Scope "widget"). Steht oben am Widget, weil
+            // `options` bei gesperrtem Widget im Tresor liegt und der Stummel diese Felder tragen muss.
+            pinCode: {
+                type: 'string',
+                description:
+                    'Sichtschutz: Id einer benannten PIN (Admin › Zugriffsschutz). Bis zur Eingabe zeigt das Widget ' +
+                    'nur ein Schloss; Titel, Datenpunkte und Optionen liegen im Tresor des Adapters. Nur für Widgets ' +
+                    'direkt in einem Tab. Das MCP kennt die PIN-Ids nicht — nur setzen, wenn der Nutzer die Id nennt, ' +
+                    'dann zusammen mit pin "__aura_link__".',
+            },
+            pin: {
+                type: 'string',
+                description:
+                    'Sichtschutz, intern: "__aura_link__" (PIN neu zuweisen) oder "__aura_keep__" (gespeicherte ' +
+                    'behalten). Nie eine echte PIN.',
+            },
+            pinRelock: {
+                type: 'string',
+                enum: ['leave', 'session'],
+                description:
+                    'Sichtschutz: leave = sperrt beim Tab-Wechsel wieder (Standard), session = bis zum Neuladen.',
+            },
+            pinProtected: {
+                type: 'boolean',
+                description:
+                    'Vom Adapter gesetzt: dieses Widget ist nur der Platzhalter eines gesperrten Widgets. Inhalt ' +
+                    'liegt im Tresor; das MCP ändert nur Position und Größe.',
+            },
+            pinLength: { type: 'number', description: 'Vom Adapter gesetzt: Stellenzahl der PIN fürs Tastenfeld.' },
         },
         groups: reg.WIDGET_GROUPS,
         commonOptions,
