@@ -351,6 +351,16 @@ try {
         delete d.sections['tab:sX:tY'];
         vault.save(d);
     }
+    // ── digit counts for the widget keypad (options.actionPin) ───────────────
+    r = await call('GET', 'pin/codes');
+    ok(
+        r.status === 200 && r.json.codes[codeId] && r.json.codes[codeId].len === 6,
+        'pin/codes: public, carries the digit count',
+    );
+    ok(
+        Object.values(r.json.codes).every((c) => Object.keys(c).join() === 'len'),
+        'pin/codes hands out the length only — no name, no hash',
+    );
     // ── widget PIN check (#1037) ─────────────────────────────────────────────
     r = await call('POST', 'pin/verify', { body: { code: codeId, pin: '135790' } });
     ok(r.status === 200 && r.json.ok === true, 'pin/verify: the right code is a yes');

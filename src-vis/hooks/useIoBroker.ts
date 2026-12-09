@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useWidgetWriteLock } from './widgetWriteLock';
+import { useWidgetPinGate } from './widgetPinGate';
 import type { ioBrokerState, ObjectViewResult } from '../types';
 import { version as appVersion } from '../../package.json';
 import { splitDpRef, resolveDpValue } from '../utils/dpRef';
@@ -1144,12 +1145,16 @@ export function useIoBroker() {
     // mount) must not switch a real lamp. Outside a widget the context is false,
     // so the editor's own controls are untouched. (issue #655)
     const writeLocked = useWidgetWriteLock();
+    // A widget with a PIN on its controls (options.actionPin) parks the write until
+    // the named PIN is entered.
+    const pinGate = useWidgetPinGate();
     const setState = useCallback(
         (id: string, val: boolean | number | string) => {
             if (writeLocked) return;
-            setStateEchoed(id, val);
+            if (pinGate) void pinGate.guard(id, () => setStateEchoed(id, val));
+            else setStateEchoed(id, val);
         },
-        [writeLocked],
+        [writeLocked, pinGate],
     );
 
     // Delegates to getStateDirect: identical behaviour (fetch, then cache the result

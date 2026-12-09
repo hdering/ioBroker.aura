@@ -1379,6 +1379,28 @@ export const en: Record<TranslationKey, string> = {
     'wf.menu.hidden': 'Hidden',
     'wf.menu.options': 'Widget Options',
     'wf.menu.clickAction': 'Click action',
+    'wf.menu.pin': 'Access protection',
+    'apin.title': 'Protected control',
+    'apin.prompt': 'Enter the PIN to continue',
+    'apin.locked': 'Too many attempts — try again in {s} s',
+    'apin.unknownCode': 'This PIN no longer exists — pick a new one in the editor',
+    'apin.unavailable': 'PIN check not reachable',
+    'apin.editor.intro':
+        'The widget stays visible. Switching, pressing or adjusting asks for the PIN first. ' +
+        'Named PINs are managed under Layouts › Access protection.',
+    'apin.editor.relock': 'Stays open after entry',
+    'apin.editor.relockHint': 'Applies to every widget with the same PIN.',
+    'apin.relock.each': 'Ask every time',
+    'apin.relock.window': 'For a few seconds',
+    'apin.relock.leave': 'Until the tab changes',
+    'apin.relock.session': 'Until reload',
+    'apin.editor.scope': 'Applies to',
+    'apin.editor.scopeAll': 'All actions of the widget',
+    'apin.editor.scopeDps': 'Only writes to these datapoints',
+    'apin.editor.noDps': 'This widget names no datapoints.',
+    'apin.editor.showLock': 'Show padlock on the widget',
+    'apin.editor.limit':
+        'Protects the control in the dashboard, not the datapoint — other ways into ioBroker stay open.',
 
     'wf.edit.title': 'Edit Widget',
     'wf.edit.name': 'Name',

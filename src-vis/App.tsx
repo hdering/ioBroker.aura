@@ -75,6 +75,8 @@ import { baseDpId } from './utils/dpRef';
 import { initPerfMetrics, setPerfTracking, reportBackendPing } from './utils/perfMetrics';
 import { setBreakdownTracking, recordBackendCall } from './utils/perfBreakdown';
 import { PinPrompt } from './components/common/PinPrompt';
+import { ActionPinHost } from './components/common/ActionPinHost';
+import { useActionPinStore } from './store/actionPinStore';
 import { usePinStore, unlockedReader } from './store/pinStore';
 import { useUnlockContentStore } from './store/unlockContentStore';
 import {
@@ -1400,6 +1402,8 @@ export default function App() {
     useEffect(() => {
         retainPins(activeKeys);
         retainUnlockContent(activeKeys);
+        // PIN-guarded widget controls with relock "leave" close on any navigation.
+        useActionPinStore.getState().dropLeave();
     }, [activeKeys, retainPins, retainUnlockContent]);
 
     // Last view the viewer was actually allowed to see — where "cancel" returns to.
@@ -1844,6 +1848,7 @@ export default function App() {
                             put while the widgets scroll over it (#442). Not behind a PIN
                             prompt — the tab is not open yet. */}
                             {pageBgImage && <BackgroundImageLayer image={pageBgImage} />}
+                            <ActionPinHost />
                             {pinTarget && (
                                 <PinPrompt
                                     key={pinTarget.key}

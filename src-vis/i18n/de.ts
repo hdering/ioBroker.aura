@@ -1393,6 +1393,28 @@ export const de = {
     'wf.menu.hidden': 'Versteckt',
     'wf.menu.options': 'Widget-Optionen',
     'wf.menu.clickAction': 'Klick-Aktion',
+    'wf.menu.pin': 'Zugriffsschutz',
+    'apin.title': 'Geschützte Bedienung',
+    'apin.prompt': 'PIN eingeben, um fortzufahren',
+    'apin.locked': 'Zu viele Versuche — wieder in {s} s',
+    'apin.unknownCode': 'Diese PIN gibt es nicht mehr — im Editor neu wählen',
+    'apin.unavailable': 'PIN-Prüfung nicht erreichbar',
+    'apin.editor.intro':
+        'Das Widget bleibt sichtbar. Schalten, Drücken oder Verstellen fragt erst nach der PIN. ' +
+        'Benannte PINs verwaltest du unter Layouts › Zugriffsschutz.',
+    'apin.editor.relock': 'Nach Eingabe offen',
+    'apin.editor.relockHint': 'Gilt für alle Widgets mit derselben PIN.',
+    'apin.relock.each': 'Jedes Mal fragen',
+    'apin.relock.window': 'Für einige Sekunden',
+    'apin.relock.leave': 'Bis zum Tab-Wechsel',
+    'apin.relock.session': 'Bis zum Neuladen',
+    'apin.editor.scope': 'Gilt für',
+    'apin.editor.scopeAll': 'Alle Aktionen des Widgets',
+    'apin.editor.scopeDps': 'Nur Schreiben auf diese Datenpunkte',
+    'apin.editor.noDps': 'Dieses Widget nennt keine Datenpunkte.',
+    'apin.editor.showLock': 'Schloss am Widget zeigen',
+    'apin.editor.limit':
+        'Schützt die Bedienung im Dashboard, nicht den Datenpunkt — andere Wege zu ioBroker bleiben offen.',
 
     'wf.edit.title': 'Widget bearbeiten',
     'wf.edit.name': 'Name',

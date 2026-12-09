@@ -1898,7 +1898,7 @@ class Aura extends utils.Adapter {
      */
     /**
      * Widgets that check a named PIN themselves (#1037: alarm widget with
-     * `pinCheck: 'aura'`) — as `widget:<id>`, so the vault refuses to delete a code
+     * `pinCheck: 'aura'`; any widget with `options.actionPin`) — as `widget:<id>`, so the vault refuses to delete a code
      * one of them still asks for. Walks the dashboard, group children, popups and
      * the content of PIN-protected views.
      *
@@ -1937,6 +1937,10 @@ class Aura extends utils.Adapter {
             }
             const o = node.options;
             if (node.type === 'alarm' && o && o.pinCheck === 'aura' && o.pinCode === codeId) {
+                users.add(`widget:${node.id || '?'}`);
+            }
+            // PIN-guarded controls of any widget (options.actionPin).
+            if (o && o.actionPin && typeof o.actionPin === 'object' && o.actionPin.pinCode === codeId) {
                 users.add(`widget:${node.id || '?'}`);
             }
             for (const v of Object.values(node)) {

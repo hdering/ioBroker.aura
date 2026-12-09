@@ -1,7 +1,11 @@
 import { useRef, useState } from 'react';
+import { useWidgetPinGate } from './widgetPinGate';
 
-export function useConfirmAction(action: () => void, enabled: boolean) {
+export function useConfirmAction(action: () => void, enabledOpt: boolean) {
     const [pending, setPending] = useState(false);
+    // Entering the widget's PIN is a confirmation already — no dialog on top.
+    const pinGate = useWidgetPinGate();
+    const enabled = enabledOpt && !pinGate?.coversAll;
 
     const run = () => {
         if (!enabled) {
@@ -28,7 +32,9 @@ export function useConfirmAction(action: () => void, enabled: boolean) {
  * A ref, not state: the closure already carries its target value, so nothing a later
  * render changes can alter what gets written. Cancelling drops it for good.
  */
-export function useConfirmGate(enabled: boolean, onCancel?: () => void) {
+export function useConfirmGate(enabledOpt: boolean, onCancel?: () => void) {
+    const pinGate = useWidgetPinGate();
+    const enabled = enabledOpt && !pinGate?.coversAll;
     const parked = useRef<(() => void) | null>(null);
     const [pending, setPending] = useState(false);
     const [detail, setDetail] = useState<string | undefined>(undefined);

@@ -223,6 +223,13 @@ Setzt eine [Bedingung](./editor) einen Effekt, landet die passende Klasse auf de
 | `.aura-cond-value-*` | Wert: `-color`, `-bold`, `-italic`, `-size`, `-hide`, `-fx` (Animation `--cond-value-fx`) |
 | `.aura-cond-{title,icon,value}-fx-<effekt>` | welcher Effekt läuft, z. B. `-fx-marquee`; Farbe/Text in `--cond-<teil>-fx-color` / `-fx-text` |
 
+## PIN-Schutz einzelner Widgets
+
+| Selektor | trifft |
+| --- | --- |
+| `.aura-pin-lock` · `.aura-pin-lock-open` | Schloss unten rechts an einem Widget mit [Bedienschutz](./editor#pin-schutz-fur-widgets-und-aktionen); `-open`, solange die PIN gilt |
+| `.aura-action-pin` | Abdeckung samt PIN-Tastenfeld, das ein geschütztes Widget vor dem Schalten öffnet |
+
 ## Verbindung verloren
 
 Ist die Verbindung zu ioBroker länger als 5 s weg, trägt die Seite `[data-aura-offline]`.

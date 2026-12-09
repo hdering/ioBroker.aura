@@ -335,6 +335,28 @@ Bestehende PINs werden beim Update automatisch zu benannten PINs (Name = Bereich
 Die Datenpunkt-**Werte** eines Bereichs laufen nach dem Entsperren über die normale Socket-Verbindung; die zugehörigen Datenpunkt-IDs erfährt ein nicht entsperrter Client aber nicht. Für echte Vertraulichkeit einzelner Datenpunkte zusätzlich ioBroker-Benutzer/ACL nutzen.
 :::
 
+### PIN-Schutz für Widgets und Aktionen
+
+Widget-Menü › **Zugriffsschutz**. Das Widget bleibt sichtbar; Schalten, Drücken, Verstellen (auch im Klick-Popup) fragt erst die PIN ab.
+
+![PIN-Abfrage eines Widgets](./assets/pin-widget-keypad.png)
+
+| Option | |
+| --- | --- |
+| PIN | Benannte PIN aus **Layouts › Zugriffsschutz** oder **+ Neue PIN anlegen …**. **Kein PIN-Schutz** = offen |
+| Nach Eingabe offen | **Jedes Mal fragen** · **Für einige Sekunden** (Standard 30 s) · **Bis zum Tab-Wechsel** · **Bis zum Neuladen**. Gilt für alle Widgets mit derselben PIN |
+| Gilt für | **Alle Aktionen des Widgets** oder **Nur Schreiben auf diese Datenpunkte** (z. B. beim Rollladen nur die Position, nicht Stopp) |
+| Schloss am Widget zeigen | Schloss unten rechts; offen, solange die PIN gilt |
+
+- Ein Regler, der während der Abfrage weiterbewegt wird, schreibt nach der PIN nur seinen letzten Wert.
+- Mit PIN entfällt die Rückfrage **Vor dem Schalten bestätigen**.
+- Eine PIN an einer Gruppe schützt alle Widgets darin; ein Widget mit eigener PIN fragt zusätzlich seine ab.
+- **Layouts › Zugriffsschutz** listet unter **Gilt für** auch diese Widgets; eine benutzte PIN lässt sich nicht löschen.
+
+::: warning
+Schützt die **Bedienung** im Dashboard, nicht den Datenpunkt — andere Wege zu ioBroker (Skripte, Admin, andere Visualisierungen) bleiben offen.
+:::
+
 ## Bedingungen & Marker: Wertquelle
 
 Auswahl im Datenpunkt-Feld einer Klausel bzw. eines Markers. Bleibt das Feld leer, gilt der Haupt-Datenpunkt des Widgets.

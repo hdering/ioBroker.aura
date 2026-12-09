@@ -326,6 +326,19 @@ export async function pinUnlock(key: string, pin: string): Promise<UnlockOutcome
     return { ok: false, reason: 'error' };
 }
 
+/**
+ * Digit count of every named PIN, by id — public, no code and no name. Drives the
+ * keypad of a PIN-guarded widget control (auto-submit at the last digit). `null`
+ * when the security API is not reachable (vite dev server without adapter).
+ */
+export async function pinCodeLengths(): Promise<Record<string, number> | null> {
+    const { status, json } = await request('GET', 'pin/codes');
+    if (status !== 200 || !json?.codes) return null;
+    const out: Record<string, number> = {};
+    for (const [id, c] of Object.entries(json.codes)) if (typeof c?.len === 'number') out[id] = c.len;
+    return out;
+}
+
 export type PinVerifyOutcome =
     | { ok: true }
     | { ok: false; reason: 'wrong' | 'ratelimited' | 'unknown' | 'error'; retryAfter?: number };

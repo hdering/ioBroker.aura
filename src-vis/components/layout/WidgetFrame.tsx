@@ -47,6 +47,8 @@ import {
     Palette,
     PaintBucket,
     ChevronUp,
+    Lock,
+    LockOpen,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { setDragBridge, getTabDropAccept } from '../../utils/dragBridge';
@@ -66,6 +68,10 @@ import { ContentAutoHeightBlockedContext } from '../../hooks/useContentAutoHeigh
 import { TOUCH_DRAG_HANDLE } from '../../hooks/useGridEditInteraction';
 import { useAdminPrefsStore } from '../../store/adminPrefsStore';
 import { WidgetWriteLockContext, useWidgetWriteLock } from '../../hooks/widgetWriteLock';
+import { WidgetPinGateContext, makePinGate, useWidgetPinGate } from '../../hooks/widgetPinGate';
+import { useActionPinStore } from '../../store/actionPinStore';
+import { grantOpen, readActionPin } from '../../utils/actionPin';
+import { ActionPinEditor } from '../config/ActionPinEditor';
 import { exportWidget } from '../../utils/widgetExportImport';
 import { ExportAnonymizeDialog } from '../config/ExportAnonymizeDialog';
 import { WidgetRelocateDialog } from './WidgetRelocateDialog';
@@ -6761,7 +6767,7 @@ function WidgetFrameInner({
         queueMicrotask(() => focusRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
     }, [isFocused]);
     const [openPanel, setOpenPanel] = useState<
-        'menu' | 'edit' | 'conditions' | 'badges' | 'action' | 'group-mobile-order' | null
+        'menu' | 'edit' | 'conditions' | 'badges' | 'action' | 'pin' | 'group-mobile-order' | null
     >(null);
     const [popupOpen, setPopupOpen] = useState(false);
     const [idCopied, setIdCopied] = useState(false);
@@ -6861,6 +6867,21 @@ function WidgetFrameInner({
     const parentWriteLock = useWidgetWriteLock();
     const condDisabled = !editMode && conditionResult.disabled;
     const writeLock = editorLock || condDisabled || parentWriteLock;
+
+    // PIN on the widget's controls („Bedienschutz“, options.actionPin): every write
+    // of the body (and of its click popup) waits for the named PIN. Not in the
+    // editor — there the write lock stops everything anyway.
+    const parentPinGate = useWidgetPinGate();
+    const rawActionPin = baseConfig.options?.actionPin;
+    const actionPin = useMemo(() => readActionPin(rawActionPin), [rawActionPin]);
+    const pinGateTitle = config.title || WIDGET_BY_TYPE[config.type]?.label || config.type;
+    const pinGate = useMemo(
+        () => (editMode ? parentPinGate : makePinGate(actionPin, pinGateTitle, parentPinGate)),
+        [editMode, actionPin, pinGateTitle, parentPinGate],
+    );
+    const actionPinOpen = useActionPinStore((s) =>
+        actionPin ? grantOpen(s.grants[actionPin.pinCode], Date.now()) : false,
+    );
 
     // Badges (overlay indicators) — stable reference like conditions above
     const ownBadges = baseConfig.options?.badges as BadgeDef[] | undefined;
@@ -8914,69 +8935,46 @@ function WidgetFrameInner({
                         }
                     >
                         <WidgetWriteLockContext.Provider value={writeLock}>
-                            <HeaderSlotsContext.Provider value={headerSlots}>
-                                {(() => {
-                                    const body = (
-                                        <ProfiledWidget
-                                            widgetKey={config.id}
-                                            label={config.title ? `${config.type} · ${config.title}` : config.type}
-                                            enabled={!editMode && isWidgetTrackingEnabled()}
-                                        >
-                                            {/* A group lays its children out on its own pitch and
+                            <WidgetPinGateContext.Provider value={pinGate}>
+                                <HeaderSlotsContext.Provider value={headerSlots}>
+                                    {(() => {
+                                        const body = (
+                                            <ProfiledWidget
+                                                widgetKey={config.id}
+                                                label={config.title ? `${config.type} · ${config.title}` : config.type}
+                                                enabled={!editMode && isWidgetTrackingEnabled()}
+                                            >
+                                                {/* A group lays its children out on its own pitch and
                                                 never reads a measured content height. */}
-                                            <ContentAutoHeightBlockedContext.Provider value={autoHeightBlocked}>
-                                                <Widget
-                                                    key={`r${refreshNonce}`}
-                                                    config={renderConfig}
-                                                    editMode={editMode}
-                                                    onConfigChange={onBodyConfigChange}
-                                                    onLastChange={setLastChangedTs}
-                                                    onNeedsActionButton={requestActionButton}
-                                                />
-                                            </ContentAutoHeightBlockedContext.Provider>
-                                        </ProfiledWidget>
-                                    );
-                                    if (!expandedHeaderItems.length) return body;
-                                    // Header items (issue #676) in rows the widget did not
-                                    // draw itself. Row 1 lies over the FIRST line of the body,
-                                    // one title row high — in line with the widget's own title
-                                    // (custom grids, card layouts), instead of a line of its own
-                                    // that pushed the title down. Row 2 goes below the body: it
-                                    // cannot sit under a title the frame does not know.
-                                    const stripStyle = { color: 'var(--text-secondary)' };
-                                    const firstLinePx = Math.max(20, Number(config.options?.iconSize) || 20);
-                                    const rowOneAbove = stripRowOne && !!titleLine?.tile;
-                                    return (
-                                        <div className="flex flex-col h-full w-full min-h-0" data-header-host="">
-                                            {rowOneAbove && (
-                                                <div
-                                                    className="shrink-0 mb-2 min-w-0"
-                                                    style={stripStyle}
-                                                    data-header-strip="above"
-                                                >
-                                                    <HeaderRowOne
-                                                        items={expandedHeaderItems}
-                                                        onAction={onHeaderAction}
+                                                <ContentAutoHeightBlockedContext.Provider value={autoHeightBlocked}>
+                                                    <Widget
+                                                        key={`r${refreshNonce}`}
+                                                        config={renderConfig}
+                                                        editMode={editMode}
+                                                        onConfigChange={onBodyConfigChange}
+                                                        onLastChange={setLastChangedTs}
+                                                        onNeedsActionButton={requestActionButton}
                                                     />
-                                                </div>
-                                            )}
-                                            <div ref={headerBodyEl} className="relative flex-1 min-h-0 w-full">
-                                                {body}
-                                                {stripRowOne && !rowOneAbove && (
+                                                </ContentAutoHeightBlockedContext.Provider>
+                                            </ProfiledWidget>
+                                        );
+                                        if (!expandedHeaderItems.length) return body;
+                                        // Header items (issue #676) in rows the widget did not
+                                        // draw itself. Row 1 lies over the FIRST line of the body,
+                                        // one title row high — in line with the widget's own title
+                                        // (custom grids, card layouts), instead of a line of its own
+                                        // that pushed the title down. Row 2 goes below the body: it
+                                        // cannot sit under a title the frame does not know.
+                                        const stripStyle = { color: 'var(--text-secondary)' };
+                                        const firstLinePx = Math.max(20, Number(config.options?.iconSize) || 20);
+                                        const rowOneAbove = stripRowOne && !!titleLine?.tile;
+                                        return (
+                                            <div className="flex flex-col h-full w-full min-h-0" data-header-host="">
+                                                {rowOneAbove && (
                                                     <div
-                                                        className="absolute left-0 right-0 flex items-center min-w-0 pointer-events-none"
-                                                        style={{
-                                                            ...stripStyle,
-                                                            top: titleLine?.top ?? 0,
-                                                            height: Math.max(titleLine?.height ?? 0, firstLinePx),
-                                                            // Centre on the title's line when it is lower than the row.
-                                                            marginTop:
-                                                                titleLine && titleLine.height < firstLinePx
-                                                                    ? (titleLine.height - firstLinePx) / 2
-                                                                    : 0,
-                                                            zIndex: 3,
-                                                        }}
-                                                        data-header-strip=""
+                                                        className="shrink-0 mb-2 min-w-0"
+                                                        style={stripStyle}
+                                                        data-header-strip="above"
                                                     >
                                                         <HeaderRowOne
                                                             items={expandedHeaderItems}
@@ -8984,29 +8982,54 @@ function WidgetFrameInner({
                                                         />
                                                     </div>
                                                 )}
-                                            </div>
-                                            {stripRowTwo && (
-                                                <div
-                                                    className="shrink-0 mt-1 min-w-0"
-                                                    style={stripStyle}
-                                                    data-header-strip=""
-                                                >
-                                                    <HeaderRowTwo
-                                                        items={expandedHeaderItems}
-                                                        onAction={onHeaderAction}
-                                                    />
+                                                <div ref={headerBodyEl} className="relative flex-1 min-h-0 w-full">
+                                                    {body}
+                                                    {stripRowOne && !rowOneAbove && (
+                                                        <div
+                                                            className="absolute left-0 right-0 flex items-center min-w-0 pointer-events-none"
+                                                            style={{
+                                                                ...stripStyle,
+                                                                top: titleLine?.top ?? 0,
+                                                                height: Math.max(titleLine?.height ?? 0, firstLinePx),
+                                                                // Centre on the title's line when it is lower than the row.
+                                                                marginTop:
+                                                                    titleLine && titleLine.height < firstLinePx
+                                                                        ? (titleLine.height - firstLinePx) / 2
+                                                                        : 0,
+                                                                zIndex: 3,
+                                                            }}
+                                                            data-header-strip=""
+                                                        >
+                                                            <HeaderRowOne
+                                                                items={expandedHeaderItems}
+                                                                onAction={onHeaderAction}
+                                                            />
+                                                        </div>
+                                                    )}
                                                 </div>
-                                            )}
-                                        </div>
-                                    );
-                                })()}
-                                {/* Types without a status row of their own get it on the card (#792). */}
-                                {STATUS_ROW_FRAME_TYPES.has(config.type) && (
-                                    <StatusBadges config={renderConfig} anchor="card" />
-                                )}
-                                {/* A mirror draws its source's body only — the card row of such a source comes from here (#927). */}
-                                {mirrorStatusSource && <StatusBadges config={mirrorStatusSource} anchor="card" />}
-                            </HeaderSlotsContext.Provider>
+                                                {stripRowTwo && (
+                                                    <div
+                                                        className="shrink-0 mt-1 min-w-0"
+                                                        style={stripStyle}
+                                                        data-header-strip=""
+                                                    >
+                                                        <HeaderRowTwo
+                                                            items={expandedHeaderItems}
+                                                            onAction={onHeaderAction}
+                                                        />
+                                                    </div>
+                                                )}
+                                            </div>
+                                        );
+                                    })()}
+                                    {/* Types without a status row of their own get it on the card (#792). */}
+                                    {STATUS_ROW_FRAME_TYPES.has(config.type) && (
+                                        <StatusBadges config={renderConfig} anchor="card" />
+                                    )}
+                                    {/* A mirror draws its source's body only — the card row of such a source comes from here (#927). */}
+                                    {mirrorStatusSource && <StatusBadges config={mirrorStatusSource} anchor="card" />}
+                                </HeaderSlotsContext.Provider>
+                            </WidgetPinGateContext.Provider>
                         </WidgetWriteLockContext.Provider>
                     </Suspense>
                 </div>
@@ -9154,6 +9177,18 @@ function WidgetFrameInner({
             {/* Badge overlay — sits on the widget edge/corner */}
             <BadgeOverlay badges={resolvedBadges} clampWidth />
 
+            {/* Padlock of a PIN-guarded widget: closed until the PIN was entered, open while the grant runs. */}
+            {actionPin && !actionPin.hideLock && !editMode && (
+                <span
+                    className={`aura-pin-lock absolute flex items-center justify-center pointer-events-none${actionPinOpen ? ' aura-pin-lock-open' : ''}`}
+                    style={{ right: 4, bottom: 4, zIndex: 4, color: 'var(--text-secondary)', opacity: 0.7 }}
+                    data-action-pin-lock={actionPinOpen ? 'open' : 'closed'}
+                    aria-hidden
+                >
+                    {actionPinOpen ? <LockOpen size={11} /> : <Lock size={11} />}
+                </span>
+            )}
+
             {/* Options Menu Dropdown */}
             {openPanel === 'menu' && menuBtnRef.current && (
                 <PortalDropdown
@@ -9277,6 +9312,32 @@ function WidgetFrameInner({
                             />
                             {t('wf.menu.clickAction')}
                             {hasClickAction && (
+                                <span
+                                    className="ml-auto w-2 h-2 rounded-full"
+                                    style={{ background: 'var(--accent)', flexShrink: 0 }}
+                                />
+                            )}
+                        </button>
+
+                        {/* Zugriffsschutz (PIN on the controls) */}
+                        <button
+                            onClick={() => {
+                                openPanelFor('pin');
+                                setConfirmDelete(false);
+                            }}
+                            className="flex items-center gap-2.5 px-3 py-2 text-sm rounded-md text-left hover:opacity-80 transition-opacity"
+                            style={{ color: 'var(--text-primary)' }}
+                            data-testid="wf-menu-pin"
+                        >
+                            <Lock
+                                size={13}
+                                style={{
+                                    color: actionPin ? 'var(--accent)' : 'var(--text-secondary)',
+                                    flexShrink: 0,
+                                }}
+                            />
+                            {t('wf.menu.pin')}
+                            {actionPin && (
                                 <span
                                     className="ml-auto w-2 h-2 rounded-full"
                                     style={{ background: 'var(--accent)', flexShrink: 0 }}
@@ -22821,6 +22882,12 @@ function WidgetFrameInner({
                 </CenteredModal>
             )}
 
+            {openPanel === 'pin' && (
+                <CenteredModal title={t('wf.menu.pin')} onClose={() => openPanelFor(null)}>
+                    <ActionPinEditor config={config} onConfigChange={onConfigChange} />
+                </CenteredModal>
+            )}
+
             {/* Click-Action Settings Modal */}
             {openPanel === 'action' && (
                 <CenteredModal title={t('wf.menu.clickAction')} onClose={() => openPanelFor(null)}>
@@ -22881,24 +22948,26 @@ function WidgetFrameInner({
 
             {/* Runtime popup */}
             {popupOpen && hasClickAction && (
-                <WidgetClickPopup
-                    // Resolved like the body (device card `{{parent}}` & co., #845), but
-                    // under the real id: the popup looks the widget up by it.
-                    widget={
-                        clickOwner !== config && mirrorBase
-                            ? mirrorBase === mirrorLcSource
-                                ? mirrorBase
-                                : { ...mirrorBase, id: clickOwner.id }
-                            : baseConfig === config
-                              ? config
-                              : { ...baseConfig, id: config.id }
-                    }
-                    action={clickAction}
-                    onClose={() => setPopupOpen(false)}
-                    allWidgets={useDashboardStore
-                        .getState()
-                        .layouts.flatMap((l) => l.sections.flatMap((s) => s.tabs.flatMap((t) => t.widgets)))}
-                />
+                <WidgetPinGateContext.Provider value={pinGate}>
+                    <WidgetClickPopup
+                        // Resolved like the body (device card `{{parent}}` & co., #845), but
+                        // under the real id: the popup looks the widget up by it.
+                        widget={
+                            clickOwner !== config && mirrorBase
+                                ? mirrorBase === mirrorLcSource
+                                    ? mirrorBase
+                                    : { ...mirrorBase, id: clickOwner.id }
+                                : baseConfig === config
+                                  ? config
+                                  : { ...baseConfig, id: config.id }
+                        }
+                        action={clickAction}
+                        onClose={() => setPopupOpen(false)}
+                        allWidgets={useDashboardStore
+                            .getState()
+                            .layouts.flatMap((l) => l.sections.flatMap((s) => s.tabs.flatMap((t) => t.widgets)))}
+                    />
+                </WidgetPinGateContext.Provider>
             )}
         </div>
     );

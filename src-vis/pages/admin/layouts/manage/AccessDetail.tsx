@@ -9,6 +9,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { KeyRound, Plus, Trash2 } from 'lucide-react';
 import { useDashboardStore, type DashboardLayout } from '../../../../store/dashboardStore';
+import { useGroupDefsStore } from '../../../../store/groupDefsStore';
+import type { WidgetConfig } from '../../../../types';
 import { usePinCodeStore, sortedCodes } from '../../../../store/pinCodeStore';
 import { hasPin, sectionPinKey, tabPinKey, type PinProtected } from '../../../../utils/pinLock';
 import { PinCodeSelect, PinRemoveButton, pinStored } from '../../../../components/config/PinCodeSelect';
@@ -22,10 +24,34 @@ interface ViewRef {
     sectionId: string;
     tabId: string | null;
     label: string;
+    /** Set for a widget that guards its controls with the PIN (options.actionPin, alarm pinCheck). */
+    widgetId?: string;
+}
+
+/** Named PIN a widget asks for before it writes — its controls (actionPin) or the alarm's disarm. */
+function widgetCodes(w: WidgetConfig): string[] {
+    const o = (w.options ?? {}) as Record<string, unknown>;
+    const out: string[] = [];
+    const ap = o.actionPin as { pinCode?: unknown } | undefined;
+    if (ap && typeof ap.pinCode === 'string' && ap.pinCode) out.push(ap.pinCode);
+    if (w.type === 'alarm' && o.pinCheck === 'aura' && typeof o.pinCode === 'string' && o.pinCode) out.push(o.pinCode);
+    return out;
+}
+
+/** Every widget object below `node` — tab widgets, inline group children, device-card children. */
+function eachWidget(node: unknown, visit: (w: WidgetConfig) => void, depth = 0): void {
+    if (!node || typeof node !== 'object' || depth > 40) return;
+    if (Array.isArray(node)) {
+        for (const x of node) eachWidget(x, visit, depth + 1);
+        return;
+    }
+    const o = node as Record<string, unknown>;
+    if (typeof o.id === 'string' && typeof o.type === 'string' && 'gridPos' in o) visit(o as unknown as WidgetConfig);
+    for (const v of Object.values(o)) if (v && typeof v === 'object') eachWidget(v, visit, depth + 1);
 }
 
 /** Every view that puts itself behind a named PIN, by PIN id. Tabs of a protected section are covered by it. */
-function viewsByCode(layouts: DashboardLayout[]): Map<string, ViewRef[]> {
+function viewsByCode(layouts: DashboardLayout[], groupDefs: Record<string, WidgetConfig[]>): Map<string, ViewRef[]> {
     const out = new Map<string, ViewRef[]>();
     const add = (code: string | undefined, ref: ViewRef) => {
         if (!code) return;
@@ -48,6 +74,34 @@ function viewsByCode(layouts: DashboardLayout[]): Map<string, ViewRef[]> {
                         label: `${base} › ${tab.name}`,
                     });
         }
+    // Widgets that ask for a PIN before they write. Inside a protected view they are
+    // only visible once it is unlocked — the server still counts them on delete.
+    for (const l of layouts)
+        for (const sec of l.sections) {
+            const base = layouts.length > 1 ? `${l.name} › ${sec.name}` : sec.name;
+            for (const tab of sec.tabs)
+                eachWidget(tab.widgets, (w) => {
+                    for (const code of widgetCodes(w))
+                        add(code, {
+                            layoutId: l.id,
+                            sectionId: sec.id,
+                            tabId: tab.id,
+                            widgetId: w.id,
+                            label: `${base} › ${tab.name} › ${w.title || w.type}`,
+                        });
+                });
+        }
+    for (const [defId, children] of Object.entries(groupDefs))
+        eachWidget(children, (w) => {
+            for (const code of widgetCodes(w))
+                add(code, {
+                    layoutId: '',
+                    sectionId: '',
+                    tabId: null,
+                    widgetId: `${defId}:${w.id}`,
+                    label: w.title || w.type,
+                });
+        });
     return out;
 }
 
@@ -74,7 +128,8 @@ export function AccessDetail() {
         void load();
     }, [load]);
 
-    const usage = useMemo(() => viewsByCode(layouts), [layouts]);
+    const groupDefs = useGroupDefsStore((s) => s.defs);
+    const usage = useMemo(() => viewsByCode(layouts, groupDefs), [layouts, groupDefs]);
 
     return (
         <div className="space-y-4" data-testid="access-detail">
@@ -292,7 +347,7 @@ function CodeRow({ id, name, len, users }: { id: string; name: string; len?: num
                 </span>
                 {users.length ? (
                     users.map((u) => (
-                        <Chip key={`${u.sectionId}:${u.tabId ?? ''}`} tone="accent">
+                        <Chip key={`${u.sectionId}:${u.tabId ?? ''}:${u.widgetId ?? ''}`} tone="accent">
                             {u.label}
                         </Chip>
                     ))

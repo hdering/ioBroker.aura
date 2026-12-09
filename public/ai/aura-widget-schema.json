@@ -318,6 +318,10 @@
       "ref": "ClickAction",
       "description": "Was ein Klick auf das Widget auslöst: ein Popup öffnen oder springen (Tab, Widget, externe URL). Schreibt KEINEN Datenpunkt — dafür ein schreibendes Widget nehmen (chips, Listenzeile mit displayType \"momentary\"/\"switch\", enum, httpRequest). Die Varianten stehen unter ClickAction."
     },
+    "actionPin": {
+      "type": "object",
+      "description": "Bedienschutz: jedes Schreiben des Widgets (Schalter, Button, Regler, Popup) fragt erst eine benannte PIN ab (Layouts › Zugriffsschutz). pinCode = Id dieser PIN — das MCP kann PINs nicht anlegen und kennt ihre Ids nicht; nur setzen, wenn der Nutzer die Id nennt. relock: wie lange die Eingabe gilt (Standard \"window\" = windowSec, Standard 30 s; gilt für alle Widgets mit derselben PIN). dps: nur Schreiben auf diese Datenpunkt-Ids schützen, leer = alles. hideLock: kein Schloss-Symbol. Schützt die Bedienung, nicht den Datenpunkt. Ändert die Höhe nicht."
+    },
     "textLines": {
       "type": "number",
       "description": "Zeilenumbruch fuer Titel und jeden abgeschnittenen Text: 1 (oder weggelassen) = abschneiden wie bisher, 2..4 = umbrechen und nach so vielen Zeilen kappen. Gilt fuer jeden Widget-Typ. Nicht in aura_measure enthalten, weil die Zusatzhoehe am Text haengt: erst wenn der Text wirklich zu lang ist, kostet jede zusaetzliche Zeile eine Zeilenhoehe (~16 px bei fontScale 1) — das dem gemessenen Mindestwert aufschlagen."
@@ -7581,6 +7585,7 @@
         "title"
       ],
       "commonOptions": [
+        "actionPin",
         "autoHeight",
         "autoHeightMobile",
         "badges",
@@ -7712,6 +7717,7 @@
         "title"
       ],
       "commonOptions": [
+        "actionPin",
         "badges",
         "bgImage",
         "clickAction",
@@ -7839,6 +7845,7 @@
         "title"
       ],
       "commonOptions": [
+        "actionPin",
         "badges",
         "batteryDp",
         "batteryLowThreshold",
@@ -8068,6 +8075,7 @@
         "title"
       ],
       "commonOptions": [
+        "actionPin",
         "badges",
         "batteryDp",
         "batteryLowThreshold",
@@ -8430,6 +8438,7 @@
         "title"
       ],
       "commonOptions": [
+        "actionPin",
         "autoHeight",
         "autoHeightMobile",
         "badges",
@@ -8538,6 +8547,7 @@
         "title"
       ],
       "commonOptions": [
+        "actionPin",
         "autoHeight",
         "autoHeightMobile",
         "badges",
@@ -9531,6 +9541,7 @@
         "value"
       ],
       "commonOptions": [
+        "actionPin",
         "badges",
         "batteryColor",
         "batteryDp",
@@ -9722,6 +9733,7 @@
         "title"
       ],
       "commonOptions": [
+        "actionPin",
         "badges",
         "batteryDp",
         "batteryLowThreshold",
@@ -10084,6 +10096,7 @@
         "title"
       ],
       "commonOptions": [
+        "actionPin",
         "autoHeight",
         "autoHeightMobile",
         "badges",
@@ -10334,6 +10347,7 @@
         "title"
       ],
       "commonOptions": [
+        "actionPin",
         "badges",
         "batteryDp",
         "batteryLowThreshold",
@@ -10549,6 +10563,7 @@
         "title"
       ],
       "commonOptions": [
+        "actionPin",
         "badges",
         "bgImage",
         "clickAction",
@@ -10716,6 +10731,7 @@
         "title"
       ],
       "commonOptions": [
+        "actionPin",
         "badges",
         "bgImage",
         "clickAction",
@@ -10970,6 +10986,7 @@
         "title"
       ],
       "commonOptions": [
+        "actionPin",
         "badges",
         "bgImage",
         "clickAction",
@@ -11249,6 +11266,7 @@
         "pressureDatapoint"
       ],
       "commonOptions": [
+        "actionPin",
         "badges",
         "batteryColor",
         "batteryDp",
@@ -11791,6 +11809,7 @@
         "title"
       ],
       "commonOptions": [
+        "actionPin",
         "badges",
         "bgImage",
         "clickAction",
@@ -12051,6 +12070,7 @@
         "title"
       ],
       "commonOptions": [
+        "actionPin",
         "badges",
         "bgImage",
         "clickAction",
@@ -12257,6 +12277,7 @@
         "title"
       ],
       "commonOptions": [
+        "actionPin",
         "badges",
         "batteryColor",
         "batteryDp",
@@ -12389,6 +12410,7 @@
         "title"
       ],
       "commonOptions": [
+        "actionPin",
         "badges",
         "bgImage",
         "clickAction",
@@ -13059,6 +13081,7 @@
         "title"
       ],
       "commonOptions": [
+        "actionPin",
         "badges",
         "batteryColor",
         "batteryDp",
@@ -13244,6 +13267,7 @@
         "title"
       ],
       "commonOptions": [
+        "actionPin",
         "badges",
         "bgImage",
         "clickAction",
@@ -13678,6 +13702,7 @@
         "title"
       ],
       "commonOptions": [
+        "actionPin",
         "badges",
         "bgImage",
         "clickAction",
@@ -13747,6 +13772,7 @@
         "title"
       ],
       "commonOptions": [
+        "actionPin",
         "badges",
         "bgImage",
         "clickAction",
@@ -14687,6 +14713,7 @@
         "title"
       ],
       "commonOptions": [
+        "actionPin",
         "badges",
         "batteryColor",
         "batteryDp",
@@ -15154,6 +15181,7 @@
         "title"
       ],
       "commonOptions": [
+        "actionPin",
         "badges",
         "batteryDp",
         "batteryLowThreshold",
@@ -15385,6 +15413,7 @@
         "title"
       ],
       "commonOptions": [
+        "actionPin",
         "badges",
         "bgImage",
         "clickAction",
@@ -15549,6 +15578,7 @@
         "title"
       ],
       "commonOptions": [
+        "actionPin",
         "badges",
         "batteryColor",
         "batteryDp",
@@ -15897,6 +15927,7 @@
         "title"
       ],
       "commonOptions": [
+        "actionPin",
         "badges",
         "batteryDp",
         "batteryLowThreshold",
@@ -16139,6 +16170,7 @@
         "title"
       ],
       "commonOptions": [
+        "actionPin",
         "badges",
         "bgImage",
         "clickAction",
@@ -16305,6 +16337,7 @@
         "title"
       ],
       "commonOptions": [
+        "actionPin",
         "badges",
         "bgImage",
         "clickAction",
@@ -16404,6 +16437,7 @@
         "title"
       ],
       "commonOptions": [
+        "actionPin",
         "autoHeight",
         "autoHeightMobile",
         "badges",
@@ -16623,6 +16657,7 @@
         "title"
       ],
       "commonOptions": [
+        "actionPin",
         "autoHeight",
         "autoHeightMobile",
         "badges",
@@ -16915,6 +16950,7 @@
         "title"
       ],
       "commonOptions": [
+        "actionPin",
         "badges",
         "bgImage",
         "clickAction",
@@ -17016,6 +17052,7 @@
         "title"
       ],
       "commonOptions": [
+        "actionPin",
         "badges",
         "bgImage",
         "clickAction",
@@ -17184,6 +17221,7 @@
         "title"
       ],
       "commonOptions": [
+        "actionPin",
         "badges",
         "bgImage",
         "clickAction",
@@ -17375,6 +17413,7 @@
         "title"
       ],
       "commonOptions": [
+        "actionPin",
         "badges",
         "bgImage",
         "clickAction",
@@ -17519,6 +17558,7 @@
         "title"
       ],
       "commonOptions": [
+        "actionPin",
         "autoHeight",
         "autoHeightMobile",
         "badges",
@@ -18019,6 +18059,7 @@
         "title"
       ],
       "commonOptions": [
+        "actionPin",
         "badges",
         "batteryColor",
         "batteryDp",
@@ -18805,6 +18846,7 @@
         "title"
       ],
       "commonOptions": [
+        "actionPin",
         "badges",
         "batteryColor",
         "batteryDp",
@@ -19031,6 +19073,7 @@
         "title"
       ],
       "commonOptions": [
+        "actionPin",
         "autoHeight",
         "autoHeightMobile",
         "badges",
@@ -19516,6 +19559,7 @@
         "title"
       ],
       "commonOptions": [
+        "actionPin",
         "badges",
         "bgImage",
         "clickAction",
@@ -19622,6 +19666,7 @@
       ],
       "conditionSlots": [],
       "commonOptions": [
+        "actionPin",
         "badges",
         "batteryDp",
         "batteryLowThreshold",
@@ -20080,6 +20125,7 @@
         "title"
       ],
       "commonOptions": [
+        "actionPin",
         "badges",
         "batteryColor",
         "batteryDp",
@@ -20362,6 +20408,7 @@
       ],
       "conditionSlots": [],
       "commonOptions": [
+        "actionPin",
         "badges",
         "bgImage",
         "clickAction",
@@ -20547,6 +20594,7 @@
         "title"
       ],
       "commonOptions": [
+        "actionPin",
         "autoHeight",
         "autoHeightMobile",
         "badges",
@@ -20669,6 +20717,7 @@
       ],
       "conditionSlots": [],
       "commonOptions": [
+        "actionPin",
         "badges",
         "bgImage",
         "clickAction",
@@ -20754,6 +20803,7 @@
         "title"
       ],
       "commonOptions": [
+        "actionPin",
         "badges",
         "bgImage",
         "clickAction",
@@ -20857,6 +20907,7 @@
         "title"
       ],
       "commonOptions": [
+        "actionPin",
         "autoHeight",
         "autoHeightMobile",
         "badges",
@@ -20952,6 +21003,7 @@
         "title"
       ],
       "commonOptions": [
+        "actionPin",
         "badges",
         "bgImage",
         "clickAction",
@@ -21618,6 +21670,7 @@
         "unreachDp"
       ],
       "commonOptions": [
+        "actionPin",
         "badges",
         "batteryColor",
         "batteryDp",
@@ -22053,6 +22106,7 @@
         "title"
       ],
       "commonOptions": [
+        "actionPin",
         "badges",
         "batteryColor",
         "batteryDp",
@@ -22230,6 +22284,7 @@
         "title"
       ],
       "commonOptions": [
+        "actionPin",
         "badges",
         "bgImage",
         "clickAction",
@@ -22762,6 +22817,7 @@
         "value"
       ],
       "commonOptions": [
+        "actionPin",
         "badges",
         "batteryColor",
         "batteryDp",
@@ -22933,6 +22989,7 @@
         "title"
       ],
       "commonOptions": [
+        "actionPin",
         "autoHeight",
         "autoHeightMobile",
         "badges",
@@ -24056,6 +24113,7 @@
         "value"
       ],
       "commonOptions": [
+        "actionPin",
         "badges",
         "batteryColor",
         "batteryDp",
@@ -24918,6 +24976,7 @@
         "setpointDp"
       ],
       "commonOptions": [
+        "actionPin",
         "badges",
         "batteryColor",
         "batteryDp",
@@ -25277,6 +25336,7 @@
         "title"
       ],
       "commonOptions": [
+        "actionPin",
         "badges",
         "bgImage",
         "clickAction",
@@ -25482,6 +25542,7 @@
         "title"
       ],
       "commonOptions": [
+        "actionPin",
         "badges",
         "batteryDp",
         "batteryLowThreshold",
@@ -25587,6 +25648,7 @@
         "title"
       ],
       "commonOptions": [
+        "actionPin",
         "badges",
         "batteryDp",
         "batteryLowThreshold",
@@ -25756,6 +25818,7 @@
         "title"
       ],
       "commonOptions": [
+        "actionPin",
         "badges",
         "batteryDp",
         "batteryLowThreshold",
@@ -26333,6 +26396,7 @@
         "value"
       ],
       "commonOptions": [
+        "actionPin",
         "badges",
         "batteryColor",
         "batteryDp",
@@ -26546,6 +26610,7 @@
         "title"
       ],
       "commonOptions": [
+        "actionPin",
         "badges",
         "bgImage",
         "clickAction",
@@ -26734,6 +26799,7 @@
         "title"
       ],
       "commonOptions": [
+        "actionPin",
         "autoHeight",
         "autoHeightMobile",
         "badges",
@@ -27202,6 +27268,7 @@
         "value"
       ],
       "commonOptions": [
+        "actionPin",
         "badges",
         "batteryColor",
         "batteryDp",
