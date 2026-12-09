@@ -78,8 +78,7 @@ Alle Bereiche starten eingeklappt; ein Bereich ohne Inhalt entfällt.
 | Bereich | Inhalt |
 | --- | --- |
 | Name · Widget-Typ · Layout | immer oben |
-| Größe | Breite × Höhe in Rasterzellen, siehe [Größe in Rasterzellen](#größe-in-rasterzellen) |
-| Darstellung / Erweitert | für alle Widgets gleich |
+| Darstellung / Erweitert | für alle Widgets gleich; Größe in Rasterzellen unter Erweitert |
 | Sichtbare Felder | Schalter zum Ein-/Ausblenden einzelner Elemente, Zähler `an/gesamt` |
 | Datenpunkte | alles mit eigenem Datenpunkt – samt Werten, Farbe, Icon |
 | Einstellungen | Widget-Eigenes ohne Datenpunkt, nach Themen gegliedert |
@@ -89,7 +88,7 @@ Alle Bereiche starten eingeklappt; ein Bereich ohne Inhalt entfällt.
 
 ## Größe in Rasterzellen
 
-`Bearbeiten` → **Größe** — Alternative zum Ziehen an der Ecke.
+`Bearbeiten` → **Erweitert** → `Breite` / `Höhe` — Alternative zum Ziehen an der Ecke.
 
 | Element | Wirkung |
 | --- | --- |

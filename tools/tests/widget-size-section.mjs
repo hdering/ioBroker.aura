@@ -3,7 +3,7 @@
 //   AURA_BASE=http://127.0.0.1:5174 node tools/tests/widget-size-section.mjs
 //
 // Uses the screenshot harness. Checks:
-//   - the dialog shows the drawn size, as a general block next to "Darstellung"
+//   - the size fields sit at the top of "Erweitert" and show the drawn size
 //   - typing a width (Enter) and the ± buttons resize the widget and persist gridPos
 //   - a neighbour the widget now covers moves below it, also persisted
 //   - a width beyond the grid is capped to its column count
@@ -72,8 +72,11 @@ async function openSize(card) {
     await page.locator('button:text-is("Bearbeiten")').click();
     const dlg = page.locator('.aura-widget-edit-modal');
     await dlg.waitFor({ timeout: 5000 });
+    // The fields live in "Erweitert" (#1086 follow-up), the yellow block below "Darstellung".
     const sec = dlg.locator('[data-aura-size-section]');
-    await sec.locator('summary').click();
+    await sec.evaluate((el) => {
+        el.closest('details').open = true;
+    });
     await page.waitForTimeout(150);
     return sec;
 }
@@ -90,15 +93,10 @@ await show([value('a', 0, 0, 2, 2), value('b', 2, 0, 2, 2), value('c', 6, 0, 2, 
 {
     const sec = await openSize(page.locator('.react-grid-item').first());
     check(
-        'size block sits before "Darstellung"',
-        await sec.evaluate((el) => {
-            const next = el.nextElementSibling;
-            return !!next && /Darstellung/.test(next.querySelector('summary')?.textContent ?? '');
-        }),
-    );
-    check(
-        'summary shows the drawn size',
-        (await sec.locator('[data-aura-size-summary]').textContent())?.trim() === '2 × 2',
+        'size fields sit inside "Erweitert"',
+        await sec.evaluate((el) =>
+            /Erweitert/.test(el.closest('details')?.querySelector('summary')?.textContent ?? ''),
+        ),
     );
     const wIn = sec.locator('input[data-aura-size="w"]');
     check('width field shows 2', (await wIn.inputValue()) === '2');
@@ -108,9 +106,9 @@ await show([value('a', 0, 0, 2, 2), value('b', 2, 0, 2, 2), value('c', 6, 0, 2, 
     check('a is 4 wide and stays at 0/0', pos(await gp('a')) === '0,0,4,2', pos(await gp('a')));
     check('b, now covered, moved below a', pos(await gp('b')) === '2,2,2,2', pos(await gp('b')));
     check('c, not covered, stayed', pos(await gp('c')) === '6,0,2,2', pos(await gp('c')));
-    check('summary follows', (await sec.locator('[data-aura-size-summary]').textContent())?.trim() === '4 × 2');
+    check('width field follows', (await wIn.inputValue()) === '4');
 
-    await sec.locator('button[aria-label="Höhe +1"]').click();
+    await sec.locator('button[aria-label="Höhe (Rasterzellen) +1"]').click();
     await page.waitForTimeout(300);
     check('± button: a is 3 high', pos(await gp('a')) === '0,0,4,3', pos(await gp('a')));
     check('b moved below the taller a', pos(await gp('b')) === '2,3,2,2', pos(await gp('b')));

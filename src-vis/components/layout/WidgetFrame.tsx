@@ -9817,10 +9817,6 @@ function WidgetFrameInner({
                         })()}
                     </div>
 
-                    {/* ─── GRÖSSE ─────────────────────────────────────────────────────── */}
-                    {/* Width × height in grid cells, the corner handle's alternative (#1086). */}
-                    <WidgetSizeSection config={config} />
-
                     {/* ─── DARSTELLUNG ─────────────────────────────────────────────────── */}
                     {/* Always shown — every widget type uses the same Darstellung template
               (siehe widget-config-template.md). The per-type visibility toggles
@@ -10772,7 +10768,11 @@ function WidgetFrameInner({
                                     />
                                 </div>
                             </summary>
-                            <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 mt-2.5">
+                            {/* Width × height in grid cells, the corner handle's alternative (#1086). */}
+                            <div className="mt-2.5">
+                                <WidgetSizeSection config={config} />
+                            </div>
+                            <div className="grid grid-cols-2 gap-x-3 gap-y-1.5">
                                 {STYLE_FIELDS.map(({ key, labelKey, type }) => (
                                     <div key={key}>
                                         <label

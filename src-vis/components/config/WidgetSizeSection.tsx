@@ -1,8 +1,7 @@
 import { useContext, useEffect, useState } from 'react';
-import { ChevronDown, Minus, Plus } from 'lucide-react';
+import { Minus, Plus } from 'lucide-react';
 import type { WidgetConfig } from '../../types';
 import { useT } from '../../i18n';
-import { SECTION_TITLE_CLS } from './ConfigSection';
 import { Unavailable } from './Unavailable';
 import { GridResizeContext } from '../layout/GridResizeContext';
 import { usesContentAutoHeight } from '../../utils/autoHeight';
@@ -40,10 +39,10 @@ function CellInput({
         setDraft(String(v));
         if (v !== value) onCommit(v);
     };
-    const btn = 'w-7 h-7 flex items-center justify-center rounded-lg shrink-0 disabled:opacity-40';
+    const btn = 'w-6 h-[26px] flex items-center justify-center rounded shrink-0 disabled:opacity-40';
     return (
         <div className="min-w-0">
-            <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
+            <label className="text-[10px] block mb-0.5" style={{ color: 'var(--text-secondary)' }}>
                 {label}
             </label>
             <div className="flex items-center gap-1">
@@ -68,7 +67,7 @@ function CellInput({
                     onKeyDown={(e) => {
                         if (e.key === 'Enter') commit((e.target as HTMLInputElement).value);
                     }}
-                    className="w-full min-w-0 text-xs rounded-lg px-2 py-1.5 text-center tabular-nums focus:outline-none"
+                    className="w-full min-w-0 text-[10px] rounded px-1.5 py-1 text-center tabular-nums focus:outline-none"
                     style={inputStyle}
                 />
                 <button
@@ -87,8 +86,8 @@ function CellInput({
 }
 
 /**
- * "Größe" in the widget edit dialog (#1086): width and height in grid cells, as an
- * alternative to the corner handle. Settings that derive the size themselves grey the
+ * Width and height in grid cells, at the top of "Erweitert" in the widget edit dialog
+ * (#1086) — the corner handle's alternative. Settings that derive the size themselves grey the
  * matching field out with their reason.
  */
 export function WidgetSizeSection({ config }: { config: WidgetConfig }) {
@@ -123,61 +122,28 @@ export function WidgetSizeSection({ config }: { config: WidgetConfig }) {
     const setH = (v: number) => apply(config.gridPos.w, v);
 
     return (
-        // A general block like "Darstellung" and "Erweitert" — every widget has a size —
-        // not one of the type's own sections.
-        <details
-            className="group rounded-lg px-3 py-3"
-            data-aura-size-section=""
-            style={{
-                background: 'color-mix(in srgb, var(--accent-yellow, #eab308) 7%, var(--app-bg))',
-                border: '1px solid color-mix(in srgb, var(--accent-yellow, #eab308) 26%, var(--app-border))',
-            }}
-        >
-            <summary className="flex items-center justify-between cursor-pointer list-none select-none">
-                <span className="flex items-baseline gap-1.5 min-w-0">
-                    <span className={SECTION_TITLE_CLS} style={{ color: 'var(--text-secondary)' }}>
-                        {t('wf.edit.size.title')}
-                    </span>
-                    <span
-                        className="text-[10px] tabular-nums"
-                        data-aura-size-summary=""
-                        style={{ color: 'var(--text-secondary)', opacity: 0.6 }}
-                    >
-                        {w} × {h}
-                    </span>
-                </span>
-                <ChevronDown
-                    size={13}
-                    className="transition-transform group-open:rotate-180"
-                    style={{ color: 'var(--text-secondary)' }}
-                />
-            </summary>
-            <div className="mt-2.5">
-                <Unavailable reason={allReason}>
-                    <div className="grid grid-cols-2 gap-3">
-                        <CellInput
-                            label={t('wf.edit.size.width')}
-                            testId="w"
-                            value={w}
-                            min={1}
-                            max={grid?.cols}
-                            onCommit={setW}
-                        />
-                        <Unavailable reason={heightReason}>
-                            <CellInput
-                                label={t('wf.edit.size.height')}
-                                testId="h"
-                                value={h}
-                                min={minH}
-                                onCommit={setH}
-                            />
-                        </Unavailable>
-                    </div>
-                    <p className="text-[10px] mt-1.5 leading-tight" style={{ color: 'var(--text-secondary)' }}>
-                        {grid ? t('wf.edit.size.hint', { cols: grid.cols }) : null}
+        // First row of "Erweitert" (#1086): the frame's geometry, next to its padding.
+        <div className="mb-2" data-aura-size-section="">
+            <Unavailable reason={allReason}>
+                <div className="grid grid-cols-2 gap-x-3">
+                    <CellInput
+                        label={t('wf.edit.size.width')}
+                        testId="w"
+                        value={w}
+                        min={1}
+                        max={grid?.cols}
+                        onCommit={setW}
+                    />
+                    <Unavailable reason={heightReason}>
+                        <CellInput label={t('wf.edit.size.height')} testId="h" value={h} min={minH} onCommit={setH} />
+                    </Unavailable>
+                </div>
+                {grid && (
+                    <p className="text-[10px] mt-1 leading-tight" style={{ color: 'var(--text-secondary)' }}>
+                        {t('wf.edit.size.hint', { cols: grid.cols })}
                     </p>
-                </Unavailable>
-            </div>
-        </details>
+                )}
+            </Unavailable>
+        </div>
     );
 }

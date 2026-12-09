@@ -7,9 +7,8 @@ Popup-Ansichten (`PopupViewEditor` rendert denselben Dialog).
 
 ```
 Name · Widget-Typ · Layout
-▸ Größe                    allgemein: Breite × Höhe in Rasterzellen (WidgetSizeSection, #1086)
 ▸ Darstellung              allgemein
-▸ Erweitert                allgemein
+▸ Erweitert                allgemein; oben Breite × Höhe in Rasterzellen (WidgetSizeSection, #1086)
 [Gruppenaktion / Gruppe]
 ┃ TYP-LABEL
 ┃ ▸ SICHTBARE FELDER       Ein-/Ausblenden-Schalter
