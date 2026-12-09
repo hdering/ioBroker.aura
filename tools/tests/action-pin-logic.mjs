@@ -19,7 +19,8 @@ await build({
         contents: [
             "export * from './src-vis/utils/actionPin.ts';",
             "export { useActionPinStore } from './src-vis/store/actionPinStore.ts';",
-            "export { makePinGate } from './src-vis/hooks/widgetPinGate.ts';",
+            "export { makePinGate, asPinAction, runAsOne } from './src-vis/hooks/widgetPinGate.ts';",
+            "export { pinActionsFor, dpLabels } from './src-vis/utils/widgetPinActions.ts';",
         ].join('\n'),
         resolveDir: process.cwd(),
         loader: 'ts',
@@ -77,6 +78,7 @@ eq('defaults', m.readActionPin({ pinCode: 'garage' }), {
     relock: 'window',
     windowSec: 30,
     dps: [],
+    actions: [],
     hideLock: false,
 });
 eq('unknown relock falls back to window', m.readActionPin({ pinCode: 'g', relock: 'forever' }).relock, 'window');
@@ -246,6 +248,86 @@ eq(
     await tick();
     store.getState().cancel();
     eq('cancel at the outer PIN writes nothing', [await p, w], ['cancelled', []]);
+}
+
+// ── named actions (A3) ───────────────────────────────────────────────────────
+{
+    const act = m.readActionPin({ pinCode: 'g', actions: ['up', ' on '], dps: ['x.0.y'] });
+    eq('actions are parsed and trimmed', act.actions, ['up', 'on']);
+    eq('a marked write in the list is covered', m.pinCoversWrite(act, 'a.0.level', 'up'), true);
+    eq('another action is free', m.pinCoversWrite(act, 'a.0.level', 'stop'), false);
+    eq('an unmarked write is free', m.pinCoversWrite(act, 'a.0.level'), false);
+    eq('actions win over dps', m.pinCoversWrite(act, 'x.0.y', 'stop'), false);
+    eq('with actions the PIN does not cover everything', m.pinCoversAll(act), false);
+}
+{
+    reset();
+    const gate = m.makePinGate(m.readActionPin({ pinCode: 'garage', actions: ['on'] }), 'Tor', null);
+    const w = [];
+    const free = m.asPinAction('off', () => gate.guard('a.0.door', () => w.push('off')));
+    eq('off: written without a prompt', [await free, store.getState().prompt], ['written', null]);
+    const asked = m.asPinAction('on', () => gate.guard('a.0.door', () => w.push('on')));
+    eq('on: asks', store.getState().prompt?.codeId, 'garage');
+    await store.getState().submit('1234');
+    eq('… and writes after the PIN', [await asked, w], ['written', ['off', 'on']]);
+    eq(
+        'the mark ends with its block',
+        m.pinCoversWrite(m.readActionPin({ pinCode: 'g', actions: ['on'] }), 'x'),
+        false,
+    );
+    eq(
+        'the outermost mark wins',
+        m.asPinAction('up', () => m.asPinAction('position', () => gate.covers('z'))),
+        false,
+    );
+}
+{
+    reset();
+    // The action reaches an outer gate that is checked only after the inner PIN.
+    const outer = m.makePinGate(m.readActionPin({ pinCode: 'kids', actions: ['up'] }), 'Gruppe', null);
+    const inner = m.makePinGate(m.readActionPin({ pinCode: 'garage' }), 'Rollo', outer);
+    const w = [];
+    const p = m.asPinAction('up', () => inner.guard('a.0.level', () => w.push('up')));
+    await store.getState().submit('1234');
+    await tick();
+    eq('outer PIN on the same action asks after the inner one', store.getState().prompt?.codeId, 'kids');
+    await store.getState().submit('1234');
+    eq('written after both', [await p, w], ['written', ['up']]);
+}
+{
+    reset();
+    // A pulse and its reset on one datapoint: one prompt, the pulse is not lost.
+    const gate = m.makePinGate(m.readActionPin({ pinCode: 'garage' }), 'Tor', null);
+    const w = [];
+    m.runAsOne(gate, 'a.0.btn', () => {
+        gate.guard('a.0.btn', () => w.push('pulse'));
+        setTimeout(() => gate.guard('a.0.btn', () => w.push('reset')), 20);
+    });
+    eq('nothing before the PIN', w, []);
+    await store.getState().submit('1234');
+    await new Promise((r) => setTimeout(r, 60));
+    eq('pulse and reset both written, in order', w, ['pulse', 'reset']);
+    eq('one prompt only', store.getState().prompt, null);
+}
+{
+    const pa = m.pinActionsFor({ type: 'enum', options: { entries: [{ value: '1', label: 'Heizen' }, { value: 2 }] } });
+    eq('enum: one action per entry', pa, [
+        { key: 'value:1', label: 'Heizen' },
+        { key: 'value:2', label: '2' },
+    ]);
+    eq('enum from a JSON datapoint: none', m.pinActionsFor({ type: 'enum', options: { entriesSource: 'json' } }), []);
+    eq(
+        'shutter actions',
+        m.pinActionsFor({ type: 'shutter' }).map((a) => a.key),
+        ['up', 'down', 'stop', 'position', 'tilt'],
+    );
+    eq(
+        'row labels for datapoints',
+        m.dpLabels({ entries: [{ id: 'a.0.door', label: 'Garagentor' }, { id: 'a.0.x' }] }),
+        {
+            'a.0.door': 'Garagentor',
+        },
+    );
 }
 
 // ── no write path past the gate ──────────────────────────────────────────────

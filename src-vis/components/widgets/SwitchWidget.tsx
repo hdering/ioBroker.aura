@@ -1,5 +1,6 @@
 import { Power } from 'lucide-react';
 import { useDatapoint } from '../../hooks/useDatapoint';
+import { asPinAction, runAsOne, useWidgetPinGate } from '../../hooks/widgetPinGate';
 import { useIoBroker } from '../../hooks/useIoBroker';
 import { useConfirmAction } from '../../hooks/useConfirmAction';
 import type { WidgetProps } from '../../types';
@@ -58,12 +59,17 @@ export function SwitchWidget({ config }: WidgetProps) {
             ? String(readValue) === String(trueWrite)
             : cellStateActive(stateEval, readValue, statusDp || config.datapoint, true);
 
+    const pinGate = useWidgetPinGate();
     const toggle = () => {
         if (momentary) {
-            setState(config.datapoint, trueWrite);
-            setTimeout(() => setState(config.datapoint, falseWrite), momentaryDelay);
+            asPinAction('on', () =>
+                runAsOne(pinGate, config.datapoint, () => {
+                    setState(config.datapoint, trueWrite);
+                    setTimeout(() => setState(config.datapoint, falseWrite), momentaryDelay);
+                }),
+            );
         } else {
-            setState(config.datapoint, isOn ? falseWrite : trueWrite);
+            asPinAction(isOn ? 'off' : 'on', () => setState(config.datapoint, isOn ? falseWrite : trueWrite));
         }
     };
 

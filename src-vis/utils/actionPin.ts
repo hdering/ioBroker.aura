@@ -33,6 +33,11 @@ export interface ActionPin {
     windowSec?: number;
     /** Only writes to these datapoints ask; empty / missing = every write of the widget. */
     dps?: string[];
+    /**
+     * Only these named actions of the widget ask (WIDGET_PIN_ACTIONS, e.g. "up" of a
+     * shutter, "on" of a switch, "value:2" of an enum). Wins over `dps`.
+     */
+    actions?: string[];
     /** Do not draw the padlock on the widget. */
     hideLock?: boolean;
 }
@@ -51,24 +56,33 @@ export function readActionPin(raw: unknown): ActionPin | null {
     const dps = Array.isArray(o.dps)
         ? o.dps.filter((d): d is string => typeof d === 'string' && d.trim() !== '').map((d) => d.trim())
         : [];
+    const actions = Array.isArray(o.actions)
+        ? o.actions.filter((a): a is string => typeof a === 'string' && a.trim() !== '').map((a) => a.trim())
+        : [];
     return {
         pinCode,
         relock,
         windowSec: Number.isFinite(sec) && sec > 0 ? Math.round(sec) : DEFAULT_WINDOW_SEC,
         dps,
+        actions,
         hideLock: o.hideLock === true,
     };
 }
 
-/** `true` when a write to `dpId` has to pass the PIN. */
-export function pinCoversWrite(pin: ActionPin, dpId: string): boolean {
+/**
+ * `true` when a write to `dpId` has to pass the PIN. `action` is the named action
+ * the widget marked the write with (asPinAction); a write without one is free when
+ * the PIN is limited to actions.
+ */
+export function pinCoversWrite(pin: ActionPin, dpId: string, action?: string): boolean {
+    if (pin.actions?.length) return !!action && pin.actions.includes(action);
     if (!pin.dps?.length) return true;
     return pin.dps.includes(dpId.trim());
 }
 
 /** `true` when every write of the widget passes the PIN (a confirmation dialog is then redundant). */
 export function pinCoversAll(pin: ActionPin | null | undefined): boolean {
-    return !!pin && !pin.dps?.length;
+    return !!pin && !pin.dps?.length && !pin.actions?.length;
 }
 
 /** What an accepted PIN leaves open; `null` = nothing (relock `each`). */

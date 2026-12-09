@@ -14,6 +14,7 @@ import { Unavailable } from './Unavailable';
 import { useDashboardStore, type DashboardLayout } from '../../store/dashboardStore';
 import { hasPin, widgetPinKey } from '../../utils/pinLock';
 import { collectWidgetDpIds } from '../../utils/dpOptionKeys';
+import { dpLabels, pinActionsFor, pinActionsFromEntries } from '../../utils/widgetPinActions';
 import { DEFAULT_WINDOW_SEC, readActionPin, type ActionPin, type ActionPinRelock } from '../../utils/actionPin';
 
 const FIELD_STYLE = {
@@ -49,7 +50,10 @@ export function ActionPinEditor({
 
     const relock = pin?.relock ?? 'window';
     const selected = pin?.dps ?? [];
-    const onlySome = selected.length > 0;
+    const selectedActions = pin?.actions ?? [];
+    const scope: 'all' | 'dps' | 'actions' = selectedActions.length ? 'actions' : selected.length ? 'dps' : 'all';
+    const actionOptions = useMemo(() => pinActionsFor(config), [config]);
+    const labels = useMemo(() => dpLabels(config.options), [config.options]);
 
     const label = (text: string) => (
         <div className="text-[11px] font-medium mb-1" style={{ color: 'var(--text-secondary)' }}>
@@ -127,11 +131,28 @@ export function ActionPinEditor({
                                     <input
                                         type="radio"
                                         disabled={!on}
-                                        checked={!onlySome}
-                                        onChange={() => write({ dps: [] })}
+                                        checked={scope === 'all'}
+                                        onChange={() => write({ dps: [], actions: [] })}
+                                        data-testid="action-pin-scope-all"
                                     />
                                     {t('apin.editor.scopeAll')}
                                 </label>
+                                {actionOptions.length > 0 || pinActionsFromEntries(config.type) ? (
+                                    <label
+                                        className="flex items-center gap-2"
+                                        style={{ opacity: actionOptions.length ? 1 : 0.5 }}
+                                        title={actionOptions.length ? undefined : t('apin.editor.noEntries')}
+                                    >
+                                        <input
+                                            type="radio"
+                                            disabled={!on || !actionOptions.length}
+                                            checked={scope === 'actions'}
+                                            onChange={() => write({ dps: [], actions: [actionOptions[0].key] })}
+                                            data-testid="action-pin-scope-actions"
+                                        />
+                                        {t('apin.editor.scopeActions')}
+                                    </label>
+                                ) : null}
                                 <label
                                     className="flex items-center gap-2"
                                     style={{ opacity: dps.length ? 1 : 0.5 }}
@@ -140,19 +161,44 @@ export function ActionPinEditor({
                                     <input
                                         type="radio"
                                         disabled={!on || !dps.length}
-                                        checked={onlySome}
-                                        onChange={() => write({ dps: dps.slice(0, 1) })}
+                                        checked={scope === 'dps'}
+                                        onChange={() => write({ actions: [], dps: dps.slice(0, 1) })}
+                                        data-testid="action-pin-scope-dps"
                                     />
                                     {t('apin.editor.scopeDps')}
                                 </label>
                             </div>
-                            {onlySome && (
+                            {scope === 'actions' && (
+                                <div
+                                    className="mt-2 rounded-lg px-3 py-2 space-y-1 max-h-48 overflow-auto"
+                                    style={{ background: 'var(--app-bg)', border: '1px solid var(--app-border)' }}
+                                    data-testid="action-pin-actions"
+                                >
+                                    {actionOptions.map((a) => (
+                                        <label key={a.key} className="flex items-center gap-2 text-xs">
+                                            <input
+                                                type="checkbox"
+                                                checked={selectedActions.includes(a.key)}
+                                                onChange={(e) => {
+                                                    const next = e.target.checked
+                                                        ? [...selectedActions, a.key]
+                                                        : selectedActions.filter((k) => k !== a.key);
+                                                    // Unticking the last one would mean „everything“ — keep one.
+                                                    if (next.length) write({ actions: next });
+                                                }}
+                                            />
+                                            {a.label ?? (a.labelKey ? t(a.labelKey) : a.key)}
+                                        </label>
+                                    ))}
+                                </div>
+                            )}
+                            {scope === 'dps' && (
                                 <div
                                     className="mt-2 rounded-lg px-3 py-2 space-y-1 max-h-48 overflow-auto"
                                     style={{ background: 'var(--app-bg)', border: '1px solid var(--app-border)' }}
                                 >
                                     {[...new Set([...dps, ...selected])].map((id) => (
-                                        <label key={id} className="flex items-center gap-2 text-xs font-mono break-all">
+                                        <label key={id} className="flex items-center gap-2 text-xs break-all">
                                             <input
                                                 type="checkbox"
                                                 checked={selected.includes(id)}
@@ -164,7 +210,12 @@ export function ActionPinEditor({
                                                     if (next.length) write({ dps: next });
                                                 }}
                                             />
-                                            {id}
+                                            <span>
+                                                {labels[id] && <span className="mr-1.5">{labels[id]}</span>}
+                                                <span className="font-mono" style={{ color: 'var(--text-secondary)' }}>
+                                                    {id}
+                                                </span>
+                                            </span>
                                         </label>
                                     ))}
                                 </div>

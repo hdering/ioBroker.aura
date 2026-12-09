@@ -3127,13 +3127,15 @@ export const UNIVERSAL_OPTIONS = {
             'displayType "momentary"/"switch", enum, httpRequest). Die Varianten stehen unter ClickAction.',
     },
     actionPin: {
-        ts: '{ pinCode: string; relock?: "each" | "window" | "leave" | "session"; windowSec?: number; dps?: string[]; hideLock?: boolean }',
+        ts: '{ pinCode: string; relock?: "each" | "window" | "leave" | "session"; windowSec?: number; dps?: string[]; actions?: string[]; hideLock?: boolean }',
         description:
             'Bedienschutz: jedes Schreiben des Widgets (Schalter, Button, Regler, Popup) fragt erst eine ' +
             'benannte PIN ab (Admin › Zugriffsschutz). pinCode = Id dieser PIN — das MCP kann PINs nicht ' +
             'anlegen und kennt ihre Ids nicht; nur setzen, wenn der Nutzer die Id nennt. relock: wie lange ' +
             'die Eingabe gilt (Standard "window" = windowSec, Standard 30 s; gilt für alle Widgets mit ' +
-            'derselben PIN). dps: nur Schreiben auf diese Datenpunkt-Ids schützen, leer = alles. hideLock: ' +
+            'derselben PIN). dps: nur Schreiben auf diese Datenpunkt-Ids schützen, leer = alles. actions: nur diese ' +
+            'benannten Aktionen (switch: on/off; shutter: up/down/stop/position/tilt; dimmer: power/brightness; ' +
+            'enum: "value:<Wert>" je Eintrag) — gewinnt über dps. hideLock: ' +
             'kein Schloss-Symbol. Schützt die Bedienung, nicht den Datenpunkt. Ändert die Höhe nicht.',
     },
     textLines: {

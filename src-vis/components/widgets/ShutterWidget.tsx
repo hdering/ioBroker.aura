@@ -1,5 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useMemo, useState } from 'react';
 import { Blinds, ChevronUp, ChevronDown, Square, ChevronsDownUp, ChevronsUpDown } from 'lucide-react';
+import { asPinAction } from '../../hooks/widgetPinGate';
 import { useDatapoint } from '../../hooks/useDatapoint';
 import { useIoBroker } from '../../hooks/useIoBroker';
 import type { ShutterPreset, WidgetProps } from '../../types';
@@ -246,7 +247,7 @@ export function ShutterWidget({ config }: WidgetProps) {
     const posTolerance = actualPositionDp ? 3 : 1;
 
     const writeTiltRaw = (pct: number) => {
-        if (tiltDp) setState(tiltDp, tiltPctToRaw(pct, tiltRng));
+        if (tiltDp) asPinAction('tilt', () => setState(tiltDp, tiltPctToRaw(pct, tiltRng)));
     };
 
     // Some actuators drive the slats into an end position whenever a new blind
@@ -314,31 +315,31 @@ export function ShutterWidget({ config }: WidgetProps) {
         preMoveRawRef.current = rawPos; // snapshot before command
         const raw = (opts.invertPosition as boolean) ? 100 - p : p;
         keepTiltAcrossMove(wantedTilt, raw);
-        setValue(raw);
+        asPinAction('position', () => setValue(raw));
     };
-    const openFully = () =>
-        gate.guard(() => {
-            if (commands?.upDp) {
-                preMoveRawRef.current = rawPos;
-                keepTiltAcrossMove();
-                setState(commands.upDp, commands.upValue);
-            } else {
-                writePos(100);
-            }
-        }, 'Öffnen');
-    const closeFully = () =>
-        gate.guard(() => {
-            if (commands?.downDp) {
-                preMoveRawRef.current = rawPos;
-                keepTiltAcrossMove();
-                setState(commands.downDp, commands.downValue);
-            } else {
-                writePos(0);
-            }
-        }, 'Schließen');
+    const openFullyNow = () => {
+        if (commands?.upDp) {
+            preMoveRawRef.current = rawPos;
+            keepTiltAcrossMove();
+            setState(commands.upDp, commands.upValue);
+        } else {
+            writePos(100);
+        }
+    };
+    const openFully = () => gate.guard(() => asPinAction('up', openFullyNow), 'Öffnen');
+    const closeFullyNow = () => {
+        if (commands?.downDp) {
+            preMoveRawRef.current = rawPos;
+            keepTiltAcrossMove();
+            setState(commands.downDp, commands.downValue);
+        } else {
+            writePos(0);
+        }
+    };
+    const closeFully = () => gate.guard(() => asPinAction('down', closeFullyNow), 'Schließen');
     /** "40% geöffnet" / "60% geschlossen" — the target as the widget would show it. */
     const posDetail = (p: number) => (showClosedPercent ? `${100 - p}% geschlossen` : `${p}% geöffnet`);
-    const stop = () => {
+    const stopNow = () => {
         const stopDp = opts.stopDp as string | undefined;
         if (stopDp) {
             setState(stopDp, true);
@@ -348,6 +349,7 @@ export function ShutterWidget({ config }: WidgetProps) {
             setState(config.datapoint, stopTarget);
         }
     };
+    const stop = () => asPinAction('stop', stopNow);
 
     const accentColor = isMoving
         ? 'var(--accent-yellow)'

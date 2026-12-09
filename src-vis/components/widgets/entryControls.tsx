@@ -19,6 +19,7 @@
  *   - select    → dropdown of value→label entries, like the Auswahlfeld widget
  */
 import { scalePx, useUiScale } from '../../contexts/UiScaleContext';
+import { runAsOne, useWidgetPinGate } from '../../hooks/widgetPinGate';
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { ChevronUp, ChevronDown, Square, Minus, Plus, Send, Power, Lock, LockOpen } from 'lucide-react';
 import type { ioBrokerState, ConditionOperator } from '../../types';
@@ -1978,16 +1979,20 @@ export function MomentaryButton({
     const resetVal = parseWrite(entry.pulseResetValue, false);
     const delay = entry.pulseDelay ?? 500;
     const Icon = icon ? getWidgetIcon(icon, null!) : null;
+    const pinGate = useWidgetPinGate();
     const press = () => {
         if (pendingRef.current) return;
-        setState(entry.id, pulse);
-        if (reset) {
-            pendingRef.current = true;
-            setTimeout(() => {
-                setState(entry.id, resetVal);
-                pendingRef.current = false;
-            }, delay);
-        }
+        // Pulse and reset are one action behind the widget's PIN (see runAsOne).
+        runAsOne(pinGate, entry.id, () => {
+            setState(entry.id, pulse);
+            if (reset) {
+                pendingRef.current = true;
+                setTimeout(() => {
+                    setState(entry.id, resetVal);
+                    pendingRef.current = false;
+                }, delay);
+            }
+        });
     };
     const { run, pending, confirm, cancel } = useConfirmAction(press, !!entry.confirm);
     return (

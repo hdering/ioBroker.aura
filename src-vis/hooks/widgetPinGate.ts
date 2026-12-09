@@ -24,6 +24,35 @@ export interface PinGate {
 
 export const WidgetPinGateContext = createContext<PinGate | null>(null);
 
+let currentAction: string | undefined;
+
+/** Run `fn` with exactly `action` as the current mark (also none) — for a check that runs later. */
+function withAction<T>(action: string | undefined, fn: () => T): T {
+    const prev = currentAction;
+    currentAction = action;
+    try {
+        return fn();
+    } finally {
+        currentAction = prev;
+    }
+}
+
+/**
+ * Mark the writes `fn` makes (synchronously) as the widget's named action `action`
+ * — "up" of a shutter, "on" of a switch. A PIN limited to actions asks only for
+ * these. The outermost mark wins: "open fully" stays "up" even though it writes
+ * through the same position helper a slider uses.
+ */
+export function asPinAction<T>(action: string, fn: () => T): T {
+    if (currentAction !== undefined) return fn();
+    currentAction = action;
+    try {
+        return fn();
+    } finally {
+        currentAction = undefined;
+    }
+}
+
 export function useWidgetPinGate(): PinGate | null {
     return useContext(WidgetPinGateContext);
 }
@@ -31,18 +60,20 @@ export function useWidgetPinGate(): PinGate | null {
 /** The gate for one widget: its own PIN first, then the gates around it. */
 export function makePinGate(pin: ActionPin | null, title: string, parent: PinGate | null): PinGate | null {
     if (!pin) return parent;
-    const outer = (dpId: string, write: () => void): Promise<ActionPinOutcome> =>
-        parent ? parent.guard(dpId, write) : (write(), Promise.resolve('written'));
+    // The outer gate runs later (after this PIN) — hand it the action the write was marked with.
+    const outer = (dpId: string, write: () => void, action: string | undefined): Promise<ActionPinOutcome> =>
+        parent ? withAction(action, () => parent.guard(dpId, write)) : (write(), Promise.resolve('written'));
     return {
         coversAll: pinCoversAll(pin),
-        covers: (dpId) => pinCoversWrite(pin, dpId) || !!parent?.covers(dpId),
+        covers: (dpId) => pinCoversWrite(pin, dpId, currentAction) || !!parent?.covers(dpId),
         guard: (dpId, write) => {
-            if (!pinCoversWrite(pin, dpId)) return outer(dpId, write);
+            const action = currentAction;
+            if (!pinCoversWrite(pin, dpId, action)) return outer(dpId, write, action);
             let inner: Promise<ActionPinOutcome> | null = null;
             return useActionPinStore
                 .getState()
                 .request(pin, title, dpId, () => {
-                    inner = outer(dpId, write);
+                    inner = outer(dpId, write, action);
                 })
                 .then((o) => (o === 'written' && inner ? inner : o));
         },
@@ -75,4 +106,15 @@ export function runGuardedAsync<T>(gate: PinGate | null, dpId: string, run: () =
                 if (o === 'cancelled') resolve(null);
             });
     });
+}
+
+/**
+ * One action that writes now and again later — a momentary pulse and its reset.
+ * Behind a PIN the whole of it waits for one entry; written step by step, the
+ * reset would park on the same datapoint and replace the pulse it belongs to.
+ * The inner writes pass the gate on the grant the entry just left open.
+ */
+export function runAsOne(gate: PinGate | null, dpId: string, fn: () => void): void {
+    if (gate && gate.covers(dpId)) void gate.guard(dpId, fn);
+    else fn();
 }

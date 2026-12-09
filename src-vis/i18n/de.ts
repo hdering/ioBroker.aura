@@ -1426,6 +1426,18 @@ export const de = {
     'apin.editor.scope': 'Gilt für',
     'apin.editor.scopeAll': 'Alle Aktionen des Widgets',
     'apin.editor.scopeDps': 'Nur Schreiben auf diese Datenpunkte',
+    'apin.editor.scopeActions': 'Nur diese Aktionen',
+    'apin.editor.noEntries':
+        'Erst Einträge anlegen – aus einem JSON-Datenpunkt gelesene Werte lassen sich nicht einzeln schützen.',
+    'apin.act.on': 'Einschalten',
+    'apin.act.off': 'Ausschalten',
+    'apin.act.up': 'Öffnen / Hoch',
+    'apin.act.down': 'Schließen / Runter',
+    'apin.act.stop': 'Stopp',
+    'apin.act.position': 'Position setzen',
+    'apin.act.tilt': 'Lamellen',
+    'apin.act.power': 'Ein / Aus',
+    'apin.act.brightness': 'Helligkeit',
     'apin.editor.noDps': 'Dieses Widget nennt keine Datenpunkte.',
     'apin.editor.showLock': 'Schloss am Widget zeigen',
     'apin.editor.limit':

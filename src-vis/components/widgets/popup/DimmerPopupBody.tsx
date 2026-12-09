@@ -1,5 +1,6 @@
 import { useState, type CSSProperties } from 'react';
 import { Power, SunDim } from 'lucide-react';
+import { asPinAction } from '../../../hooks/widgetPinGate';
 import { useDatapoint } from '../../../hooks/useDatapoint';
 import { useIoBroker } from '../../../hooks/useIoBroker';
 import type { WidgetConfig } from '../../../types';
@@ -22,12 +23,12 @@ export function DimmerPopupBody({ widget }: Props) {
         if (sendOnRelease) {
             setDrag(v);
         } else {
-            setState(widget.datapoint, v);
+            asPinAction('brightness', () => setState(widget.datapoint, v));
         }
     };
     const commit = () => {
         if (sendOnRelease && drag !== null) {
-            setState(widget.datapoint, drag);
+            asPinAction('brightness', () => setState(widget.datapoint, drag));
             setDrag(null);
         }
     };
@@ -38,8 +39,10 @@ export function DimmerPopupBody({ widget }: Props) {
             : switchValue === 1 || switchValue === '1' || switchValue === 'true'
         : level > 0;
     const toggle = () => {
-        if (switchDp) setState(switchDp, !isOn);
-        else setState(widget.datapoint, isOn ? 0 : 100);
+        asPinAction('power', () => {
+            if (switchDp) setState(switchDp, !isOn);
+            else setState(widget.datapoint, isOn ? 0 : 100);
+        });
     };
 
     const pct = display / 100;
@@ -101,7 +104,7 @@ export function DimmerPopupBody({ widget }: Props) {
                     <button
                         key={v}
                         onClick={() => {
-                            setState(widget.datapoint, v);
+                            asPinAction('brightness', () => setState(widget.datapoint, v));
                             setDrag(null);
                         }}
                         className="px-3 py-1.5 rounded-lg text-xs font-medium hover:opacity-80 transition-opacity"

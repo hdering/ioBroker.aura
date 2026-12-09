@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { ChevronUp, ChevronDown, Square } from 'lucide-react';
+import { asPinAction } from '../../../hooks/widgetPinGate';
 import { useDatapoint } from '../../../hooks/useDatapoint';
 import { useIoBroker } from '../../../hooks/useIoBroker';
 import type { WidgetConfig } from '../../../types';
@@ -54,24 +55,28 @@ export function ShutterPopupBody({ widget }: Props) {
 
     const writePos = (p: number) => {
         const raw = (opts.invertPosition as boolean) ? 100 - p : p;
-        setValue(raw);
+        asPinAction('position', () => setValue(raw));
         setSliderDraft(null);
     };
 
     const writeTilt = (pct: number) => {
-        if (tiltDp) setState(tiltDp, tiltPctToRaw(clampPct(pct), tiltRng));
+        if (tiltDp) asPinAction('tilt', () => setState(tiltDp, tiltPctToRaw(clampPct(pct), tiltRng)));
         setTiltDraft(null);
     };
 
     // Taster/move mode: up/down go to the command DPs, position writes stay the fallback
     const commands = shutterCommands(opts);
-    const openFully = () => (commands?.upDp ? setState(commands.upDp, commands.upValue) : writePos(100));
-    const closeFully = () => (commands?.downDp ? setState(commands.downDp, commands.downValue) : writePos(0));
+    const openFully = () =>
+        asPinAction('up', () => (commands?.upDp ? setState(commands.upDp, commands.upValue) : writePos(100)));
+    const closeFully = () =>
+        asPinAction('down', () => (commands?.downDp ? setState(commands.downDp, commands.downValue) : writePos(0)));
 
     const stop = () => {
         const stopDp = opts.stopDp as string | undefined;
-        if (stopDp) setState(stopDp, true);
-        else if ((opts.controlMode ?? 'position') === 'position') setState(widget.datapoint, rawPos);
+        asPinAction('stop', () => {
+            if (stopDp) setState(stopDp, true);
+            else if ((opts.controlMode ?? 'position') === 'position') setState(widget.datapoint, rawPos);
+        });
     };
 
     const btnStyle: React.CSSProperties = {

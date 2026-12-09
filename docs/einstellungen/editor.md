@@ -359,7 +359,16 @@ Nur für Widgets direkt in einem Tab — nicht in Gruppen, Popups oder Vorlagen.
 | --- | --- |
 | PIN | Benannte PIN oder **+ Neue PIN anlegen …**. **Kein PIN-Schutz** = offen |
 | Nach Eingabe offen | **Jedes Mal fragen** · **Für einige Sekunden** (Standard 30 s) · **Bis zum Tab-Wechsel** · **Bis zum Neuladen**. Gilt für alle Widgets mit derselben PIN |
-| Gilt für | **Alle Aktionen des Widgets** oder **Nur Schreiben auf diese Datenpunkte** (z. B. beim Rollladen nur die Position, nicht Stopp) |
+| Gilt für | **Alle Aktionen des Widgets** · **Nur diese Aktionen** · **Nur Schreiben auf diese Datenpunkte** |
+
+| Nur diese Aktionen | |
+| --- | --- |
+| Schalter | Einschalten, Ausschalten — z. B. nur das Öffnen des Garagentors |
+| Rollladen | Öffnen/Hoch, Schließen/Runter, Stopp, Position setzen, Lamellen |
+| Dimmer | Ein/Aus, Helligkeit |
+| Auswahlfeld (Enum) | jeder Eintrag einzeln (nicht bei Werten aus einem JSON-Datenpunkt) |
+
+**Nur Schreiben auf diese Datenpunkte** zeigt zu jedem Datenpunkt den Namen der Zeile bzw. Serie — so lassen sich in einer Liste einzelne Zeilen schützen.
 | Schloss am Widget zeigen | Schloss unten rechts; offen, solange die PIN gilt |
 
 - Ein Regler, der während der Abfrage weiterbewegt wird, schreibt nach der PIN nur seinen letzten Wert.

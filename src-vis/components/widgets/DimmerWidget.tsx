@@ -1,5 +1,6 @@
 import React, { useMemo, useState, type CSSProperties } from 'react';
 import { Power, SunDim } from 'lucide-react';
+import { asPinAction } from '../../hooks/widgetPinGate';
 import { useDatapoint } from '../../hooks/useDatapoint';
 import { useReadBackDatapoint } from '../../hooks/useReadBackDatapoint';
 import { useReleaseCommit } from '../../hooks/useReleaseCommit';
@@ -71,12 +72,12 @@ export function DimmerWidget({ config }: WidgetProps) {
         if (sendOnRelease) {
             setDragValue(v);
         } else {
-            setState(config.datapoint, tr.toRaw(v));
+            asPinAction('brightness', () => setState(config.datapoint, tr.toRaw(v)));
         }
     };
     const handleSliderRelease = () => {
         if (sendOnRelease && dragValue !== null) {
-            setState(config.datapoint, tr.toRaw(dragValue));
+            asPinAction('brightness', () => setState(config.datapoint, tr.toRaw(dragValue)));
             setDragValue(null);
         }
     };
@@ -126,13 +127,14 @@ export function DimmerWidget({ config }: WidgetProps) {
                 new Map(),
             )
           : displayLevel > 0;
-    const handleToggle = () => {
+    const handleToggleNow = () => {
         if (switchDp) {
             setState(switchDp, isOn ? falseWrite : trueWrite);
         } else {
             setState(config.datapoint, tr.toRaw(isOn ? 0 : 100));
         }
     };
+    const handleToggle = () => asPinAction('power', handleToggleNow);
 
     const StateIcon = isOn ? OnIconComp : OffIconComp;
     const stateColor = isOn ? onColor : offColor;

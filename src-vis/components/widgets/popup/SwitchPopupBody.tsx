@@ -1,5 +1,6 @@
 import { Power } from 'lucide-react';
 import { useDatapoint } from '../../../hooks/useDatapoint';
+import { asPinAction, runAsOne, useWidgetPinGate } from '../../../hooks/widgetPinGate';
 import { useIoBroker } from '../../../hooks/useIoBroker';
 import { getWidgetIcon } from '../../../utils/widgetIconMap';
 import type { WidgetConfig } from '../../../types';
@@ -31,12 +32,17 @@ export function SwitchPopupBody({ widget }: Props) {
     const falseWrite = parseVal(offValue, false);
     const isOn = onValue !== undefined && onValue !== '' ? String(value) === String(trueWrite) : Boolean(value);
 
+    const pinGate = useWidgetPinGate();
     const toggle = () => {
         if (momentary) {
-            setState(widget.datapoint, trueWrite);
-            setTimeout(() => setState(widget.datapoint, falseWrite), momentaryDelay);
+            asPinAction('on', () =>
+                runAsOne(pinGate, widget.datapoint, () => {
+                    setState(widget.datapoint, trueWrite);
+                    setTimeout(() => setState(widget.datapoint, falseWrite), momentaryDelay);
+                }),
+            );
         } else {
-            setState(widget.datapoint, isOn ? falseWrite : trueWrite);
+            asPinAction(isOn ? 'off' : 'on', () => setState(widget.datapoint, isOn ? falseWrite : trueWrite));
         }
     };
 

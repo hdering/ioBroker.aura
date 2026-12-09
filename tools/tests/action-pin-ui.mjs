@@ -165,6 +165,25 @@ eq('the PIN alone lets the write through', (await writes()).length, 1);
 await show('ap6', { actionPin: { pinCode: 'garage', hideLock: true } });
 eq('hideLock draws no padlock', await lockState('ap6'), null);
 
+// ── 9b. Only the action "on" asks (A3) ───────────────────────────────────────
+// The PIN of step 8 is still open for its window — start from a fresh page.
+await page.reload({ waitUntil: 'domcontentloaded' });
+await page.waitForFunction(() => !!window.__auraShot?.ready, { timeout: 30000 });
+await page.evaluate(() => window.__auraShot.captureWrites(true));
+await show('ap8', { actionPin: { pinCode: 'garage', relock: 'each', actions: ['on'] } });
+await press('ap8');
+check('actions [on]: switching on asks', (await modal().count()) === 1);
+await page.locator('[data-testid="action-pin-cancel"]').click();
+await page.waitForTimeout(250);
+eq('… cancelled, nothing written', (await writes()).length, 0);
+VALUES[SW] = true; // the switch is on now: pressing it switches off
+await show('ap9', { actionPin: { pinCode: 'garage', relock: 'each', actions: ['on'] } });
+VALUES[SW] = false;
+await press('ap9');
+check('actions [on]: switching off does not ask', (await modal().count()) === 0);
+eq('… and writes false', (await writes()).at(-1)?.val, false);
+await page.evaluate((v) => window.__auraShot.mock(v), VALUES);
+
 // ── 10. Editor: context menu › Zugriffsschutz ─────────────────────────────────
 await show('ap7', { actionPin: { pinCode: 'garage', dps: [SW] } });
 await page.evaluate(() => window.__auraShot.setEditMode(true));
@@ -182,6 +201,10 @@ await page.waitForTimeout(600);
     const view = page.locator('[data-testid="view-pin-editor"]');
     check('the panel also offers "Anzeige schützen"', (await view.count()) === 1);
     check('… usable for a widget directly in a tab', (await view.locator('fieldset[disabled]').count()) === 0);
+    check(
+        'a switch offers "only these actions"',
+        (await ed.locator('[data-testid="action-pin-scope-actions"]').count()) === 1,
+    );
     if (process.env.SHOT)
         await ed.locator('xpath=ancestor::*[contains(@class,"rounded")][1]').screenshot({ path: process.env.SHOT });
     await page.keyboard.press('Escape');

@@ -1,5 +1,6 @@
 import { useMemo, useRef } from 'react';
 import { ListChecks } from 'lucide-react';
+import { asPinAction } from '../../hooks/widgetPinGate';
 import { useDatapoint } from '../../hooks/useDatapoint';
 import { useReadBackDatapoint } from '../../hooks/useReadBackDatapoint';
 import { useIoBroker } from '../../hooks/useIoBroker';
@@ -102,7 +103,8 @@ export function EnumWidget({ config }: WidgetProps) {
         const raw = picked.current;
         picked.current = null;
         if (raw === null) return;
-        setState(config.datapoint, parseValue(raw));
+        // Each entry is an action of its own: a PIN can guard only some values.
+        asPinAction(`value:${raw}`, () => setState(config.datapoint, parseValue(raw)));
     };
     const { run: runPick, pending, confirm, cancel } = useConfirmAction(doPick, confirmAction);
 
