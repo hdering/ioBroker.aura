@@ -466,7 +466,9 @@ export function AdminLayout() {
         { to: '/admin/widgets', label: t('admin.nav.widgets'), icon: Layers },
         { to: '/admin/design', label: t('admin.nav.design'), icon: Palette },
         { to: '/admin/css-js', label: t('admin.nav.cssjs'), icon: Code2 },
-        { to: '/admin/loadtimes', label: t('admin.nav.loadtimes'), icon: Activity },
+        ...(FEATURES.loadTimesPage
+            ? [{ to: '/admin/loadtimes', label: t('admin.nav.loadtimes'), icon: Activity }]
+            : []),
         { to: '/admin/access', label: t('admin.nav.access'), icon: KeyRound },
         { to: '/admin/settings', label: t('admin.nav.settings'), icon: Settings },
     ];

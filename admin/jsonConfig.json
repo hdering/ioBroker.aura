@@ -1310,6 +1310,7 @@
     },
     "_perfHeader": {
       "type": "header",
+      "hidden": "true",
       "text": {
         "en": "Performance diagnostics",
         "de": "Performance-Diagnose",
@@ -1332,6 +1333,7 @@
     },
     "perfTracking": {
       "type": "checkbox",
+      "hidden": "true",
       "label": {
         "en": "Record load-time metrics",
         "de": "Ladezeiten-Metriken aufzeichnen",
@@ -1367,6 +1369,7 @@
     },
     "perfWidgetTracking": {
       "type": "checkbox",
+      "hidden": "true",
       "label": {
         "en": "Record per-widget timing (higher overhead)",
         "de": "Timing pro Widget aufzeichnen (höherer Overhead)",

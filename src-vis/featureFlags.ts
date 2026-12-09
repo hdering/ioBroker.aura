@@ -14,4 +14,9 @@ export const FEATURES = {
      * Set back to `import.meta.env.DEV` to continue working on it.
      */
     widgetDesigner: false,
+    /**
+     * Admin page „Ladezeiten“ — hidden from the admin menu (the route stays, the
+     * measuring and the Load times widget are untouched).
+     */
+    loadTimesPage: false,
 } as const;
