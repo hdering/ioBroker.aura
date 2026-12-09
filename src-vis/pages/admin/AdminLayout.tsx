@@ -456,7 +456,6 @@ export function AdminLayout() {
     const NAV = [
         { to: '/admin', label: t('admin.nav.overview'), icon: LayoutDashboard, end: true },
         { to: '/admin/layouts', label: t('admin.nav.layouts'), icon: Layers2 },
-        { to: '/admin/access', label: t('admin.nav.access'), icon: KeyRound },
         { to: '/admin/editor', label: t('admin.nav.editor'), icon: PenSquare },
         { to: '/admin/popups', label: t('admin.nav.popups'), icon: AppWindow },
         { to: '/admin/messages', label: t('admin.nav.messages'), icon: BellRing },
@@ -468,6 +467,7 @@ export function AdminLayout() {
         { to: '/admin/design', label: t('admin.nav.design'), icon: Palette },
         { to: '/admin/css-js', label: t('admin.nav.cssjs'), icon: Code2 },
         { to: '/admin/loadtimes', label: t('admin.nav.loadtimes'), icon: Activity },
+        { to: '/admin/access', label: t('admin.nav.access'), icon: KeyRound },
         { to: '/admin/settings', label: t('admin.nav.settings'), icon: Settings },
     ];
 
