@@ -17,4 +17,4 @@
 - feat: Fill level - charge, discharge and connection status can match an exact value ("equals ..."), e.g. a status datapoint where 1 = charging and 2 = not charging
 - fix: Admin login behind the web adapter with authentication (Basic, login page, OAuth/OIDC) no longer loops back to the PIN prompt - the session token now travels in its own `X-Aura-Token` header instead of `Authorization` (#1082)
 - feat: Widgets - own CSS class names per widget (Edit → Advanced → "Own CSS classes"), several separated by spaces, to target one or several widgets from custom CSS (#1083)
-- feat: CSS & JS - "Format" button (Shift+Alt+F) tidies and indents custom CSS and JavaScript, reports syntax errors with a clickable line number; Tab/Shift+Tab indent, Enter keeps the indentation and the input grows with its content (#1084)
+- feat: CSS & JS - code editor with syntax highlighting, live syntax check (errors underlined in red), bracket matching, search & replace and suggestions for Aura CSS classes, theme variables, own widget classes and the window.aura API; "Format" button (Shift+Alt+F) tidies and indents the code (#1084)

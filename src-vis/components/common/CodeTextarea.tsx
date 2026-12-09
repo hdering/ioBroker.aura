@@ -1,18 +1,35 @@
-import { useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type ComponentType, type RefAttributes } from 'react';
 import { WandSparkles, Loader2, AlertTriangle } from 'lucide-react';
 import { useT } from '../../i18n';
 import { formatCode, type CodeLanguage } from '../../utils/formatCode';
+import { PlainCodeArea } from './PlainCodeArea';
+import type { CodeEditorHandle, CodeEditorProps } from './codeEditorTypes';
 
 /**
- * Code input for the custom CSS / JS tabs (#1084): plain textarea plus
- * - a "Format" button (Shift+Alt+F) that pretty-prints with Prettier and
- *   reports syntax errors with their line,
- * - Tab / Shift+Tab indent and outdent (Escape releases Tab for focus moves),
- * - Enter keeps the indentation of the current line,
- * - height that grows with the content.
+ * Code input for the custom CSS / JS tabs (#1084).
+ *
+ * The editor itself is CodeMirror (highlighting, completion of Aura classes,
+ * theme variables and the window.aura API, search, bracket matching), loaded on
+ * demand; until it is there — or if it cannot be loaded — a plain textarea with
+ * Tab indenting stands in. Around either sits the toolbar: "Format" (Prettier,
+ * Shift+Alt+F) and the syntax error with a clickable line.
  */
 
-const INDENT = '  ';
+type EditorComponent = ComponentType<CodeEditorProps & RefAttributes<CodeEditorHandle>>;
+
+let loadedEditor: EditorComponent | null = null;
+let editorPromise: Promise<EditorComponent | null> | null = null;
+
+function loadEditor(): Promise<EditorComponent | null> {
+    editorPromise ??= import('./CodeMirrorEditor')
+        .then((m) => (loadedEditor = m.CodeMirrorEditor as EditorComponent))
+        .catch((err) => {
+            console.warn('[aura] code editor could not be loaded, using the plain text field', err);
+            editorPromise = null;
+            return null;
+        });
+    return editorPromise;
+}
 
 interface CodeTextareaProps {
     value: string;
@@ -25,30 +42,6 @@ interface CodeTextareaProps {
     footer?: React.ReactNode;
 }
 
-/**
- * Replace the textarea's range [start, end) with `text`, keeping the browser's
- * native undo stack (execCommand) where possible. Either path fires an input
- * event, so React's onChange sees the new value.
- */
-function replaceRange(ta: HTMLTextAreaElement, start: number, end: number, text: string) {
-    ta.focus();
-    ta.setSelectionRange(start, end);
-    let done = false;
-    try {
-        done = document.execCommand('insertText', false, text);
-    } catch {
-        done = false;
-    }
-    if (!done) {
-        ta.setRangeText(text, start, end, 'end');
-        ta.dispatchEvent(new Event('input', { bubbles: true }));
-    }
-}
-
-function lineStartOf(value: string, pos: number) {
-    return value.lastIndexOf('\n', pos - 1) + 1;
-}
-
 export function CodeTextarea({
     value,
     onChange,
@@ -59,48 +52,48 @@ export function CodeTextarea({
     footer,
 }: CodeTextareaProps) {
     const t = useT();
-    const ref = useRef<HTMLTextAreaElement>(null);
-    const tabTrap = useRef(true);
+    const editor = useRef<CodeEditorHandle>(null);
+    const [Editor, setEditor] = useState<EditorComponent | null>(() => loadedEditor);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<{ message: string; line?: number } | null>(null);
     const [formattedOk, setFormattedOk] = useState(false);
+    const valueRef = useRef(value);
+    valueRef.current = value;
 
-    // Grow with the content up to 70 % of the viewport, then scroll.
-    useLayoutEffect(() => {
-        const ta = ref.current;
-        if (!ta) return;
-        ta.style.height = 'auto';
-        const max = Math.max(240, Math.round(window.innerHeight * 0.7));
-        ta.style.height = `${Math.min(ta.scrollHeight + 2, max)}px`;
-        ta.style.overflowY = ta.scrollHeight + 2 > max ? 'auto' : 'hidden';
-    }, [value]);
+    useEffect(() => {
+        if (Editor) return;
+        let alive = true;
+        void loadEditor().then((C) => {
+            if (alive && C) setEditor(() => C);
+        });
+        return () => {
+            alive = false;
+        };
+    }, [Editor]);
 
     function handleChange(next: string) {
-        if (error) setError(null);
+        if (error) {
+            setError(null);
+            editor.current?.setError(undefined);
+        }
         if (formattedOk) setFormattedOk(false);
         onChange(next);
     }
 
     async function runFormat() {
-        const ta = ref.current;
-        if (!ta || disabled || busy || !value.trim()) return;
+        const current = valueRef.current;
+        if (disabled || busy || !current.trim()) return;
         setBusy(true);
         setError(null);
+        editor.current?.setError(undefined);
         try {
-            const res = await formatCode(value, language);
+            const res = await formatCode(current, language);
             if (!res.ok) {
                 setError({ message: res.error, line: res.line });
+                editor.current?.setError(res.line, res.error);
                 return;
             }
-            if (res.code !== value) {
-                // Keep the caret on roughly the same line after reformatting.
-                const caretLine = value.slice(0, ta.selectionStart).split('\n').length - 1;
-                replaceRange(ta, 0, ta.value.length, res.code);
-                const lines = res.code.split('\n');
-                const line = Math.min(caretLine, lines.length - 1);
-                const pos = lines.slice(0, line).reduce((n, l) => n + l.length + 1, 0);
-                ta.setSelectionRange(pos, pos);
-            }
+            if (res.code !== current) editor.current?.replaceAll(res.code);
             setFormattedOk(true);
         } catch (err) {
             setError({ message: String((err as Error)?.message ?? err) });
@@ -109,157 +102,62 @@ export function CodeTextarea({
         }
     }
 
-    function jumpToLine(line: number) {
-        const ta = ref.current;
-        if (!ta) return;
-        const lines = ta.value.split('\n');
-        const idx = Math.max(0, Math.min(line - 1, lines.length - 1));
-        const start = lines.slice(0, idx).reduce((n, l) => n + l.length + 1, 0);
-        ta.focus();
-        ta.setSelectionRange(start, start + lines[idx].length);
-        // Scroll the line into view inside a scrolling textarea.
-        const lineHeight = parseFloat(getComputedStyle(ta).lineHeight) || 20;
-        ta.scrollTop = Math.max(0, idx * lineHeight - ta.clientHeight / 2);
-    }
-
-    function indentSelection(ta: HTMLTextAreaElement, outdent: boolean) {
-        const v = ta.value;
-        const { selectionStart: s, selectionEnd: e } = ta;
-        const multiLine = v.slice(s, e).includes('\n');
-        if (!outdent && !multiLine) {
-            replaceRange(ta, s, e, INDENT);
-            return;
-        }
-        const blockStart = lineStartOf(v, s);
-        // A selection ending right after a newline does not include the next line.
-        const effEnd = e > s && v[e - 1] === '\n' ? e - 1 : e;
-        const nl = v.indexOf('\n', effEnd);
-        const blockEnd = nl === -1 ? v.length : nl;
-        const lines = v.slice(blockStart, blockEnd).split('\n');
-        let firstDelta = 0;
-        const next = lines.map((l, i) => {
-            if (outdent) {
-                const remove = l.startsWith(INDENT) ? INDENT.length : l.startsWith(' ') || l.startsWith('\t') ? 1 : 0;
-                if (i === 0) firstDelta = -remove;
-                return l.slice(remove);
-            }
-            if (i === 0) firstDelta = INDENT.length;
-            return l.length ? INDENT + l : l;
-        });
-        const block = next.join('\n');
-        if (block === lines.join('\n')) return;
-        replaceRange(ta, blockStart, blockEnd, block);
-        if (multiLine) {
-            ta.setSelectionRange(blockStart, blockStart + block.length);
-        } else {
-            const pos = Math.max(blockStart, s + firstDelta);
-            ta.setSelectionRange(pos, pos);
-        }
-    }
-
-    function handleKeyDown(e: KeyboardEvent<HTMLTextAreaElement>) {
-        const ta = e.currentTarget;
-        // e.code, not e.key: macOS reports Alt+Shift+F as "Ï".
-        if (e.code === 'KeyF' && e.shiftKey && e.altKey && !e.ctrlKey && !e.metaKey) {
-            e.preventDefault();
-            void runFormat();
-            return;
-        }
-        if (e.key === 'Escape') {
-            tabTrap.current = false;
-            return;
-        }
-        if (e.key === 'Shift' || e.key === 'Control' || e.key === 'Alt' || e.key === 'Meta') return;
-        if (e.key === 'Tab' && !e.ctrlKey && !e.metaKey && !e.altKey) {
-            if (!tabTrap.current) return;
-            e.preventDefault();
-            indentSelection(ta, e.shiftKey);
-            return;
-        }
-        if (e.key === 'Enter' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !e.nativeEvent.isComposing) {
-            const v = ta.value;
-            const s = ta.selectionStart;
-            const lineStart = lineStartOf(v, s);
-            const indent = /^[ \t]*/.exec(v.slice(lineStart, s))?.[0] ?? '';
-            const before = v.slice(lineStart, s).trimEnd();
-            const opens = before.endsWith('{') || before.endsWith('(') || before.endsWith('[');
-            if (!indent && !opens) return;
-            e.preventDefault();
-            replaceRange(ta, s, ta.selectionEnd, `\n${indent}${opens ? INDENT : ''}`);
-        }
-        tabTrap.current = true;
-    }
-
     const canFormat = !disabled && !busy && value.trim().length > 0;
+    const Active: EditorComponent = Editor ?? PlainCodeArea;
+    const editorProps: CodeEditorProps = {
+        value,
+        onChange: handleChange,
+        language,
+        disabled,
+        placeholder,
+        minRows,
+        invalid: !!error,
+        onFormatRequest: () => void runFormat(),
+    };
+
+    const errorPanel = error && (
+        <div
+            role="alert"
+            className="flex items-start gap-2 text-xs mt-2 px-3 py-2 rounded-lg"
+            style={{
+                background: 'color-mix(in srgb, var(--accent-red, #ef4444) 8%, transparent)',
+                color: 'var(--text-primary)',
+                border: '1px solid color-mix(in srgb, var(--accent-red, #ef4444) 30%, transparent)',
+            }}
+        >
+            <AlertTriangle size={14} className="shrink-0 mt-0.5" style={{ color: 'var(--accent-red, #ef4444)' }} />
+            <span className="min-w-0 break-words">
+                {error.line !== undefined ? (
+                    <button
+                        type="button"
+                        onClick={() => editor.current?.selectLine(error.line!)}
+                        className="font-semibold underline hover:opacity-70 mr-1"
+                    >
+                        {t('code.format.errorLine', { line: String(error.line) })}
+                    </button>
+                ) : null}
+                {t('code.format.error', { message: error.message })}
+            </span>
+        </div>
+    );
 
     return (
-        <div>
-            <textarea
-                ref={ref}
-                value={value}
-                onChange={(e) => handleChange(e.target.value)}
-                onKeyDown={handleKeyDown}
-                onFocus={() => (tabTrap.current = true)}
-                disabled={disabled}
-                rows={minRows}
-                spellCheck={false}
-                autoCapitalize="off"
-                autoCorrect="off"
-                placeholder={placeholder}
-                aria-invalid={error ? true : undefined}
-                className="aura-code-input w-full rounded-xl px-4 py-3 text-xs font-mono focus:outline-none resize-none disabled:opacity-40 disabled:cursor-not-allowed"
-                style={{
-                    background: 'var(--app-bg)',
-                    color: 'var(--text-primary)',
-                    border: `1px solid ${error ? 'var(--accent-red, #ef4444)' : 'var(--app-border)'}`,
-                    lineHeight: 1.7,
-                    tabSize: 2,
-                    whiteSpace: 'pre',
-                    overflowX: 'auto',
-                }}
-            />
-            {error && (
-                <div
-                    role="alert"
-                    className="flex items-start gap-2 text-xs mt-2 px-3 py-2 rounded-lg"
-                    style={{
-                        background: 'color-mix(in srgb, var(--accent-red, #ef4444) 8%, transparent)',
-                        color: 'var(--text-primary)',
-                        border: '1px solid color-mix(in srgb, var(--accent-red, #ef4444) 30%, transparent)',
-                    }}
-                >
-                    <AlertTriangle
-                        size={14}
-                        className="shrink-0 mt-0.5"
-                        style={{ color: 'var(--accent-red, #ef4444)' }}
-                    />
-                    <span className="min-w-0 break-words">
-                        {error.line !== undefined ? (
-                            <button
-                                type="button"
-                                onClick={() => jumpToLine(error.line!)}
-                                className="font-semibold underline hover:opacity-70 mr-1"
-                            >
-                                {t('code.format.errorLine', { line: String(error.line) })}
-                            </button>
-                        ) : null}
-                        {t('code.format.error', { message: error.message })}
-                    </span>
-                </div>
-            )}
-            <div className="flex items-center justify-between gap-3 mt-2 flex-wrap">
-                <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                    {footer}
+        <div data-code-editor={Editor ? 'codemirror' : 'plain'}>
+            {/* Toolbar above the editor, sticky so "Format" stays reachable in long code. */}
+            <div
+                data-testid="code-toolbar"
+                className="sticky top-0 z-10 flex items-center justify-between gap-3 flex-wrap py-2 mb-1"
+                style={{ background: 'var(--app-surface)' }}
+            >
+                <span className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                    {t(Editor ? 'code.editor.hint' : 'code.format.hint')}
+                </span>
+                <div className="flex items-center gap-2 ml-auto">
                     {formattedOk && !error && (
-                        <span className="ml-2" style={{ color: 'var(--accent-green, #22c55e)' }}>
+                        <span className="text-xs" style={{ color: 'var(--accent-green, #22c55e)' }}>
                             ✓ {t('code.format.done')}
                         </span>
                     )}
-                </p>
-                <div className="flex items-center gap-2">
-                    <span className="text-[11px] hidden sm:inline" style={{ color: 'var(--text-secondary)' }}>
-                        {t('code.format.hint')}
-                    </span>
                     <button
                         type="button"
                         onClick={() => void runFormat()}
@@ -277,6 +175,13 @@ export function CodeTextarea({
                     </button>
                 </div>
             </div>
+            <Active ref={editor} {...editorProps} />
+            {errorPanel}
+            {footer && (
+                <p className="text-xs mt-2" style={{ color: 'var(--text-secondary)' }}>
+                    {footer}
+                </p>
+            )}
         </div>
     );
 }

@@ -2,13 +2,26 @@
 
 Eigenes CSS und JavaScript global oder pro Layout einbinden (Geltungsbereich oben rechts).
 
-| Eingabe | Wirkung |
+| Editor | Wirkung |
 | --- | --- |
+| Syntaxprüfung | Fehler beim Tippen rot unterstrichen, Punkt am Zeilenrand; Meldung beim Darüberfahren |
+| Vorschläge | erscheinen beim Tippen, `Strg+Leertaste` öffnet sie an jeder Stelle; Einträge aus dem eigenen Dashboard stehen oben |
 | **Formatieren** · `Umschalt+Alt+F` | rückt ein und ordnet den Code; bei einem Syntaxfehler bleibt der Text unverändert, die Meldung nennt die Zeile (anklickbar) |
-| `Strg+Z` | nimmt das Formatieren zurück |
+| `Strg+Z` · `Strg+Y` | Rückgängig / Wiederholen, auch fürs Formatieren |
+| `Strg+F` | Suchen und Ersetzen |
 | `Tab` · `Umschalt+Tab` | rückt die Zeile bzw. die markierten Zeilen ein / aus |
-| `Enter` | übernimmt die Einrückung, nach `{` eine Stufe mehr |
 | `Esc`, dann `Tab` | verlässt das Feld |
+
+| Cursor steht … | Vorschläge |
+| --- | --- |
+| am Zeilenanfang, nach `.` | Aura-Klassen ([CSS-Klassen](./css-klassen)), eigene Widget-Klassen, `.aura-widget-type-…` / `.aura-page-…` / `.aura-tab-…` mit Typen und Slugs des Dashboards |
+| nach `[` | Daten-Attribute wie `[data-aura-widget="…"]` |
+| nach `:` hinter einem Selektor | Pseudoklassen (`:hover`, `:not()`, `::before` …) |
+| im Regelblock | CSS-Eigenschaften |
+| hinter `eigenschaft:` | Theme-Variablen als `var(--…)` ([Design-Tokens](./design-tokens)) |
+| nach `--` | Theme-Variablen und `--aura-*`-Variablen |
+| JS: nach `aura.` / `window.aura.` | API-Funktionen mit Signatur (Tabelle unten) |
+| JS: sonst | Schlüsselwörter und eigene Funktionen/Variablen |
 
 ## Custom CSS
 
@@ -44,6 +57,7 @@ JavaScript läuft mit den Frontend-Berechtigungen und kann ioBroker-Datenpunkte 
 | `getState(id)` | aktuellen Wert lesen |
 | `subscribeState(id, cb)` | Live-Updates abonnieren |
 | `getObject(id)` | Objektdefinition lesen |
+| `getObjectView(type, start?, end?)` | Objekte eines Typs lesen (`state`, `channel`, `device`, `enum`, `instance` …) |
 | `sendTo(target, command, payload, timeoutMs?)` | Adapter-Nachricht senden |
 | `registerFn(name, fn)` | Funktion für `callback("name", dp)` in der [Wert-Umrechnung der Listen](../widgets/liste#eigene-funktionen) anmelden |
 | `unregisterFn(name)` | Funktion wieder abmelden |

@@ -1123,6 +1123,7 @@ export const de = {
     'code.format.button': 'Formatieren',
     'code.format.title': 'Code einrücken und ordnen (Umschalt+Alt+F)',
     'code.format.hint': 'Tab rückt ein · Esc, dann Tab verlässt das Feld',
+    'code.editor.hint': 'Strg+Leertaste Vorschläge · Strg+F Suchen · Esc, dann Tab verlässt das Feld',
     'code.format.done': 'Formatiert',
     'code.format.errorLine': 'Zeile {line}:',
     'code.format.error': 'Nicht formatiert – Syntaxfehler: {message}',

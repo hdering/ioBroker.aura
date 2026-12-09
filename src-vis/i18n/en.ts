@@ -1112,6 +1112,7 @@ export const en: Record<TranslationKey, string> = {
     'code.format.button': 'Format',
     'code.format.title': 'Indent and tidy the code (Shift+Alt+F)',
     'code.format.hint': 'Tab indents · Esc, then Tab leaves the field',
+    'code.editor.hint': 'Ctrl+Space suggestions · Ctrl+F search · Esc, then Tab leaves the field',
     'code.format.done': 'Formatted',
     'code.format.errorLine': 'Line {line}:',
     'code.format.error': 'Not formatted – syntax error: {message}',
