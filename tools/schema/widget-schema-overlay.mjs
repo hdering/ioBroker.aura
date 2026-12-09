@@ -2357,6 +2357,10 @@ export const WIDGET_OPTION_NOTES = {
         wrongPinDp: { description: 'Manuell: Rückmeldung "falsche PIN" (Bool), zeigt den Hinweis am PIN-Feld.' },
     },
     calendar: {
+        refreshInterval: {
+            description:
+                'Quellen alle n MINUTEN neu laden. 0 = nie (Adapter-Quellen laden trotzdem bei jeder Änderung ihres Datenpunkts). Beendete Termine verschwinden unabhängig davon innerhalb einer Minute.',
+        },
         calendars: { description: 'Die eingebundenen Kalenderquellen.' },
         icalUrl: { description: 'iCal-Adresse einer einzelnen Quelle.' },
         daysAhead: { description: 'Wie viele Tage im Voraus angezeigt werden.' },

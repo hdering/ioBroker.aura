@@ -797,6 +797,11 @@ export function CalendarWidget({ config, onLastChange }: WidgetProps) {
     const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
     const retryRef = useRef<ReturnType<typeof setInterval> | null>(null);
     const fetchingRef = useRef(false); // prevents concurrent fetches
+    const [nowMs, setNowMs] = useState(() => Date.now());
+    useEffect(() => {
+        const id = setInterval(() => setNowMs(Date.now()), 60_000);
+        return () => clearInterval(id);
+    }, []);
 
     // stable key so fetchEvents only recreates when sources/daysAhead actually change
 
@@ -953,9 +958,12 @@ export function CalendarWidget({ config, onLastChange }: WidgetProps) {
     const fs = (px: number) => `calc(${px}px * var(--font-scale, 1) * ${calFontScale})`;
     const imp = (ev: CalEventTagged) => highlightEnabled && isImportant(ev, highlightKeywords, highlightPriority);
 
+    // Ended events leave the list on their own; the fetch only runs every
+    // refreshInterval minutes (default 30), which kept "09–10 Uhr" up until 10:30.
+    const currentEvents = events.filter((ev) => (ev.end ?? ev.start).getTime() >= nowMs);
     const filteredEvents = importantOnly
-        ? events.filter((ev) => isImportant(ev, highlightKeywords, highlightPriority))
-        : events;
+        ? currentEvents.filter((ev) => isImportant(ev, highlightKeywords, highlightPriority))
+        : currentEvents;
     const visibleEvents = filteredEvents.slice(0, maxEvents);
 
     // Event lists scroll when they outgrow the cell. Inside an auto-height

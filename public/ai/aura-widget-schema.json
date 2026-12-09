@@ -10274,7 +10274,7 @@
         "refreshInterval": {
           "type": "number",
           "default": 30,
-          "description": "Neuladen alle n Sekunden. 0 = nie."
+          "description": "Quellen alle n MINUTEN neu laden. 0 = nie (Adapter-Quellen laden trotzdem bei jeder Änderung ihres Datenpunkts). Beendete Termine verschwinden unabhängig davon innerhalb einer Minute."
         },
         "showCalDot": {
           "type": "boolean",
