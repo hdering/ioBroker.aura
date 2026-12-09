@@ -1,4 +1,4 @@
-// Right pane of the Layouts page for „Zugriffsschutz“ (`?ctx=access`): the named
+// Body of the „Zugriffsschutz“ admin page (/admin/access, AdminAccess): the named
 // PINs (create, rename, re-key, delete) and every section and tab of every layout
 // with the PIN it uses — the one place to see what is protected by what.
 //
@@ -135,23 +135,11 @@ export function AccessDetail() {
 
     return (
         <div className="space-y-4" data-testid="access-detail">
-            <div
-                className="rounded-xl px-4 py-3"
-                style={{ background: 'var(--app-surface)', border: '1px solid var(--app-border)' }}
-            >
-                <div className="flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
-                    <KeyRound size={16} />
-                    <h2 className="text-base font-semibold">{t('access.title')}</h2>
-                </div>
-                <p className="text-xs mt-1" style={{ color: 'var(--text-secondary)' }}>
-                    {t('access.subtitle')}
+            {!loaded && (
+                <p className="text-xs" style={{ color: 'var(--accent-red)' }}>
+                    {t('pin.codesUnavailable')}
                 </p>
-                {!loaded && (
-                    <p className="text-xs mt-2" style={{ color: 'var(--accent-red)' }}>
-                        {t('pin.codesUnavailable')}
-                    </p>
-                )}
-            </div>
+            )}
 
             <CodesCard usage={usage} />
 

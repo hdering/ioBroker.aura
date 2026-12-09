@@ -20,7 +20,7 @@ export function sectionIconNode(section: Section, size = 12) {
     return section.icon ? <AuraIcon icon={section.icon} width={size} height={size} /> : <Layers size={size} />;
 }
 
-/** `?ctx=` of the „Zugriffsschutz“ entry above the layouts. */
+/** Old `?ctx=` of „Zugriffsschutz“ — now its own page (/admin/access); AdminLayouts redirects it. */
 export const ACCESS_CTX = 'access';
 
 export function layoutHash(layout: DashboardLayout, isFirst: boolean) {
@@ -66,21 +66,6 @@ export function LayoutTree({ layouts, selectedId, onSelect }: LayoutTreeProps) {
                 )
             }
         >
-            <div data-testid="tree-access">
-                <ScopeRow
-                    active={selectedId === ACCESS_CTX}
-                    onClick={() => onSelect(ACCESS_CTX)}
-                    label={t('access.title')}
-                    sub={t('access.treeSub')}
-                    iconNode={<KeyRound size={13} />}
-                />
-            </div>
-            <p
-                className="text-[10px] uppercase tracking-widest px-2 py-1.5 font-semibold"
-                style={{ color: 'var(--text-secondary)' }}
-            >
-                {t('layouts.title')}
-            </p>
             {layouts.map((l, idx) => {
                 const isFirst = idx === 0;
                 const sectionCount = l.sections.length;

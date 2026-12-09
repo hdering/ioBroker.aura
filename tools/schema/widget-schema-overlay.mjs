@@ -2346,7 +2346,7 @@ export const WIDGET_OPTION_NOTES = {
         },
         pinCode: {
             description:
-                'Manuell mit pinCheck "aura": Id einer benannten PIN aus dem Aura-Tresor (Layouts › Zugriffsschutz). ' +
+                'Manuell mit pinCheck "aura": Id einer benannten PIN aus dem Aura-Tresor (Admin › Zugriffsschutz). ' +
                 'Eine so benutzte PIN lässt sich nicht löschen.',
         },
         pinDp: { description: 'Manuell mit pinCheck "dp": Datenpunkt für die PIN-Anfrage.' },
@@ -3126,7 +3126,7 @@ export const UNIVERSAL_OPTIONS = {
         ts: '{ pinCode: string; relock?: "each" | "window" | "leave" | "session"; windowSec?: number; dps?: string[]; hideLock?: boolean }',
         description:
             'Bedienschutz: jedes Schreiben des Widgets (Schalter, Button, Regler, Popup) fragt erst eine ' +
-            'benannte PIN ab (Layouts › Zugriffsschutz). pinCode = Id dieser PIN — das MCP kann PINs nicht ' +
+            'benannte PIN ab (Admin › Zugriffsschutz). pinCode = Id dieser PIN — das MCP kann PINs nicht ' +
             'anlegen und kennt ihre Ids nicht; nur setzen, wenn der Nutzer die Id nennt. relock: wie lange ' +
             'die Eingabe gilt (Standard "window" = windowSec, Standard 30 s; gilt für alle Widgets mit ' +
             'derselben PIN). dps: nur Schreiben auf diese Datenpunkt-Ids schützen, leer = alles. hideLock: ' +

@@ -1056,7 +1056,7 @@ function AdapterInstances({
 
 /**
  * Named PIN of the vault for pinCheck "aura": pick one or create one. Only the id is
- * stored in the widget; name and code stay in the vault (Layouts › Zugriffsschutz).
+ * stored in the widget; name and code stay in the vault (Admin › Zugriffsschutz).
  */
 function NamedPinField({ value, onChange }: { value: string | undefined; onChange: (id: string | undefined) => void }) {
     const t = useT();

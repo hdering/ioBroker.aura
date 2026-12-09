@@ -192,7 +192,7 @@ Blendet die einzelnen Blöcke der Karte ein oder aus.
 | --- | --- |
 | Alarm-Adapter | Der Adapter prüft (Instanz-Einstellungen → Passwort) |
 | Eigene Datenpunkte | `pinCheck: dp` — das Widget schreibt nur die Anfrage in `pinDp`, ein Skript prüft und schaltet |
-| Eigene Datenpunkte | `pinCheck: aura` — Aura prüft eine benannte PIN (Layouts › Zugriffsschutz) auf dem Server, danach schaltet das Widget |
+| Eigene Datenpunkte | `pinCheck: aura` — Aura prüft eine benannte PIN (Admin › Zugriffsschutz) auf dem Server, danach schaltet das Widget |
 
 | Option | Standard | |
 | --- | --- | --- |

@@ -89,6 +89,7 @@ const AdminWidgets = lazyWithReload(() =>
 const AdminWidgetDesigner = lazyWithReload(() =>
     import('./pages/admin/AdminWidgetDesigner').then((m) => ({ default: m.AdminWidgetDesigner })),
 );
+const AdminAccess = lazyWithReload(() => import('./pages/admin/AdminAccess').then((m) => ({ default: m.AdminAccess })));
 const AdminLayouts = lazyWithReload(() =>
     import('./pages/admin/AdminLayouts').then((m) => ({ default: m.AdminLayouts })),
 );
@@ -137,6 +138,7 @@ const router = createHashRouter([
             ...(FEATURES.widgetDesigner ? [{ path: 'widget-designer', element: lazyRoute(AdminWidgetDesigner) }] : []),
             { path: 'widgets', element: lazyRoute(AdminWidgets) },
             { path: 'layouts', element: lazyRoute(AdminLayouts) },
+            { path: 'access', element: lazyRoute(AdminAccess) },
             { path: 'design', element: lazyRoute(AdminDesign) },
             { path: 'frontend', element: <Navigate to="/admin/design?tab=header" replace /> },
             { path: 'css-js', element: lazyRoute(AdminCssJs) },

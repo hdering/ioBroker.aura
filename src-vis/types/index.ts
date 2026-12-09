@@ -26,7 +26,7 @@ export interface WidgetConfig {
     tabletBandWidths?: number[];
     /** Spaltenanteile des Blocks, den dieses Widget mit mobileBandCols beginnt (z. B. [2, 1]); je 1–3, Länge = Spaltenzahl; fehlt sie, sind alle Spalten gleich breit */
     mobileBandWidths?: number[];
-    pinCode?: string; // Sichtschutz: Id der benannten PIN (Layouts › Zugriffsschutz); Inhalt und Datenpunkte des Widgets liegen dann im Tresor des Adapters. Nur für Widgets direkt im Tab; das MCP kann es nicht setzen
+    pinCode?: string; // Sichtschutz: Id der benannten PIN (Admin › Zugriffsschutz); Inhalt und Datenpunkte des Widgets liegen dann im Tresor des Adapters. Nur für Widgets direkt im Tab; das MCP kann es nicht setzen
     pin?: string; // Sichtschutz, intern: Platzhalter des Editors (__aura_keep__ / __aura_link__), nie die PIN selbst
     pinProtected?: boolean; // Sichtschutz, vom Adapter gesetzt: dies ist nur der Platzhalter (Position, Typ), der Inhalt liegt im Tresor
     pinLength?: number; // Sichtschutz, vom Adapter gesetzt: Stellenzahl der PIN fürs Tastenfeld

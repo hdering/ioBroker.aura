@@ -2,7 +2,7 @@
  * PIN protection for the controls of one widget ("Bedienschutz").
  *
  * A widget with `options.actionPin` stays visible, but every write it makes on the
- * user's behalf asks for a named PIN of the vault (Layouts › Zugriffsschutz) first.
+ * user's behalf asks for a named PIN of the vault (Admin › Zugriffsschutz) first.
  * The check runs server-side through `POST /api/aura/pin/verify`; the frontend only
  * parks the write until the answer is yes. Writes go from the browser straight to
  * ioBroker, so this protects the OPERATION in the dashboard, not the datapoint.

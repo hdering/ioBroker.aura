@@ -45,6 +45,7 @@ export const de = {
     'admin.nav.overview': 'Übersicht',
     'admin.nav.editor': 'Dashboard-Editor',
     'admin.nav.layouts': 'Layouts',
+    'admin.nav.access': 'Zugriffsschutz',
     'admin.nav.cssjs': 'CSS & JS',
     'admin.nav.loadtimes': 'Ladezeiten',
     'admin.nav.widgets': 'Widgets',
@@ -707,7 +708,7 @@ export const de = {
     'access.title': 'Zugriffsschutz',
     'access.treeSub': 'PINs für Bereiche und Tabs',
     'access.subtitle':
-        'Benannte PINs und wo sie gelten. Eine PIN zu ändern ändert sie sofort in allen Bereichen und Tabs, die sie nutzen.',
+        'Benannte PINs und wo sie gelten — Bereiche, Tabs und Widgets. Eine PIN zu ändern ändert sie sofort überall, wo sie genutzt wird.',
     'access.codes': 'PINs',
     'access.newCode': 'Neue PIN',
     'access.noCodes': 'Noch keine PIN angelegt.',
@@ -1415,7 +1416,7 @@ export const de = {
     'apin.unavailable': 'PIN-Prüfung nicht erreichbar',
     'apin.editor.intro':
         'Das Widget bleibt sichtbar. Schalten, Drücken oder Verstellen fragt erst nach der PIN. ' +
-        'Benannte PINs verwaltest du unter Layouts › Zugriffsschutz.',
+        'Benannte PINs verwaltest du unter Zugriffsschutz.',
     'apin.editor.relock': 'Nach Eingabe offen',
     'apin.editor.relockHint': 'Gilt für alle Widgets mit derselben PIN.',
     'apin.relock.each': 'Jedes Mal fragen',

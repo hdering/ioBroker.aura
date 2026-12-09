@@ -318,7 +318,7 @@ try {
     // ── 4c. Layouts › Zugriffsschutz ─────────────────────────────────────────
     await closePanel();
     await page.evaluate(() => {
-        location.hash = '#/admin/layouts?ctx=access';
+        location.hash = '#/admin/access';
     });
     await page.locator('[data-testid="access-detail"]').waitFor({ timeout: 10000 });
     const kids = page.locator('[data-testid="access-code-pc_kids"]');

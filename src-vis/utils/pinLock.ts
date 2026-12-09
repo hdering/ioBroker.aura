@@ -49,7 +49,7 @@ export interface PinProtected {
     pinShowMarkers?: boolean;
     /**
      * Id of the named PIN this view uses (the vault's `codes`, managed under
-     * Layouts › Zugriffsschutz). Set together with a KEEP/LINK sentinel in `pin`;
+     * Admin › Zugriffsschutz). Set together with a KEEP/LINK sentinel in `pin`;
      * the adapter takes the hash from the named PIN on every save.
      */
     pinCode?: string;

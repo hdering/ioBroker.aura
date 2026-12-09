@@ -320,13 +320,13 @@ Ein gesperrter Bereich blendet auch seine Tabs aus der Tab-Leiste aus. Gesperrte
 
 Die Prüfung läuft **serverseitig** im Adapter: PIN und geschützte Inhalte verlassen den Server erst, wenn der Code stimmt (scrypt-Hash, Rate-Limit gegen Durchprobieren). Der Editor sieht nur Name und Stellenzahl einer PIN, nie den Code.
 
-### Zugriffsschutz (Layouts)
+### Zugriffsschutz (Admin)
 
-**Layouts › Zugriffsschutz** sammelt alle PINs an einer Stelle.
+Der Hauptpunkt **Zugriffsschutz** im Admin sammelt alle PINs an einer Stelle.
 
 | Bereich | |
 | --- | --- |
-| PINs | Anlegen, umbenennen, **PIN ändern**, löschen. **Gilt für** listet die Bereiche und Tabs, die sie nutzen. Eine geänderte PIN gilt sofort überall, ohne Speichern. Löschen geht erst, wenn keine Ansicht sie mehr nutzt |
+| PINs | Anlegen, umbenennen, **PIN ändern**, löschen. **Gilt für** listet die Bereiche, Tabs und Widgets, die sie nutzen. Eine geänderte PIN gilt sofort überall, ohne Speichern. Löschen geht erst, wenn nichts sie mehr nutzt |
 | Bereiche und Tabs | Alle Layouts › Bereiche › Tabs mit PIN-Auswahl, **Offen lassen**, **Schloss zeigen** und **PIN entfernen**. **Nur geschützte zeigen** blendet freie Ansichten aus. Zuweisungen werden mit **Speichern** übernommen |
 
 Bestehende PINs werden beim Update automatisch zu benannten PINs (Name = Bereich bzw. Tab). Früher verknüpfte Ansichten teilen sich danach eine PIN. Gleiche, aber getrennt eingegebene Codes bleiben getrennte PINs — in der Tabelle einer PIN zuweisen und die leere löschen.
@@ -337,7 +337,7 @@ Die Datenpunkt-**Werte** eines Bereichs laufen nach dem Entsperren über die nor
 
 ### PIN-Schutz für Widgets und Aktionen
 
-Widget-Menü › **Zugriffsschutz**, zwei unabhängige Teile. Beide nutzen die benannten PINs aus **Layouts › Zugriffsschutz**.
+Widget-Menü › **Zugriffsschutz**, zwei unabhängige Teile. Beide nutzen die benannten PINs aus **Zugriffsschutz**.
 
 **Anzeige schützen** — bis zur PIN zeigt das Widget nur ein Schloss. Titel, Datenpunkte und Einstellungen liegen im Tresor des Adapters, nicht in der Konfiguration.
 
@@ -366,7 +366,7 @@ Nur für Widgets direkt in einem Tab — nicht in Gruppen, Popups oder Vorlagen.
 - Mit PIN entfällt die Rückfrage **Vor dem Schalten bestätigen**.
 - Eine PIN an einer Gruppe schützt alle Widgets darin; ein Widget mit eigener PIN fragt zusätzlich seine ab.
 - Nutzen Anzeige und Bedienung dieselbe PIN, öffnet eine Eingabe beides.
-- **Layouts › Zugriffsschutz** listet unter **Gilt für** auch diese Widgets; eine benutzte PIN lässt sich nicht löschen.
+- **Zugriffsschutz** listet unter **Gilt für** auch diese Widgets; eine benutzte PIN lässt sich nicht löschen.
 - Fehlversuche zählen pro PIN, nicht pro Widget.
 
 ::: warning

@@ -47,6 +47,7 @@ export const en: Record<TranslationKey, string> = {
     'admin.nav.overview': 'Overview',
     'admin.nav.editor': 'Dashboard Editor',
     'admin.nav.layouts': 'Layouts',
+    'admin.nav.access': 'Access protection',
     'admin.nav.cssjs': 'CSS & JS',
     'admin.nav.loadtimes': 'Load times',
     'admin.nav.widgets': 'Widgets',
@@ -701,7 +702,7 @@ export const en: Record<TranslationKey, string> = {
     'access.title': 'Access protection',
     'access.treeSub': 'PINs for sections and tabs',
     'access.subtitle':
-        'Named PINs and where they apply. Changing a PIN changes it at once in every section and tab that uses it.',
+        'Named PINs and where they apply — sections, tabs and widgets. Changing a PIN changes it at once everywhere it is used.',
     'access.codes': 'PINs',
     'access.newCode': 'New PIN',
     'access.noCodes': 'No PIN created yet.',
@@ -1401,7 +1402,7 @@ export const en: Record<TranslationKey, string> = {
     'apin.unavailable': 'PIN check not reachable',
     'apin.editor.intro':
         'The widget stays visible. Switching, pressing or adjusting asks for the PIN first. ' +
-        'Named PINs are managed under Layouts › Access protection.',
+        'Named PINs are managed under Access protection.',
     'apin.editor.relock': 'Stays open after entry',
     'apin.editor.relockHint': 'Applies to every widget with the same PIN.',
     'apin.relock.each': 'Ask every time',

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Navigate, useSearchParams } from 'react-router-dom';
 import { Plus, Upload } from 'lucide-react';
 import { useDashboardStore } from '../../store/dashboardStore';
 import { importLayout } from '../../utils/widgetExportImport';
@@ -123,6 +123,9 @@ export function AdminLayouts() {
         },
         [addLayoutFromImport, select, t],
     );
+
+    // Zugriffsschutz moved to a page of its own — old links (?ctx=access) follow it.
+    if (isAccess) return <Navigate to="/admin/access" replace />;
 
     return (
         <div className={ADMIN_PAGE_CLASS}>

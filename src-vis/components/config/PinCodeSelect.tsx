@@ -29,7 +29,7 @@ export function assignPinCode(node: PinProtected, codeId: string): Partial<PinPr
 }
 
 /**
- * „PIN“ of a section or tab: pick one of the named PINs (Layouts › Zugriffsschutz)
+ * „PIN“ of a section or tab: pick one of the named PINs (Admin › Zugriffsschutz)
  * or create one on the spot. The editor never sees a code — it only stores the
  * PIN's id on the view; the adapter takes the hash from the named PIN on save.
  *
@@ -180,7 +180,7 @@ export function PinCodeSelect({
             )}
             {!inTable && (
                 <a
-                    href="#/admin/layouts?ctx=access"
+                    href="#/admin/access"
                     className="aura-pin-manage text-[10px] mt-1 inline-flex items-center gap-0.5 hover:underline"
                     style={{ color: 'var(--text-secondary)' }}
                 >
