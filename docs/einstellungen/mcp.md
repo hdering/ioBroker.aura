@@ -228,6 +228,8 @@ Freigeben im Editor: Zahnrad des Bereichs bzw. des Tabs → Schalter **„Über 
 | Änderungen landen | im Tresor; im Frontend erst nach dem nächsten Entsperren sichtbar |
 | Rückgängig | eine Vorversion je Ansicht im Tresor (`contentPrev`); die Sicherungen unter `aura.0.backups` enthalten geschützte Inhalte **nicht** |
 
+**Widgets mit eigener Anzeige-PIN** ([Zugriffsschutz am Widget](./editor#pin-schutz-fur-widgets-und-aktionen)): Der MCP sieht nur Platz und Typ (`pinProtected`). Ändern lehnt er ab — nur Position und Größe (`aura_compact`). Keine Freigabe möglich. PINs anlegen oder zuweisen kann der MCP nicht.
+
 ## Schritt 5 — Loslegen
 
 Einfach sagen, was gebaut werden soll:

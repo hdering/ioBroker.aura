@@ -46,6 +46,8 @@ interface ActionPinState {
     request: (pin: ActionPin, title: string, dpId: string, write: () => void) => Promise<ActionPinOutcome>;
     submit: (code: string) => Promise<void>;
     cancel: () => void;
+    /** Open `pin` as if it had been entered (the same named PIN was just accepted elsewhere). */
+    grant: (pin: ActionPin) => void;
     /** Navigation: grants with relock `leave` end. */
     dropLeave: () => void;
     lockAll: () => void;
@@ -145,6 +147,10 @@ export const useActionPinStore = create<ActionPinState>()((set, get) => {
             parked.delete(prompt.codeId);
             p?.resolvers.forEach((r) => r('cancelled'));
             showNext();
+        },
+        grant: (pin) => {
+            const g = grantFor(pin, Date.now());
+            if (g) setGrant(pin.pinCode, g);
         },
         dropLeave: () => {
             const grants = get().grants;

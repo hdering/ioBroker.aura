@@ -173,7 +173,7 @@ export async function adminChange(token: string, newPassword: string): Promise<A
 }
 
 export interface VaultSectionMeta {
-    scope: 'section' | 'tab';
+    scope: 'section' | 'tab' | 'widget';
     name: string;
     pinRelock: 'leave' | 'session';
     /** Released for the MCP server to read and write this view's content. */

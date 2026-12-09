@@ -59,6 +59,9 @@ export interface PinProtected {
 
 export type PinScope = 'section' | 'tab';
 
+/** Vault scope of a protected entry: a view, or a single widget. */
+export type VaultScope = PinScope | 'widget';
+
 /**
  * Sentinel an admin edit keeps in a section/tab `pin` to mean "the PIN that is
  * already set, unchanged". The editor never sees the plaintext PIN (only a scrypt
@@ -113,6 +116,10 @@ export function sectionPinKey(sectionId: string): string {
 }
 export function tabPinKey(sectionId: string, tabId: string): string {
     return `tab:${sectionId}:${tabId}`;
+}
+/** A widget with a view PIN of its own — keyed by the widget id, which survives a move. */
+export function widgetPinKey(widgetId: string): string {
+    return `widget:${widgetId}`;
 }
 
 export interface PinTarget {

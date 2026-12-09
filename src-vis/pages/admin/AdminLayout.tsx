@@ -152,7 +152,14 @@ function useProtectedContentMerge(connected: boolean) {
     const setReleases = useMcpReleaseStore((s) => s.setAll);
     const busyRef = useRef(false);
     const hasStub = useMemo(
-        () => layouts.some((l) => l.sections.some((sec) => sec.pinProtected || sec.tabs.some((t) => t.pinProtected))),
+        () =>
+            layouts.some((l) =>
+                l.sections.some(
+                    (sec) =>
+                        sec.pinProtected ||
+                        sec.tabs.some((t) => t.pinProtected || (t.widgets ?? []).some((w) => w.pinProtected)),
+                ),
+            ),
         [layouts],
     );
     // A remote copy whose stubs useConfigSync filled with the editor's own content

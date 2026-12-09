@@ -178,6 +178,9 @@ await page.waitForTimeout(600);
     check('the Zugriffsschutz panel opens', (await ed.count()) === 1);
     check('it lists the widget datapoint for "only these"', (await ed.locator(`text=${SW}`).count()) === 1);
     eq('relock shows the default', await ed.locator('[data-testid="action-pin-relock"]').inputValue(), 'window');
+    const view = page.locator('[data-testid="view-pin-editor"]');
+    check('the panel also offers "Anzeige schützen"', (await view.count()) === 1);
+    check('… usable for a widget directly in a tab', (await view.locator('fieldset[disabled]').count()) === 0);
     if (process.env.SHOT)
         await ed.locator('xpath=ancestor::*[contains(@class,"rounded")][1]').screenshot({ path: process.env.SHOT });
     await page.keyboard.press('Escape');

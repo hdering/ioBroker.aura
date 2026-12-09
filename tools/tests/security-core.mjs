@@ -569,4 +569,125 @@ const fullConfig = () => ({
     ok(pub.layouts[0].sections[2].tabs[0].pinCode === undefined, 'restoreView drops pinCode');
 }
 
+// ── widget view PIN (scope "widget") ─────────────────────────────────────────
+{
+    const codes = { pcG: { name: 'Garage', ...auth.hashSecret('4711'), len: 4 } };
+    const secret = {
+        id: 'wSecret',
+        type: 'switch',
+        title: 'Tresor',
+        datapoint: 'x.0.secret',
+        gridPos: { x: 2, y: 0, w: 4, h: 2 },
+        mobileOrder: 3,
+        options: { icon: 'Lock', actionPin: { pinCode: 'pcG' } },
+        pin: vault.LINK_PIN,
+        pinCode: 'pcG',
+        pinRelock: 'session',
+    };
+    const plain = {
+        id: 'wPlain',
+        type: 'value',
+        title: 'Frei',
+        datapoint: 'x.0.free',
+        gridPos: { x: 0, y: 0, w: 2, h: 2 },
+    };
+    const cfg = () => ({
+        layouts: [
+            {
+                id: 'L',
+                sections: [
+                    {
+                        id: 'S',
+                        name: 'S',
+                        tabs: [
+                            { id: 'T', name: 'T', widgets: [JSON.parse(JSON.stringify(secret)), plain] },
+                            {
+                                id: 'T2',
+                                name: 'T2',
+                                pin: vault.LINK_PIN,
+                                pinCode: 'pcG',
+                                widgets: [{ ...secret, id: 'wInner' }],
+                            },
+                        ],
+                    },
+                ],
+            },
+        ],
+    });
+    ok(
+        vault.hasPlaintextPin({ layouts: [{ sections: [{ tabs: [{ widgets: [secret] }] }] }] }),
+        'a widget PIN sentinel needs a split',
+    );
+    const { publicConfig, protected: prot } = vault.splitDashboard(cfg());
+    const w = prot.find((p) => p.key === 'widget:wSecret');
+    ok(
+        w && w.scope === 'widget' && w.pinCode === 'pcG' && w.pinRelock === 'session',
+        'widget emitted with its named PIN',
+    );
+    ok(w.content.datapoint === 'x.0.secret' && w.content.options.icon === 'Lock', 'content is the whole widget');
+    ok(!('pin' in w.content) && !('pinCode' in w.content), 'no PIN fields in the content');
+    const stub = publicConfig.layouts[0].sections[0].tabs[0].widgets[0];
+    ok(stub.pinProtected === true && stub.pinCode === 'pcG' && stub.pinRelock === 'session', 'stub marks the lock');
+    ok(stub.gridPos.x === 2 && stub.mobileOrder === 3 && stub.type === 'switch', 'stub keeps place and type');
+    ok(
+        stub.title === '' && stub.datapoint === '' && stub.options === undefined && stub.pin === undefined,
+        'stub holds no content',
+    );
+    ok(!JSON.stringify(publicConfig).includes('x.0.secret'), 'the datapoint id is gone from the public copy');
+    ok(
+        publicConfig.layouts[0].sections[0].tabs[0].widgets[1].datapoint === 'x.0.free',
+        'a widget without PIN is untouched',
+    );
+    ok(!prot.some((p) => p.key === 'widget:wInner'), 'a widget inside a protected tab is not split on its own');
+    const inner = prot.find((p) => p.key === 'tab:S:T2').content.widgets[0];
+    ok(
+        inner.datapoint === 'x.0.secret' && inner.pin === undefined && inner.pinCode === undefined,
+        '… its PIN is subsumed by the tab',
+    );
+    const { sections } = vault.buildVaultSections(prot, {}, codes);
+    ok(
+        sections['widget:wSecret'].code === 'pcG' && sections['widget:wSecret'].hash === codes.pcG.hash,
+        'vault entry takes the named PIN',
+    );
+    vault.stampPinLengths(publicConfig, sections);
+    ok(stub.pinLength === 4, 'pinLength stamped on the widget stub');
+    ok(vault.findByKey(publicConfig, 'widget:wSecret').kind === 'widget', 'findByKey finds widgets');
+
+    // A save that holds only the stub keeps the vault entry (no content lost).
+    const again = vault.splitDashboard(JSON.parse(JSON.stringify(publicConfig)));
+    ok(!again.protected.some((p) => p.key === 'widget:wSecret'), 'a bare stub is not re-split');
+    const keep = {};
+    vault.keepStubEntries(again.publicConfig, keep, sections);
+    ok(keep['widget:wSecret'] === sections['widget:wSecret'], 'keepStubEntries keeps the widget entry');
+
+    // KEEP sentinel from the editor + moved widget: content from the save, PIN from the code.
+    const edited = cfg();
+    const ew = edited.layouts[0].sections[0].tabs[0].widgets[0];
+    ew.pin = vault.KEEP_PIN;
+    ew.title = 'Tresor neu';
+    const s2 = vault.buildVaultSections(vault.splitDashboard(edited).protected, sections, codes).sections;
+    ok(s2['widget:wSecret'].content.title === 'Tresor neu', 'an edit reaches the vault');
+
+    // Stub moved into a tab that gets a PIN: inflated from the vault before the split.
+    const moved = JSON.parse(JSON.stringify(publicConfig));
+    const t2 = moved.layouts[0].sections[0].tabs[1];
+    t2.pin = vault.KEEP_PIN; // the editor sends the tab with its PIN kept
+    t2.widgets = [{ ...moved.layouts[0].sections[0].tabs[0].widgets[0], gridPos: { x: 9, y: 9, w: 4, h: 2 } }];
+    moved.layouts[0].sections[0].tabs[0].widgets = [plain];
+    ok(vault.inflateWidgetStubsInViews(moved, sections) === 1, 'one stub filled');
+    const filled = moved.layouts[0].sections[0].tabs[1].widgets[0];
+    ok(
+        filled.datapoint === 'x.0.secret' && filled.gridPos.x === 9 && !filled.pinProtected,
+        'filled with vault content at the new place',
+    );
+
+    // „PIN entfernen“: the vault content comes back where the stub sits.
+    const pub = JSON.parse(JSON.stringify(publicConfig));
+    pub.layouts[0].sections[0].tabs[0].widgets[0].gridPos = { x: 5, y: 1, w: 4, h: 2 };
+    ok(vault.restoreView(pub, 'widget:wSecret', sections['widget:wSecret'].content), 'widget restored');
+    const r = pub.layouts[0].sections[0].tabs[0].widgets[0];
+    ok(r.datapoint === 'x.0.secret' && r.gridPos.x === 5 && r.title === 'Tresor', 'content back, stub position kept');
+    ok(!r.pinProtected && !r.pinCode && !r.pinLength && !r.pinRelock, 'no protection left');
+}
+
 console.log(`security-core: ${pass} checks passed`);

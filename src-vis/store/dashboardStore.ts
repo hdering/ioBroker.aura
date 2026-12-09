@@ -542,7 +542,7 @@ interface DashboardState {
         entries: Record<
             string,
             {
-                scope: 'section' | 'tab';
+                scope: 'section' | 'tab' | 'widget';
                 pinRelock?: PinRelock;
                 content: unknown;
                 /**
@@ -670,6 +670,49 @@ interface DashboardState {
 }
 
 // ── store ─────────────────────────────────────────────────────────────────────
+
+/** Layout fields a widget stub decides — where the widget sits now. */
+const WIDGET_PLACE_FIELDS = [
+    'gridPos',
+    'layout',
+    'mobileOrder',
+    'tabletOrder',
+    'tabletCol',
+    'tabletWide',
+    'mobileCol',
+    'mobileWide',
+    'tabletBandCols',
+    'mobileBandCols',
+    'tabletBandWidths',
+    'mobileBandWidths',
+] as const;
+
+/** Swap the widget stubs of `tab` for their vault content (mergeProtectedContent). */
+function mergeProtectedWidgets(
+    tab: Tab,
+    entries: Record<string, { pinRelock?: PinRelock; content: unknown; open?: boolean }>,
+): Tab {
+    let changed = false;
+    const widgets = (tab.widgets ?? []).map((w) => {
+        const e = entries[`widget:${w.id}`];
+        const c = e?.content as WidgetConfig | undefined;
+        if (!c || typeof c !== 'object') return w;
+        changed = true;
+        const place: Partial<WidgetConfig> = {};
+        for (const f of WIDGET_PLACE_FIELDS) if (w[f] !== undefined) Object.assign(place, { [f]: w[f] });
+        return {
+            ...c,
+            ...place,
+            id: w.id,
+            pin: e?.open ? undefined : KEEP_PIN,
+            pinCode: e?.open ? undefined : w.pinCode,
+            pinRelock: e?.open ? undefined : e?.pinRelock,
+            pinProtected: undefined,
+            pinLength: undefined,
+        } as WidgetConfig;
+    });
+    return changed ? { ...tab, widgets } : tab;
+}
 
 export const useDashboardStore = create<DashboardState>()(
     persist(
@@ -988,7 +1031,10 @@ export const useDashboardStore = create<DashboardState>()(
                                 }
                                 return {
                                     ...next,
-                                    tabs: next.tabs.map((tb) => {
+                                    tabs: next.tabs.map((tbIn) => {
+                                        // Widgets with a view PIN of their own (scope "widget"):
+                                        // the vault content at the stub's place, PIN kept.
+                                        const tb = mergeProtectedWidgets(tbIn, entries);
                                         const tEntry = entries[`tab:${sec.id}:${tb.id}`];
                                         if (!tEntry?.content) return tb;
                                         const c = tEntry.content as Partial<Tab>;

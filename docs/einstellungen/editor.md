@@ -337,13 +337,27 @@ Die Datenpunkt-**Werte** eines Bereichs laufen nach dem Entsperren über die nor
 
 ### PIN-Schutz für Widgets und Aktionen
 
-Widget-Menü › **Zugriffsschutz**. Das Widget bleibt sichtbar; Schalten, Drücken, Verstellen (auch im Klick-Popup) fragt erst die PIN ab.
+Widget-Menü › **Zugriffsschutz**, zwei unabhängige Teile. Beide nutzen die benannten PINs aus **Layouts › Zugriffsschutz**.
+
+**Anzeige schützen** — bis zur PIN zeigt das Widget nur ein Schloss. Titel, Datenpunkte und Einstellungen liegen im Tresor des Adapters, nicht in der Konfiguration.
+
+![Gesperrtes Widget](./assets/pin-widget-locked.png)
+
+| Option | |
+| --- | --- |
+| PIN | Benannte PIN oder **+ Neue PIN anlegen …**; wirksam nach **Speichern** |
+| Bis zum Neuladen offen lassen | Aus (Standard): sperrt beim Tab-Wechsel wieder |
+| PIN entfernen | Hebt den Schutz sofort auf, ohne Speichern |
+
+Nur für Widgets direkt in einem Tab — nicht in Gruppen, Popups oder Vorlagen. Hat der Tab oder Bereich schon eine PIN, schützt sie das Widget mit; die Option ist dann ausgegraut.
+
+**Bedienung schützen** — das Widget bleibt sichtbar; Schalten, Drücken, Verstellen (auch im Klick-Popup) fragt erst die PIN ab.
 
 ![PIN-Abfrage eines Widgets](./assets/pin-widget-keypad.png)
 
 | Option | |
 | --- | --- |
-| PIN | Benannte PIN aus **Layouts › Zugriffsschutz** oder **+ Neue PIN anlegen …**. **Kein PIN-Schutz** = offen |
+| PIN | Benannte PIN oder **+ Neue PIN anlegen …**. **Kein PIN-Schutz** = offen |
 | Nach Eingabe offen | **Jedes Mal fragen** · **Für einige Sekunden** (Standard 30 s) · **Bis zum Tab-Wechsel** · **Bis zum Neuladen**. Gilt für alle Widgets mit derselben PIN |
 | Gilt für | **Alle Aktionen des Widgets** oder **Nur Schreiben auf diese Datenpunkte** (z. B. beim Rollladen nur die Position, nicht Stopp) |
 | Schloss am Widget zeigen | Schloss unten rechts; offen, solange die PIN gilt |
@@ -351,10 +365,12 @@ Widget-Menü › **Zugriffsschutz**. Das Widget bleibt sichtbar; Schalten, Drüc
 - Ein Regler, der während der Abfrage weiterbewegt wird, schreibt nach der PIN nur seinen letzten Wert.
 - Mit PIN entfällt die Rückfrage **Vor dem Schalten bestätigen**.
 - Eine PIN an einer Gruppe schützt alle Widgets darin; ein Widget mit eigener PIN fragt zusätzlich seine ab.
+- Nutzen Anzeige und Bedienung dieselbe PIN, öffnet eine Eingabe beides.
 - **Layouts › Zugriffsschutz** listet unter **Gilt für** auch diese Widgets; eine benutzte PIN lässt sich nicht löschen.
+- Fehlversuche zählen pro PIN, nicht pro Widget.
 
 ::: warning
-Schützt die **Bedienung** im Dashboard, nicht den Datenpunkt — andere Wege zu ioBroker (Skripte, Admin, andere Visualisierungen) bleiben offen.
+**Bedienung schützen** schützt die Bedienung im Dashboard, nicht den Datenpunkt — andere Wege zu ioBroker (Skripte, Admin, andere Visualisierungen) bleiben offen.
 :::
 
 ## Bedingungen & Marker: Wertquelle

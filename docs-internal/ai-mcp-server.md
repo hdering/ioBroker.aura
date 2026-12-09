@@ -2348,3 +2348,20 @@ und fiel früher beim nächsten Speichern im Editor bzw. bei „PIN entfernen“
 | `aura_dashboard` | `[über MCP bearbeitbar: Bereich]` bzw. `: Tab` |
 | Editor / Adapter | `mergeProtectedContent` und `restoreView` behalten Tabs, die nur im Stub stehen |
 | Tests | `tools/tests/mcp.mjs` („A new tab in a PIN-protected section“) |
+
+## Widgets mit eigener PIN
+
+Zwei Arten, beide nur mit benannten PINs (`codes` im Tresor):
+
+| | Bedienschutz | Sichtschutz |
+| --- | --- | --- |
+| Feld | `options.actionPin = { pinCode, relock, windowSec, dps, hideLock }` | oben am Widget: `pinCode` (+ `pin` KEEP/LINK aus dem Editor) |
+| Tresor | nichts — Prüfung über `POST /api/aura/pin/verify` | Scope `widget`, Schlüssel `widget:<id>`, Inhalt = ganzes Widget |
+| State | unverändert | Stummel: Platz + Typ, `pinProtected`, `pinLength`, `pinCode`, `title`/`datapoint` leer |
+| MCP | normal lesbar/schreibbar | `locateWidget` lehnt Änderungen am Stummel ab; nur `aura_compact` |
+| Frontend | `hooks/widgetPinGate.ts` im Schreibweg von `useIoBroker().setState` | `WidgetFrameGate` → `LockedWidgetTile` → `pin/unlock` |
+
+Sichtschutz gibt es nur für Widgets direkt in einem offenen Tab; in einem geschützten Tab/Bereich wird
+die Widget-PIN beim Split entfernt (subsumiert), ein dorthin verschobener Stummel vorher aus dem Tresor
+befüllt (`inflateWidgetStubsInViews`). Fehlversuche zählen pro benannter PIN (`code:<id>`), geteilt von
+`pin/unlock` und `pin/verify`.

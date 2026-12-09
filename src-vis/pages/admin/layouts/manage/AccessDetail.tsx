@@ -28,12 +28,14 @@ interface ViewRef {
     widgetId?: string;
 }
 
-/** Named PIN a widget asks for before it writes — its controls (actionPin) or the alarm's disarm. */
+/** Named PINs a widget uses — its own view PIN, its controls (actionPin) or the alarm's disarm. */
 function widgetCodes(w: WidgetConfig): string[] {
     const o = (w.options ?? {}) as Record<string, unknown>;
     const out: string[] = [];
     const ap = o.actionPin as { pinCode?: unknown } | undefined;
     if (ap && typeof ap.pinCode === 'string' && ap.pinCode) out.push(ap.pinCode);
+    // View PIN of the widget itself (Sichtschutz) — counted once even when the controls use the same PIN.
+    if (hasPin(w) && w.pinCode && !out.includes(w.pinCode)) out.push(w.pinCode);
     if (w.type === 'alarm' && o.pinCheck === 'aura' && typeof o.pinCode === 'string' && o.pinCode) out.push(o.pinCode);
     return out;
 }

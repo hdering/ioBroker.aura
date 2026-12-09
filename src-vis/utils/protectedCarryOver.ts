@@ -92,14 +92,39 @@ export function carryProtectedContent(remoteLayouts: unknown[], localLayouts: re
             }
             if (!Array.isArray(sec.tabs)) continue;
             for (const tab of sec.tabs as unknown[]) {
-                if (!isObj(tab) || tab.pinProtected !== true) continue;
+                if (!isObj(tab)) continue;
                 const localTab = byId(localSec.tabs, tab.id);
+                if (tab.pinProtected !== true) {
+                    if (localTab && carryWidgets(tab, localTab)) carried = true;
+                    continue;
+                }
                 if (!holdsContent(localTab)) continue;
                 fill(tab, localTab, ['widgets', 'conditions', 'badges', 'badgeAggregate']);
                 carried = true;
             }
         }
     }
+    return carried;
+}
+
+/**
+ * Widgets with a view PIN of their own in an open tab: each stub the remote copy
+ * carries is replaced by this editor's widget of the same id, when it holds the
+ * content (KEEP / LINK sentinel, not a stub itself). Returns true when one was filled.
+ */
+function carryWidgets(tab: Node, localTab: Node): boolean {
+    if (!Array.isArray(tab.widgets)) return false;
+    let carried = false;
+    tab.widgets = (tab.widgets as unknown[]).map((w) => {
+        if (!isObj(w) || w.pinProtected !== true) return w;
+        const local = byId(localTab.widgets, w.id);
+        if (!holdsContent(local)) return w;
+        carried = true;
+        const out: Node = { ...local, pin: KEEP_PIN };
+        delete out.pinProtected;
+        delete out.pinLength;
+        return out;
+    });
     return carried;
 }
 

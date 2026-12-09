@@ -19,16 +19,34 @@ const MAX_DIGITS = 12;
 
 export function ActionPinHost() {
     const prompt = useActionPinStore((s) => s.prompt);
+    const submit = useActionPinStore((s) => s.submit);
+    const cancel = useActionPinStore((s) => s.cancel);
     if (!prompt) return null;
-    return <ActionPinModal key={prompt.codeId} prompt={prompt} />;
+    return <PinKeypadDialog key={prompt.codeId} prompt={prompt} onSubmit={submit} onCancel={cancel} />;
 }
 
-function ActionPinModal({ prompt }: { prompt: ActionPinPrompt }) {
+/** What the keypad shows: digit count, the last refusal, whether a check is running. */
+export type PinKeypadState = Pick<ActionPinPrompt, 'title' | 'len' | 'error' | 'retryAfter' | 'busy'>;
+
+/**
+ * The PIN keypad overlay shared by the widget control PIN (ActionPinHost) and the
+ * locked widget tile (LockedWidgetTile). Holds only the typed digits; the caller
+ * checks the code and passes the outcome back in `prompt`.
+ */
+export function PinKeypadDialog({
+    prompt,
+    onSubmit: submit,
+    onCancel: cancel,
+    subtitle,
+}: {
+    prompt: PinKeypadState;
+    onSubmit: (code: string) => void | Promise<void>;
+    onCancel: () => void;
+    subtitle?: string;
+}) {
     const t = useT();
     const portal = usePortalTarget();
     const themeVars = usePortalThemeVars();
-    const submit = useActionPinStore((s) => s.submit);
-    const cancel = useActionPinStore((s) => s.cancel);
     const [entry, setEntry] = useState('');
     const entryRef = useRef(entry);
     entryRef.current = entry;
@@ -125,7 +143,7 @@ function ActionPinModal({ prompt }: { prompt: ActionPinPrompt }) {
                     </span>
                     <div className="text-base font-semibold">{prompt.title || t('apin.title')}</div>
                     <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                        {t('apin.prompt')}
+                        {subtitle ?? t('apin.prompt')}
                     </div>
                 </div>
 

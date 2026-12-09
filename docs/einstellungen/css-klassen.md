@@ -228,7 +228,8 @@ Setzt eine [Bedingung](./editor) einen Effekt, landet die passende Klasse auf de
 | Selektor | trifft |
 | --- | --- |
 | `.aura-pin-lock` · `.aura-pin-lock-open` | Schloss unten rechts an einem Widget mit [Bedienschutz](./editor#pin-schutz-fur-widgets-und-aktionen); `-open`, solange die PIN gilt |
-| `.aura-action-pin` | Abdeckung samt PIN-Tastenfeld, das ein geschütztes Widget vor dem Schalten öffnet |
+| `.aura-widget-pin-locked` | Schloss-Kachel eines Widgets mit [Anzeige-PIN](./editor#pin-schutz-fur-widgets-und-aktionen), solange es gesperrt ist |
+| `.aura-action-pin` | Abdeckung samt PIN-Tastenfeld, das ein geschütztes Widget vor dem Schalten bzw. Anzeigen öffnet |
 
 ## Verbindung verloren
 

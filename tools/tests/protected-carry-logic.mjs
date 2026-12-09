@@ -149,6 +149,62 @@ check(
     ['mine'],
 );
 
+// ── widgets with a view PIN of their own (scope "widget") ────────────────────
+{
+    const localW = {
+        id: 'wv',
+        type: 'switch',
+        title: 'Tresor',
+        datapoint: 'x.0.s',
+        gridPos: { x: 1, y: 0, w: 4, h: 2 },
+        pin: '__aura_link__',
+        pinCode: 'pc1',
+    };
+    const remote = [
+        {
+            id: 'L',
+            sections: [
+                {
+                    id: 'S',
+                    tabs: [
+                        {
+                            id: 'T',
+                            widgets: [
+                                {
+                                    id: 'wv',
+                                    type: 'switch',
+                                    title: '',
+                                    datapoint: '',
+                                    gridPos: { x: 1, y: 0, w: 4, h: 2 },
+                                    pinProtected: true,
+                                    pinLength: 4,
+                                    pinCode: 'pc1',
+                                },
+                                { id: 'other', type: 'value', gridPos: { x: 0, y: 0, w: 1, h: 1 } },
+                            ],
+                        },
+                    ],
+                },
+            ],
+        },
+    ];
+    const localL = [{ id: 'L', sections: [{ id: 'S', tabs: [{ id: 'T', widgets: [localW] }] }] }];
+    check('widget stub: carried', m.carryProtectedContent(remote, localL), true);
+    const got = remote[0].sections[0].tabs[0].widgets[0];
+    check(
+        '… with the local content and KEEP',
+        [got.title, got.datapoint, got.pin, got.pinProtected, got.pinLength],
+        ['Tresor', 'x.0.s', '__aura_keep__', undefined, undefined],
+    );
+    const remote2 = [
+        { id: 'L', sections: [{ id: 'S', tabs: [{ id: 'T', widgets: [{ id: 'wv', pinProtected: true }] }] }] },
+    ];
+    const stubLocal = [
+        { id: 'L', sections: [{ id: 'S', tabs: [{ id: 'T', widgets: [{ id: 'wv', pinProtected: true }] }] }] },
+    ];
+    check('a local stub carries nothing', m.carryProtectedContent(remote2, stubLocal), false);
+}
+
 if (failed) {
     console.log(`\n${failed} check(s) failed`);
     process.exit(1);

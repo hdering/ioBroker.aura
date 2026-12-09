@@ -48,6 +48,7 @@ const {
     buildVaultSections,
     keepStubEntries,
     fillVaultKeptTabs,
+    inflateWidgetStubsInViews,
     unredactView,
     restoreView,
     stampPinLengths,
@@ -1847,8 +1848,11 @@ class Aura extends utils.Adapter {
         const { config, wrapped } = readStateConfig(parsed);
         if (!config || !hasPlaintextPin(config)) return; // already clean → nothing to do
 
-        const { publicConfig, protected: prot } = splitDashboard(config);
         const data = this.vault.load();
+        // A locked widget that now sits in a view with its own PIN: put its vault
+        // content back first, so the view's payload carries the real widget.
+        inflateWidgetStubsInViews(config, data.sections || {});
+        const { publicConfig, protected: prot } = splitDashboard(config);
         // Data-loss guard: a view that arrived as a redacted stub (fromStub) has no
         // real widgets in this payload — reuse the content already in the vault so
         // setting/keeping a PIN on a stub never wipes what it was protecting.

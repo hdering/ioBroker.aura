@@ -72,6 +72,9 @@ import { WidgetPinGateContext, makePinGate, useWidgetPinGate } from '../../hooks
 import { useActionPinStore } from '../../store/actionPinStore';
 import { grantOpen, readActionPin } from '../../utils/actionPin';
 import { ActionPinEditor } from '../config/ActionPinEditor';
+import { LockedWidgetTile } from '../common/LockedWidgetTile';
+import { useUnlockContentStore } from '../../store/unlockContentStore';
+import { widgetPinKey } from '../../utils/pinLock';
 import { exportWidget } from '../../utils/widgetExportImport';
 import { ExportAnonymizeDialog } from '../config/ExportAnonymizeDialog';
 import { WidgetRelocateDialog } from './WidgetRelocateDialog';
@@ -23001,4 +23004,44 @@ function frameEqual(prev: WidgetFrameProps, next: WidgetFrameProps): boolean {
 // config object (reference-stable for untouched widgets, see buildTabUpdated in
 // Dashboard), two flags and store actions; everything else the frame reads through
 // its own hooks and contexts, which re-render it on their own.
-export const WidgetFrame = React.memo(WidgetFrameInner, frameEqual);
+export const WidgetFrame = React.memo(WidgetFrameGate, frameEqual);
+
+/** Where a widget sits — taken from the stub when the vault content is laid over it. */
+const WIDGET_PLACE_FIELDS = [
+    'gridPos',
+    'layout',
+    'mobileOrder',
+    'tabletOrder',
+    'tabletCol',
+    'tabletWide',
+    'mobileCol',
+    'mobileWide',
+    'tabletBandCols',
+    'mobileBandCols',
+    'tabletBandWidths',
+    'mobileBandWidths',
+] as const;
+
+/**
+ * A widget with a view PIN of its own („Sichtschutz“) arrives as a stub. Until it
+ * is unlocked the locked tile takes its place; afterwards the content the adapter
+ * handed back is rendered — at the stub's position, under the stub's id. In the
+ * editor the vault merge has already replaced the stub; one that is still there
+ * (no admin session) stays a tile, see LockedWidgetTile.
+ */
+function WidgetFrameGate(props: WidgetFrameProps) {
+    const stub = props.config;
+    const key = stub.pinProtected ? widgetPinKey(stub.id) : '';
+    const entry = useUnlockContentStore((s) => (key ? s.content[key] : undefined));
+    const unlocked = useMemo(() => {
+        if (!key || props.editMode || !entry) return null;
+        const c = entry.content as WidgetConfig | null;
+        if (!c || typeof c !== 'object' || typeof c.type !== 'string') return null;
+        const place: Partial<WidgetConfig> = {};
+        for (const f of WIDGET_PLACE_FIELDS) if (stub[f] !== undefined) Object.assign(place, { [f]: stub[f] });
+        return { ...c, ...place, id: stub.id } as WidgetConfig;
+    }, [key, props.editMode, entry, stub]);
+    if (!key) return <WidgetFrameInner {...props} />;
+    if (unlocked) return <WidgetFrameInner {...props} config={unlocked} />;
+    return <LockedWidgetTile config={stub} editMode={props.editMode} />;
+}
