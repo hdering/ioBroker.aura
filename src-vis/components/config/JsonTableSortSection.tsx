@@ -75,10 +75,11 @@ export function JsonTableSortSection({
     /** Preview note when there are no rows (default: the JSON datapoint's wording). */
     emptyRowsText?: string;
 }) {
+    const t = useT();
     const [open, setOpen] = useState(false);
     const buttonRef = useRef<HTMLButtonElement>(null);
     const labelOf = (key: string) => colDefs.find((c) => c.key === key)?.label || key;
-    const summary = jsonSortSummary(rules, labelOf);
+    const summary = jsonSortSummary(rules, labelOf, t);
 
     return (
         <>
@@ -213,8 +214,9 @@ function JsonTableSortEditor({
                 const open = openIdx === idx;
                 const mode = rule.mode ?? 'auto';
                 const order = rule.order ?? 'asc';
-                const labels = jsonOrderLabels(mode);
-                const modeHint = JSON_SORT_MODES.find((m) => m.value === mode)?.hint;
+                const labels = jsonOrderLabels(mode, t);
+                const modeEntry = JSON_SORT_MODES.find((m) => m.value === mode);
+                const modeHint = modeEntry && t(modeEntry.hintKey);
                 const options = rule.column && !keys.includes(rule.column) ? [...keys, rule.column] : keys;
                 return (
                     <div
@@ -308,7 +310,7 @@ function JsonTableSortEditor({
                                     >
                                         {JSON_SORT_MODES.map((m) => (
                                             <option key={m.value} value={m.value}>
-                                                {m.label}
+                                                {t(m.labelKey)}
                                             </option>
                                         ))}
                                     </select>

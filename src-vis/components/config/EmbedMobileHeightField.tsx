@@ -4,6 +4,7 @@ import {
     resolveEmbedMobileHeight,
     type EmbedMobileHeightMode,
 } from '../../utils/embedMobileHeight';
+import { useT } from '../../i18n';
 
 const iCls = 'w-full text-xs rounded-lg px-2.5 py-2 focus:outline-none';
 const iSty: React.CSSProperties = {
@@ -20,6 +21,7 @@ export function EmbedMobileHeightField({
     options: Record<string, unknown>;
     onChange: (patch: Record<string, unknown>) => void;
 }) {
+    const t = useT();
     const { mode, px } = resolveEmbedMobileHeight(options);
     return (
         <div>
@@ -34,7 +36,7 @@ export function EmbedMobileHeightField({
             >
                 {EMBED_MOBILE_HEIGHT_MODES.map((m) => (
                     <option key={m.value} value={m.value}>
-                        {m.label}
+                        {t(m.labelKey)}
                     </option>
                 ))}
             </select>

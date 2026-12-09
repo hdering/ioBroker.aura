@@ -627,7 +627,7 @@ function EntryValueBody({
 
     // Role-based display for sensors (window, door, motion, smoke, …)
     if (isBoolLike && !hasLabels) {
-        const roleDisplay = getRoleDisplay(entry.role, val);
+        const roleDisplay = getRoleDisplay(entry.role, val, t);
         if (roleDisplay) {
             // A rule beats the role's own colour, exactly like it beats the scale.
             const fill = condColor ?? roleDisplay.color;
@@ -660,7 +660,7 @@ function EntryValueBody({
                     onClick={writable ? guardWrite(() => setState(entry.id, isBool ? !on : on ? 0 : 1)) : undefined}
                     size={18}
                     color={activeColor}
-                    aria-label={on ? trueLabel || 'AN' : falseLabel || 'AUS'}
+                    aria-label={on ? trueLabel || t('toggle.onCaps') : falseLabel || t('toggle.offCaps')}
                 />
             );
             return (
@@ -1021,7 +1021,7 @@ export function ListWidget({ config, editMode }: WidgetProps) {
     // frontend clicks take effect immediately, not only after the config sync.
     // The menu holds the built-ins plus the admin's own presets; a mode that no
     // longer exists (deleted preset) falls back to 'all' instead of hiding all rows.
-    const filterChoices = useMemo(() => buildFilterChoices(opts), [opts]);
+    const filterChoices = useMemo(() => buildFilterChoices(opts, t), [opts, t]);
     const valueFilter = normalizeFilterMode(viewFilter, filterChoices);
 
     // Everything a filter rule / the free-text search may look at for one row: the
@@ -1262,7 +1262,7 @@ export function ListWidget({ config, editMode }: WidgetProps) {
                                     flex: titleAlign === 'left' && statsAlign === 'left' ? '0 1 auto' : '1 1 auto',
                                 }}
                             >
-                                {config.title || 'Statische Liste'}
+                                {config.title || t('widget.list')}
                                 {showCount && entries.length > 0 && (
                                     <span className="ml-1 opacity-50">
                                         ({valueFilter !== 'all' ? `${visibleEntries.length}/` : ''}
@@ -1315,11 +1315,12 @@ export function ListWidget({ config, editMode }: WidgetProps) {
         <div className="flex-1 flex items-center justify-center p-4">
             <p className="text-xs text-center" style={{ color: 'var(--text-secondary)' }}>
                 {entries.length === 0
-                    ? `Noch keine Datenpunkte.${editMode ? ' Bearbeiten → Datenpunkt hinzufügen.' : ''}`
+                    ? t(editMode ? 'list.emptyEdit' : 'list.empty')
                     : filterEmptyText(
                           effectiveFilter,
                           effectiveSearch,
                           filterModeLabel(effectiveFilter, filterChoices),
+                          t,
                       )}
             </p>
         </div>
@@ -1682,7 +1683,7 @@ export function ListWidget({ config, editMode }: WidgetProps) {
                                     ? entrySelectLabel(entry, val, states[(entry.presetsDp ?? '').trim()]?.val)
                                     : null;
                             const useRoleDisplay = !forceSwitch && !forceValue && isBoolLike && !hasLabels;
-                            const roleDisplay = useRoleDisplay ? getRoleDisplay(entry.role, val) : null;
+                            const roleDisplay = useRoleDisplay ? getRoleDisplay(entry.role, val, t) : null;
                             // A badge draws no control, so it evaluates the switch itself —
                             // through the shared rule, so status DP, write values and the
                             // condition mode work here exactly as in the other layouts.

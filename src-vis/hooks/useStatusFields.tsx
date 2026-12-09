@@ -1,5 +1,6 @@
 import type { WidgetConfig } from '../types';
 import type React from 'react';
+import { useT } from '../i18n';
 import {
     STATUS_FIXED_KEYS,
     STATUS_ITEM_CELL_PREFIX,
@@ -28,16 +29,21 @@ interface StatusFields {
  * an icon only shows while its own value is an alarm.
  */
 export function useStatusFields(config: WidgetConfig): StatusFields {
+    const t = useT();
     const { symbols, readings: r } = useStatusSymbols(config);
     const nodeOf = (key: string) => symbols.find((s) => s.key === key)?.node ?? null;
 
     let battery = '';
     if (r.battDpId) {
         if (r.battMode === 'percent') battery = r.battPercent === null ? '–' : `${Math.round(r.battPercent)}%`;
-        else battery = r.isBattLow ? 'Niedrig' : 'OK';
+        else battery = r.isBattLow ? t('statusFields.batteryLow') : t('common.ok');
     }
-    const reach = r.reachDpId ? (r.isUnreach ? 'Nicht erreichbar' : 'Erreichbar') : '';
-    const windowText = r.windowDpId ? (r.isWindowOpen ? 'Fenster offen' : 'Fenster zu') : '';
+    const reach = r.reachDpId ? (r.isUnreach ? t('statusOverview.cat.unreach') : t('statusFields.reachable')) : '';
+    const windowText = r.windowDpId
+        ? r.isWindowOpen
+            ? t('statusBadges.windowOpen')
+            : t('statusFields.windowClosed')
+        : '';
 
     const statusItemCells: Record<string, React.ReactNode> = {};
     for (const s of symbols) {

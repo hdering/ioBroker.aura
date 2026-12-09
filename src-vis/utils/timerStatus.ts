@@ -7,7 +7,33 @@
  * already the typed value that went (or goes) to the target.
  */
 
+import type { TranslationKey } from '../i18n';
 import { parseTimerValue } from './timerValue';
+import { deFallback, type Translate } from './deFallback';
+
+/** German default of the texts below — the widgets pass their `useT()` instead. */
+const timerDe = deFallback({
+    'timer.on': 'Ein',
+    'common.off': 'Aus',
+    'timer.vacation': 'Urlaub',
+    'timer.holiday': 'Feiertag',
+    'cal.day.0': 'So',
+    'cal.day.1': 'Mo',
+    'cal.day.2': 'Di',
+    'cal.day.3': 'Mi',
+    'cal.day.4': 'Do',
+    'cal.day.5': 'Fr',
+    'cal.day.6': 'Sa',
+    'timerStatus.yesterday': 'gestern {time}',
+    'timerStatus.tomorrow': 'morgen {time}',
+    'timerStatus.afterException': 'nach Ausnahme',
+    'timerStatus.reapplied': 'neu angewendet',
+    'timerStatus.rangeEnd': 'Ende Zeitraum',
+    'timerStatus.onCount': '{on}/{total} ein',
+    'timerStatus.paused': 'Pausiert',
+    'timerStatus.autoOn': 'Automatik an',
+    'timerStatus.autoOff': 'Automatik aus',
+});
 
 export type TimerRunSource = 'event' | 'range-end' | 'exception' | 'restore' | 'reapply';
 
@@ -76,12 +102,12 @@ export function classifyTargetValue(v: unknown): TargetKind {
 }
 
 /** Display text of a target value: Ein/Aus, the label from common.states, number with unit. */
-export function formatTimerValue(v: unknown, meta?: TargetMeta): string {
+export function formatTimerValue(v: unknown, meta?: TargetMeta, t: Translate = timerDe): string {
     if (v === null || v === undefined || v === '') return '—';
     const label = meta?.states?.[String(v)];
     if (label) return label;
     const b = asBool(v);
-    if (b !== null) return b ? 'Ein' : 'Aus';
+    if (b !== null) return b ? t('timer.on') : t('common.off');
     if (typeof v === 'number') {
         const n = Number.isInteger(v) ? String(v) : v.toLocaleString('de-DE', { maximumFractionDigits: 2 });
         return meta?.unit ? `${n} ${meta.unit}` : n;
@@ -112,10 +138,8 @@ export function isManualOverride(last: TimerRun | null, val: unknown, lc: number
     return !sameTimerValue(val, last.value);
 }
 
-const WEEKDAY_SHORT = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
-
 /** "07:00", "gestern 22:00", "morgen 06:30", "Sa 09:00", "24.12. 08:00". */
-export function formatRunTime(ts: number, now: number = Date.now()): string {
+export function formatRunTime(ts: number, now: number = Date.now(), t: Translate = timerDe): string {
     const d = new Date(ts);
     const hm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
     const n = new Date(now);
@@ -125,47 +149,52 @@ export function formatRunTime(ts: number, now: number = Date.now()): string {
             86400000,
     );
     if (dayDiff === 0) return hm;
-    if (dayDiff === -1) return `gestern ${hm}`;
-    if (dayDiff === 1) return `morgen ${hm}`;
-    if (dayDiff > 1 && dayDiff < 7) return `${WEEKDAY_SHORT[d.getDay()]} ${hm}`;
+    if (dayDiff === -1) return t('timerStatus.yesterday', { time: hm });
+    if (dayDiff === 1) return t('timerStatus.tomorrow', { time: hm });
+    if (dayDiff > 1 && dayDiff < 7) return `${t(`cal.day.${d.getDay()}` as TranslationKey)} ${hm}`;
     return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}. ${hm}`;
 }
 
 /** Why the scheduler wrote — empty for a regular event. */
-export function runSourceText(run: TimerRun): string {
+export function runSourceText(run: TimerRun, t: Translate = timerDe): string {
     switch (run.source) {
         case 'exception':
-            return run.label === 'vacation exception' ? 'Urlaub' : 'Feiertag';
+            return run.label === 'vacation exception' ? t('timer.vacation') : t('timer.holiday');
         case 'restore':
-            return 'nach Ausnahme';
+            return t('timerStatus.afterException');
         case 'reapply':
-            return 'neu angewendet';
+            return t('timerStatus.reapplied');
         case 'range-end':
-            return 'Ende Zeitraum';
+            return t('timerStatus.rangeEnd');
         default:
             return '';
     }
 }
 
 /** "07:00 → Ein" (+ " · Urlaub"), for the status line and tooltips. */
-export function formatRun(run: TimerRun, meta?: TargetMeta, now?: number): string {
-    const head = formatRunTime(run.ts, now);
-    const val = run.value === null ? '' : ` → ${formatTimerValue(run.value, meta)}`;
-    const why = runSourceText(run);
+export function formatRun(run: TimerRun, meta?: TargetMeta, now?: number, t: Translate = timerDe): string {
+    const head = formatRunTime(run.ts, now, t);
+    const val = run.value === null ? '' : ` → ${formatTimerValue(run.value, meta, t)}`;
+    const why = runSourceText(run, t);
     return `${head}${val}${why ? ` · ${why}` : ''}`;
 }
 
 /** Summary of all targets: one target shows its value, several switches "2/3 ein". */
-export function summarizeTargets(values: unknown[], meta?: TargetMeta): { kind: TargetKind; text: string } | null {
+export function summarizeTargets(
+    values: unknown[],
+    meta?: TargetMeta,
+    t: Translate = timerDe,
+): { kind: TargetKind; text: string } | null {
     if (values.length === 0) return null;
-    if (values.length === 1) return { kind: classifyTargetValue(values[0]), text: formatTimerValue(values[0], meta) };
+    if (values.length === 1)
+        return { kind: classifyTargetValue(values[0]), text: formatTimerValue(values[0], meta, t) };
     const kinds = values.map(classifyTargetValue);
     if (kinds.every((k) => k === 'on' || k === 'off')) {
         const on = kinds.filter((k) => k === 'on').length;
-        return { kind: on > 0 ? 'on' : 'off', text: `${on}/${values.length} ein` };
+        return { kind: on > 0 ? 'on' : 'off', text: t('timerStatus.onCount', { on, total: values.length }) };
     }
     // Mixed or numeric targets: the first one stands for the group.
-    return { kind: kinds[0], text: `${formatTimerValue(values[0], meta)} +${values.length - 1}` };
+    return { kind: kinds[0], text: `${formatTimerValue(values[0], meta, t)} +${values.length - 1}` };
 }
 
 // ── Folded header (#1075) ─────────────────────────────────────────────────────
@@ -194,9 +223,9 @@ export function timerRunIds(
 }
 
 /** "06:30 → Ein" — the folded header has no room for the reason. */
-export function formatRunShort(run: TimerRun, meta?: TargetMeta, now?: number): string {
-    const head = formatRunTime(run.ts, now);
-    return run.value === null ? head : `${head} → ${formatTimerValue(run.value, meta)}`;
+export function formatRunShort(run: TimerRun, meta?: TargetMeta, now?: number, t: Translate = timerDe): string {
+    const head = formatRunTime(run.ts, now, t);
+    return run.value === null ? head : `${head} → ${formatTimerValue(run.value, meta, t)}`;
 }
 
 export type TimerHeaderKey = 'timer:target' | 'timer:next' | 'timer:last' | 'timer:enabled';
@@ -235,6 +264,8 @@ export interface TimerHeaderInput {
     enabled: boolean;
     meta?: TargetMeta;
     now?: number;
+    /** Translator of the texts; German when omitted. */
+    t?: Translate;
 }
 
 export interface TimerHeaderValue {
@@ -247,29 +278,31 @@ export interface TimerHeaderValue {
 
 /** One value of the folded header; null when there is nothing to say (no value yet, no next run). */
 export function timerHeaderValue(key: string, input: TimerHeaderInput): TimerHeaderValue | null {
+    const t = input.t ?? timerDe;
     switch (key) {
         case 'timer:target': {
             const vals = input.targetValues;
             if (!vals.some((v) => v !== undefined && v !== null)) return null;
-            const sum = summarizeTargets(vals, input.meta);
+            const sum = summarizeTargets(vals, input.meta, t);
             if (!sum) return null;
             const manual = isManualOverride(input.lastRun, input.primaryVal, input.primaryLc);
             return { text: sum.text, color: TARGET_KIND_COLOR[sum.kind], icon: manual ? 'lucide:hand' : undefined };
         }
         case 'timer:next': {
             // Master switch off: nothing will switch — say so instead of an empty gap.
-            if (!input.enabled) return { text: 'Pausiert', color: 'var(--text-secondary)', icon: 'lucide:pause' };
+            if (!input.enabled)
+                return { text: t('timerStatus.paused'), color: 'var(--text-secondary)', icon: 'lucide:pause' };
             if (!input.nextRun) return null;
-            return { text: formatRunShort(input.nextRun, input.meta, input.now), icon: 'lucide:clock' };
+            return { text: formatRunShort(input.nextRun, input.meta, input.now, t), icon: 'lucide:clock' };
         }
         case 'timer:last':
             return input.lastRun
-                ? { text: formatRunShort(input.lastRun, input.meta, input.now), icon: 'lucide:check' }
+                ? { text: formatRunShort(input.lastRun, input.meta, input.now, t), icon: 'lucide:check' }
                 : null;
         case 'timer:enabled':
             return input.enabled
-                ? { text: 'Automatik an', color: 'var(--accent-green)' }
-                : { text: 'Automatik aus', color: 'var(--text-secondary)' };
+                ? { text: t('timerStatus.autoOn'), color: 'var(--accent-green)' }
+                : { text: t('timerStatus.autoOff'), color: 'var(--text-secondary)' };
         default:
             return null;
     }

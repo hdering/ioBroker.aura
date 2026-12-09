@@ -615,7 +615,11 @@ export function ThermostatWidget({ config }: WidgetProps) {
                         actualSlash: actual !== null ? `/ ${formatNum(actual, decimals, numFmt)}°C` : '',
                         actualLine:
                             actual !== null ? `${t('thermo.actual')} ${formatNum(actual, decimals, numFmt)}°C` : '',
-                        status: isHeating ? 'Heizend' : isCooling ? 'Kühlend' : 'Inaktiv',
+                        status: isHeating
+                            ? t('thermo.status.heating')
+                            : isCooling
+                              ? t('thermo.status.cooling')
+                              : t('thermo.status.idle'),
                         battery,
                         reach,
                         window: windowText,

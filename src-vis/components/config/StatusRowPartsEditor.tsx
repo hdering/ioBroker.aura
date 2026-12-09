@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUp, RotateCcw } from 'lucide-react';
 import {
-    ROW_PART_LABELS,
+    rowPartLabel,
     defaultRowParts,
     isDefaultRowParts,
     resolveRowParts,
@@ -10,6 +10,7 @@ import {
     type StatusRowPartKey,
     type StatusRowSlot,
 } from '../../utils/statusOverview';
+import { useT } from '../../i18n';
 import { Unavailable } from './Unavailable';
 
 /** Parts whose visibility already has its own option — the checkbox writes that one. */
@@ -51,6 +52,7 @@ export function StatusRowPartsEditor({
     layout: string;
     set: (patch: Partial<StatusOverviewOptions>) => void;
 }) {
+    const t = useT();
     const base = defaultRowParts(layout);
     const parts = resolveRowParts(opts.rowParts, base);
     const isTable = layout === 'table';
@@ -131,7 +133,7 @@ export function StatusRowPartsEditor({
                                 style={btnStyle}
                                 disabled={i === 0}
                                 onClick={() => move(i, -1)}
-                                aria-label={`${ROW_PART_LABELS[p.key]} nach oben`}
+                                aria-label={`${rowPartLabel(p.key, t)} nach oben`}
                             >
                                 <ArrowUp size={12} />
                             </button>
@@ -141,7 +143,7 @@ export function StatusRowPartsEditor({
                                 style={btnStyle}
                                 disabled={i === parts.length - 1}
                                 onClick={() => move(i, 1)}
-                                aria-label={`${ROW_PART_LABELS[p.key]} nach unten`}
+                                aria-label={`${rowPartLabel(p.key, t)} nach unten`}
                             >
                                 <ArrowDown size={12} />
                             </button>
@@ -157,7 +159,7 @@ export function StatusRowPartsEditor({
                                     onChange={() => toggle(i)}
                                     style={{ accentColor: 'var(--accent)' }}
                                 />
-                                <span className="truncate">{ROW_PART_LABELS[p.key]}</span>
+                                <span className="truncate">{rowPartLabel(p.key, t)}</span>
                             </label>
                             <select
                                 value={p.slot}

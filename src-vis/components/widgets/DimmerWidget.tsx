@@ -16,6 +16,7 @@ import { evaluateClause } from '../../utils/conditionEval';
 import { controlValueTransform } from '../../utils/valueTransform';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
 import { useScaledPx } from '../../contexts/UiScaleContext';
+import { useT } from '../../i18n';
 
 function parseVal(raw: string | undefined, fallback: boolean): boolean | number | string {
     if (raw === undefined || raw === '') return fallback;
@@ -27,6 +28,7 @@ function parseVal(raw: string | undefined, fallback: boolean): boolean | number 
 }
 
 export function DimmerWidget({ config }: WidgetProps) {
+    const t = useT();
     const o = config.options ?? {};
     // An optional status DP supplies the shown level; writes still go to the main DP (#828).
     const { value } = useReadBackDatapoint(config.datapoint, o.statusDp);
@@ -143,7 +145,7 @@ export function DimmerWidget({ config }: WidgetProps) {
             onClick={handleToggle}
             className="aura-widget-action nodrag flex items-center justify-center shrink-0 transition-transform hover:scale-110 focus:outline-none"
             style={{ background: 'transparent', border: 'none', cursor: 'pointer', padding: 0 }}
-            aria-label={isOn ? 'AN' : 'AUS'}
+            aria-label={isOn ? t('toggle.onCaps') : t('toggle.offCaps')}
         >
             <StateIcon size={controlIconSize} style={{ color: stateColor }} />
         </button>
@@ -170,7 +172,7 @@ export function DimmerWidget({ config }: WidgetProps) {
             size={24}
             color={(o.onColor as string) || undefined}
             className="aura-widget-action nodrag"
-            aria-label={isOn ? 'AN' : 'AUS'}
+            aria-label={isOn ? t('toggle.onCaps') : t('toggle.offCaps')}
         />
     );
     const toggleBtn = showToggle && (isIconMode ? iconToggleBtn : isCheckboxMode ? checkboxToggleBtn : sliderToggleBtn);
@@ -265,8 +267,8 @@ export function DimmerWidget({ config }: WidgetProps) {
                 }}
                 extraFields={{
                     level: `${displayLevel}%`,
-                    status: level === 0 ? 'Aus' : level === 100 ? 'Voll' : `${level}%`,
-                    on: isOn ? 'Ein' : 'Aus',
+                    status: level === 0 ? t('common.off') : level === 100 ? t('dimmer.full') : `${level}%`,
+                    on: isOn ? t('dimmer.on') : t('common.off'),
                     battery,
                     reach,
                 }}

@@ -15,15 +15,16 @@ import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { NS } from '../../utils/namespace';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
 import { useScaledPx } from '../../contexts/UiScaleContext';
+import { useT, type TranslationKey } from '../../i18n';
 
 // ── Types ───────────────────────────────────────────────────────────────────
 
 type FilterMode = 'all' | 'running' | 'stopped';
 
-const FILTER_LABELS: Record<FilterMode, string> = {
-    all: 'Alle',
-    running: 'Läuft',
-    stopped: 'Gestoppt',
+const FILTER_LABELS: Record<FilterMode, TranslationKey> = {
+    all: 'scriptStatus.filter.all',
+    running: 'scriptStatus.filter.running',
+    stopped: 'scriptStatus.filter.stopped',
 };
 
 interface ScriptInstance {
@@ -104,9 +105,10 @@ function ScriptRow({
     index: number;
     onToggle: (script: ScriptInstance, next: boolean) => void;
 }) {
+    const t = useT();
     const [busy, setBusy] = useState(false);
     const statusColor = enabled ? '#22c55e' : '#ef4444';
-    const statusLabel = enabled ? 'läuft' : 'gestoppt';
+    const statusLabel = enabled ? t('scriptStatus.state.running') : t('scriptStatus.state.stopped');
     const eng = shortEngine(script.engineType);
     const engColor = engineColor(eng);
 
@@ -192,7 +194,7 @@ function ScriptRow({
                         opacity: busy ? 0.5 : 1,
                         cursor: busy ? 'default' : 'pointer',
                     }}
-                    title={enabled ? 'Skript stoppen' : 'Skript starten'}
+                    title={enabled ? t('scriptStatus.stop') : t('scriptStatus.start')}
                 >
                     {enabled ? (
                         <Square size={14} className={busy ? 'animate-pulse' : ''} fill="currentColor" />
@@ -208,6 +210,7 @@ function ScriptRow({
 // ── Main widget ─────────────────────────────────────────────────────────────
 
 export function ScriptStatusWidget({ config }: WidgetProps) {
+    const t = useT();
     const writeLocked = useWidgetWriteLock();
     const pinGate = useWidgetPinGate();
     const o = config.options ?? {};
@@ -305,16 +308,16 @@ export function ScriptStatusWidget({ config }: WidgetProps) {
     // Action — go through aura backend so we have a permission gate.
     const handleResult = (label: string, result: unknown): boolean => {
         if (result && typeof result === 'object' && '__timeout' in (result as object)) {
-            setActionError(`${label}: keine Antwort von ${auraInstance} (30 s)`);
+            setActionError(t('scriptStatus.noAnswer', { label, instance: auraInstance }));
             return false;
         }
         if (typeof result === 'string') {
-            setActionError(`${label}: ${result === 'permissionError' ? 'Berechtigung verweigert' : result}`);
+            setActionError(`${label}: ${result === 'permissionError' ? t('scriptStatus.permissionDenied') : result}`);
             return false;
         }
         const r = result as { ok?: boolean; error?: string } | null;
         if (!r?.ok) {
-            setActionError(`${label}: ${r?.error ?? 'fehlgeschlagen'}`);
+            setActionError(`${label}: ${r?.error ?? t('scriptStatus.failed')}`);
             return false;
         }
         return true;
@@ -330,7 +333,14 @@ export function ScriptStatusWidget({ config }: WidgetProps) {
             sendToDirect(auraInstance, 'setScriptEnabled', { id: s.id, enabled: next }),
         );
         if (result === null) return;
-        if (handleResult(`${next ? 'Start' : 'Stopp'} ${s.shortId}`, result)) {
+        if (
+            handleResult(
+                next
+                    ? t('scriptStatus.startAction', { id: s.shortId })
+                    : t('scriptStatus.stopAction', { id: s.shortId }),
+                result,
+            )
+        ) {
             // Optimistic update — state subscription will confirm shortly after.
             setScripts((prev) => prev.map((p) => (p.id === s.id ? { ...p, enabled: next } : p)));
             // Bust the cached object so next read sees fresh common.enabled.
@@ -403,7 +413,7 @@ export function ScriptStatusWidget({ config }: WidgetProps) {
                                     textAlign: titleAlign as React.CSSProperties['textAlign'],
                                 }}
                             >
-                                {config.title || 'Skript-Status'}
+                                {config.title || t('scriptStatus.title')}
                             </p>
                         )}
                         <HeaderSlotsInline />
@@ -423,7 +433,9 @@ export function ScriptStatusWidget({ config }: WidgetProps) {
                     {counts.stopped}
                 </span>
                 <span className="ml-auto opacity-70">
-                    {counts.total} Skript{counts.total === 1 ? '' : 'e'}
+                    {counts.total === 1
+                        ? t('scriptStatus.scriptCount', { n: counts.total })
+                        : t('scriptStatus.scriptsCount', { n: counts.total })}
                 </span>
             </div>
 
@@ -455,7 +467,7 @@ export function ScriptStatusWidget({ config }: WidgetProps) {
                                     border: `1px solid ${active ? 'var(--accent)' : 'var(--app-border)'}`,
                                 }}
                             >
-                                {FILTER_LABELS[f]} <span className="opacity-70">{count}</span>
+                                {t(FILTER_LABELS[f])} <span className="opacity-70">{count}</span>
                             </button>
                         );
                     })}
@@ -470,7 +482,7 @@ export function ScriptStatusWidget({ config }: WidgetProps) {
                                 border: '1px solid var(--app-border)',
                             }}
                         >
-                            <option value="">Alle Ordner</option>
+                            <option value="">{t('scriptStatus.allFolders')}</option>
                             {groups.map((g) => (
                                 <option key={g} value={g}>
                                     {g}
@@ -513,7 +525,7 @@ export function ScriptStatusWidget({ config }: WidgetProps) {
                     <button
                         onClick={() => setActionError(null)}
                         className="shrink-0 opacity-70 hover:opacity-100"
-                        title="Schließen"
+                        title={t('common.close')}
                     >
                         ×
                     </button>
@@ -529,15 +541,15 @@ export function ScriptStatusWidget({ config }: WidgetProps) {
                     >
                         {connected ? (
                             scripts.length === 0 ? (
-                                <>Keine Skripte gefunden</>
+                                <>{t('scriptStatus.noScripts')}</>
                             ) : (
                                 <>
                                     <AlertTriangle size={14} />
-                                    Keine Treffer
+                                    {t('scriptStatus.noMatches')}
                                 </>
                             )
                         ) : (
-                            <>Nicht verbunden</>
+                            <>{t('scriptStatus.notConnected')}</>
                         )}
                     </div>
                 ) : (

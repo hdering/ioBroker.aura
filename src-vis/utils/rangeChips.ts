@@ -16,6 +16,23 @@
  * #1036): `2y/M` shows two years as monthly bars. Codes: `h` `d` `w` `M` `q` `y` and `auto`.
  */
 import type { DeltaBucketSetting, EChartTimeRange } from '../hooks/useMultiSeriesData';
+import type { TranslationKey } from '../i18n';
+import { deFallback, type Translate } from './deFallback';
+
+/** German default of the captions — the widgets pass their `useT()` instead. */
+const rangeDe = deFallback({
+    'rangeChips.label.m': '{n} Min',
+    'rangeChips.label.h': '{n} Std',
+    'rangeChips.label.d.one': '{n} Tag',
+    'rangeChips.label.d.other': '{n} Tage',
+    'rangeChips.label.w.one': '{n} Woche',
+    'rangeChips.label.w.other': '{n} Wochen',
+    'rangeChips.label.M.one': '{n} Monat',
+    'rangeChips.label.M.other': '{n} Monate',
+    'rangeChips.label.y.one': '{n} Jahr',
+    'rangeChips.label.y.other': '{n} Jahre',
+    'rangeChips.total': 'Gesamt',
+});
 
 /** Interval code of a token → bucket. Case matters for `M` (month) vs. a minute, as in the ranges. */
 const BUCKET_CODES: Record<string, DeltaBucketSetting> = {
@@ -115,32 +132,28 @@ export function unitSpanMs(value: number, unit: RangeUnit, now: number = Date.no
 }
 
 /** Caption of a range; presets keep their established labels. */
-export function rangeLabel(value: number, unit: RangeUnit): string {
-    const one = value === 1;
-    switch (unit) {
-        case 'm':
-            return `${value} Min`;
-        case 'h':
-            return `${value} Std`;
-        case 'd':
-            return `${value} ${one ? 'Tag' : 'Tage'}`;
-        case 'w':
-            return `${value} ${one ? 'Woche' : 'Wochen'}`;
-        case 'M':
-            return `${value} ${one ? 'Monat' : 'Monate'}`;
-        case 'y':
-            return `${value} ${one ? 'Jahr' : 'Jahre'}`;
-    }
+export function rangeLabel(value: number, unit: RangeUnit, t: Translate = rangeDe): string {
+    const n = value;
+    if (unit === 'm' || unit === 'h') return t(`rangeChips.label.${unit}` as TranslationKey, { n });
+    return t(`rangeChips.label.${unit}.${value === 1 ? 'one' : 'other'}` as TranslationKey, { n });
 }
 
+/** Caption of a built-in preset (`24h` → "24 Std", `total` → "Gesamt"). */
+export function presetRangeLabel(range: Exclude<EChartTimeRange, 'custom'>, t: Translate = rangeDe): string {
+    if (range === 'total') return t('rangeChips.total');
+    const m = /^(\d+)(h|d|y)$/.exec(range);
+    return m ? rangeLabel(Number(m[1]), m[2] as RangeUnit, t) : range;
+}
+
+/** German captions of the presets — UI code uses presetRangeLabel(range, t) instead. */
 export const PRESET_LABELS: Record<Exclude<EChartTimeRange, 'custom'>, string> = {
-    '1h': '1 Std',
-    '6h': '6 Std',
-    '24h': '24 Std',
-    '7d': '7 Tage',
-    '30d': '30 Tage',
-    '1y': '1 Jahr',
-    total: 'Gesamt',
+    '1h': presetRangeLabel('1h'),
+    '6h': presetRangeLabel('6h'),
+    '24h': presetRangeLabel('24h'),
+    '7d': presetRangeLabel('7d'),
+    '30d': presetRangeLabel('30d'),
+    '1y': presetRangeLabel('1y'),
+    total: presetRangeLabel('total'),
 };
 
 /**
@@ -158,7 +171,7 @@ export function chipKeyOf(base: string, lead?: string): string {
 }
 
 /** One token → chip, or null when it is not a valid range. */
-export function parseRangeToken(raw: unknown): RangeChip | null {
+export function parseRangeToken(raw: unknown, t: Translate = rangeDe): RangeChip | null {
     if (typeof raw !== 'string') return null;
     const eq = raw.indexOf('=');
     const full = (eq >= 0 ? raw.slice(0, eq) : raw).trim();
@@ -168,7 +181,7 @@ export function parseRangeToken(raw: unknown): RangeChip | null {
     if (slash >= 0) {
         const bucket = parseBucketCode(full.slice(slash + 1));
         if (!bucket) return null;
-        const chip = parseRangeToken(full.slice(0, slash) + (eq >= 0 ? `=${caption}` : ''));
+        const chip = parseRangeToken(full.slice(0, slash) + (eq >= 0 ? `=${caption}` : ''), t);
         return chip && { ...chip, bucket };
     }
     const plus = full.indexOf('+');
@@ -179,13 +192,13 @@ export function parseRangeToken(raw: unknown): RangeChip | null {
         if (!l) return null;
         lead = `${Number(l[1])}${l[2]}`;
     }
-    const chip = parseRangeBody(body, caption);
+    const chip = parseRangeBody(body, caption, t);
     return chip && lead !== undefined ? { ...chip, key: chipKeyOf(chip.key, lead), lead } : chip;
 }
 
-function parseRangeBody(body: string, caption: string): RangeChip | null {
+function parseRangeBody(body: string, caption: string, t: Translate): RangeChip | null {
     if (/^(total|gesamt|all)$/i.test(body)) {
-        return { key: 'total', range: 'total', label: caption || PRESET_LABELS.total };
+        return { key: 'total', range: 'total', label: caption || presetRangeLabel('total', t) };
     }
     // Case matters for the unit: `M` is a month, a lowercase `m` a minute.
     const m = /^(\d{1,3})\s*(m|h|d|w|M|y)$/.exec(body);
@@ -195,19 +208,19 @@ function parseRangeBody(body: string, caption: string): RangeChip | null {
     const unit = m[2] as RangeUnit;
     const key = `${value}${unit}`;
     const preset = PRESET_TOKENS.find((p) => p === key);
-    if (preset) return { key, range: preset, label: caption || PRESET_LABELS[preset] };
-    return { key, range: 'custom', value, unit, label: caption || rangeLabel(value, unit) };
+    if (preset) return { key, range: preset, label: caption || presetRangeLabel(preset, t) };
+    return { key, range: 'custom', value, unit, label: caption || rangeLabel(value, unit, t) };
 }
 
 /**
  * The configured chip list — an array of tokens or one string separated by commas, semicolons or line breaks. Invalid
  * tokens are dropped, duplicates keep their first position. Empty = the widget's built-in chips.
  */
-export function parseRangeChips(raw: unknown): RangeChip[] {
+export function parseRangeChips(raw: unknown, t: Translate = rangeDe): RangeChip[] {
     const list = Array.isArray(raw) ? raw : typeof raw === 'string' ? raw.split(/[,;\n]+/) : [];
     const out: RangeChip[] = [];
     for (const item of list) {
-        const chip = parseRangeToken(item);
+        const chip = parseRangeToken(item, t);
         if (chip && !out.some((c) => c.key === chip.key)) out.push(chip);
     }
     return out;

@@ -17,10 +17,11 @@ import { formatNum, type NumberFormat } from '../../utils/formatValue';
 import { autoScaleUnit, autoUnitDecimals } from '../../utils/valueTransform';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { lucidePascalToIconify } from '../../utils/iconifyLoader';
-import { RANGE_LABELS } from '../../hooks/useChartHistory';
+import { chartRangeLabel } from '../../hooks/useChartHistory';
 import type { EChartTimeRange } from '../../hooks/useMultiSeriesData';
 import { useEnergyBalanceValues, type EnergyEntry } from '../../hooks/useEnergyBalanceValues';
 import { AuraIcon } from '../common/AuraIcon';
+import { useT } from '../../i18n';
 import { parseRangeChips, rangeKey, rangeLabel, type RangeChip, type RangeUnit } from '../../utils/rangeChips';
 import { useChartNav } from '../../hooks/useChartNav';
 import {
@@ -248,6 +249,7 @@ function useBoundBars(bars: EnergyBar[], config: WidgetConfig): EnergyBar[] {
 }
 
 export function EnergiebilanzWidget({ config, editMode }: WidgetProps) {
+    const t = useT();
     const { subscribe, connected } = useIoBroker();
     const { defaultDecimals, numberFormat: globalNumFmt } = useGlobalSettingsStore();
 
@@ -294,7 +296,7 @@ export function EnergiebilanzWidget({ config, editMode }: WidgetProps) {
 
     // Own chips (issue #871) replace the preset toggles, same notation as the advanced chart.
     // `total` is left out: it would need the recording start probed per entry first.
-    const userChips = parseRangeChips(o.rangeChips).filter((c) => c.range !== 'total');
+    const userChips = parseRangeChips(o.rangeChips, t).filter((c) => c.range !== 'total');
     const chipList: RangeChip[] =
         userChips.length > 0
             ? userChips
@@ -305,9 +307,9 @@ export function EnergiebilanzWidget({ config, editMode }: WidgetProps) {
                             range: 'custom' as const,
                             value: cfgCustomVal,
                             unit: cfgCustomUnit,
-                            label: rangeLabel(cfgCustomVal, cfgCustomUnit),
+                            label: rangeLabel(cfgCustomVal, cfgCustomUnit, t),
                         }
-                      : { key: r, range: r, label: RANGE_LABELS[r] },
+                      : { key: r, range: r, label: chartRangeLabel(r, t) },
               );
     // A configured default that is not among the own chips would leave no chip lit — start on
     // the first one instead.
@@ -403,7 +405,7 @@ export function EnergiebilanzWidget({ config, editMode }: WidgetProps) {
                 className="w-full h-full flex items-center justify-center text-center px-3"
                 style={{ color: 'var(--text-secondary)', fontSize: 12 }}
             >
-                Keine Gruppen konfiguriert – im Editor Gruppen und Datenpunkte hinzufügen.
+                {t('energyBalance.noGroups')}
             </div>
         );
     }

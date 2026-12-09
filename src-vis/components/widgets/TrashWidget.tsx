@@ -31,25 +31,34 @@ import {
 } from '../layout/HeaderSlotsContext';
 import { ListHeaderBox, LIST_TITLE_CLS } from '../layout/ListHeaderBox';
 import { useScaledPx } from '../../contexts/UiScaleContext';
+import { t as tStatic, useT, type TranslationKey } from '../../i18n';
 
 // ── Icon registry ──────────────────────────────────────────────────────────
 
-export const TRASH_ICON_OPTIONS: { name: string; label: string }[] = [
-    { name: 'Trash2', label: 'Restmüll' },
-    { name: 'Newspaper', label: 'Papier' },
-    { name: 'Archive', label: 'Altpapier / Pappe' },
-    { name: 'Leaf', label: 'Bio / Grünschnitt' },
-    { name: 'TreeDeciduous', label: 'Grünschnitt' },
-    { name: 'Scissors', label: 'Grünschnitt (Scheren)' },
-    { name: 'Recycle', label: 'Recycling' },
-    { name: 'Package', label: 'Verpackung / Pappe' },
-    { name: 'ShoppingBag', label: 'Gelber Sack' },
-    { name: 'GlassWater', label: 'Glas (hell)' },
-    { name: 'Wine', label: 'Glas (dunkel)' },
-    { name: 'Battery', label: 'Batterien / Elektro' },
-    { name: 'Flame', label: 'Sondermüll' },
-    { name: 'Truck', label: 'Sperrmüll' },
+const TRASH_ICON_KEYS: { name: string; key: TranslationKey }[] = [
+    { name: 'Trash2', key: 'trash.icon.residual' },
+    { name: 'Newspaper', key: 'trash.icon.paper' },
+    { name: 'Archive', key: 'trash.icon.cardboard' },
+    { name: 'Leaf', key: 'trash.icon.bioGreen' },
+    { name: 'TreeDeciduous', key: 'trash.icon.green' },
+    { name: 'Scissors', key: 'trash.icon.greenScissors' },
+    { name: 'Recycle', key: 'trash.icon.recycling' },
+    { name: 'Package', key: 'trash.icon.packaging' },
+    { name: 'ShoppingBag', key: 'trash.icon.yellowBag' },
+    { name: 'GlassWater', key: 'trash.icon.glassClear' },
+    { name: 'Wine', key: 'trash.icon.glassDark' },
+    { name: 'Battery', key: 'trash.icon.battery' },
+    { name: 'Flame', key: 'trash.icon.hazardous' },
+    { name: 'Truck', key: 'trash.icon.bulky' },
 ];
+
+/** Icon picker entries; `label` is translated on every read (picker tooltip only). */
+export const TRASH_ICON_OPTIONS: { name: string; label: string }[] = TRASH_ICON_KEYS.map(({ name, key }) => ({
+    name,
+    get label() {
+        return tStatic(key);
+    },
+}));
 
 export const ICON_MAP: Record<string, LucideIcon> = {
     Trash2,
@@ -142,6 +151,7 @@ export function TrashWidget({ config }: WidgetProps) {
     const titleAlign = (opts.titleAlign as string) ?? 'left';
     const WidgetIcon = getWidgetIcon(opts.icon as string | undefined, Truck);
     const hasHeaderItems = useHasHeaderItems();
+    const t = useT();
 
     if (bins.length === 0) {
         return (
@@ -179,7 +189,7 @@ export function TrashWidget({ config }: WidgetProps) {
                     style={{ color: 'var(--text-secondary)' }}
                 >
                     <Truck size={32} strokeWidth={1} />
-                    <span className="text-xs opacity-60">Keine Tonnen konfiguriert</span>
+                    <span className="text-xs opacity-60">{t('trash.noBins')}</span>
                 </div>
             </div>
         );
@@ -237,6 +247,7 @@ export function TrashConfig({
     config: WidgetConfig;
     onConfigChange: (c: WidgetConfig) => void;
 }) {
+    const t = useT();
     const [pickerBinId, setPickerBinId] = useState<string | null>(null);
 
     const bins: TrashBin[] = (config.options?.bins as TrashBin[]) ?? [];
@@ -316,7 +327,7 @@ export function TrashConfig({
                                     className="text-xs font-medium flex-1 truncate"
                                     style={{ color: 'var(--text-primary)' }}
                                 >
-                                    {bin.name || `Tonne ${idx + 1}`}
+                                    {bin.name || t('trash.cfg.binN', { n: idx + 1 })}
                                 </span>
                                 <div className="flex gap-1 shrink-0">
                                     <button
@@ -362,13 +373,13 @@ export function TrashConfig({
                             {/* Bezeichnung */}
                             <div>
                                 <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                                    Bezeichnung
+                                    {t('trash.cfg.name')}
                                 </label>
                                 <input
                                     type="text"
                                     value={bin.name}
                                     onChange={(e) => updateBin(bin.id, { name: e.target.value })}
-                                    placeholder="z.B. Restmüll"
+                                    placeholder={t('trash.cfg.namePlaceholder')}
                                     className={iCls}
                                     style={iSty}
                                 />
@@ -377,7 +388,7 @@ export function TrashConfig({
                             {/* Icon picker */}
                             <div>
                                 <label className="text-[11px] mb-1.5 block" style={{ color: 'var(--text-secondary)' }}>
-                                    Icon
+                                    {t('trash.cfg.icon')}
                                 </label>
                                 <div className="grid grid-cols-7 gap-1">
                                     {TRASH_ICON_OPTIONS.map((opt) => {
@@ -410,7 +421,7 @@ export function TrashConfig({
                             {/* Farbe */}
                             <div>
                                 <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                                    Farbe
+                                    {t('trash.cfg.color')}
                                 </label>
                                 <div className="flex gap-2 items-center">
                                     <ColorPicker
@@ -433,14 +444,14 @@ export function TrashConfig({
                             {/* Datenpunkt */}
                             <div>
                                 <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                                    Datenpunkt (true/false)
+                                    {t('trash.cfg.datapoint')}
                                 </label>
                                 <div className="flex gap-1.5">
                                     <input
                                         type="text"
                                         value={bin.datapoint}
                                         onChange={(e) => updateBin(bin.id, { datapoint: e.target.value })}
-                                        placeholder="z.B. trashschedule.0.type1.active"
+                                        placeholder={t('trash.cfg.dpPlaceholder')}
                                         className={`flex-1 ${iCls} font-mono min-w-0`}
                                         style={iSty}
                                     />
@@ -452,7 +463,7 @@ export function TrashConfig({
                                             color: 'var(--text-secondary)',
                                             border: '1px solid var(--app-border)',
                                         }}
-                                        title="Aus ioBroker wählen"
+                                        title={t('widgets.fromIoBroker')}
                                     >
                                         <Database size={13} />
                                     </button>
@@ -462,7 +473,7 @@ export function TrashConfig({
                             {/* Ausblenden wenn */}
                             <div>
                                 <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                                    Icon ausblenden wenn Wert ist
+                                    {t('trash.cfg.hideWhen')}
                                 </label>
                                 <select
                                     value={bin.hideWhen}
@@ -472,9 +483,9 @@ export function TrashConfig({
                                     className={iCls}
                                     style={{ ...iSty, cursor: 'pointer' }}
                                 >
-                                    <option value="false">false — anzeigen wenn aktiv (Abholungstag)</option>
-                                    <option value="true">true — anzeigen wenn inaktiv</option>
-                                    <option value="never">Nie — immer anzeigen (gedimmt wenn inaktiv)</option>
+                                    <option value="false">{t('trash.cfg.hideWhenFalse')}</option>
+                                    <option value="true">{t('trash.cfg.hideWhenTrue')}</option>
+                                    <option value="never">{t('trash.cfg.hideWhenNever')}</option>
                                 </select>
                             </div>
                         </div>
@@ -490,7 +501,7 @@ export function TrashConfig({
                         border: '1px solid var(--app-border)',
                     }}
                 >
-                    + Tonne / Gelber Sack hinzufügen
+                    {t('trash.cfg.addBin')}
                 </button>
             </div>
         </>

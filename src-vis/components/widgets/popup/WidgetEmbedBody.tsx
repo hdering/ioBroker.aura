@@ -8,6 +8,7 @@ import { DEFAULT_POPUP_PADDING } from '../../../store/popupConfigStore';
 import { stripRenderOverrides } from '../../../utils/conditionSet';
 import { WidgetFrame } from '../../layout/WidgetFrame';
 import { defaultActionForConfig } from '../../config/ClickActionEditor';
+import { useT } from '../../../i18n';
 
 interface Props {
     widget: WidgetConfig;
@@ -26,6 +27,7 @@ const NO_REMOVE = () => undefined;
 
 export function WidgetEmbedBody({ widget, action, allWidgets, padding = DEFAULT_POPUP_PADDING, fill = false }: Props) {
     // By id, not updateWidget: the target may sit on any tab, not the store's active one (#731).
+    const t = useT();
     const updateWidgetById = useDashboardStore((s) => s.updateWidgetById);
     // Grid pitch — read here (before any early return) so the hook order stays stable.
     const cellSize = useConfigStore((s) => s.frontend.gridRowHeight ?? 80);
@@ -69,7 +71,7 @@ export function WidgetEmbedBody({ widget, action, allWidgets, padding = DEFAULT_
                 style={{ color: 'var(--text-secondary)' }}
             >
                 <AlertTriangle size={24} style={{ color: 'var(--accent-red, #ef4444)' }} />
-                <span className="text-sm">Ziel-Widget existiert nicht mehr</span>
+                <span className="text-sm">{t('widgetEmbed.targetGone')}</span>
                 <span className="text-xs opacity-60 font-mono">{targetId}</span>
             </div>
         );
@@ -83,7 +85,7 @@ export function WidgetEmbedBody({ widget, action, allWidgets, padding = DEFAULT_
                 style={{ color: 'var(--text-secondary)' }}
             >
                 <AlertTriangle size={24} />
-                <span className="text-sm">Unbekannter Widget-Typ: {target.type}</span>
+                <span className="text-sm">{t('mirror.unknownType', { type: target.type })}</span>
             </div>
         );
     }

@@ -11,10 +11,103 @@
  * StatusBadges (percent-vs-boolean battery + threshold). BATTERY sibling id fragments
  * mirror dpTemplates.BATTERY_NAMES (kept local — that const is not exported).
  */
+import type { TranslationKey } from '../i18n';
 import type { DatapointEntry } from './datapointEntry';
-import { getRoleDisplay } from './listEntryDisplay';
+import { getRoleDisplay, ROLE_DISPLAY_DE } from './listEntryDisplay';
 import type { NameFilterRule } from './nameFilter';
 import type { RowPopupOptions } from './rowClickAction';
+
+// ── Texts ───────────────────────────────────────────────────────────────────
+// This module stays free of the i18n store: the adapter bundles it
+// (tools/build/shared-entry.ts) and the logic tests bundle it with esbuild. Every
+// function that produces text takes an optional translator — the frontend passes
+// its `t` / `useT()`; without one the German wording below applies (adapter, tests).
+
+/** Translator for the texts of this module; `t` / `useT()` of the i18n module fits. */
+export type StatusLabel = (key: TranslationKey, vars?: Record<string, string | number>) => string;
+
+/** German wording of every key this module uses — the default without a translator. */
+const STATUS_DE: Partial<Record<TranslationKey, string>> = {
+    ...ROLE_DISPLAY_DE,
+    'echart.dateLocale': 'de-DE',
+    'common.on': 'An',
+    'common.off': 'Aus',
+    'stateImage.open': 'Offen',
+    'timer.special.today': 'heute',
+    'windowContact.tilted': 'Gekippt',
+    'statusOverview.value.weak': 'schwach',
+    'statusOverview.value.onLevel': 'An · {n} %',
+    'statusOverview.value.online': 'Online',
+    'statusOverview.value.offline': 'Offline',
+    'statusOverview.value.upToDate': 'Aktuell',
+    'statusOverview.value.triggered': 'Ausgelöst',
+    'statusOverview.update.pending': 'Update verfügbar',
+    'statusOverview.update.transfer': 'Wird übertragen',
+    'statusOverview.update.running': 'Update läuft',
+    'statusOverview.preset.lightOff.title': 'Licht aus',
+    'statusOverview.preset.lightOff.hint':
+        'Schaltet das Licht der Zeile aus (schreibt false in seinen eigenen Datenpunkt, bei einem Dimmer 0).',
+    'statusOverview.preset.windowRemind.title': 'Fenster: Erinnern',
+    'statusOverview.preset.windowRemind.hint':
+        'Schreibt „<Name> (<Raum>) ist offen“ in einen eigenen Datenpunkt – z. B. für ein Skript, das später erinnert.',
+    'statusOverview.preset.windowRemind.label': 'Erinnern',
+    'statusOverview.preset.batteryScript.title': 'Batterie: an Skript melden',
+    'statusOverview.preset.batteryScript.hint':
+        'Meldet „gewechselt:<Seriennummer>“ an ein eigenes Batterie-Skript. Mit der Merkliste nicht nötig – dort gibt es „Gewechselt“ schon.',
+    'statusOverview.btn.changed': 'Gewechselt',
+    'statusOverview.preset.shellyFirmware.title': 'Shelly: Firmware-Update starten',
+    'statusOverview.preset.shellyFirmware.hint':
+        'Drückt den Knopf „firmwareupdate“ des Shelly (schreibt true in den Nachbarn …firmwareupdate des Datenpunkts …firmware). Nur an Shelly-Zeilen der Firmware-Updates, mit Rückfrage.',
+    'statusOverview.preset.shellyFirmware.label': 'Update',
+    'statusOverview.col.device': 'Gerät',
+    'statusOverview.col.room': 'Raum',
+    'statusOverview.col.since': 'Seit',
+    'statusOverview.col.note': 'Hinweis',
+    'statusOverview.col.type': 'Typ',
+    'statusOverview.col.value': 'Wert',
+    'statusOverview.part.icon': 'Symbol',
+    'statusOverview.part.name': 'Name',
+    'statusOverview.part.since': '„seit …“',
+    'statusOverview.part.facts': 'Merk-Hinweise',
+    'statusOverview.part.batteryType': 'Batterietyp',
+    'statusOverview.fact.ignored': 'ignoriert',
+    'statusOverview.fact.ignoredLong': 'ignoriert, wird nicht gemerkt',
+    'statusOverview.since.day': 'seit {day}',
+    'statusOverview.since.reportedDay': 'gemeldet seit {day}',
+    'statusOverview.history.countReported': '{n}× gemeldet',
+    'statusOverview.fact.countTriggered': '{n}× ausgelöst',
+    'statusOverview.fact.lowest': 'tiefster Wert {level}',
+    'statusOverview.fact.quiet': 'meldet zurzeit nichts, bleibt gemerkt',
+    'statusOverview.fact.quietLong': 'meldet zurzeit nichts, bleibt aber gemerkt',
+    'statusOverview.fact.snoozed': 'zurückgestellt bis {day}',
+    'statusOverview.fact.reopenedChange': 'trotz Wechsel am {day}',
+    'statusOverview.fact.reopenedAck': 'trotz Quittierung am {day}',
+    'statusOverview.ago.yesterday': 'gestern',
+    'statusOverview.ago.days': 'vor {n} Tagen',
+    'statusOverview.ago.weeks': 'vor {n} Wochen',
+    'statusOverview.ago.months': 'vor {n} Monaten',
+    'statusOverview.ago.year': 'vor 1 Jahr',
+    'statusOverview.ago.years': 'vor {n} Jahren',
+    'statusOverview.span.lessThanDay': 'weniger als 1 Tag',
+    'statusOverview.span.day': '1 Tag',
+    'statusOverview.span.days': '{n} Tage',
+    'statusOverview.span.weeks': '{n} Wochen',
+    'statusOverview.span.months': '{n} Monate',
+    'statusOverview.span.years': '{n} Jahre',
+    'statusOverview.reading.now': 'jetzt {value}',
+    'statusOverview.reading.last': 'zuletzt {value}',
+};
+
+/** The German default translator (adapter, tests, callers without `t`). */
+export const statusDe: StatusLabel = (key, vars) => {
+    const s = STATUS_DE[key] ?? key;
+    return vars ? s.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m)) : s;
+};
+
+/** Number/date locale of the translator ("de-DE" / "en-GB"). */
+function localeOf(tr: StatusLabel): string {
+    return tr('echart.dateLocale') || 'de-DE';
+}
 
 export type Severity = 'crit' | 'warn' | 'ok';
 export type CategoryKey = 'battery' | 'window' | 'light' | 'unreach' | 'alarm' | 'update';
@@ -560,8 +653,12 @@ export function batteryLevelUnit(dp: DatapointEntry): '%' | 'V' | 'mV' {
 }
 
 /** "2,95 V" — mV shown in V, two decimals at most. */
-function formatVolt(v: number): string {
-    return `${String(Math.round(v * 100) / 100).replace('.', ',')} V`;
+function formatVolt(v: number, tr: StatusLabel = statusDe): string {
+    const n = (Math.round(v * 100) / 100).toLocaleString(localeOf(tr), {
+        maximumFractionDigits: 2,
+        useGrouping: false,
+    });
+    return `${n} V`;
 }
 
 /**
@@ -768,12 +865,17 @@ export function updateStateOf(val: unknown): UpdateState | null {
     return isOn(val) ? 'pending' : null;
 }
 
-/** Row text of a firmware-update state. */
-export const UPDATE_STATE_LABEL: Record<UpdateState, string> = {
-    pending: 'Update verfügbar',
-    transfer: 'Wird übertragen',
-    running: 'Update läuft',
+/** Text key of a firmware-update state's row. */
+export const UPDATE_STATE_KEYS: Record<UpdateState, TranslationKey> = {
+    pending: 'statusOverview.update.pending',
+    transfer: 'statusOverview.update.transfer',
+    running: 'statusOverview.update.running',
 };
+
+/** Row text of a firmware-update state. */
+export function updateStateLabel(st: UpdateState, tr: StatusLabel = statusDe): string {
+    return tr(UPDATE_STATE_KEYS[st]);
+}
 
 /**
  * One row per device channel: HomeMatic IP has both FIRMWARE_UPDATE_STATE (text) and
@@ -872,6 +974,7 @@ export function evaluateItem(
     opts: StatusOverviewOptions,
     lc?: number,
     includeOk = false,
+    tr: StatusLabel = statusDe,
 ): StatusItem | null {
     const base = { id: dp.id, name: dp.name, room: dp.rooms[0], category: cat, lc };
     const OK = 'var(--text-secondary)';
@@ -885,7 +988,7 @@ export function evaluateItem(
             // 0 V: a mains device that carries the datapoint but measures nothing — no
             // battery, so no row, not even under "all found devices" (#1000).
             if (raw <= 0) return null;
-            const label = formatVolt(kind === 'millivolt' ? raw / 1000 : raw);
+            const label = formatVolt(kind === 'millivolt' ? raw / 1000 : raw, tr);
             if (raw > batteryLimit(dp, opts)) return ok(label);
             return { ...base, severity: 'warn', label, color: SEVERITY_COLOR.warn };
         }
@@ -893,15 +996,20 @@ export function evaluateItem(
             const num = typeof val === 'number' ? val : parseFloat(String(val ?? ''));
             // A pattern hit of type "mixed" may carry a flag after all.
             if (isNaN(num) && typeof val === 'boolean' && matchesBatteryExtra(dp, opts)) {
-                if (!val) return ok('OK');
-                return { ...base, severity: 'warn', label: 'schwach', color: SEVERITY_COLOR.warn };
+                if (!val) return ok(tr('common.ok'));
+                return {
+                    ...base,
+                    severity: 'warn',
+                    label: tr('statusOverview.value.weak'),
+                    color: SEVERITY_COLOR.warn,
+                };
             }
             if (isNaN(num)) return ok('–');
             if (num > (opts.batteryThreshold ?? 20)) return ok(`${Math.round(num)} %`);
             return { ...base, severity: 'warn', label: `${Math.round(num)} %`, color: SEVERITY_COLOR.warn };
         }
-        if (!isOn(val)) return ok('OK'); // boolean LOWBAT: truthy = low
-        return { ...base, severity: 'warn', label: 'schwach', color: SEVERITY_COLOR.warn };
+        if (!isOn(val)) return ok(tr('common.ok')); // boolean LOWBAT: truthy = low
+        return { ...base, severity: 'warn', label: tr('statusOverview.value.weak'), color: SEVERITY_COLOR.warn };
     }
 
     if (cat === 'window') {
@@ -909,23 +1017,36 @@ export function evaluateItem(
         // Role labels stay in charge of the wording ("Geöffnet" for a door role), but they
         // are asked with the resolved level — getRoleDisplay's own truthy check would read
         // a numeric 2 (OPEN) as closed.
-        const rd = getRoleDisplay(dp.role, level !== 'closed');
+        const rd = getRoleDisplay(dp.role, level !== 'closed', tr);
         if (level === 'closed')
-            return includeOk ? { ...base, severity: 'ok', label: rd?.label ?? 'Geschlossen', color: OK } : null;
-        if (level === 'tilted') return { ...base, severity: 'warn', label: 'Gekippt', color: SEVERITY_COLOR.warn };
-        return { ...base, severity: 'crit', label: rd?.label ?? 'Offen', color: rd?.color ?? SEVERITY_COLOR.crit };
+            return includeOk
+                ? { ...base, severity: 'ok', label: rd?.label ?? tr('stateImage.closed'), color: OK }
+                : null;
+        if (level === 'tilted')
+            return { ...base, severity: 'warn', label: tr('windowContact.tilted'), color: SEVERITY_COLOR.warn };
+        return {
+            ...base,
+            severity: 'crit',
+            label: rd?.label ?? tr('stateImage.open'),
+            color: rd?.color ?? SEVERITY_COLOR.crit,
+        };
     }
 
     if (cat === 'light') {
         if (isLevelLight(dp, opts)) {
             const pct = dimmerPercent(dp, val);
-            if (pct <= 0) return ok('Aus');
+            if (pct <= 0) return ok(tr('common.off'));
             // A tiny level still reads "1 %", never "0 %" next to "An".
             const shown = Math.max(1, Math.round(pct));
-            return { ...base, severity: 'warn', label: `An · ${shown} %`, color: SEVERITY_COLOR.warn };
+            return {
+                ...base,
+                severity: 'warn',
+                label: tr('statusOverview.value.onLevel', { n: shown }),
+                color: SEVERITY_COLOR.warn,
+            };
         }
-        if (!isOn(val)) return ok('Aus');
-        return { ...base, severity: 'warn', label: 'An', color: SEVERITY_COLOR.warn };
+        if (!isOn(val)) return ok(tr('common.off'));
+        return { ...base, severity: 'warn', label: tr('common.on'), color: SEVERITY_COLOR.warn };
     }
 
     if (cat === 'unreach') {
@@ -935,25 +1056,31 @@ export function evaluateItem(
         // offline indicators) → true means offline.
         const reachSemantics = isReachableRole(r) || (opts.offlineInvert === true && matchesOfflineExtra(dp, opts));
         const offline = reachSemantics ? !isOn(val) : isOn(val);
-        if (!offline) return ok('Online');
-        return { ...base, severity: 'warn', label: 'Offline', color: SEVERITY_COLOR.warn };
+        if (!offline) return ok(tr('statusOverview.value.online'));
+        return { ...base, severity: 'warn', label: tr('statusOverview.value.offline'), color: SEVERITY_COLOR.warn };
     }
 
     if (cat === 'update') {
         const st = updateStateOf(val);
-        if (!st) return ok('Aktuell');
+        if (!st) return ok(tr('statusOverview.value.upToDate'));
         return {
             ...base,
             severity: 'warn',
-            label: UPDATE_STATE_LABEL[st],
+            label: updateStateLabel(st, tr),
             color: UPDATE_COLOR,
         };
     }
 
     if (cat === 'alarm') {
-        const rd = getRoleDisplay(dp.role, val);
-        if (!isOn(val)) return includeOk ? { ...base, severity: 'ok', label: rd?.label ?? 'OK', color: OK } : null;
-        return { ...base, severity: 'crit', label: rd?.label ?? 'Alarm!', color: rd?.color ?? SEVERITY_COLOR.crit };
+        const rd = getRoleDisplay(dp.role, val, tr);
+        if (!isOn(val))
+            return includeOk ? { ...base, severity: 'ok', label: rd?.label ?? tr('common.ok'), color: OK } : null;
+        return {
+            ...base,
+            severity: 'crit',
+            label: rd?.label ?? tr('binarySensor.smoke.on'),
+            color: rd?.color ?? SEVERITY_COLOR.crit,
+        };
     }
 
     return null;
@@ -1105,60 +1232,76 @@ export function coerceActionValue(
  * writes the row's own datapoint, so "Licht aus" works as it is; the other two write
  * to a datapoint of the user's own (`needsDp`) that the editor asks to adjust.
  */
-export const ROW_ACTION_PRESETS: {
+export interface RowActionPreset {
     key: string;
     title: string;
     hint: string;
     needsDp: boolean;
     action: StatusRowAction;
-}[] = [
-    {
-        key: 'light-off',
-        title: 'Licht aus',
-        hint: 'Schaltet das Licht der Zeile aus (schreibt false in seinen eigenen Datenpunkt, bei einem Dimmer 0).',
-        needsDp: false,
-        action: { label: 'Aus', targetDp: '{id}', value: 'false', categories: ['light'] },
-    },
-    {
-        key: 'window-remind',
-        title: 'Fenster: Erinnern',
-        hint: 'Schreibt „<Name> (<Raum>) ist offen“ in einen eigenen Datenpunkt – z. B. für ein Skript, das später erinnert.',
-        needsDp: true,
-        action: {
-            label: 'Erinnern',
-            targetDp: '0_userdata.0.Erinnerung',
-            value: '{name} ({room}) ist offen',
-            categories: ['window'],
+}
+
+/**
+ * The presets in the translator's language. Title, hint and the button label follow the
+ * language (the label is only the starting text of the stored action); the values
+ * written to datapoints ("{name} ({room}) ist offen", "gewechselt:{serial}") stay as
+ * they are — scripts read them.
+ */
+export function rowActionPresets(tr: StatusLabel = statusDe): RowActionPreset[] {
+    return [
+        {
+            key: 'light-off',
+            title: tr('statusOverview.preset.lightOff.title'),
+            hint: tr('statusOverview.preset.lightOff.hint'),
+            needsDp: false,
+            action: { label: tr('common.off'), targetDp: '{id}', value: 'false', categories: ['light'] },
         },
-    },
-    {
-        key: 'battery-script',
-        title: 'Batterie: an Skript melden',
-        hint: 'Meldet „gewechselt:<Seriennummer>“ an ein eigenes Batterie-Skript. Mit der Merkliste nicht nötig – dort gibt es „Gewechselt“ schon.',
-        needsDp: true,
-        action: {
-            label: 'Gewechselt',
-            targetDp: '0_userdata.0.Batterien.Befehl',
-            value: 'gewechselt:{serial}',
-            categories: ['battery'],
-            confirm: true,
+        {
+            key: 'window-remind',
+            title: tr('statusOverview.preset.windowRemind.title'),
+            hint: tr('statusOverview.preset.windowRemind.hint'),
+            needsDp: true,
+            action: {
+                label: tr('statusOverview.preset.windowRemind.label'),
+                targetDp: '0_userdata.0.Erinnerung',
+                value: '{name} ({room}) ist offen',
+                categories: ['window'],
+            },
         },
-    },
-    {
-        key: 'shelly-firmware',
-        title: 'Shelly: Firmware-Update starten',
-        hint: 'Drückt den Knopf „firmwareupdate“ des Shelly (schreibt true in den Nachbarn …firmwareupdate des Datenpunkts …firmware). Nur an Shelly-Zeilen der Firmware-Updates, mit Rückfrage.',
-        needsDp: false,
-        action: {
-            label: 'Update',
-            targetDp: '{id}update',
-            value: 'true',
-            categories: ['update'],
-            idPattern: 'shelly.',
-            confirm: true,
+        {
+            key: 'battery-script',
+            title: tr('statusOverview.preset.batteryScript.title'),
+            hint: tr('statusOverview.preset.batteryScript.hint'),
+            needsDp: true,
+            action: {
+                label: tr('statusOverview.btn.changed'),
+                targetDp: '0_userdata.0.Batterien.Befehl',
+                value: 'gewechselt:{serial}',
+                categories: ['battery'],
+                confirm: true,
+            },
         },
-    },
-];
+        {
+            key: 'shelly-firmware',
+            title: tr('statusOverview.preset.shellyFirmware.title'),
+            hint: tr('statusOverview.preset.shellyFirmware.hint'),
+            needsDp: false,
+            action: {
+                label: tr('statusOverview.preset.shellyFirmware.label'),
+                targetDp: '{id}update',
+                value: 'true',
+                categories: ['update'],
+                idPattern: 'shelly.',
+                confirm: true,
+            },
+        },
+    ];
+}
+
+/**
+ * The presets in German. Language-independent parts (key, needsDp, targetDp, value) can
+ * be read from here; for the texts the editor should call rowActionPresets(t).
+ */
+export const ROW_ACTION_PRESETS: RowActionPreset[] = rowActionPresets();
 
 /** The row actions that apply to one category. */
 export function actionsFor(actions: StatusRowAction[] | undefined, cat: CategoryKey, id?: string): StatusRowAction[] {
@@ -1211,9 +1354,9 @@ export interface LatchInfo {
     unit?: string;
 }
 
-/** "1,2 V" / "450 mV" / "3 %" — a remembered level in the German number format. */
-export function formatLatchLevel(level: number, unit: string): string {
-    const n = level.toLocaleString('de-DE', { maximumFractionDigits: unit === 'V' ? 2 : 0 });
+/** "1,2 V" / "450 mV" / "3 %" — a remembered level in the translator's number format. */
+export function formatLatchLevel(level: number, unit: string, tr: StatusLabel = statusDe): string {
+    const n = level.toLocaleString(localeOf(tr), { maximumFractionDigits: unit === 'V' ? 2 : 0 });
     return `${n} ${unit}`;
 }
 
@@ -1327,6 +1470,7 @@ export function applyLatch(
     base: { id: string; name: string; room?: string; category: CategoryKey },
     showAll: boolean,
     now: number,
+    tr: StatusLabel = statusDe,
 ): StatusItem | null {
     const alertLive = !!live && live.severity !== 'ok';
     if (!entry || entry.unresolved) return alertLive || (showAll && live) ? live : null;
@@ -1356,11 +1500,11 @@ export function applyLatch(
             ? live && /\d\s*(%|m?V)$/.test(live.label)
                 ? live.label
                 : latch.current !== undefined && latch.unit
-                  ? formatLatchLevel(latch.current, latch.unit)
-                  : 'schwach'
+                  ? formatLatchLevel(latch.current, latch.unit, tr)
+                  : tr('statusOverview.value.weak')
             : isAlarm
-              ? 'Ausgelöst'
-              : 'Offline';
+              ? tr('statusOverview.value.triggered')
+              : tr('statusOverview.value.offline');
     return {
         ...(live ?? base),
         severity: isAlarm ? 'crit' : 'warn',
@@ -1414,10 +1558,9 @@ export function hashString(s: string): string {
     return (h >>> 0).toString(36);
 }
 
-/** "05.10." — the day of a remembered report. */
-export function formatDay(ts: number): string {
-    const d = new Date(ts);
-    return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.`;
+/** "05.10." (en: "05/10") — the day of a remembered report. */
+export function formatDay(ts: number, tr: StatusLabel = statusDe): string {
+    return new Date(ts).toLocaleDateString(localeOf(tr), { day: '2-digit', month: '2-digit' });
 }
 
 // ── Row parts (option rowParts, #1003) ───────────────────────────────────────
@@ -1461,27 +1604,47 @@ export function defaultRowParts(layout: string | undefined): readonly Required<O
     return layout === 'twoline' ? TWOLINE_ROW_PARTS : DEFAULT_ROW_PARTS;
 }
 
-/** Column names of the table header (layout Tabelle). */
-export const TABLE_HEADER_LABELS: Record<StatusRowPartKey, string> = {
-    icon: '',
-    name: 'Gerät',
-    room: 'Raum',
-    since: 'Seit',
-    facts: 'Hinweis',
-    batteryType: 'Typ',
-    value: 'Wert',
+/** Text keys of the table header's columns (layout Tabelle); the icon column has none. */
+export const TABLE_HEADER_KEYS: Record<StatusRowPartKey, TranslationKey | null> = {
+    icon: null,
+    name: 'statusOverview.col.device',
+    room: 'statusOverview.col.room',
+    since: 'statusOverview.col.since',
+    facts: 'statusOverview.col.note',
+    batteryType: 'statusOverview.col.type',
+    value: 'statusOverview.col.value',
 };
 
-/** German labels of the parts (editor). */
-export const ROW_PART_LABELS: Record<StatusRowPartKey, string> = {
-    icon: 'Symbol',
-    name: 'Name',
-    room: 'Raum',
-    since: '„seit …“',
-    facts: 'Merk-Hinweise',
-    batteryType: 'Batterietyp',
-    value: 'Wert',
+/** Column name of the table header (layout Tabelle). */
+export function tableHeaderLabel(key: StatusRowPartKey, tr: StatusLabel = statusDe): string {
+    const k = TABLE_HEADER_KEYS[key];
+    return k ? tr(k) : '';
+}
+
+/** Text keys of the parts (editor). */
+export const ROW_PART_KEYS: Record<StatusRowPartKey, TranslationKey> = {
+    icon: 'statusOverview.part.icon',
+    name: 'statusOverview.part.name',
+    room: 'statusOverview.col.room',
+    since: 'statusOverview.part.since',
+    facts: 'statusOverview.part.facts',
+    batteryType: 'statusOverview.part.batteryType',
+    value: 'statusOverview.col.value',
 };
+
+/** Name of a part (editor). */
+export function rowPartLabel(key: StatusRowPartKey, tr: StatusLabel = statusDe): string {
+    return tr(ROW_PART_KEYS[key]);
+}
+
+const mapParts = (f: (k: StatusRowPartKey) => string) =>
+    Object.fromEntries(DEFAULT_ROW_PARTS.map((p) => [p.key, f(p.key)])) as Record<StatusRowPartKey, string>;
+
+/** @deprecated German only — use tableHeaderLabel(key, t). */
+export const TABLE_HEADER_LABELS: Record<StatusRowPartKey, string> = mapParts((k) => tableHeaderLabel(k));
+
+/** @deprecated German only — use rowPartLabel(key, t). */
+export const ROW_PART_LABELS: Record<StatusRowPartKey, string> = mapParts((k) => rowPartLabel(k));
 
 /** A part with everything decided: its slot and whether its own `hidden` flag is set. */
 export interface ResolvedRowPart {
@@ -1549,25 +1712,66 @@ export function isDefaultRowParts(
  * "seit 05.10." · "3× gemeldet" · "meldet zurzeit nichts, bleibt gemerkt" ·
  * "zurückgestellt bis 07.10." · "trotz Wechsel am 01.10."
  */
-export function latchFacts(item: StatusItem, showSince: boolean, long = false): string[] {
-    if (item.ignored) return [long ? 'ignoriert, wird nicht gemerkt' : 'ignoriert'];
+export function latchFacts(item: StatusItem, showSince: boolean, long = false, tr: StatusLabel = statusDe): string[] {
+    return latchFactList(item, showSince, long, tr).map((f) => f.text);
+}
+
+/** What a fact of latchFacts says — lets a caller drop one without matching its text. */
+export type LatchFactKind = 'ignored' | 'since' | 'count' | 'lowest' | 'quiet' | 'snoozed' | 'reopened';
+
+/** latchFacts with the kind of each fact. */
+export function latchFactList(
+    item: StatusItem,
+    showSince: boolean,
+    long = false,
+    tr: StatusLabel = statusDe,
+): { kind: LatchFactKind; text: string }[] {
+    if (item.ignored)
+        return [
+            {
+                kind: 'ignored',
+                text: tr(long ? 'statusOverview.fact.ignoredLong' : 'statusOverview.fact.ignored'),
+            },
+        ];
     const l = item.latch;
     if (!l) return [];
-    const out: string[] = [];
+    const out: { kind: LatchFactKind; text: string }[] = [];
+    const day = (ts: number) => formatDay(ts, tr);
     // The two-line row has the room for the longer wording.
-    if (showSince && l.since) out.push(`${long ? 'gemeldet seit' : 'seit'} ${formatDay(l.since)}`);
-    if (l.count > 1) out.push(`${l.count}× ${item.category === 'alarm' ? 'ausgelöst' : 'gemeldet'}`);
+    if (showSince && l.since)
+        out.push({
+            kind: 'since',
+            text: tr(long ? 'statusOverview.since.reportedDay' : 'statusOverview.since.day', { day: day(l.since) }),
+        });
+    if (l.count > 1)
+        out.push({
+            kind: 'count',
+            text: tr(
+                item.category === 'alarm'
+                    ? 'statusOverview.fact.countTriggered'
+                    : 'statusOverview.history.countReported',
+                { n: l.count },
+            ),
+        });
     if (!l.active) {
         // The two-line row names the lowest level in its reading already.
         if (!long && item.category === 'battery' && l.level !== undefined && l.unit)
-            out.push(`tiefster Wert ${formatLatchLevel(l.level, l.unit)}`);
-        out.push(long ? 'meldet zurzeit nichts, bleibt aber gemerkt' : 'meldet zurzeit nichts, bleibt gemerkt');
+            out.push({
+                kind: 'lowest',
+                text: tr('statusOverview.fact.lowest', { level: formatLatchLevel(l.level, l.unit, tr) }),
+            });
+        out.push({ kind: 'quiet', text: tr(long ? 'statusOverview.fact.quietLong' : 'statusOverview.fact.quiet') });
     }
-    if (l.snoozedUntil) out.push(`zurückgestellt bis ${formatDay(l.snoozedUntil)}`);
+    if (l.snoozedUntil)
+        out.push({ kind: 'snoozed', text: tr('statusOverview.fact.snoozed', { day: day(l.snoozedUntil) }) });
     if (l.reopenedAfter)
-        out.push(
-            `${item.category === 'battery' ? 'trotz Wechsel' : 'trotz Quittierung'} am ${formatDay(l.reopenedAfter)}`,
-        );
+        out.push({
+            kind: 'reopened',
+            text: tr(
+                item.category === 'battery' ? 'statusOverview.fact.reopenedChange' : 'statusOverview.fact.reopenedAck',
+                { day: day(l.reopenedAfter) },
+            ),
+        });
     return out;
 }
 
@@ -1664,39 +1868,44 @@ export function selectHistory(
 }
 
 /** "heute", "gestern", "vor 3 Tagen", "vor 2 Wochen", "vor 5 Monaten", "vor 1 Jahr". */
-export function formatAgo(ts: number, now: number): string {
+export function formatAgo(ts: number, now: number, tr: StatusLabel = statusDe): string {
     const startOf = (t: number) => {
         const d = new Date(t);
         d.setHours(0, 0, 0, 0);
         return d.getTime();
     };
     const days = Math.round((startOf(now) - startOf(ts)) / DAY_MS);
-    if (days <= 0) return 'heute';
-    if (days === 1) return 'gestern';
-    if (days < 14) return `vor ${days} Tagen`;
-    if (days < 60) return `vor ${Math.round(days / 7)} Wochen`;
+    if (days <= 0) return tr('timer.special.today');
+    if (days === 1) return tr('statusOverview.ago.yesterday');
+    if (days < 14) return tr('statusOverview.ago.days', { n: days });
+    if (days < 60) return tr('statusOverview.ago.weeks', { n: Math.round(days / 7) });
     const months = Math.round(days / 30.44);
-    if (months < 12) return `vor ${months} Monaten`;
+    if (months < 12) return tr('statusOverview.ago.months', { n: months });
     const years = Math.round(days / 365.25);
-    return years === 1 ? 'vor 1 Jahr' : `vor ${years} Jahren`;
+    return years === 1 ? tr('statusOverview.ago.year') : tr('statusOverview.ago.years', { n: years });
 }
 
 /** "3 Tage", "2 Wochen", "14 Monate", "2 Jahre" — a span, rounded to its natural unit. */
-export function formatSpan(ms: number): string {
+export function formatSpan(ms: number, tr: StatusLabel = statusDe): string {
     const days = Math.max(0, Math.round(ms / DAY_MS));
-    if (days < 1) return 'weniger als 1 Tag';
-    if (days < 14) return days === 1 ? '1 Tag' : `${days} Tage`;
-    if (days < 60) return `${Math.round(days / 7)} Wochen`;
+    if (days < 1) return tr('statusOverview.span.lessThanDay');
+    if (days < 14) return days === 1 ? tr('statusOverview.span.day') : tr('statusOverview.span.days', { n: days });
+    if (days < 60) return tr('statusOverview.span.weeks', { n: Math.round(days / 7) });
     const months = Math.round(days / 30.44);
-    if (months < 24) return `${months} Monate`;
-    return `${Math.round(days / 365.25)} Jahre`;
+    if (months < 24) return tr('statusOverview.span.months', { n: months });
+    return tr('statusOverview.span.years', { n: Math.round(days / 365.25) });
 }
 
-/** "08.10.2026, 14:03" — the absolute moment behind a relative date (tooltip). */
-export function formatDateTime(ts: number): string {
-    const d = new Date(ts);
-    const p = (n: number) => String(n).padStart(2, '0');
-    return `${p(d.getDate())}.${p(d.getMonth() + 1)}.${d.getFullYear()}, ${p(d.getHours())}:${p(d.getMinutes())}`;
+/** "08.10.2026, 14:03" (en: "08/10/2026, 14:03") — the absolute moment behind a relative date (tooltip). */
+export function formatDateTime(ts: number, tr: StatusLabel = statusDe): string {
+    return new Date(ts).toLocaleString(localeOf(tr), {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+    });
 }
 
 /** How long the battery was weak before it was changed (null = unknown). */
@@ -1711,16 +1920,18 @@ export function lifetimeSpan(e: HistoryEntry): number | null {
 }
 
 /** "1,1 V → 1,5 V" — the levels around the change, when the adapter saw them. */
-export function formatLevels(e: HistoryEntry): string | null {
+export function formatLevels(e: HistoryEntry, tr: StatusLabel = statusDe): string | null {
     if (!e.unit || (!Number.isFinite(e.levelBefore) && !Number.isFinite(e.levelAfter))) return null;
     // mV datapoints are remembered in mV and read in V.
     const mv = e.unit === 'mV';
     const unit = mv ? 'V' : e.unit;
     const f = (n: number) =>
-        `${(mv ? n / 1000 : n).toLocaleString('de-DE', { maximumFractionDigits: unit === '%' ? 0 : 2 })} ${unit}`;
+        `${(mv ? n / 1000 : n).toLocaleString(localeOf(tr), { maximumFractionDigits: unit === '%' ? 0 : 2 })} ${unit}`;
     if (Number.isFinite(e.levelBefore) && Number.isFinite(e.levelAfter))
         return `${f(e.levelBefore!)} → ${f(e.levelAfter!)}`;
-    return Number.isFinite(e.levelAfter) ? `jetzt ${f(e.levelAfter!)}` : `zuletzt ${f(e.levelBefore!)}`;
+    return Number.isFinite(e.levelAfter)
+        ? tr('statusOverview.reading.now', { value: f(e.levelAfter!) })
+        : tr('statusOverview.reading.last', { value: f(e.levelBefore!) });
 }
 
 /** The command that takes a change back: "reopen:<id>@<closedAt>" on status.<cat>.cmd. */

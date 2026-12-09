@@ -16,6 +16,48 @@ import type { ClimateMetric, ClimateMetricSlot } from '../types';
 import type { ColorThreshold } from './colorThresholds';
 import { getThresholdColor } from './colorThresholds';
 import { formatNum, type NumberFormat } from './formatValue';
+import type { TranslationKey } from '../i18n';
+import { deFallback, type Translate } from './deFallback';
+
+/** Deutsche Vorgabe der Texte unten — Editor und Widget reichen ihr `useT()` durch. */
+const climateDe = deFallback({
+    'climate.metric.co2.hint': 'Kohlendioxid in ppm, mit Ampel ab 800 / 1400 ppm',
+    'climate.metric.eco2.hint': 'Aus dem VOC-Wert gerechnetes CO₂-Äquivalent',
+    'climate.metric.voc.hint': 'Flüchtige organische Verbindungen',
+    'climate.metric.dewpoint.name': 'Taupunkt',
+    'climate.metric.dewpoint.hint': 'Aus Temperatur und Feuchte gerechnet — kein Datenpunkt nötig',
+    'climate.metric.absoluteHumidity.name': 'Absolute Feuchte',
+    'climate.metric.absoluteHumidity.hint': 'g Wasser je m³ Luft, aus Temperatur und Feuchte gerechnet',
+    'climate.metric.absoluteHumidity.label': 'abs. Feuchte',
+    'climate.metric.comfort.name': 'Behaglichkeit',
+    'climate.metric.comfort.hint': '0 unbehaglich · 1 geht noch · 2 behaglich',
+    'climate.metric.comfort.bad': 'unbehaglich',
+    'climate.metric.comfort.ok': 'geht noch',
+    'climate.metric.comfort.good': 'behaglich',
+    'climate.metric.airQuality.name': 'Luftqualität (Schulnote)',
+    'climate.metric.airQuality.hint': 'Note 1 bis 6 als Text',
+    'climate.metric.airQuality.label': 'Luftqualität',
+    'climate.metric.airQuality.grade1': 'sehr gut',
+    'climate.metric.airQuality.grade2': 'gut',
+    'climate.metric.airQuality.grade3': 'befriedigend',
+    'climate.metric.airQuality.grade4': 'ausreichend',
+    'climate.metric.airQuality.grade5': 'mangelhaft',
+    'climate.metric.airQuality.grade6': 'ungenügend',
+    'climate.metric.lux.name': 'Helligkeit',
+    'climate.metric.lux.hint': 'Beleuchtungsstärke in Lux',
+    'climate.metric.motion.name': 'Bewegung',
+    'climate.metric.motion.hint': 'Präsenz als Punkt — an, solange der Melder meldet',
+    'climate.metric.motion.idle': 'ruhig',
+    'climate.metric.noise.name': 'Lautstärke',
+    'climate.metric.noise.hint': 'Schallpegel in dB',
+    'climate.metric.custom.name': 'Freier Wert',
+    'climate.metric.custom.hint': 'Beliebiger Datenpunkt, alles selbst einstellen',
+    'climate.metric.yes': 'ja',
+    'climate.metric.no': 'nein',
+});
+
+/** Vorlagen-Texte, die als Übersetzungsschlüssel in `metric` stehen, beginnen so. */
+const SEED_KEY_PREFIX = 'climate.metric.';
 
 /** Ein aufgelöster Wert — wie `ClimateMetric`, aber mit gefüllten Vorgaben. */
 export interface ResolvedClimateMetric extends ClimateMetric {
@@ -83,13 +125,22 @@ export function comfortLevel(tempC: number | null, humidityPct: number | null): 
 
 export interface ClimateMetricTemplate {
     key: string;
-    /** Name im Auswahlmenü. */
-    label: string;
-    /** Erklärung unter dem Namen. */
-    hint?: string;
+    /** Name im Auswahlmenü — Übersetzungsschlüssel oder sprachneutraler Text (CO₂, VOC). */
+    label: TranslationKey | string;
+    /** Erklärung unter dem Namen (Übersetzungsschlüssel). */
+    hint?: TranslationKey;
     /** Datenpunkt-Namen, an denen „Auto-Erkennen“ den Wert bei den Geschwistern findet. */
     siblingNames?: string[];
+    /**
+     * Startwerte des Eintrags. Beschriftungen, die mit `climate.metric.` beginnen, sind
+     * Übersetzungsschlüssel — metricFromTemplate legt sie in der Sprache des Editors an.
+     */
     metric: Omit<ClimateMetric, 'id'>;
+}
+
+/** Name bzw. Erklärung einer Vorlage in der Sprache von `t`. */
+export function templateText(text: string, t: Translate = climateDe): string {
+    return text.startsWith(SEED_KEY_PREFIX) ? t(text as TranslationKey) : text;
 }
 
 const GREEN = 'var(--accent-green)';
@@ -104,7 +155,7 @@ export const CLIMATE_METRIC_TEMPLATES: ClimateMetricTemplate[] = [
     {
         key: 'co2',
         label: 'CO₂',
-        hint: 'Kohlendioxid in ppm, mit Ampel ab 800 / 1400 ppm',
+        hint: 'climate.metric.co2.hint',
         siblingNames: ['CO2', 'co2', 'Co2', 'CO2_VALUE', 'carbonDioxide', 'CARBON_DIOXIDE', 'ppm'],
         metric: {
             source: 'datapoint',
@@ -122,7 +173,7 @@ export const CLIMATE_METRIC_TEMPLATES: ClimateMetricTemplate[] = [
     {
         key: 'eco2',
         label: 'CO₂-VOC (eCO₂)',
-        hint: 'Aus dem VOC-Wert gerechnetes CO₂-Äquivalent',
+        hint: 'climate.metric.eco2.hint',
         siblingNames: ['eCO2', 'ECO2', 'CO2_VOC', 'co2Voc', 'VOC_CO2', 'equivalentCO2'],
         metric: {
             source: 'datapoint',
@@ -140,7 +191,7 @@ export const CLIMATE_METRIC_TEMPLATES: ClimateMetricTemplate[] = [
     {
         key: 'voc',
         label: 'VOC',
-        hint: 'Flüchtige organische Verbindungen',
+        hint: 'climate.metric.voc.hint',
         siblingNames: ['VOC', 'voc', 'TVOC', 'tvoc', 'VOC_VALUE', 'airQualityVoc'],
         metric: {
             source: 'datapoint',
@@ -157,100 +208,116 @@ export const CLIMATE_METRIC_TEMPLATES: ClimateMetricTemplate[] = [
     },
     {
         key: 'dewpoint',
-        label: 'Taupunkt',
-        hint: 'Aus Temperatur und Feuchte gerechnet — kein Datenpunkt nötig',
+        label: 'climate.metric.dewpoint.name',
+        hint: 'climate.metric.dewpoint.hint',
         siblingNames: ['DEWPOINT', 'DEW_POINT', 'dewpoint', 'dewPoint', 'Taupunkt', 'TAUPUNKT'],
-        metric: { source: 'dewpoint', label: 'Taupunkt', icon: 'Droplet', unit: '°C', decimals: 1 },
+        metric: { source: 'dewpoint', label: 'climate.metric.dewpoint.name', icon: 'Droplet', unit: '°C', decimals: 1 },
     },
     {
         key: 'absoluteHumidity',
-        label: 'Absolute Feuchte',
-        hint: 'g Wasser je m³ Luft, aus Temperatur und Feuchte gerechnet',
-        metric: { source: 'absoluteHumidity', label: 'abs. Feuchte', icon: 'Droplets', unit: 'g/m³', decimals: 1 },
+        label: 'climate.metric.absoluteHumidity.name',
+        hint: 'climate.metric.absoluteHumidity.hint',
+        metric: {
+            source: 'absoluteHumidity',
+            label: 'climate.metric.absoluteHumidity.label',
+            icon: 'Droplets',
+            unit: 'g/m³',
+            decimals: 1,
+        },
     },
     {
         key: 'comfort',
-        label: 'Behaglichkeit',
-        hint: '0 unbehaglich · 1 geht noch · 2 behaglich',
+        label: 'climate.metric.comfort.name',
+        hint: 'climate.metric.comfort.hint',
         siblingNames: ['COMFORT', 'comfort', 'Behaglichkeit', 'BEHAGLICHKEIT', 'comfortLevel'],
         metric: {
             source: 'comfort',
-            label: 'Behaglichkeit',
+            label: 'climate.metric.comfort.name',
             icon: 'Smile',
             display: 'badge',
             valueMap: [
-                { v: 0, label: 'unbehaglich', color: RED },
-                { v: 1, label: 'geht noch', color: YELLOW },
-                { v: 2, label: 'behaglich', color: GREEN },
+                { v: 0, label: 'climate.metric.comfort.bad', color: RED },
+                { v: 1, label: 'climate.metric.comfort.ok', color: YELLOW },
+                { v: 2, label: 'climate.metric.comfort.good', color: GREEN },
             ],
         },
     },
     {
         key: 'airQuality',
-        label: 'Luftqualität (Schulnote)',
-        hint: 'Note 1 bis 6 als Text',
+        label: 'climate.metric.airQuality.name',
+        hint: 'climate.metric.airQuality.hint',
         siblingNames: ['AIR_QUALITY', 'airQuality', 'AQI', 'aqi', 'Luftqualitaet', 'LUFTQUALITAET'],
         metric: {
             source: 'datapoint',
-            label: 'Luftqualität',
+            label: 'climate.metric.airQuality.label',
             icon: 'Gauge',
             display: 'badge',
             valueMap: [
-                { v: 1, label: 'sehr gut', color: GREEN },
-                { v: 2, label: 'gut', color: GREEN },
-                { v: 3, label: 'befriedigend', color: YELLOW },
-                { v: 4, label: 'ausreichend', color: YELLOW },
-                { v: 5, label: 'mangelhaft', color: RED },
-                { v: 6, label: 'ungenügend', color: RED },
+                { v: 1, label: 'climate.metric.airQuality.grade1', color: GREEN },
+                { v: 2, label: 'climate.metric.airQuality.grade2', color: GREEN },
+                { v: 3, label: 'climate.metric.airQuality.grade3', color: YELLOW },
+                { v: 4, label: 'climate.metric.airQuality.grade4', color: YELLOW },
+                { v: 5, label: 'climate.metric.airQuality.grade5', color: RED },
+                { v: 6, label: 'climate.metric.airQuality.grade6', color: RED },
             ],
         },
     },
     {
         key: 'lux',
-        label: 'Helligkeit',
-        hint: 'Beleuchtungsstärke in Lux',
+        label: 'climate.metric.lux.name',
+        hint: 'climate.metric.lux.hint',
         siblingNames: ['LUX', 'lux', 'ILLUMINANCE', 'illuminance', 'BRIGHTNESS', 'brightness', 'Helligkeit'],
-        metric: { source: 'datapoint', label: 'Helligkeit', icon: 'Sun', unit: 'lx', decimals: 0 },
+        metric: { source: 'datapoint', label: 'climate.metric.lux.name', icon: 'Sun', unit: 'lx', decimals: 0 },
     },
     {
         key: 'motion',
-        label: 'Bewegung',
-        hint: 'Präsenz als Punkt — an, solange der Melder meldet',
+        label: 'climate.metric.motion.name',
+        hint: 'climate.metric.motion.hint',
         siblingNames: ['MOTION', 'motion', 'PRESENCE', 'presence', 'OCCUPANCY', 'occupancy', 'Bewegung'],
         metric: {
             source: 'datapoint',
-            label: 'Bewegung',
+            label: 'climate.metric.motion.name',
             icon: 'Activity',
             display: 'dot',
             valueMap: [
-                { v: true, label: 'Bewegung', color: GREEN },
-                { v: false, label: 'ruhig' },
+                { v: true, label: 'climate.metric.motion.name', color: GREEN },
+                { v: false, label: 'climate.metric.motion.idle' },
             ],
         },
     },
     {
         key: 'noise',
-        label: 'Lautstärke',
-        hint: 'Schallpegel in dB',
+        label: 'climate.metric.noise.name',
+        hint: 'climate.metric.noise.hint',
         siblingNames: ['NOISE', 'noise', 'SOUND', 'sound', 'DECIBEL', 'Lautstaerke'],
-        metric: { source: 'datapoint', label: 'Lautstärke', icon: 'Volume2', unit: 'dB', decimals: 0 },
+        metric: { source: 'datapoint', label: 'climate.metric.noise.name', icon: 'Volume2', unit: 'dB', decimals: 0 },
     },
     {
         key: 'custom',
-        label: 'Freier Wert',
-        hint: 'Beliebiger Datenpunkt, alles selbst einstellen',
+        label: 'climate.metric.custom.name',
+        hint: 'climate.metric.custom.hint',
         metric: { source: 'datapoint' },
     },
 ];
 
-/** Eine Vorlage in einen fertigen Eintrag mit eigener Id verwandeln. */
-export function metricFromTemplate(key: string, existing: readonly ClimateMetric[] = []): ClimateMetric {
+/**
+ * Eine Vorlage in einen fertigen Eintrag mit eigener Id verwandeln. Beschriftung und
+ * Wertzuordnung werden dabei in der Sprache von `t` gespeichert (danach frei editierbar).
+ */
+export function metricFromTemplate(
+    key: string,
+    existing: readonly ClimateMetric[] = [],
+    t: Translate = climateDe,
+): ClimateMetric {
     const tpl = CLIMATE_METRIC_TEMPLATES.find((t) => t.key === key) ?? CLIMATE_METRIC_TEMPLATES[0];
     const used = new Set(existing.map((m) => m.id));
     let id = tpl.key;
     let n = 2;
     while (used.has(id)) id = `${tpl.key}${n++}`;
-    return { id, slot: 'grid', ...structuredClone(tpl.metric) };
+    const metric = structuredClone(tpl.metric);
+    if (metric.label) metric.label = templateText(metric.label, t);
+    if (metric.valueMap) metric.valueMap = metric.valueMap.map((e) => ({ ...e, label: templateText(e.label, t) }));
+    return { id, slot: 'grid', ...metric };
 }
 
 // ── Auflösung ────────────────────────────────────────────────────────────────
@@ -424,7 +491,7 @@ export function formatMetric(
     metric: ResolvedClimateMetric,
     values: Record<string, unknown>,
     ctx: ClimateContext,
-    defaults: { decimals: number; numberFormat?: NumberFormat },
+    defaults: { decimals: number; numberFormat?: NumberFormat; t?: Translate },
 ): FormattedMetric {
     const value = scaleMetricValue(metric, rawMetricValue(metric, values, ctx));
     const mapped = matchValueMap(metric, value);
@@ -440,7 +507,8 @@ export function formatMetric(
     } else if (typeof value === 'number') {
         text = formatNum(value, metric.decimals ?? defaults.decimals, defaults.numberFormat);
     } else if (typeof value === 'boolean') {
-        text = value ? 'ja' : 'nein';
+        const t = defaults.t ?? climateDe;
+        text = value ? t('climate.metric.yes') : t('climate.metric.no');
     } else {
         text = String(value);
     }

@@ -7,6 +7,7 @@
 import React from 'react';
 import { Minus, Plus } from 'lucide-react';
 import { applyCircleOrder, CircleMenu, type CircleDirection, type CircleMenuItem } from './CircleMenu';
+import { t, useT } from '../../i18n';
 
 export const DEFAULT_SETPOINT_PRESETS = [18, 20, 22, 24];
 
@@ -26,9 +27,9 @@ export function clampSetpoint(v: number, min: number, max: number, step: number)
  */
 export function setpointCircleEntries(controls: boolean, presets: number[]): { key: string; label: string }[] {
     return [
-        ...(controls ? [{ key: 'minus', label: 'Kälter (−)' }] : []),
+        ...(controls ? [{ key: 'minus', label: t('setpoint.colderStep') }] : []),
         ...presets.map((v) => ({ key: `preset-${v}`, label: setpointPresetText(v) })),
-        ...(controls ? [{ key: 'plus', label: 'Wärmer (+)' }] : []),
+        ...(controls ? [{ key: 'plus', label: t('setpoint.warmerStep') }] : []),
     ];
 }
 
@@ -54,7 +55,7 @@ export function setpointCircleItems({
         items.push({
             key: 'minus',
             content: <Minus size={itemIcon} />,
-            title: 'Kälter',
+            title: t('setpoint.colder'),
             onSelect: () => setTemp(target - step),
             stays: true,
         });
@@ -70,7 +71,7 @@ export function setpointCircleItems({
         items.push({
             key: 'plus',
             content: <Plus size={itemIcon} />,
-            title: 'Wärmer',
+            title: t('setpoint.warmer'),
             onSelect: () => setTemp(target + step),
             stays: true,
         });
@@ -111,7 +112,7 @@ export function SetpointCircleMenu({
     below,
     primary = 'setpoint',
     actualValue = null,
-    setpointLabel = 'Soll',
+    setpointLabel,
 }: {
     settings: SetpointCircleSettings;
     items: CircleMenuItem[];
@@ -133,6 +134,8 @@ export function SetpointCircleMenu({
     /** Label of the small setpoint line when the reading is shown large. */
     setpointLabel?: string;
 }) {
+    const tr = useT();
+    const smallLabel = setpointLabel ?? tr('thermo.setPoint');
     const Icon = icon;
     // Large and small line of the button — swapped when the reading leads (#864).
     const actualFirst = primary === 'actual' && actualValue !== null;
@@ -143,7 +146,7 @@ export function SetpointCircleMenu({
           : null;
     const small = actualFirst
         ? setpointText !== null
-            ? { text: `${setpointLabel} ${setpointText}°`, color: accentColor }
+            ? { text: `${smallLabel} ${setpointText}°`, color: accentColor }
             : null
         : actualText !== null
           ? { text: actualText, color: actualColor ?? 'var(--text-secondary)' }

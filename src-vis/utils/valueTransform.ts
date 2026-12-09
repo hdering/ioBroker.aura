@@ -7,10 +7,12 @@
  */
 
 import { hasTimeDisplay } from './timeDisplay';
+import type { TranslationKey } from '../i18n';
 
 export interface ValueTransformPreset {
     id: string;
-    label: string;
+    /** Name in the editor dropdown — render with `t(labelKey)`. */
+    labelKey: TranslationKey;
     factor: number;
     offset: number;
     /** Suggested target unit, auto-filled into the unit field when selected (where applicable). */
@@ -55,18 +57,18 @@ export interface ResolvedValueTransform {
 
 /** Built-in conversions so users don't have to compute factors themselves. */
 export const VALUE_TRANSFORM_PRESETS: ValueTransformPreset[] = [
-    { id: 'none', label: 'Keine', factor: 1, offset: 0 },
-    { id: 's-min', label: 'Sekunden → Minuten', factor: 1 / 60, offset: 0, unit: 'min' },
-    { id: 's-h', label: 'Sekunden → Stunden', factor: 1 / 3600, offset: 0, unit: 'h' },
-    { id: 'ms-s', label: 'Millisekunden → Sekunden', factor: 1 / 1000, offset: 0, unit: 's' },
-    { id: 'wh-kwh', label: 'Wh → kWh', factor: 0.001, offset: 0, unit: 'kWh' },
-    { id: 'wh-mwh', label: 'Wh → MWh', factor: 0.000001, offset: 0, unit: 'MWh' },
-    { id: 'w-kw', label: 'W → kW', factor: 0.001, offset: 0, unit: 'kW' },
-    { id: 'b-kb', label: 'Bytes → KB', factor: 1 / 1024, offset: 0, unit: 'KB' },
-    { id: 'b-mb', label: 'Bytes → MB', factor: 1 / (1024 * 1024), offset: 0, unit: 'MB' },
-    { id: 'b-gb', label: 'Bytes → GB', factor: 1 / (1024 * 1024 * 1024), offset: 0, unit: 'GB' },
-    { id: 'ratio-pct', label: '0..1 → Prozent', factor: 100, offset: 0, unit: '%' },
-    { id: 'c-f', label: '°C → °F', factor: 1.8, offset: 32, unit: '°F' },
+    { id: 'none', labelKey: 'valueTransform.preset.none', factor: 1, offset: 0 },
+    { id: 's-min', labelKey: 'valueTransform.preset.sMin', factor: 1 / 60, offset: 0, unit: 'min' },
+    { id: 's-h', labelKey: 'valueTransform.preset.sH', factor: 1 / 3600, offset: 0, unit: 'h' },
+    { id: 'ms-s', labelKey: 'valueTransform.preset.msS', factor: 1 / 1000, offset: 0, unit: 's' },
+    { id: 'wh-kwh', labelKey: 'valueTransform.preset.whKwh', factor: 0.001, offset: 0, unit: 'kWh' },
+    { id: 'wh-mwh', labelKey: 'valueTransform.preset.whMwh', factor: 0.000001, offset: 0, unit: 'MWh' },
+    { id: 'w-kw', labelKey: 'valueTransform.preset.wKw', factor: 0.001, offset: 0, unit: 'kW' },
+    { id: 'b-kb', labelKey: 'valueTransform.preset.bKb', factor: 1 / 1024, offset: 0, unit: 'KB' },
+    { id: 'b-mb', labelKey: 'valueTransform.preset.bMb', factor: 1 / (1024 * 1024), offset: 0, unit: 'MB' },
+    { id: 'b-gb', labelKey: 'valueTransform.preset.bGb', factor: 1 / (1024 * 1024 * 1024), offset: 0, unit: 'GB' },
+    { id: 'ratio-pct', labelKey: 'valueTransform.preset.ratioPct', factor: 100, offset: 0, unit: '%' },
+    { id: 'c-f', labelKey: 'valueTransform.preset.cF', factor: 1.8, offset: 32, unit: '°F' },
 ];
 
 function num(v: unknown, fallback: number): number {

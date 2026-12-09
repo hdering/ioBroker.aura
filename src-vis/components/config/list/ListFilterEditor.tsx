@@ -16,10 +16,11 @@ import { useMemo, useState } from 'react';
 import { ChevronRight, Copy, Plus, Trash2, X } from 'lucide-react';
 import { IconPickerModal } from '../IconPickerModal';
 import { useTemplateValues } from '../../../hooks/useTemplateValues';
+import { useT } from '../../../i18n';
 import { lucidePascalToIconify } from '../../../utils/iconifyLoader';
 import {
     LIST_FILTER_OPERATORS,
-    SOURCE_LABELS,
+    SOURCE_LABEL_KEYS,
     collectFilterValueOptions,
     collectSubKeyOptions,
     countPresetMatches,
@@ -68,6 +69,7 @@ export function ListFilterEditor({
     rows: EditorFilterRow[];
     onChange: (next: ListFilterPreset[] | undefined) => void;
 }) {
+    const t = useT();
     const [openId, setOpenId] = useState<string | null>(() => presets[0]?.id ?? null);
     const [iconPickerFor, setIconPickerFor] = useState<string | null>(null);
 
@@ -317,9 +319,9 @@ export function ListFilterEditor({
                                                                         : 'var(--app-bg)',
                                                                     color: active ? '#fff' : 'var(--text-secondary)',
                                                                 }}
-                                                                title={SOURCE_LABELS[v]}
+                                                                title={t(SOURCE_LABEL_KEYS[v])}
                                                             >
-                                                                {SOURCE_LABELS[v]}
+                                                                {t(SOURCE_LABEL_KEYS[v])}
                                                             </button>
                                                         );
                                                     })}
@@ -389,7 +391,7 @@ export function ListFilterEditor({
                                                 >
                                                     {LIST_FILTER_OPERATORS.map((op) => (
                                                         <option key={op.value} value={op.value}>
-                                                            {op.label}
+                                                            {t(op.labelKey)}
                                                         </option>
                                                     ))}
                                                 </select>

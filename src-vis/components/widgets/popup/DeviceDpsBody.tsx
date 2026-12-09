@@ -7,6 +7,7 @@ import { isRelevantDp } from '../../../utils/dpRelevance';
 import { PopupAutoHeightContext } from '../../../contexts/PopupAutoHeightContext';
 import { DEFAULT_POPUP_PADDING } from '../../../store/popupConfigStore';
 import { ListWidget, type StaticListEntry } from '../ListWidget';
+import { useT } from '../../../i18n';
 
 type DpsAction = Extract<ClickAction, { kind: 'popup-dps' }>;
 
@@ -65,6 +66,7 @@ export function DeviceDpsBody({
     const scope = action.scope ?? 'parent';
     const relevantOnly = !!action.relevantOnly;
     const [dps, setDps] = useState<DatapointEntry[] | null>(null);
+    const t = useT();
 
     useEffect(() => {
         let cancelled = false;
@@ -94,7 +96,7 @@ export function DeviceDpsBody({
     if (dps === null) {
         return (
             <div className="px-6 py-8 text-xs" style={{ color: 'var(--text-secondary)' }}>
-                Datenpunkte werden geladen...
+                {t('deviceDps.loading')}
             </div>
         );
     }
@@ -102,7 +104,7 @@ export function DeviceDpsBody({
     if (dps.length === 0) {
         return (
             <div className="px-6 py-8 text-xs text-center" style={{ color: 'var(--text-secondary)' }}>
-                {dpId ? 'Keine weiteren Datenpunkte gefunden.' : 'Kein Datenpunkt gesetzt.'}
+                {dpId ? t('deviceDps.noneFound') : t('deviceDps.noDatapoint')}
             </div>
         );
     }

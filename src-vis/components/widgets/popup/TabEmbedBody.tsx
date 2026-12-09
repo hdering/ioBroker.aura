@@ -13,6 +13,7 @@ import { useDpNameVars } from '../../../hooks/useDpNameVars';
 import type { WidgetConfig, WidgetCondition } from '../../../types';
 import { WidgetFrame } from '../../layout/WidgetFrame';
 import { SharedTemplateContext } from '../../../contexts/RenderTransformContext';
+import { useT } from '../../../i18n';
 
 const DEFAULT_MARGIN = 10;
 
@@ -221,6 +222,7 @@ export function TabEmbedBody({
     edgeToEdge = false,
     onPendingChange,
 }: Props) {
+    const t = useT();
     const view = usePopupConfigStore((s) => s.views.find((v) => v.id === viewId));
     const updateWidgetInView = usePopupConfigStore((s) => s.updateWidgetInView);
     const settings = useEffectiveSettings();
@@ -318,7 +320,7 @@ export function TabEmbedBody({
                 style={{ color: 'var(--text-secondary)' }}
             >
                 <AlertTriangle size={24} style={{ color: 'var(--accent-red, #ef4444)' }} />
-                <span className="text-sm">{view ? 'View ist leer' : 'View nicht gefunden'}</span>
+                <span className="text-sm">{view ? t('tabEmbed.viewEmpty') : t('tabEmbed.viewNotFound')}</span>
                 <span className="text-xs opacity-60 font-mono">{viewId}</span>
             </div>
         );

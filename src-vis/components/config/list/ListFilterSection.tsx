@@ -11,6 +11,7 @@
 import { lazy, Suspense, useRef, useState } from 'react';
 import { Filter } from 'lucide-react';
 import { buildFilterChoices, type ListFilterOptions, type ListFilterPreset } from '../../../utils/listFilter';
+import { useT } from '../../../i18n';
 import type { EditorFilterRow } from './ListFilterEditor';
 
 // Lazy: the editor pulls in the icon picker and the live-value subscription and is
@@ -58,10 +59,11 @@ export function ListFilterSection({
     /** localStorage key for the dialog size. */
     storageKey: string;
 }) {
+    const t = useT();
     const [open, setOpen] = useState(false);
     const buttonRef = useRef<HTMLButtonElement>(null);
     const presets = opts.filterPresets ?? [];
-    const choices = buildFilterChoices(opts);
+    const choices = buildFilterChoices(opts, t);
 
     const setPresets = (next: ListFilterPreset[] | undefined) => setOpts({ filterPresets: next });
 

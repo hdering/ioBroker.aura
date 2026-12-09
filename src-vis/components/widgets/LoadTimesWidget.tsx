@@ -23,6 +23,25 @@ import { NS } from '../../utils/namespace';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
 import type { WidgetProps, WidgetConfig } from '../../types';
 import { useScaledPx } from '../../contexts/UiScaleContext';
+import { useT, type TranslationKey } from '../../i18n';
+
+// Render a translated string with `<b>…</b>` bold runs and `{name}` slots
+// filled with React nodes (coloured words in the help text).
+function richText(str: string, nodes: Record<string, React.ReactNode> = {}): React.ReactNode[] {
+    const out: React.ReactNode[] = [];
+    const re = /<b>(.*?)<\/b>|\{(\w+)\}/g;
+    let last = 0;
+    let m: RegExpExecArray | null;
+    let i = 0;
+    while ((m = re.exec(str))) {
+        if (m.index > last) out.push(str.slice(last, m.index));
+        if (m[1] !== undefined) out.push(<b key={i++}>{m[1]}</b>);
+        else out.push(<span key={i++}>{nodes[m[2]] ?? m[0]}</span>);
+        last = re.lastIndex;
+    }
+    if (last < str.length) out.push(str.slice(last));
+    return out;
+}
 
 // ── Metric catalogue ──────────────────────────────────────────────────────────
 //
@@ -34,16 +53,39 @@ import { useScaledPx } from '../../contexts/UiScaleContext';
 interface MetricMeta {
     key: string;
     label: string;
+    /** Translated label; `label` is used when unset (language-neutral names). */
+    labelKey?: TranslationKey;
     color: string;
     good: number;
     ok: number;
 }
 
 const METRICS: MetricMeta[] = [
-    { key: 'initialLoad', label: 'Initial-Load', color: '#3b82f6', good: 1500, ok: 3000 },
+    {
+        key: 'initialLoad',
+        label: 'Initial-Load',
+        labelKey: 'loadTimes.metric.initialLoad',
+        color: '#3b82f6',
+        good: 1500,
+        ok: 3000,
+    },
     { key: 'firstContentfulPaint', label: 'First Paint', color: '#10b981', good: 1000, ok: 2500 },
-    { key: 'socketToFirstState', label: 'Socket → 1. DP', color: '#f59e0b', good: 300, ok: 800 },
-    { key: 'tabSwitch', label: 'Tab-Wechsel', color: '#a855f7', good: 150, ok: 400 },
+    {
+        key: 'socketToFirstState',
+        label: 'Socket → 1. DP',
+        labelKey: 'loadTimes.metric.socketToFirstState',
+        color: '#f59e0b',
+        good: 300,
+        ok: 800,
+    },
+    {
+        key: 'tabSwitch',
+        label: 'Tab-Wechsel',
+        labelKey: 'loadTimes.metric.tabSwitch',
+        color: '#a855f7',
+        good: 150,
+        ok: 400,
+    },
     { key: 'longTaskMax', label: 'Long-Task max', color: '#ef4444', good: 50, ok: 150 },
     // Network breakdown — high values here (with normal render times) point to
     // internet/VPN latency rather than the device.
@@ -173,6 +215,8 @@ function formatTick(ts: number, spanMs: number): string {
 // ── Widget ──────────────────────────────────────────────────────────────────
 
 export function LoadTimesWidget({ config, editMode }: WidgetProps) {
+    const t = useT();
+    const ml = (m: MetricMeta) => (m.labelKey ? t(m.labelKey) : m.label);
     const o = config.options ?? {};
     const showTitle = o.showTitle !== false;
     const showIcon = o.showIcon !== false;
@@ -538,6 +582,13 @@ export function LoadTimesWidget({ config, editMode }: WidgetProps) {
         color: 'var(--text-primary)',
     };
 
+    // Coloured words filled into the `{green}`/`{yellow}`/`{red}` slots of the help text.
+    const colorWords = {
+        green: <span style={{ color: STATUS_COLOR.good }}>{t('loadTimes.info.green')}</span>,
+        yellow: <span style={{ color: STATUS_COLOR.ok }}>{t('loadTimes.info.yellow')}</span>,
+        red: <span style={{ color: STATUS_COLOR.bad }}>{t('loadTimes.info.red')}</span>,
+    };
+
     const selectStyle: React.CSSProperties = {
         background: 'var(--app-bg)',
         color: 'var(--text-secondary)',
@@ -563,13 +614,13 @@ export function LoadTimesWidget({ config, editMode }: WidgetProps) {
                                 textAlign: titleAlign as React.CSSProperties['textAlign'],
                             }}
                         >
-                            {config.title || 'Ladezeiten'}
+                            {config.title || t('loadTimes.title')}
                         </p>
                     )}
                     {!showTitle && <span className="flex-1 min-w-0" />}
                     {refreshing && (
                         <span className="text-[10px] opacity-70 shrink-0" style={{ color: 'var(--text-secondary)' }}>
-                            Lädt…
+                            {t('loadTimes.refreshing')}
                         </span>
                     )}
                     <button
@@ -577,7 +628,7 @@ export function LoadTimesWidget({ config, editMode }: WidgetProps) {
                         disabled={refreshing}
                         className="flex items-center rounded-md p-1 focus:outline-none shrink-0"
                         style={{ ...selectStyle, cursor: refreshing ? 'default' : 'pointer' }}
-                        title="Aktualisieren (lädt nur neu vom Backend — verfälscht die Messwerte nicht)"
+                        title={t('loadTimes.refreshTitle')}
                     >
                         <RefreshCw size={12} className={refreshing ? 'animate-spin' : ''} />
                     </button>
@@ -585,9 +636,9 @@ export function LoadTimesWidget({ config, editMode }: WidgetProps) {
                         onClick={() => setViewSel(viewSel === 'chart' ? 'breakdown' : 'chart')}
                         className="text-[10px] rounded-md px-1.5 py-0.5 focus:outline-none shrink-0"
                         style={selectStyle}
-                        title="Ansicht wechseln (Verlauf / Details)"
+                        title={t('loadTimes.switchView')}
                     >
-                        {viewSel === 'chart' ? 'Details anzeigen' : 'Verlauf anzeigen'}
+                        {viewSel === 'chart' ? t('loadTimes.showDetails') : t('loadTimes.showHistory')}
                     </button>
                     {viewSel === 'chart' && (
                         <select
@@ -595,13 +646,13 @@ export function LoadTimesWidget({ config, editMode }: WidgetProps) {
                             onChange={(e) => setWindowSel(e.target.value)}
                             className="text-[10px] rounded-md px-1.5 py-0.5 focus:outline-none shrink-0"
                             style={selectStyle}
-                            title="Zeitfenster"
+                            title={t('loadTimes.timeWindow')}
                         >
                             <option value="1h">1 h</option>
                             <option value="6h">6 h</option>
                             <option value="24h">24 h</option>
-                            <option value="7d">7 Tage</option>
-                            <option value="all">Alles</option>
+                            <option value="7d">{t('loadTimes.window7d')}</option>
+                            <option value="all">{t('loadTimes.windowAll')}</option>
                         </select>
                     )}
                     {viewSel === 'chart' && (
@@ -609,7 +660,7 @@ export function LoadTimesWidget({ config, editMode }: WidgetProps) {
                             onClick={() => setShowInfo(true)}
                             className="flex items-center rounded-md p-1 focus:outline-none shrink-0"
                             style={{ ...selectStyle, cursor: 'pointer' }}
-                            title="Worauf du achten solltest (Netzwerk vs. Gerät)"
+                            title={t('loadTimes.infoButton')}
                         >
                             <Info size={12} />
                         </button>
@@ -620,10 +671,10 @@ export function LoadTimesWidget({ config, editMode }: WidgetProps) {
                             onChange={(e) => setClientSel(e.target.value)}
                             className="text-[10px] rounded-md px-1.5 py-0.5 focus:outline-none shrink-0 max-w-[45%] truncate"
                             style={selectStyle}
-                            title="Client-Filter"
+                            title={t('loadTimes.clientFilter')}
                         >
-                            <option value="current">Dieser Client</option>
-                            <option value="all">Alle Clients</option>
+                            <option value="current">{t('loadTimes.thisClient')}</option>
+                            <option value="all">{t('loadTimes.allClients')}</option>
                             {clientOptions.map((c) => (
                                 <option key={c.id} value={c.id}>
                                     {c.name}
@@ -649,10 +700,14 @@ export function LoadTimesWidget({ config, editMode }: WidgetProps) {
                                     textDecoration: hidden ? 'line-through' : 'none',
                                     cursor: 'pointer',
                                 }}
-                                title={hidden ? `${m.label} einblenden` : `${m.label} ausblenden`}
+                                title={
+                                    hidden
+                                        ? t('loadTimes.showMetric', { name: ml(m) })
+                                        : t('loadTimes.hideMetric', { name: ml(m) })
+                                }
                             >
                                 <span style={{ width: 8, height: 8, borderRadius: 9, background: m.color }} />
-                                {m.label}
+                                {ml(m)}
                             </button>
                         );
                     })}
@@ -671,10 +726,10 @@ export function LoadTimesWidget({ config, editMode }: WidgetProps) {
                                 key={m.key}
                                 className="flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px]"
                                 style={{ background: `${c}22`, color: 'var(--text-primary)' }}
-                                title={`${m.label} — Zielwert ≤ ${m.good} ms · OK ≤ ${m.ok} ms`}
+                                title={t('loadTimes.badgeTitle', { name: ml(m), good: m.good, ok: m.ok })}
                             >
                                 <span style={{ width: 7, height: 7, borderRadius: 9, background: c }} />
-                                <span className="opacity-70">{m.label}</span>
+                                <span className="opacity-70">{ml(m)}</span>
                                 <b>{Math.round(l.value)} ms</b>
                             </span>
                         );
@@ -689,16 +744,16 @@ export function LoadTimesWidget({ config, editMode }: WidgetProps) {
                             className="flex items-center justify-center h-full text-[11px] text-center px-2"
                             style={{ color: 'var(--text-secondary)' }}
                         >
-                            {!connected
-                                ? 'Nicht verbunden'
-                                : 'Noch keine Detail-Daten. Für Widget-Zeiten „Timing pro Widget“ in den Aura-Adapter-Einstellungen aktivieren und Seite neu laden.'}
+                            {!connected ? t('loadTimes.notConnected') : t('loadTimes.noBreakdown')}
                         </div>
                     ) : (
                         <div className="flex flex-col gap-2 py-0.5">
                             <div className="flex items-center gap-2">
                                 {breakdownUpdatedAt > 0 && (
                                     <span className="text-[10px] opacity-70" style={{ color: 'var(--text-secondary)' }}>
-                                        Stand: {new Date(breakdownUpdatedAt).toLocaleTimeString('de-DE')}
+                                        {t('loadTimes.updatedAt', {
+                                            time: new Date(breakdownUpdatedAt).toLocaleTimeString('de-DE'),
+                                        })}
                                     </span>
                                 )}
                                 <span className="flex-1" />
@@ -714,10 +769,10 @@ export function LoadTimesWidget({ config, editMode }: WidgetProps) {
                                         color: 'var(--text-secondary)',
                                         border: '1px solid var(--app-border)',
                                     }}
-                                    title="Zähler zurücksetzen und neu messen (kein Seiten-Reload — verfälscht die Lade-Metriken nicht)"
+                                    title={t('loadTimes.resetTitle')}
                                 >
                                     <RotateCcw size={11} />
-                                    Zurücksetzen
+                                    {t('common.reset')}
                                 </button>
                                 <button
                                     onClick={() => setShowInfo(true)}
@@ -727,10 +782,10 @@ export function LoadTimesWidget({ config, editMode }: WidgetProps) {
                                         color: 'var(--text-secondary)',
                                         border: '1px solid var(--app-border)',
                                     }}
-                                    title="Was bedeuten die Spalten?"
+                                    title={t('loadTimes.columnsTitle')}
                                 >
                                     <Info size={11} />
-                                    Spalten erklären
+                                    {t('loadTimes.explainColumns')}
                                 </button>
                             </div>
 
@@ -742,17 +797,24 @@ export function LoadTimesWidget({ config, editMode }: WidgetProps) {
                                     >
                                         Widgets{' '}
                                         <span className="opacity-70">
-                                            · Ziel: Bereit ≤ {TH_READY.good} ms · Render ≤ {TH_RENDER.good} ms
+                                            {t('loadTimes.widgetTarget', {
+                                                ready: TH_READY.good,
+                                                render: TH_RENDER.good,
+                                            })}
                                         </span>
                                     </div>
                                     <div
                                         className="flex items-center gap-1.5 text-[9px] mb-0.5"
                                         style={{ color: 'var(--text-secondary)' }}
                                     >
-                                        <span className="flex-1 min-w-0">Name</span>
-                                        <span style={{ minWidth: 96, textAlign: 'left' }}>Typ</span>
+                                        <span className="flex-1 min-w-0">{t('loadTimes.col.name')}</span>
+                                        <span style={{ minWidth: 96, textAlign: 'left' }}>
+                                            {t('loadTimes.col.type')}
+                                        </span>
                                         <span style={{ minWidth: 120, textAlign: 'left' }}>Tab</span>
-                                        <span style={{ minWidth: 56, textAlign: 'right' }}>Bereit</span>
+                                        <span style={{ minWidth: 56, textAlign: 'right' }}>
+                                            {t('loadTimes.col.ready')}
+                                        </span>
                                         <span style={{ minWidth: 56, textAlign: 'right' }}>Render</span>
                                         <span style={{ minWidth: 56, textAlign: 'right' }}>Σ</span>
                                     </div>
@@ -777,7 +839,7 @@ export function LoadTimesWidget({ config, editMode }: WidgetProps) {
                                                     onClick={
                                                         canJump ? () => jumpToEditor(r.loc!, r.widgetId!) : undefined
                                                     }
-                                                    title={canJump ? 'Im Dashboard-Editor öffnen' : undefined}
+                                                    title={canJump ? t('loadTimes.openInEditor') : undefined}
                                                 >
                                                     <span
                                                         className="flex-1 min-w-0 truncate"
@@ -813,13 +875,13 @@ export function LoadTimesWidget({ config, editMode }: WidgetProps) {
                                                     </span>
                                                     <span
                                                         style={{ color: cReady, minWidth: 56, textAlign: 'right' }}
-                                                        title={`Spitze ↑${r.readyMax} ms`}
+                                                        title={t('loadTimes.peak', { ms: r.readyMax })}
                                                     >
                                                         {r.readyAvg ? `${r.readyAvg} ms` : '—'}
                                                     </span>
                                                     <span
                                                         style={{ color: cRender, minWidth: 56, textAlign: 'right' }}
-                                                        title={`Spitze ↑${r.renderMax} ms`}
+                                                        title={t('loadTimes.peak', { ms: r.renderMax })}
                                                     >
                                                         {r.renderAvg ? `${r.renderAvg} ms` : '—'}
                                                     </span>
@@ -845,17 +907,23 @@ export function LoadTimesWidget({ config, editMode }: WidgetProps) {
                                         className="text-[9px] uppercase tracking-wide mb-0.5"
                                         style={{ color: 'var(--text-secondary)' }}
                                     >
-                                        Backend-Befehle{' '}
-                                        <span className="opacity-70">· Ziel ≤ {TH_BACKEND.good} ms</span>
+                                        {t('loadTimes.backendCommands')}{' '}
+                                        <span className="opacity-70">
+                                            {t('loadTimes.backendTarget', { ms: TH_BACKEND.good })}
+                                        </span>
                                     </div>
                                     <div
                                         className="flex items-center gap-1.5 text-[9px] mb-0.5"
                                         style={{ color: 'var(--text-secondary)' }}
                                     >
-                                        <span className="flex-1 min-w-0">Befehl</span>
-                                        <span style={{ minWidth: 44, textAlign: 'right' }}>Anzahl</span>
+                                        <span className="flex-1 min-w-0">{t('loadTimes.col.command')}</span>
+                                        <span style={{ minWidth: 44, textAlign: 'right' }}>
+                                            {t('loadTimes.col.count')}
+                                        </span>
                                         <span style={{ minWidth: 52, textAlign: 'right' }}>Ø</span>
-                                        <span style={{ minWidth: 56, textAlign: 'right' }}>↑ Spitze</span>
+                                        <span style={{ minWidth: 56, textAlign: 'right' }}>
+                                            {t('loadTimes.col.peak')}
+                                        </span>
                                     </div>
                                     <div className="flex flex-col gap-0.5">
                                         {backendRows.map((r) => {
@@ -889,7 +957,7 @@ export function LoadTimesWidget({ config, editMode }: WidgetProps) {
                                                             minWidth: 56,
                                                             textAlign: 'right',
                                                         }}
-                                                        title="längste Messung (Spitze)"
+                                                        title={t('loadTimes.peakTitle')}
                                                     >
                                                         ↑{r.max} ms
                                                     </span>
@@ -907,16 +975,16 @@ export function LoadTimesWidget({ config, editMode }: WidgetProps) {
                         style={{ color: 'var(--text-secondary)' }}
                     >
                         {!connected
-                            ? 'Nicht verbunden'
+                            ? t('loadTimes.notConnected')
                             : backendOk === false
-                              ? 'Aura-Adapter antwortet nicht — bitte Adapter neu starten/aktualisieren.'
+                              ? t('loadTimes.backendNoAnswer')
                               : backendOk === null
-                                ? 'Backend wird kontaktiert…'
+                                ? t('loadTimes.contactingBackend')
                                 : clientSel !== 'all' && clientSel !== 'current'
-                                  ? 'Keine Messwerte für diesen Client.'
+                                  ? t('loadTimes.noSamplesClient')
                                   : clientSel === 'current'
-                                    ? 'Noch keine Messwerte für dieses Gerät — Seite neu laden oder Tabs wechseln. („Alle Clients“ zeigt andere Geräte.)'
-                                    : 'Noch keine Messwerte — Seite neu laden oder Tabs wechseln.'}
+                                    ? t('loadTimes.noSamplesDevice')
+                                    : t('loadTimes.noSamples')}
                     </div>
                 ) : (
                     <ResponsiveContainer width="100%" height="100%">
@@ -962,7 +1030,7 @@ export function LoadTimesWidget({ config, editMode }: WidgetProps) {
                                     labelFormatter={(label) => new Date(Number(label)).toLocaleString('de-DE')}
                                     formatter={(value, name) => [
                                         `${Math.round(Number(value))} ms`,
-                                        METRIC_BY_KEY[String(name)]?.label ?? String(name),
+                                        METRIC_BY_KEY[String(name)] ? ml(METRIC_BY_KEY[String(name)]) : String(name),
                                     ]}
                                 />
                                 {showThresholds && soloMetric && (
@@ -1029,7 +1097,7 @@ export function LoadTimesWidget({ config, editMode }: WidgetProps) {
                                     labelFormatter={(label) => new Date(Number(label)).toLocaleString('de-DE')}
                                     formatter={(value, name) => [
                                         `${Math.round(Number(value))} ms`,
-                                        METRIC_BY_KEY[String(name)]?.label ?? String(name),
+                                        METRIC_BY_KEY[String(name)] ? ml(METRIC_BY_KEY[String(name)]) : String(name),
                                     ]}
                                 />
                                 {showThresholds && soloMetric && (
@@ -1082,71 +1150,37 @@ export function LoadTimesWidget({ config, editMode }: WidgetProps) {
                         onClick={(e) => e.stopPropagation()}
                     >
                         <div className="flex items-center justify-between gap-2 mb-1.5">
-                            <b>{viewSel === 'breakdown' ? 'So liest du die Details' : 'Worauf du achten solltest'}</b>
+                            <b>
+                                {viewSel === 'breakdown'
+                                    ? t('loadTimes.info.titleDetails')
+                                    : t('loadTimes.info.titleChart')}
+                            </b>
                             <button
                                 onClick={() => setShowInfo(false)}
                                 className="shrink-0 rounded p-0.5 focus:outline-none"
                                 style={{ color: 'var(--text-secondary)' }}
-                                title="Schließen"
+                                title={t('common.close')}
                             >
                                 <X size={14} />
                             </button>
                         </div>
                         {viewSel === 'breakdown' ? (
                             <ul className="flex flex-col gap-1.5" style={{ listStyle: 'none', padding: 0, margin: 0 }}>
-                                <li>
-                                    <b>Bereit</b> — Zeit von Mount bis die Daten sichtbar sind (inklusive Warten auf
-                                    Backend-Daten). Zielwert ≤ {TH_READY.good} ms. Hoch = das Widget wartet lange auf
-                                    seine Daten.
-                                </li>
-                                <li>
-                                    <b>Render</b> — reine Zeichenzeit im Browser (CPU). Zielwert ≤ {TH_RENDER.good} ms
-                                    (ein 60-fps-Frame). Hoch = das Widget ist teuer zu zeichnen.
-                                </li>
-                                <li>
-                                    <b>Σ</b> — Bereit + Render zusammen. Danach wird sortiert (größtes zuerst).
-                                </li>
-                                <li>
-                                    Jede Zelle ist einzeln eingefärbt:{' '}
-                                    <span style={{ color: STATUS_COLOR.good }}>grün</span> gut,{' '}
-                                    <span style={{ color: STATUS_COLOR.ok }}>gelb</span> ok,{' '}
-                                    <span style={{ color: STATUS_COLOR.bad }}>rot</span> langsam.{' '}
-                                    <b>Niedriger ist besser.</b>
-                                </li>
-                                <li className="opacity-80">
-                                    <b>Backend-Befehle</b>: <b>Anzahl</b> = Aufrufe, <b>Ø</b> = typische
-                                    (durchschnittliche) Zeit, <b>↑ Spitze</b> = längste Einzelmessung.
-                                </li>
+                                <li>{richText(t('loadTimes.info.ready', { ms: TH_READY.good }))}</li>
+                                <li>{richText(t('loadTimes.info.render', { ms: TH_RENDER.good }))}</li>
+                                <li>{richText(t('loadTimes.info.sum'))}</li>
+                                <li>{richText(t('loadTimes.info.cellColors'), colorWords)}</li>
+                                <li className="opacity-80">{richText(t('loadTimes.info.backend'))}</li>
                             </ul>
                         ) : (
                             <ul
                                 className="flex flex-col gap-2"
                                 style={{ listStyle: 'none', padding: 0, margin: 0, maxWidth: 460 }}
                             >
-                                <li>
-                                    <b>🌐 Netzwerk (Internet/VPN):</b> <b>TTFB</b> (Server-Antwortzeit = Latenz),{' '}
-                                    <b>DNS</b>, <b>TCP/TLS</b> (Verbindungsaufbau), <b>Backend-Ping</b> (reine
-                                    Umlaufzeit) und <b>Socket → 1. DP</b>. Sind diese hoch (und Render niedrig), liegt
-                                    es am <b>Netzwerk</b> — z. B. VPN, mobile Verbindung, langsames WLAN.{' '}
-                                    <b>Transfer</b> = Download-Größe/Bandbreite.
-                                </li>
-                                <li>
-                                    <b>🖥️ Gerät/Browser:</b> <b>Render</b> und <b>Long-Task</b> (Zeichen-/Rechenzeit),{' '}
-                                    <b>First Paint</b>, <b>Tab-Wechsel</b>. Sind diese hoch (und Ping/TTFB niedrig),
-                                    liegt es am <b>Gerät</b> (schwaches Tablet) oder an einem <b>teuren Widget</b>.
-                                </li>
-                                <li>
-                                    <b>Σ Gesamt:</b> <b>Initial-Load</b> = Gesamtzeit bis die Seite fertig ist (Netz +
-                                    Laden + Rendern zusammen).
-                                </li>
-                                <li className="opacity-90">
-                                    <b>Faustregel:</b> Ping/TTFB hoch → Internet-Latenz. Transfer hoch → Bandbreite.
-                                    Render/Long-Task hoch → Gerät/Widget. Farbe:{' '}
-                                    <span style={{ color: STATUS_COLOR.good }}>grün</span> gut,{' '}
-                                    <span style={{ color: STATUS_COLOR.ok }}>gelb</span> ok,{' '}
-                                    <span style={{ color: STATUS_COLOR.bad }}>rot</span> langsam. Klicke Metriken in der
-                                    Legende an, um dich auf einen Wert zu konzentrieren.
-                                </li>
+                                <li>{richText(t('loadTimes.info.network'))}</li>
+                                <li>{richText(t('loadTimes.info.device'))}</li>
+                                <li>{richText(t('loadTimes.info.total'))}</li>
+                                <li className="opacity-90">{richText(t('loadTimes.info.rule'), colorWords)}</li>
                             </ul>
                         )}
                     </div>

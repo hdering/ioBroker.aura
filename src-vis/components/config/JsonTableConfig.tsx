@@ -733,7 +733,7 @@ export function JsonTableConfig({ config, datapoint, options: o, onChange, mainD
                                             >
                                                 {TIME_DISPLAY_PRESETS.filter((pr) => pr.id !== 'none').map((pr) => (
                                                     <option key={pr.id} value={pr.id}>
-                                                        {pr.label}
+                                                        {t(pr.labelKey)}
                                                     </option>
                                                 ))}
                                                 <option value="custom">Eigenes Format…</option>
@@ -803,7 +803,7 @@ export function JsonTableConfig({ config, datapoint, options: o, onChange, mainD
                                                     >
                                                         {VALUE_TRANSFORM_PRESETS.map((pr) => (
                                                             <option key={pr.id} value={pr.id}>
-                                                                {pr.label}
+                                                                {t(pr.labelKey)}
                                                             </option>
                                                         ))}
                                                         <option value="custom">Eigene…</option>

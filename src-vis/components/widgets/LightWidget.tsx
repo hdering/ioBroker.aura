@@ -11,6 +11,7 @@ import { CustomGridView } from './CustomGridView';
 import { useStatusFields } from '../../hooks/useStatusFields';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
 import { useScaledPx } from '../../contexts/UiScaleContext';
+import { useT } from '../../i18n';
 
 // ── Color math helpers ────────────────────────────────────────────────────────
 
@@ -420,6 +421,7 @@ function roundInRange(v: number, min: number, max: number): number {
 }
 
 export function LightWidget({ config, onConfigChange }: WidgetProps) {
+    const t = useT();
     // Memoise the ?? {} fallback so dependents (persistTab callback below) don't
     // see a brand-new object reference on every render when options is undefined.
     const o = useMemo(() => config.options ?? {}, [config.options]);
@@ -704,12 +706,12 @@ export function LightWidget({ config, onConfigChange }: WidgetProps) {
 
     // ── Status text ────────────────────────────────────────────────────────────
     const stateText = (() => {
-        if (!isOn) return 'Aus';
+        if (!isOn) return t('common.off');
         if (brightnessVal != null) {
             const pct = Math.round(((brightnessVal - briMin) / Math.max(1e-6, briMax - briMin)) * 100);
-            return `An · ${pct}%`;
+            return t('light.onPct', { pct });
         }
-        return 'An';
+        return t('common.on');
     })();
 
     // ── Icon ───────────────────────────────────────────────────────────────────
@@ -741,7 +743,7 @@ export function LightWidget({ config, onConfigChange }: WidgetProps) {
                 className="flex items-center justify-center text-xs text-center px-2 h-full"
                 style={{ color: 'var(--text-secondary)' }}
             >
-                Kein Farb-DP
+                {t('light.noColorDp')}
             </div>
         ) : (
             <ColorWheel
@@ -763,7 +765,7 @@ export function LightWidget({ config, onConfigChange }: WidgetProps) {
         colorMode === 'hm-color' && !temperatureDp ? (
             <div className="flex flex-col items-center justify-center w-full h-full gap-2 px-2 text-center">
                 <p className="text-[10px]" style={{ color: 'var(--text-secondary)' }}>
-                    HmIP-Weiß
+                    {t('light.hmWhite')}
                 </p>
                 <button
                     onClick={() => writeCT(0)}
@@ -774,7 +776,7 @@ export function LightWidget({ config, onConfigChange }: WidgetProps) {
                         border: '1px solid var(--app-border)',
                     }}
                 >
-                    Weiß
+                    {t('light.white')}
                 </button>
             </div>
         ) : (
@@ -800,7 +802,7 @@ export function LightWidget({ config, onConfigChange }: WidgetProps) {
                 className="flex items-center justify-center text-xs text-center px-2 h-full"
                 style={{ color: 'var(--text-secondary)' }}
             >
-                Keine Effekte
+                {t('light.noEffects')}
             </div>
         ) : (
             <div className="grid grid-cols-2 gap-1.5 w-full h-full overflow-auto px-1 content-start">

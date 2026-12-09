@@ -5,6 +5,7 @@ import { resolveSandboxAttr } from '../../../utils/iframeSandbox';
 import { useIframeColorScheme } from '../../../hooks/useIframeColorScheme';
 import { useActionUrl } from '../../../hooks/useActionUrl';
 import { hasUrlPlaceholders } from '../../../utils/actionUrl';
+import { useT } from '../../../i18n';
 
 interface Props {
     action: Extract<ClickAction, { kind: 'popup-iframe' }>;
@@ -18,6 +19,7 @@ interface Props {
 }
 
 export function IframePopupBody({ action, width, height, fill, dpId }: Props) {
+    const t = useT();
     const [timedOut, setTimedOut] = useState(false);
     const boxRef = useRef<HTMLDivElement | null>(null);
     // The popup sits on Aura's surface, so the page inside follows Aura's
@@ -34,9 +36,7 @@ export function IframePopupBody({ action, width, height, fill, dpId }: Props) {
             >
                 <MonitorDot size={32} strokeWidth={1} />
                 <span className="text-xs">
-                    {action.url && hasUrlPlaceholders(action.url)
-                        ? 'Datenpunkt der URL hat keinen Wert'
-                        : 'Keine URL konfiguriert'}
+                    {action.url && hasUrlPlaceholders(action.url) ? t('iframe.urlDpEmpty') : t('iframe.noUrl')}
                 </span>
             </div>
         );
@@ -63,7 +63,7 @@ export function IframePopupBody({ action, width, height, fill, dpId }: Props) {
                     style={{ background: 'var(--app-surface)', color: 'var(--text-secondary)' }}
                 >
                     <AlertTriangle size={24} style={{ color: 'var(--accent-red, #ef4444)' }} />
-                    <span className="text-sm">Seite konnte nicht geladen werden</span>
+                    <span className="text-sm">{t('iframe.pageLoadFailed')}</span>
                     <span className="text-xs opacity-60">{url}</span>
                 </div>
             )}

@@ -775,6 +775,7 @@ export function ShutterControl({
     /** Card layouts stack vertically: the position slider fills the cell. */
     card?: boolean;
 }) {
+    const t = useT();
     const uiScale = useUiScale();
     // The entry's own button size wins over the caller's default (#943).
     const size = scalePx(
@@ -920,7 +921,7 @@ export function ShutterControl({
             min={0}
             max={100}
             value={displayPos}
-            aria-label="Position"
+            aria-label={t('shutter.position')}
             onChange={(e) => {
                 const v = Number(e.target.value);
                 setDragPos(v);
@@ -952,13 +953,13 @@ export function ShutterControl({
             {posText}
             {slider}
             <div className="flex items-center gap-1">
-                <Btn onClick={onUp} label="Auf" active={movingDir === 'up'}>
+                <Btn onClick={onUp} label={t('shutter.up')} active={movingDir === 'up'}>
                     <ChevronUp size={iconSize} />
                 </Btn>
                 <Btn onClick={onStop} label="Stop">
                     <Square size={Math.round(iconSize * 0.7)} />
                 </Btn>
-                <Btn onClick={onDown} label="Ab" active={movingDir === 'down'}>
+                <Btn onClick={onDown} label={t('shutter.down')} active={movingDir === 'down'}>
                     <ChevronDown size={iconSize} />
                 </Btn>
                 {tiltDp && (
@@ -967,7 +968,7 @@ export function ShutterControl({
                         onToggle={() => setTiltOpen((v) => !v)}
                         iconSz={iconSize}
                         btnStyle={{ ...btnStyle, width: size, height: size, borderRadius: 4 }}
-                        label={entry.shutterTiltLabel || 'Lamellen'}
+                        label={entry.shutterTiltLabel || t('shutter.tilt')}
                     />
                 )}
             </div>
@@ -980,7 +981,7 @@ export function ShutterControl({
                 <TiltPopover
                     anchorRef={tiltBtnRef as React.RefObject<HTMLElement>}
                     onClose={() => setTiltOpen(false)}
-                    label={entry.shutterTiltLabel || 'Lamellen'}
+                    label={entry.shutterTiltLabel || t('shutter.tilt')}
                     sliderPct={tiltSliderPct}
                     shownPct={tiltShownPct}
                     closedFrac={Math.max(0, Math.min(1, (100 - shownPos) / 100))}
@@ -1634,12 +1635,13 @@ export function ContactDisplay({
 
 /** The padlock the contact widget draws for its lock datapoint, row-sized. */
 export function ContactLockBadge({ locked }: { locked: boolean }) {
+    const t = useT();
     const color = locked ? 'var(--accent, #3b82f6)' : 'var(--accent-green, #22c55e)';
     const LockIcon = locked ? Lock : LockOpen;
     return (
         <span
             className="aura-contact-lock aura-ui-zoom flex items-center justify-center rounded-full shrink-0"
-            title={locked ? 'Abgeschlossen' : 'Offen'}
+            title={locked ? t('entry.locked') : t('entry.unlocked')}
             style={{
                 width: 18,
                 height: 18,
@@ -1775,6 +1777,7 @@ export function InputControl({
     /** Row condition for this value — the field shows it, so a rule styles it. */
     cond?: ElementCondResult;
 }) {
+    const t = useT();
     // A text area has no number mode - same rule as the standalone widget.
     const multiline = !!entry.inputMultiline;
     const numeric = entry.inputMode === 'number' && !multiline;
@@ -1931,8 +1934,8 @@ export function InputControl({
                     type="button"
                     onClick={commit}
                     disabled={!dirty}
-                    title="Senden"
-                    aria-label="Senden"
+                    title={t('entry.send')}
+                    aria-label={t('entry.send')}
                     className={`${btnCls} aura-ui-zoom disabled:opacity-40`}
                     style={{
                         ...btnStyle,
@@ -1971,6 +1974,7 @@ export function MomentaryButton({
     setState: SetState;
     icon?: string;
 }) {
+    const t = useT();
     const iconPx = scalePx(13, useUiScale());
     const pendingRef = useRef(false);
     const btnRef = useRef<HTMLButtonElement>(null);
@@ -2004,7 +2008,7 @@ export function MomentaryButton({
                 style={{ background: 'var(--accent)', color: '#fff', border: 'none', cursor: 'pointer' }}
             >
                 {Icon && <Icon size={iconPx} />}
-                {entry.pulseLabel || 'Auslösen'}
+                {entry.pulseLabel || t('entry.trigger')}
             </button>
             {pending && (
                 <ConfirmOverlay

@@ -14,6 +14,8 @@
 import { useMemo, useState } from 'react';
 import { ArrowDown, ArrowUp, Plus, X } from 'lucide-react';
 import { useTemplateStates } from '../../../hooks/useTemplateValues';
+import { useT } from '../../../i18n';
+import type { Translate } from '../../../utils/deFallback';
 import { collectSubKeyOptions, type ListFilterRow } from '../../../utils/listFilter';
 import {
     SORT_MODES,
@@ -90,9 +92,10 @@ function valueText(val: unknown): string {
  * Headline of a collapsed card. A stamp rule is ABOUT the timestamp, so saying
  * „Wert“ there would name the one thing it does not compare.
  */
-function sourceTitle(rule: ListSortRule): string {
+function sourceTitle(rule: ListSortRule, t: Translate): string {
     const source = rule.source ?? 'value';
-    const of = source === 'sub' ? `2. Zeile: ${(rule.subKey ?? '').trim() || 'erster DP'}` : SORT_SOURCE_LABELS[source];
+    const of =
+        source === 'sub' ? `2. Zeile: ${(rule.subKey ?? '').trim() || 'erster DP'}` : t(SORT_SOURCE_LABELS[source]);
     if (!isStampMode(rule.mode)) return of;
     const stamp = rule.mode === 'lastUpdate' ? 'Letzte Aktualisierung' : 'Letzte Änderung';
     return source === 'sub' ? `${stamp} · ${of}` : stamp;
@@ -119,6 +122,7 @@ export function ListSortEditor({
     onChange: (next: ListSortRule[] | undefined) => void;
     hint?: React.ReactNode;
 }) {
+    const t = useT();
     const [openIdx, setOpenIdx] = useState<number>(0);
 
     const previewRows = rows.slice(0, PREVIEW_ROW_LIMIT);
@@ -193,8 +197,9 @@ export function ListSortEditor({
                 const source = rule.source ?? 'value';
                 const mode = rule.mode ?? 'auto';
                 const order = rule.order ?? 'asc';
-                const labels = orderLabels(mode);
-                const modeHint = SORT_MODES.find((m) => m.value === mode)?.hint;
+                const labels = orderLabels(mode, t);
+                const modeEntry = SORT_MODES.find((m) => m.value === mode);
+                const modeHint = modeEntry && t(modeEntry.hintKey);
                 return (
                     <div
                         key={idx}
@@ -213,7 +218,7 @@ export function ListSortEditor({
                                     {idx === 0 ? '1.' : `dann ${idx + 1}.`}
                                 </span>
                                 <span className="text-[11px] truncate" style={{ color: 'var(--text-primary)' }}>
-                                    {sourceTitle(rule)}
+                                    {sourceTitle(rule, t)}
                                 </span>
                                 <span className="text-[10px] shrink-0" style={{ color: 'var(--text-secondary)' }}>
                                     {order === 'desc' ? labels.desc : labels.asc}
@@ -271,9 +276,9 @@ export function ListSortEditor({
                                                 background: source === v ? 'var(--accent)' : 'var(--app-bg)',
                                                 color: source === v ? '#fff' : 'var(--text-secondary)',
                                             }}
-                                            title={SORT_SOURCE_LABELS[v]}
+                                            title={t(SORT_SOURCE_LABELS[v])}
                                         >
-                                            {SORT_SOURCE_LABELS[v]}
+                                            {t(SORT_SOURCE_LABELS[v])}
                                         </button>
                                     ))}
                                 </div>
@@ -321,7 +326,7 @@ export function ListSortEditor({
                                     >
                                         {SORT_MODES.map((m) => (
                                             <option key={m.value} value={m.value}>
-                                                {m.label}
+                                                {t(m.labelKey)}
                                             </option>
                                         ))}
                                     </select>

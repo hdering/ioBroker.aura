@@ -273,7 +273,7 @@ import {
 } from '../widgets/CameraWidget';
 import {
     detectHistoryAdapters,
-    RANGE_LABELS,
+    chartRangeLabel,
     type ChartTimeRange,
     type DetectedAdapter,
 } from '../../hooks/useChartHistory';
@@ -1697,7 +1697,7 @@ function ChartHistoryConfig({
                                             minWidth: 36,
                                         }}
                                     >
-                                        {RANGE_LABELS[r]}
+                                        {chartRangeLabel(r, t)}
                                     </button>
                                 ))}
                             </div>
@@ -1946,7 +1946,7 @@ function ClimateConfig({
             if (!dp || taken.has(dp)) continue;
             // Gefunden heißt: der Sensor liefert den Wert selbst — auch bei einer
             // Vorlage, die ihn sonst rechnen würde (Taupunkt, Behaglichkeit).
-            metrics.push({ ...metricFromTemplate(tpl.key, metrics), source: 'datapoint', datapoint: dp });
+            metrics.push({ ...metricFromTemplate(tpl.key, metrics, t), source: 'datapoint', datapoint: dp });
             taken.add(dp);
         }
         if (metrics.length !== ((o.metrics as ClimateMetric[] | undefined) ?? []).length) patch.metrics = metrics;
@@ -15157,7 +15157,7 @@ function WidgetFrameInner({
                                                                 >
                                                                     {SANDBOX_PRESETS.map((p) => (
                                                                         <option key={p.value} value={p.value}>
-                                                                            {p.label}
+                                                                            {t(p.labelKey)}
                                                                         </option>
                                                                     ))}
                                                                 </select>
@@ -15168,7 +15168,7 @@ function WidgetFrameInner({
                                                                         opacity: 0.7,
                                                                     }}
                                                                 >
-                                                                    {info.description}
+                                                                    {t(info.descriptionKey)}
                                                                 </p>
                                                                 {preset !== 'off' &&
                                                                     preset !== 'custom' &&
@@ -15220,7 +15220,7 @@ function WidgetFrameInner({
                                                         >
                                                             {IFRAME_COLOR_SCHEME_MODES.map((m) => (
                                                                 <option key={m.value} value={m.value}>
-                                                                    {m.label}
+                                                                    {t(m.labelKey)}
                                                                 </option>
                                                             ))}
                                                         </select>

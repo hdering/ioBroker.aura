@@ -19,6 +19,7 @@ import {
 } from '../../utils/windowContact';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
 import { useScaledPx } from '../../contexts/UiScaleContext';
+import { useT } from '../../i18n';
 
 // The window-contact presets/helpers moved to utils/windowContact so the list
 // widgets can reuse them without importing this widget. Re-exported for the
@@ -63,6 +64,7 @@ function StateDisplay({
 // ─── widget ───────────────────────────────────────────────────────────────────
 
 export function WindowContactWidget({ config }: WidgetProps) {
+    const t = useT();
     const o = config.options ?? {};
 
     const { value } = useDatapoint(config.datapoint);
@@ -94,7 +96,7 @@ export function WindowContactWidget({ config }: WidgetProps) {
     // Lock string + icon
     const lockLockedValues = (o.lockLockedValues as string) ?? 'true,1';
     const isLocked = lockDpId ? matchesValues(lockRaw, lockLockedValues) : null;
-    const lockStr = isLocked === null ? '' : isLocked ? 'Abgeschlossen' : 'Offen';
+    const lockStr = isLocked === null ? '' : isLocked ? t('statusBadges.locked') : t('windowContact.lockOpen');
     const blue = 'var(--accent, #3b82f6)';
     const green = 'var(--accent-green, #22c55e)';
     const lockColor = isLocked ? blue : green;
@@ -134,9 +136,9 @@ export function WindowContactWidget({ config }: WidgetProps) {
                 }}
                 extraFields={{
                     label: stateLabel,
-                    open: state === 'open' ? 'Ja' : 'Nein',
-                    tilted: state === 'tilted' ? 'Ja' : 'Nein',
-                    closed: state === 'closed' ? 'Ja' : 'Nein',
+                    open: state === 'open' ? t('common.yes') : t('common.no'),
+                    tilted: state === 'tilted' ? t('common.yes') : t('common.no'),
+                    closed: state === 'closed' ? t('common.yes') : t('common.no'),
                     lock: lockStr,
                     battery: battery,
                     reach: reach,

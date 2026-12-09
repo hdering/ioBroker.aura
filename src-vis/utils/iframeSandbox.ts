@@ -1,48 +1,52 @@
+import type { TranslationKey } from '../i18n';
+
 export type SandboxPreset = 'off' | 'minimal' | 'standard' | 'extended' | 'full' | 'custom';
 
 export interface SandboxPresetInfo {
     value: SandboxPreset;
-    label: string;
+    /** Translation key of the name — render with `t(labelKey)`. */
+    labelKey: TranslationKey;
     flags: string;
-    description: string;
+    /** Translation key of the explanation below the dropdown. */
+    descriptionKey: TranslationKey;
 }
 
 export const SANDBOX_PRESETS: SandboxPresetInfo[] = [
     {
         value: 'off',
-        label: 'Aus',
+        labelKey: 'iframeSandbox.off',
         flags: '',
-        description: 'Keine Sandbox – iframe hat volle Berechtigungen wie eine normale Seite.',
+        descriptionKey: 'iframeSandbox.off.desc',
     },
     {
         value: 'minimal',
-        label: 'Minimal',
+        labelKey: 'iframeSandbox.minimal',
         flags: 'allow-scripts',
-        description: 'Nur Skripte. Kein Zugriff auf Cookies, localStorage oder DOM des Parents.',
+        descriptionKey: 'iframeSandbox.minimal.desc',
     },
     {
         value: 'standard',
-        label: 'Standard',
+        labelKey: 'iframeSandbox.standard',
         flags: 'allow-scripts allow-same-origin',
-        description: 'Skripte + same-origin. Inhalt kann Cookies/localStorage nutzen. Empfohlen für eigene Inhalte.',
+        descriptionKey: 'iframeSandbox.standard.desc',
     },
     {
         value: 'extended',
-        label: 'Erweitert',
+        labelKey: 'iframeSandbox.extended',
         flags: 'allow-scripts allow-same-origin allow-forms allow-popups allow-modals allow-presentation',
-        description: 'Standard + Formulare, Popups, Modals, Vollbild-Präsentation.',
+        descriptionKey: 'iframeSandbox.extended.desc',
     },
     {
         value: 'full',
-        label: 'Voll',
+        labelKey: 'iframeSandbox.full',
         flags: 'allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-presentation allow-downloads allow-top-navigation allow-pointer-lock',
-        description: 'Alle gängigen Berechtigungen inkl. Downloads, Top-Navigation, Pointer-Lock.',
+        descriptionKey: 'iframeSandbox.full.desc',
     },
     {
         value: 'custom',
-        label: 'Benutzerdefiniert',
+        labelKey: 'iframeSandbox.custom',
         flags: '',
-        description: 'Eigene Flags eingeben (durch Leerzeichen getrennt, z. B. "allow-scripts allow-forms").',
+        descriptionKey: 'iframeSandbox.custom.desc',
     },
 ];
 

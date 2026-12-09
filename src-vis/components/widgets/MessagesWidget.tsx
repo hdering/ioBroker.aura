@@ -6,7 +6,7 @@ import { MessageDetail } from '../messages/MessageDetail';
 import { useMessagePlainText } from '../messages/MessageHtml';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { formatRelative } from '../../utils/parseTimeValue';
-import { useT } from '../../i18n';
+import { useT, type TranslationKey } from '../../i18n';
 import type { AuraMessage, MessageSeverity, WidgetProps } from '../../types';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
 import { useContentAutoHeight } from '../../hooks/useContentAutoHeight';
@@ -14,11 +14,11 @@ import { useScaledPx } from '../../contexts/UiScaleContext';
 
 const ALL_SEVERITIES: MessageSeverity[] = ['error', 'warning', 'success', 'info'];
 
-const SEVERITY_SHORT: Record<MessageSeverity, string> = {
-    info: 'Info',
-    success: 'Erfolg',
-    warning: 'Warnung',
-    error: 'Fehler',
+const SEVERITY_SHORT: Record<MessageSeverity, TranslationKey> = {
+    info: 'messages.severity.info',
+    success: 'messages.severity.success',
+    warning: 'messages.severity.warning',
+    error: 'messages.severity.error',
 };
 
 /** One-line summary for the compact rows: title and body may carry markup and
@@ -28,9 +28,9 @@ function summarize(msg: AuraMessage, plain: (raw: string | undefined) => string)
     return msg.view ? `▦ ${msg.view}` : '';
 }
 
-function dayKey(ts: number): string {
+function dayKey(ts: number, locale: string): string {
     try {
-        return new Date(ts).toLocaleDateString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit' });
+        return new Date(ts).toLocaleDateString(locale, { weekday: 'short', day: '2-digit', month: '2-digit' });
     } catch {
         return '';
     }
@@ -217,7 +217,7 @@ export function MessagesWidget({ config }: WidgetProps) {
                                     border: `1px solid ${on ? SEVERITY_COLOR[sev] : 'var(--app-border)'}`,
                                 }}
                             >
-                                {SEVERITY_SHORT[sev]} <span className="opacity-70">{counts.bySeverity[sev]}</span>
+                                {t(SEVERITY_SHORT[sev])} <span className="opacity-70">{counts.bySeverity[sev]}</span>
                             </button>
                         );
                     })}
@@ -263,7 +263,7 @@ export function MessagesWidget({ config }: WidgetProps) {
                     </div>
                 )}
                 {visible.map((msg) => {
-                    const day = groupByDay ? dayKey(msg.ts) : '';
+                    const day = groupByDay ? dayKey(msg.ts, t('echart.dateLocale')) : '';
                     const showDay = groupByDay && day !== lastDay;
                     if (showDay) lastDay = day;
                     const color = SEVERITY_COLOR[msg.severity];
@@ -297,7 +297,7 @@ export function MessagesWidget({ config }: WidgetProps) {
                                                 opacity: msg.read ? 0.65 : 1,
                                             }}
                                         >
-                                            {plain(msg.title) || summary || SEVERITY_SHORT[msg.severity]}
+                                            {plain(msg.title) || summary || t(SEVERITY_SHORT[msg.severity])}
                                         </span>
                                         <span
                                             className="text-[10px] ml-auto shrink-0 whitespace-nowrap"

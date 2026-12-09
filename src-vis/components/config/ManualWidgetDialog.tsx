@@ -14,6 +14,7 @@ import {
     findTemplateByRole,
     findMainDpForSecondary,
     autoDetectStatusDps,
+    setDpTemplateTranslator,
 } from '../../utils/dpTemplates';
 import { DatapointPicker } from './DatapointPicker';
 import { PresetInsertDialog } from './PresetInsertDialog';
@@ -23,12 +24,15 @@ import { useWidgetPresetsStore } from '../../store/widgetPresetsStore';
 import { FEATURES } from '../../featureFlags';
 import { applyDpNameFilter } from '../../utils/dpNameFilter';
 import { useConfigStore } from '../../store/configStore';
-import { useT } from '../../i18n';
+import { t as i18nT, useT } from '../../i18n';
 import { ensureDatapointCache } from '../../hooks/useDatapointList';
 import { hasScaleFromDatapoint, scaleOptionsFromDatapoint } from '../../utils/dpScale';
 import { useRepoWebComponents, useWebComponentCatalog } from '../../utils/webComponentRegistry';
 import { parseWebComponentKey, webComponentGridSize, webComponentPickerEntries } from '../../utils/webComponentHost';
 import type { LucideIcon } from 'lucide-react';
+
+// Template and category labels in the frontend language (they stay German in node bundles).
+setDpTemplateTranslator(i18nT);
 
 /** An entry of "Weitere Widgets": a widget type of its own */
 interface FurtherEntry {

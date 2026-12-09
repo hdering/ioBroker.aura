@@ -20,8 +20,10 @@ import {
     CLIMATE_METRIC_TEMPLATES,
     SLOT_FONT_SIZE,
     metricFromTemplate,
+    templateText,
     type ClimateMetricTemplate,
 } from '../../utils/climateMetrics';
+import { useT } from '../../i18n';
 import type { ClimateMetric, ClimateMetricDisplay, ClimateMetricSlot, ClimateValueMapEntry } from '../../types';
 import type { ColorThreshold } from '../../utils/colorThresholds';
 
@@ -482,6 +484,7 @@ export function ClimateMetricsEditor({
     metrics: ClimateMetric[];
     onChange: (next: ClimateMetric[]) => void;
 }) {
+    const t = useT();
     const [openId, setOpenId] = useState<string | null>(metrics.length === 1 ? metrics[0].id : null);
     const [pickerFor, setPickerFor] = useState<string | null>(null);
     const [adding, setAdding] = useState(false);
@@ -491,7 +494,7 @@ export function ClimateMetricsEditor({
         onChange(metrics.map((m) => (m.id === id ? { ...m, ...p } : m)));
 
     const add = (tpl: ClimateMetricTemplate) => {
-        const next = metricFromTemplate(tpl.key, metrics);
+        const next = metricFromTemplate(tpl.key, metrics, t);
         onChange([...metrics, next]);
         setOpenId(next.id);
         setAdding(false);
@@ -552,11 +555,11 @@ export function ClimateMetricsEditor({
                             style={{ background: 'var(--app-surface)' }}
                         >
                             <span className="text-[11px] block" style={{ color: 'var(--text-primary)' }}>
-                                {tpl.label}
+                                {templateText(tpl.label, t)}
                             </span>
                             {tpl.hint && (
                                 <span className="text-[10px] block" style={{ color: 'var(--text-secondary)' }}>
-                                    {tpl.hint}
+                                    {t(tpl.hint)}
                                 </span>
                             )}
                         </button>

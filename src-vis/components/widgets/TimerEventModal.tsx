@@ -11,6 +11,7 @@ import { X, Trash2, Clock as ClockIcon, Sunrise, CalendarRange, Calendar, Power,
 import type { TimerEvent, TimerWeekday, TimerTrigger, TimerFilter, TimerAstroEvent } from '../../types';
 import { usePortalTarget, usePortalThemeVars } from '../../contexts/PortalTargetContext';
 import { DateTimeInput } from '../common/DateTimeInput';
+import { useT, type TranslationKey } from '../../i18n';
 
 interface Props {
     initial: TimerEvent;
@@ -25,37 +26,38 @@ interface Props {
     onDelete?: () => void; // only shown when editing an existing event
 }
 
-const WEEKDAYS: { id: TimerWeekday; short: string; long: string }[] = [
-    { id: 'mon', short: 'Mo', long: 'Montag' },
-    { id: 'tue', short: 'Di', long: 'Dienstag' },
-    { id: 'wed', short: 'Mi', long: 'Mittwoch' },
-    { id: 'thu', short: 'Do', long: 'Donnerstag' },
-    { id: 'fri', short: 'Fr', long: 'Freitag' },
-    { id: 'sat', short: 'Sa', long: 'Samstag' },
-    { id: 'sun', short: 'So', long: 'Sonntag' },
+// Labels are translation keys, resolved at render time (cal.day.N: 0 = Sunday).
+const WEEKDAYS: { id: TimerWeekday; short: TranslationKey; long: TranslationKey }[] = [
+    { id: 'mon', short: 'cal.day.1', long: 'clock.day.1' },
+    { id: 'tue', short: 'cal.day.2', long: 'clock.day.2' },
+    { id: 'wed', short: 'cal.day.3', long: 'clock.day.3' },
+    { id: 'thu', short: 'cal.day.4', long: 'clock.day.4' },
+    { id: 'fri', short: 'cal.day.5', long: 'clock.day.5' },
+    { id: 'sat', short: 'cal.day.6', long: 'clock.day.6' },
+    { id: 'sun', short: 'cal.day.0', long: 'clock.day.0' },
 ];
 
-const ASTRO_EVENTS: { id: TimerAstroEvent; label: string }[] = [
-    { id: 'sunrise', label: 'Sonnenaufgang' },
-    { id: 'sunset', label: 'Sonnenuntergang' },
-    { id: 'dawn', label: 'Morgendämmerung' },
-    { id: 'dusk', label: 'Abenddämmerung' },
-    { id: 'solarNoon', label: 'Sonnenhöchststand' },
+const ASTRO_EVENTS: { id: TimerAstroEvent; label: TranslationKey }[] = [
+    { id: 'sunrise', label: 'timer.astro.sunrise' },
+    { id: 'sunset', label: 'timer.astro.sunset' },
+    { id: 'dawn', label: 'timer.astro.dawn' },
+    { id: 'dusk', label: 'timer.astro.dusk' },
+    { id: 'solarNoon', label: 'timer.astro.solarNoon' },
 ];
 
-const FILTER_OPTIONS: { id: TimerFilter; label: string }[] = [
-    { id: 'all-days', label: 'Alle Tage' },
-    { id: 'no-special', label: 'Ohne Sondertage' },
-    { id: 'only-holidays', label: 'Nur Feiertage' },
-    { id: 'only-vacation', label: 'Nur Urlaubstage' },
-    { id: 'blocked', label: 'Gesperrte Zeit (nicht ausführen)' },
+const FILTER_OPTIONS: { id: TimerFilter; label: TranslationKey }[] = [
+    { id: 'all-days', label: 'timer.filter.allDays' },
+    { id: 'no-special', label: 'timer.filter.noSpecial' },
+    { id: 'only-holidays', label: 'timer.filter.onlyHolidays' },
+    { id: 'only-vacation', label: 'timer.filter.onlyVacation' },
+    { id: 'blocked', label: 'timer.filter.blocked' },
 ];
 
-const TRIGGER_TABS: { id: TimerTrigger['kind']; label: string; Icon: typeof ClockIcon }[] = [
-    { id: 'time', label: 'Zeit', Icon: ClockIcon },
-    { id: 'astro', label: 'Astro', Icon: Sunrise },
-    { id: 'once', label: 'Einmalig', Icon: Calendar },
-    { id: 'range', label: 'Zeitraum', Icon: CalendarRange },
+const TRIGGER_TABS: { id: TimerTrigger['kind']; label: TranslationKey; Icon: typeof ClockIcon }[] = [
+    { id: 'time', label: 'timer.trigger.time', Icon: ClockIcon },
+    { id: 'astro', label: 'timer.trigger.astro', Icon: Sunrise },
+    { id: 'once', label: 'timer.trigger.once', Icon: Calendar },
+    { id: 'range', label: 'timer.trigger.range', Icon: CalendarRange },
 ];
 
 const inputCls = 'w-full text-xs rounded-lg px-2.5 py-2 focus:outline-none';
@@ -99,6 +101,7 @@ function withAnnounce(ev: TimerEvent, announce: Props['announce']): TimerEvent {
 }
 
 export function TimerEventModal({ initial, allowValue, defaultValue, announce, onSave, onCancel, onDelete }: Props) {
+    const tr = useT();
     const [event, setEvent] = useState<TimerEvent>(initial);
 
     // Close on ESC
@@ -142,9 +145,14 @@ export function TimerEventModal({ initial, allowValue, defaultValue, announce, o
                     style={{ borderColor: 'var(--app-border)' }}
                 >
                     <p className="text-sm font-semibold flex-1" style={{ color: 'var(--text-primary)' }}>
-                        {onDelete ? 'Ereignis bearbeiten' : 'Neues Ereignis'}
+                        {onDelete ? tr('timer.editEvent') : tr('timer.newEvent')}
                     </p>
-                    <button onClick={onCancel} className="hover:opacity-70" style={{ color: 'var(--text-secondary)' }}>
+                    <button
+                        onClick={onCancel}
+                        className="hover:opacity-70"
+                        style={{ color: 'var(--text-secondary)' }}
+                        aria-label={tr('common.close')}
+                    >
                         <X size={16} />
                     </button>
                 </div>
@@ -157,7 +165,7 @@ export function TimerEventModal({ initial, allowValue, defaultValue, announce, o
                             onClick={() => patch({ enabled: !event.enabled })}
                             className="relative w-9 h-5 rounded-full transition-colors shrink-0"
                             style={{ background: event.enabled ? 'var(--accent-green)' : 'var(--app-border)' }}
-                            title={event.enabled ? 'Aktiv' : 'Inaktiv'}
+                            title={event.enabled ? tr('timer.active') : tr('timer.inactive')}
                         >
                             <span
                                 className="absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform"
@@ -168,7 +176,7 @@ export function TimerEventModal({ initial, allowValue, defaultValue, announce, o
                             type="text"
                             value={event.label ?? ''}
                             onChange={(e) => patch({ label: e.target.value })}
-                            placeholder="Bezeichnung (optional)"
+                            placeholder={tr('timer.labelPlaceholder')}
                             className={`flex-1 ${inputCls} min-w-0`}
                             style={inputStyle}
                         />
@@ -177,7 +185,7 @@ export function TimerEventModal({ initial, allowValue, defaultValue, announce, o
                     {/* Trigger tabs */}
                     <div>
                         <label className={labelCls} style={labelStyle}>
-                            Auslöser
+                            {tr('timer.trigger')}
                         </label>
                         <div className="flex gap-1 mb-2">
                             {TRIGGER_TABS.map(({ id, label, Icon }) => {
@@ -193,7 +201,7 @@ export function TimerEventModal({ initial, allowValue, defaultValue, announce, o
                                             border: `1px solid ${active ? 'var(--accent)' : 'var(--app-border)'}`,
                                         }}
                                     >
-                                        <Icon size={12} /> {label}
+                                        <Icon size={12} /> {tr(label)}
                                     </button>
                                 );
                             })}
@@ -225,7 +233,7 @@ export function TimerEventModal({ initial, allowValue, defaultValue, announce, o
                                 >
                                     {ASTRO_EVENTS.map((a) => (
                                         <option key={a.id} value={a.id}>
-                                            {a.label}
+                                            {tr(a.label)}
                                         </option>
                                     ))}
                                 </select>
@@ -238,10 +246,10 @@ export function TimerEventModal({ initial, allowValue, defaultValue, announce, o
                                         }
                                         className={`w-16 ${inputCls}`}
                                         style={inputStyle}
-                                        placeholder="±Min"
+                                        placeholder={tr('timer.offsetPlaceholder')}
                                     />
                                     <span className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                                        Min
+                                        {tr('timer.min')}
                                     </span>
                                 </div>
                             </div>
@@ -265,7 +273,7 @@ export function TimerEventModal({ initial, allowValue, defaultValue, announce, o
                                         className="text-[10px] block mb-0.5"
                                         style={{ color: 'var(--text-secondary)' }}
                                     >
-                                        Von
+                                        {tr('timer.from')}
                                     </label>
                                     <DateTimeInput
                                         kind="datetime-local"
@@ -281,7 +289,7 @@ export function TimerEventModal({ initial, allowValue, defaultValue, announce, o
                                         className="text-[10px] block mb-0.5"
                                         style={{ color: 'var(--text-secondary)' }}
                                     >
-                                        Bis
+                                        {tr('timer.to')}
                                     </label>
                                     <DateTimeInput
                                         kind="datetime-local"
@@ -293,7 +301,7 @@ export function TimerEventModal({ initial, allowValue, defaultValue, announce, o
                                     />
                                 </div>
                                 <p className="text-[10px]" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
-                                    Feuert am Start des Zeitraums (Wert) und am Ende (invertierter Wert, falls Boolean).
+                                    {tr('timer.rangeHint')}
                                 </p>
                             </div>
                         )}
@@ -303,7 +311,7 @@ export function TimerEventModal({ initial, allowValue, defaultValue, announce, o
                     {(t.kind === 'time' || t.kind === 'astro') && (
                         <div>
                             <label className={labelCls} style={labelStyle}>
-                                Wochentage
+                                {tr('timer.weekdays')}
                             </label>
                             <div className="flex gap-1 flex-wrap">
                                 {WEEKDAYS.map((w) => {
@@ -312,7 +320,7 @@ export function TimerEventModal({ initial, allowValue, defaultValue, announce, o
                                         <button
                                             key={w.id}
                                             onClick={() => toggleWeekday(w.id)}
-                                            title={w.long}
+                                            title={tr(w.long)}
                                             className="px-2 py-1 text-[11px] rounded-lg transition-colors"
                                             style={{
                                                 background: active ? 'var(--accent)' : 'var(--app-bg)',
@@ -320,14 +328,14 @@ export function TimerEventModal({ initial, allowValue, defaultValue, announce, o
                                                 border: `1px solid ${active ? 'var(--accent)' : 'var(--app-border)'}`,
                                             }}
                                         >
-                                            {w.short}
+                                            {tr(w.short)}
                                         </button>
                                     );
                                 })}
                             </div>
                             {event.weekdays.length === 0 && (
                                 <p className="text-[10px] mt-1" style={{ color: 'var(--accent-red)' }}>
-                                    Kein Wochentag gewählt — Ereignis wird nicht ausgeführt.
+                                    {tr('timer.noWeekday')}
                                 </p>
                             )}
                         </div>
@@ -336,7 +344,7 @@ export function TimerEventModal({ initial, allowValue, defaultValue, announce, o
                     {/* Filter */}
                     <div>
                         <label className={labelCls} style={labelStyle}>
-                            Filter
+                            {tr('timer.filter')}
                         </label>
                         <select
                             value={event.filter}
@@ -346,7 +354,7 @@ export function TimerEventModal({ initial, allowValue, defaultValue, announce, o
                         >
                             {FILTER_OPTIONS.map((f) => (
                                 <option key={f.id} value={f.id}>
-                                    {f.label}
+                                    {tr(f.label)}
                                 </option>
                             ))}
                         </select>
@@ -357,7 +365,7 @@ export function TimerEventModal({ initial, allowValue, defaultValue, announce, o
                                         className="text-[10px] block mb-0.5"
                                         style={{ color: 'var(--text-secondary)' }}
                                     >
-                                        Sperre von
+                                        {tr('timer.blockFrom')}
                                     </label>
                                     <DateTimeInput
                                         kind="time"
@@ -373,7 +381,7 @@ export function TimerEventModal({ initial, allowValue, defaultValue, announce, o
                                         className="text-[10px] block mb-0.5"
                                         style={{ color: 'var(--text-secondary)' }}
                                     >
-                                        Sperre bis
+                                        {tr('timer.blockTo')}
                                     </label>
                                     <DateTimeInput
                                         kind="time"
@@ -392,14 +400,14 @@ export function TimerEventModal({ initial, allowValue, defaultValue, announce, o
                     {allowValue && (
                         <div>
                             <label className={labelCls} style={labelStyle}>
-                                Wert beim Auslösen
+                                {tr('timer.valueOnFire')}
                             </label>
                             {/* Ein / Aus quick-select — free text below still allowed */}
                             <div className="flex gap-1.5 mb-1.5">
                                 {(
                                     [
-                                        { v: 'true', label: 'Ein', Icon: Power, color: 'var(--accent-green)' },
-                                        { v: 'false', label: 'Aus', Icon: PowerOff, color: 'var(--accent-red)' },
+                                        { v: 'true', label: 'timer.on', Icon: Power, color: 'var(--accent-green)' },
+                                        { v: 'false', label: 'common.off', Icon: PowerOff, color: 'var(--accent-red)' },
                                     ] as const
                                 ).map(({ v, label, Icon, color }) => {
                                     const active = (event.value ?? '').trim().toLowerCase() === v;
@@ -414,7 +422,7 @@ export function TimerEventModal({ initial, allowValue, defaultValue, announce, o
                                                 border: `1px solid ${active ? color : 'var(--app-border)'}`,
                                             }}
                                         >
-                                            <Icon size={12} /> {label}
+                                            <Icon size={12} /> {tr(label)}
                                         </button>
                                     );
                                 })}
@@ -423,13 +431,16 @@ export function TimerEventModal({ initial, allowValue, defaultValue, announce, o
                                 type="text"
                                 value={event.value ?? ''}
                                 onChange={(e) => patch({ value: e.target.value })}
-                                placeholder={defaultValue ? `Standard: ${defaultValue}` : 'eigener Wert: 50 / Text'}
+                                placeholder={
+                                    defaultValue
+                                        ? tr('timer.defaultValue', { value: defaultValue })
+                                        : tr('timer.valuePlaceholder')
+                                }
                                 className={inputCls}
                                 style={inputStyle}
                             />
                             <p className="text-[10px] mt-0.5" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
-                                Ein/Aus wählen oder eigenen Wert (Zahl / Text) eingeben. Leer = Standardwert
-                                {defaultValue ? ` (${defaultValue})` : ''}.
+                                {tr('timer.valueHint', { def: defaultValue ? ` (${defaultValue})` : '' })}
                             </p>
                         </div>
                     )}
@@ -437,20 +448,19 @@ export function TimerEventModal({ initial, allowValue, defaultValue, announce, o
                     {announce && (
                         <div>
                             <label className={labelCls} style={labelStyle}>
-                                Ansage
+                                {tr('timer.announce')}
                             </label>
                             <input
                                 type="text"
                                 value={event.announce ?? ''}
                                 onChange={(e) => patch({ announce: e.target.value })}
-                                placeholder="z. B. Die Mülltonne muss raus"
+                                placeholder={tr('timer.announcePlaceholder')}
                                 className={inputCls}
                                 style={inputStyle}
                                 data-testid="timer-event-announce"
                             />
                             <p className="text-[10px] mt-0.5" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
-                                Text oder Sounddatei, angesagt {announce.all ? 'auf allen Geräten' : 'auf diesem Gerät'}
-                                . [[Datenpunkt-ID]] = Wert eines Datenpunkts. Leer = keine Ansage.
+                                {announce.all ? tr('timer.announceHintAll') : tr('timer.announceHintDevice')}
                             </p>
                         </div>
                     )}
@@ -471,7 +481,7 @@ export function TimerEventModal({ initial, allowValue, defaultValue, announce, o
                                 border: '1px solid var(--accent-red)',
                             }}
                         >
-                            <Trash2 size={12} /> Löschen
+                            <Trash2 size={12} /> {tr('common.delete')}
                         </button>
                     )}
                     <span className="flex-1" />
@@ -484,14 +494,14 @@ export function TimerEventModal({ initial, allowValue, defaultValue, announce, o
                             border: '1px solid var(--app-border)',
                         }}
                     >
-                        Abbruch
+                        {tr('common.cancel')}
                     </button>
                     <button
                         onClick={() => onSave(withAnnounce(event, announce))}
                         className="px-3 py-2 text-xs rounded-lg text-white hover:opacity-80"
                         style={{ background: 'var(--accent)' }}
                     >
-                        Speichern
+                        {tr('common.save')}
                     </button>
                 </div>
             </div>

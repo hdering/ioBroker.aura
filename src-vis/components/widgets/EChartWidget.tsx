@@ -71,7 +71,7 @@ import {
 } from '../../utils/chartRefLines';
 import { useTemplateStates } from '../../hooks/useTemplateValues';
 import { HistoryErrorNote } from './HistoryErrorNote';
-import { RANGE_LABELS } from '../../hooks/useChartHistory';
+import { chartRangeLabel } from '../../hooks/useChartHistory';
 import {
     parseIntervalChips,
     parseRangeChips,
@@ -550,7 +550,7 @@ function EChartBody({ config, editMode }: WidgetProps) {
     const navSize = chartControlSize(o.navSize);
     const navBelow = chartControlsBelow(o.navPosition);
     // User-defined chips (issue #709) replace the presets AND the single custom chip below.
-    const userChips = parseRangeChips(o.rangeChips as string[] | undefined);
+    const userChips = parseRangeChips(o.rangeChips as string[] | undefined, t);
     // Which presets the frontend selector offers (config-selectable; default: all).
     const cfgVisibleRanges = o.echartVisibleRanges as EChartTimeRange[] | undefined;
     const visibleRanges =
@@ -561,7 +561,7 @@ function EChartBody({ config, editMode }: WidgetProps) {
         userChips.length > 0
             ? userChips
             : [
-                  ...visibleRanges.map((r) => ({ key: r, range: r, label: RANGE_LABELS[r] })),
+                  ...visibleRanges.map((r) => ({ key: r, range: r, label: chartRangeLabel(r, t) })),
                   ...(cfgRange === 'custom'
                       ? [
                             {
@@ -576,7 +576,7 @@ function EChartBody({ config, editMode }: WidgetProps) {
                                           ? `${cfgCustomVal} ${
                                                 cfgCustomVal === 1 ? t('echart.daySingular') : t('echart.dayPlural')
                                             }`
-                                          : rangeLabel(cfgCustomVal, cfgCustomUnit),
+                                          : rangeLabel(cfgCustomVal, cfgCustomUnit, t),
                             },
                         ]
                       : []),

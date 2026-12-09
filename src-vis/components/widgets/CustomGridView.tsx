@@ -1454,6 +1454,7 @@ function StepperCellView({
 
 /** Free text / number input bound to a DP. Writes live or on Enter / Send / blur. */
 function InputCellView({ cell, index, cols, rows }: { cell: CustomCell; index: number; cols: number; rows: number }) {
+    const t = useT();
     const uiScale = useUiScale();
     const { state, value, setValue } = useDatapoint(cell.dpId ?? '');
     const cond = useCellConditionStyle(cell, value);
@@ -1595,7 +1596,7 @@ function InputCellView({ cell, index, cols, rows }: { cell: CustomCell; index: n
                 type="button"
                 onClick={commit}
                 disabled={!dirty}
-                title="Senden"
+                title={t('customGrid.send')}
                 className="nodrag shrink-0 flex items-center justify-center rounded-lg transition-opacity disabled:opacity-40 hover:opacity-80"
                 style={{
                     background: dirty ? 'var(--accent)' : 'var(--app-bg)',
@@ -2206,6 +2207,7 @@ function WidgetCellView({
     rows: number;
     host: WidgetConfig;
 }) {
+    const t = useT();
     const mirrorId = cell.embedWidgetId;
     // Resolve the mirrored chart live from the whole dashboard, like the mirror widget.
     const source = useDashboardStore((st) => {
@@ -2243,11 +2245,11 @@ function WidgetCellView({
         </div>
     );
 
-    if (!mirrorId) return notice('Diagramm wählen');
-    if (mirrorId === host.id) return notice('Ein Diagramm kann sich nicht selbst spiegeln');
-    if (chain.includes(mirrorId)) return notice('Diagramme spiegeln sich gegenseitig');
-    if (!target) return notice(`Diagramm ${mirrorId} nicht gefunden (gesucht in Tabs und Popup-Ansichten)`);
-    if (!EMBED_MIRROR_TYPES.has(target.type)) return notice('Kein Diagramm');
+    if (!mirrorId) return notice(t('customGrid.chartPick'));
+    if (mirrorId === host.id) return notice(t('customGrid.chartSelf'));
+    if (chain.includes(mirrorId)) return notice(t('customGrid.chartCycle'));
+    if (!target) return notice(t('customGrid.chartNotFound', { id: mirrorId }));
+    if (!EMBED_MIRROR_TYPES.has(target.type)) return notice(t('customGrid.notAChart'));
     return (
         <div className={`aura-custom-cell-${index}`} style={wrap}>
             <div className="aura-cell-chart w-full h-full min-w-0 min-h-0" style={{ position: 'relative' }}>
@@ -2262,7 +2264,7 @@ function WidgetCellView({
                                 ? updateWidgetInView(popupSource.viewId, target.id, { options })
                                 : updateWidget(target.id, { options })
                         }
-                        unknownType={notice(`Unbekannter Typ ${target.type}`)}
+                        unknownType={notice(t('customGrid.unknownType', { type: target.type }))}
                     />
                 </MirrorChainContext.Provider>
             </div>

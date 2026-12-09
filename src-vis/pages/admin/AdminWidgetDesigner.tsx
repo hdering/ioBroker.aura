@@ -1,13 +1,16 @@
 import { useRef, useState } from 'react';
 import { Shapes, Trash2, Download, Upload, Pencil, Check, X, SlidersHorizontal } from 'lucide-react';
-import { useT } from '../../i18n';
+import { t as i18nT, useT } from '../../i18n';
 import type { WidgetPreset } from '../../types';
 import { useWidgetPresetsStore } from '../../store/widgetPresetsStore';
 import { WIDGET_BY_TYPE } from '../../widgetRegistry';
-import { DP_TEMPLATE_CATEGORIES } from '../../utils/dpTemplates';
+import { DP_TEMPLATE_CATEGORIES, setDpTemplateTranslator } from '../../utils/dpTemplates';
 import { exportWidgetPreset, importWidgetPreset } from '../../utils/widgetExportImport';
 import { PresetEditDialog } from '../../components/config/PresetEditDialog';
 import { ADMIN_PAGE_CLASS, AdminPageTitle, AdminPageSubtitle } from './AdminPageHeader';
+
+// Template and category labels in the frontend language (they stay German in node bundles).
+setDpTemplateTranslator(i18nT);
 
 const cardStyle: React.CSSProperties = {
     background: 'var(--app-surface)',

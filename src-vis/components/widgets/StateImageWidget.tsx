@@ -11,6 +11,7 @@ import { CustomGridView } from './CustomGridView';
 import { useStatusFields } from '../../hooks/useStatusFields';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
 import { useScaledPx } from '../../contexts/UiScaleContext';
+import { useT } from '../../i18n';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -42,6 +43,7 @@ function StateDisplay({ cfg, size, className }: { cfg: StateCfg; size: number; c
 // ── Widget ────────────────────────────────────────────────────────────────────
 
 export function StateImageWidget({ config }: WidgetProps) {
+    const t = useT();
     const opts = config.options ?? {};
     const { value } = useDatapoint(config.datapoint);
     // Active-state detection: 'boolean' mode (default) keeps the historical
@@ -75,14 +77,14 @@ export function StateImageWidget({ config }: WidgetProps) {
         icon: opts.trueIcon as string | undefined,
         color: (opts.trueColor as string) || '#22c55e',
         base64: opts.trueBase64 as string | undefined,
-        label: (opts.trueLabel as string) || 'Offen',
+        label: (opts.trueLabel as string) || t('stateImage.open'),
     };
     const falseCfg: StateCfg = {
         type: (opts.falseType as 'icon' | 'base64') ?? 'icon',
         icon: opts.falseIcon as string | undefined,
         color: (opts.falseColor as string) || '#6b7280',
         base64: opts.falseBase64 as string | undefined,
-        label: (opts.falseLabel as string) || 'Geschlossen',
+        label: (opts.falseLabel as string) || t('stateImage.closed'),
     };
 
     const cfg = isActive ? trueCfg : falseCfg;

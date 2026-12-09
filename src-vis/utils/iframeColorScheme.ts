@@ -26,12 +26,15 @@
  *             adaptive page can never go dark — exactly the report in #663, back when
  *             this was a blanket rule for every iframe.
  */
+import type { TranslationKey } from '../i18n';
+
 export type IframeColorSchemeMode = 'theme' | 'device' | 'neutral';
 
-export const IFRAME_COLOR_SCHEME_MODES: { value: IframeColorSchemeMode; label: string }[] = [
-    { value: 'theme', label: 'Aura-Theme weitergeben' },
-    { value: 'device', label: 'Gerät entscheidet' },
-    { value: 'neutral', label: 'Neutral (transparenter Hintergrund)' },
+/** Modes of the editor dropdown — render with `t(labelKey)`. */
+export const IFRAME_COLOR_SCHEME_MODES: { value: IframeColorSchemeMode; labelKey: TranslationKey }[] = [
+    { value: 'theme', labelKey: 'iframeColorScheme.theme' },
+    { value: 'device', labelKey: 'iframeColorScheme.device' },
+    { value: 'neutral', labelKey: 'iframeColorScheme.neutral' },
 ];
 
 /**

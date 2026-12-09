@@ -2,6 +2,7 @@ import type { WidgetConfig, CustomCell, BackgroundImage } from '../types';
 import { WIDGET_BY_TYPE } from '../widgetRegistry';
 import { isDpOptionKey } from './dpOptionKeys';
 import { DEF_HOST_TYPES } from './groupTypes';
+import { t, type TranslationKey } from '../i18n';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Datapoint slot collection for Widget-Designer presets.
@@ -21,38 +22,38 @@ import { DEF_HOST_TYPES } from './groupTypes';
  *  NOT shown as individual pickers in the insert dialog. */
 export const AUTO_DP_KEYS = new Set(['batteryDp', 'unreachDp']);
 
-/** Human-readable German labels for well-known DP option keys. Falls back to the
+/** Translation keys of the labels for well-known DP option keys. Falls back to the
  *  raw key when a label is missing. */
-export const DP_KEY_LABELS: Record<string, string> = {
-    datapoint: 'Hauptdatenpunkt',
-    actualDatapoint: 'Ist-Temperatur',
-    localTempDatapoint: 'Lokale Temperatur',
-    humidityDatapoint: 'Luftfeuchtigkeit',
-    pressureDatapoint: 'Luftdruck',
-    switchDp: 'Schalter',
-    brightnessDp: 'Helligkeit',
-    hueDp: 'Farbton',
-    saturationDp: 'Sättigung',
-    rDp: 'Rot',
-    gDp: 'Grün',
-    bDp: 'Blau',
-    colorDp: 'Farbe',
-    temperatureDp: 'Farbtemperatur',
-    effectDp: 'Effekt',
-    activityDp: 'Aktivität',
-    directionDp: 'Richtung',
-    actualPositionDp: 'Ist-Position',
-    tiltDp: 'Lamellen-Neigung',
-    actualTiltDp: 'Ist-Neigung',
-    stopDp: 'Stopp',
-    openDp: 'Öffnen',
-    closeDp: 'Schließen',
-    lockDp: 'Verriegelung',
-    batteryDp: 'Batterie',
-    unreachDp: 'Erreichbarkeit',
-    windowDp: 'Fenster',
-    lastChangeDatapoint: 'Letzte Änderung',
-    wcValueDp: 'Wert der Komponente',
+export const DP_KEY_LABELS: Record<string, TranslationKey> = {
+    datapoint: 'presetDp.datapoint',
+    actualDatapoint: 'presetDp.actualDatapoint',
+    localTempDatapoint: 'presetDp.localTempDatapoint',
+    humidityDatapoint: 'presetDp.humidityDatapoint',
+    pressureDatapoint: 'presetDp.pressureDatapoint',
+    switchDp: 'presetDp.switchDp',
+    brightnessDp: 'presetDp.brightnessDp',
+    hueDp: 'presetDp.hueDp',
+    saturationDp: 'presetDp.saturationDp',
+    rDp: 'presetDp.rDp',
+    gDp: 'presetDp.gDp',
+    bDp: 'presetDp.bDp',
+    colorDp: 'presetDp.colorDp',
+    temperatureDp: 'presetDp.temperatureDp',
+    effectDp: 'presetDp.effectDp',
+    activityDp: 'presetDp.activityDp',
+    directionDp: 'presetDp.directionDp',
+    actualPositionDp: 'presetDp.actualPositionDp',
+    tiltDp: 'presetDp.tiltDp',
+    actualTiltDp: 'presetDp.actualTiltDp',
+    stopDp: 'presetDp.stopDp',
+    openDp: 'presetDp.openDp',
+    closeDp: 'presetDp.closeDp',
+    lockDp: 'presetDp.lockDp',
+    batteryDp: 'presetDp.batteryDp',
+    unreachDp: 'presetDp.unreachDp',
+    windowDp: 'presetDp.windowDp',
+    lastChangeDatapoint: 'presetDp.lastChangeDatapoint',
+    wcValueDp: 'presetDp.wcValueDp',
 };
 
 export interface DpSlot {
@@ -126,7 +127,7 @@ export function collectDpSlots(widget: WidgetConfig, groupDefs?: Record<string, 
         if (typeof cfg.datapoint === 'string' && cfg.datapoint.trim()) {
             slots.push({
                 id: `slot-${seq++}`,
-                label: DP_KEY_LABELS.datapoint,
+                label: t(DP_KEY_LABELS.datapoint),
                 group: groupName,
                 originalDpId: cfg.datapoint,
                 isAuto: false,
@@ -148,7 +149,7 @@ export function collectDpSlots(widget: WidgetConfig, groupDefs?: Record<string, 
                 if (typeof val !== 'string' || !val.trim()) continue;
                 slots.push({
                     id: `slot-${seq++}`,
-                    label: DP_KEY_LABELS[key] ?? key,
+                    label: DP_KEY_LABELS[key] ? t(DP_KEY_LABELS[key]) : key,
                     group: groupName,
                     originalDpId: val,
                     isAuto: AUTO_DP_KEYS.has(key),
@@ -167,8 +168,8 @@ export function collectDpSlots(widget: WidgetConfig, groupDefs?: Record<string, 
                 if (typeof cell.dpId !== 'string' || !cell.dpId.trim()) return;
                 slots.push({
                     id: `slot-${seq++}`,
-                    label: cell.text?.trim() || `Zelle ${i + 1}`,
-                    group: `${groupName} – Zellen`,
+                    label: cell.text?.trim() || t('presetDp.cell', { n: i + 1 }),
+                    group: t('presetDp.cellsGroup', { name: groupName }),
                     originalDpId: cell.dpId,
                     isAuto: false,
                     isMain: false,
@@ -185,7 +186,7 @@ export function collectDpSlots(widget: WidgetConfig, groupDefs?: Record<string, 
             if (bg && typeof bg.dp === 'string' && bg.dp.trim()) {
                 slots.push({
                     id: `slot-${seq++}`,
-                    label: 'Hintergrundbild',
+                    label: t('bgImage.label'),
                     group: groupName,
                     originalDpId: bg.dp,
                     isAuto: false,
@@ -205,8 +206,8 @@ export function collectDpSlots(widget: WidgetConfig, groupDefs?: Record<string, 
                     if (typeof s.datapointId !== 'string' || !s.datapointId.trim()) return;
                     slots.push({
                         id: `slot-${seq++}`,
-                        label: (typeof s.name === 'string' && s.name.trim()) || `Serie ${i + 1}`,
-                        group: `${groupName} – Serien`,
+                        label: (typeof s.name === 'string' && s.name.trim()) || t('presetDp.series', { n: i + 1 }),
+                        group: t('presetDp.seriesGroup', { name: groupName }),
                         originalDpId: s.datapointId,
                         isAuto: false,
                         isMain: false,

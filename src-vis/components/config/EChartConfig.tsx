@@ -5,7 +5,7 @@ import { DatapointPicker } from './DatapointPicker';
 import type { NumberFormat } from '../../utils/formatValue';
 import { getObjectDirect, getStateDirect } from '../../hooks/useIoBroker';
 import { useGlobalSettingsStore } from '../../store/globalSettingsStore';
-import { detectHistoryAdapters, RANGE_LABELS } from '../../hooks/useChartHistory';
+import { detectHistoryAdapters, chartRangeLabel } from '../../hooks/useChartHistory';
 import {
     detectJsonKeys,
     parseJsonAxisBounds,
@@ -849,7 +849,7 @@ export function EChartConfig({ config, onConfigChange }: EChartConfigProps) {
                                             minWidth: 36,
                                         }}
                                     >
-                                        {RANGE_LABELS[r]}
+                                        {chartRangeLabel(r, t)}
                                     </button>
                                 ))}
                             </div>
@@ -906,7 +906,7 @@ export function EChartConfig({ config, onConfigChange }: EChartConfigProps) {
                                                         minWidth: 36,
                                                     }}
                                                 >
-                                                    {RANGE_LABELS[r]}
+                                                    {chartRangeLabel(r, t)}
                                                 </button>
                                             );
                                         })}

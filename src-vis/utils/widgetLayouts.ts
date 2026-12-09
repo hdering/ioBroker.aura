@@ -112,38 +112,43 @@ const LABEL_KEYS = {
     circle: 'wf.edit.layout.circle',
 } as const;
 
-/** Layouts that are named the same in every language. */
-const LABEL_TEXT: Partial<Record<WidgetLayout, string>> = {
-    custom: 'Custom',
-    count: 'Anzahl',
-    list: 'Liste',
-    flow: 'Nur Fluss',
-    battery: 'Nur Batterie',
-    production: 'Nur Produktion',
-    consumption: 'Nur Verbrauch',
-    loadpoints: 'Nur Ladepunkte',
-    'knob-scale': 'Skala',
-    'knob-endless': 'Endlos (3D)',
-    'light-all': 'Standard',
-    'light-brightness': 'Nur Helligkeit',
-    'light-color': 'Nur Farbe',
-    'light-temperature': 'Nur Lichtwärme',
-    segments: 'LED-Segmente',
-    wave: 'Welle',
-    twoline: 'Zweizeilig',
-    table: 'Tabelle',
-    history: 'Zuletzt gewechselt',
+/** Layouts with a label of their own, the same for every widget type that offers them. */
+const LABEL_TEXT: Partial<Record<WidgetLayout, TranslationKey>> = {
+    custom: 'editor.layouts.custom',
+    count: 'widgetLayouts.count',
+    list: 'widgetLayouts.list',
+    flow: 'widgetLayouts.flow',
+    battery: 'widgetLayouts.batteryOnly',
+    production: 'widgetLayouts.production',
+    consumption: 'widgetLayouts.consumption',
+    loadpoints: 'widgetLayouts.loadpoints',
+    'knob-scale': 'widgetLayouts.knobScale',
+    'knob-endless': 'widgetLayouts.knobEndless',
+    'light-all': 'wf.edit.layout.standard',
+    'light-brightness': 'widgetLayouts.lightBrightness',
+    'light-color': 'widgetLayouts.lightColor',
+    'light-temperature': 'widgetLayouts.lightTemperature',
+    segments: 'widgetLayouts.segments',
+    wave: 'widgetLayouts.wave',
+    twoline: 'widgetLayouts.twoline',
+    table: 'widgetLayouts.table',
+    history: 'widgetLayouts.history',
 };
 
 /** The same layout means something else per widget, so the label does too. */
-const LABEL_PER_TYPE: Record<string, Partial<Record<WidgetLayout, string>>> = {
-    fill: { default: 'Tank', battery: 'Batterie', bar: 'Balken' },
-    evcc: { bar: 'Energiebalken' },
-    knob: { default: 'Bogen' },
-    trashSchedule: { compact: 'Kompakt' },
-    scenes: { default: 'Liste', card: 'Kacheln' },
-    feed: { default: 'Liste', card: 'Karten', ticker: 'Laufschrift', single: 'Einzelmeldung' },
-    slideshow: { default: 'Diashow', viewer: 'Betrachter' },
+const LABEL_PER_TYPE: Record<string, Partial<Record<WidgetLayout, TranslationKey>>> = {
+    fill: { default: 'widgetLayouts.fillTank', battery: 'widgetLayouts.fillBattery', bar: 'widgetLayouts.fillBar' },
+    evcc: { bar: 'widgetLayouts.evccBar' },
+    knob: { default: 'widgetLayouts.knobArc' },
+    trashSchedule: { compact: 'wf.edit.layout.compact' },
+    scenes: { default: 'widgetLayouts.list', card: 'widgetLayouts.tiles' },
+    feed: {
+        default: 'widgetLayouts.list',
+        card: 'widgetLayouts.cards',
+        ticker: 'widgetLayouts.ticker',
+        single: 'widgetLayouts.single',
+    },
+    slideshow: { default: 'widgetLayouts.slideshow', viewer: 'widgetLayouts.viewer' },
 };
 
 const HEADER_LABEL_KEYS = {
@@ -175,13 +180,16 @@ export function getLayoutOptions(
         : available;
     return ordered.map((value) => ({
         value,
-        label:
-            perType[value] ??
-            (widgetType === 'header' && value in HEADER_LABEL_KEYS
-                ? t(HEADER_LABEL_KEYS[value as keyof typeof HEADER_LABEL_KEYS])
-                : undefined) ??
-            LABEL_TEXT[value] ??
-            (value in LABEL_KEYS ? t(LABEL_KEYS[value as keyof typeof LABEL_KEYS]) : value),
+        label: (() => {
+            const own = perType[value];
+            if (own) return t(own);
+            if (widgetType === 'header' && value in HEADER_LABEL_KEYS) {
+                return t(HEADER_LABEL_KEYS[value as keyof typeof HEADER_LABEL_KEYS]);
+            }
+            const text = LABEL_TEXT[value];
+            if (text) return t(text);
+            return value in LABEL_KEYS ? t(LABEL_KEYS[value as keyof typeof LABEL_KEYS]) : value;
+        })(),
     }));
 }
 

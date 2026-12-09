@@ -17,6 +17,7 @@ import React from 'react';
 import { Blinds, ChevronsDownUp, ChevronsUpDown } from 'lucide-react';
 import { PickerPopover } from '../common/PickerPopover';
 import { ShutterViz } from './ShutterViz';
+import { useT } from '../../i18n';
 
 /** Cross-axis thickness of the vertical tilt slider. */
 export const TILT_SLIDER_WIDTH = 14;
@@ -83,7 +84,7 @@ export function TiltStepButtons({
     iconSz = 14,
     btnStyle,
     vertical = false,
-    label = 'Lamellen',
+    label: labelProp,
 }: {
     onOpenStep: () => void;
     onCloseStep: () => void;
@@ -92,12 +93,14 @@ export function TiltStepButtons({
     vertical?: boolean;
     label?: string;
 }) {
+    const t = useT();
+    const label = labelProp ?? t('shutter.tilt');
     return (
         <div className={`aura-widget-action flex ${vertical ? 'flex-col' : ''} gap-1`}>
             <button
                 onClick={onOpenStep}
-                title={`${label} öffnen`}
-                aria-label={`${label} öffnen`}
+                title={t('shutter.tiltOpen', { label })}
+                aria-label={t('shutter.tiltOpen', { label })}
                 className="nodrag hover:opacity-80 transition-opacity"
                 style={btnStyle}
             >
@@ -105,8 +108,8 @@ export function TiltStepButtons({
             </button>
             <button
                 onClick={onCloseStep}
-                title={`${label} schließen`}
-                aria-label={`${label} schließen`}
+                title={t('shutter.tiltClose', { label })}
+                aria-label={t('shutter.tiltClose', { label })}
                 className="nodrag hover:opacity-80 transition-opacity"
                 style={btnStyle}
             >
@@ -121,7 +124,7 @@ export function TiltButton({
     onToggle,
     iconSz = 14,
     btnStyle,
-    label = 'Lamellen',
+    label: labelProp,
 }: {
     btnRef: React.RefObject<HTMLButtonElement>;
     onToggle: () => void;
@@ -129,6 +132,8 @@ export function TiltButton({
     btnStyle: React.CSSProperties;
     label?: string;
 }) {
+    const t = useT();
+    const label = labelProp ?? t('shutter.tilt');
     return (
         <button
             ref={btnRef}
@@ -147,7 +152,7 @@ export function TiltButton({
 export function TiltPopover({
     anchorRef,
     onClose,
-    label = 'Lamellen',
+    label: labelProp,
     sliderPct,
     shownPct,
     closedFrac,
@@ -171,6 +176,8 @@ export function TiltPopover({
     onRelease: () => void;
     onPick: (v: number) => void;
 }) {
+    const t = useT();
+    const label = labelProp ?? t('shutter.tilt');
     return (
         <PickerPopover anchorRef={anchorRef} onClose={onClose}>
             <div className="p-3 flex items-stretch gap-3" style={{ color: 'var(--text-primary)' }}>

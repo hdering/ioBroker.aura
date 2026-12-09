@@ -1028,7 +1028,9 @@ export const WIDGET_OPTION_NOTES = {
         positionLivePreview: { description: 'Position schon beim Ziehen des Reglers übernehmen.' },
         activityMovingValues: { description: 'Werte von activityDp, die "fährt gerade" bedeuten, kommagetrennt.' },
         tiltStep: { description: 'Schrittweite der Lamellen.' },
-        tiltLabel: { description: 'Beschriftung der Lamellensteuerung.' },
+        tiltLabel: {
+            description: 'Beschriftung der Lamellensteuerung. Leer = „Lamellen“ bzw. „Slats“ (Sprache des Frontends).',
+        },
         tiltLivePreview: { description: 'Lamellenwert schon beim Ziehen übernehmen.' },
         tiltPlacement: {
             description:
@@ -1102,12 +1104,17 @@ export const WIDGET_OPTION_NOTES = {
         trueIcon: { description: 'Icon für den wahren Zustand.' },
         trueColor: { description: 'Farbe für den wahren Zustand.' },
         trueBase64: { description: 'Eingebettetes Bild (data:-URL) für den wahren Zustand.' },
-        trueLabel: { description: 'Beschriftung für den wahren Zustand.' },
+        trueLabel: {
+            description: 'Beschriftung für den wahren Zustand. Leer = „Offen“ bzw. „Open“ (Sprache des Frontends).',
+        },
         falseType: { description: 'Woher die Darstellung für "falsch" kommt: Icon, Bild oder Text.' },
         falseIcon: { description: 'Icon für den falschen Zustand.' },
         falseColor: { description: 'Farbe für den falschen Zustand.' },
         falseBase64: { description: 'Eingebettetes Bild (data:-URL) für den falschen Zustand.' },
-        falseLabel: { description: 'Beschriftung für den falschen Zustand.' },
+        falseLabel: {
+            description:
+                'Beschriftung für den falschen Zustand. Leer = „Geschlossen“ bzw. „Closed“ (Sprache des Frontends).',
+        },
     },
     // Layout "history" (Zuletzt gewechselt) reads the adapter's record of closed
     // hints instead of live datapoints: the options that judge a live value, draw

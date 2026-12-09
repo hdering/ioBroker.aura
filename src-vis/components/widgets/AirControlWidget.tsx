@@ -23,7 +23,7 @@ import {
 import { useDatapoint } from '../../hooks/useDatapoint';
 import { useIoBroker, getObjectDirect } from '../../hooks/useIoBroker';
 import { lookupDatapointName } from '../../hooks/useDatapointList';
-import { useT } from '../../i18n';
+import { t as tr, useT } from '../../i18n';
 import { formatNum, type NumberFormat } from '../../utils/formatValue';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { useGlobalSettingsStore } from '../../store/globalSettingsStore';
@@ -163,7 +163,7 @@ function resolveTitle(config: WidgetConfig, deviceName: string, primaryDp: strin
     if (config.title?.trim()) return config.title;
     if (deviceName.trim()) return deviceName;
     if (primaryDp) return lookupDatapointName(primaryDp) ?? primaryDp.split('.').slice(0, -2).slice(-1).join(' ');
-    return 'Klimasteuerung';
+    return tr('widget.aircontrol');
 }
 
 // ── selector row ─────────────────────────────────────────────────────────────

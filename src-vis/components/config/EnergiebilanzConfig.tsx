@@ -17,7 +17,7 @@ import { ValueFormatRow } from './ValueFormatRow';
 import { ValueTransformButton } from './ValueTransformButton';
 import { IconPickerModal } from './IconPickerModal';
 import { getObjectDirect } from '../../hooks/useIoBroker';
-import { detectHistoryAdapters, RANGE_LABELS, type DetectedAdapter } from '../../hooks/useChartHistory';
+import { detectHistoryAdapters, chartRangeLabel, type DetectedAdapter } from '../../hooks/useChartHistory';
 import type { EChartTimeRange } from '../../hooks/useMultiSeriesData';
 import { lucidePascalToIconify } from '../../utils/iconifyLoader';
 import { applyDpNameFilter } from '../../utils/dpNameFilter';
@@ -901,7 +901,7 @@ export function EnergiebilanzConfig({ config, onConfigChange }: Props) {
                         >
                             {DEFAULT_RANGES.map((r) => (
                                 <option key={r} value={r}>
-                                    {RANGE_LABELS[r]}
+                                    {chartRangeLabel(r, t)}
                                 </option>
                             ))}
                         </select>
@@ -951,7 +951,7 @@ export function EnergiebilanzConfig({ config, onConfigChange }: Props) {
                                                     minWidth: 36,
                                                 }}
                                             >
-                                                {RANGE_LABELS[r]}
+                                                {chartRangeLabel(r, t)}
                                             </button>
                                         );
                                     })}

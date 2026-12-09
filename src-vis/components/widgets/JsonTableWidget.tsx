@@ -493,7 +493,7 @@ export function JsonTableWidget({ config, editMode }: WidgetProps) {
                     style={{ color: 'var(--text-secondary)' }}
                 >
                     <Table2 size={32} strokeWidth={1} />
-                    <span className="text-xs opacity-60">Kein Datenpunkt konfiguriert</span>
+                    <span className="text-xs opacity-60">{t('historytable.noDatapoint')}</span>
                 </div>
             </div>
         );
@@ -534,7 +534,7 @@ export function JsonTableWidget({ config, editMode }: WidgetProps) {
                 >
                     <Table2 size={24} strokeWidth={1} />
                     <span className="text-xs opacity-60">
-                        {value !== undefined && value !== null ? 'Ungültiges JSON' : 'Warte auf Daten…'}
+                        {value !== undefined && value !== null ? t('jsonTable.invalidJson') : t('chart.waitingForData')}
                     </span>
                 </div>
             </div>
@@ -669,7 +669,7 @@ export function JsonTableWidget({ config, editMode }: WidgetProps) {
                     <input
                         value={query}
                         onChange={(e) => setQuery(e.target.value)}
-                        placeholder="Suchen…"
+                        placeholder={t('common.search')}
                         className="flex-1 min-w-0 py-1.5 bg-transparent focus:outline-none"
                         style={{ fontSize: fs - 1, color: 'var(--text-primary)' }}
                     />
@@ -771,7 +771,7 @@ export function JsonTableWidget({ config, editMode }: WidgetProps) {
                                     className="text-center py-4"
                                     style={{ color: 'var(--text-secondary)', fontSize: fs - 1 }}
                                 >
-                                    {query ? 'Keine Treffer' : 'Keine Daten'}
+                                    {query ? t('jsonTable.noMatches') : t('echart.noData')}
                                 </td>
                             </tr>
                         ) : (

@@ -18,6 +18,7 @@ import { activeBgImage } from '../../utils/backgroundImage';
 import { DatapointPicker } from './DatapointPicker';
 import { ImagePathHint } from './ImagePathHint';
 import { SANDBOX_PRESETS, type SandboxPreset } from '../../utils/iframeSandbox';
+import { useT } from '../../i18n';
 
 function normalizeAction(action: ClickAction): ClickAction {
     switch (action.kind) {
@@ -161,6 +162,7 @@ function UrlPlaceholderHint() {
 }
 
 export function ClickActionEditor({ config, onConfigChange, popupOnly, hidePopupOptions, hideNone }: Props) {
+    const t = useT();
     const o = config.options ?? {};
     const rawStoredAction = o.clickAction as ClickAction | undefined;
     const storedAction = rawStoredAction ? normalizeAction(rawStoredAction) : undefined;
@@ -453,7 +455,7 @@ export function ClickActionEditor({ config, onConfigChange, popupOnly, hidePopup
                                 >
                                     {SANDBOX_PRESETS.map((p) => (
                                         <option key={p.value} value={p.value}>
-                                            {p.label}
+                                            {t(p.labelKey)}
                                         </option>
                                     ))}
                                 </select>
@@ -461,7 +463,7 @@ export function ClickActionEditor({ config, onConfigChange, popupOnly, hidePopup
                                     className="text-[10px] mt-1 leading-tight"
                                     style={{ color: 'var(--text-secondary)', opacity: 0.7 }}
                                 >
-                                    {info.description}
+                                    {t(info.descriptionKey)}
                                 </p>
                                 {preset !== 'off' && preset !== 'custom' && info.flags && (
                                     <p

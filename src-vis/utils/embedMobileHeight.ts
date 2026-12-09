@@ -10,12 +10,15 @@
  *            the aspect ratio squashed those to a flat strip (#772).
  * - `px`     A fixed height in pixels, only for the mobile flow.
  */
+import type { TranslationKey } from '../i18n';
+
 export type EmbedMobileHeightMode = 'aspect' | 'rows' | 'px';
 
-export const EMBED_MOBILE_HEIGHT_MODES: { value: EmbedMobileHeightMode; label: string }[] = [
-    { value: 'aspect', label: 'Seitenverhältnis vom Desktop' },
-    { value: 'rows', label: 'Zeilenhöhe wie am Desktop' },
-    { value: 'px', label: 'Feste Höhe (px)' },
+/** Modes of the editor dropdown — render with `t(labelKey)`. */
+export const EMBED_MOBILE_HEIGHT_MODES: { value: EmbedMobileHeightMode; labelKey: TranslationKey }[] = [
+    { value: 'aspect', labelKey: 'embedMobileHeight.aspect' },
+    { value: 'rows', labelKey: 'embedMobileHeight.rows' },
+    { value: 'px', labelKey: 'embedMobileHeight.px' },
 ];
 
 export const EMBED_MOBILE_HEIGHT_PX_DEFAULT = 300;

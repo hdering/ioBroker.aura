@@ -7,6 +7,22 @@
 import type { TranslationKey } from '../../../i18n';
 import type { AlarmModeDef, AlarmPhase, AlarmStateMapEntry, AlarmZoneDef } from '../../../types';
 
+/**
+ * Translator for the seed labels below. The editor passes its `t`; the default keeps
+ * the German wording so this module stays free of the i18n store (pure, esbuild-tested).
+ */
+export type SeedLabel = (key: TranslationKey) => string;
+const SEED_DE: Partial<Record<TranslationKey, string>> = {
+    'alarm.mode.off': 'Aus',
+    'alarm.mode.sharp': 'Scharf',
+    'alarm.mode.inside': 'Innen',
+    'alarm.mode.night': 'Nacht',
+    'alarm.zone.one': 'Zone 1',
+    'alarm.zone.two': 'Zone 2',
+    'alarm.zone.three': 'Zone 3',
+};
+const seedDe: SeedLabel = (key) => SEED_DE[key] ?? key;
+
 export const ALARM_PHASES: AlarmPhase[] = [
     'off',
     'armed',
@@ -141,10 +157,10 @@ export function resolveManualModes(list: AlarmModeDef[] | undefined): ResolvedMo
 }
 
 /** Seed for a new manual list: AUS / SCHARF on a boolean state datapoint. */
-export function manualModeDefaults(): AlarmModeDef[] {
+export function manualModeDefaults(t: SeedLabel = seedDe): AlarmModeDef[] {
     return [
-        { key: 'off', label: 'Aus', disarm: true, writeValue: 'false' },
-        { key: 'armed', label: 'Scharf', writeValue: 'true' },
+        { key: 'off', label: t('alarm.mode.off'), disarm: true, writeValue: 'false' },
+        { key: 'armed', label: t('alarm.mode.sharp'), writeValue: 'true' },
     ];
 }
 
@@ -368,7 +384,7 @@ export function pinPayload(
  * paths, so a user can start from a working setup and swap single elements.
  * PIN stays off: the adapter checks codes on three different datapoints.
  */
-export function adapterTakeover(prefix: string): Record<string, unknown> {
+export function adapterTakeover(prefix: string, t: SeedLabel = seedDe): Record<string, unknown> {
     const p = prefix || 'alarm.0';
     const map: AlarmStateMapEntry[] = Object.entries(ADAPTER_CODE_PHASE).map(([value, phase]) => ({ value, phase }));
     return {
@@ -379,7 +395,7 @@ export function adapterTakeover(prefix: string): Record<string, unknown> {
         modes: [
             {
                 key: 'off',
-                label: 'Aus',
+                label: t('alarm.mode.off'),
                 icon: 'ShieldOff',
                 disarm: true,
                 writeDp: `${p}.use.list`,
@@ -388,7 +404,7 @@ export function adapterTakeover(prefix: string): Record<string, unknown> {
             },
             {
                 key: 'sharp',
-                label: 'Scharf',
+                label: t('alarm.mode.sharp'),
                 icon: 'ShieldCheck',
                 writeDp: `${p}.use.list`,
                 writeValue: '1',
@@ -396,7 +412,7 @@ export function adapterTakeover(prefix: string): Record<string, unknown> {
             },
             {
                 key: 'inside',
-                label: 'Innen',
+                label: t('alarm.mode.inside'),
                 icon: 'Lock',
                 color: '#06b6d4',
                 writeDp: `${p}.use.list`,
@@ -405,7 +421,7 @@ export function adapterTakeover(prefix: string): Record<string, unknown> {
             },
             {
                 key: 'night',
-                label: 'Nacht',
+                label: t('alarm.mode.night'),
                 icon: 'Moon',
                 color: '#6366f1',
                 writeDp: `${p}.use.list`,
@@ -414,9 +430,9 @@ export function adapterTakeover(prefix: string): Record<string, unknown> {
             },
         ] satisfies AlarmModeDef[],
         zonesSource: 'list',
-        zones: ['one', 'two', 'three'].map((k, i) => ({
+        zones: (['one', 'two', 'three'] as const).map((k) => ({
             key: k,
-            label: `Zone ${i + 1}`,
+            label: t(`alarm.zone.${k}`),
             onOffDp: `${p}.zone.${k}_on_off`,
             triggeredDp: `${p}.zone.${k}`,
         })) satisfies AlarmZoneDef[],

@@ -8,7 +8,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { WidgetConfig } from '../../types';
 import { useT } from '../../i18n';
 import { getObjectDirect, useIoBroker } from '../../hooks/useIoBroker';
-import { detectHistoryAdapters, RANGE_LABELS, type DetectedAdapter } from '../../hooks/useChartHistory';
+import { detectHistoryAdapters, chartRangeLabel, type DetectedAdapter } from '../../hooks/useChartHistory';
 import {
     HISTORY_GRID_AGGREGATES,
     HISTORY_GRID_STEPS,
@@ -323,7 +323,7 @@ export function HistoryTableConfig({ config, onConfigChange, mainDpField }: Prop
                             </label>
                             <Segmented
                                 value={range}
-                                options={HISTORY_TABLE_RANGES.map((r) => ({ id: r, label: RANGE_LABELS[r] }))}
+                                options={HISTORY_TABLE_RANGES.map((r) => ({ id: r, label: chartRangeLabel(r, t) }))}
                                 onChange={(v) => set({ historyRange: v })}
                             />
                             {range === 'custom' && (

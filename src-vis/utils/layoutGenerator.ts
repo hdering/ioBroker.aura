@@ -3,6 +3,7 @@ import type { DetectedWidget } from './widgetDetection';
 import type { StaticListEntry } from '../components/widgets/ListWidget';
 import type { AutoListEntry } from '../components/widgets/AutoListWidget';
 import { WIDGET_BY_TYPE } from '../widgetRegistry';
+import { t } from '../i18n';
 
 export interface LayoutVariant {
     id: string;
@@ -360,20 +361,20 @@ export function generateLayouts(
     return [
         {
             id: 'compact',
-            label: 'Kompakt',
-            description: 'Mehr Widgets auf einen Blick – kleinere Kacheln',
+            label: t('editor.layouts.compact'),
+            description: t('layoutGen.compact.desc'),
             widgets: buildVariant('compact'),
         },
         {
             id: 'standard',
-            label: 'Standard',
-            description: 'Ausgewogene Darstellung mit gut lesbaren Widgets',
+            label: t('editor.layouts.standard'),
+            description: t('layoutGen.standard.desc'),
             widgets: buildVariant('standard'),
         },
         {
             id: 'wide',
-            label: 'Großzügig',
-            description: 'Große Kacheln – ideal für Wandtablets',
+            label: t('layout.spacious'),
+            description: t('layoutGen.wide.desc'),
             widgets: buildVariant('wide'),
         },
     ];

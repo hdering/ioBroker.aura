@@ -8,6 +8,7 @@ import { ShutterViz } from '../ShutterViz';
 import { clampPct, rawToTiltPct, tiltPctToRaw, tiltRange } from '../../../utils/shutterTilt';
 import { shutterCommands } from '../../../utils/shutterCommand';
 import { scalePx, useUiScale } from '../../../contexts/UiScaleContext';
+import { useT } from '../../../i18n';
 
 interface Props {
     widget: WidgetConfig;
@@ -18,6 +19,7 @@ const POPUP_SLAT_COLOR = 'color-mix(in srgb, var(--text-secondary) 30%, transpar
 export function ShutterPopupBody({ widget }: Props) {
     const opts = widget.options ?? {};
     const uiScale = useUiScale();
+    const t = useT();
     const actualPositionDp = opts.actualPositionDp as string | undefined;
     const tiltDp = opts.tiltDp as string | undefined;
     const actualTiltDp = opts.actualTiltDp as string | undefined;
@@ -36,7 +38,7 @@ export function ShutterPopupBody({ widget }: Props) {
     const isMoving = activityVal === true || activityVal === 1 || activityVal === '1' || activityVal === 'true';
     const positionLivePreview = !!(opts.positionLivePreview as boolean);
     const tiltLivePreview = opts.tiltLivePreview !== false;
-    const tiltLabel = (opts.tiltLabel as string) || 'Lamellen';
+    const tiltLabel = (opts.tiltLabel as string) || t('shutter.tilt');
 
     const [sliderDraft, setSliderDraft] = useState<number | null>(null);
     const [tiltDraft, setTiltDraft] = useState<number | null>(null);
@@ -153,7 +155,7 @@ export function ShutterPopupBody({ widget }: Props) {
             {/* Position display + slider */}
             <div className="w-full max-w-xs space-y-2">
                 <div className="flex justify-between text-sm">
-                    <span style={{ color: 'var(--text-secondary)' }}>Position</span>
+                    <span style={{ color: 'var(--text-secondary)' }}>{t('shutter.position')}</span>
                     <span className="font-semibold tabular-nums" style={{ color: 'var(--text-primary)' }}>
                         {showClosedPercent ? 100 - shownPos : shownPos}%
                     </span>
@@ -175,8 +177,8 @@ export function ShutterPopupBody({ widget }: Props) {
                     className="h-2 rounded-lg appearance-none cursor-pointer"
                 />
                 <div className="flex justify-between text-[10px]" style={{ color: 'var(--text-secondary)' }}>
-                    <span>Zu</span>
-                    <span>Offen</span>
+                    <span>{t('shutter.scaleClosed')}</span>
+                    <span>{t('shutter.scaleOpen')}</span>
                 </div>
             </div>
 
@@ -211,8 +213,8 @@ export function ShutterPopupBody({ widget }: Props) {
                             className="h-2 rounded-lg appearance-none cursor-pointer"
                         />
                         <div className="flex justify-between text-[10px]" style={{ color: 'var(--text-secondary)' }}>
-                            <span>Zu</span>
-                            <span>Offen</span>
+                            <span>{t('shutter.scaleClosed')}</span>
+                            <span>{t('shutter.scaleOpen')}</span>
                         </div>
                     </div>
                     <div className="flex gap-2">

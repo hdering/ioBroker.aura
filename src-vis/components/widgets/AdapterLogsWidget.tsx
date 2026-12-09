@@ -6,6 +6,7 @@ import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
 import { useContentAutoHeight } from '../../hooks/useContentAutoHeight';
 import { useFontScaledPx, useScaledPx } from '../../contexts/UiScaleContext';
+import { useT } from '../../i18n';
 
 // ── Types ───────────────────────────────────────────────────────────────────
 
@@ -60,6 +61,7 @@ function normalizeSeverity(s: LogEntry['severity']): Severity {
 // ── Main widget ─────────────────────────────────────────────────────────────
 
 export function AdapterLogsWidget({ config }: WidgetProps) {
+    const t = useT();
     const o = config.options ?? {};
     const showTitle = o.showTitle !== false;
     const showIcon = o.showIcon !== false;
@@ -293,7 +295,7 @@ export function AdapterLogsWidget({ config }: WidgetProps) {
                                     textAlign: titleAlign as React.CSSProperties['textAlign'],
                                 }}
                             >
-                                {config.title || 'Adapter-Logs'}
+                                {config.title || t('adapterLogs.title')}
                             </p>
                         )}
                         {showControls && (
@@ -305,7 +307,7 @@ export function AdapterLogsWidget({ config }: WidgetProps) {
                                         color: autoScroll ? 'var(--accent)' : 'var(--text-secondary)',
                                         opacity: autoScroll ? 1 : 0.6,
                                     }}
-                                    title={autoScroll ? 'Auto-Scroll an' : 'Auto-Scroll aus'}
+                                    title={autoScroll ? t('adapterLogs.autoScrollOn') : t('adapterLogs.autoScrollOff')}
                                 >
                                     <ArrowDownToLine size={14} />
                                 </button>
@@ -313,7 +315,7 @@ export function AdapterLogsWidget({ config }: WidgetProps) {
                                     onClick={() => setPaused((p) => !p)}
                                     className="p-1 rounded transition-opacity"
                                     style={{ color: paused ? '#f59e0b' : 'var(--text-secondary)' }}
-                                    title={paused ? 'Anzeige fortsetzen' : 'Anzeige pausieren'}
+                                    title={paused ? t('adapterLogs.resume') : t('adapterLogs.pause')}
                                 >
                                     {paused ? <Play size={14} /> : <Pause size={14} />}
                                 </button>
@@ -321,7 +323,7 @@ export function AdapterLogsWidget({ config }: WidgetProps) {
                                     onClick={clearBuffer}
                                     className="p-1 rounded transition-opacity"
                                     style={{ color: 'var(--text-secondary)' }}
-                                    title="Puffer leeren"
+                                    title={t('adapterLogs.clearBuffer')}
                                 >
                                     <Trash2 size={14} />
                                 </button>
@@ -349,7 +351,7 @@ export function AdapterLogsWidget({ config }: WidgetProps) {
                                     color: active ? '#fff' : 'var(--text-secondary)',
                                     border: `1px solid ${active ? color : 'var(--app-border)'}`,
                                 }}
-                                title={`${SEVERITY_LABEL[s]} ein-/ausblenden`}
+                                title={t('adapterLogs.toggle', { name: SEVERITY_LABEL[s] })}
                             >
                                 {SEVERITY_LABEL[s]} <span className="opacity-80">{counts[s]}</span>
                             </button>
@@ -372,9 +374,9 @@ export function AdapterLogsWidget({ config }: WidgetProps) {
                                         selectedAdapters.size === 0 ? 'var(--accent)' : 'var(--app-border)'
                                     }`,
                                 }}
-                                title="Alle Adapter anzeigen"
+                                title={t('adapterLogs.showAllAdapters')}
                             >
-                                Alle
+                                {t('common.all')}
                             </button>
                             {adapters.map((a) => {
                                 const active = selectedAdapters.has(a);
@@ -392,7 +394,7 @@ export function AdapterLogsWidget({ config }: WidgetProps) {
                                             color: active ? '#fff' : 'var(--text-secondary)',
                                             border: `1px solid ${active ? 'var(--accent)' : 'var(--app-border)'}`,
                                         }}
-                                        title={`${a} ein-/ausblenden`}
+                                        title={t('adapterLogs.toggle', { name: a })}
                                     >
                                         {a}
                                     </button>
@@ -417,7 +419,7 @@ export function AdapterLogsWidget({ config }: WidgetProps) {
                         type="text"
                         value={query}
                         onChange={(e) => setQuery(e.target.value)}
-                        placeholder="Freitext-Filter… (a | b = oder)"
+                        placeholder={t('adapterLogs.searchPlaceholder')}
                         className="flex-1 bg-transparent text-xs focus:outline-none"
                         style={{ color: 'var(--text-primary)' }}
                     />
@@ -426,21 +428,16 @@ export function AdapterLogsWidget({ config }: WidgetProps) {
 
             {/* Status bar */}
             <div className="flex items-center gap-2 text-[10px] shrink-0" style={{ color: 'var(--text-secondary)' }}>
-                <span>
-                    {visible.length}/{bufferRef.current.length} Zeilen
-                </span>
-                {paused && <span style={{ color: '#f59e0b' }}>• pausiert</span>}
-                {!connected && <span style={{ color: '#ef4444' }}>• getrennt</span>}
+                <span>{t('adapterLogs.lines', { shown: visible.length, total: bufferRef.current.length })}</span>
+                {paused && <span style={{ color: '#f59e0b' }}>• {t('adapterLogs.paused')}</span>}
+                {!connected && <span style={{ color: '#ef4444' }}>• {t('adapterLogs.disconnected')}</span>}
                 {connected && backendOk === false && (
-                    <span
-                        style={{ color: '#ef4444' }}
-                        title="Der Aura-Adapter antwortet nicht auf getRecentLogs — bitte Adapter aktualisieren und neu starten."
-                    >
-                        • Backend antwortet nicht
+                    <span style={{ color: '#ef4444' }} title={t('adapterLogs.backendNoAnswerTitle')}>
+                        • {t('adapterLogs.backendNoAnswer')}
                     </span>
                 )}
                 {connected && backendOk === null && (
-                    <span style={{ color: '#94a3b8' }}>• Backend wird kontaktiert…</span>
+                    <span style={{ color: '#94a3b8' }}>• {t('adapterLogs.contactingBackend')}</span>
                 )}
             </div>
 
@@ -452,12 +449,12 @@ export function AdapterLogsWidget({ config }: WidgetProps) {
                         style={{ color: 'var(--text-secondary)' }}
                     >
                         {!connected
-                            ? 'Nicht verbunden'
+                            ? t('adapterLogs.notConnected')
                             : backendOk === false
-                              ? 'Aura-Adapter antwortet nicht — bitte Adapter neu starten/aktualisieren.'
+                              ? t('adapterLogs.backendNoAnswerLong')
                               : backendOk === null
-                                ? 'Backend wird kontaktiert…'
-                                : 'Warte auf Log-Einträge…'}
+                                ? t('adapterLogs.contactingBackend')
+                                : t('adapterLogs.waiting')}
                     </div>
                 ) : (
                     <table className="w-full font-mono border-collapse" style={{ fontSize, lineHeight: 1.4 }}>
@@ -470,10 +467,18 @@ export function AdapterLogsWidget({ config }: WidgetProps) {
                             }}
                         >
                             <tr>
-                                <th className="text-left px-1.5 py-1 font-semibold whitespace-nowrap">Quelle</th>
-                                <th className="text-left px-1.5 py-1 font-semibold whitespace-nowrap">Zeitstempel</th>
-                                <th className="text-left px-1.5 py-1 font-semibold whitespace-nowrap">Typ</th>
-                                <th className="text-left px-1.5 py-1 font-semibold w-full">Nachricht</th>
+                                <th className="text-left px-1.5 py-1 font-semibold whitespace-nowrap">
+                                    {t('adapterLogs.col.source')}
+                                </th>
+                                <th className="text-left px-1.5 py-1 font-semibold whitespace-nowrap">
+                                    {t('adapterLogs.col.timestamp')}
+                                </th>
+                                <th className="text-left px-1.5 py-1 font-semibold whitespace-nowrap">
+                                    {t('adapterLogs.col.type')}
+                                </th>
+                                <th className="text-left px-1.5 py-1 font-semibold w-full">
+                                    {t('adapterLogs.col.message')}
+                                </th>
                             </tr>
                         </thead>
                         <tbody>

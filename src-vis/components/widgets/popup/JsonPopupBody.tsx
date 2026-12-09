@@ -1,5 +1,6 @@
 import { useDatapoint } from '../../../hooks/useDatapoint';
 import type { ClickAction } from '../../../types';
+import { useT } from '../../../i18n';
 
 interface Props {
     action: Extract<ClickAction, { kind: 'popup-json' }>;
@@ -14,6 +15,7 @@ function prettyJson(raw: string): string {
 }
 
 export function JsonPopupBody({ action }: Props) {
+    const t = useT();
     const { value: dpValue } = useDatapoint(action.dp ?? '');
 
     const raw = (() => {
@@ -37,7 +39,7 @@ export function JsonPopupBody({ action }: Props) {
                     margin: 0,
                 }}
             >
-                {pretty || '(kein Inhalt)'}
+                {pretty || t('jsonPopup.empty')}
             </pre>
         </div>
     );

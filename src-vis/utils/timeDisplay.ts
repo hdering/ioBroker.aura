@@ -72,19 +72,20 @@ export function applyTimeFormat(date: Date, fmt: string, t: TFn, ctx?: TimeForma
 
 export interface TimeDisplayPreset {
     id: string;
-    label: string;
+    /** Name in the editor dropdown — render with `t(labelKey)`. */
+    labelKey: TranslationKey;
 }
 
 /** Selectable output shapes; `none` (the default) leaves the value untouched. */
 export const TIME_DISPLAY_PRESETS: TimeDisplayPreset[] = [
-    { id: 'none', label: 'Keine' },
-    { id: 'relative', label: 'Relativ (vor 5 Min)' },
-    { id: 'time', label: 'Uhrzeit (14:32)' },
-    { id: 'time-sec', label: 'Uhrzeit mit Sekunden (14:32:07)' },
-    { id: 'date', label: 'Datum (01.08.2026)' },
-    { id: 'date-long', label: 'Datum lang (Samstag, 1. August 2026)' },
-    { id: 'datetime', label: 'Datum + Uhrzeit (01.08.2026 14:32)' },
-    { id: 'datetime-sec', label: 'Datum + Uhrzeit mit Sekunden' },
+    { id: 'none', labelKey: 'timeDisplay.preset.none' },
+    { id: 'relative', labelKey: 'timeDisplay.preset.relative' },
+    { id: 'time', labelKey: 'timeDisplay.preset.time' },
+    { id: 'time-sec', labelKey: 'timeDisplay.preset.timeSec' },
+    { id: 'date', labelKey: 'timeDisplay.preset.date' },
+    { id: 'date-long', labelKey: 'timeDisplay.preset.dateLong' },
+    { id: 'datetime', labelKey: 'timeDisplay.preset.datetime' },
+    { id: 'datetime-sec', labelKey: 'timeDisplay.preset.datetimeSec' },
 ];
 
 /** True when the stored format id actually produces a time output. */

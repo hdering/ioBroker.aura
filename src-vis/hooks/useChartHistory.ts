@@ -1,13 +1,21 @@
 import { useState, useEffect, useRef } from 'react';
 import { getObjectDirect, getHistoryDirect, getStateDirect, type HistoryEntry } from './useIoBroker';
 import type { ioBrokerState } from '../types';
-import { PRESET_LABELS } from '../utils/rangeChips';
+import { PRESET_LABELS, presetRangeLabel } from '../utils/rangeChips';
+import type { Translate } from '../utils/deFallback';
 
 // `1y` and `total` are offered by the advanced chart widget only (issue #536); the simple chart's
 // own preset list leaves them out, but range maths and labels stay shared.
 export type ChartTimeRange = '1h' | '6h' | '24h' | '7d' | '30d' | '1y' | 'total' | 'custom';
 
+/** German captions; UI code uses chartRangeLabel(range, t). */
 export const RANGE_LABELS: Record<ChartTimeRange, string> = { ...PRESET_LABELS, custom: 'Eigen' };
+
+/** Caption of a range in the frontend language (German without a translator). */
+export function chartRangeLabel(range: ChartTimeRange, t?: Translate): string {
+    if (range === 'custom') return t ? t('chartRange.custom') : RANGE_LABELS.custom;
+    return presetRangeLabel(range, t);
+}
 
 /**
  * Upper bound for a `total` ("since recording started") window.

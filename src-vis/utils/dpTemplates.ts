@@ -1,3 +1,4 @@
+import type { TranslationKey } from '../i18n/de';
 import type { WidgetType } from '../types';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -69,6 +70,28 @@ export function detectWidgetTypeFromRole(role?: string, valueType?: string): Wid
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+// Labels in the frontend language
+// ─────────────────────────────────────────────────────────────────────────────
+
+type DpTemplateTranslator = (key: TranslationKey) => string;
+let translator: DpTemplateTranslator | null = null;
+
+/**
+ * Hands the frontend's `t()` to the template labels below. They are getters, so a
+ * label is read in the language that is active at that moment - also the title a
+ * new widget gets from its template. The module stays free of the i18n store
+ * (tools/tests/widget-search.mjs bundles it for node); without a translator the
+ * German source text is used.
+ */
+export function setDpTemplateTranslator(fn: DpTemplateTranslator): void {
+    translator = fn;
+}
+
+function tr(key: TranslationKey, de: string): string {
+    return translator ? translator(key) : de;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
 // Template categories
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -78,13 +101,48 @@ export interface DpTemplateCategory {
 }
 
 export const DP_TEMPLATE_CATEGORIES: DpTemplateCategory[] = [
-    { id: 'shading', label: 'Beschattung' },
-    { id: 'climate', label: 'Klima' },
-    { id: 'lighting', label: 'Licht' },
-    { id: 'switching', label: 'Schalten' },
-    { id: 'security', label: 'Sicherheit' },
-    { id: 'sensor', label: 'Messwerte' },
-    { id: 'special', label: 'Sonstiges' },
+    {
+        id: 'shading',
+        get label() {
+            return tr('dpTemplate.cat.shading', 'Beschattung');
+        },
+    },
+    {
+        id: 'climate',
+        get label() {
+            return tr('dpTemplate.cat.climate', 'Klima');
+        },
+    },
+    {
+        id: 'lighting',
+        get label() {
+            return tr('dpTemplate.cat.lighting', 'Licht');
+        },
+    },
+    {
+        id: 'switching',
+        get label() {
+            return tr('dpTemplate.cat.switching', 'Schalten');
+        },
+    },
+    {
+        id: 'security',
+        get label() {
+            return tr('dpTemplate.cat.security', 'Sicherheit');
+        },
+    },
+    {
+        id: 'sensor',
+        get label() {
+            return tr('dpTemplate.cat.sensor', 'Messwerte');
+        },
+    },
+    {
+        id: 'special',
+        get label() {
+            return tr('dpTemplate.cat.special', 'Sonstiges');
+        },
+    },
 ];
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -191,22 +249,36 @@ export const DP_TEMPLATES: DpTemplate[] = [
     // ── BESCHATTUNG ───────────────────────────────────────────────────────────
     {
         id: 'shutter',
-        label: 'Rollladen / Jalousie / Markise',
+        get label() {
+            return tr('dpTemplate.shutter.label', 'Rollladen / Jalousie / Markise');
+        },
         icon: '🪟',
         widgetType: 'shutter',
         category: 'shading',
-        hint: 'Für alle positionsgesteuerten Beschattungsgeräte: Rollladen, Jalousie, Raffstore, Rollo, Markise – Datenpunkt liefert 0–100 %. Ein Lamellen-Datenpunkt (HmIP LEVEL_2, HM LEVEL_SLATS, Zigbee tilt) wird erkannt und schaltet den Neigungs-Regler frei.',
+        get hint() {
+            return tr(
+                'dpTemplate.shutter.hint',
+                'Für alle positionsgesteuerten Beschattungsgeräte: Rollladen, Jalousie, Raffstore, Rollo, Markise – Datenpunkt liefert 0–100 %. Ein Lamellen-Datenpunkt (HmIP LEVEL_2, HM LEVEL_SLATS, Zigbee tilt) wird erkannt und schaltet den Neigungs-Regler frei.',
+            );
+        },
         secondaryDps: SHUTTER_SECONDARY_DPS,
     },
 
     // ── KLIMA ────────────────────────────────────────────────────────────────
     {
         id: 'thermostat',
-        label: 'Thermostat',
+        get label() {
+            return tr('dpTemplate.thermostat.label', 'Thermostat');
+        },
         icon: '🌡',
         widgetType: 'thermostat',
         category: 'climate',
-        hint: 'Für Heizkörper-Thermostate (HmIP-eTRV, Zigbee TRV …) – Datenpunkt ist der Soll-Temperatur-Setpoint; Ist-Temperatur wird automatisch erkannt',
+        get hint() {
+            return tr(
+                'dpTemplate.thermostat.hint',
+                'Für Heizkörper-Thermostate (HmIP-eTRV, Zigbee TRV …) – Datenpunkt ist der Soll-Temperatur-Setpoint; Ist-Temperatur wird automatisch erkannt',
+            );
+        },
         primarySiblingNames: [
             // Homematic classic (HM-CC-RT-DN, HM-TC-IT-WM)
             'SET_TEMPERATURE',
@@ -264,11 +336,18 @@ export const DP_TEMPLATES: DpTemplate[] = [
 
     {
         id: 'climate',
-        label: 'Raumklima',
+        get label() {
+            return tr('dpTemplate.climate.label', 'Raumklima');
+        },
         icon: '🌡️',
         widgetType: 'climate',
         category: 'climate',
-        hint: 'Für Temperatur- und Luftfeuchtigkeitssensoren – zeigt Ist-Temp, Feuchte und optionalen Verlauf',
+        get hint() {
+            return tr(
+                'dpTemplate.climate.hint',
+                'Für Temperatur- und Luftfeuchtigkeitssensoren – zeigt Ist-Temp, Feuchte und optionalen Verlauf',
+            );
+        },
         secondaryDps: [
             {
                 optionKey: 'humidityDatapoint',
@@ -314,11 +393,18 @@ export const DP_TEMPLATES: DpTemplate[] = [
     // ── LICHT ────────────────────────────────────────────────────────────────
     {
         id: 'dimmer',
-        label: 'Dimmer',
+        get label() {
+            return tr('dpTemplate.dimmer.label', 'Dimmer');
+        },
         icon: '🔆',
         widgetType: 'dimmer',
         category: 'lighting',
-        hint: 'Für dimmbare Leuchten – Datenpunkt steuert die Helligkeit (0–100 %); eignet sich auch für Lautstärke und andere Pegelwerte',
+        get hint() {
+            return tr(
+                'dpTemplate.dimmer.hint',
+                'Für dimmbare Leuchten – Datenpunkt steuert die Helligkeit (0–100 %); eignet sich auch für Lautstärke und andere Pegelwerte',
+            );
+        },
         secondaryDps: [
             {
                 optionKey: 'batteryDp',
@@ -332,11 +418,18 @@ export const DP_TEMPLATES: DpTemplate[] = [
     },
     {
         id: 'light',
-        label: 'RGB-Licht',
+        get label() {
+            return tr('dpTemplate.light.label', 'RGB-Licht');
+        },
         icon: '💡',
         widgetType: 'light',
         category: 'lighting',
-        hint: 'Für RGB/CCT-Lampen, LED-Strips (Philips Hue, HmIP, WLED) – findet Helligkeit, Farbe, Lichtwärme und Effekte automatisch',
+        get hint() {
+            return tr(
+                'dpTemplate.light.hint',
+                'Für RGB/CCT-Lampen, LED-Strips (Philips Hue, HmIP, WLED) – findet Helligkeit, Farbe, Lichtwärme und Effekte automatisch',
+            );
+        },
         secondaryDps: [
             { optionKey: 'switchDp', siblingNames: ['on', 'ON', 'state', 'STATE'] },
             { optionKey: 'brightnessDp', siblingNames: ['level', 'LEVEL', 'bri', 'brightness'] },
@@ -363,11 +456,18 @@ export const DP_TEMPLATES: DpTemplate[] = [
     // ── SCHALTEN ─────────────────────────────────────────────────────────────
     {
         id: 'switch',
-        label: 'Schalter',
+        get label() {
+            return tr('dpTemplate.switch.label', 'Schalter');
+        },
         icon: '🔘',
         widgetType: 'switch',
         category: 'switching',
-        hint: 'Für alles mit Ein/Aus: Lichtschalter, Steckdose, Ventilator, Szene – Datenpunkt ist ein Boolean (true/false)',
+        get hint() {
+            return tr(
+                'dpTemplate.switch.hint',
+                'Für alles mit Ein/Aus: Lichtschalter, Steckdose, Ventilator, Szene – Datenpunkt ist ein Boolean (true/false)',
+            );
+        },
         secondaryDps: [
             {
                 optionKey: 'batteryDp',
@@ -383,11 +483,18 @@ export const DP_TEMPLATES: DpTemplate[] = [
     // ── SICHERHEIT ───────────────────────────────────────────────────────────
     {
         id: 'sensor_contact',
-        label: 'Fenster / Tür',
+        get label() {
+            return tr('dpTemplate.sensor_contact.label', 'Fenster / Tür');
+        },
         icon: '🚪',
         widgetType: 'windowcontact',
         category: 'security',
-        hint: 'Für Reed-Kontakte an Fenstern oder Türen – zeigt offen/geschlossen mit passendem Icon und Statusfarbe',
+        get hint() {
+            return tr(
+                'dpTemplate.sensor_contact.hint',
+                'Für Reed-Kontakte an Fenstern oder Türen – zeigt offen/geschlossen mit passendem Icon und Statusfarbe',
+            );
+        },
         secondaryDps: [
             {
                 optionKey: 'batteryDp',
@@ -398,11 +505,18 @@ export const DP_TEMPLATES: DpTemplate[] = [
     },
     {
         id: 'sensor_binary',
-        label: 'Binärsensor',
+        get label() {
+            return tr('dpTemplate.sensor_binary.label', 'Binärsensor');
+        },
         icon: '👁',
         widgetType: 'binarysensor',
         category: 'security',
-        hint: 'Für Bewegungsmelder, Rauchmelder, Wassermelder und andere Alarm-/Statussensoren – zeigt aktiv/inaktiv mit konfigurierbarem Icon',
+        get hint() {
+            return tr(
+                'dpTemplate.sensor_binary.hint',
+                'Für Bewegungsmelder, Rauchmelder, Wassermelder und andere Alarm-/Statussensoren – zeigt aktiv/inaktiv mit konfigurierbarem Icon',
+            );
+        },
         secondaryDps: [
             {
                 optionKey: 'batteryDp',
@@ -415,11 +529,18 @@ export const DP_TEMPLATES: DpTemplate[] = [
     // ── MESSWERTE ────────────────────────────────────────────────────────────
     {
         id: 'value',
-        label: 'Messwert',
+        get label() {
+            return tr('dpTemplate.value.label', 'Messwert');
+        },
         icon: '📊',
         widgetType: 'value',
         category: 'sensor',
-        hint: 'Für jeden Zahlenwert: Temperatur, Luftfeuchte, Leistung (W), Energie (kWh), CO₂ oder beliebiger Sensor – nur Anzeige, kein Schreiben',
+        get hint() {
+            return tr(
+                'dpTemplate.value.hint',
+                'Für jeden Zahlenwert: Temperatur, Luftfeuchte, Leistung (W), Energie (kWh), CO₂ oder beliebiger Sensor – nur Anzeige, kein Schreiben',
+            );
+        },
         secondaryDps: [
             {
                 optionKey: 'batteryDp',

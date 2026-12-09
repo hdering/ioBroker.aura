@@ -13,7 +13,7 @@ import {
 } from 'recharts';
 import { TrendingUp, BarChart2, Loader } from 'lucide-react';
 import { useIoBroker } from '../../hooks/useIoBroker';
-import { useChartHistory, type ChartTimeRange, RANGE_LABELS, TOTAL_FLOOR_MS } from '../../hooks/useChartHistory';
+import { useChartHistory, type ChartTimeRange, chartRangeLabel, TOTAL_FLOOR_MS } from '../../hooks/useChartHistory';
 import {
     parseRangeChips,
     rangeKey,
@@ -41,6 +41,7 @@ import {
 } from './ChartNavBar';
 import { HistoryErrorNote } from './HistoryErrorNote';
 import { useFontScale, useScaledPx } from '../../contexts/UiScaleContext';
+import { useT } from '../../i18n';
 
 const PRESET_RANGES: ChartTimeRange[] = ['1h', '6h', '24h', '7d', '30d'];
 
@@ -65,6 +66,7 @@ function formatLabel(ts: number): string {
 }
 
 export function ChartWidget({ config, editMode }: WidgetProps) {
+    const t = useT();
     const { subscribe, connected } = useIoBroker();
     // Scoped (layout/section) font scale, like the text-* classes around it.
     const fontScale = useFontScale();
@@ -90,12 +92,12 @@ export function ChartWidget({ config, editMode }: WidgetProps) {
     const navSize = chartControlSize(o.navSize);
     const navBelow = chartControlsBelow(o.navPosition);
     // User-defined chips (issue #709) replace the presets and the single custom chip.
-    const userChips = parseRangeChips(o.rangeChips as string[] | undefined);
+    const userChips = parseRangeChips(o.rangeChips as string[] | undefined, t);
     const chipList: RangeChip[] =
         userChips.length > 0
             ? userChips
             : [
-                  ...PRESET_RANGES.map((r) => ({ key: r, range: r, label: RANGE_LABELS[r] })),
+                  ...PRESET_RANGES.map((r) => ({ key: r, range: r, label: chartRangeLabel(r, t) })),
                   ...(cfgRange === 'custom'
                       ? [
                             {
@@ -103,7 +105,7 @@ export function ChartWidget({ config, editMode }: WidgetProps) {
                                 range: 'custom' as const,
                                 value: customVal,
                                 unit: customUnit,
-                                label: rangeLabel(customVal, customUnit),
+                                label: rangeLabel(customVal, customUnit, t),
                             },
                         ]
                       : []),
@@ -272,7 +274,7 @@ export function ChartWidget({ config, editMode }: WidgetProps) {
                 ) : (
                     <BarChart2 size={24} strokeWidth={1} />
                 )}
-                <span className="text-xs">{loading ? 'Lade Verlauf…' : 'Warte auf Daten…'}</span>
+                <span className="text-xs">{loading ? t('historytable.loading') : t('chart.waitingForData')}</span>
             </div>
         );
 
@@ -286,7 +288,7 @@ export function ChartWidget({ config, editMode }: WidgetProps) {
                 border: '1px solid var(--app-border)',
             }}
         >
-            Vorschau
+            {t('echart.preview')}
         </span>
     ) : null;
 
@@ -302,7 +304,7 @@ export function ChartWidget({ config, editMode }: WidgetProps) {
             }}
             value={pickedInstance ?? raw.adapters[0].instance}
             onChange={(e) => setPickedInstance(e.target.value)}
-            title="Verlaufs-Instanz"
+            title={t('echart.historyInstance')}
         >
             {raw.adapters.map((a) => (
                 <option key={a.instance} value={a.instance}>

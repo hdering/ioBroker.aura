@@ -625,7 +625,7 @@ function EntryValueBody({
 
     // Role-based display for sensors (window, door, motion, smoke, …)
     if (isBoolLike && !hasLabels) {
-        const roleDisplay = getRoleDisplay(entry.role, val);
+        const roleDisplay = getRoleDisplay(entry.role, val, t);
         if (roleDisplay) {
             // A rule beats the role's own colour, exactly like it beats the scale.
             const fill = condColor ?? roleDisplay.color;
@@ -926,7 +926,7 @@ function CardEntryValueBody({
 
     // Role-based display for sensors
     if (isBoolLike && !hasLabels) {
-        const roleDisplay = getRoleDisplay(entry.role, val);
+        const roleDisplay = getRoleDisplay(entry.role, val, t);
         if (roleDisplay) {
             const fill = condColor ?? roleDisplay.color;
             return (
@@ -1390,7 +1390,7 @@ export function AutoListWidget({ config, editMode, onConfigChange }: WidgetProps
     // only after the config sync round-trips back from the backend. The menu holds
     // the built-ins plus the admin's own presets; a mode that no longer exists
     // (deleted preset) falls back to 'all' instead of hiding every row.
-    const filterChoices = useMemo(() => buildFilterChoices(opts), [opts]);
+    const filterChoices = useMemo(() => buildFilterChoices(opts, t), [opts, t]);
     const valueFilter = normalizeFilterMode(viewFilter, filterChoices);
 
     // Everything a filter rule / the free-text search may look at for one row: the main
@@ -1698,13 +1698,14 @@ export function AutoListWidget({ config, editMode, onConfigChange }: WidgetProps
                 {entries.length === 0
                     ? hasDiscoveryFilter(opts)
                         ? syncing || !initialSyncDone.current
-                            ? 'Suche passende Datenpunkte …'
-                            : 'Die Filter finden keine passenden Datenpunkte.'
-                        : `Noch keine Datenpunkte konfiguriert.${editMode ? ' Bearbeiten → Datenpunkte suchen.' : ''}`
+                            ? t('autoList.searching')
+                            : t('autoList.noMatches')
+                        : t(editMode ? 'autoList.emptyEdit' : 'autoList.empty')
                     : filterEmptyText(
                           effectiveFilter,
                           effectiveSearch,
                           filterModeLabel(effectiveFilter, filterChoices),
+                          t,
                       )}
             </p>
         </div>
@@ -2180,7 +2181,7 @@ export function AutoListWidget({ config, editMode, onConfigChange }: WidgetProps
                                             : null;
                                     const roleDisplay =
                                         !stateMatch && !contactMatch && !forceSwitch && isBoolLike && !hasLabels
-                                            ? getRoleDisplay(entry.role, val)
+                                            ? getRoleDisplay(entry.role, val, t)
                                             : null;
                                     // Untouched entries keep printing the raw value unrounded —
                                     // that is the badge's established look.

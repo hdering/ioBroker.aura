@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { RefreshCw, CalendarDays, MapPin, AlertCircle, Star } from 'lucide-react';
 import type { WidgetProps } from '../../types';
 import { getSocket, subscribeStateDirect, setStateDirect, getStateDirect } from '../../hooks/useIoBroker';
-import { useT } from '../../i18n';
+import { t as tStatic, useT } from '../../i18n';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { isoWeek } from '../../utils/timeDisplay';
 import {
@@ -76,7 +76,7 @@ export function getSources(options: Record<string, unknown>): CalendarSource[] {
             {
                 id: 'legacy',
                 url: options.icalUrl as string,
-                name: 'Kalender',
+                name: tStatic('calendar.title'),
                 color: DEFAULT_CAL_COLORS[0],
                 showName: true,
             },
@@ -459,7 +459,7 @@ function fetchIcalTextOnce(url: string, ttlSeconds: number): Promise<string> {
                 clearTimeout(timer);
                 unsubscribe?.();
                 if (resp.content) resolve(resp.content);
-                else reject(new Error(resp.error ?? 'Adapter-Fetch fehlgeschlagen'));
+                else reject(new Error(resp.error ?? tStatic('calendar.adapterFetchFailed')));
             } catch {
                 /* ignore parse errors from unrelated state changes */
             }
@@ -501,7 +501,7 @@ async function fetchIcalText(url: string, ttlSeconds: number): Promise<string> {
     }
     // Re-surface a user-friendly message
     if (lastError.message.startsWith('Timeout')) {
-        throw new Error('Kalender-Fetch Timeout – Adapter läuft nicht oder erreichbar?');
+        throw new Error(tStatic('calendar.fetchTimeout'));
     }
     throw lastError;
 }
@@ -851,7 +851,7 @@ export function CalendarWidget({ config, onLastChange }: WidgetProps) {
                         // The ical adapter did the fetching and expanding already
                         const dp = (src.datapoint ?? '').trim();
                         const state = await getStateDirect(dp);
-                        if (state?.val == null) throw new Error(`${dp}: kein Wert`);
+                        if (state?.val == null) throw new Error(tStatic('calendar.noValue', { dp }));
                         all.push(...tag(parseAdapterTable(state.val, src.calFilter), src));
                     } else {
                         const text = await fetchIcalText(src.url, ttl);
@@ -1099,7 +1099,7 @@ export function CalendarWidget({ config, onLastChange }: WidgetProps) {
         <>
             {loading && events.length === 0 ? (
                 <div className={`${emptyCls} flex items-center justify-center`}>
-                    <p style={{ color: 'var(--text-secondary)', fontSize: fs(12) }}>Lädt…</p>
+                    <p style={{ color: 'var(--text-secondary)', fontSize: fs(12) }}>{t('calendar.loading')}</p>
                 </div>
             ) : visibleEvents.length === 0 ? (
                 <div className={`${emptyCls} flex items-center justify-center`}>

@@ -8,6 +8,8 @@
  * Icons that are not found in the loaded icon sets are silently skipped.
  */
 
+import { t } from '../i18n';
+
 export interface IconCategory {
     id: string;
     label: string;
@@ -1123,7 +1125,9 @@ export const ICON_CATEGORIES: IconCategory[] = [
     // ── MDI (Material Design Icons) ──────────────────────────────────────────────
     {
         id: 'mdi-home',
-        label: 'MDI – Gebäude & Räume',
+        get label() {
+            return t('iconCat.mdiHome');
+        },
         icons: [
             'mdi:home',
             'mdi:home-outline',
@@ -1172,7 +1176,9 @@ export const ICON_CATEGORIES: IconCategory[] = [
     },
     {
         id: 'mdi-energy',
-        label: 'MDI – Energie & Heizung',
+        get label() {
+            return t('iconCat.mdiEnergy');
+        },
         icons: [
             'mdi:solar-panel',
             'mdi:solar-panel-large',
@@ -1230,7 +1236,9 @@ export const ICON_CATEGORIES: IconCategory[] = [
     },
     {
         id: 'mdi-automation',
-        label: 'MDI – Smart Home',
+        get label() {
+            return t('iconCat.mdiAutomation');
+        },
         icons: [
             'mdi:home-automation',
             'mdi:home-assistant',
@@ -1294,7 +1302,9 @@ export const ICON_CATEGORIES: IconCategory[] = [
     },
     {
         id: 'mdi-security',
-        label: 'MDI – Sicherheit',
+        get label() {
+            return t('iconCat.mdiSecurity');
+        },
         icons: [
             'mdi:lock',
             'mdi:lock-open',
@@ -1343,7 +1353,9 @@ export const ICON_CATEGORIES: IconCategory[] = [
     },
     {
         id: 'mdi-sensors',
-        label: 'MDI – Sensoren',
+        get label() {
+            return t('iconCat.mdiSensors');
+        },
         icons: [
             'mdi:thermometer',
             'mdi:thermometer-lines',
@@ -1394,7 +1406,9 @@ export const ICON_CATEGORIES: IconCategory[] = [
     },
     {
         id: 'mdi-transport',
-        label: 'MDI – Fahrzeuge & Verkehr',
+        get label() {
+            return t('iconCat.mdiTransport');
+        },
         icons: [
             'mdi:car',
             'mdi:car-outline',
@@ -1435,7 +1449,9 @@ export const ICON_CATEGORIES: IconCategory[] = [
     },
     {
         id: 'mdi-nature',
-        label: 'MDI – Natur & Garten',
+        get label() {
+            return t('iconCat.mdiNature');
+        },
         icons: [
             'mdi:tree',
             'mdi:tree-outline',

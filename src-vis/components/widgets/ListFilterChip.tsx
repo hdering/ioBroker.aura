@@ -14,6 +14,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Filter, Search, X } from 'lucide-react';
 import type { ListFilterChoice } from '../../utils/listFilter';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
+import { useT } from '../../i18n';
 
 export function ListFilterChip({
     choices,
@@ -36,6 +37,7 @@ export function ListFilterChip({
     /** Text on the chip while a filter is active. Empty = icon only. */
     label: string;
 }) {
+    const t = useT();
     const [open, setOpen] = useState(false);
     const searchRef = useRef<HTMLInputElement>(null);
 
@@ -45,7 +47,7 @@ export function ListFilterChip({
     }, [open, showSearch]);
 
     const active = value !== 'all' || !!search.trim();
-    const chipText = search.trim() ? `„${search.trim()}“` : label;
+    const chipText = search.trim() ? t('listFilter.chipSearch', { q: search.trim() }) : label;
 
     return (
         <div className="relative shrink-0">
@@ -79,14 +81,14 @@ export function ListFilterChip({
                                     ref={searchRef}
                                     value={search}
                                     onChange={(e) => onSearchChange(e.target.value)}
-                                    placeholder={searchPlaceholder || 'Suchen …'}
+                                    placeholder={searchPlaceholder || t('listFilter.searchPlaceholder')}
                                     className="flex-1 min-w-0 bg-transparent text-[11px] focus:outline-none"
                                     style={{ color: 'var(--text-primary)' }}
                                 />
                                 {!!search && (
                                     <button
                                         onClick={() => onSearchChange('')}
-                                        title="Suche leeren"
+                                        title={t('listFilter.clearSearch')}
                                         className="shrink-0 hover:opacity-70"
                                         style={{ color: 'var(--text-secondary)' }}
                                     >

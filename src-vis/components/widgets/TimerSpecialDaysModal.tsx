@@ -16,6 +16,7 @@ import { useDatapoint } from '../../hooks/useDatapoint';
 import { useIoBroker } from '../../hooks/useIoBroker';
 import { useEscapeLayer } from '../../utils/escapeStack';
 import { DateTimeInput } from '../common/DateTimeInput';
+import { useT, type TranslationKey } from '../../i18n';
 import {
     hasEntry,
     makeEntry,
@@ -40,7 +41,7 @@ interface Props {
     onClose: () => void;
 }
 
-const KIND_LABEL: Record<SpecialDaysKind, string> = { vacation: 'Urlaub', holidays: 'Feiertage' };
+const KIND_LABEL: Record<SpecialDaysKind, TranslationKey> = { vacation: 'timer.vacation', holidays: 'timer.holidays' };
 const KIND_ICON: Record<SpecialDaysKind, typeof Plane> = { vacation: Plane, holidays: PartyPopper };
 
 const inputCls = 'w-full text-xs rounded-lg px-2.5 py-2 focus:outline-none';
@@ -74,6 +75,23 @@ function dayCount(e: SpecialDayEntry): number {
     return Math.round((b - a) / 86_400_000) + 1;
 }
 
+/** A translation with <b>…</b> markup, rendered with real bold elements. */
+function withBold(text: string): React.ReactNode {
+    return text.split(/<b>(.*?)<\/b>/).map((part, i) => (i % 2 === 1 ? <b key={i}>{part}</b> : part));
+}
+
+/** A translation whose `\u0000` placeholder becomes the datapoint id in monospace. */
+function withCode(text: string, code: string): React.ReactNode {
+    const [before, after = ''] = text.split('\u0000');
+    return (
+        <>
+            {before}
+            <code className="font-mono">{code}</code>
+            {after}
+        </>
+    );
+}
+
 function Notice({ children }: { children: React.ReactNode }) {
     return (
         <div
@@ -91,6 +109,7 @@ function Notice({ children }: { children: React.ReactNode }) {
 }
 
 function SpecialDaysPanel({ source }: { source: SpecialDaysSource }) {
+    const t = useT();
     const { value } = useDatapoint(source.dp);
     const { setState } = useIoBroker();
     // Our last write until the datapoint reports back — a second click before the
@@ -107,20 +126,17 @@ function SpecialDaysPanel({ source }: { source: SpecialDaysSource }) {
     if (parsed.kind === 'flag') {
         return (
             <Notice>
-                Dieser Datenpunkt meldet nur, ob <b>heute</b> ein{' '}
-                {source.kind === 'vacation' ? 'Urlaubstag' : 'Feiertag'} ist (zurzeit:{' '}
-                <b>{parsed.today ? 'ja' : 'nein'}</b>). Er wird von einem Adapter oder Skript gesetzt und lässt sich
-                hier nicht bearbeiten.
+                {withBold(
+                    t('timer.special.flagNotice', {
+                        kind: t(source.kind === 'vacation' ? 'timer.special.vacationDay' : 'timer.special.holidayDay'),
+                        state: (parsed.today ? t('common.yes') : t('common.no')).toLowerCase(),
+                    }),
+                )}
             </Notice>
         );
     }
     if (parsed.kind === 'invalid') {
-        return (
-            <Notice>
-                Der Wert von <code className="font-mono">{source.dp}</code> ist keine Liste von Tagen und wird hier
-                nicht überschrieben.
-            </Notice>
-        );
+        return <Notice>{withCode(t('timer.special.invalid', { dp: '\u0000' }), source.dp)}</Notice>;
     }
 
     const entries = sortEntries(parsed.entries);
@@ -137,11 +153,11 @@ function SpecialDaysPanel({ source }: { source: SpecialDaysSource }) {
     const add = () => {
         const e = makeEntry(from, to);
         if (!e) {
-            setError('Bitte ein Datum wählen.');
+            setError(t('timer.special.pickDate'));
             return;
         }
         if (hasEntry(entries, e)) {
-            setError('Dieser Eintrag ist schon in der Liste.');
+            setError(t('timer.special.duplicate'));
             return;
         }
         setError('');
@@ -172,12 +188,12 @@ function SpecialDaysPanel({ source }: { source: SpecialDaysSource }) {
                         className="text-[10px] font-semibold rounded px-1 py-0.5 shrink-0"
                         style={{ color: 'var(--accent)', border: '1px solid var(--accent)' }}
                     >
-                        heute
+                        {t('timer.special.today')}
                     </span>
                 )}
                 {n > 1 && (
                     <span className="text-[10px] shrink-0" style={{ color: 'var(--text-secondary)' }}>
-                        {n} Tage
+                        {t('timer.special.days', { n })}
                     </span>
                 )}
                 {editable && (
@@ -185,8 +201,8 @@ function SpecialDaysPanel({ source }: { source: SpecialDaysSource }) {
                         onClick={() => remove(e)}
                         className="shrink-0 hover:opacity-70 p-0.5"
                         style={{ color: 'var(--text-secondary)' }}
-                        title="Eintrag entfernen"
-                        aria-label="Eintrag entfernen"
+                        title={t('timer.special.removeEntry')}
+                        aria-label={t('timer.special.removeEntry')}
                     >
                         <Trash2 size={13} />
                     </button>
@@ -202,7 +218,7 @@ function SpecialDaysPanel({ source }: { source: SpecialDaysSource }) {
                     <div className="flex gap-2">
                         <div className="flex-1 min-w-0">
                             <label className={labelCls} style={labelStyle}>
-                                {to ? 'Von' : 'Tag'}
+                                {to ? t('timer.from') : t('timer.special.day')}
                             </label>
                             <DateTimeInput
                                 kind="date"
@@ -218,7 +234,7 @@ function SpecialDaysPanel({ source }: { source: SpecialDaysSource }) {
                         </div>
                         <div className="flex-1 min-w-0">
                             <label className={labelCls} style={labelStyle}>
-                                Bis (optional)
+                                {t('timer.special.toOptional')}
                             </label>
                             <DateTimeInput
                                 kind="date"
@@ -239,7 +255,7 @@ function SpecialDaysPanel({ source }: { source: SpecialDaysSource }) {
                         className="w-full flex items-center justify-center gap-1.5 py-2 text-xs rounded-lg hover:opacity-90"
                         style={{ background: 'var(--accent)', color: '#fff' }}
                     >
-                        <Plus size={13} /> {to && to !== from ? 'Zeitraum hinzufügen' : 'Tag hinzufügen'}
+                        <Plus size={13} /> {to && to !== from ? t('timer.special.addRange') : t('timer.special.addDay')}
                     </button>
                     {error && (
                         <p className="text-[11px]" style={{ color: 'var(--accent-red)' }}>
@@ -248,13 +264,13 @@ function SpecialDaysPanel({ source }: { source: SpecialDaysSource }) {
                     )}
                 </div>
             ) : (
-                <Notice>Die Liste ist schreibgeschützt (Einstellung im Admin).</Notice>
+                <Notice>{t('timer.special.readOnly')}</Notice>
             )}
 
             <div className="space-y-1">
                 {upcoming.length === 0 && (
                     <p className="text-[11px] italic text-center py-2" style={{ color: 'var(--text-secondary)' }}>
-                        Keine anstehenden Einträge
+                        {t('timer.special.noUpcoming')}
                     </p>
                 )}
                 {upcoming.map((e) => row(e, false))}
@@ -264,7 +280,7 @@ function SpecialDaysPanel({ source }: { source: SpecialDaysSource }) {
                 <div className="space-y-1">
                     <div className="flex items-center gap-2">
                         <p className="text-[11px] flex-1" style={labelStyle}>
-                            Vergangen ({past.length})
+                            {t('timer.special.past', { n: past.length })}
                         </p>
                         {editable && (
                             <button
@@ -272,7 +288,7 @@ function SpecialDaysPanel({ source }: { source: SpecialDaysSource }) {
                                 className="text-[11px] hover:opacity-70"
                                 style={{ color: 'var(--text-secondary)' }}
                             >
-                                Alle entfernen
+                                {t('timer.special.removeAll')}
                             </button>
                         )}
                     </div>
@@ -280,22 +296,17 @@ function SpecialDaysPanel({ source }: { source: SpecialDaysSource }) {
                 </div>
             )}
 
-            {parsed.skipped.length > 0 && (
-                <Notice>
-                    {parsed.skipped.length} Eintrag/Einträge im Datenpunkt sind kein gültiges Datum und werden ignoriert
-                    (bleiben aber erhalten).
-                </Notice>
-            )}
+            {parsed.skipped.length > 0 && <Notice>{t('timer.special.skipped', { n: parsed.skipped.length })}</Notice>}
 
             <p className="text-[10px]" style={{ color: 'var(--text-secondary)' }}>
-                Gespeichert in <code className="font-mono">{source.dp}</code> — gilt für jede Zeitschaltuhr mit diesem
-                Datenpunkt.
+                {withCode(t('timer.special.storedIn', { dp: '\u0000' }), source.dp)}
             </p>
         </div>
     );
 }
 
 export function TimerSpecialDaysModal({ sources, onClose }: Props) {
+    const t = useT();
     const [active, setActive] = useState<SpecialDaysKind>(sources[0]?.kind ?? 'vacation');
     const current = sources.find((s) => s.kind === active) ?? sources[0];
     const portal = usePortalTarget();
@@ -324,13 +335,13 @@ export function TimerSpecialDaysModal({ sources, onClose }: Props) {
                 >
                     <CalendarOff size={15} style={{ color: 'var(--text-secondary)' }} />
                     <p className="text-sm font-semibold flex-1" style={{ color: 'var(--text-primary)' }}>
-                        Ausnahmetage
+                        {t('timer.specialDays')}
                     </p>
                     <button
                         onClick={onClose}
                         className="hover:opacity-70"
                         style={{ color: 'var(--text-secondary)' }}
-                        aria-label="Schließen"
+                        aria-label={t('common.close')}
                     >
                         <X size={16} />
                     </button>
@@ -352,7 +363,7 @@ export function TimerSpecialDaysModal({ sources, onClose }: Props) {
                                         border: `1px solid ${on ? 'var(--accent)' : 'var(--app-border)'}`,
                                     }}
                                 >
-                                    <Icon size={12} /> {KIND_LABEL[kind]}
+                                    <Icon size={12} /> {t(KIND_LABEL[kind])}
                                 </button>
                             );
                         })}

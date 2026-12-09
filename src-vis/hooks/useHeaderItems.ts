@@ -154,6 +154,7 @@ export function useHeaderItems(
                 nextRun: nextRunId && enabled ? parseTimerRun(states[nextRunId]?.val) : null,
                 enabled,
                 meta: timerMeta,
+                t,
             };
         }
 

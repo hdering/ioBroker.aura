@@ -9,8 +9,10 @@ import { CustomGridView } from './CustomGridView';
 import { useStatusFields } from '../../hooks/useStatusFields';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
 import { useScaledPx } from '../../contexts/UiScaleContext';
+import { t, useT } from '../../i18n';
 
-// Preset configurations per sensor sub-type
+// Preset configurations per sensor sub-type. The labels are getters, so they follow
+// the frontend language at the time they are read, not at import.
 export const BINARY_SENSOR_PRESETS: Record<
     string,
     {
@@ -20,31 +22,81 @@ export const BINARY_SENSOR_PRESETS: Record<
         colorOff: string;
     }
 > = {
-    motion: { labelOn: 'Bewegung', labelOff: 'Ruhig', colorOn: '#f59e0b', colorOff: 'var(--accent-green)' },
+    motion: {
+        get labelOn() {
+            return t('binarySensor.motion.on');
+        },
+        get labelOff() {
+            return t('binarySensor.calm');
+        },
+        colorOn: '#f59e0b',
+        colorOff: 'var(--accent-green)',
+    },
     smoke: {
-        labelOn: 'Alarm!',
-        labelOff: 'OK',
+        get labelOn() {
+            return t('binarySensor.smoke.on');
+        },
+        get labelOff() {
+            return t('common.ok');
+        },
         colorOn: 'var(--accent-red, #ef4444)',
         colorOff: 'var(--accent-green)',
     },
-    doorbell: { labelOn: 'Klingelt', labelOff: 'Ruhig', colorOn: '#f59e0b', colorOff: 'var(--text-secondary)' },
-    vibration: { labelOn: 'Vibration', labelOff: 'Ruhig', colorOn: '#f59e0b', colorOff: 'var(--accent-green)' },
+    doorbell: {
+        get labelOn() {
+            return t('binarySensor.doorbell.on');
+        },
+        get labelOff() {
+            return t('binarySensor.calm');
+        },
+        colorOn: '#f59e0b',
+        colorOff: 'var(--text-secondary)',
+    },
+    vibration: {
+        get labelOn() {
+            return t('binarySensor.vibration.on');
+        },
+        get labelOff() {
+            return t('binarySensor.calm');
+        },
+        colorOn: '#f59e0b',
+        colorOff: 'var(--accent-green)',
+    },
     flood: {
-        labelOn: 'Wasser!',
-        labelOff: 'Trocken',
+        get labelOn() {
+            return t('binarySensor.flood.on');
+        },
+        get labelOff() {
+            return t('binarySensor.flood.off');
+        },
         colorOn: 'var(--accent-red, #ef4444)',
         colorOff: 'var(--accent-green)',
     },
-    lowbat: { labelOn: 'Leer', labelOff: 'OK', colorOn: 'var(--accent-red, #ef4444)', colorOff: 'var(--accent-green)' },
+    lowbat: {
+        get labelOn() {
+            return t('binarySensor.lowbat.on');
+        },
+        get labelOff() {
+            return t('common.ok');
+        },
+        colorOn: 'var(--accent-red, #ef4444)',
+        colorOff: 'var(--accent-green)',
+    },
     generic: {
-        labelOn: 'Aktiv',
-        labelOff: 'Inaktiv',
+        get labelOn() {
+            return t('statusItems.active');
+        },
+        get labelOff() {
+            return t('statusItems.inactive');
+        },
         colorOn: 'var(--accent-green)',
         colorOff: 'var(--text-secondary)',
     },
 };
 
 export function BinarySensorWidget({ config }: WidgetProps) {
+    // Re-renders on a language switch, so the preset labels below are read anew.
+    const tr = useT();
     const opts = config.options ?? {};
     const { value } = useDatapoint(config.datapoint);
 
@@ -95,7 +147,7 @@ export function BinarySensorWidget({ config }: WidgetProps) {
                     label: isActive ? labelOn : labelOff,
                     labelOn: labelOn,
                     labelOff: labelOff,
-                    active: isActive ? 'Ja' : 'Nein',
+                    active: isActive ? tr('common.yes') : tr('common.no'),
                     battery,
                     reach,
                 }}

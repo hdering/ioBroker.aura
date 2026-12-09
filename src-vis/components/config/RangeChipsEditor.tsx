@@ -37,7 +37,7 @@ export function RangeChipsEditor({
     withInterval?: boolean;
 }) {
     const t = useT();
-    const chips = parseRangeChips(value);
+    const chips = parseRangeChips(value, t);
     const [num, setNum] = useState(3);
     const [unit, setUnit] = useState<RangeUnit>('M');
     const [interval, setBucketChoice] = useState<DeltaBucketSetting | ''>('');

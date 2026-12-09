@@ -628,7 +628,7 @@ function JsonListSource<T extends { key: string; label?: string }>({
 }: {
     dp: string;
     onDpChange: (dp: string | undefined) => void;
-    parse: (raw: unknown) => AlarmListResult<T>;
+    parse: (raw: unknown, t?: ReturnType<typeof useT>) => AlarmListResult<T>;
     example: string;
     describe: (item: T) => string;
     onTakeOver: (items: T[]) => void;
@@ -658,7 +658,7 @@ function JsonListSource<T extends { key: string; label?: string }>({
                     });
                     return;
                 }
-                setPreview(parse(path ? extractJsonPath(state.val, path) : state.val));
+                setPreview(parse(path ? extractJsonPath(state.val, path) : state.val, t));
             } catch {
                 if (!cancelled)
                     setPreview({
@@ -1271,7 +1271,7 @@ export function AlarmConfig({
         const patch: Record<string, unknown> = { sourceMode: next };
         // A manual list needs write values; adapter-style rows (only overrides) would write their keys.
         if (next === 'manual' && !storedModes.some((m) => m.writeDp || m.writeValue))
-            patch.modes = manualModeDefaults();
+            patch.modes = manualModeDefaults(t);
         if (next === 'manual' && storedZones.every((z) => ADAPTER_ZONE_KEYS.includes(z.key) && !z.onOffDp))
             patch.zones = undefined;
         if (next === 'adapter') {
@@ -1317,7 +1317,7 @@ export function AlarmConfig({
                 ) : (
                     <>
                         <button
-                            onClick={() => set(adapterTakeover(prefix))}
+                            onClick={() => set(adapterTakeover(prefix, t))}
                             className="text-[11px] px-2 py-1 rounded-lg hover:opacity-80"
                             style={{ ...inputSty, color: 'var(--text-secondary)' }}
                             title={t('alarm.cfg.takeover.hint') as string}

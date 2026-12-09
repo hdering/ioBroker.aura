@@ -15,6 +15,7 @@ import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { usePortalTarget } from '../../contexts/PortalTargetContext';
 import { useEscapeLayer } from '../../utils/escapeStack';
+import { useT } from '../../i18n';
 
 export type CircleDirection = 'auto' | 'full' | 'top' | 'right' | 'bottom' | 'left';
 
@@ -277,6 +278,7 @@ function CircleMenuPanel({
     center?: React.ReactNode;
     onClose: () => void;
 }) {
+    const t = useT();
     const portalTarget = usePortalTarget();
     const rootRef = useRef<HTMLDivElement>(null);
     const [layout, setLayout] = useState<Layout | null>(null);
@@ -384,8 +386,8 @@ function CircleMenuPanel({
             {layout && (
                 <button
                     type="button"
-                    title="Schließen"
-                    aria-label="Schließen"
+                    title={t('common.close')}
+                    aria-label={t('common.close')}
                     className="aura-circle-close absolute flex items-center justify-center rounded-full shadow-lg hover:opacity-90"
                     onClick={(e) => {
                         e.stopPropagation();

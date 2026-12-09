@@ -390,7 +390,7 @@ function HistoryColumnsEditor({
                                 >
                                     {TIME_DISPLAY_PRESETS.filter((pr) => pr.id !== 'none').map((pr) => (
                                         <option key={pr.id} value={pr.id}>
-                                            {pr.label}
+                                            {t(pr.labelKey)}
                                         </option>
                                     ))}
                                     <option value="custom">{t('historytable.cfg.colCustomPattern')}</option>

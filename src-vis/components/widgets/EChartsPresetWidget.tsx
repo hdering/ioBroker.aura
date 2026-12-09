@@ -5,6 +5,7 @@ import type { WidgetProps } from '../../types';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
 import { useScaledPx } from '../../contexts/UiScaleContext';
+import { useT } from '../../i18n';
 
 function getIoBrokerBase(): string {
     const injected = (window as unknown as { __AURA_SOCKET_URL__?: string }).__AURA_SOCKET_URL__;
@@ -19,6 +20,7 @@ function getIoBrokerBase(): string {
 }
 
 export function EChartsPresetWidget({ config, editMode, onNeedsActionButton }: WidgetProps) {
+    const t = useT();
     const opts = config.options ?? {};
     const presetId = (opts.presetId as string) ?? '';
     const darkMode = (opts.darkMode as boolean) ?? true;
@@ -84,7 +86,7 @@ export function EChartsPresetWidget({ config, editMode, onNeedsActionButton }: W
                     style={{ color: 'var(--text-secondary)' }}
                 >
                     <BarChart2 size={28} strokeWidth={1.5} />
-                    <span className="text-xs">Kein Preset konfiguriert</span>
+                    <span className="text-xs">{t('echartsPreset.noPreset')}</span>
                 </div>
             </div>
         );

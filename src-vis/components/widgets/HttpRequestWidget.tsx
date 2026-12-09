@@ -10,10 +10,12 @@ import { CustomGridView } from './CustomGridView';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
 import { auraUrl } from '../../utils/basePath';
 import { useScaledPx } from '../../contexts/UiScaleContext';
+import { useT } from '../../i18n';
 
 type RequestStatus = 'idle' | 'loading' | 'ok' | 'error';
 
 export function HttpRequestWidget({ config }: WidgetProps) {
+    const t = useT();
     const o = config.options ?? {};
     const { setState } = useIoBroker();
     const layout = config.layout ?? 'default';
@@ -23,7 +25,7 @@ export function HttpRequestWidget({ config }: WidgetProps) {
     const body = (o.body as string) || '';
     const contentType = (o.contentType as string) || 'application/json';
     const responseDatapoint = (o.responseDatapoint as string) || '';
-    const buttonLabel = (o.buttonLabel as string) || config.title || 'Senden';
+    const buttonLabel = (o.buttonLabel as string) || config.title || t('httpRequest.send');
     const buttonColor = (o.buttonColor as string) || 'var(--accent)';
     const showStatus = (o.showStatus as boolean) ?? true;
     const confirmAction = (o.confirmAction as boolean) ?? false;
@@ -58,9 +60,9 @@ export function HttpRequestWidget({ config }: WidgetProps) {
             }
         } catch (e) {
             setStatus('error');
-            setStatusText(e instanceof Error ? e.message : 'Fehler');
+            setStatusText(e instanceof Error ? e.message : t('httpRequest.error'));
         }
-    }, [url, method, body, contentType, responseDatapoint, setState]);
+    }, [url, method, body, contentType, responseDatapoint, setState, t]);
 
     const { run: handleClick, pending, confirm, cancel } = useConfirmAction(doRequest, confirmAction);
 
@@ -69,7 +71,7 @@ export function HttpRequestWidget({ config }: WidgetProps) {
     const statusColor =
         status === 'ok' ? 'var(--accent-green)' : status === 'error' ? 'var(--accent-red)' : 'var(--text-secondary)';
 
-    const statusLabel = status === 'loading' ? 'Sende…' : status !== 'idle' ? statusText : '';
+    const statusLabel = status === 'loading' ? t('httpRequest.sending') : status !== 'idle' ? statusText : '';
 
     // `wide`: as the default layout stretches it over the full width.
     const renderBtn = (wide = false) => (

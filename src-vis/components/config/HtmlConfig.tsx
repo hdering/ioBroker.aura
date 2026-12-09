@@ -1,5 +1,6 @@
 import { Database } from 'lucide-react';
 import { SANDBOX_PRESETS, type SandboxPreset } from '../../utils/iframeSandbox';
+import { useT } from '../../i18n';
 import { EmbedMobileHeightField } from './EmbedMobileHeightField';
 import { HtmlApiExamples } from './HtmlApiExamples';
 import { Unavailable } from './Unavailable';
@@ -261,6 +262,7 @@ function SandboxPicker({
     onChangePreset: (p: SandboxPreset) => void;
     onChangeCustom: (s: string) => void;
 }) {
+    const t = useT();
     const info = SANDBOX_PRESETS.find((p) => p.value === preset) ?? SANDBOX_PRESETS[2];
     return (
         <div>
@@ -275,12 +277,12 @@ function SandboxPicker({
             >
                 {SANDBOX_PRESETS.map((p) => (
                     <option key={p.value} value={p.value}>
-                        {p.label}
+                        {t(p.labelKey)}
                     </option>
                 ))}
             </select>
             <p className="text-[10px] mt-1 leading-tight" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
-                {info.description}
+                {t(info.descriptionKey)}
             </p>
             {preset !== 'off' && preset !== 'custom' && info.flags && (
                 <p

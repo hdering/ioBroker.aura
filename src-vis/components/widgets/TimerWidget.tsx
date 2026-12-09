@@ -68,6 +68,7 @@ import { saveAll, saveToIoBroker } from '../../store/persistManager';
 import { NS } from '../../utils/namespace';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
 import { useScaledPx } from '../../contexts/UiScaleContext';
+import { t as tr, useT, type TranslationKey } from '../../i18n';
 
 /**
  * Flush the dashboard config to ioBroker immediately after a user edit.
@@ -109,14 +110,14 @@ function newEvent(): TimerEvent {
     };
 }
 
-const WEEKDAY_LABEL_SHORT: Record<TimerWeekday, string> = {
-    mon: 'Mo',
-    tue: 'Di',
-    wed: 'Mi',
-    thu: 'Do',
-    fri: 'Fr',
-    sat: 'Sa',
-    sun: 'So',
+const WEEKDAY_LABEL_SHORT: Record<TimerWeekday, TranslationKey> = {
+    mon: 'cal.day.1',
+    tue: 'cal.day.2',
+    wed: 'cal.day.3',
+    thu: 'cal.day.4',
+    fri: 'cal.day.5',
+    sat: 'cal.day.6',
+    sun: 'cal.day.0',
 };
 const WEEKDAY_ORDER: TimerWeekday[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 
@@ -271,15 +272,13 @@ function TriggerIcon({ trigger, size = 12 }: { trigger: TimerTrigger; size?: num
  * a boolean range shows both icons.
  */
 function ValueBadge({ raw, isRange, iconOnly }: { raw: string; isRange?: boolean; iconOnly?: boolean }) {
+    const t = useT();
     const kind = classifyTimerValue(raw);
     const sz = iconOnly ? 12 : 11;
 
     if (isRange && kind !== 'other') {
         return (
-            <span
-                className="flex items-center gap-0.5 shrink-0"
-                title="Schaltet am Start ein und am Ende aus (bzw. umgekehrt)"
-            >
+            <span className="flex items-center gap-0.5 shrink-0" title={t('timer.rangeSwitches')}>
                 <Power size={sz} style={{ color: 'var(--accent-green)' }} />
                 <PowerOff size={sz} style={{ color: 'var(--accent-red)' }} />
             </span>
@@ -290,7 +289,7 @@ function ValueBadge({ raw, isRange, iconOnly }: { raw: string; isRange?: boolean
         const on = kind === 'on';
         const Icon = on ? Power : PowerOff;
         const color = on ? 'var(--accent-green)' : 'var(--accent-red)';
-        const title = on ? 'Schaltet ein' : 'Schaltet aus';
+        const title = on ? t('timer.switchesOn') : t('timer.switchesOff');
         if (iconOnly)
             return (
                 <span className="shrink-0 flex items-center" title={title}>
@@ -303,7 +302,7 @@ function ValueBadge({ raw, isRange, iconOnly }: { raw: string; isRange?: boolean
                 style={{ color, border: `1px solid ${color}` }}
                 title={title}
             >
-                <Icon size={10} /> {on ? 'Ein' : 'Aus'}
+                <Icon size={10} /> {on ? t('timer.on') : t('common.off')}
             </span>
         );
     }
@@ -313,7 +312,7 @@ function ValueBadge({ raw, isRange, iconOnly }: { raw: string; isRange?: boolean
         <span
             className="shrink-0 text-[9px] font-medium rounded px-1 py-0.5 max-w-[64px] truncate"
             style={{ color: 'var(--text-secondary)', border: '1px solid var(--app-border)' }}
-            title={`Setzt Wert: ${raw}`}
+            title={t('timer.setsValue', { value: raw })}
         >
             {raw}
         </span>
@@ -322,13 +321,14 @@ function ValueBadge({ raw, isRange, iconOnly }: { raw: string; isRange?: boolean
 
 /** An event that speaks when it fires (#918): megaphone, with the text unless iconOnly. */
 function AnnounceBadge({ text, iconOnly }: { text?: string; iconOnly?: boolean }) {
+    const tt = useT();
     const t = (text ?? '').trim();
     if (!t) return null;
     return (
         <span
             className="flex items-center gap-1 text-[10px] min-w-0 shrink"
             style={{ color: 'var(--accent)' }}
-            title={`Ansage: ${t}`}
+            title={tt('timer.announceWith', { text: t })}
             data-testid="timer-announce"
         >
             <Megaphone size={11} className="shrink-0" />
@@ -348,40 +348,44 @@ function statusColor(masterEnabled: boolean, events: TimerEvent[], hasTarget: bo
 
 function weekdaysText(wd: TimerWeekday[]): string {
     if (wd.length === 0) return '—';
-    if (wd.length === 7) return 'täglich';
+    if (wd.length === 7) return tr('timer.daily');
     // Mo-Fr block?
     const set = new Set(wd);
     const isWeekdaysOnly =
         ['mon', 'tue', 'wed', 'thu', 'fri'].every((d) => set.has(d as TimerWeekday)) &&
         !set.has('sat') &&
         !set.has('sun');
-    if (isWeekdaysOnly) return 'Mo–Fr';
+    if (isWeekdaysOnly) return tr('timer.monFri');
     const isWeekendOnly = set.has('sat') && set.has('sun') && wd.length === 2;
-    if (isWeekendOnly) return 'Sa+So';
+    if (isWeekendOnly) return tr('timer.satSun');
     return WEEKDAY_ORDER.filter((d) => set.has(d))
-        .map((d) => WEEKDAY_LABEL_SHORT[d])
+        .map((d) => tr(WEEKDAY_LABEL_SHORT[d]))
         .join(' ');
 }
 
 function shortDay(key?: string): string {
     if (!key) return '';
     const [, m, d] = key.split('-');
-    return `${d}.${m}.`;
+    return tr('timer.shortDate', { d, m });
 }
 
 /** Label of the special-days button: what is due, or just the name of the popup. */
 function specialDaysLabel(sum: SpecialDaysSummary | null): string {
-    if (!sum) return 'Ausnahmetage';
-    const name = sum.kind === 'vacation' ? 'Urlaub' : 'Feiertag';
+    if (!sum) return tr('timer.specialDays');
+    const name = sum.kind === 'vacation' ? tr('timer.vacation') : tr('timer.holiday');
     const range = !!sum.to && sum.to !== sum.from;
-    if (sum.when === 'today') return range ? `${name} bis ${shortDay(sum.to)}` : `${name} heute`;
-    return range ? `${name} ab ${shortDay(sum.from)}` : `${name} ${shortDay(sum.from)}`;
+    if (sum.when === 'today')
+        return range ? tr('timer.specialUntil', { name, date: shortDay(sum.to) }) : tr('timer.specialToday', { name });
+    return range
+        ? tr('timer.specialFrom', { name, date: shortDay(sum.from) })
+        : tr('timer.specialOn', { name, date: shortDay(sum.from) });
 }
 
 /** Events and master switch of one device in a shared popup / device card (#778). */
 type TimerInstanceState = { events: TimerEvent[]; enabled: boolean };
 
 export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
+    const t = useT();
     const o = (config.options ?? {}) as Record<string, unknown>;
     const targetDp = o.targetDp as string | undefined;
     const extraTargetDps = o.extraTargetDps as string[] | undefined;
@@ -606,11 +610,11 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
     const targetValues = showTargetState ? targets.map((id) => live[id]?.val) : [];
     const targetSummary =
         targetValues.length && targetValues.some((v) => v !== undefined && v !== null)
-            ? summarizeTargets(targetValues, targetMeta)
+            ? summarizeTargets(targetValues, targetMeta, t)
             : null;
     const manual = !!targetSummary && isManualOverride(lastRun, live[primaryTarget]?.val, live[primaryTarget]?.lc);
-    const lastRunText = lastRun ? formatRun(lastRun, targetMeta) : '';
-    const nextRunText = nextRun ? formatRun(nextRun, targetMeta) : '';
+    const lastRunText = lastRun ? formatRun(lastRun, targetMeta, undefined, t) : '';
+    const nextRunText = nextRun ? formatRun(nextRun, targetMeta, undefined, t) : '';
     // Event rows point at the event that switched last / switches next. A restore or
     // reapply names an older event — it did not "switch" now, so no marker there.
     const lastEventId =
@@ -625,18 +629,18 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
                 size={10}
                 className="aura-timer-next-marker shrink-0"
                 style={{ color: 'var(--accent)' }}
-                aria-label="Als Nächstes"
+                aria-label={t('timer.next')}
             >
-                <title>{`Als Nächstes: ${nextRunText}`}</title>
+                <title>{t('timer.nextWith', { text: nextRunText })}</title>
             </ArrowRight>
         ) : evId === lastEventId ? (
             <Check
                 size={10}
                 className="aura-timer-last-marker shrink-0"
                 style={{ color: 'var(--accent-green)' }}
-                aria-label="Zuletzt geschaltet"
+                aria-label={t('timer.last')}
             >
-                <title>{`Zuletzt geschaltet: ${lastRunText}`}</title>
+                <title>{t('timer.lastWith', { text: lastRunText })}</title>
             </Check>
         ) : null;
 
@@ -701,13 +705,13 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
                 cursor: interactive ? 'pointer' : 'default',
                 opacity: interactive ? 1 : 0.6,
             }}
-            aria-label="Zeitschaltuhr ein/aus"
+            aria-label={t('timer.masterToggle')}
             title={
                 interactive
                     ? masterEnabled
-                        ? 'Master aktiv'
-                        : 'Master aus — Ereignisse bleiben gespeichert'
-                    : 'Im Bearbeitungsmodus deaktiviert'
+                        ? t('timer.masterActive')
+                        : t('timer.masterInactive')
+                    : t('timer.disabledInEdit')
             }
         >
             <span
@@ -723,17 +727,17 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
             style={{ color: 'var(--text-secondary)' }}
             title={
                 targets.length
-                    ? `Ziel: ${targets.join(', ')} ← ${targetValue ?? 'true'}`
+                    ? t('timer.targetTitle', { targets: targets.join(', '), value: targetValue ?? 'true' })
                     : hasTarget
-                      ? 'Nur Ansagen'
-                      : 'Kein Ziel-Datenpunkt — bitte Admin'
+                      ? t('timer.announceOnly')
+                      : t('timer.noTarget')
             }
         >
             {!hasTarget
-                ? '⚠ Admin: Ziel-DP fehlt'
+                ? t('timer.noTargetWarn')
                 : events.length === 0
-                  ? 'Keine Ereignisse'
-                  : `${enabledCount}/${events.length} aktiv`}
+                  ? t('timer.noEvents')
+                  : t('timer.activeOf', { active: enabledCount, total: events.length })}
         </span>
     );
 
@@ -762,8 +766,8 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
                             title={
                                 interactive
                                     ? ev.enabled
-                                        ? 'Aktiv – Klick deaktiviert'
-                                        : 'Inaktiv – Klick aktiviert'
+                                        ? t('timer.eventActiveHint')
+                                        : t('timer.eventInactiveHint')
                                     : ''
                             }
                         />
@@ -772,7 +776,7 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
                             disabled={!interactive}
                             className="nodrag flex-1 flex items-center gap-1.5 min-w-0 text-left"
                             style={{ cursor: interactive ? 'pointer' : 'default' }}
-                            title={interactive ? 'Bearbeiten' : ''}
+                            title={interactive ? t('common.edit') : ''}
                         >
                             <span
                                 className="text-[10px] shrink-0"
@@ -820,7 +824,7 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
             })}
             {events.length === 0 && (
                 <p className="text-[10px] italic text-center" style={{ color: 'var(--text-secondary)', opacity: 0.6 }}>
-                    Noch keine Ereignisse
+                    {t('timer.noEventsYet')}
                 </p>
             )}
         </div>
@@ -838,7 +842,7 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
                 cursor: interactive ? 'pointer' : 'default',
                 opacity: interactive ? 1 : 0.6,
             }}
-            title={interactive ? 'Neues Ereignis' : 'Im Bearbeitungsmodus deaktiviert'}
+            title={interactive ? t('timer.newEvent') : t('timer.disabledInEdit')}
         >
             {useAddIcon ? (
                 <AddIcon size={addIconSize} />
@@ -846,7 +850,7 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
                 <>
                     <Plus size={12} className="shrink-0" />
                     {/* Shares the row with the special-days button — the short label fits half a row. */}
-                    <span className="truncate">{showSpecialDays ? 'Ereignis' : 'Ereignis hinzufügen'}</span>
+                    <span className="truncate">{showSpecialDays ? t('timer.event') : t('timer.addEvent')}</span>
                 </>
             )}
         </button>
@@ -876,10 +880,8 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
                     cursor: interactive ? 'pointer' : 'default',
                     opacity: interactive ? 1 : 0.6,
                 }}
-                aria-label="Ausnahmetage"
-                title={
-                    interactive ? 'Ausnahmetage (Urlaub / Feiertage) bearbeiten' : 'Im Bearbeitungsmodus deaktiviert'
-                }
+                aria-label={t('timer.specialDays')}
+                title={interactive ? t('timer.editSpecialDays') : t('timer.disabledInEdit')}
             >
                 <CalendarOff size={small ? 11 : 12} className="shrink-0" />
                 <span className="truncate">{specialDaysLabel(specialSummary)}</span>
@@ -918,17 +920,17 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
 
     const countText =
         events.length === 0
-            ? 'Keine Ereignisse — über „+“ hinzufügen'
-            : `${enabledCount} aktiv${enabledCount === 1 ? '' : 'e'} / ${events.length} Ereignis${events.length === 1 ? '' : 'se'}`;
+            ? t('timer.noEventsHint')
+            : `${t(enabledCount === 1 ? 'timer.countActiveOne' : 'timer.countActiveOther', { n: enabledCount })} / ${t(events.length === 1 ? 'timer.countEventsOne' : 'timer.countEventsOther', { n: events.length })}`;
     const targetTooltip = [
         ...targets.map(
-            (id) => `${id}: ${formatTimerValue(live[id]?.val, id === primaryTarget ? targetMeta : undefined)}`,
+            (id) => `${id}: ${formatTimerValue(live[id]?.val, id === primaryTarget ? targetMeta : undefined, t)}`,
         ),
         manual && live[primaryTarget]?.lc
-            ? `Von Hand geändert um ${formatRunTime(live[primaryTarget].lc)} — nach der letzten Schaltung`
+            ? t('timer.manualAt', { time: formatRunTime(live[primaryTarget].lc, undefined, t) })
             : '',
-        lastRunText ? `Zuletzt: ${lastRunText}` : '',
-        nextRunText ? `Als Nächstes: ${nextRunText}` : masterEnabled ? '' : 'Zeitschaltuhr aus',
+        lastRunText ? t('timer.lastShort', { text: lastRunText }) : '',
+        nextRunText ? t('timer.nextWith', { text: nextRunText }) : masterEnabled ? '' : t('timer.masterOff'),
     ]
         .filter(Boolean)
         .join('\n');
@@ -963,7 +965,7 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
                     size={10}
                     className="aura-timer-manual shrink-0"
                     style={{ color: 'var(--accent-yellow, var(--accent))' }}
-                    aria-label="Von Hand geändert"
+                    aria-label={t('timer.manual')}
                 />
             )}
         </span>
@@ -976,7 +978,7 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
                 {showLastRun && lastRun && (
                     <span
                         className="aura-timer-last inline-flex items-center gap-0.5 min-w-0 shrink"
-                        title={`Zuletzt geschaltet: ${lastRunText}`}
+                        title={t('timer.lastWith', { text: lastRunText })}
                     >
                         <Check size={10} className="shrink-0" style={{ color: 'var(--accent-green)' }} />
                         <span className="truncate">{lastRunText}</span>
@@ -985,7 +987,7 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
                 {nextRun && (
                     <span
                         className="aura-timer-next inline-flex items-center gap-0.5 min-w-0 shrink"
-                        title={`Als Nächstes: ${nextRunText}`}
+                        title={t('timer.nextWith', { text: nextRunText })}
                     >
                         <ArrowRight size={10} className="shrink-0" style={{ color: 'var(--accent)' }} />
                         <span className="truncate">{nextRunText}</span>
@@ -1001,16 +1003,16 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
             style={{ color: 'var(--text-secondary)' }}
             title={[
                 targets.length
-                    ? `Ziel: ${targets.join(', ')} ← ${targetValue ?? 'true'}`
+                    ? t('timer.targetTitle', { targets: targets.join(', '), value: targetValue ?? 'true' })
                     : hasTarget
-                      ? 'Nur Ansagen'
-                      : 'Kein Ziel-Datenpunkt — bitte Admin',
+                      ? t('timer.announceOnly')
+                      : t('timer.noTarget'),
                 hasTarget && runLine ? countText : '',
             ]
                 .filter(Boolean)
                 .join('\n')}
         >
-            {!hasTarget ? '⚠ Admin: Ziel-DP fehlt' : (runLine ?? countText)}
+            {!hasTarget ? t('timer.noTargetWarn') : (runLine ?? countText)}
         </p>
     );
 
@@ -1050,7 +1052,7 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
                             opacity: interactive ? 1 : 0.6,
                         }}
                     >
-                        {useAddIcon ? <AddIcon size={addIconSize} /> : '+ Ereignis'}
+                        {useAddIcon ? <AddIcon size={addIconSize} /> : `+ ${t('timer.event')}`}
                     </button>
                 )}
                 {showSpecialDays && <div className="flex-1 min-w-0">{specialButton(true)}</div>}
@@ -1111,7 +1113,7 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
                     config={config}
                     value={hasTarget ? (events.length === 0 ? '0' : String(enabledCount)) : '—'}
                     extraFields={{
-                        status: hasTarget ? `${enabledCount}/${events.length}` : 'Ziel-DP fehlt',
+                        status: hasTarget ? `${enabledCount}/${events.length}` : t('timer.noTargetDp'),
                         target: targets.join(', '),
                         value: targetValue ?? '',
                         count: String(events.length),

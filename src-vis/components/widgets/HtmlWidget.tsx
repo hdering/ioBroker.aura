@@ -160,7 +160,7 @@ export function HtmlWidget({ config, onNeedsActionButton }: WidgetProps) {
                     style={{ color: 'var(--text-secondary)' }}
                 >
                     <WidgetIcon size={32} strokeWidth={1} />
-                    <span className="text-xs opacity-60">Kein HTML oder Datenpunkt konfiguriert</span>
+                    <span className="text-xs opacity-60">{t('html.empty')}</span>
                 </div>
             </div>
         );

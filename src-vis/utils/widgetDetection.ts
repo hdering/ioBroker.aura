@@ -1,5 +1,6 @@
 import type { DatapointEntry } from '../hooks/useDatapointList';
 import type { WidgetType } from '../types';
+import { t, type TranslationKey } from '../i18n';
 
 export interface DetectedWidget {
     datapoint: DatapointEntry;
@@ -240,14 +241,15 @@ export function detectWidgets(datapoints: DatapointEntry[], topic: string, maxIt
 
 // ── homepage auto-detection ────────────────────────────────────────────────
 
-const HOMEPAGE_CATEGORIES = [
-    { topic: 'temperatur', max: 4, label: 'Temperatur' },
-    { topic: 'licht', max: 5, label: 'Licht' },
-    { topic: 'energie', max: 3, label: 'Energie' },
-    { topic: 'heizung', max: 3, label: 'Heizung' },
-    { topic: 'klima', max: 2, label: 'Klima' },
-    { topic: 'rollaeden', max: 3, label: 'Rolläden' },
-    { topic: 'sicherheit', max: 3, label: 'Sicherheit' },
+// `topic` is matched against German object names/functions; `labelKey` names the section.
+const HOMEPAGE_CATEGORIES: { topic: string; max: number; labelKey: TranslationKey }[] = [
+    { topic: 'temperatur', max: 4, labelKey: 'homepage.cat.temperature' },
+    { topic: 'licht', max: 5, labelKey: 'homepage.cat.light' },
+    { topic: 'energie', max: 3, labelKey: 'homepage.cat.energy' },
+    { topic: 'heizung', max: 3, labelKey: 'homepage.cat.heating' },
+    { topic: 'klima', max: 2, labelKey: 'homepage.cat.climate' },
+    { topic: 'rollaeden', max: 3, labelKey: 'homepage.cat.shutters' },
+    { topic: 'sicherheit', max: 3, labelKey: 'homepage.cat.security' },
 ];
 
 export interface HomepageCategory {
@@ -263,21 +265,21 @@ export function detectHomepage(datapoints: DatapointEntry[]): {
     const sections: HomepageCategory[] = [];
 
     const clockWidget: DetectedWidget = {
-        datapoint: { id: '__clock__', name: 'Uhrzeit', rooms: [], funcs: [], logging: [] },
+        datapoint: { id: '__clock__', name: t('widget.clock'), rooms: [], funcs: [], logging: [] },
         type: 'clock',
-        title: 'Uhrzeit',
+        title: t('widget.clock'),
         score: 1,
     };
-    sections.push({ label: 'Uhrzeit', widgets: [clockWidget] });
+    sections.push({ label: t('widget.clock'), widgets: [clockWidget] });
     seen.add('__clock__');
 
-    for (const { topic, max, label } of HOMEPAGE_CATEGORIES) {
+    for (const { topic, max, labelKey } of HOMEPAGE_CATEGORIES) {
         const found = detectWidgets(datapoints, topic, max * 10)
             .filter((w) => !seen.has(w.datapoint.id))
             .slice(0, max);
         if (found.length === 0) continue;
         found.forEach((w) => seen.add(w.datapoint.id));
-        sections.push({ label, widgets: found });
+        sections.push({ label: t(labelKey), widgets: found });
     }
 
     return { sections, allWidgets: sections.flatMap((s) => s.widgets) };

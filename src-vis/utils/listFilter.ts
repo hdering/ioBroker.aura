@@ -18,6 +18,42 @@
 import { isActiveVal } from './groupTargets';
 import { evaluateClause } from './conditionEval';
 import type { ConditionClause, ConditionOperator, ioBrokerState } from '../types';
+import type { TranslationKey } from '../i18n';
+import { deFallback, type Translate } from './deFallback';
+
+/**
+ * German default of the filter texts. This module is bundled into the adapter
+ * (tools/build/shared-entry.ts), so it never imports the i18n store — the widgets and
+ * editors pass `useT()`.
+ */
+const listFilterDe = deFallback({
+    'common.all': 'Alle',
+    'listFilter.onlyActive': 'Nur aktive',
+    'listFilter.onlyInactive': 'Nur inaktive',
+    'listFilter.op.active': 'ist aktiv (an / > 0)',
+    'listFilter.op.inactive': 'ist inaktiv (aus / 0)',
+    'listFilter.op.eq': 'ist gleich',
+    'listFilter.op.ne': 'ist nicht gleich',
+    'listFilter.op.gt': 'ist größer als',
+    'listFilter.op.gte': 'ist größer/gleich',
+    'listFilter.op.lt': 'ist kleiner als',
+    'listFilter.op.lte': 'ist kleiner/gleich',
+    'listFilter.op.contains': 'enthält Text',
+    'listFilter.op.notContains': 'enthält Text nicht',
+    'listFilter.op.true': 'ist true / 1',
+    'listFilter.op.false': 'ist false / 0',
+    'listFilter.op.empty': 'hat keinen Wert',
+    'listFilter.op.notEmpty': 'hat einen Wert',
+    'listFilter.source.main': 'Haupt-Datenpunkt',
+    'listFilter.source.sub': 'Weitere Datenpunkte',
+    'listFilter.source.both': 'Beide',
+    'listFilter.source.name': 'Name',
+    'listFilter.empty.search': 'Keine Treffer für „{q}“.',
+    'listFilter.empty.allInactive': 'Alle Datenpunkte inaktiv.',
+    'listFilter.empty.allActive': 'Alle Datenpunkte aktiv.',
+    'listFilter.empty.preset': 'Kein Eintrag passt zu „{label}“.',
+    'listFilter.empty.filter': 'Kein Eintrag passt zum Filter.',
+});
 
 /**
  * Condition operators plus the list-specific ones: the two "is there a value at
@@ -99,37 +135,42 @@ export interface ListFilterOptions {
 
 export const BUILTIN_FILTER_MODES = ['all', 'active', 'inactive'] as const;
 
-export const DEFAULT_ACTIVE_LABEL = 'Nur aktive';
-export const DEFAULT_INACTIVE_LABEL = 'Nur inaktive';
-export const ALL_LABEL = 'Alle';
-
-/** Operator table for the editor: label plus whether a comparison value is needed. */
-export const LIST_FILTER_OPERATORS: { value: ListFilterOperator; label: string; needsValue?: boolean }[] = [
-    { value: 'active', label: 'ist aktiv (an / > 0)' },
-    { value: 'inactive', label: 'ist inaktiv (aus / 0)' },
-    { value: '==', label: 'ist gleich', needsValue: true },
-    { value: '!=', label: 'ist nicht gleich', needsValue: true },
-    { value: '>', label: 'ist größer als', needsValue: true },
-    { value: '>=', label: 'ist größer/gleich', needsValue: true },
-    { value: '<', label: 'ist kleiner als', needsValue: true },
-    { value: '<=', label: 'ist kleiner/gleich', needsValue: true },
-    { value: 'contains', label: 'enthält Text', needsValue: true },
-    { value: 'notContains', label: 'enthält Text nicht', needsValue: true },
-    { value: 'true', label: 'ist true / 1' },
-    { value: 'false', label: 'ist false / 0' },
-    { value: 'empty', label: 'hat keinen Wert' },
-    { value: 'notEmpty', label: 'hat einen Wert' },
+/** Operator table for the editor: label (translation key) plus whether a comparison value is needed. */
+export const LIST_FILTER_OPERATORS: { value: ListFilterOperator; labelKey: TranslationKey; needsValue?: boolean }[] = [
+    { value: 'active', labelKey: 'listFilter.op.active' },
+    { value: 'inactive', labelKey: 'listFilter.op.inactive' },
+    { value: '==', labelKey: 'listFilter.op.eq', needsValue: true },
+    { value: '!=', labelKey: 'listFilter.op.ne', needsValue: true },
+    { value: '>', labelKey: 'listFilter.op.gt', needsValue: true },
+    { value: '>=', labelKey: 'listFilter.op.gte', needsValue: true },
+    { value: '<', labelKey: 'listFilter.op.lt', needsValue: true },
+    { value: '<=', labelKey: 'listFilter.op.lte', needsValue: true },
+    { value: 'contains', labelKey: 'listFilter.op.contains', needsValue: true },
+    { value: 'notContains', labelKey: 'listFilter.op.notContains', needsValue: true },
+    { value: 'true', labelKey: 'listFilter.op.true' },
+    { value: 'false', labelKey: 'listFilter.op.false' },
+    { value: 'empty', labelKey: 'listFilter.op.empty' },
+    { value: 'notEmpty', labelKey: 'listFilter.op.notEmpty' },
 ];
 
 export function operatorNeedsValue(op: ListFilterOperator): boolean {
     return LIST_FILTER_OPERATORS.find((o) => o.value === op)?.needsValue === true;
 }
 
+/** Translation key of each source's name — the editor renders `t(SOURCE_LABEL_KEYS[source])`. */
+export const SOURCE_LABEL_KEYS: Record<ListFilterSource, TranslationKey> = {
+    main: 'listFilter.source.main',
+    sub: 'listFilter.source.sub',
+    both: 'listFilter.source.both',
+    name: 'listFilter.source.name',
+};
+
+/** German source names (adapter side, tests). */
 export const SOURCE_LABELS: Record<ListFilterSource, string> = {
-    main: 'Haupt-Datenpunkt',
-    sub: 'Weitere Datenpunkte',
-    both: 'Beide',
-    name: 'Name',
+    main: listFilterDe(SOURCE_LABEL_KEYS.main),
+    sub: listFilterDe(SOURCE_LABEL_KEYS.sub),
+    both: listFilterDe(SOURCE_LABEL_KEYS.both),
+    name: listFilterDe(SOURCE_LABEL_KEYS.name),
 };
 
 /** Value as the search / the comparison sees it. */
@@ -292,11 +333,11 @@ export interface ListFilterChoice {
 }
 
 /** Entries of the header filter menu: the built-ins (unless hidden) plus the presets. */
-export function buildFilterChoices(o: ListFilterOptions): ListFilterChoice[] {
-    const choices: ListFilterChoice[] = [{ key: 'all', label: ALL_LABEL }];
+export function buildFilterChoices(o: ListFilterOptions, t: Translate = listFilterDe): ListFilterChoice[] {
+    const choices: ListFilterChoice[] = [{ key: 'all', label: t('common.all') }];
     if (!o.hideBuiltinFilters) {
-        choices.push({ key: 'active', label: o.filterActiveLabel || DEFAULT_ACTIVE_LABEL });
-        choices.push({ key: 'inactive', label: o.filterInactiveLabel || DEFAULT_INACTIVE_LABEL });
+        choices.push({ key: 'active', label: o.filterActiveLabel || t('listFilter.onlyActive') });
+        choices.push({ key: 'inactive', label: o.filterInactiveLabel || t('listFilter.onlyInactive') });
     }
     for (const p of o.filterPresets ?? []) {
         if (p?.id) choices.push({ key: p.id, label: p.label || p.id, icon: p.icon });
@@ -311,12 +352,17 @@ export function filterModeLabel(mode: string | undefined, choices: ListFilterCho
 }
 
 /** Message for a list that HAS entries but none of them pass the current filter. */
-export function filterEmptyText(mode: string | undefined, search: string | undefined, label: string): string {
+export function filterEmptyText(
+    mode: string | undefined,
+    search: string | undefined,
+    label: string,
+    t: Translate = listFilterDe,
+): string {
     const q = (search ?? '').trim();
-    if (q) return `Keine Treffer für „${q}“.`;
-    if (mode === 'active') return 'Alle Datenpunkte inaktiv.';
-    if (mode === 'inactive') return 'Alle Datenpunkte aktiv.';
-    return label ? `Kein Eintrag passt zu „${label}“.` : 'Kein Eintrag passt zum Filter.';
+    if (q) return t('listFilter.empty.search', { q });
+    if (mode === 'active') return t('listFilter.empty.allInactive');
+    if (mode === 'inactive') return t('listFilter.empty.allActive');
+    return label ? t('listFilter.empty.preset', { label }) : t('listFilter.empty.filter');
 }
 
 /**

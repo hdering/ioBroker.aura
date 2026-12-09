@@ -6,7 +6,9 @@ import { DatapointPicker } from '../config/DatapointPicker';
 import type { WidgetProps, WidgetConfig } from '../../types';
 import { TRASH_ICON_OPTIONS, ICON_MAP } from './TrashWidget';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
-import { useT } from '../../i18n';
+import { useT, type TranslationKey } from '../../i18n';
+
+type TFn = ReturnType<typeof useT>;
 import { ConfigSection, SubGroup } from '../config/ConfigSection';
 import { VisibleFieldsSection } from '../config/VisibleFieldsSection';
 import { Unavailable } from '../config/Unavailable';
@@ -34,23 +36,22 @@ function parseEntries(raw: unknown): TrashEntry[] {
     }
 }
 
-function formatDate(ts: number, fmt: string): string {
+function formatDate(ts: number, fmt: string, t: TFn): string {
     const d = new Date(ts);
     const dd = String(d.getDate()).padStart(2, '0');
     const mm = String(d.getMonth() + 1).padStart(2, '0');
     const yyyy = String(d.getFullYear());
-    const days = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
-    const ee = days[d.getDay()];
+    const ee = t(`cal.day.${d.getDay()}` as TranslationKey);
     if (fmt === 'dd.MM.yyyy') return `${dd}.${mm}.${yyyy}`;
     if (fmt === 'EE dd.MM.') return `${ee} ${dd}.${mm}.`;
     return `${dd}.${mm}.`;
 }
 
-function formatDays(n: number): string {
-    if (n < 0) return 'fällig';
-    if (n === 0) return 'heute';
-    if (n === 1) return 'morgen';
-    return `in ${n} T.`;
+function formatDays(n: number, t: TFn): string {
+    if (n < 0) return t('trashSchedule.overdue');
+    if (n === 0) return t('trashSchedule.today');
+    if (n === 1) return t('trashSchedule.tomorrow');
+    return t('trashSchedule.inDays', { n });
 }
 
 // ── Single bin circle (default layout) ────────────────────────────────────
@@ -78,6 +79,7 @@ function BinCircle({
     daysFontSize: number;
     dateFontSize: number;
 }) {
+    const t = useT();
     const color = entry._color ?? '#6b7280';
     const dimmed = entry._completed === true;
     const Icon = ICON_MAP[iconName] ?? Truck;
@@ -116,7 +118,7 @@ function BinCircle({
                         color: entry.daysLeft <= 1 ? 'var(--accent)' : 'var(--text-primary)',
                     }}
                 >
-                    {formatDays(entry.daysLeft)}
+                    {formatDays(entry.daysLeft, t)}
                 </span>
             )}
 
@@ -125,7 +127,7 @@ function BinCircle({
                     className="text-center leading-none"
                     style={{ fontSize: dateFontSize, color: 'var(--text-secondary)' }}
                 >
-                    {formatDate(entry.nextDate, dateFormat)}
+                    {formatDate(entry.nextDate, dateFormat, t)}
                 </span>
             )}
         </div>
@@ -157,6 +159,7 @@ function BinRow({
     daysFontSize: number;
     dateFontSize: number;
 }) {
+    const t = useT();
     const color = entry._color ?? '#6b7280';
     const dimmed = entry._completed === true;
     const Icon = ICON_MAP[iconName] ?? Truck;
@@ -194,12 +197,12 @@ function BinRow({
                             color: entry.daysLeft <= 1 ? 'var(--accent)' : 'var(--text-primary)',
                         }}
                     >
-                        {formatDays(entry.daysLeft)}
+                        {formatDays(entry.daysLeft, t)}
                     </span>
                 )}
                 {showDate && (
                     <span className="leading-none" style={{ fontSize: dateFontSize, color: 'var(--text-secondary)' }}>
-                        {formatDate(entry.nextDate, dateFormat)}
+                        {formatDate(entry.nextDate, dateFormat, t)}
                     </span>
                 )}
             </div>
@@ -232,6 +235,7 @@ function BinLine({
     dateFontSize: number;
     dotSize: number;
 }) {
+    const t = useT();
     const color = entry._color ?? '#6b7280';
     const dimmed = entry._completed === true;
 
@@ -267,7 +271,7 @@ function BinLine({
                                 color: entry.daysLeft <= 1 ? 'var(--accent)' : 'var(--text-primary)',
                             }}
                         >
-                            {formatDays(entry.daysLeft)}
+                            {formatDays(entry.daysLeft, t)}
                         </span>
                     )}
                     {showDate && (
@@ -275,7 +279,7 @@ function BinLine({
                             className="leading-none"
                             style={{ fontSize: dateFontSize, color: 'var(--text-secondary)' }}
                         >
-                            {formatDate(entry.nextDate, dateFormat)}
+                            {formatDate(entry.nextDate, dateFormat, t)}
                         </span>
                     )}
                 </span>
@@ -337,6 +341,7 @@ function TitleRow({
 // ── Main widget ────────────────────────────────────────────────────────────
 
 export function TrashScheduleWidget({ config }: WidgetProps) {
+    const t = useT();
     const { value } = useDatapoint(config.datapoint);
     const o = config.options ?? {};
     const TitleIcon = getWidgetIcon(o.icon as string | undefined, CalendarCheck2);
@@ -390,7 +395,7 @@ export function TrashScheduleWidget({ config }: WidgetProps) {
                         style={{ '--aura-icon-color': 'var(--text-secondary)' }}
                     />
                     <span className="text-xs opacity-60">
-                        {!config.datapoint ? 'Datenpunkt wählen' : 'Keine Einträge im Zeitplan'}
+                        {!config.datapoint ? t('trashSchedule.noDatapoint') : t('trashSchedule.noEntries')}
                     </span>
                 </div>
             </div>
@@ -418,7 +423,7 @@ export function TrashScheduleWidget({ config }: WidgetProps) {
                     style={{ color: 'var(--text-secondary)' }}
                 >
                     <Truck size={32} strokeWidth={1} />
-                    <span className="text-xs opacity-60">Alle Tonnen ausgeblendet</span>
+                    <span className="text-xs opacity-60">{t('trashSchedule.allHidden')}</span>
                 </div>
             </div>
         );
@@ -605,19 +610,19 @@ export function TrashScheduleConfig({
                     values={o}
                     onChange={setO}
                     fields={[
-                        { key: 'showDot', label: 'Punkt', hidden: layout !== 'compact' },
-                        { key: 'showNames', label: 'Namen' },
-                        { key: 'showDays', label: 'Tage' },
+                        { key: 'showDot', label: t('trashSchedule.cfg.dot'), hidden: layout !== 'compact' },
+                        { key: 'showNames', label: t('trashSchedule.cfg.names') },
+                        { key: 'showDays', label: t('trashSchedule.cfg.days') },
                         {
                             key: 'showDate',
-                            label: 'Datum',
+                            label: t('trashSchedule.cfg.date'),
                             children: (
                                 <div>
                                     <label
                                         className="text-[11px] mb-1 block"
                                         style={{ color: 'var(--text-secondary)' }}
                                     >
-                                        Datumsformat
+                                        {t('trashSchedule.cfg.dateFormat')}
                                     </label>
                                     <select
                                         value={dateFormat}
@@ -625,9 +630,9 @@ export function TrashScheduleConfig({
                                         className={iCls}
                                         style={{ ...iSty, cursor: 'pointer' }}
                                     >
-                                        <option value="dd.MM.">dd.MM. (z.B. 17.05.)</option>
-                                        <option value="dd.MM.yyyy">dd.MM.yyyy (z.B. 17.05.2025)</option>
-                                        <option value="EE dd.MM.">EE dd.MM. (z.B. Sa 17.05.)</option>
+                                        <option value="dd.MM.">{t('trashSchedule.cfg.dateFmtShort')}</option>
+                                        <option value="dd.MM.yyyy">{t('trashSchedule.cfg.dateFmtLong')}</option>
+                                        <option value="EE dd.MM.">{t('trashSchedule.cfg.dateFmtWeekday')}</option>
                                     </select>
                                 </div>
                             ),
@@ -639,14 +644,14 @@ export function TrashScheduleConfig({
                     <>
                         <div>
                             <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                                Zeitplan-Datenpunkt (JSON-Array)
+                                {t('trashSchedule.cfg.datapoint')}
                             </label>
                             <div className="flex gap-1.5">
                                 <input
                                     type="text"
                                     value={config.datapoint}
                                     onChange={(e) => onConfigChange({ ...config, datapoint: e.target.value })}
-                                    placeholder="z.B. trashschedule.0.json"
+                                    placeholder={t('trashSchedule.cfg.dpPlaceholder')}
                                     className={`flex-1 ${iCls} font-mono min-w-0`}
                                     style={iSty}
                                 />
@@ -658,7 +663,7 @@ export function TrashScheduleConfig({
                                         color: 'var(--text-secondary)',
                                         border: '1px solid var(--app-border)',
                                     }}
-                                    title="Aus ioBroker wählen"
+                                    title={t('widgets.fromIoBroker')}
                                 >
                                     <Database size={13} />
                                 </button>
@@ -667,10 +672,10 @@ export function TrashScheduleConfig({
                     </>
                 </ConfigSection>
                 <ConfigSection title={t('cfg.section.settings')} sectionKey="settings">
-                    <SubGroup title="Tonnen">
+                    <SubGroup title={t('trashSchedule.cfg.bins')}>
                         <div>
                             <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                                Max. Anzahl Einträge (0 = alle)
+                                {t('trashSchedule.cfg.maxEntries')}
                             </label>
                             <input
                                 type="number"
@@ -688,7 +693,7 @@ export function TrashScheduleConfig({
                         {liveEntries.length > 0 && (
                             <div>
                                 <label className="text-[11px] mb-2 block" style={{ color: 'var(--text-secondary)' }}>
-                                    Tonnen (aus aktuellem DP-Wert)
+                                    {t('trashSchedule.cfg.liveBins')}
                                 </label>
                                 <div className="space-y-2">
                                     {liveEntries.map((entry) => {
@@ -735,7 +740,7 @@ export function TrashScheduleConfig({
                                                         className="text-[10px] mr-1"
                                                         style={{ color: 'var(--text-secondary)' }}
                                                     >
-                                                        {formatDays(entry.daysLeft)}
+                                                        {formatDays(entry.daysLeft, t)}
                                                     </span>
                                                     <button
                                                         onClick={() => toggleHidden(entry.name)}
@@ -743,7 +748,11 @@ export function TrashScheduleConfig({
                                                         style={{
                                                             background: hidden ? 'var(--app-border)' : 'var(--accent)',
                                                         }}
-                                                        title={hidden ? 'Einblenden' : 'Ausblenden'}
+                                                        title={
+                                                            hidden
+                                                                ? t('trashSchedule.cfg.show')
+                                                                : t('trashSchedule.cfg.hide')
+                                                        }
                                                     >
                                                         <span
                                                             className="absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform"
@@ -759,7 +768,7 @@ export function TrashScheduleConfig({
                                                             className="text-[11px] mb-1.5 block"
                                                             style={{ color: 'var(--text-secondary)' }}
                                                         >
-                                                            Icon
+                                                            {t('trashSchedule.cfg.icon')}
                                                         </label>
                                                         <div className="grid grid-cols-7 gap-1">
                                                             {TRASH_ICON_OPTIONS.map((opt) => {
@@ -804,16 +813,16 @@ export function TrashScheduleConfig({
 
                         {config.datapoint && liveEntries.length === 0 && (
                             <p className="text-[11px] text-center py-2" style={{ color: 'var(--text-secondary)' }}>
-                                Warte auf DP-Wert…
+                                {t('trashSchedule.cfg.waiting')}
                             </p>
                         )}
                     </SubGroup>
                 </ConfigSection>
                 <ConfigSection title={t('cfg.section.look')} sectionKey="look">
-                    <Unavailable reason={layout === 'compact' ? undefined : 'Nur im Layout „Kompakt“'}>
+                    <Unavailable reason={layout === 'compact' ? undefined : t('trashSchedule.cfg.onlyCompact')}>
                         <div>
                             <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                                Vertikale Position
+                                {t('trashSchedule.cfg.valign')}
                             </label>
                             <select
                                 value={(o.valign as string | undefined) ?? 'middle'}
@@ -821,17 +830,19 @@ export function TrashScheduleConfig({
                                 className={iCls}
                                 style={{ ...iSty, cursor: 'pointer' }}
                             >
-                                <option value="top">Oben</option>
-                                <option value="middle">Mitte</option>
-                                <option value="bottom">Unten</option>
+                                <option value="top">{t('trashSchedule.cfg.valignTop')}</option>
+                                <option value="middle">{t('trashSchedule.cfg.valignMiddle')}</option>
+                                <option value="bottom">{t('trashSchedule.cfg.valignBottom')}</option>
                             </select>
                         </div>
                     </Unavailable>
-                    <SubGroup title="Icon-Größen">
+                    <SubGroup title={t('trashSchedule.cfg.iconSizes')}>
                         <div>
                             <div className="flex items-center justify-between mb-1">
                                 <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                                    Standardansicht ({binSizeOpt > 0 ? `${binSizeOpt}px` : 'Auto'})
+                                    {t('trashSchedule.cfg.defaultView', {
+                                        size: binSizeOpt > 0 ? `${binSizeOpt}px` : t('trashSchedule.cfg.auto'),
+                                    })}
                                 </label>
                                 <button
                                     onClick={() => setO({ binSize: binSizeOpt > 0 ? 0 : 56 })}
@@ -841,9 +852,13 @@ export function TrashScheduleConfig({
                                         color: binSizeOpt > 0 ? '#fff' : 'var(--text-secondary)',
                                         border: '1px solid var(--app-border)',
                                     }}
-                                    title={binSizeOpt > 0 ? 'Auf Auto zurücksetzen' : 'Feste Größe verwenden'}
+                                    title={
+                                        binSizeOpt > 0
+                                            ? t('trashSchedule.cfg.resetAuto')
+                                            : t('trashSchedule.cfg.useFixed')
+                                    }
                                 >
-                                    {binSizeOpt > 0 ? 'Manuell' : 'Auto'}
+                                    {binSizeOpt > 0 ? t('trashSchedule.cfg.manual') : t('trashSchedule.cfg.auto')}
                                 </button>
                             </div>
                             {binSizeOpt > 0 && (
@@ -861,7 +876,7 @@ export function TrashScheduleConfig({
 
                         <div>
                             <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                                Listenansicht ({listBinSize}px)
+                                {t('trashSchedule.cfg.listView', { n: listBinSize })}
                             </label>
                             <input
                                 type="range"
@@ -877,7 +892,7 @@ export function TrashScheduleConfig({
                         {layout === 'compact' && showDot && (
                             <div>
                                 <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                                    Punkt-Größe ({dotSize}px)
+                                    {t('trashSchedule.cfg.dotSize', { n: dotSize })}
                                 </label>
                                 <input
                                     type="range"
@@ -892,14 +907,14 @@ export function TrashScheduleConfig({
                         )}
                     </SubGroup>
                     {(showNames || showDays || showDate) && (
-                        <SubGroup title="Textgrößen">
+                        <SubGroup title={t('trashSchedule.cfg.textSizes')}>
                             {showNames && (
                                 <div>
                                     <label
                                         className="text-[11px] mb-1 block"
                                         style={{ color: 'var(--text-secondary)' }}
                                     >
-                                        Namen ({nameFontSize}px)
+                                        {t('trashSchedule.cfg.namesPx', { n: nameFontSize })}
                                     </label>
                                     <input
                                         type="range"
@@ -918,7 +933,7 @@ export function TrashScheduleConfig({
                                         className="text-[11px] mb-1 block"
                                         style={{ color: 'var(--text-secondary)' }}
                                     >
-                                        Tage ({daysFontSize}px)
+                                        {t('trashSchedule.cfg.daysPx', { n: daysFontSize })}
                                     </label>
                                     <input
                                         type="range"
@@ -937,7 +952,7 @@ export function TrashScheduleConfig({
                                         className="text-[11px] mb-1 block"
                                         style={{ color: 'var(--text-secondary)' }}
                                     >
-                                        Datum ({dateFontSize}px)
+                                        {t('trashSchedule.cfg.datePx', { n: dateFontSize })}
                                     </label>
                                     <input
                                         type="range"

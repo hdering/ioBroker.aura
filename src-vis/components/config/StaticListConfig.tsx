@@ -137,7 +137,7 @@ export function StaticListConfig({ config, onConfigChange }: Props) {
     const hasDividers = entries.some((e) => isDivider(e));
     // What the manage-datapoints dialog warns with: a sort chain overrides the
     // hand-made order, so it has to say so where that order is dragged around.
-    const sortText = sortSummary(opts);
+    const sortText = sortSummary(opts, t);
 
     const reorderEntries = (fromIdx: number, toIdx: number) => {
         if (fromIdx === toIdx) return;

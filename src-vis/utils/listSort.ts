@@ -27,6 +27,43 @@ import {
     type ListSortKey,
 } from './listFilter';
 import type { ioBrokerState } from '../types';
+import type { TranslationKey } from '../i18n';
+import { deFallback, type Translate } from './deFallback';
+
+/**
+ * German default of the sort texts. This module is bundled into the adapter
+ * (tools/build/shared-entry.ts), so it never imports the i18n store — editors pass `useT()`.
+ */
+export const listSortDe = deFallback({
+    'listSort.source.value': 'Wert',
+    'listSort.source.name': 'Name',
+    'listSort.source.sub': '2. Zeile',
+    'listSort.mode.auto': 'Automatisch',
+    'listSort.mode.auto.hint': 'Zahlen numerisch, Text alphabetisch (mit Zahlen darin)',
+    'listSort.mode.number': 'Als Zahl',
+    'listSort.mode.number.hint': 'Text wird in eine Zahl gewandelt; was keine ist, gilt als ohne Wert',
+    'listSort.mode.text': 'Als Text',
+    'listSort.mode.text.hint': 'Rein alphabetisch — „10“ steht damit vor „9“',
+    'listSort.mode.active': 'Aktiv / Inaktiv',
+    'listSort.mode.active.hint': 'An / > 0 zuerst, Rest danach',
+    'listSort.mode.lastChange': 'Letzte Änderung',
+    'listSort.mode.lastChange.hint': 'Nicht der Wert, sondern wann er sich zuletzt geändert hat (lc)',
+    'listSort.mode.lastUpdate': 'Letzte Aktualisierung',
+    'listSort.mode.lastUpdate.hint': 'Wann der Adapter zuletzt geschrieben hat (ts) — auch ohne Wertänderung',
+    'listSort.order.oldestFirst': 'Älteste zuerst',
+    'listSort.order.newestFirst': 'Neueste zuerst',
+    'listSort.order.activeFirst': 'Aktive zuerst',
+    'listSort.order.inactiveFirst': 'Inaktive zuerst',
+    'listSort.order.asc': '↑ Aufsteigend',
+    'listSort.order.desc': '↓ Absteigend',
+    'listSort.rule.sub': '2. Zeile: {key}',
+    'listSort.rule.firstDp': 'erster DP',
+    'listSort.rule.newest': 'neueste zuerst',
+    'listSort.rule.oldest': 'älteste zuerst',
+    'listSort.rule.activeFirst': '{what} (aktive zuerst)',
+    'listSort.rule.inactiveFirst': '{what} (inaktive zuerst)',
+    'listSort.then': 'dann',
+});
 
 /** Which value of a row a sort rule reads. */
 export type ListSortSource = 'value' | 'name' | 'sub';
@@ -74,27 +111,21 @@ export interface ListSortOptions {
     sortOrder2?: 'asc' | 'desc';
 }
 
-export const SORT_SOURCE_LABELS: Record<ListSortSource, string> = {
-    value: 'Wert',
-    name: 'Name',
-    sub: '2. Zeile',
+/** Translation key of each source's name — render with `t(SORT_SOURCE_LABELS[source])`. */
+export const SORT_SOURCE_LABELS: Record<ListSortSource, TranslationKey> = {
+    value: 'listSort.source.value',
+    name: 'listSort.source.name',
+    sub: 'listSort.source.sub',
 };
 
-export const SORT_MODES: { value: ListSortMode; label: string; hint: string }[] = [
-    { value: 'auto', label: 'Automatisch', hint: 'Zahlen numerisch, Text alphabetisch (mit Zahlen darin)' },
-    { value: 'number', label: 'Als Zahl', hint: 'Text wird in eine Zahl gewandelt; was keine ist, gilt als ohne Wert' },
-    { value: 'text', label: 'Als Text', hint: 'Rein alphabetisch — „10“ steht damit vor „9“' },
-    { value: 'active', label: 'Aktiv / Inaktiv', hint: 'An / > 0 zuerst, Rest danach' },
-    {
-        value: 'lastChange',
-        label: 'Letzte Änderung',
-        hint: 'Nicht der Wert, sondern wann er sich zuletzt geändert hat (lc)',
-    },
-    {
-        value: 'lastUpdate',
-        label: 'Letzte Aktualisierung',
-        hint: 'Wann der Adapter zuletzt geschrieben hat (ts) — auch ohne Wertänderung',
-    },
+/** Modes of the editor dropdown — `labelKey` / `hintKey` are translation keys. */
+export const SORT_MODES: { value: ListSortMode; labelKey: TranslationKey; hintKey: TranslationKey }[] = [
+    { value: 'auto', labelKey: 'listSort.mode.auto', hintKey: 'listSort.mode.auto.hint' },
+    { value: 'number', labelKey: 'listSort.mode.number', hintKey: 'listSort.mode.number.hint' },
+    { value: 'text', labelKey: 'listSort.mode.text', hintKey: 'listSort.mode.text.hint' },
+    { value: 'active', labelKey: 'listSort.mode.active', hintKey: 'listSort.mode.active.hint' },
+    { value: 'lastChange', labelKey: 'listSort.mode.lastChange', hintKey: 'listSort.mode.lastChange.hint' },
+    { value: 'lastUpdate', labelKey: 'listSort.mode.lastUpdate', hintKey: 'listSort.mode.lastUpdate.hint' },
 ];
 
 /** True for the two modes that read a timestamp instead of the value. */
@@ -103,11 +134,11 @@ export function isStampMode(mode: ListSortMode | undefined): boolean {
 }
 
 /** Direction labels — they only read right once the mode is known. */
-export function orderLabels(mode: ListSortMode | undefined): { asc: string; desc: string } {
-    if (isStampMode(mode)) return { asc: 'Älteste zuerst', desc: 'Neueste zuerst' };
-    if (mode === 'active') return { asc: 'Aktive zuerst', desc: 'Inaktive zuerst' };
+export function orderLabels(mode: ListSortMode | undefined, t: Translate = listSortDe): { asc: string; desc: string } {
+    if (isStampMode(mode)) return { asc: t('listSort.order.oldestFirst'), desc: t('listSort.order.newestFirst') };
+    if (mode === 'active') return { asc: t('listSort.order.activeFirst'), desc: t('listSort.order.inactiveFirst') };
     if (mode === 'text') return { asc: 'A → Z', desc: 'Z → A' };
-    return { asc: '↑ Aufsteigend', desc: '↓ Absteigend' };
+    return { asc: t('listSort.order.asc'), desc: t('listSort.order.desc') };
 }
 
 /** A criterion the chain can actually evaluate. */
@@ -267,28 +298,31 @@ export function makeSortComparator<T>(
 // ── Editor support ────────────────────────────────────────────────────────────
 
 /** How one rule reads in a sentence — the summary on the button and in the hints. */
-export function sortRuleLabel(rule: ListSortRule): string {
+export function sortRuleLabel(rule: ListSortRule, t: Translate = listSortDe): string {
     const source = rule.source ?? 'value';
-    const what =
-        source === 'sub' ? `2. Zeile: ${(rule.subKey ?? '').trim() || 'erster DP'}` : SORT_SOURCE_LABELS[source];
+    const subKey = (rule.subKey ?? '').trim() || t('listSort.rule.firstDp');
+    const what = source === 'sub' ? t('listSort.rule.sub', { key: subKey }) : t(SORT_SOURCE_LABELS[source]);
     const dir = (rule.order ?? 'asc') === 'desc' ? '↓' : '↑';
     const mode = rule.mode ?? 'auto';
     if (isStampMode(mode)) {
         // The stamp is the criterion, so it replaces 'Wert' instead of qualifying it -
         // only a second-line rule still has to say WHICH datapoint it watches.
-        const stamp = mode === 'lastUpdate' ? 'Letzte Aktualisierung' : 'Letzte Änderung';
-        const of = source === 'sub' ? ` (${(rule.subKey ?? '').trim() || 'erster DP'})` : '';
-        return `${stamp}${of} ${(rule.order ?? 'asc') === 'desc' ? 'neueste zuerst' : 'älteste zuerst'}`;
+        const stamp = t(mode === 'lastUpdate' ? 'listSort.mode.lastUpdate' : 'listSort.mode.lastChange');
+        const of = source === 'sub' ? ` (${subKey})` : '';
+        return `${stamp}${of} ${t((rule.order ?? 'asc') === 'desc' ? 'listSort.rule.newest' : 'listSort.rule.oldest')}`;
     }
-    if (mode === 'active') return `${what} (${(rule.order ?? 'asc') === 'desc' ? 'inaktive' : 'aktive'} zuerst)`;
+    if (mode === 'active') {
+        const key = (rule.order ?? 'asc') === 'desc' ? 'listSort.rule.inactiveFirst' : 'listSort.rule.activeFirst';
+        return t(key, { what });
+    }
     return `${what} ${dir}`;
 }
 
 /** The whole chain in one line, e.g. `Name ↑ · dann 2. Zeile: Akku ↓`. */
-export function sortSummary(o: ListSortOptions | undefined): string {
+export function sortSummary(o: ListSortOptions | undefined, t: Translate = listSortDe): string {
     const rules = effectiveSortRules(o);
     if (!rules.length) return '';
-    return rules.map(sortRuleLabel).join(' · dann ');
+    return rules.map((r) => sortRuleLabel(r, t)).join(` · ${t('listSort.then')} `);
 }
 
 /** A fresh rule for the "+ Kriterium" button — the main value, ascending. */

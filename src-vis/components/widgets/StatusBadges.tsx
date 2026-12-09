@@ -438,10 +438,10 @@ export function useStatusSymbols(config: WidgetConfig): { symbols: StatusSymbol[
         const color = isBattLow ? statusBadgeColor(opts.batteryColor, 'battery') : green;
         const title =
             battMode === 'percent' && battPercent !== null
-                ? `Batterie: ${Math.round(battPercent)}%`
+                ? t('statusBadges.batteryPercent', { pct: Math.round(battPercent) })
                 : isBattLow
-                  ? 'Batterie schwach'
-                  : 'Batterie OK';
+                  ? t('statusBadges.batteryLow')
+                  : t('statusBadges.batteryOk');
         nodes.set(
             'battery',
             <StatusDot color={color} title={title}>
@@ -453,7 +453,7 @@ export function useStatusSymbols(config: WidgetConfig): { symbols: StatusSymbol[
         const color = isUnreach ? statusBadgeColor(opts.reachColor, 'reach') : green;
         nodes.set(
             'reach',
-            <StatusDot color={color} title={isUnreach ? 'Gerät nicht erreichbar' : 'Gerät erreichbar'}>
+            <StatusDot color={color} title={isUnreach ? t('statusBadges.unreachable') : t('statusBadges.reachable')}>
                 {isUnreach ? <WifiOff size={10} style={{ color }} /> : <Wifi size={10} style={{ color }} />}
             </StatusDot>,
         );
@@ -462,7 +462,10 @@ export function useStatusSymbols(config: WidgetConfig): { symbols: StatusSymbol[
         const color = isWindowOpen ? statusBadgeColor(opts.windowColor, 'window') : green;
         nodes.set(
             'window',
-            <StatusDot color={color} title={isWindowOpen ? 'Fenster offen' : 'Fenster geschlossen'}>
+            <StatusDot
+                color={color}
+                title={isWindowOpen ? t('statusBadges.windowOpen') : t('statusBadges.windowClosed')}
+            >
                 <WindowGlyph open={isWindowOpen} size={10} color={color} />
             </StatusDot>,
         );
@@ -471,7 +474,7 @@ export function useStatusSymbols(config: WidgetConfig): { symbols: StatusSymbol[
         const color = isLocked ? blue : green;
         nodes.set(
             'lock',
-            <StatusDot color={color} title={isLocked ? 'Abgeschlossen' : 'Nicht abgeschlossen'}>
+            <StatusDot color={color} title={isLocked ? t('statusBadges.locked') : t('statusBadges.unlocked')}>
                 {isLocked ? <Lock size={10} style={{ color }} /> : <LockOpen size={10} style={{ color }} />}
             </StatusDot>,
         );

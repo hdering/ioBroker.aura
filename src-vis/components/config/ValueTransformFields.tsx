@@ -179,7 +179,7 @@ export function ValueTransformFields({
                 >
                     {VALUE_TRANSFORM_PRESETS.map((p) => (
                         <option key={p.id} value={p.id}>
-                            {p.label}
+                            {t(p.labelKey)}
                         </option>
                     ))}
                     <option value="custom">Eigene…</option>
@@ -335,7 +335,7 @@ export function ValueTransformFields({
                         >
                             {TIME_DISPLAY_PRESETS.map((p) => (
                                 <option key={p.id} value={p.id}>
-                                    {p.label}
+                                    {t(p.labelKey)}
                                 </option>
                             ))}
                             <option value="custom">Eigenes Format…</option>

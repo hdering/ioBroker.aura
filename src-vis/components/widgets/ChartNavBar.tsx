@@ -166,7 +166,8 @@ export function ChartNavBar({
     const off = !nav.span;
     // What one arrow step is, for the tooltips: the active chip's caption ("7 Tage", "Quartal").
     const step =
-        chips.find((c) => c.key === nav.chipKey)?.label ?? (nav.span ? rangeLabel(nav.span.value, nav.span.unit) : '');
+        chips.find((c) => c.key === nav.chipKey)?.label ??
+        (nav.span ? rangeLabel(nav.span.value, nav.span.unit, t) : '');
     const locale = t('echart.dateLocale');
     const label = nav.window && nav.span ? navWindowLabel(nav.window, nav.span, locale) : null;
     const ghosts = nav.span ? widestLabels(nav.span, locale) : [];

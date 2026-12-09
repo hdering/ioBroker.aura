@@ -1575,7 +1575,7 @@ export function MapWidget({ config, editMode }: WidgetProps) {
     // Recorded tracks follow the chips / paging / link group; without any, each line keeps its
     // own historyHours. Without chips the range is one day — the former day bar.
     const lang = useConfigStore((s) => (s.frontend.language ?? 'de') as Language);
-    const rangeChips = parseRangeChips(o.rangeChips).filter((c) => c.range !== 'total');
+    const rangeChips = parseRangeChips(o.rangeChips, t).filter((c) => c.range !== 'total');
     const firstChip = rangeChips[0];
     const navGroup = typeof o.navGroup === 'string' ? o.navGroup.trim() : '';
     const paging = o.dayNav === true;

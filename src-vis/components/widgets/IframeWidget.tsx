@@ -23,10 +23,12 @@ import { useViewVisible } from '../../contexts/ViewVisibleContext';
 import { useInWidgetFullscreen } from '../../contexts/WidgetFullscreenContext';
 import { useIframeCoveredByFullscreen } from '../../store/fullscreenIframeStore';
 import { useScaledPx } from '../../contexts/UiScaleContext';
+import { useT } from '../../i18n';
 
 const LOAD_TIMEOUT_MS = 8000;
 
 export function IframeWidget({ config, onNeedsActionButton }: WidgetProps) {
+    const t = useT();
     const opts = config.options ?? {};
     const urlMode = (opts.iframeUrlMode as string) ?? 'static';
     const rawIframeUrlDp = (opts.iframeUrlDp as string) ?? '';
@@ -181,7 +183,7 @@ export function IframeWidget({ config, onNeedsActionButton }: WidgetProps) {
                     style={{ color: 'var(--text-secondary)' }}
                 >
                     <MonitorDot size={32} strokeWidth={1} />
-                    <span className="text-xs opacity-60">Keine URL konfiguriert</span>
+                    <span className="text-xs opacity-60">{t('iframe.noUrl')}</span>
                 </div>
             </div>
         );
@@ -273,10 +275,10 @@ export function IframeWidget({ config, onNeedsActionButton }: WidgetProps) {
                                 }}
                                 title={
                                     sound.reachable === false
-                                        ? 'Ton nicht steuerbar: fremde Seite – URL über den Proxy laden'
+                                        ? t('iframe.soundUnreachable')
                                         : shownMuted
-                                          ? 'Ton einschalten'
-                                          : 'Ton ausschalten'
+                                          ? t('iframe.soundOn')
+                                          : t('iframe.soundOff')
                                 }
                                 data-muted={shownMuted ? 'true' : 'false'}
                             >
@@ -293,21 +295,21 @@ export function IframeWidget({ config, onNeedsActionButton }: WidgetProps) {
                                 <button
                                     onClick={() => applyZoom(stepIframeZoom(zoom, -1))}
                                     className="w-7 h-7 flex items-center justify-center hover:bg-white/15"
-                                    title="Verkleinern"
+                                    title={t('iframe.zoomOut')}
                                 >
                                     <Minus size={13} />
                                 </button>
                                 <button
                                     onClick={() => applyZoom(null)}
                                     className="px-1.5 h-7 text-[10px] tabular-nums hover:bg-white/15"
-                                    title="Auf die konfigurierte Stufe zurücksetzen"
+                                    title={t('iframe.zoomReset')}
                                 >
                                     {zoom}%
                                 </button>
                                 <button
                                     onClick={() => applyZoom(stepIframeZoom(zoom, 1))}
                                     className="w-7 h-7 flex items-center justify-center hover:bg-white/15"
-                                    title="Vergrößern"
+                                    title={t('iframe.zoomIn')}
                                 >
                                     <Plus size={13} />
                                 </button>
@@ -336,7 +338,7 @@ export function IframeWidget({ config, onNeedsActionButton }: WidgetProps) {
                                 <div className="flex items-center gap-2">
                                     <AlertTriangle size={16} style={{ color: '#f59e0b', flexShrink: 0 }} />
                                     <span className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
-                                        Inhalt nicht geladen
+                                        {t('iframe.loadFailTitle')}
                                     </span>
                                 </div>
                                 <button
@@ -348,7 +350,7 @@ export function IframeWidget({ config, onNeedsActionButton }: WidgetProps) {
                                 </button>
                             </div>
                             <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
-                                Mögliche Ursachen:
+                                {t('iframe.loadFailCauses')}
                             </p>
                             <ul className="text-xs space-y-1.5" style={{ color: 'var(--text-secondary)' }}>
                                 <li className="flex items-start gap-1.5">
@@ -356,8 +358,10 @@ export function IframeWidget({ config, onNeedsActionButton }: WidgetProps) {
                                         •
                                     </span>
                                     <span>
-                                        <strong style={{ color: 'var(--text-primary)' }}>Self-signed Zertifikat</strong>{' '}
-                                        – URL einmalig direkt im Browser öffnen und Ausnahme bestätigen
+                                        <strong style={{ color: 'var(--text-primary)' }}>
+                                            {t('iframe.causeCert')}
+                                        </strong>{' '}
+                                        – {t('iframe.causeCertHint')}
                                     </span>
                                 </li>
                                 <li className="flex items-start gap-1.5">
@@ -365,8 +369,10 @@ export function IframeWidget({ config, onNeedsActionButton }: WidgetProps) {
                                         •
                                     </span>
                                     <span>
-                                        <strong style={{ color: 'var(--text-primary)' }}>Gemischte Inhalte</strong> –
-                                        HTTPS-Seite kann kein HTTP-iFrame laden
+                                        <strong style={{ color: 'var(--text-primary)' }}>
+                                            {t('iframe.causeMixed')}
+                                        </strong>{' '}
+                                        – {t('iframe.causeMixedHint')}
                                     </span>
                                 </li>
                                 <li className="flex items-start gap-1.5">
@@ -374,8 +380,8 @@ export function IframeWidget({ config, onNeedsActionButton }: WidgetProps) {
                                         •
                                     </span>
                                     <span>
-                                        <strong style={{ color: 'var(--text-primary)' }}>X-Frame-Options</strong> –
-                                        Zielseite erlaubt keine Einbettung
+                                        <strong style={{ color: 'var(--text-primary)' }}>X-Frame-Options</strong> –{' '}
+                                        {t('iframe.causeXfoHint')}
                                     </span>
                                 </li>
                             </ul>
@@ -387,7 +393,7 @@ export function IframeWidget({ config, onNeedsActionButton }: WidgetProps) {
                                 style={{ background: 'var(--accent)', color: '#fff' }}
                             >
                                 <ExternalLink size={12} />
-                                URL direkt öffnen
+                                {t('iframe.openDirect')}
                             </a>
                         </div>
                     </div>

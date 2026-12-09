@@ -1,12 +1,15 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Shapes } from 'lucide-react';
-import { useT } from '../../i18n';
+import { t as i18nT, useT } from '../../i18n';
 import type { WidgetConfig } from '../../types';
 import { buildPresetFromWidget } from '../../utils/widgetExportImport';
 import { useWidgetPresetsStore } from '../../store/widgetPresetsStore';
-import { DP_TEMPLATE_CATEGORIES } from '../../utils/dpTemplates';
+import { DP_TEMPLATE_CATEGORIES, setDpTemplateTranslator } from '../../utils/dpTemplates';
 import { usePortalThemeVars } from '../../contexts/PortalTargetContext';
+
+// Template and category labels in the frontend language (they stay German in node bundles).
+setDpTemplateTranslator(i18nT);
 
 /**
  * Small modal shown from a widget's edit menu. Captures the current widget config

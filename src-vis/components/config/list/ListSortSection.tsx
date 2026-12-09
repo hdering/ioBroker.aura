@@ -14,6 +14,7 @@
 import { lazy, Suspense, useRef, useState } from 'react';
 import { ArrowDownUp } from 'lucide-react';
 import { effectiveSortRules, sortSummary, type ListSortOptions, type ListSortRule } from '../../../utils/listSort';
+import { useT } from '../../../i18n';
 import type { EditorFilterRow } from './ListFilterEditor';
 
 // Lazy: the editor subscribes to the live values of every configured datapoint and
@@ -36,10 +37,11 @@ export function ListSortSection({
     /** Shown inside the dialog — the static list explains section-wise sorting here. */
     hint?: React.ReactNode;
 }) {
+    const t = useT();
     const [open, setOpen] = useState(false);
     const buttonRef = useRef<HTMLButtonElement>(null);
     const rules = effectiveSortRules(opts);
-    const summary = sortSummary(opts);
+    const summary = sortSummary(opts, t);
 
     const setRules = (next: ListSortRule[] | undefined) =>
         setOpts({

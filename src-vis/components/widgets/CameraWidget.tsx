@@ -32,6 +32,7 @@ import {
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
 import { usePopupLayer } from '../../contexts/PopupLayerContext';
 import { useScaledPx } from '../../contexts/UiScaleContext';
+import { t as tStatic, useT } from '../../i18n';
 
 // ── Exported types (used by WidgetFrame config) ───────────────────────────────
 
@@ -93,35 +94,45 @@ export interface TemplateSpec {
 
 export const CAMERA_TEMPLATES: Record<CameraTemplateId, TemplateSpec> = {
     'stream-left': {
-        label: 'Stream links ⅔ + 3 Infos rechts',
+        get label() {
+            return tStatic('camera.tmpl.left');
+        },
         slotCount: 3,
         gridCols: '2fr 1fr',
         gridRows: '1fr 1fr 1fr',
         gridAreas: '"stream slot0" "stream slot1" "stream slot2"',
     },
     'stream-top': {
-        label: 'Stream oben ⅔ + 3 Infos unten',
+        get label() {
+            return tStatic('camera.tmpl.top');
+        },
         slotCount: 3,
         gridCols: '1fr 1fr 1fr',
         gridRows: '2fr 1fr',
         gridAreas: '"stream stream stream" "slot0 slot1 slot2"',
     },
     'stream-topleft': {
-        label: 'Stream oben-links 2×2 + 5 Infos',
+        get label() {
+            return tStatic('camera.tmpl.topLeft');
+        },
         slotCount: 5,
         gridCols: '1fr 1fr 1fr',
         gridRows: '1fr 1fr 1fr',
         gridAreas: '"stream stream slot0" "stream stream slot1" "slot2 slot3 slot4"',
     },
     'stream-right': {
-        label: 'Stream rechts ⅔ + 3 Infos links',
+        get label() {
+            return tStatic('camera.tmpl.right');
+        },
         slotCount: 3,
         gridCols: '1fr 2fr',
         gridRows: '1fr 1fr 1fr',
         gridAreas: '"slot0 stream" "slot1 stream" "slot2 stream"',
     },
     'stream-full': {
-        label: 'Stream Vollbild + Info-Overlay',
+        get label() {
+            return tStatic('camera.tmpl.full');
+        },
         slotCount: 4,
         gridCols: '1fr',
         gridRows: '1fr',
@@ -130,16 +141,68 @@ export const CAMERA_TEMPLATES: Record<CameraTemplateId, TemplateSpec> = {
 };
 
 export const SLOT_TYPE_OPTIONS: { value: CameraSlotType; label: string; group?: 'action' }[] = [
-    { value: 'empty', label: '– Leer –' },
-    { value: 'text', label: 'Freitext' },
-    { value: 'datapoint', label: 'Datenpunkt' },
-    { value: 'manufacturer', label: 'Hersteller (statisch)' },
-    { value: 'battery', label: 'Akku %' },
-    { value: 'temperature', label: 'Temperatur' },
-    { value: 'armed', label: 'Scharf / Alarm' },
-    { value: 'motion', label: 'Bewegung erkannt' },
-    { value: 'toggle', label: 'Schalter (DP umschalten)', group: 'action' },
-    { value: 'button', label: 'Taster (Wert schreiben)', group: 'action' },
+    {
+        value: 'empty',
+        get label() {
+            return tStatic('camera.slot.empty');
+        },
+    },
+    {
+        value: 'text',
+        get label() {
+            return tStatic('camera.slot.text');
+        },
+    },
+    {
+        value: 'datapoint',
+        get label() {
+            return tStatic('camera.slot.datapoint');
+        },
+    },
+    {
+        value: 'manufacturer',
+        get label() {
+            return tStatic('camera.slot.manufacturer');
+        },
+    },
+    {
+        value: 'battery',
+        get label() {
+            return tStatic('camera.slot.battery');
+        },
+    },
+    {
+        value: 'temperature',
+        get label() {
+            return tStatic('camera.slot.temperature');
+        },
+    },
+    {
+        value: 'armed',
+        get label() {
+            return tStatic('camera.slot.armed');
+        },
+    },
+    {
+        value: 'motion',
+        get label() {
+            return tStatic('camera.slot.motion');
+        },
+    },
+    {
+        value: 'toggle',
+        group: 'action',
+        get label() {
+            return tStatic('camera.slot.toggle');
+        },
+    },
+    {
+        value: 'button',
+        group: 'action',
+        get label() {
+            return tStatic('camera.slot.button');
+        },
+    },
 ];
 
 // ── Internal types ────────────────────────────────────────────────────────────
@@ -220,12 +283,23 @@ export function talkStreamUrl(url: string, mic: boolean): string {
     return u.toString();
 }
 
+// Getters: translated on every read, in the language active at render time.
 const DEFAULT_LABELS: Partial<Record<CameraSlotType, string>> = {
-    battery: 'Akku',
-    temperature: 'Temperatur',
-    armed: 'Scharf',
-    motion: 'Bewegung',
-    manufacturer: 'Hersteller',
+    get battery() {
+        return tStatic('camera.label.battery');
+    },
+    get temperature() {
+        return tStatic('camera.label.temperature');
+    },
+    get armed() {
+        return tStatic('camera.label.armed');
+    },
+    get motion() {
+        return tStatic('camera.label.motion');
+    },
+    get manufacturer() {
+        return tStatic('camera.label.manufacturer');
+    },
 };
 
 function slotBool(val: unknown): boolean {
@@ -263,6 +337,7 @@ function slotToggleOn(slot: CameraSlot, value: unknown): boolean {
 }
 
 function SlotToggle({ slot, value, editMode }: { slot: CameraSlot; value: unknown; editMode: boolean }) {
+    const t = useT();
     const pinGate = useWidgetPinGate();
     const btnRef = useRef<HTMLButtonElement>(null);
     const on = slotToggleOn(slot, value);
@@ -291,7 +366,7 @@ function SlotToggle({ slot, value, editMode }: { slot: CameraSlot; value: unknow
                         cursor: 'pointer',
                     }}
                 >
-                    {on ? slot.trueLabel || 'AN' : slot.falseLabel || 'AUS'}
+                    {on ? slot.trueLabel || t('camera.toggleOn') : slot.falseLabel || t('camera.toggleOff')}
                 </button>
             ) : (
                 <button
@@ -358,6 +433,7 @@ function InfoCell({
     transparent?: boolean;
     editMode?: boolean;
 }) {
+    const t = useT();
     if (slot.type === 'empty')
         return <div style={{ background: transparent ? 'transparent' : 'var(--app-bg)', borderRadius: '4px' }} />;
 
@@ -429,7 +505,7 @@ function InfoCell({
                     <Shield size={13} color={color} />
                     {Lbl}
                     <span className="text-xs font-medium" style={{ color }}>
-                        {bool ? slot.trueLabel || 'Scharf' : slot.falseLabel || 'Deaktiviert'}
+                        {bool ? slot.trueLabel || t('camera.armed') : slot.falseLabel || t('camera.disarmed')}
                     </span>
                 </div>
             );
@@ -441,7 +517,9 @@ function InfoCell({
                     <Activity size={13} color={color} style={color ? undefined : sec} />
                     {Lbl}
                     <span className="text-xs font-medium" style={color ? { color } : pri}>
-                        {bool ? slot.trueLabel || 'Erkannt' : slot.falseLabel || 'Keine'}
+                        {bool
+                            ? slot.trueLabel || t('camera.motionDetected')
+                            : slot.falseLabel || t('camera.motionNone')}
                     </span>
                 </div>
             );
@@ -464,6 +542,7 @@ function InfoRow({
     transparent?: boolean;
     editMode?: boolean;
 }) {
+    const t = useT();
     if (slot.type === 'empty') return null;
 
     const label = slot.label ?? DEFAULT_LABELS[slot.type];
@@ -519,12 +598,12 @@ function InfoRow({
         case 'armed':
             valStyle = { color: bool ? '#ef4444' : '#22c55e' };
             icon = <Shield size={11} color={valStyle.color as string} />;
-            display = bool ? slot.trueLabel || 'Scharf' : slot.falseLabel || 'Deaktiviert';
+            display = bool ? slot.trueLabel || t('camera.armed') : slot.falseLabel || t('camera.disarmed');
             break;
         case 'motion':
             valStyle = bool ? { color: '#f59e0b' } : pri;
             icon = <Activity size={11} color={bool ? '#f59e0b' : undefined} style={bool ? undefined : sec} />;
-            display = bool ? slot.trueLabel || 'Erkannt' : slot.falseLabel || 'Keine';
+            display = bool ? slot.trueLabel || t('camera.motionDetected') : slot.falseLabel || t('camera.motionNone');
             break;
     }
 
@@ -583,6 +662,7 @@ interface TalkControl {
 }
 
 function StreamView(p: StreamViewProps) {
+    const t = useT();
     const placeholderBg = p.transparent ? 'transparent' : 'var(--app-bg)';
     const frameRef = useRef<HTMLIFrameElement>(null);
     const onPlayerStatusRef = useRef(p.onPlayerStatus);
@@ -608,7 +688,7 @@ function StreamView(p: StreamViewProps) {
             >
                 <Camera size={26} style={{ color: 'var(--text-secondary)' }} />
                 <span className="text-[10px] opacity-50" style={{ color: 'var(--text-secondary)' }}>
-                    Keine URL konfiguriert
+                    {t('iframe.noUrl')}
                 </span>
             </div>
         );
@@ -621,9 +701,9 @@ function StreamView(p: StreamViewProps) {
             >
                 <Camera size={22} style={{ color: 'var(--text-secondary)' }} />
                 <p className="text-[10px] text-center" style={{ color: 'var(--text-secondary)' }}>
-                    RTSP nicht unterstützt.
+                    {t('camera.rtspUnsupported')}
                     <br />
-                    <span className="opacity-60">go2rtc → MJPEG-URL verwenden.</span>
+                    <span className="opacity-60">{t('camera.rtspHint')}</span>
                 </p>
             </div>
         );
@@ -645,7 +725,7 @@ function StreamView(p: StreamViewProps) {
                         ref={frameRef}
                         key={`${frameSrc}#${p.wakeNonce}`}
                         src={frameSrc}
-                        title={p.title || 'Kamera'}
+                        title={p.title || t('camera.fallbackTitle')}
                         className="aura-frame-neutral"
                         allow={
                             p.talk
@@ -682,7 +762,7 @@ function StreamView(p: StreamViewProps) {
                 <img
                     key={p.refreshInterval > 0 ? 'snapshot' : `${p.imgSrc}#${p.wakeNonce}`}
                     src={p.imgSrc}
-                    alt={p.title || 'Kamera'}
+                    alt={p.title || t('camera.fallbackTitle')}
                     onError={p.onError}
                     onLoad={p.onLoad}
                     style={{ width: '100%', height: '100%', objectFit: p.fitMode, display: 'block' }}
@@ -694,7 +774,7 @@ function StreamView(p: StreamViewProps) {
                     className="absolute bottom-1 left-1/2 -translate-x-1/2 max-w-[90%] px-2 py-0.5 rounded text-[10px] truncate pointer-events-none"
                     style={{ background: 'rgba(0,0,0,0.6)', color: '#fff', zIndex: 2 }}
                 >
-                    Station überträgt gerade {`„${p.playerStatus.detail}“`}
+                    {t('camera.stationBusy', { detail: p.playerStatus.detail })}
                 </div>
             )}
 
@@ -704,7 +784,7 @@ function StreamView(p: StreamViewProps) {
                     style={{ background: 'rgba(0,0,0,0.6)' }}
                 >
                     <Camera size={24} style={{ color: '#ef4444' }} />
-                    <p className="text-xs text-white opacity-80">Verbindungsfehler</p>
+                    <p className="text-xs text-white opacity-80">{t('camera.connectionError')}</p>
                 </div>
             )}
 
@@ -781,6 +861,7 @@ function StreamView(p: StreamViewProps) {
 // ── TalkButton ────────────────────────────────────────────────────────────────
 
 function TalkButton({ talk, editMode }: { talk: TalkControl; editMode: boolean }) {
+    const t = useT();
     // Browsers hand out the microphone on secure pages only; over plain HTTP the
     // call would connect one-way and look broken, so say why instead.
     const secure = typeof window === 'undefined' || window.isSecureContext;
@@ -797,7 +878,7 @@ function TalkButton({ talk, editMode }: { talk: TalkControl; editMode: boolean }
                 e.stopPropagation();
                 if (!disabled) talk.onToggle();
             }}
-            title={secure ? undefined : 'Das Mikrofon gibt der Browser nur über HTTPS frei.'}
+            title={secure ? undefined : t('camera.micHttpsTitle')}
             style={{
                 background: !secure ? 'rgba(0,0,0,0.6)' : talk.active ? '#ef4444' : '#22c55e',
                 color: '#fff',
@@ -808,7 +889,7 @@ function TalkButton({ talk, editMode }: { talk: TalkControl; editMode: boolean }
             }}
         >
             <Icon size={14} />
-            {!secure ? 'Mikrofon nur über HTTPS' : talk.active ? 'Auflegen' : 'Annehmen'}
+            {!secure ? t('camera.micHttpsOnly') : talk.active ? t('camera.hangUp') : t('camera.answer')}
         </button>
     );
 }
@@ -878,13 +959,18 @@ function StreamCell({
     editMode,
     ...svProps
 }: StreamCellProps) {
+    const t = useT();
     const wakeBg = svProps.transparent ? 'transparent' : 'var(--app-bg)';
 
     // ── onClick: not yet active or stream ended ──────────────────────────────────
     if (needsWake && wakeUpMode === 'onClick' && !waking && !streamReady) {
         const isReactivate = stopReason !== 'initial';
         const label =
-            stopReason === 'timeout' ? 'Stream beendet' : stopReason === 'error' ? 'Verbindung verloren' : null;
+            stopReason === 'timeout'
+                ? t('camera.streamEnded')
+                : stopReason === 'error'
+                  ? t('camera.connectionLost')
+                  : null;
         return (
             <div
                 ref={sectionRef}
@@ -909,7 +995,7 @@ function StreamCell({
                 )}
                 {!editMode && (
                     <span className="text-[10px] opacity-50" style={{ color: 'var(--text-secondary)' }}>
-                        {isReactivate ? 'Tippen zum Reaktivieren' : 'Tippen zum Aktivieren'}
+                        {isReactivate ? t('camera.tapReactivate') : t('camera.tapActivate')}
                     </span>
                 )}
             </div>
@@ -935,7 +1021,7 @@ function StreamCell({
             >
                 <Camera size={24} style={{ color: 'var(--accent)' }} />
                 <span className="text-[10px]" style={{ color: 'var(--text-secondary)' }}>
-                    Kamera wird aktiviert…
+                    {t('camera.activating')}
                 </span>
             </div>
         );
@@ -952,6 +1038,7 @@ function StreamCell({
 // ── Main CameraWidget ─────────────────────────────────────────────────────────
 
 export function CameraWidget({ config, editMode, onNeedsActionButton }: WidgetProps) {
+    const t = useT();
     const opts = config.options ?? {};
     const streamUrlMode = (opts.streamUrlMode as string) ?? 'static';
     const rawStreamUrlDp = (opts.streamUrlDp as string) ?? '';
@@ -1451,17 +1538,17 @@ export function CameraWidget({ config, editMode, onNeedsActionButton }: WidgetPr
                         </HeaderGroup>
                         {stopReason === 'timeout' && (
                             <p className="text-[10px]" style={{ color: '#ef4444' }}>
-                                Stream beendet
+                                {t('camera.streamEnded')}
                             </p>
                         )}
                         {stopReason === 'error' && (
                             <p className="text-[10px]" style={{ color: '#ef4444' }}>
-                                Verbindung verloren
+                                {t('camera.connectionLost')}
                             </p>
                         )}
                         {!editMode && (
                             <p className="text-[10px] opacity-50" style={{ color: 'var(--text-secondary)' }}>
-                                {isReactivate ? 'Tippen zum Reaktivieren' : 'Tippen zum Aktivieren'}
+                                {isReactivate ? t('camera.tapReactivate') : t('camera.tapActivate')}
                             </p>
                         )}
                     </div>
@@ -1527,7 +1614,7 @@ export function CameraWidget({ config, editMode, onNeedsActionButton }: WidgetPr
                             </p>
                         )}
                         <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                            Kamera wird aktiviert…
+                            {t('camera.activating')}
                         </p>
                     </div>
                     {portal}
@@ -1605,7 +1692,7 @@ export function CameraWidget({ config, editMode, onNeedsActionButton }: WidgetPr
                                 className="text-[10px] text-center opacity-40 m-auto"
                                 style={{ color: 'var(--text-secondary)' }}
                             >
-                                Keine Zeilen konfiguriert
+                                {t('camera.noRows')}
                             </p>
                         ) : (
                             infoItems.map((item, i) => (
@@ -1688,11 +1775,15 @@ export function CameraWidget({ config, editMode, onNeedsActionButton }: WidgetPr
                                     break;
                                 case 'armed':
                                     color = bool ? '#ef4444' : '#22c55e';
-                                    display = bool ? slot.trueLabel || 'Scharf' : slot.falseLabel || 'Aus';
+                                    display = bool
+                                        ? slot.trueLabel || t('camera.armed')
+                                        : slot.falseLabel || t('common.off');
                                     break;
                                 case 'motion':
                                     if (bool) color = '#f59e0b';
-                                    display = bool ? slot.trueLabel || 'Erkannt' : slot.falseLabel || 'Keine';
+                                    display = bool
+                                        ? slot.trueLabel || t('camera.motionDetected')
+                                        : slot.falseLabel || t('camera.motionNone');
                                     break;
                             }
                             return (

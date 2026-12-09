@@ -15,7 +15,7 @@ import { Thermometer, Loader, BarChart2 } from 'lucide-react';
 import { StepSign } from '../common/StepSign';
 import { useDatapoint } from '../../hooks/useDatapoint';
 import { useIoBroker } from '../../hooks/useIoBroker';
-import { type ChartTimeRange, RANGE_LABELS } from '../../hooks/useChartHistory';
+import { type ChartTimeRange, chartRangeLabel } from '../../hooks/useChartHistory';
 import { useAutoHistoryInstances, useMultiSeriesData, type EChartSeriesConfig } from '../../hooks/useMultiSeriesData';
 import { useTemplateValues } from '../../hooks/useTemplateValues';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
@@ -52,14 +52,16 @@ import { ClimateMetricGrid, ClimateMetricPrimary, ClimateMetricValue } from './C
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
 import { unitSpanMs, type RangeUnit } from '../../utils/rangeChips';
 import { scalePx, useFontScale, useScaledPx, useUiScale } from '../../contexts/UiScaleContext';
+import { t as tr, useT } from '../../i18n';
+import { useConfigStore } from '../../store/configStore';
 
 const PRESET_RANGES: ChartTimeRange[] = ['1h', '6h', '24h', '7d', '30d'];
 
 /** Series key of the temperature — drawn unless `tempInChart` is off. */
 const TEMP_SERIES = '__temp';
 
-function formatLabel(ts: number): string {
-    return new Date(ts).toLocaleString('de-DE', {
+function formatLabel(ts: number, locale: string): string {
+    return new Date(ts).toLocaleString(locale, {
         day: '2-digit',
         month: '2-digit',
         hour: '2-digit',
@@ -71,8 +73,8 @@ function comfortState(temp: number | null, humidity: number | null): { color: st
     const tempOk = temp !== null && temp >= 18 && temp <= 24;
     const humOk = humidity !== null && humidity >= 40 && humidity <= 60;
     return tempOk && humOk
-        ? { color: '#22c55e', label: 'Komfortabel' }
-        : { color: '#f59e0b', label: 'Außerhalb Komfortzone' };
+        ? { color: '#22c55e', label: tr('climate.comfortable') }
+        : { color: '#f59e0b', label: tr('climate.outsideComfort') };
 }
 
 function ComfortBadge({ temp, humidity }: { temp: number | null; humidity: number | null }) {
@@ -99,6 +101,9 @@ function ComfortBadge({ temp, humidity }: { temp: number | null; humidity: numbe
 
 export function ClimateWidget({ config }: WidgetProps) {
     const { subscribe, connected, setState } = useIoBroker();
+    const t = useT();
+    // Tooltip dates follow the frontend language.
+    const dateLocale = useConfigStore((s) => (s.frontend.language === 'en' ? 'en-GB' : 'de-DE'));
     // Scoped (layout/section) font scale, like the text-* classes around it.
     const fontScale = useFontScale();
     const uiScale = useUiScale();
@@ -240,10 +245,10 @@ export function ClimateWidget({ config }: WidgetProps) {
 
     const formatted = useMemo(() => {
         const map: Record<string, FormattedMetric> = {};
-        for (const m of metrics) map[m.id] = formatMetric(m, dpValues, ctx, { decimals, numberFormat: numFmt });
+        for (const m of metrics) map[m.id] = formatMetric(m, dpValues, ctx, { decimals, numberFormat: numFmt, t });
         return map;
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [metrics, dpValues, actualTemp, humidity, decimals, numFmt]);
+    }, [metrics, dpValues, actualTemp, humidity, decimals, numFmt, t]);
 
     const primaryMetrics = metricsInSlot(metrics, 'primary');
     const secondaryMetrics = metricsInSlot(metrics, 'secondary');
@@ -269,7 +274,7 @@ export function ClimateWidget({ config }: WidgetProps) {
                 legacy: true,
                 source: 'datapoint',
                 datapoint: humidityDpId,
-                label: 'Luftfeuchtigkeit',
+                label: t('weather.humidity'),
                 unit: humidityUnit,
                 color: humidityChartColor,
                 inChart: true,
@@ -279,7 +284,7 @@ export function ClimateWidget({ config }: WidgetProps) {
             });
         }
         return list;
-    }, [metrics, humidityInChart, humidityDpId, humidityUnit, humidityChartColor, humidityAxis]);
+    }, [metrics, humidityInChart, humidityDpId, humidityUnit, humidityChartColor, humidityAxis, t]);
 
     const showChartSection =
         showChart && (!!historyInstance || autoHistory) && (showTempSeries || chartMetrics.length > 0);
@@ -296,7 +301,7 @@ export function ClimateWidget({ config }: WidgetProps) {
         if (showTempSeries) {
             list.push({
                 id: TEMP_SERIES,
-                name: config.title || 'Temperatur',
+                name: config.title || t('climate.temperature'),
                 datapointId: config.datapoint,
                 chartType: 'area',
                 color: lineColor,
@@ -326,6 +331,7 @@ export function ClimateWidget({ config }: WidgetProps) {
         chartMetrics,
         activeRange,
         activeCustomValue,
+        t,
     ]);
 
     const { resolved: autoInstances } = useAutoHistoryInstances(configuredSeries, autoHistory);
@@ -364,7 +370,7 @@ export function ClimateWidget({ config }: WidgetProps) {
     /** Beschriftung, Einheit und Nachkommastellen je Reihe — für Tooltip und Legende. */
     const seriesMeta = useMemo(() => {
         const map: Record<string, { name: string; unit: string; decimals: number; axis: 'left' | 'right' }> = {
-            [TEMP_SERIES]: { name: config.title || 'Temperatur', unit, decimals, axis: 'left' },
+            [TEMP_SERIES]: { name: config.title || t('climate.temperature'), unit, decimals, axis: 'left' },
         };
         for (const m of chartMetrics) {
             map[m.id] = {
@@ -375,7 +381,7 @@ export function ClimateWidget({ config }: WidgetProps) {
             };
         }
         return map;
-    }, [chartMetrics, config.title, unit, decimals]);
+    }, [chartMetrics, config.title, unit, decimals, t]);
 
     const hasRightAxis = chartMetrics.some((m) => m.chartAxis === 'right');
 
@@ -422,7 +428,7 @@ export function ClimateWidget({ config }: WidgetProps) {
                                 setActiveCustomMs(undefined);
                             }}
                         >
-                            {RANGE_LABELS[r]}
+                            {chartRangeLabel(r, t)}
                         </button>
                     );
                 })}
@@ -484,7 +490,7 @@ export function ClimateWidget({ config }: WidgetProps) {
                 background: 'var(--app-border)',
                 color: 'var(--text-primary)',
             }}
-            title={dir > 0 ? 'Wärmer' : 'Kälter'}
+            title={dir > 0 ? t('setpoint.warmer') : t('setpoint.colder')}
             aria-label={dir > 0 ? '+' : '−'}
             onClick={(e) => {
                 e.stopPropagation();
@@ -547,9 +553,11 @@ export function ClimateWidget({ config }: WidgetProps) {
                     itemSize: scalePx((o.circleItemSize as number) || 48, uiScale),
                     setTemp,
                 })}
-                title={config.title || 'Soll'}
+                title={config.title || t('thermo.setPoint')}
                 setpointText={setpoint !== null ? formatNum(setpoint, decimals, numFmt) : '–'}
-                actualText={actualTemp !== null ? `Ist ${formatNum(actualTemp, decimals, numFmt)}°` : null}
+                actualText={
+                    actualTemp !== null ? `${t('thermo.actual')} ${formatNum(actualTemp, decimals, numFmt)}°` : null
+                }
                 accentColor={heatCool ?? lineColor}
                 primary={o.primaryValue === 'actual' ? 'actual' : 'setpoint'}
                 actualValue={actualTemp !== null ? formatNum(actualTemp, decimals, numFmt) : null}
@@ -636,7 +644,7 @@ export function ClimateWidget({ config }: WidgetProps) {
                     <XAxis dataKey="t" type="number" domain={['dataMin', 'dataMax']} scale="time" hide />
                     <Tooltip
                         contentStyle={tooltipStyle}
-                        labelFormatter={(label) => formatLabel(Number(label))}
+                        labelFormatter={(label) => formatLabel(Number(label), dateLocale)}
                         formatter={(v, _n, entry) => {
                             const meta = seriesMeta[String(entry?.dataKey ?? TEMP_SERIES)];
                             if (!meta) return String(v);
@@ -723,7 +731,7 @@ export function ClimateWidget({ config }: WidgetProps) {
             ) : (
                 <BarChart2 size={18} strokeWidth={1} />
             )}
-            <span className="text-xs">{loading ? 'Lade Verlauf…' : 'Warte auf Daten…'}</span>
+            <span className="text-xs">{loading ? t('historytable.loading') : t('climate.waitingData')}</span>
         </div>
     );
 

@@ -7,6 +7,7 @@
  * create a circular import).
  */
 import { CheckCircle2, TriangleAlert, XCircle } from 'lucide-react';
+import { t } from '../i18n';
 
 export type ContactState = 'closed' | 'tilted' | 'open';
 
@@ -28,21 +29,50 @@ export const WC_PRESETS: Record<string, { closed: string; tilted: string; open: 
     string_hmip: { closed: 'closed', tilted: 'tilted', open: 'open' },
 };
 
+// Getters: the texts follow the frontend language at the moment they are read.
 export const WC_PRESET_LABELS: Record<string, string> = {
-    hmip: 'HmIP (0=zu, 1=gekippt, 2+=offen)',
-    boolean: 'Boolean (false=zu, true=offen)',
-    boolean_inverted: 'Boolean invertiert (true=zu, false=offen)',
-    '0_7': 'Numerisch 0 / 7',
+    get hmip() {
+        return t('windowContact.preset.hmip');
+    },
+    get boolean() {
+        return t('windowContact.preset.boolean');
+    },
+    get boolean_inverted() {
+        return t('windowContact.preset.booleanInverted');
+    },
+    get '0_7'() {
+        return t('windowContact.preset.numeric07');
+    },
     string_hmip: 'String (CLOSED / TILTED / OPEN)',
-    custom: 'Benutzerdefiniert',
+    get custom() {
+        return t('windowContact.preset.custom');
+    },
 };
 
 // ─── fallbacks ────────────────────────────────────────────────────────────────
 
 export const WC_FALLBACK: Record<ContactState, { Icon: typeof CheckCircle2; color: string; label: string }> = {
-    closed: { Icon: CheckCircle2, color: '#22c55e', label: 'Geschlossen' },
-    tilted: { Icon: TriangleAlert, color: '#f59e0b', label: 'Gekippt' },
-    open: { Icon: XCircle, color: '#ef4444', label: 'Offen' },
+    closed: {
+        Icon: CheckCircle2,
+        color: '#22c55e',
+        get label() {
+            return t('stateImage.closed');
+        },
+    },
+    tilted: {
+        Icon: TriangleAlert,
+        color: '#f59e0b',
+        get label() {
+            return t('windowContact.tilted');
+        },
+    },
+    open: {
+        Icon: XCircle,
+        color: '#ef4444',
+        get label() {
+            return t('stateImage.open');
+        },
+    },
 };
 
 /** Fallback lucide icon *names* per state — resolved through widgetIconMap so both

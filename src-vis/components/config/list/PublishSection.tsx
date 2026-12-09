@@ -9,6 +9,7 @@
  * clicked.
  */
 import { buildFilterChoices, type ListFilterOptions } from '../../../utils/listFilter';
+import { useT } from '../../../i18n';
 import { NS } from '../../../utils/namespace';
 
 export interface PublishSectionOptions extends ListFilterOptions {
@@ -42,9 +43,10 @@ export function PublishSection({
     /** 'list' offers the filter choice; 'status' publishes the hints as shown. */
     kind: 'list' | 'autolist' | 'status';
 }) {
+    const t = useT();
     const on = opts.publishCount === true;
-    const choices = kind === 'status' ? [] : buildFilterChoices(opts);
-    const startLabel = choices.find((c) => c.key === (opts.valueFilter ?? 'all'))?.label ?? 'Alle';
+    const choices = kind === 'status' ? [] : buildFilterChoices(opts, t);
+    const startLabel = choices.find((c) => c.key === (opts.valueFilter ?? 'all'))?.label ?? t('common.all');
     return (
         <div className="space-y-2">
             <div className="flex items-center justify-between gap-2">

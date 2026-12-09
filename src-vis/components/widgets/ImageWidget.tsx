@@ -8,10 +8,12 @@ import { resolveAssetUrl, resolveImageSource } from '../../utils/assetUrl';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
 import { useScaledPx } from '../../contexts/UiScaleContext';
+import { useT } from '../../i18n';
 
 type FitMode = 'none' | 'contain' | 'width' | 'height';
 
 export function ImageWidget({ config }: WidgetProps) {
+    const t = useT();
     const opts = config.options ?? {};
     const imageUrl = resolveAssetUrl((opts.imageUrl as string) ?? '');
     const datapointId = (opts.imageDatapoint as string) ?? '';
@@ -123,9 +125,7 @@ export function ImageWidget({ config }: WidgetProps) {
                     style={{ color: 'var(--text-secondary)' }}
                 >
                     <WidgetIcon size={iconSize} strokeWidth={1} />
-                    <span className="text-xs opacity-60">
-                        {datapointId ? 'Datenpunkt leer' : 'Keine URL oder Datenpunkt konfiguriert'}
-                    </span>
+                    <span className="text-xs opacity-60">{datapointId ? t('image.dpEmpty') : t('image.noSource')}</span>
                 </div>
             </div>
         );
@@ -202,7 +202,7 @@ export function ImageWidget({ config }: WidgetProps) {
                     >
                         <ImageIcon size={28} style={{ color: '#ef4444' }} />
                         <p className="text-xs" style={{ color: 'rgba(255,255,255,0.8)' }}>
-                            Ladefehler
+                            {t('image.loadError')}
                         </p>
                     </div>
                 )}

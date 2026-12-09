@@ -19,7 +19,8 @@ import {
 import { JsonPathButton } from '../config/JsonPathButton';
 import type { CustomCell, StatusItem, WidgetType } from '../../types';
 import { WidgetCellEditor } from './WidgetCellEditor';
-import { COMPONENT_OPTIONS } from '../../utils/customGridComponents';
+import { COMPONENT_OPTIONS, componentOptionLabel } from '../../utils/customGridComponents';
+import { t as tr } from '../../i18n';
 import { STATUS_ITEM_CELL_PREFIX } from '../widgets/StatusBadges';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { CLICKABLE_CELL_TYPES, CONTENT_BG_TYPES } from '../widgets/CustomGridView';
@@ -866,7 +867,10 @@ export function CustomCellEditor({
             {/* Component key selector */}
             {cell.type === 'component' &&
                 (() => {
-                    const fixedOptions = COMPONENT_OPTIONS[widgetType] ?? [];
+                    const fixedOptions = (COMPONENT_OPTIONS[widgetType] ?? []).map((o) => ({
+                        key: o.key,
+                        label: componentOptionLabel(o, tr),
+                    }));
                     // Own status symbols ride along wherever the status row can be picked.
                     const options = fixedOptions.some((o) => o.key === 'status-badges')
                         ? [

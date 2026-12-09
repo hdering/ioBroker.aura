@@ -129,7 +129,13 @@ export function GroupActionControl({
                 aggregate={aggregate}
                 onToggle={asks ? () => setAsking(true) : toggleAll}
                 style={cfg.groupSwitchStyle}
-                title={`${activeCount}/${total} · Klick: ${asks ? 'fragen' : `alle ${turnsOn ? 'an' : 'aus'}`}`}
+                title={t(
+                    asks ? 'groupAction.clickAsk' : turnsOn ? 'groupAction.clickAllOn' : 'groupAction.clickAllOff',
+                    {
+                        active: activeCount,
+                        total,
+                    },
+                )}
                 editing={editing}
                 placeholderHint={placeholderHint}
                 placeholderLabel={placeholderLabel}
@@ -216,13 +222,25 @@ export function GroupActionControl({
         };
         return (
             <div className={`nodrag shrink-0 flex items-center gap-1 ${className}`}>
-                <button onClick={up} title="Auf" aria-label="Auf" className={cmdBtnCls} style={cmdBtnStyle}>
+                <button
+                    onClick={up}
+                    title={t('shutter.up')}
+                    aria-label={t('shutter.up')}
+                    className={cmdBtnCls}
+                    style={cmdBtnStyle}
+                >
                     <ChevronUp size={14} />
                 </button>
                 <button onClick={stop} title="Stop" aria-label="Stop" className={cmdBtnCls} style={cmdBtnStyle}>
                     <Square size={10} />
                 </button>
-                <button onClick={down} title="Ab" aria-label="Ab" className={cmdBtnCls} style={cmdBtnStyle}>
+                <button
+                    onClick={down}
+                    title={t('shutter.down')}
+                    aria-label={t('shutter.down')}
+                    className={cmdBtnCls}
+                    style={cmdBtnStyle}
+                >
                     <ChevronDown size={14} />
                 </button>
             </div>
@@ -277,7 +295,7 @@ export function GroupActionControl({
             className={`nodrag shrink-0 text-[11px] font-medium px-2.5 py-1 rounded-lg transition-transform active:scale-95 ${className}`}
             style={{ background: 'var(--accent)', color: '#fff', border: 'none', cursor: 'pointer' }}
         >
-            {cfg.groupPulseLabel || 'Auslösen'}
+            {cfg.groupPulseLabel || t('entry.trigger')}
         </button>
     );
 }

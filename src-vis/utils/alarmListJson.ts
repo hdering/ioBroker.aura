@@ -16,6 +16,17 @@
 import type { AlarmModeDef, AlarmZoneDef } from '../types';
 import { isPlainObject, parseJsonValue, pick, toText } from './jsonFieldPick';
 import { isValidStateId } from './stateId';
+import { deFallback, type Translate } from './deFallback';
+
+/** German default of the rejection reasons — the config panel passes its `useT()`. */
+const alarmJsonDe = deFallback({
+    'alarmJson.reason.emptyRow': 'leere Zeile',
+    'alarmJson.reason.noKey': 'kein key',
+    'alarmJson.reason.noKeyOrLabel': 'weder key noch label',
+    'alarmJson.reason.invalidDp': 'ungültiger Datenpunkt',
+    'alarmJson.reason.notObject': 'kein Objekt',
+    'alarmJson.reason.duplicateKey': 'doppelter key',
+});
 
 const AUTO_KEY = ['key', 'id', 'mode', 'value', 'val', 'code'];
 const AUTO_LABEL = ['label', 'name', 'text', 'title', 'caption'];
@@ -67,11 +78,15 @@ function rowsOf(data: unknown, listName: 'modes' | 'zones'): { rows: unknown[]; 
     return { rows: keys.map((k) => data[k]), mapKeys: keys };
 }
 
-function dedupeKeys<T extends { key: string }>(items: T[], rejected: AlarmListResult<T>['rejected']): T[] {
+function dedupeKeys<T extends { key: string }>(
+    items: T[],
+    rejected: AlarmListResult<T>['rejected'],
+    t: Translate,
+): T[] {
     const seen = new Set<string>();
     return items.filter((it) => {
         if (seen.has(it.key)) {
-            rejected.push({ row: it.key, reason: 'doppelter key' });
+            rejected.push({ row: it.key, reason: t('alarmJson.reason.duplicateKey') });
             return false;
         }
         seen.add(it.key);
@@ -85,7 +100,7 @@ function validDp(v: unknown): string | undefined | false {
     return isValidStateId(s) ? s : false;
 }
 
-export function parseAlarmModesJson(raw: unknown): AlarmListResult<AlarmModeDef> {
+export function parseAlarmModesJson(raw: unknown, t: Translate = alarmJsonDe): AlarmListResult<AlarmModeDef> {
     const data = parseJsonValue(raw);
     const src = data === undefined ? null : rowsOf(data, 'modes');
     if (!src) return { items: [], rejected: [], invalid: true };
@@ -95,14 +110,14 @@ export function parseAlarmModesJson(raw: unknown): AlarmListResult<AlarmModeDef>
         const mapKey = src.mapKeys?.[i];
         if (row === null || row === undefined || (typeof row !== 'object' && toText(row) === undefined)) {
             if (mapKey !== undefined) items.push({ key: mapKey, label: mapKey });
-            else rejected.push({ row: short(row), reason: 'leere Zeile' });
+            else rejected.push({ row: short(row), reason: t('alarmJson.reason.emptyRow') });
             return;
         }
         if (typeof row !== 'object' || Array.isArray(row)) {
             const label = Array.isArray(row) ? (toText(row[1]) ?? toText(row[0])) : toText(row);
             const key = mapKey ?? (Array.isArray(row) ? toText(row[0]) : label);
             if (!key) {
-                rejected.push({ row: short(row), reason: 'kein key' });
+                rejected.push({ row: short(row), reason: t('alarmJson.reason.noKey') });
                 return;
             }
             items.push({ key, label: label ?? key });
@@ -112,7 +127,7 @@ export function parseAlarmModesJson(raw: unknown): AlarmListResult<AlarmModeDef>
         const label = toText(pick(o, undefined, AUTO_LABEL));
         const key = mapKey ?? toText(pick(o, undefined, AUTO_KEY)) ?? label;
         if (!key) {
-            rejected.push({ row: short(row), reason: 'weder key noch label' });
+            rejected.push({ row: short(row), reason: t('alarmJson.reason.noKeyOrLabel') });
             return;
         }
         const mode: AlarmModeDef = { key };
@@ -123,7 +138,7 @@ export function parseAlarmModesJson(raw: unknown): AlarmListResult<AlarmModeDef>
         if (color) mode.color = color;
         const writeDp = validDp(pick(o, undefined, AUTO_WRITE_DP));
         if (writeDp === false) {
-            rejected.push({ row: key, reason: 'ungültiger Datenpunkt' });
+            rejected.push({ row: key, reason: t('alarmJson.reason.invalidDp') });
             return;
         }
         if (writeDp) mode.writeDp = writeDp;
@@ -134,7 +149,7 @@ export function parseAlarmModesJson(raw: unknown): AlarmListResult<AlarmModeDef>
         if (activeWhen !== undefined) mode.activeWhen = activeWhen;
         const activeDp = validDp(pick(o, undefined, AUTO_ACTIVE_DP));
         if (activeDp === false) {
-            rejected.push({ row: key, reason: 'ungültiger Datenpunkt' });
+            rejected.push({ row: key, reason: t('alarmJson.reason.invalidDp') });
             return;
         }
         if (activeDp) mode.activeDp = activeDp;
@@ -146,10 +161,10 @@ export function parseAlarmModesJson(raw: unknown): AlarmListResult<AlarmModeDef>
         if (asBool(o.hidden) === true) mode.hidden = true;
         items.push(mode);
     });
-    return { items: dedupeKeys(items, rejected), rejected, invalid: false };
+    return { items: dedupeKeys(items, rejected, t), rejected, invalid: false };
 }
 
-export function parseAlarmZonesJson(raw: unknown): AlarmListResult<AlarmZoneDef> {
+export function parseAlarmZonesJson(raw: unknown, t: Translate = alarmJsonDe): AlarmListResult<AlarmZoneDef> {
     const data = parseJsonValue(raw);
     const src = data === undefined ? null : rowsOf(data, 'zones');
     if (!src) return { items: [], rejected: [], invalid: true };
@@ -166,13 +181,13 @@ export function parseAlarmZonesJson(raw: unknown): AlarmListResult<AlarmZoneDef>
             return;
         }
         if (!isPlainObject(row)) {
-            rejected.push({ row: short(row), reason: 'kein Objekt' });
+            rejected.push({ row: short(row), reason: t('alarmJson.reason.notObject') });
             return;
         }
         const label = toText(pick(row, undefined, AUTO_LABEL));
         const key = mapKey ?? toText(pick(row, undefined, ['key', 'id'])) ?? label;
         if (!key) {
-            rejected.push({ row: short(row), reason: 'weder key noch label' });
+            rejected.push({ row: short(row), reason: t('alarmJson.reason.noKeyOrLabel') });
             return;
         }
         const zone: AlarmZoneDef = { key };
@@ -180,7 +195,7 @@ export function parseAlarmZonesJson(raw: unknown): AlarmListResult<AlarmZoneDef>
         const onOff = validDp(pick(row, undefined, AUTO_ONOFF));
         const trig = validDp(pick(row, undefined, AUTO_TRIGGERED));
         if (onOff === false || trig === false) {
-            rejected.push({ row: key, reason: 'ungültiger Datenpunkt' });
+            rejected.push({ row: key, reason: t('alarmJson.reason.invalidDp') });
             return;
         }
         if (onOff) zone.onOffDp = onOff;
@@ -188,5 +203,5 @@ export function parseAlarmZonesJson(raw: unknown): AlarmListResult<AlarmZoneDef>
         if (asBool(row.hidden) === true) zone.hidden = true;
         items.push(zone);
     });
-    return { items: dedupeKeys(items, rejected), rejected, invalid: false };
+    return { items: dedupeKeys(items, rejected, t), rejected, invalid: false };
 }

@@ -872,7 +872,7 @@ export function EntryControlsConfig({ entry, onUpdate, hideLabel, autoLabel }: P
                         >
                             {TIME_DISPLAY_PRESETS.filter((p) => p.id !== 'none').map((p) => (
                                 <option key={p.id} value={p.id}>
-                                    {p.label}
+                                    {t(p.labelKey)}
                                 </option>
                             ))}
                             <option value="custom">Eigenes Format…</option>

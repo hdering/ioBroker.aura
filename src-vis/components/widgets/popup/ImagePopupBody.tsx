@@ -2,12 +2,14 @@ import { ImageIcon } from 'lucide-react';
 import { useDatapoint } from '../../../hooks/useDatapoint';
 import { resolveImageSource } from '../../../utils/assetUrl';
 import type { ClickAction } from '../../../types';
+import { useT } from '../../../i18n';
 
 interface Props {
     action: Extract<ClickAction, { kind: 'popup-image' }>;
 }
 
 export function ImagePopupBody({ action }: Props) {
+    const t = useT();
     const { value: dpValue } = useDatapoint(action.dp ?? '');
 
     const src = (() => {
@@ -22,7 +24,7 @@ export function ImagePopupBody({ action }: Props) {
                 style={{ color: 'var(--text-secondary)' }}
             >
                 <ImageIcon size={32} strokeWidth={1} />
-                <span className="text-xs">Keine Bild-URL konfiguriert</span>
+                <span className="text-xs">{t('image.noPopupUrl')}</span>
             </div>
         );
     }

@@ -12,7 +12,7 @@ import { useStatusFields } from '../../hooks/useStatusFields';
 import { useReleaseCommit } from '../../hooks/useReleaseCommit';
 import { useConfirmGate } from '../../hooks/useConfirmAction';
 import { ConfirmOverlay } from './ConfirmOverlay';
-import { useT } from '../../i18n';
+import { t as tr, useT } from '../../i18n';
 import { ShutterViz } from './ShutterViz';
 import { applyCircleOrder, CircleMenu, type CircleDirection, type CircleMenuItem } from './CircleMenu';
 import { TILT_SLIDER_WIDTH, TiltButton, TiltPopover, TiltSlider, TiltStepButtons } from './TiltControls';
@@ -135,17 +135,17 @@ function readPresets(raw: unknown): ShutterPreset[] {
  */
 export function shutterCircleEntries(opts: Record<string, unknown>): { key: string; label: string }[] {
     const tiltActive = !!opts.tiltDp;
-    const tiltLabel = (opts.tiltLabel as string) || 'Lamellen';
+    const tiltLabel = (opts.tiltLabel as string) || tr('shutter.tilt');
     const presets = readPresets(opts.positionPresets).filter((p) => p.pos !== undefined || tiltActive);
     return [
-        { key: 'up', label: 'Öffnen' },
+        { key: 'up', label: tr('shutter.open') },
         ...presets.map((p, i) => ({
             key: `preset-${i}`,
             label:
                 p.label || (p.pos === undefined ? `${tiltLabel} ${Math.round(p.tilt ?? 0)}%` : `${Math.round(p.pos)}%`),
         })),
-        { key: 'down', label: 'Schließen' },
-        ...(opts.showControls !== false ? [{ key: 'stop', label: 'Stopp' }] : []),
+        { key: 'down', label: tr('shutter.close') },
+        ...(opts.showControls !== false ? [{ key: 'stop', label: tr('shutter.stop') }] : []),
         ...(tiltActive && opts.tiltPlacement !== 'off' ? [{ key: 'tilt', label: tiltLabel }] : []),
     ];
 }
@@ -210,7 +210,7 @@ export function ShutterWidget({ config }: WidgetProps) {
     const tiltShownPct = tiltLivePreview ? tiltSliderPct : tiltPct;
     const tiltFrac = tiltActive ? tiltShownPct / 100 : undefined;
     const tiltStep = (opts.tiltStep as number) || 10;
-    const tiltLabel = (opts.tiltLabel as string) || 'Lamellen';
+    const tiltLabel = (opts.tiltLabel as string) || t('shutter.tilt');
     // The compact row is already tight with three buttons — a second percentage
     // there has to be asked for, everywhere else it comes along by default.
     const showTiltValue = layout === 'compact' ? opts.showTiltValue === true : opts.showTiltValue !== false;
@@ -326,7 +326,7 @@ export function ShutterWidget({ config }: WidgetProps) {
             writePos(100);
         }
     };
-    const openFully = () => gate.guard(() => asPinAction('up', openFullyNow), 'Öffnen');
+    const openFully = () => gate.guard(() => asPinAction('up', openFullyNow), t('shutter.open'));
     const closeFullyNow = () => {
         if (commands?.downDp) {
             preMoveRawRef.current = rawPos;
@@ -336,9 +336,10 @@ export function ShutterWidget({ config }: WidgetProps) {
             writePos(0);
         }
     };
-    const closeFully = () => gate.guard(() => asPinAction('down', closeFullyNow), 'Schließen');
+    const closeFully = () => gate.guard(() => asPinAction('down', closeFullyNow), t('shutter.close'));
     /** "40% geöffnet" / "60% geschlossen" — the target as the widget would show it. */
-    const posDetail = (p: number) => (showClosedPercent ? `${100 - p}% geschlossen` : `${p}% geöffnet`);
+    const posDetail = (p: number) =>
+        showClosedPercent ? t('shutter.pctClosed', { pct: 100 - p }) : t('shutter.pctOpen', { pct: p });
     const stopNow = () => {
         const stopDp = opts.stopDp as string | undefined;
         if (stopDp) {
@@ -497,17 +498,17 @@ export function ShutterWidget({ config }: WidgetProps) {
 
     const statusText = isMoving
         ? movingDir === 'up'
-            ? '▲ Fährt auf'
+            ? t('shutter.movingUp')
             : movingDir === 'down'
-              ? '▼ Fährt zu'
-              : '↕ Fährt...'
+              ? t('shutter.movingDown')
+              : t('shutter.moving')
         : shownPos === 100
-          ? 'Geöffnet'
+          ? t('shutter.opened')
           : shownPos === 0
-            ? 'Geschlossen'
+            ? t('shutter.closed')
             : showClosedPercent
-              ? `${100 - shownPos}% geschlossen`
-              : `${shownPos}% geöffnet`;
+              ? t('shutter.pctClosed', { pct: 100 - shownPos })
+              : t('shutter.pctOpen', { pct: shownPos });
 
     const slider = (
         <input
@@ -687,7 +688,7 @@ export function ShutterWidget({ config }: WidgetProps) {
             {
                 key: 'up',
                 content: <ChevronUp size={itemIcon} />,
-                title: 'Öffnen',
+                title: t('shutter.open'),
                 onSelect: openFully,
                 style: dirItemStyle('up'),
             },
@@ -703,7 +704,7 @@ export function ShutterWidget({ config }: WidgetProps) {
             {
                 key: 'down',
                 content: <ChevronDown size={itemIcon} />,
-                title: 'Schließen',
+                title: t('shutter.close'),
                 onSelect: closeFully,
                 style: dirItemStyle('down'),
             },
@@ -712,7 +713,7 @@ export function ShutterWidget({ config }: WidgetProps) {
             items.push({
                 key: 'stop',
                 content: <Square size={Math.round(itemIcon * 0.8)} />,
-                title: 'Stopp',
+                title: t('shutter.stop'),
                 onSelect: stop,
                 style: dirItemStyle('stop'),
             });
@@ -806,7 +807,7 @@ export function ShutterWidget({ config }: WidgetProps) {
                         position: `${displayPct}%`,
                         status: statusText,
                         movingArrow,
-                        moving: isMoving ? 'Ja' : 'Nein',
+                        moving: isMoving ? t('common.yes') : t('common.no'),
                         tilt: tiltActive ? tiltPctText : '',
                         battery,
                         reach,
@@ -869,7 +870,7 @@ export function ShutterWidget({ config }: WidgetProps) {
                             <button
                                 className="aura-widget-action nodrag"
                                 style={dirBtnStyle('tilt')}
-                                title={`${tiltLabel} öffnen`}
+                                title={t('shutter.tiltOpen', { label: tiltLabel })}
                                 onClick={() => stepTilt(1)}
                             >
                                 <ChevronsUpDown size={buttonSize} />
@@ -879,7 +880,7 @@ export function ShutterWidget({ config }: WidgetProps) {
                             <button
                                 className="aura-widget-action nodrag"
                                 style={dirBtnStyle('tilt')}
-                                title={`${tiltLabel} schließen`}
+                                title={t('shutter.tiltClose', { label: tiltLabel })}
                                 onClick={() => stepTilt(-1)}
                             >
                                 <ChevronsDownUp size={buttonSize} />

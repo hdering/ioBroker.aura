@@ -1,6 +1,13 @@
 import { useState } from 'react';
 import { ArrowDown, ArrowUp, ChevronRight, Database, Plus, Trash2, TriangleAlert } from 'lucide-react';
-import { CATEGORY_ORDER, ROW_ACTION_PRESETS, type CategoryKey, type StatusRowAction } from '../../utils/statusOverview';
+import {
+    CATEGORY_ORDER,
+    ROW_ACTION_PRESETS,
+    rowActionPresets,
+    type CategoryKey,
+    type StatusRowAction,
+} from '../../utils/statusOverview';
+import { useT } from '../../i18n';
 import { DatapointPicker } from './DatapointPicker';
 
 const inputCls = 'w-full text-xs rounded-lg px-2.5 py-2 focus:outline-none';
@@ -36,6 +43,7 @@ export function StatusRowActionsEditor({
     actions: StatusRowAction[];
     onChange: (next: StatusRowAction[] | undefined) => void;
 }) {
+    const t = useT();
     const [pickFor, setPickFor] = useState<number | null>(null);
     // Existing buttons start folded (one line each), so what follows - "Klick auf Zeile" -
     // stays in sight. A button added in this session opens, it needs filling in.
@@ -86,7 +94,7 @@ export function StatusRowActionsEditor({
                     Vorlage hinzufügen
                 </span>
                 <div className="flex flex-wrap gap-1.5">
-                    {ROW_ACTION_PRESETS.map((p) => {
+                    {rowActionPresets(t).map((p) => {
                         const present = actions.some(
                             (a) => a.targetDp === p.action.targetDp && a.value === p.action.value,
                         );

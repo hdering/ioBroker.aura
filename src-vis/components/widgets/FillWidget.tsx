@@ -26,6 +26,7 @@ import {
 } from '../../utils/fillLimits';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
 import { useScaledPx } from '../../contexts/UiScaleContext';
+import { useT } from '../../i18n';
 
 export interface ColorZone {
     max: number;
@@ -1388,6 +1389,7 @@ function BarViz({
 
 // ── Main widget ────────────────────────────────────────────────────────────
 export function FillWidget({ config }: WidgetProps) {
+    const t = useT();
     const opts = config.options ?? {};
     const uid = useId().replace(/[^a-zA-Z0-9]/g, '');
     // The limits layer is measured, not computed from the viewBox: `hostRef` is the
@@ -1968,7 +1970,7 @@ export function FillWidget({ config }: WidgetProps) {
                     style={{ color: 'var(--text-secondary)' }}
                 >
                     <Droplets size={32} strokeWidth={1} />
-                    <span className="text-xs opacity-60">Kein Datenpunkt konfiguriert</span>
+                    <span className="text-xs opacity-60">{t('historytable.noDatapoint')}</span>
                 </div>
                 <StatusBadges config={config} />
             </div>

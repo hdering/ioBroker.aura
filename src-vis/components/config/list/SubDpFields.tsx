@@ -26,6 +26,7 @@ import { ValueTransformButton } from '../ValueTransformButton';
 import { ColorField } from './listFieldUi';
 import { isStampSub } from '../../../utils/subDpStamp';
 import { TIME_DISPLAY_PRESETS } from '../../../utils/timeDisplay';
+import { useT } from '../../../i18n';
 import { ElementConditionEditor } from '../ElementConditionEditor';
 import { StateMapFields } from './StateMapFields';
 import { ensureDatapointCache, lookupDatapointEntry, type DatapointEntry } from '../../../hooks/useDatapointList';
@@ -86,6 +87,7 @@ export function SubDpFields({
     templateMode?: boolean;
     onChange: (next: EntrySubDp[] | undefined) => void;
 }) {
+    const t = useT();
     // Index-keyed, not id-keyed: a row may briefly hold an empty or duplicate id while
     // it is being typed, and it must not remount underneath the caret.
     const [openIdx, setOpenIdx] = useState<number | null>(null);
@@ -341,7 +343,7 @@ export function SubDpFields({
                                         >
                                             {TIME_DISPLAY_PRESETS.filter((pr) => pr.id !== 'none').map((pr) => (
                                                 <option key={pr.id} value={pr.id}>
-                                                    {pr.label}
+                                                    {t(pr.labelKey)}
                                                 </option>
                                             ))}
                                         </select>

@@ -32,7 +32,7 @@ import {
 import { useConnectionLost } from '../../hooks/useConnectionLost';
 import { NS } from '../../utils/namespace';
 import { askUntilAnswered } from '../../utils/askAdapter';
-import { useT } from '../../i18n';
+import { useT, type TranslationKey } from '../../i18n';
 import {
     ensureDatapointCache,
     fetchDatapointEntries,
@@ -79,11 +79,12 @@ import {
     parseIgnoredList,
     ignoredItem,
     latchFacts,
+    latchFactList,
     formatLatchLevel,
     formatDay,
     defaultRowParts,
     resolveRowParts,
-    TABLE_HEADER_LABELS,
+    tableHeaderLabel,
     type ResolvedRowPart,
     type StatusRowPartKey,
     type StatusRowSlot,
@@ -165,26 +166,28 @@ function StatusTitleRow({
     );
 }
 
-/** Per-category icon + label used in section headers and rows. */
-const CATEGORY_META: Record<CategoryKey, { Icon: LucideIcon; label: string }> = {
-    alarm: { Icon: Siren, label: 'Rauch & Wasser' },
-    window: { Icon: DoorOpen, label: 'Fenster & Türen' },
-    unreach: { Icon: WifiOff, label: 'Nicht erreichbar' },
-    battery: { Icon: BatteryLow, label: 'Batterien' },
-    light: { Icon: Lightbulb, label: 'Lichter' },
-    update: { Icon: Download, label: 'Firmware-Updates' },
+type TFn = ReturnType<typeof useT>;
+
+/** Per-category icon + label (translation key) used in section headers and rows. */
+const CATEGORY_META: Record<CategoryKey, { Icon: LucideIcon; labelKey: TranslationKey }> = {
+    alarm: { Icon: Siren, labelKey: 'statusOverview.cat.alarm' },
+    window: { Icon: DoorOpen, labelKey: 'statusOverview.cat.window' },
+    unreach: { Icon: WifiOff, labelKey: 'statusOverview.cat.unreach' },
+    battery: { Icon: BatteryLow, labelKey: 'statusOverview.cat.battery' },
+    light: { Icon: Lightbulb, labelKey: 'statusOverview.cat.light' },
+    update: { Icon: Download, labelKey: 'statusOverview.cat.update' },
 };
 
 /** Compact "how long ago" for open windows, e.g. "gerade", "seit 5 min", "seit 2 h". */
-function formatSince(lc: number): string {
+function formatSince(lc: number, t: TFn): string {
     const sec = Math.round((Date.now() - lc) / 1000);
-    if (sec < 60) return 'gerade';
+    if (sec < 60) return t('statusOverview.since.now');
     const min = Math.round(sec / 60);
-    if (min < 60) return `seit ${min} min`;
+    if (min < 60) return t('statusOverview.since.min', { n: min });
     const h = Math.round(min / 60);
-    if (h < 24) return `seit ${h} h`;
+    if (h < 24) return t('statusOverview.since.h', { n: h });
     const d = Math.round(h / 24);
-    return `seit ${d} d`;
+    return t('statusOverview.since.d', { n: d });
 }
 
 /**
@@ -273,6 +276,7 @@ function RowButton({
     disabled?: boolean;
     onRun: () => void;
 }) {
+    const tr = useT();
     const [armed, setArmed] = useState(false);
     useEffect(() => {
         if (!armed) return;
@@ -304,7 +308,7 @@ function RowButton({
                 onRun();
             }}
         >
-            {armed ? confirmLabel || 'Wirklich?' : label}
+            {armed ? confirmLabel || tr('statusOverview.confirm') : label}
         </button>
     );
 }
@@ -343,6 +347,7 @@ function TwoLineButton({
     disabled?: boolean;
     onRun: () => void | Promise<void>;
 }) {
+    const tr = useT();
     const [armed, setArmed] = useState(false);
     const [busy, setBusy] = useState(false);
     useEffect(() => {
@@ -388,28 +393,31 @@ function TwoLineButton({
                 if (r && typeof (r as Promise<void>).then === 'function') setBusy(true);
             }}
         >
-            {busy ? '…' : armed ? confirmLabel || 'Wirklich?' : label}
+            {busy ? '…' : armed ? confirmLabel || tr('statusOverview.confirm') : label}
         </button>
     );
 }
 
-const DISMISS_TITLE = 'Hinweis entfernen, ohne Wechsel zu buchen – kommt wieder, wenn das Gerät erneut meldet';
+const DISMISS_TITLE_KEY: TranslationKey = 'statusOverview.dismissTitle';
 
 /**
  * Line 2 starts with the reading: "Batterie schwach (1,2 V)", "Batterie bei 3 %", "Geöffnet".
  * A quiet remembered battery says what it was and what it reads now —
  * "Batterie war schwach (1,1 V), jetzt 1,6 V" (#1017).
  */
-function readingFor(item: StatusItem): string {
+function readingFor(item: StatusItem, t: TFn): string {
     if (item.category !== 'battery' || item.severity === 'ok') return item.label;
     const l = item.latch;
-    const lowest = l?.level !== undefined && l.unit ? formatLatchLevel(l.level, l.unit) : null;
+    const lowest = l?.level !== undefined && l.unit ? formatLatchLevel(l.level, l.unit, t) : null;
     if (l && !l.active) {
         const now = /\d\s*(%|m?V)$/.test(item.label) ? item.label : null;
-        return `Batterie war schwach${lowest ? ` (${lowest})` : ''}${now ? `, jetzt ${now}` : ''}`;
+        const was = lowest
+            ? t('statusOverview.reading.wasWeakLevel', { level: lowest })
+            : t('statusOverview.reading.wasWeak');
+        return now ? `${was}, ${t('statusOverview.reading.now', { value: now })}` : was;
     }
-    if (/%$/.test(item.label)) return `Batterie bei ${item.label}`;
-    return lowest ? `Batterie schwach (${lowest})` : 'Batterie schwach';
+    if (/%$/.test(item.label)) return t('statusOverview.reading.at', { value: item.label });
+    return lowest ? t('statusOverview.reading.weakLevel', { level: lowest }) : t('statusOverview.reading.weak');
 }
 
 function StatusOverviewLive({ config, editMode }: WidgetProps) {
@@ -816,7 +824,7 @@ function StatusOverviewLive({ config, editMode }: WidgetProps) {
             const lc = s?.lc && s.lc > 0 ? s.lc : s?.ts;
             if (ignoredLists[c.cat]?.has(c.dp.id)) {
                 if (!opts.showIgnored) continue;
-                const live = evaluateItem(cellDp(c.dp), s?.val ?? null, c.cat, opts, lc, true);
+                const live = evaluateItem(cellDp(c.dp), s?.val ?? null, c.cat, opts, lc, true, t);
                 if (live) out.push(ignoredItem(live));
                 continue;
             }
@@ -824,24 +832,25 @@ function StatusOverviewLive({ config, editMode }: WidgetProps) {
             if (latchList) {
                 // The healthy row is needed too: a remembered entry whose datapoint
                 // went quiet still shows.
-                const live = evaluateItem(cellDp(c.dp), s?.val ?? null, c.cat, opts, lc, true);
+                const live = evaluateItem(cellDp(c.dp), s?.val ?? null, c.cat, opts, lc, true, t);
                 const item = applyLatch(
                     live,
                     latchList.get(c.dp.id),
                     { id: c.dp.id, name: c.dp.name, room: c.dp.rooms[0], category: c.cat },
                     showAll,
                     now,
+                    t,
                 );
                 if (item) out.push(item);
                 continue;
             }
-            const item = evaluateItem(cellDp(c.dp), s?.val ?? null, c.cat, opts, lc, showAll);
+            const item = evaluateItem(cellDp(c.dp), s?.val ?? null, c.cat, opts, lc, showAll, t);
             if (!item) continue;
             out.push(item);
         }
         out.sort((a, b) => compareItems(a, b, sortBy, opts.sortThen));
         return out;
-    }, [candidates, states, opts, sortBy, showAll, batteryInfo, cellDp, hiddenSet, latchLists, ignoredLists]);
+    }, [candidates, states, opts, sortBy, showAll, batteryInfo, cellDp, hiddenSet, latchLists, ignoredLists, t]);
 
     // ── Row cap ────────────────────────────────────────────────────────────────
     // The rows of this widget appear at runtime out of the discovered datapoints,
@@ -864,10 +873,11 @@ function StatusOverviewLive({ config, editMode }: WidgetProps) {
             name: PROBE_FILL_NAME,
             category: cat,
             severity: 'warn',
-            label: 'Geöffnet',
+            // Same text as a window/door role row (getRoleDisplay).
+            label: t('shutter.opened'),
             color: SEVERITY_COLOR.warn,
         }));
-    }, [fillCount, discoveredItems, opts]);
+    }, [fillCount, discoveredItems, opts, t]);
     const items = useMemo(() => (maxRows ? allItems.slice(0, maxRows) : allItems), [allItems, maxRows]);
     const hiddenCount = allItems.length - items.length;
     const moreRow =
@@ -1016,7 +1026,7 @@ function StatusOverviewLive({ config, editMode }: WidgetProps) {
                 }}
             >
                 <RefreshCw size={12} className="animate-spin" />
-                {total > 0 ? `${total} …` : 'Lädt…'}
+                {total > 0 ? `${total} …` : t('calendar.loading')}
             </span>
         ) : (
             <span
@@ -1034,7 +1044,9 @@ function StatusOverviewLive({ config, editMode }: WidgetProps) {
                 }
             >
                 {total > 0 ? <TriangleAlert size={12} /> : <ShieldCheck size={12} />}
-                {total > 0 ? `${total} ${total === 1 ? 'Hinweis' : 'Hinweise'}` : 'OK'}
+                {total > 0
+                    ? t(total === 1 ? 'statusOverview.hints.one' : 'statusOverview.hints.other', { n: total })
+                    : t('common.ok')}
             </span>
         );
 
@@ -1108,10 +1120,10 @@ function StatusOverviewLive({ config, editMode }: WidgetProps) {
         (!!item.latch || item.severity !== 'ok' || (item.category === 'battery' && !item.closedAt));
     const ackTitle = (item: StatusItem) =>
         item.category !== 'battery'
-            ? 'Hinweis schließen'
+            ? t('statusOverview.ack.closeHint')
             : item.latch || item.severity !== 'ok'
-              ? 'Batterie gewechselt – Hinweis schließen'
-              : 'Batterie vorsorglich gewechselt – im Verlauf eintragen';
+              ? t('statusOverview.ack.batteryChanged')
+              : t('statusOverview.ack.batteryPreventive');
 
     const actionColors = opts.latchActionColors;
     /** Buttons at the end of a row: the latch's close/snooze, then the configured actions. */
@@ -1123,7 +1135,7 @@ function StatusOverviewLive({ config, editMode }: WidgetProps) {
             buttons.push(
                 <RowButton
                     key="latch-ack"
-                    label={isBattery ? 'Gewechselt' : 'Quittieren'}
+                    label={isBattery ? t('statusOverview.btn.changed') : t('statusOverview.btn.acknowledge')}
                     title={ackTitle(item)}
                     confirm={opts.latchConfirm !== false}
                     color={actionColors?.ack || color}
@@ -1138,10 +1150,10 @@ function StatusOverviewLive({ config, editMode }: WidgetProps) {
                 buttons.push(
                     <RowButton
                         key="latch-dismiss"
-                        label="Verwerfen"
-                        title={DISMISS_TITLE}
+                        label={t('statusOverview.btn.dismiss')}
+                        title={t(DISMISS_TITLE_KEY)}
                         confirm={opts.latchConfirm !== false}
-                        confirmLabel="Wirklich verwerfen?"
+                        confirmLabel={t('statusOverview.btn.dismissConfirm')}
                         color={actionColors?.dismiss || 'var(--text-secondary)'}
                         kind="dismiss"
                         disabled={editMode}
@@ -1152,8 +1164,11 @@ function StatusOverviewLive({ config, editMode }: WidgetProps) {
                 buttons.push(
                     <RowButton
                         key="latch-snooze"
-                        label="Später"
-                        title={`Zurückstellen um ${snoozeDays} ${snoozeDays === 1 ? 'Tag' : 'Tage'}`}
+                        label={t('statusOverview.btn.later')}
+                        title={t(
+                            snoozeDays === 1 ? 'statusOverview.snoozeTitle.one' : 'statusOverview.snoozeTitle.other',
+                            { n: snoozeDays },
+                        )}
                         color={actionColors?.snooze || 'var(--text-secondary)'}
                         kind="snooze"
                         disabled={editMode}
@@ -1166,8 +1181,8 @@ function StatusOverviewLive({ config, editMode }: WidgetProps) {
             buttons.push(
                 <RowButton
                     key="unignore"
-                    label="Aufnehmen"
-                    title="Nicht mehr ignorieren – wird wieder gemerkt und angezeigt"
+                    label={t('statusOverview.btn.unignore')}
+                    title={t('statusOverview.unignoreTitle')}
                     color="var(--text-secondary)"
                     kind="unignore"
                     disabled={editMode}
@@ -1178,10 +1193,10 @@ function StatusOverviewLive({ config, editMode }: WidgetProps) {
             buttons.push(
                 <RowButton
                     key="ignore"
-                    label="Ignorieren"
-                    title="Nie mehr melden – für Fehlalarme"
+                    label={t('statusOverview.btn.ignore')}
+                    title={t('statusOverview.ignoreTitle')}
                     confirm
-                    confirmLabel="Wirklich ignorieren?"
+                    confirmLabel={t('statusOverview.btn.ignoreConfirm')}
                     color={actionColors?.ignore || 'var(--text-secondary)'}
                     kind="ignore"
                     disabled={editMode}
@@ -1234,17 +1249,19 @@ function StatusOverviewLive({ config, editMode }: WidgetProps) {
                 if (item.ignored) return null;
                 if (item.latch)
                     return item.latch.since
-                        ? `${longText ? 'gemeldet seit' : 'seit'} ${formatDay(item.latch.since)}`
+                        ? t(longText ? 'statusOverview.since.reportedDay' : 'statusOverview.since.day', {
+                              day: formatDay(item.latch.since, t),
+                          })
                         : null;
-                return sinceCats.includes(item.category) && item.lc ? formatSince(item.lc) : null;
+                return sinceCats.includes(item.category) && item.lc ? formatSince(item.lc, t) : null;
             case 'facts':
                 // Without the day: that is the "since" part's job. The two-line row has the
                 // room for the longer wording.
-                return latchFacts(item, false, longText).join(' · ') || null;
+                return latchFacts(item, false, longText, t).join(' · ') || null;
             case 'batteryType':
                 return batteryLabelFor(item);
             case 'value':
-                return (longText ? readingFor(item) : item.label) || null;
+                return (longText ? readingFor(item, t) : item.label) || null;
             default:
                 return null;
         }
@@ -1521,7 +1538,7 @@ function StatusOverviewLive({ config, editMode }: WidgetProps) {
                             textAlign: p.key === 'value' ? 'right' : undefined,
                         }}
                     >
-                        {TABLE_HEADER_LABELS[p.key]}
+                        {tableHeaderLabel(p.key, t)}
                     </span>
                 ))}
                 {tableHasButtons && <span />}
@@ -1566,10 +1583,10 @@ function StatusOverviewLive({ config, editMode }: WidgetProps) {
                 buttons.push(
                     <TwoLineButton
                         key="latch-dismiss"
-                        label="Verwerfen"
-                        title={DISMISS_TITLE}
+                        label={t('statusOverview.btn.dismiss')}
+                        title={t(DISMISS_TITLE_KEY)}
                         confirm={opts.latchConfirm !== false}
-                        confirmLabel="Wirklich verwerfen?"
+                        confirmLabel={t('statusOverview.btn.dismissConfirm')}
                         tone="neutral"
                         color={actionColors?.dismiss}
                         kind="dismiss"
@@ -1581,8 +1598,16 @@ function StatusOverviewLive({ config, editMode }: WidgetProps) {
                 buttons.push(
                     <TwoLineButton
                         key="latch-snooze"
-                        label={`${snoozeDays} ${snoozeDays === 1 ? 'Tag' : 'Tage'} später`}
-                        title={`Zurückstellen um ${snoozeDays} ${snoozeDays === 1 ? 'Tag' : 'Tage'}`}
+                        label={t(
+                            snoozeDays === 1
+                                ? 'statusOverview.btn.laterDays.one'
+                                : 'statusOverview.btn.laterDays.other',
+                            { n: snoozeDays },
+                        )}
+                        title={t(
+                            snoozeDays === 1 ? 'statusOverview.snoozeTitle.one' : 'statusOverview.snoozeTitle.other',
+                            { n: snoozeDays },
+                        )}
                         tone="neutral"
                         color={actionColors?.snooze}
                         kind="snooze"
@@ -1594,10 +1619,12 @@ function StatusOverviewLive({ config, editMode }: WidgetProps) {
             buttons.push(
                 <TwoLineButton
                     key="latch-ack"
-                    label={isBattery ? 'Gewechselt' : 'Quittieren'}
+                    label={isBattery ? t('statusOverview.btn.changed') : t('statusOverview.btn.acknowledge')}
                     title={ackTitle(item)}
                     confirm={opts.latchConfirm !== false}
-                    confirmLabel={isBattery ? 'Wirklich gewechselt?' : 'Wirklich quittieren?'}
+                    confirmLabel={
+                        isBattery ? t('statusOverview.btn.changedConfirm') : t('statusOverview.btn.acknowledgeConfirm')
+                    }
                     tone="confirm"
                     color={actionColors?.ack}
                     kind="ack"
@@ -1610,8 +1637,8 @@ function StatusOverviewLive({ config, editMode }: WidgetProps) {
             buttons.push(
                 <TwoLineButton
                     key="unignore"
-                    label="Aufnehmen"
-                    title="Nicht mehr ignorieren – wird wieder gemerkt und angezeigt"
+                    label={t('statusOverview.btn.unignore')}
+                    title={t('statusOverview.unignoreTitle')}
                     tone="neutral"
                     kind="unignore"
                     disabled={editMode}
@@ -1622,10 +1649,10 @@ function StatusOverviewLive({ config, editMode }: WidgetProps) {
             buttons.push(
                 <TwoLineButton
                     key="ignore"
-                    label="Ignorieren"
-                    title="Nie mehr melden – für Fehlalarme"
+                    label={t('statusOverview.btn.ignore')}
+                    title={t('statusOverview.ignoreTitle')}
                     confirm
-                    confirmLabel="Wirklich ignorieren?"
+                    confirmLabel={t('statusOverview.btn.ignoreConfirm')}
                     tone="neutral"
                     color={actionColors?.ignore}
                     kind="ignore"
@@ -1654,8 +1681,9 @@ function StatusOverviewLive({ config, editMode }: WidgetProps) {
                 .map((p) =>
                     // The chip says "bis …" already — not twice in the facts.
                     snoozedUntil && p.key === 'facts'
-                        ? latchFacts(item, false, true)
-                              .filter((f) => !f.startsWith('zurückgestellt bis'))
+                        ? latchFactList(item, false, true, t)
+                              .filter((f) => f.kind !== 'snoozed')
+                              .map((f) => f.text)
                               .join(' · ') || null
                         : partText(item, p.key),
                 )
@@ -1688,7 +1716,7 @@ function StatusOverviewLive({ config, editMode }: WidgetProps) {
                         {snoozedUntil && (
                             <span
                                 className="aura-status-2l-snoozed ml-1.5 inline-flex items-center gap-1 rounded-full px-1.5 align-middle text-xs font-medium whitespace-nowrap"
-                                title={`Mit „Später“ zurückgestellt bis ${formatDay(snoozedUntil)}`}
+                                title={t('statusOverview.snoozedTitle', { day: formatDay(snoozedUntil, t) })}
                                 style={{
                                     color: 'var(--text-secondary)',
                                     border: '1px solid var(--widget-border)',
@@ -1696,7 +1724,7 @@ function StatusOverviewLive({ config, editMode }: WidgetProps) {
                                 }}
                             >
                                 <Clock size={11} aria-hidden />
-                                später · bis {formatDay(snoozedUntil)}
+                                {t('statusOverview.snoozedChip', { day: formatDay(snoozedUntil, t) })}
                             </span>
                         )}
                         {line1 && (
@@ -1766,8 +1794,8 @@ function StatusOverviewLive({ config, editMode }: WidgetProps) {
                 <p className="text-base font-semibold" style={{ color: 'var(--accent-green, #22c55e)' }}>
                     {opts.allClearText ||
                         (enabledCats.length === 1 && enabledCats[0] === 'battery'
-                            ? 'Alle Batterien in Ordnung'
-                            : 'Alles in Ordnung')}
+                            ? t('statusOverview.allClear.batteries')
+                            : t('statusOverview.allClear'))}
                 </p>
             </div>
         ) : (
@@ -1776,10 +1804,12 @@ function StatusOverviewLive({ config, editMode }: WidgetProps) {
             >
                 <ShieldCheck size={22} style={{ color: SEVERITY_COLOR.ok }} />
                 <p className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>
-                    {opts.allClearText || 'Alles in Ordnung'}
+                    {opts.allClearText || t('statusOverview.allClear')}
                 </p>
                 <p className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                    {enabledCats.map((c) => CATEGORY_META[c].label).join(' · ')} überwacht
+                    {t('statusOverview.watched', {
+                        cats: enabledCats.map((c) => t(CATEGORY_META[c].labelKey)).join(' · '),
+                    })}
                 </p>
             </div>
         );
@@ -1810,10 +1840,12 @@ function StatusOverviewLive({ config, editMode }: WidgetProps) {
         >
             <RefreshCw size={22} className="animate-spin" style={{ color: 'var(--text-secondary)' }} />
             <p className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>
-                Daten werden geladen…
+                {t('statusOverview.loadingData')}
             </p>
             <p className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                {discovered ? `${loadedStates} von ${candidates.length} Datenpunkten` : 'Datenpunkte werden gesucht'}
+                {discovered
+                    ? t('statusOverview.loadedOf', { loaded: loadedStates, total: candidates.length })
+                    : t('statusOverview.searching')}
             </p>
         </div>
     );
@@ -1994,7 +2026,8 @@ function StatusOverviewLive({ config, editMode }: WidgetProps) {
                                   const catItems = items.filter((i) => i.category === cat);
                                   if (catItems.length === 0 && !opts.showOkCategories) return null;
                                   const catAlerts = catItems.reduce((n, i) => (countsAsHint(i) ? n + 1 : n), 0);
-                                  const { Icon, label } = CATEGORY_META[cat];
+                                  const { Icon, labelKey } = CATEGORY_META[cat];
+                                  const label = t(labelKey);
                                   return (
                                       // In the table the group is transparent, so its rows join the shared grid.
                                       <div key={cat} className={table ? 'contents' : 'mb-1.5 last:mb-0'}>
@@ -2040,7 +2073,7 @@ function StatusOverviewLive({ config, editMode }: WidgetProps) {
             {moreRow}
             {editMode && discovered && candidates.length === 0 && (
                 <p className="text-[10px] mt-1 shrink-0" style={{ color: 'var(--text-secondary)', opacity: 0.6 }}>
-                    Keine passenden Datenpunkte gefunden – Kategorien/Filter prüfen.
+                    {t('statusOverview.noMatches')}
                 </p>
             )}
         </div>
@@ -2186,7 +2219,14 @@ function StatusHistoryLayout({ config, editMode }: WidgetProps) {
                     }}
                 >
                     <History size={12} />
-                    {total} {onlyBattery ? 'Wechsel' : total === 1 ? 'Eintrag' : 'Einträge'}
+                    {t(
+                        onlyBattery
+                            ? 'statusOverview.history.changes'
+                            : total === 1
+                              ? 'statusOverview.history.entries.one'
+                              : 'statusOverview.history.entries.other',
+                        { n: total },
+                    )}
                 </span>
             )}
         </StatusTitleRow>
@@ -2201,14 +2241,14 @@ function StatusHistoryLayout({ config, editMode }: WidgetProps) {
             <History size={22} style={{ color: 'var(--text-secondary)' }} />
             <p className="text-sm font-medium" style={{ color: 'var(--text-primary)' }}>
                 {!loaded
-                    ? 'Lädt…'
+                    ? t('calendar.loading')
                     : anyRecorded && maxAge
-                      ? `Keine Wechsel in den letzten ${maxAge} Tagen`
-                      : 'Noch keine Wechsel erfasst'}
+                      ? t('statusOverview.history.noneInDays', { n: maxAge })
+                      : t('statusOverview.history.none')}
             </p>
             {editMode && loaded && cats.length === 0 && (
                 <p className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                    Einen Verlauf haben Batterien, Erreichbarkeit und Alarme – eine davon einschalten.
+                    {t('statusOverview.history.enableHint')}
                 </p>
             )}
         </div>
@@ -2219,30 +2259,40 @@ function StatusHistoryLayout({ config, editMode }: WidgetProps) {
         const label = labelFor(e);
         const weak = showDuration ? weakSpan(e) : null;
         const life = showLifetime ? lifetimeSpan(e) : null;
-        const levels = formatLevels(e);
+        const levels = formatLevels(e, t);
         const isBattery = e.category === 'battery';
         const facts = [
             showRoom ? e.room : null,
             // Changed before it ever warned (#1018) — there is no weak period to tell.
-            e.preventive ? 'vorsorglich' : null,
-            weak !== null ? `${formatSpan(weak)} ${isBattery ? 'schwach' : 'gemeldet'}` : null,
-            life !== null ? `hielt ${formatSpan(life)}` : null,
+            e.preventive ? t('statusOverview.history.preventive') : null,
+            weak !== null
+                ? t(isBattery ? 'statusOverview.history.weakFor' : 'statusOverview.history.reportedFor', {
+                      span: formatSpan(weak, t),
+                  })
+                : null,
+            life !== null ? t('statusOverview.history.lasted', { span: formatSpan(life, t) }) : null,
             levels,
         ].filter(Boolean) as string[];
         const reasonAuto = e.reason === 'auto';
-        const reasonText = reasonAuto ? 'automatisch' : 'per Knopf';
+        const reasonText = reasonAuto
+            ? t('statusOverview.history.reasonAuto')
+            : t('statusOverview.history.reasonButton');
         const rowProps = rowPopup.row(e.id, label);
         const tip = [
-            `${isBattery ? 'Gewechselt' : 'Geschlossen'} am ${formatDateTime(e.closedAt)}`,
+            t(isBattery ? 'statusOverview.history.changedAt' : 'statusOverview.history.closedAt', {
+                date: formatDateTime(e.closedAt, t),
+            }),
             e.preventive
-                ? 'vorsorglich gewechselt – ohne vorherige Warnung'
+                ? t('statusOverview.history.preventiveTip')
                 : e.since
-                  ? `${isBattery ? 'schwach' : 'gemeldet'} seit ${formatDateTime(e.since)}`
+                  ? t(isBattery ? 'statusOverview.history.weakSince' : 'statusOverview.history.reportedSince', {
+                        date: formatDateTime(e.since, t),
+                    })
                   : null,
-            e.prevClosedAt ? `vorheriger Wechsel ${formatDateTime(e.prevClosedAt)}` : null,
-            reasonAuto ? 'automatisch erkannt (Spannungs-/Prozentsprung)' : 'per Knopf bestätigt',
-            (e.count ?? 1) > 1 ? `${e.count}× gemeldet` : null,
-            e.imported ? 'aus dem alten Batterie-Verlauf übernommen' : null,
+            e.prevClosedAt ? t('statusOverview.history.prevChange', { date: formatDateTime(e.prevClosedAt, t) }) : null,
+            reasonAuto ? t('statusOverview.history.reasonAutoTip') : t('statusOverview.history.reasonButtonTip'),
+            (e.count ?? 1) > 1 ? t('statusOverview.history.countReported', { n: e.count ?? 1 }) : null,
+            e.imported ? t('statusOverview.history.imported') : null,
         ]
             .filter(Boolean)
             .join('\n');
@@ -2272,7 +2322,7 @@ function StatusHistoryLayout({ config, editMode }: WidgetProps) {
                             {label}
                         </span>
                         <span className="shrink-0 text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                            {formatAgo(e.closedAt, now)}
+                            {formatAgo(e.closedAt, now, t)}
                         </span>
                     </div>
                     {(facts.length > 0 || showReason) && (
@@ -2302,10 +2352,10 @@ function StatusHistoryLayout({ config, editMode }: WidgetProps) {
                 </div>
                 <RowButton
                     label={<RotateCcw size={11} className="block my-px" />}
-                    ariaLabel="Wieder öffnen"
-                    title="Wieder öffnen – versehentlich bestätigt? Holt den Hinweis zurück in die Liste"
+                    ariaLabel={t('statusOverview.history.reopen')}
+                    title={t('statusOverview.history.reopenTitle')}
                     confirm
-                    confirmLabel="Wirklich?"
+                    confirmLabel={t('statusOverview.confirm')}
                     color="var(--text-secondary)"
                     disabled={editMode}
                     onRun={() => {
