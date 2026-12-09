@@ -18,6 +18,7 @@ import { useT } from '../../../../i18n';
 import { Toggle } from '../shared/SettingControls';
 import { Btn, Card, Chip, IconBtn, InlineEdit, inputCls, inputStyle } from './pieces';
 import { layoutIconNode, sectionIconNode } from './LayoutTree';
+import { WidgetsCard, eachWidget } from './AccessWidgets';
 
 interface ViewRef {
     layoutId: string;
@@ -38,18 +39,6 @@ function widgetCodes(w: WidgetConfig): string[] {
     if (hasPin(w) && w.pinCode && !out.includes(w.pinCode)) out.push(w.pinCode);
     if (w.type === 'alarm' && o.pinCheck === 'aura' && typeof o.pinCode === 'string' && o.pinCode) out.push(o.pinCode);
     return out;
-}
-
-/** Every widget object below `node` — tab widgets, inline group children, device-card children. */
-function eachWidget(node: unknown, visit: (w: WidgetConfig) => void, depth = 0): void {
-    if (!node || typeof node !== 'object' || depth > 40) return;
-    if (Array.isArray(node)) {
-        for (const x of node) eachWidget(x, visit, depth + 1);
-        return;
-    }
-    const o = node as Record<string, unknown>;
-    if (typeof o.id === 'string' && typeof o.type === 'string' && 'gridPos' in o) visit(o as unknown as WidgetConfig);
-    for (const v of Object.values(o)) if (v && typeof v === 'object') eachWidget(v, visit, depth + 1);
 }
 
 /** Every view that puts itself behind a named PIN, by PIN id. Tabs of a protected section are covered by it. */
@@ -172,6 +161,8 @@ export function AccessDetail() {
                     <LayoutRows key={l.id} layout={l} onlyProtected={onlyProtected} />
                 ))}
             </Card>
+
+            <WidgetsCard layouts={layouts} groupDefs={groupDefs} />
         </div>
     );
 }
