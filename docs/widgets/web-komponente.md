@@ -17,12 +17,12 @@ je Komponente:
 
 ![Gruppe Web-Komponenten im Dialog Neues Widget](assets/web-komponente/gruppe.png)
 
-| Eintrag | Bedeutung |
-| --- | --- |
-| Name + Adapter (z. B. **Kalender** · `fullcalendar`) | Komponente eines installierten Adapters, mit Aura getestet |
-| … · **nicht getestet** | automatisch aufgenommen, noch nicht mit Aura geprüft — funktioniert meist, ohne Gewähr |
-| … · **Adapter fehlt** (ausgegraut) | Adapter nicht installiert oder zu alt — lässt sich trotzdem platzieren; die Komponente ist Aura bekannt oder steht im Repository (siehe unten) |
-| **Andere Web-Komponente …** | der Typ ohne Vorauswahl, die Komponente wird in den Einstellungen gewählt |
+| Eintrag                                              | Bedeutung                                                                                                                                      |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Name + Adapter (z. B. **Kalender** · `fullcalendar`) | Komponente eines installierten Adapters, mit Aura getestet                                                                                     |
+| … · **nicht getestet**                               | automatisch aufgenommen, noch nicht mit Aura geprüft — funktioniert meist, ohne Gewähr                                                         |
+| … · **Adapter fehlt** (ausgegraut)                   | Adapter nicht installiert oder zu alt — lässt sich trotzdem platzieren; die Komponente ist Aura bekannt oder steht im Repository (siehe unten) |
+| **Andere Web-Komponente …**                          | der Typ ohne Vorauswahl, die Komponente wird in den Einstellungen gewählt                                                                      |
 
 Mit Aura getestet (auch ohne Adapter im Dialog): **Fluss-Diagramm** (`flow` ab 0.2.0),
 **Kalender** (`fullcalendar` ab 3.4.1), **RTSP Camera** und **Snapshot Camera** (`cameras` ab 3.4.0). Die Suche findet Komponenten auch über den Adapter-Namen
@@ -54,16 +54,16 @@ Adressen von Manifest und Modul, damit keine alte Datei aus dem Browser-Cache ko
 
 ## Einstellungen
 
-| Option | | |
-| --- | --- | --- |
-| `wcTag` | Komponente | Tag des Elements, z. B. `iob-flow-diagram` |
-| `wcAdapter` | — | Adapter der Komponente, z. B. `flow`; nur wichtig, wenn zwei Adapter denselben Tag anbieten |
-| `wcSettings` | Einstellungen der Komponente | `{ schlüssel: wert }` — welche Felder es gibt, legt die Komponente fest |
-| `wcTitleSource` | Titel aus | `aura` (Standard) = Widget-Titel · `component` = Name, den die Komponente meldet |
-| `wcIconSource` | Icon aus | `aura` (Standard) = Widget-Icon · `component` = Bild der Komponente bzw. ihres Manifests |
-| `wcClick` | Klick auf die Komponente | `off` · `component` — siehe [Klick](#klick) |
-| `wcValueDp` | Wert-Datenpunkt | Datenpunkt für den Wert, den die Komponente bearbeitet — siehe [Wert-Datenpunkt](#wert-datenpunkt); leer = keiner |
-| `autoHeight` | Höhe automatisch an Inhalt anpassen (Darstellung) | Kachel wächst und schrumpft mit dem Inhalt der Komponente — nur bei Komponenten, deren Manifest `size.autoHeight` angibt; sonst ausgegraut |
+| Option          |                                                   |                                                                                                                                            |
+| --------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `wcTag`         | Komponente                                        | Tag des Elements, z. B. `iob-flow-diagram`                                                                                                 |
+| `wcAdapter`     | —                                                 | Adapter der Komponente, z. B. `flow`; nur wichtig, wenn zwei Adapter denselben Tag anbieten                                                |
+| `wcSettings`    | Einstellungen der Komponente                      | `{ schlüssel: wert }` — welche Felder es gibt, legt die Komponente fest                                                                    |
+| `wcTitleSource` | Titel aus                                         | `aura` (Standard) = Widget-Titel · `component` = Name, den die Komponente meldet                                                           |
+| `wcIconSource`  | Icon aus                                          | `aura` (Standard) = Widget-Icon · `component` = Bild der Komponente bzw. ihres Manifests                                                   |
+| `wcClick`       | Klick auf die Komponente                          | `off` · `component` — siehe [Klick](#klick)                                                                                                |
+| `wcValueDp`     | Wert-Datenpunkt                                   | Datenpunkt für den Wert, den die Komponente bearbeitet — siehe [Wert-Datenpunkt](#wert-datenpunkt); leer = keiner                          |
+| `autoHeight`    | Höhe automatisch an Inhalt anpassen (Darstellung) | Kachel wächst und schrumpft mit dem Inhalt der Komponente — nur bei Komponenten, deren Manifest `size.autoHeight` angibt; sonst ausgegraut |
 
 Unter der Auswahl zeigt der Editor die Einstellungen der gewählten Komponente: Textfelder,
 Zahlen, Schalter, Farben, Auswahllisten, Datenpunkte, Objekte und Adapter-Instanzen — so, wie
@@ -80,25 +80,25 @@ von Hand eintragen.
 Titel und Icon zeichnet immer Aura in der Titelzeile des Widgets (`showTitle`, `showIcon`) — die
 Komponente nie einen zweiten Titel darüber.
 
-| Feld der Komponente | im Editor | übernimmt |
-| --- | --- | --- |
-| Text-Feld `title` (z. B. **Name** der Kameras) | ausgegraut mit Grund | Widget-Titel |
-| **Bei Klick groß öffnen** (Fluss-Diagramm) | ausgegraut mit Grund | **Vollbild-Knopf** unter **Darstellung** |
+| Feld der Komponente                            | im Editor            | übernimmt                                |
+| ---------------------------------------------- | -------------------- | ---------------------------------------- |
+| Text-Feld `title` (z. B. **Name** der Kameras) | ausgegraut mit Grund | Widget-Titel                             |
+| **Bei Klick groß öffnen** (Fluss-Diagramm)     | ausgegraut mit Grund | **Vollbild-Knopf** unter **Darstellung** |
 
-| Titel aus / Icon aus | Titel | Icon |
-| --- | --- | --- |
-| **Aura (Widget)** | Widget-Titel | Widget-Icon |
-| **Komponente** | Name, den die Komponente meldet (z. B. Kameraname aus dem Adapter); sonst Widget-Titel | Bild, das die Komponente meldet; sonst Bild aus dem Manifest; sonst Widget-Icon |
+| Titel aus / Icon aus | Titel                                                                                  | Icon                                                                            |
+| -------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| **Aura (Widget)**    | Widget-Titel                                                                           | Widget-Icon                                                                     |
+| **Komponente**       | Name, den die Komponente meldet (z. B. Kameraname aus dem Adapter); sonst Widget-Titel | Bild, das die Komponente meldet; sonst Bild aus dem Manifest; sonst Widget-Icon |
 
 Stand in einem älteren Widget noch ein Name in den Einstellungen der Komponente, bietet der Editor
 **Als Widget-Titel übernehmen** oder **Verwerfen** an.
 
 ## Klick
 
-| Klick auf die Komponente | Verhalten |
-| --- | --- |
-| **Aus** (Standard) | Die Komponente bekommt weder Klicks noch Tasten. Ein Klick gehört dem Widget: es gilt seine **Aktion** wie bei jedem Widget — ohne Aktion passiert nichts. |
-| **Komponente** | Die Komponente bedient sich selbst (Knöpfe, eigener Dialog). Eine **Aktion** des Widgets bleibt still. Nötig für bedienbare Komponenten wie Kalender oder Fluss-Diagramm. |
+| Klick auf die Komponente | Verhalten                                                                                                                                                                 |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Aus** (Standard)       | Die Komponente bekommt weder Klicks noch Tasten. Ein Klick gehört dem Widget: es gilt seine **Aktion** wie bei jedem Widget — ohne Aktion passiert nichts.                |
+| **Komponente**           | Die Komponente bedient sich selbst (Knöpfe, eigener Dialog). Eine **Aktion** des Widgets bleibt still. Nötig für bedienbare Komponenten wie Kalender oder Fluss-Diagramm. |
 
 ## Wert-Datenpunkt
 
@@ -188,3 +188,26 @@ Pakets. Aura lädt das Manifest
 und das Modul über `/adapter/<adapter>/…`; Komponenten mit React importieren
 `/lib/esm/react-19.js` bzw. `react-18.js` — beides liefert unter `/aura/` der web-Adapter (ab 9.2.0; bei älteren
 liefert Aura es selbst), am veralteten eigenen Port Aura.
+
+### Größe im Manifest → Rasterzellen
+
+`size.width`/`size.height` sind die Fläche des **Elements** — ohne den Innenabstand des Widgets.
+Ein neues Widget bekommt daraus (ab 2 Zellen, gerundet):
+
+| Richtung | Zellen                                                                  |
+| -------- | ----------------------------------------------------------------------- |
+| Breite   | `round((width + 2·Innenabstand + Abstand) / (Spaltenbreite + Abstand))` |
+| Höhe     | `round((height + 2·Innenabstand + Abstand) / (Zeilenhöhe + Abstand))`   |
+
+Umgekehrt, für `w × h` Zellen: `width = w·Spaltenbreite + (w−1)·Abstand − 2·Innenabstand`, `height`
+entsprechend mit der Zeilenhöhe. Spaltenbreite/Zeilenhöhe = **Rastergröße (Spalte/Zeile)**, Abstand =
+**Abstand zwischen Widgets**, Innenabstand = **Innenabstand der Widgets** (Standard 20 / 20 / 10 / 16 px).
+
+| Zellen  | `width` × `height` im Manifest (Standardraster) |
+| ------- | ----------------------------------------------- |
+| 33 × 21 | 948 × 588                                       |
+| 10 × 6  | 258 × 138                                       |
+
+Die Höhe in px ist damit fest. Die Breite nicht: Bei fester Rasterbreite dehnt Aura die Spalten, bis
+sie das Fenster füllen (eine Spalte ist dann etwas breiter als die eingestellte Spaltenbreite), bei
+fließender Breite ohnehin — die Zellenzahl bleibt, die px-Breite folgt dem Fenster.
