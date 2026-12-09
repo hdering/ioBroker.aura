@@ -230,17 +230,22 @@ export function useWebComponentCatalog(): {
     return { components, loading, reload };
 }
 
-let socketBridge: Promise<WebComponentSocket> | null = null;
+const socketBridges = new Map<string, Promise<WebComponentSocket>>();
 
-/** The `socket` property for every element: Aura's socket in the shape of a socket-client `Connection` */
-export function getWebComponentSocket(): Promise<WebComponentSocket> {
+/**
+ * The `socket` property for every element: Aura's socket in the shape of a socket-client `Connection`.
+ * Its `systemLang` is the language of Aura's frontend, not the one in `system.config`: a component
+ * translates into `systemLang` (`this.text()`), and it has to speak the language of the page around it
+ * - ioBroker on French, Aura on English showed English widgets beside German or French components.
+ * One bridge per language; a language switch hands every element a new socket, and it draws again.
+ *
+ * @param lang language of the frontend
+ */
+export function getWebComponentSocket(lang: string): Promise<WebComponentSocket> {
+    let socketBridge = socketBridges.get(lang);
     if (!socketBridge) {
-        socketBridge = (async () => {
-            const sys = (await getObjectDirect('system.config').catch(() => null)) as {
-                common?: { language?: string };
-            } | null;
-            const lang = sys?.common?.language || 'en';
-            return createWebComponentSocket(
+        socketBridge = Promise.resolve(
+            createWebComponentSocket(
                 {
                     subscribeState: (id, cb) =>
                         subscribeStateDirect(id, (state, stateId) => cb(state as unknown as HostState, stateId)),
@@ -286,8 +291,9 @@ export function getWebComponentSocket(): Promise<WebComponentSocket> {
                     },
                 },
                 lang,
-            );
-        })();
+            ),
+        );
+        socketBridges.set(lang, socketBridge);
     }
     return socketBridge;
 }

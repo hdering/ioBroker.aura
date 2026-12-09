@@ -4192,6 +4192,35 @@ export const de = {
         'Die Komponente bedient Klicks selbst (eigene Knöpfe, eigener Dialog im Aura-Popup). Eine Klick-Aktion des Widgets bleibt still.',
     'wc.click.offHint':
         'Die Komponente reagiert nicht auf Klicks. Ein Klick gehört dem Widget – eine Klick-Aktion wie bei jedem Widget unter „Aktion“ einstellen.',
+
+    // ── Adapter-Status widget ──
+    'adapterStatus.title': 'Adapter-Status',
+    'adapterStatus.filter.all': 'Alle',
+    'adapterStatus.filter.enabled': 'Aktiv',
+    'adapterStatus.filter.running': 'Läuft',
+    'adapterStatus.filter.scheduled': 'Geplant',
+    'adapterStatus.filter.stopped': 'Gestoppt',
+    'adapterStatus.filter.disabled': 'Deaktiviert',
+    'adapterStatus.filter.updates': 'Updates',
+    'adapterStatus.state.running': 'läuft',
+    'adapterStatus.state.scheduled': 'geplant',
+    'adapterStatus.state.stopped': 'gestoppt',
+    'adapterStatus.state.disabled': 'deaktiviert',
+    'adapterStatus.updateAvailable': 'Update verfügbar: {version}',
+    'adapterStatus.restart': 'Neustart',
+    'adapterStatus.restartDisabled': 'Adapter ist deaktiviert',
+    'adapterStatus.installUpdate': 'Update auf v{version} installieren',
+    'adapterStatus.restartAction': 'Neustart {id}',
+    'adapterStatus.updateAction': 'Update {adapter}',
+    'adapterStatus.noAnswer':
+        '{label}: keine Antwort von {instance} (30 s) — läuft die aura-Instanz mit dem neuen Code?',
+    'adapterStatus.permissionDenied': 'Berechtigung verweigert (Anonymous-User braucht sendTo-Rechte)',
+    'adapterStatus.failed': 'fehlgeschlagen',
+    'adapterStatus.updateCount': '{n} Update',
+    'adapterStatus.updatesCount': '{n} Updates',
+    'adapterStatus.loading': 'Lade Instanzen…',
+    'adapterStatus.noMatches': 'Keine Treffer',
+    'adapterStatus.notConnected': 'Nicht verbunden',
 } as const;
 
 export type TranslationKey = keyof typeof de;

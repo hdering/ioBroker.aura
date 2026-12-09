@@ -14,20 +14,15 @@ import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { NS } from '../../utils/namespace';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
 import { useScaledPx } from '../../contexts/UiScaleContext';
+import { useT, type TranslationKey } from '../../i18n';
+import { useConfigStore } from '../../store/configStore';
 
 // ── Types ───────────────────────────────────────────────────────────────────
 
 type FilterMode = 'all' | 'enabled' | 'running' | 'scheduled' | 'stopped' | 'disabled' | 'updates';
 
-const FILTER_LABELS: Record<FilterMode, string> = {
-    all: 'Alle',
-    enabled: 'Aktiv',
-    running: 'Läuft',
-    scheduled: 'Geplant',
-    stopped: 'Gestoppt',
-    disabled: 'Deaktiviert',
-    updates: 'Updates',
-};
+const FILTER_MODES: FilterMode[] = ['all', 'enabled', 'running', 'scheduled', 'stopped', 'disabled', 'updates'];
+const filterLabelKey = (f: FilterMode) => `adapterStatus.filter.${f}` as TranslationKey;
 
 interface AdapterInstance {
     /** "adapter.0" (no leading "system.adapter.") */
@@ -57,15 +52,18 @@ const DEFAULT_BUTTON_SIZE = 14;
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 
-function resolveTitle(obj: ioBrokerObject, fallback: string): string {
+/** The adapter's title in the frontend language, then English, then any */
+function resolveTitle(obj: ioBrokerObject, fallback: string, lang: string): string {
     const t = (obj.common as { titleLang?: Record<string, string>; title?: string }).titleLang;
-    if (t && typeof t === 'object') return t.de ?? t.en ?? Object.values(t)[0] ?? fallback;
+    if (t && typeof t === 'object') return t[lang] ?? t.en ?? Object.values(t)[0] ?? fallback;
     const tt = (obj.common as { title?: string }).title;
     if (tt && typeof tt === 'string') return tt;
     const n = obj.common?.name;
     if (typeof n === 'string') return n;
     if (n && typeof n === 'object')
-        return (n as Record<string, string>).de ?? (n as Record<string, string>).en ?? Object.values(n)[0] ?? fallback;
+        return (
+            (n as Record<string, string>)[lang] ?? (n as Record<string, string>).en ?? Object.values(n)[0] ?? fallback
+        );
     return fallback;
 }
 
@@ -120,6 +118,7 @@ function InstanceRow({
     onRestart: (inst: AdapterInstance) => void;
     onUpdate: (inst: AdapterInstance) => void;
 }) {
+    const t = useT();
     const [busy, setBusy] = useState<'restart' | 'update' | null>(null);
 
     const isAlive = alive === true;
@@ -134,16 +133,16 @@ function InstanceRow({
     let statusLabel: string;
     let statusColor: string;
     if (!enabled) {
-        statusLabel = 'deaktiviert';
+        statusLabel = t('adapterStatus.state.disabled');
         statusColor = '#64748b';
     } else if (isAlive) {
-        statusLabel = 'läuft';
+        statusLabel = t('adapterStatus.state.running');
         statusColor = '#22c55e';
     } else if (scheduled) {
-        statusLabel = 'geplant';
+        statusLabel = t('adapterStatus.state.scheduled');
         statusColor = '#3b82f6';
     } else {
-        statusLabel = 'gestoppt';
+        statusLabel = t('adapterStatus.state.stopped');
         statusColor = '#ef4444';
     }
 
@@ -225,7 +224,7 @@ function InstanceRow({
                             title={
                                 updateInfo!.installed
                                     ? `${updateInfo!.installed} → ${updateInfo!.version}`
-                                    : `Update verfügbar: ${updateInfo!.version}`
+                                    : t('adapterStatus.updateAvailable', { version: updateInfo!.version })
                             }
                         >
                             ↑ {updateInfo!.version}
@@ -265,7 +264,7 @@ function InstanceRow({
                         opacity: !enabled || busy === 'restart' ? 0.4 : 1,
                         cursor: !enabled || busy ? 'default' : 'pointer',
                     }}
-                    title={enabled ? 'Neustart' : 'Adapter ist deaktiviert'}
+                    title={enabled ? t('adapterStatus.restart') : t('adapterStatus.restartDisabled')}
                 >
                     <RotateCcw size={buttonSize} className={busy === 'restart' ? 'animate-spin' : ''} />
                 </button>
@@ -283,7 +282,7 @@ function InstanceRow({
                         opacity: busy === 'update' ? 0.5 : 1,
                         cursor: busy ? 'default' : 'pointer',
                     }}
-                    title={`Update auf v${updateInfo!.version} installieren`}
+                    title={t('adapterStatus.installUpdate', { version: updateInfo!.version })}
                 >
                     <Download size={buttonSize} className={busy === 'update' ? 'animate-bounce' : ''} />
                 </button>
@@ -295,6 +294,8 @@ function InstanceRow({
 // ── Main widget ─────────────────────────────────────────────────────────────
 
 export function AdapterStatusWidget({ config }: WidgetProps) {
+    const t = useT();
+    const lang = useConfigStore((s) => s.frontend.language ?? 'de');
     const writeLocked = useWidgetWriteLock();
     const pinGate = useWidgetPinGate();
     const o = config.options ?? {};
@@ -360,7 +361,7 @@ export function AdapterStatusWidget({ config }: WidgetProps) {
                     adapter,
                     instance,
                     name: typeof c.name === 'string' ? c.name : ((Object.values(c.name ?? {}) as string[])[0] ?? rest),
-                    title: resolveTitle(row.value, rest),
+                    title: resolveTitle(row.value, rest, lang),
                     host: (c as { host?: string }).host ?? '',
                     enabled: c.enabled === true,
                     mode: (c as { mode?: string }).mode ?? 'daemon',
@@ -376,7 +377,7 @@ export function AdapterStatusWidget({ config }: WidgetProps) {
         return () => {
             cancelled = true;
         };
-    }, [connected]);
+    }, [connected, lang]);
 
     // Subscribe to alive + connected states per instance
     const idsKey = useMemo(() => instances.map((i) => i.id).join('|'), [instances]);
@@ -446,20 +447,16 @@ export function AdapterStatusWidget({ config }: WidgetProps) {
     // Backend handler in main.js spawns `iobroker upgrade <name>` via the host's cmdExec.
     const handleResult = (label: string, result: unknown): boolean => {
         if (result && typeof result === 'object' && '__timeout' in (result as object)) {
-            setActionError(
-                `${label}: keine Antwort von ${auraInstance} (30 s) — läuft die aura-Instanz mit dem neuen Code?`,
-            );
+            setActionError(t('adapterStatus.noAnswer', { label, instance: auraInstance }));
             return false;
         }
         if (typeof result === 'string') {
-            setActionError(
-                `${label}: ${result === 'permissionError' ? 'Berechtigung verweigert (Anonymous-User braucht sendTo-Rechte)' : result}`,
-            );
+            setActionError(`${label}: ${result === 'permissionError' ? t('adapterStatus.permissionDenied') : result}`);
             return false;
         }
         const r = result as { ok?: boolean; error?: string; stderr?: string } | null;
         if (!r?.ok) {
-            setActionError(`${label}: ${r?.error ?? r?.stderr ?? 'fehlgeschlagen'}`);
+            setActionError(`${label}: ${r?.error ?? r?.stderr ?? t('adapterStatus.failed')}`);
             return false;
         }
         return true;
@@ -475,7 +472,7 @@ export function AdapterStatusWidget({ config }: WidgetProps) {
             sendToDirect(auraInstance, 'restartAdapter', { id: inst.id }),
         );
         if (result === null) return;
-        handleResult(`Neustart ${inst.id}`, result);
+        handleResult(t('adapterStatus.restartAction', { id: inst.id }), result);
     };
 
     const installUpdate = async (inst: AdapterInstance) => {
@@ -486,7 +483,8 @@ export function AdapterStatusWidget({ config }: WidgetProps) {
             sendToDirect(auraInstance, 'upgradeAdapter', { name: inst.adapter }, 5 * 60 * 1000),
         );
         if (result === null) return;
-        if (handleResult(`Update ${inst.adapter}`, result)) setRefreshTick((t) => t + 1);
+        if (handleResult(t('adapterStatus.updateAction', { adapter: inst.adapter }), result))
+            setRefreshTick((n) => n + 1);
     };
 
     // Filter + sort
@@ -559,7 +557,7 @@ export function AdapterStatusWidget({ config }: WidgetProps) {
                                     textAlign: titleAlign as React.CSSProperties['textAlign'],
                                 }}
                             >
-                                {config.title || 'Adapter-Status'}
+                                {config.title || t('adapterStatus.title')}
                             </p>
                         )}
                         <HeaderSlotsInline />
@@ -597,7 +595,9 @@ export function AdapterStatusWidget({ config }: WidgetProps) {
                 {counts.hasUpdate > 0 && (
                     <span className="flex items-center gap-1 ml-auto" style={{ color: '#f59e0b' }}>
                         <Download size="1em" />
-                        {counts.hasUpdate} Update{counts.hasUpdate === 1 ? '' : 's'}
+                        {t(counts.hasUpdate === 1 ? 'adapterStatus.updateCount' : 'adapterStatus.updatesCount', {
+                            n: counts.hasUpdate,
+                        })}
                     </span>
                 )}
             </div>
@@ -605,7 +605,7 @@ export function AdapterStatusWidget({ config }: WidgetProps) {
             {/* Filter pills */}
             {showFilter && (
                 <div className="flex items-center gap-1 flex-wrap shrink-0">
-                    {(Object.keys(FILTER_LABELS) as FilterMode[]).map((f) => {
+                    {FILTER_MODES.map((f) => {
                         const active = filter === f;
                         const count =
                             f === 'all'
@@ -640,7 +640,7 @@ export function AdapterStatusWidget({ config }: WidgetProps) {
                                     border: `1px solid ${active ? 'var(--accent)' : 'var(--app-border)'}`,
                                 }}
                             >
-                                {FILTER_LABELS[f]} <span className="opacity-70">{count}</span>
+                                {t(filterLabelKey(f))} <span className="opacity-70">{count}</span>
                             </button>
                         );
                     })}
@@ -684,7 +684,7 @@ export function AdapterStatusWidget({ config }: WidgetProps) {
                     <button
                         onClick={() => setActionError(null)}
                         className="shrink-0 opacity-70 hover:opacity-100"
-                        title="Schließen"
+                        title={t('common.close')}
                     >
                         ×
                     </button>
@@ -700,15 +700,15 @@ export function AdapterStatusWidget({ config }: WidgetProps) {
                     >
                         {connected ? (
                             instances.length === 0 ? (
-                                <>Lade Instanzen…</>
+                                <>{t('adapterStatus.loading')}</>
                             ) : (
                                 <>
                                     <AlertTriangle size={14} />
-                                    Keine Treffer
+                                    {t('adapterStatus.noMatches')}
                                 </>
                             )
                         ) : (
-                            <>Nicht verbunden</>
+                            <>{t('adapterStatus.notConnected')}</>
                         )}
                     </div>
                 ) : (

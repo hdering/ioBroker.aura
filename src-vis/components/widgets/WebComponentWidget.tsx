@@ -145,7 +145,7 @@ export function WebComponentWidget({ config, editMode }: WidgetProps) {
     const elRef = useRef<WebComponentElement | null>(null);
     const hostRef = useRef<HTMLDivElement | null>(null);
 
-    // socket: one bridge for all elements, ready once the system language is known.
+    // socket: one bridge for all elements, per language of the frontend (its systemLang).
     // With a PIN on the widget's controls (options.actionPin) the element gets a
     // wrapper whose writes wait for it — sendTo stays open, components read with it.
     const pinGate = useWidgetPinGate();
@@ -155,13 +155,13 @@ export function WebComponentWidget({ config, editMode }: WidgetProps) {
     useLayoutEffect(() => {
         if (status !== 'ready') return;
         let alive = true;
-        void getWebComponentSocket().then((socket) => {
+        void getWebComponentSocket(lang).then((socket) => {
             if (alive && elRef.current) elRef.current.socket = gated ? withPinGate(socket, pinGateRef) : socket;
         });
         return () => {
             alive = false;
         };
-    }, [status, gated]);
+    }, [status, gated, lang]);
 
     // settings: a new object only when the values changed - the element subscribes anew on each one
     // (without what the widget frame covers itself - the element keeps its defaults there)

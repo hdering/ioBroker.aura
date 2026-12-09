@@ -25,3 +25,5 @@
 - feat: Admin - "Access protection" (named PINs and everything that uses them) is now a main menu entry of its own instead of a part of Layouts; old links still lead there; a new "Protected widgets" list shows every widget with a PIN of its own, popups included - display PIN, control PIN with the guarded actions or datapoints and how long it stays open, alarm keypad - with a jump to the widget in the editor
 - fix: Calendar - events that have already ended disappear within a minute instead of staying until the next refresh (default every 30 minutes)
 - feat: Admin - the "Load times" page is no longer in the Aura admin menu, and its "Performance diagnostics" settings are hidden in the instance configuration; measuring and the Load times widget are unchanged
+- fix: Adapter status widget - texts follow the frontend language instead of always being German
+- fix: Web components - components now speak the language of the Aura frontend (`systemLang` is the frontend language, not the ioBroker system language), and switch along when it changes

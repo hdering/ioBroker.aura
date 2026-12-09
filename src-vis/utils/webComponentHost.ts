@@ -79,7 +79,7 @@ const ids = (id: string | string[]): string[] => (Array.isArray(id) ? id : [id])
  * others alone, and `unsubscribeState(id)` without a callback drops them all.
  *
  * @param api Aura's socket helpers
- * @param systemLang the language of the ioBroker system (`system.config`)
+ * @param systemLang the language the component speaks: that of the frontend, not of `system.config`
  */
 export function createWebComponentSocket(api: HostSocketApi, systemLang: string): WebComponentSocket {
     const stateSubs = new Map<string, Map<StateHandler, () => void>>();

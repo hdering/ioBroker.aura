@@ -189,6 +189,16 @@ und das Modul über `/adapter/<adapter>/…`; Komponenten mit React importieren
 `/lib/esm/react-19.js` bzw. `react-18.js` — beides liefert unter `/aura/` der web-Adapter (ab 9.2.0; bei älteren
 liefert Aura es selbst), am veralteten eigenen Port Aura.
 
+### Sprache
+
+| Text                                                             | Sprache                                                                         |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Manifest (Name, Beschreibung, Einstellungen, Dialog-Felder)      | Aura übersetzt selbst — Texte als `{ en, de, … }` angeben                       |
+| eigene Texte der Komponente (`this.text()`, `socket.systemLang`) | Sprache des **Aura-Frontends** (Einstellungen → Sprache), nicht `system.config` |
+
+`systemLang` ist `de` oder `en`; ein Sprachwechsel setzt am Element einen neuen `socket`, die
+Komponente zeichnet neu. Fehlt eine Sprache, gilt Englisch.
+
 ### Größe im Manifest → Rasterzellen
 
 `size.width`/`size.height` sind die Fläche des **Elements** — ohne den Innenabstand des Widgets.
