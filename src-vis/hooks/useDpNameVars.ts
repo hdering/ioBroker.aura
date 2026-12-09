@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { getObjectDirect } from './useIoBroker';
+import { getObjectDirect, useObjectRetryEpoch } from './useIoBroker';
 import { useConfigStore } from '../store/configStore';
 import { dpVarMap } from '../utils/popupPlaceholders';
 
@@ -34,6 +34,8 @@ export function useDpNameVars(dpId: string): Record<string, string> {
     const lang = useConfigStore((s) => s.frontend.language ?? 'de');
     const [state, setState] = useState<{ key: string; vars: Record<string, string> }>({ key: '', vars: EMPTY });
     const key = dpId ? `${lang}|${dpId}` : '';
+    // A reconnect asks again for the names that could not be read before it (#1088).
+    const retry = useObjectRetryEpoch();
 
     useEffect(() => {
         if (!dpId) return;
@@ -57,7 +59,7 @@ export function useDpNameVars(dpId: string): Record<string, string> {
         return () => {
             alive = false;
         };
-    }, [dpId, lang]);
+    }, [dpId, lang, retry]);
 
     return state.key === key ? state.vars : EMPTY;
 }
@@ -79,6 +81,8 @@ export function useDpNameVarsList(ids: string[], pattern: string | undefined): R
     const idKey = active ? ids.join('\n') : '';
     const key = idKey ? `${lang}|${idKey}` : '';
     const [state, setState] = useState<{ key: string; names: Record<string, string> }>({ key: '', names: EMPTY });
+    // A reconnect asks again for the names that could not be read before it (#1088).
+    const retry = useObjectRetryEpoch();
 
     useEffect(() => {
         if (!idKey) return;
@@ -89,16 +93,18 @@ export function useDpNameVarsList(ids: string[], pattern: string | undefined): R
             void getObjectDirect(objId).then((obj) => {
                 const name = objectNameText(obj?.common?.name, lang);
                 if (!alive || !name) return;
-                setState((prev) => ({
-                    key: own,
-                    names: { ...(prev.key === own ? prev.names : EMPTY), [objId]: name },
-                }));
+                setState((prev) =>
+                    // A rerun after a reconnect hands out the known names again: no new render.
+                    prev.key === own && prev.names[objId] === name
+                        ? prev
+                        : { key: own, names: { ...(prev.key === own ? prev.names : EMPTY), [objId]: name } },
+                );
             });
         }
         return () => {
             alive = false;
         };
-    }, [idKey, lang]);
+    }, [idKey, lang, retry]);
 
     const names = state.key === key ? state.names : EMPTY;
     return useMemo(() => {

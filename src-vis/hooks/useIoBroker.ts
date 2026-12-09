@@ -864,6 +864,8 @@ function createSocket(url: string): IoBrokerSocket {
             if (objectPatterns.has(id)) return;
             void getObjectDirect(id, { skipCache: true }).then((obj) => deliverObject(id, obj, id));
         });
+        // Names that could not be read before (a reply in the middle of the drop) ask again.
+        retryMissingObjects();
     };
 
     s.on('connect', () => handleConnected(false));
@@ -880,6 +882,8 @@ function createSocket(url: string): IoBrokerSocket {
         stateReadsInFlight = 0;
         // …and a config read must ask again after the reconnect, not wait forever.
         checkedReads.clear();
+        // …and object reads the same: whoever waits on one would wait for good (#1088).
+        abandonObjectReads();
         console.log(
             '%c Aura %c disconnected ',
             'background:#6366f1;color:#fff;font-weight:bold;border-radius:3px 0 0 3px;padding:2px 6px;',
@@ -971,6 +975,7 @@ function bounceSocket(): void {
         if (typeof old.destroy === 'function') old.destroy();
         else old.disconnect();
     }
+    abandonObjectReads();
     notifyConnection(false);
     getSocket();
 }
@@ -1187,6 +1192,48 @@ export interface ioBrokerObject {
 // for the session. Invalidated automatically by setObjectDirect / extendObjectDirect /
 // deleteObjectDirect, and kept current by the events of subscribed objects.
 const objectInflight = new Map<string, Promise<ioBrokerObject | null>>();
+// The open getObject reads with the way to end them: a read whose socket went away never
+// answers, and everyone waiting on its promise would wait for good (#1088).
+const objectPending = new Map<Promise<ioBrokerObject | null>, () => void>();
+// Last resort for a read that neither answers nor sees its socket drop. Above the 120 s
+// the warm-up gate may hold a request back.
+const OBJECT_READ_TIMEOUT = 130000;
+
+// Bumped on every (re)connect: readers that found no object ask again (useObjectRetryEpoch).
+let objectRetryEpoch = 0;
+const objectRetryListeners = new Set<(epoch: number) => void>();
+
+/** End every open object read with null (not cached), so the next call asks again. */
+function abandonObjectReads(): void {
+    const ends = Array.from(objectPending.values());
+    objectPending.clear();
+    objectInflight.clear();
+    ends.forEach((end) => end());
+}
+
+/** After a (re)connect: forget the objects found missing, they may only have been
+ *  unreadable in the moment, and tell the name readers to ask again (#1088). */
+function retryMissingObjects(): void {
+    objectCache.forEach((obj, id) => {
+        if (obj === null) objectCache.delete(id);
+    });
+    objectRetryEpoch++;
+    objectRetryListeners.forEach((fn) => fn(objectRetryEpoch));
+}
+
+/** Changes on every (re)connect - an effect that reads objects lists it in its
+ *  dependencies to fill in what it could not read before the connection broke. */
+export function useObjectRetryEpoch(): number {
+    const [epoch, setEpoch] = useState(objectRetryEpoch);
+    useEffect(() => {
+        setEpoch(objectRetryEpoch);
+        objectRetryListeners.add(setEpoch);
+        return () => {
+            objectRetryListeners.delete(setEpoch);
+        };
+    }, []);
+    return epoch;
+}
 
 export function invalidateObjectCache(id?: string): void {
     if (id) {
@@ -1211,14 +1258,31 @@ export function getObjectDirect(id: string, opts?: { skipCache?: boolean }): Pro
         const inflight = objectInflight.get(id);
         if (inflight) return inflight;
     }
+    let settled = false;
+    // eslint-disable-next-line prefer-const -- set after `finish`, which clears it
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let resolveRead: (obj: ioBrokerObject | null) => void = () => {};
     const p = new Promise<ioBrokerObject | null>((resolve) => {
-        getSocket().emit('getObject', id, (_err: unknown, obj: ioBrokerObject | null) => {
-            objectCache.set(id, obj ?? null);
-            objectInflight.delete(id);
-            resolve(obj ?? null);
-        });
+        resolveRead = resolve;
     });
+    const finish = (obj: ioBrokerObject | null): void => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        objectPending.delete(p);
+        if (objectInflight.get(id) === p) objectInflight.delete(id);
+        resolveRead(obj);
+    };
+    timer = setTimeout(() => finish(null), OBJECT_READ_TIMEOUT);
+    objectPending.set(p, () => finish(null));
     objectInflight.set(id, p);
+    getSocket().emit('getObject', id, (err: unknown, obj: ioBrokerObject | null) => {
+        // An error (not connected, not yet authenticated …) says nothing about the object:
+        // don't remember it, or the name stays missing until the page is reloaded (#1088).
+        // A late answer of an abandoned read still fills the cache.
+        if (!err) objectCache.set(id, obj ?? null);
+        finish(err ? null : (obj ?? null));
+    });
     return p;
 }
 
