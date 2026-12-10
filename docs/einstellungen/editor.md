@@ -87,6 +87,10 @@ Aufruf: Editor-Toolbar (startet auf dem aktuellen Tab) · Übersicht › Widget-
 | ⚠ gelb | neue Id gibt es in ioBroker (noch) nicht – wird trotzdem ersetzt |
 | Ersetzen | ein Schritt `Rückgängig`; wirksam nach `Speichern` |
 
+Aus der Übersicht geöffnet:
+
+![](./assets/editor-dp-ersetzen-uebersicht.png)
+
 ## Widget bearbeiten: Aufbau
 
 Alle Bereiche starten eingeklappt; ein Bereich ohne Inhalt entfällt.
