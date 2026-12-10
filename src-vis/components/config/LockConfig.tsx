@@ -10,7 +10,7 @@
  * Verhalten: confirmation per action (open: on by default).
  */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ScanSearch } from 'lucide-react';
+import { RotateCcw, ScanSearch } from 'lucide-react';
 import type { WidgetConfig } from '../../types';
 import { useT } from '../../i18n';
 import type { TranslationKey } from '../../i18n';
@@ -18,9 +18,13 @@ import { ConfigSection, SubGroup } from './ConfigSection';
 import { StatusDpField } from './StatusDpField';
 import { ToggleRow } from './VisibleFieldsSection';
 import { Unavailable } from './Unavailable';
+import { IconButton } from './ConditionEditor';
+import { ColorPicker } from '../common/ColorPicker';
 import { getObjectDirect, getObjectViewDirect } from '../../hooks/useIoBroker';
 import {
     DEFAULT_LOCK_PRESET,
+    LOCK_STATES,
+    LOCK_STATE_DEFAULTS,
     LOCK_PRESET_IDS,
     LOCK_READ_OPTION,
     LOCK_WRITE_OPTION,
@@ -31,6 +35,7 @@ import {
     type LockAction,
     type LockDpEntry,
     type LockReadMap,
+    type LockState,
 } from '../../utils/lock';
 
 interface Props {
@@ -49,6 +54,14 @@ const inputCls = 'w-full text-xs rounded-lg px-2.5 py-2 focus:outline-none';
 const labelCls = 'text-[11px] mb-1 block';
 const labelSty = { color: 'var(--text-secondary)' };
 
+const STATE_LABEL: Record<LockState, TranslationKey> = {
+    locked: 'lock.state.locked',
+    unlocked: 'lock.state.unlocked',
+    open: 'lock.state.open',
+    moving: 'lock.state.moving',
+    jammed: 'lock.state.jammed',
+    unknown: 'lock.state.unknown',
+};
 const READ_LABEL: Record<keyof LockReadMap, TranslationKey> = {
     locked: 'lock.state.locked',
     unlocked: 'lock.state.unlocked',
@@ -301,6 +314,48 @@ export function LockConfig({ config, onConfigChange, mainDpField }: Props) {
                             />
                         </div>
                     ))}
+                </SubGroup>
+            </ConfigSection>
+
+            <ConfigSection title={t('cfg.section.look')} sectionKey="look">
+                <SubGroup title={t('cfg.lock.stateLook')}>
+                    {LOCK_STATES.map((st) => {
+                        const iconKey = `${st}Icon`;
+                        const colorKey = `${st}Color`;
+                        const d = LOCK_STATE_DEFAULTS[st];
+                        const color = o[colorKey] as string | undefined;
+                        return (
+                            <div key={st} data-aura-cfg={`lockLook-${st}`} className="flex items-center gap-1.5">
+                                <span className="text-[11px] w-20 shrink-0 truncate" style={labelSty}>
+                                    {t(STATE_LABEL[st])}
+                                </span>
+                                <IconButton
+                                    value={o[iconKey] as string | undefined}
+                                    fallback={d.icon}
+                                    placeholder={d.icon}
+                                    onChange={(v) => setO({ [iconKey]: v || undefined })}
+                                />
+                                <ColorPicker
+                                    value={color || d.color}
+                                    unset={!color}
+                                    onChange={(v) => setO({ [colorKey]: v || undefined })}
+                                    title={t('cfg.lock.stateColor')}
+                                    className="w-8 h-7 rounded cursor-pointer shrink-0 p-0.5"
+                                    style={fieldSty}
+                                />
+                                <button
+                                    onClick={() => setO({ [iconKey]: undefined, [colorKey]: undefined })}
+                                    disabled={!o[iconKey] && !color}
+                                    title={t('cfg.lock.lookReset')}
+                                    aria-label={t('cfg.lock.lookReset')}
+                                    className="shrink-0 p-1 rounded hover:opacity-80 disabled:opacity-30"
+                                    style={{ color: 'var(--text-secondary)' }}
+                                >
+                                    <RotateCcw size={12} />
+                                </button>
+                            </div>
+                        );
+                    })}
                 </SubGroup>
             </ConfigSection>
 

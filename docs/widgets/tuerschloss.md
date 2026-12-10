@@ -56,4 +56,17 @@ Werte kommagetrennt. Bei einer Vorlage stehen ihre Werte ausgegraut im Editor; �
 | `confirmOpen` | `true` | Rückfrage vor Öffnen |
 | `confirmUnlock` · `confirmLock` | `false` | Rückfrage vor Entriegeln / Verriegeln |
 
+### Optik
+
+Je Zustand (`locked` · `unlocked` · `open` · `moving` · `jammed` · `unknown`) ein eigenes Symbol und eine eigene Farbe; leer = Standard. Die Farbe gilt für Symbol, Zustandstext und den hervorgehobenen Knopf.
+
+| Option | Standard |
+| --- | --- |
+| `lockedIcon` · `lockedColor` | `Lock` · grün |
+| `unlockedIcon` · `unlockedColor` | `LockOpen` · gelb |
+| `openIcon` · `openColor` | `DoorOpen` · Akzent |
+| `movingIcon` · `movingColor` | `Loader2` (dreht sich) · Akzent |
+| `jammedIcon` · `jammedColor` | `TriangleAlert` · rot |
+| `unknownIcon` · `unknownColor` | `HelpCircle` · grau |
+
 PIN nur für Öffnen: Kontextmenü › **Zugriffsschutz** › Bedienung schützen › Aktion „Öffnen (Falle ziehen)“.

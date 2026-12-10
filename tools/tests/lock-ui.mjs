@@ -237,6 +237,40 @@ id = await show({ [`${R}.bool.locked`]: true }, `${R}.bool.locked`, { lockPreset
 eq('boolean: no open action', await buttons(id), ['lock', 'unlock']);
 check('boolean: true = "Verriegelt"', (await text(id)).includes('Verriegelt'), await text(id));
 
+// ── 7. Own symbol and colour per state ───────────────────────────────────────
+id = await show({ [`${R}.look.state`]: false }, `${R}.look.state`, {
+    lockedIcon: 'Star',
+    lockedColor: 'rgb(255, 0, 255)',
+    movingIcon: 'Hourglass',
+    // A separate command DP: a write into the state DP itself would echo back at once.
+    lockCommandDp: `${R}.look.cmd`,
+});
+const look = await page.evaluate((w) => {
+    const root = document.querySelector(`.aura-widget-${w}`);
+    const icon = root?.querySelector('svg.aura-widget-icon');
+    const value = root?.querySelector('.aura-widget-value');
+    return {
+        icon: icon?.getAttribute('class') ?? '',
+        iconColor: icon ? getComputedStyle(icon).color : '',
+        valueColor: value ? getComputedStyle(value).color : '',
+    };
+}, id);
+check('own icon for "locked"', !look.icon.includes('lucide-lock') && look.icon.includes('aura-widget-icon'), look.icon);
+eq('own colour on the symbol', look.iconColor, 'rgb(255, 0, 255)');
+eq('own colour on the state text', look.valueColor, 'rgb(255, 0, 255)');
+await shot(id, 'own-look');
+await press(id, 'unlock');
+await take();
+const moving = await page.evaluate(
+    (w) => document.querySelector(`.aura-widget-${w} svg.aura-widget-icon`)?.getAttribute('class') ?? '',
+    id,
+);
+check(
+    'own "moving" icon does not spin',
+    !moving.includes('lucide-loader') && !moving.includes('lucide-lock') && !moving.includes('animate-spin'),
+    moving,
+);
+
 eq('no page errors', pageErrors, []);
 await browser.close();
 const failed = results.filter((r) => !r.ok).length;

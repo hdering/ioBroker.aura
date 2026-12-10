@@ -19,7 +19,9 @@ import type { WidgetProps } from '../../types';
 import { valueHidden, valueTextOverride } from '../../utils/conditionSet';
 import { contentPositionClass } from '../../utils/widgetUtils';
 import { formatLastChange } from '../../utils/formatLastChange';
+import { getWidgetIcon } from '../../utils/widgetIconMap';
 import {
+    LOCK_STATE_DEFAULTS,
     lockReadMap,
     lockWriteFor,
     matchesList,
@@ -37,12 +39,12 @@ import { useScaledPx } from '../../contexts/UiScaleContext';
 const PENDING_MS = 30_000;
 
 const STATE_LOOK: Record<LockState, { Icon: LucideIcon; color: string; label: TranslationKey }> = {
-    locked: { Icon: Lock, color: 'var(--accent-green, #22c55e)', label: 'lock.state.locked' },
-    unlocked: { Icon: LockOpen, color: 'var(--accent-yellow, #f59e0b)', label: 'lock.state.unlocked' },
-    open: { Icon: DoorOpen, color: 'var(--accent, #3b82f6)', label: 'lock.state.open' },
-    moving: { Icon: Loader2, color: 'var(--accent, #3b82f6)', label: 'lock.state.moving' },
-    jammed: { Icon: TriangleAlert, color: 'var(--accent-red, #ef4444)', label: 'lock.state.jammed' },
-    unknown: { Icon: HelpCircle, color: 'var(--text-secondary)', label: 'lock.state.unknown' },
+    locked: { Icon: Lock, color: LOCK_STATE_DEFAULTS.locked.color, label: 'lock.state.locked' },
+    unlocked: { Icon: LockOpen, color: LOCK_STATE_DEFAULTS.unlocked.color, label: 'lock.state.unlocked' },
+    open: { Icon: DoorOpen, color: LOCK_STATE_DEFAULTS.open.color, label: 'lock.state.open' },
+    moving: { Icon: Loader2, color: LOCK_STATE_DEFAULTS.moving.color, label: 'lock.state.moving' },
+    jammed: { Icon: TriangleAlert, color: LOCK_STATE_DEFAULTS.jammed.color, label: 'lock.state.jammed' },
+    unknown: { Icon: HelpCircle, color: LOCK_STATE_DEFAULTS.unknown.color, label: 'lock.state.unknown' },
 };
 
 const ACTION_LOOK: Record<LockAction, { Icon: LucideIcon; label: TranslationKey }> = {
@@ -136,7 +138,18 @@ export function LockWidget({ config }: WidgetProps) {
         else go();
     };
 
-    const look = STATE_LOOK[state];
+    // Own symbol and colour per state (empty = the defaults above). Read by name here,
+    // where the MCP schema generator sees them.
+    const own: Record<LockState, { icon?: string; color?: string }> = {
+        locked: { icon: o.lockedIcon as string | undefined, color: o.lockedColor as string | undefined },
+        unlocked: { icon: o.unlockedIcon as string | undefined, color: o.unlockedColor as string | undefined },
+        open: { icon: o.openIcon as string | undefined, color: o.openColor as string | undefined },
+        moving: { icon: o.movingIcon as string | undefined, color: o.movingColor as string | undefined },
+        jammed: { icon: o.jammedIcon as string | undefined, color: o.jammedColor as string | undefined },
+        unknown: { icon: o.unknownIcon as string | undefined, color: o.unknownColor as string | undefined },
+    };
+    const colorOf = (s: LockState) => own[s].color || STATE_LOOK[s].color;
+    const look = { ...STATE_LOOK[state], color: colorOf(state) };
     const stateLabel = valueHidden(config) ? '' : (valueTextOverride(config) ?? t(look.label));
     const showTitle = o.showTitle !== false;
     const showIcon = o.showIcon !== false;
@@ -160,10 +173,12 @@ export function LockWidget({ config }: WidgetProps) {
         <ConfirmOverlay text={t('lock.confirm')} detail={gate.detail} onConfirm={gate.confirm} onCancel={gate.cancel} />
     ) : null;
 
-    const StateIcon = look.Icon;
+    const StateIcon = getWidgetIcon(own[state].icon || undefined, look.Icon);
+    // Only the built-in spinner turns; an own symbol for "moving" stays still.
+    const spin = state === 'moving' && !own.moving.icon;
     const stateIcon = (size: number) => (
         <StateIcon
-            className={`aura-widget-icon${state === 'moving' ? ' animate-spin' : ''}`}
+            className={`aura-widget-icon${spin ? ' animate-spin' : ''}`}
             size={size}
             style={{ '--aura-icon-color': look.color, color: look.color, flexShrink: 0 }}
         />
@@ -303,9 +318,9 @@ export function LockWidget({ config }: WidgetProps) {
                                 className="aura-widget-action nodrag flex-1 min-w-0 flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium hover:opacity-85 disabled:opacity-40 transition-opacity"
                                 style={{
                                     background: current
-                                        ? `color-mix(in srgb, ${STATE_LOOK[ACTION_TARGET[a]].color} 20%, var(--app-bg))`
+                                        ? `color-mix(in srgb, ${colorOf(ACTION_TARGET[a])} 20%, var(--app-bg))`
                                         : 'var(--app-bg)',
-                                    border: `1px solid ${current ? STATE_LOOK[ACTION_TARGET[a]].color : 'var(--app-border)'}`,
+                                    border: `1px solid ${current ? colorOf(ACTION_TARGET[a]) : 'var(--app-border)'}`,
                                     color: 'var(--text-primary)',
                                 }}
                             >

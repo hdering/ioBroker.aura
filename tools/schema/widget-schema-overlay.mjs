@@ -2289,6 +2289,54 @@ export const WIDGET_OPTION_NOTES = {
         showLabel: { description: 'Zustandstext (Verriegelt / Entriegelt / Geöffnet / Fährt / Blockiert) anzeigen.' },
         showIcon: { description: 'Großes Zustandssymbol anzeigen (folgt dem Zustand, nicht wählbar).' },
         showActions: { description: 'Aktions-Knöpfe anzeigen (compact: Umschalten + Öffnen als Symbol-Knöpfe).' },
+        lockedIcon: {
+            description:
+                'Symbol im Zustand „verriegelt“ (Lucide-Name, Iconify-ID oder iob:<adapter>/<pfad>). Leer = Lock.',
+        },
+        lockedColor: {
+            description:
+                'Farbe im Zustand „verriegelt“ für Symbol, Zustandstext und hervorgehobenen Knopf; am besten var(--accent-…). Leer = grün.',
+        },
+        unlockedIcon: {
+            description:
+                'Symbol im Zustand „entriegelt“ (Lucide-Name, Iconify-ID oder iob:<adapter>/<pfad>). Leer = LockOpen.',
+        },
+        unlockedColor: {
+            description:
+                'Farbe im Zustand „entriegelt“ für Symbol, Zustandstext und hervorgehobenen Knopf; am besten var(--accent-…). Leer = gelb.',
+        },
+        openIcon: {
+            description:
+                'Symbol im Zustand „geöffnet“ (Lucide-Name, Iconify-ID oder iob:<adapter>/<pfad>). Leer = DoorOpen.',
+        },
+        openColor: {
+            description:
+                'Farbe im Zustand „geöffnet“ für Symbol, Zustandstext und hervorgehobenen Knopf; am besten var(--accent-…). Leer = Akzent.',
+        },
+        movingIcon: {
+            description:
+                'Symbol im Zustand „fährt“ (Lucide-Name, Iconify-ID oder iob:<adapter>/<pfad>). Leer = Loader2 drehend.',
+        },
+        movingColor: {
+            description:
+                'Farbe im Zustand „fährt“ für Symbol, Zustandstext und hervorgehobenen Knopf; am besten var(--accent-…). Leer = Akzent.',
+        },
+        jammedIcon: {
+            description:
+                'Symbol im Zustand „blockiert“ (Lucide-Name, Iconify-ID oder iob:<adapter>/<pfad>). Leer = TriangleAlert.',
+        },
+        jammedColor: {
+            description:
+                'Farbe im Zustand „blockiert“ für Symbol, Zustandstext und hervorgehobenen Knopf; am besten var(--accent-…). Leer = rot.',
+        },
+        unknownIcon: {
+            description:
+                'Symbol im Zustand „unbekannt“ (Lucide-Name, Iconify-ID oder iob:<adapter>/<pfad>). Leer = HelpCircle.',
+        },
+        unknownColor: {
+            description:
+                'Farbe im Zustand „unbekannt“ für Symbol, Zustandstext und hervorgehobenen Knopf; am besten var(--accent-…). Leer = grau.',
+        },
         showLastAction: {
             description: 'Zeile „Letzte Aktion“ anzeigen, sofern lastActionDp/lastUserDp/lastTimeDp gesetzt sind.',
         },
