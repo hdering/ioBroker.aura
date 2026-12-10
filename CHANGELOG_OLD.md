@@ -1,5 +1,9 @@
 # Changelog (older entries)
 
+## 1.9.1 (2026-11-27)
+- 🐛 **Bug fix:** Mirror - the mirror now shows its source's header (title colour and size, symbol place, header items) and can format its own header (Appearance -> Header); settings it leaves unset follow the source ([#1042](https://github.com/hdering/ioBroker.aura/issues/1042))
+- 🐛 **Bug fix:** Web component - after a reconnect the component kept the light theme instead of the dark one ([#1043](https://github.com/hdering/ioBroker.aura/issues/1043))
+
 ## 1.9.0 (2026-11-27)
 - 🌟 **New feature:** Chart (extended) - the hover tooltip can be switched off (Behavior > Tooltip on hover) ([#1040](https://github.com/hdering/ioBroker.aura/issues/1040))
 - 🌟 **New feature:** Mirror - follows the source's "fit height to content" (e.g. HTML widget); can be switched on or off for the mirror alone; new option "Same size as source" keeps the mirror at the source's width and height ([#1041](https://github.com/hdering/ioBroker.aura/issues/1041))
