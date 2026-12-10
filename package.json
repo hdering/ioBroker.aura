@@ -244,6 +244,7 @@
     "test:list-auto-number-zero": "node tools/tests/list-auto-number-zero.mjs",
     "test:list-max-rows": "node tools/tests/list-max-rows.mjs",
     "test:list-row-heights": "node tools/tests/list-row-heights.mjs",
+    "test:list-font-sizes": "node tools/tests/list-font-sizes.mjs",
     "test:list-row-density": "node tools/tests/list-row-density.mjs",
     "test:render-report": "node tools/tests/render-report.mjs",
     "test:render-probe": "node tools/tests/render-probe.mjs",

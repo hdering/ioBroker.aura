@@ -615,6 +615,7 @@ Ein `[[…]]` ohne Wert fällt auf den normalen Namen zurück. `nameFilters` (Bu
 | `showRoom`        | `false`  | zugeordnete Räume unter dem Label (nur `default`) |
 | `showDividers`    | `true`   | Trennlinien zwischen Einträgen                    |
 | `rowDensity`      | `normal` | Zeilenabstand: `compact` · `normal` · `comfortable` (nur `default`/`compact`) |
+| `labelFontSize` / `valueFontSize` | auto | Schriftgröße von Name / Wert in px für alle Zeilen. Pro Zeile: `entries[].fontSize` / `entries[].valueFontSize` (Detail-Editor → **Beschriftung**). Eine Bedingung gewinnt gegen beide |
 | `wrapText`        | `false`  | lange Labels/Werte umbrechen statt abschneiden    |
 | `labelMinPercent` | `50`     | min. Breite des Labels in % (nur bei `wrapText`)  |
 

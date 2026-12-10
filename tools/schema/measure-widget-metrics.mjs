@@ -521,6 +521,17 @@ const COUNTED = [
         ],
         // Measured factors are named above; these are the ones that are not, and
         // saying so is the point — the answer used to read as if it covered them.
+        // A font size of the list's or a row's own replaces the typography the rows
+        // were measured with — the row height follows it, by how much depends on the display.
+        voids: [
+            { path: 'labelFontSize', label: 'labelFontSize (Schriftgröße der Zeilennamen)' },
+            { path: 'valueFontSize', label: 'valueFontSize (Schriftgröße der Zeilenwerte)' },
+            { path: 'entries[].fontSize', label: 'entries[].fontSize (eigene Schriftgröße eines Zeilennamens)' },
+            {
+                path: 'entries[].valueFontSize',
+                label: 'entries[].valueFontSize (eigene Schriftgröße eines Zeilenwerts)',
+            },
+        ],
         notIncluded: [
             'Darstellung „Auto“ folgt der Rolle des Datenpunkts — gemessen ist die Wert-Zeile',
             'Filterzeile mit sichtbaren Filtern und Suchfeld',
@@ -1294,7 +1305,8 @@ const SKIP = {
     iframe: 'zeigt eine fremde Seite — die Höhe bestimmt der Inhalt, nicht das Widget',
     camera: 'Videostream, Seitenverhältnis der Kamera',
     image: 'Höhe folgt dem Bild',
-    slideshow: 'Bild füllt jede Höhe, Seitenverhältnis der Fotos; Layout "viewer" braucht zusätzlich eine Leiste (ca. 34 px)',
+    slideshow:
+        'Bild füllt jede Höhe, Seitenverhältnis der Fotos; Layout "viewer" braucht zusätzlich eine Leiste (ca. 34 px)',
     feed: 'Artikel entstehen erst zur Laufzeit aus den Feeds; Liste/Karten scrollen. "ticker" braucht eine Zeile (h 3), "single" etwa h 6',
     map: 'Karte füllt jede Höhe',
     group: 'Höhe ergibt sich aus den Kindern (groupRows)',

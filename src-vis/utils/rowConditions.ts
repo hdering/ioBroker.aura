@@ -325,7 +325,11 @@ export function condFx(part: ElementCondResult | undefined): Record<string, stri
  * exactly like a plain number does, and each of those used to build its own style
  * object and quietly forget one of the four.
  */
-export function condTextStyle(part: ElementCondResult | undefined): {
+export function condTextStyle(
+    part: ElementCondResult | undefined,
+    /** Size in px when no rule sets one — the row's or the list's own setting. */
+    baseFontSize?: number,
+): {
     fontWeight?: number;
     fontStyle?: 'italic';
     fontSize?: number;
@@ -334,7 +338,7 @@ export function condTextStyle(part: ElementCondResult | undefined): {
     return {
         fontWeight: part?.bold ? 700 : undefined,
         fontStyle: part?.italic ? 'italic' : undefined,
-        fontSize: part?.fontSize,
+        fontSize: part?.fontSize ?? (baseFontSize && baseFontSize > 0 ? baseFontSize : undefined),
         ...condFx(part),
     };
 }

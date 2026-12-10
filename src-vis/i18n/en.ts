@@ -6710,6 +6710,9 @@ export const en: Record<TranslationKey, string> = {
         'Trims the placeholder texts (e.g. "ACTUAL_TEMPERATURE" → "Temperature") — in plain text or by regex, with preview. Without a pattern of its own, <Name> is assumed.',
     'cfg.nameFilter.ownName': '(own name)',
     'cfg.list.density.label': 'Row spacing',
+    'cfg.list.font.heading': 'Text size – empty = automatic, each row can set its own',
+    'cfg.list.font.name': 'Name size (px)',
+    'cfg.list.font.value': 'Value size (px)',
     'cfg.list.density.onlyRowLayouts': 'Only in the Default and Compact layouts',
     'cfg.list.sort.firstDp': 'first DP',
     'cfg.list.sort.intro':

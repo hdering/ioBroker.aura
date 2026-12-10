@@ -14,6 +14,7 @@ import { SubDpFields } from './SubDpFields';
 import { EntryThresholdsFields } from './EntryThresholdsFields';
 import { ValueFormatRow } from '../ValueFormatRow';
 import { lookupDatapointEntry } from '../../../hooks/useDatapointList';
+import { ListFontSizeFields } from '../ListFontSizeFields';
 import { useT } from '../../../i18n';
 import type { EntrySubDp } from '../../widgets/EntrySubLine';
 import type { EntryControlConfig } from '../../widgets/entryControls';
@@ -222,6 +223,19 @@ export function AutoEntryDetail({
                     inputClassName={iCls}
                     inputStyle={iSty}
                     compact
+                />
+                <ListFontSizeFields
+                    name={entry.fontSize}
+                    value={entry.valueFontSize}
+                    placeholderName={
+                        listConfig?.options?.labelFontSize ? String(listConfig.options.labelFontSize) : undefined
+                    }
+                    placeholderValue={
+                        listConfig?.options?.valueFontSize ? String(listConfig.options.valueFontSize) : undefined
+                    }
+                    onChange={(p) => onUpdate('name' in p ? { fontSize: p.name } : { valueFontSize: p.value })}
+                    inputClassName={iCls}
+                    inputStyle={iSty}
                 />
             </DetailSection>
 

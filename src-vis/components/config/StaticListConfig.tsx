@@ -12,6 +12,7 @@ import type { ListStat } from '../../utils/listStats';
 import { ColorField } from './list/listFieldUi';
 import { ConfigSection, SubGroup } from './ConfigSection';
 import { ListDensityField } from './ListDensityField';
+import { ListFontSizeFields } from './ListFontSizeFields';
 import { VisibleFieldsSection, type VisibleField } from './VisibleFieldsSection';
 import { useT } from '../../i18n';
 import { DatapointPicker } from './DatapointPicker';
@@ -546,6 +547,12 @@ export function StaticListConfig({ config, onConfigChange }: Props) {
                         layout={config.layout}
                         value={opts.rowDensity}
                         onChange={(v) => setOpts({ rowDensity: v })}
+                    />
+                    <ListFontSizeFields
+                        heading="cfg.list.font.heading"
+                        name={opts.labelFontSize}
+                        value={opts.valueFontSize}
+                        onChange={(p) => setOpts('name' in p ? { labelFontSize: p.name } : { valueFontSize: p.value })}
                     />
                     <div>
                         <div className="flex items-center justify-between">

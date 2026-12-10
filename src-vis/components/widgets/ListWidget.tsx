@@ -117,8 +117,10 @@ export interface StaticListEntry extends EntryControlConfig {
     activeBg?: string;
     /** Per-DP entry background when off/false/0. Overrides global inactiveBg. */
     inactiveBg?: string;
-    /** Per-DP label font size in px. Falls back to per-layout default. */
+    /** Per-DP label font size in px. Falls back to options.labelFontSize, then the per-layout default. */
     fontSize?: number;
+    /** Per-DP value font size in px. Falls back to options.valueFontSize, then the per-layout default. */
+    valueFontSize?: number;
     /** Show last-change timestamp under this entry. */
     showLastChange?: boolean;
     /** Which timestamp that line shows: 'lastChange' (lc, default) or 'lastUpdate' (ts). */
@@ -209,6 +211,10 @@ export interface StaticListOptions
     sumAlign?: 'left' | 'center' | 'right';
     /** Font size of the sum line in px. Default 10. */
     sumFontSize?: number;
+    /** Font size of every row name in px; a row's own fontSize wins. Unset = per-layout default. */
+    labelFontSize?: number;
+    /** Font size of every row value in px; a row's own valueFontSize wins. Unset = per-layout default. */
+    valueFontSize?: number;
     /** Show divider lines between list entries (standard/compact layouts). Default true. */
     showDividers?: boolean;
     headerDivider?: boolean; // divider under the header row (default on)
@@ -394,6 +400,7 @@ function EntryValueBody({
     valueMaxPct,
     listTransform,
     card,
+    listValueFontSize,
     cond,
 }: {
     entry: StaticListEntry;
@@ -424,6 +431,8 @@ function EntryValueBody({
     listTransform?: ValueTransformSettings;
     /** Card layout: cells are narrow (min 90px), so width-hungry controls fill them. */
     card?: boolean;
+    /** List-wide value font size in px; the entry's own valueFontSize wins. */
+    listValueFontSize?: number;
     /** Conditional formatting for this row's value (issue #572). */
     cond?: ElementCondResult;
 }) {
@@ -451,7 +460,7 @@ function EntryValueBody({
     // A condition beats the colour scale — the scale is the default, the rule is the
     // exception. Inline weight/style also beat the Tailwind font classes below.
     const condColor = cond?.color;
-    const condFont = condTextStyle(cond);
+    const condFont = condTextStyle(cond, entry.valueFontSize ?? listValueFontSize);
     // An entry without its own scale falls back to the list-wide one; an empty
     // array counts as "none" so an imported entry cannot block the fallback.
     const entryThresholds = entry.colorThresholds?.length ? entry.colorThresholds : globalThresholds;
@@ -1371,7 +1380,7 @@ export function ListWidget({ config, editMode }: WidgetProps) {
                                     (eOn ? entry.activeBg || globalActiveBg : entry.inactiveBg || globalInactiveBg)) ||
                                 'var(--app-bg)';
                             const entryIconSize = scalePx(cIcon.iconSize ?? entry.iconSize ?? 11, uiScale);
-                            const entryFontSize = entry.fontSize;
+                            const entryFontSize = entry.fontSize ?? opts.labelFontSize;
                             const lcTs = entry.showLastChange
                                 ? lastChangeTs(states[entry.id], entry.lastChangeSource)
                                 : 0;
@@ -1442,6 +1451,7 @@ export function ListWidget({ config, editMode }: WidgetProps) {
                                             wrap={wrap}
                                             valueMaxPct={valueMaxPct}
                                             listTransform={opts}
+                                            listValueFontSize={opts.valueFontSize}
                                             card
                                         />
                                     </div>
@@ -1509,7 +1519,7 @@ export function ListWidget({ config, editMode }: WidgetProps) {
                                 rc?.row?.bg ??
                                 (eOn ? entry.activeBg || globalActiveBg : entry.inactiveBg || globalInactiveBg);
                             const entryIconSize = scalePx(cIcon.iconSize ?? entry.iconSize ?? 11, uiScale);
-                            const entryFontSize = entry.fontSize;
+                            const entryFontSize = entry.fontSize ?? opts.labelFontSize;
                             const lcTs = entry.showLastChange
                                 ? lastChangeTs(states[entry.id], entry.lastChangeSource)
                                 : 0;
@@ -1592,6 +1602,7 @@ export function ListWidget({ config, editMode }: WidgetProps) {
                                             wrap={wrap}
                                             valueMaxPct={valueMaxPct}
                                             listTransform={opts}
+                                            listValueFontSize={opts.valueFontSize}
                                         />
                                     </div>
                                     {subLineFor(entry)}
@@ -1749,7 +1760,7 @@ export function ListWidget({ config, editMode }: WidgetProps) {
                             const clickable = writable && !roleDisplay && !forceValue && (forceSwitch || isBoolLike);
 
                             const entryIconSize = scalePx(cIcon.iconSize ?? entry.iconSize ?? 11, uiScale);
-                            const entryFontSize = entry.fontSize;
+                            const entryFontSize = entry.fontSize ?? opts.labelFontSize;
                             const lcTs = entry.showLastChange
                                 ? lastChangeTs(states[entry.id], entry.lastChangeSource)
                                 : 0;
@@ -1840,7 +1851,7 @@ export function ListWidget({ config, editMode }: WidgetProps) {
                                                     (forceSwitch || isBoolLike || roleDisplay
                                                         ? 'inherit'
                                                         : 'var(--text-primary)'),
-                                                fontSize: cValue.fontSize,
+                                                fontSize: cValue.fontSize ?? entry.valueFontSize ?? opts.valueFontSize,
                                                 fontWeight: cValue.bold ? 700 : undefined,
                                                 fontStyle: cValue.italic ? 'italic' : undefined,
                                                 ...condFx(cValue),
@@ -1890,7 +1901,7 @@ export function ListWidget({ config, editMode }: WidgetProps) {
                             (eOn ? entry.activeBg || globalActiveBg : entry.inactiveBg || globalInactiveBg);
 
                         const entryIconSize = scalePx(cIcon.iconSize ?? entry.iconSize ?? 13, uiScale);
-                        const entryFontSize = entry.fontSize;
+                        const entryFontSize = entry.fontSize ?? opts.labelFontSize;
                         const lcTs = entry.showLastChange ? lastChangeTs(states[entry.id], entry.lastChangeSource) : 0;
                         const rowProps = rowPopup.row(
                             entry.id,
@@ -1985,6 +1996,7 @@ export function ListWidget({ config, editMode }: WidgetProps) {
                                         wrap={wrap}
                                         valueMaxPct={valueMaxPct}
                                         listTransform={opts}
+                                        listValueFontSize={opts.valueFontSize}
                                     />
                                 </div>
                                 {subLineFor(entry)}

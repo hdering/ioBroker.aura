@@ -6772,6 +6772,9 @@ export const de = {
         'Schneidet die Platzhalter-Texte zurecht (z. B. „ACTUAL_TEMPERATURE“ → „Temperatur“) — in Klartext oder per Regex, mit Vorschau. Ohne eigenes Muster wird <Name> angenommen.',
     'cfg.nameFilter.ownName': '(eigener Name)',
     'cfg.list.density.label': 'Zeilenabstand',
+    'cfg.list.font.heading': 'Schriftgröße – leer = automatisch, jede Zeile kann eine eigene haben',
+    'cfg.list.font.name': 'Schriftgröße Name (px)',
+    'cfg.list.font.value': 'Schriftgröße Wert (px)',
     'cfg.list.density.onlyRowLayouts': 'Nur in den Layouts Standard und Kompakt',
     'cfg.list.sort.firstDp': 'erster DP',
     'cfg.list.sort.intro':

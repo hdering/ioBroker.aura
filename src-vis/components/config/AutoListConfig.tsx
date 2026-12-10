@@ -28,6 +28,7 @@ import { RowClickSection } from './RowClickSection';
 import { ColorField } from './list/listFieldUi';
 import { ConfigSection, SubGroup } from './ConfigSection';
 import { ListDensityField } from './ListDensityField';
+import { ListFontSizeFields } from './ListFontSizeFields';
 import { ToggleRow } from './VisibleFieldsSection';
 import { VisibleFieldsSection, type VisibleField } from './VisibleFieldsSection';
 import { IconPickerModal } from './IconPickerModal';
@@ -670,6 +671,12 @@ export function AutoListConfig({ config, onConfigChange }: Props) {
                         layout={config.layout}
                         value={opts.rowDensity}
                         onChange={(v) => setOpts({ rowDensity: v })}
+                    />
+                    <ListFontSizeFields
+                        heading="cfg.list.font.heading"
+                        name={opts.labelFontSize}
+                        value={opts.valueFontSize}
+                        onChange={(p) => setOpts('name' in p ? { labelFontSize: p.name } : { valueFontSize: p.value })}
                     />
                     <div>
                         <div className="flex items-center justify-between">

@@ -818,6 +818,24 @@
         "eine Trennzeile ganz oben ist 8 px niedriger als eine zwischen zwei Zeilen (gemessen wird die zwischen zwei Zeilen)",
         "umbrochene Beschriftungen (wrapText) und mehrzeilige Titel",
         "mehr als ein subDp je Eintrag"
+      ],
+      "voids": [
+        {
+          "path": "labelFontSize",
+          "label": "labelFontSize (Schriftgröße der Zeilennamen)"
+        },
+        {
+          "path": "valueFontSize",
+          "label": "valueFontSize (Schriftgröße der Zeilenwerte)"
+        },
+        {
+          "path": "entries[].fontSize",
+          "label": "entries[].fontSize (eigene Schriftgröße eines Zeilennamens)"
+        },
+        {
+          "path": "entries[].valueFontSize",
+          "label": "entries[].valueFontSize (eigene Schriftgröße eines Zeilenwerts)"
+        }
       ]
     },
     "jsontable": {

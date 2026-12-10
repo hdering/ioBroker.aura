@@ -145,6 +145,10 @@ export interface AutoListEntry extends EntryControlConfig {
     icon?: string;
     /** Conditional formatting of this row (issue #572). */
     conditions?: ElementConditionRule[];
+    /** Label font size of this row in px. Falls back to options.labelFontSize, then the per-layout default. */
+    fontSize?: number;
+    /** Value font size of this row in px. Falls back to options.valueFontSize, then the per-layout default. */
+    valueFontSize?: number;
 }
 
 export interface AutoListOptions
@@ -249,6 +253,10 @@ export interface AutoListOptions
     sumAlign?: 'left' | 'center' | 'right';
     /** Font size of the sum line in px. Default 10. */
     sumFontSize?: number;
+    /** Font size of every row name in px; a row's own fontSize wins. Unset = per-layout default. */
+    labelFontSize?: number;
+    /** Font size of every row value in px; a row's own valueFontSize wins. Unset = per-layout default. */
+    valueFontSize?: number;
     /** Show divider lines between list entries (standard/compact layouts). Default true. */
     showDividers?: boolean;
     headerDivider?: boolean; // divider under the header row (default on)
@@ -466,6 +474,7 @@ function EntryValueBody({
     wrap,
     valueMaxPct,
     listTransform,
+    listValueFontSize,
     cond,
 }: {
     entry: AutoListEntry;
@@ -494,6 +503,8 @@ function EntryValueBody({
     valueMaxPct?: number;
     /** List-wide value conversion / time format; the entry's own settings win. */
     listTransform?: ValueTransformSettings;
+    /** List-wide value font size in px; the entry's own valueFontSize wins. */
+    listValueFontSize?: number;
     /** Conditional formatting for this row's value (issue #572). */
     cond?: ElementCondResult;
 }) {
@@ -503,7 +514,7 @@ function EntryValueBody({
     // A condition beats the colour scale — the scale is the default, the rule the
     // exception. Inline weight/style also beat the Tailwind font classes below.
     const condColor = cond?.color;
-    const condFont = condTextStyle(cond);
+    const condFont = condTextStyle(cond, entry.valueFontSize ?? listValueFontSize);
     // A rule may replace the value outright — "true" becomes "ONLINE". No control is
     // drawn for it then: the row states a fact instead of offering a switch. No hook
     // runs below this point, so the early return is safe.
@@ -770,6 +781,7 @@ function CardEntryValueBody({
     wrap,
     valueMaxPct: _valueMaxPct,
     listTransform,
+    listValueFontSize,
     cond,
 }: {
     entry: AutoListEntry;
@@ -799,6 +811,8 @@ function CardEntryValueBody({
     valueMaxPct?: number;
     /** List-wide value conversion / time format; the entry's own settings win. */
     listTransform?: ValueTransformSettings;
+    /** List-wide value font size in px; the entry's own valueFontSize wins. */
+    listValueFontSize?: number;
     /** Conditional formatting for this row's value (issue #572). */
     cond?: ElementCondResult;
 }) {
@@ -808,7 +822,7 @@ function CardEntryValueBody({
     // A condition beats the colour scale — the scale is the default, the rule the
     // exception. Inline weight/style also beat the Tailwind font classes below.
     const condColor = cond?.color;
-    const condFont = condTextStyle(cond);
+    const condFont = condTextStyle(cond, entry.valueFontSize ?? listValueFontSize);
     // A rule may replace the value outright — "true" becomes "ONLINE". No control is
     // drawn for it then: the row states a fact instead of offering a switch. No hook
     // runs below this point, so the early return is safe.
@@ -1845,7 +1859,8 @@ export function AutoListWidget({ config, editMode, onConfigChange }: WidgetProps
                                                     className={`flex items-center gap-1 text-[10px] leading-tight ${labelWrapCls}`}
                                                     style={{
                                                         color: cName.color ?? 'var(--text-secondary)',
-                                                        fontSize: cName.fontSize,
+                                                        fontSize:
+                                                            cName.fontSize ?? entry.fontSize ?? opts.labelFontSize,
                                                         fontWeight: cName.bold ? 700 : undefined,
                                                         fontStyle: cName.italic ? 'italic' : undefined,
                                                         ...condFx(cName),
@@ -1889,6 +1904,7 @@ export function AutoListWidget({ config, editMode, onConfigChange }: WidgetProps
                                                         wrap={wrap}
                                                         valueMaxPct={valueMaxPct}
                                                         listTransform={opts}
+                                                        listValueFontSize={opts.valueFontSize}
                                                     />
                                                 </div>
                                                 {subLineFor(entry)}
@@ -2023,7 +2039,8 @@ export function AutoListWidget({ config, editMode, onConfigChange }: WidgetProps
                                                         className={`block text-[11px] ${labelWrapCls}`}
                                                         style={{
                                                             color: cName.color ?? 'var(--text-primary)',
-                                                            fontSize: cName.fontSize,
+                                                            fontSize:
+                                                                cName.fontSize ?? entry.fontSize ?? opts.labelFontSize,
                                                             fontWeight: cName.bold ? 700 : undefined,
                                                             fontStyle: cName.italic ? 'italic' : undefined,
                                                             ...condFx(cName),
@@ -2067,6 +2084,7 @@ export function AutoListWidget({ config, editMode, onConfigChange }: WidgetProps
                                                     wrap={wrap}
                                                     valueMaxPct={valueMaxPct}
                                                     listTransform={opts}
+                                                    listValueFontSize={opts.valueFontSize}
                                                 />
                                             </div>
                                             {subLineFor(entry)}
@@ -2308,7 +2326,7 @@ export function AutoListWidget({ config, editMode, onConfigChange }: WidgetProps
                                                 style={{
                                                     maxWidth: 80,
                                                     color: cName.color,
-                                                    fontSize: cName.fontSize,
+                                                    fontSize: cName.fontSize ?? entry.fontSize ?? opts.labelFontSize,
                                                     fontWeight: cName.bold ? 700 : undefined,
                                                     fontStyle: cName.italic ? 'italic' : undefined,
                                                     ...condFx(cName),
@@ -2325,7 +2343,10 @@ export function AutoListWidget({ config, editMode, onConfigChange }: WidgetProps
                                                             (isBoolLike || roleDisplay || stateMatch || contactMatch
                                                                 ? 'inherit'
                                                                 : 'var(--text-primary)'),
-                                                        fontSize: cValue.fontSize,
+                                                        fontSize:
+                                                            cValue.fontSize ??
+                                                            entry.valueFontSize ??
+                                                            opts.valueFontSize,
                                                         fontWeight: cValue.bold ? 700 : undefined,
                                                         fontStyle: cValue.italic ? 'italic' : undefined,
                                                         ...condFx(cValue),
@@ -2425,7 +2446,8 @@ export function AutoListWidget({ config, editMode, onConfigChange }: WidgetProps
                                                     className={`text-xs ${labelWrapCls}`}
                                                     style={{
                                                         color: cName.color ?? 'var(--text-primary)',
-                                                        fontSize: cName.fontSize,
+                                                        fontSize:
+                                                            cName.fontSize ?? entry.fontSize ?? opts.labelFontSize,
                                                         fontWeight: cName.bold ? 700 : undefined,
                                                         fontStyle: cName.italic ? 'italic' : undefined,
                                                         ...condFx(cName),
@@ -2485,6 +2507,7 @@ export function AutoListWidget({ config, editMode, onConfigChange }: WidgetProps
                                                 wrap={wrap}
                                                 valueMaxPct={valueMaxPct}
                                                 listTransform={opts}
+                                                listValueFontSize={opts.valueFontSize}
                                             />
                                         </div>
                                         {subLineFor(entry)}

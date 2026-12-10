@@ -20,6 +20,7 @@ import { EntryThresholdsFields } from './EntryThresholdsFields';
 import { isStampSub } from '../../../utils/subDpStamp';
 import { AuraIcon } from '../../common/AuraIcon';
 import { LastChangeSourcePicker } from '../LastChangeSourcePicker';
+import { ListFontSizeFields } from '../ListFontSizeFields';
 import { useT } from '../../../i18n';
 
 function toIconifyId(name: string): string {
@@ -246,25 +247,20 @@ export function StaticEntryDetail({
                             compact
                         />
                     </div>
-                    <div className="flex-[1_1_90px] min-w-0">
-                        <label className="text-[9px] block mb-0.5" style={{ color: 'var(--text-secondary)' }}>
-                            {t('feed.cfg.fontSizePx')}
-                        </label>
-                        <input
-                            type="number"
-                            min={8}
-                            max={96}
-                            className={iCls}
-                            style={iSty}
-                            placeholder={t('cfg.list.staticEntry.auto')}
-                            value={entry.fontSize ?? ''}
-                            onChange={(e) => {
-                                const n = parseInt(e.target.value, 10);
-                                onUpdate({ fontSize: isFinite(n) && n > 0 ? n : undefined });
-                            }}
-                        />
-                    </div>
                 </div>
+                <ListFontSizeFields
+                    name={entry.fontSize}
+                    value={entry.valueFontSize}
+                    placeholderName={
+                        listConfig?.options?.labelFontSize ? String(listConfig.options.labelFontSize) : undefined
+                    }
+                    placeholderValue={
+                        listConfig?.options?.valueFontSize ? String(listConfig.options.valueFontSize) : undefined
+                    }
+                    onChange={(p) => onUpdate('name' in p ? { fontSize: p.name } : { valueFontSize: p.value })}
+                    inputClassName={iCls}
+                    inputStyle={iSty}
+                />
             </DetailSection>
 
             <DetailSection title={t('cfg.list.autoEntry.secDisplay')} badge={entryDisplayTypeLabel(entry.displayType)}>

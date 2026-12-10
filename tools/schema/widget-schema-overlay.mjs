@@ -2674,7 +2674,25 @@ export const WIDGET_OPTION_NOTES = {
     // under `list` because the option reader followed an import into
     // AutoListWidget and attributed its reads to the static list — twenty options
     // the schema advertised and the widget ignored (verified in the browser).
+    list: {
+        labelFontSize: {
+            description:
+                'Schriftgröße aller Zeilennamen in px. Leer = Größe der Darstellung. Eine Zeile mit eigenem entries[].fontSize gewinnt, eine Bedingung (Ziel name, fontSize) gewinnt über beides.',
+        },
+        valueFontSize: {
+            description:
+                'Schriftgröße aller Zeilenwerte in px (auch Pills/Texte der Bedienelemente). Leer = Größe der Darstellung. Eine Zeile mit eigenem entries[].valueFontSize gewinnt, eine Bedingung (Ziel value, fontSize) gewinnt über beides.',
+        },
+    },
     autolist: {
+        labelFontSize: {
+            description:
+                'Schriftgröße aller Zeilennamen in px. Leer = Größe der Darstellung. Eine Zeile mit eigenem entries[].fontSize gewinnt, eine Bedingung (Ziel name, fontSize) gewinnt über beides.',
+        },
+        valueFontSize: {
+            description:
+                'Schriftgröße aller Zeilenwerte in px (auch Pills/Texte der Bedienelemente). Leer = Größe der Darstellung. Eine Zeile mit eigenem entries[].valueFontSize gewinnt, eine Bedingung (Ziel value, fontSize) gewinnt über beides.',
+        },
         hideUnreachable: {
             description:
                 'Zeilen ausblenden, deren Gerät sich als nicht erreichbar meldet (UNREACH/offline = true bzw. available/reachable/online = false im Kanal oder im Gerät darüber). Live: die Zeile kommt wieder, sobald das Gerät antwortet. Geräte ohne solchen Datenpunkt bleiben sichtbar. Wirkt vor allen Filtern und auf die Anzahl.',
