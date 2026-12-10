@@ -14,4 +14,4 @@
 # Long list before a stable release: put a '## Summary' block above an '## All changes' heading
 # (about 10 bullets, same style). The stable release then puts only the summary into the
 # admin news and README; the full list goes to the GitHub release notes. Betas ignore it.
-- feat: Editor - new "Add device" assistant: pick a device from ioBroker (filter by room, function or name), Aura detects what it can do from the roles of its datapoints (ioBroker type-detector) and inserts matching widgets as a group, with all datapoints filled in
+- feat: Editor - new "Add device" assistant: pick a device from ioBroker (filter by room, function or name), Aura detects what it can do from the roles of its datapoints (ioBroker type-detector) and inserts it as one finished tile with all datapoints filled in - side values such as humidity go into the header, a window contact becomes the window badge; devices with several equal functions (e.g. two relays) become a group

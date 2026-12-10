@@ -4,12 +4,15 @@
  * `suggestWidgets` turns each part `detectDevices` found (dimmer, thermostat, blind …)
  * into a finished widget config: main datapoint plus the option keys the widget reads,
  * filled from the type-detector slots (SET, ACTUAL, ON_SET, TILT_SET …). Measurements a
- * part carries on the side (humidity of a thermostat, power of a socket) become extra
- * suggestions that start unselected.
+ * part carries on the side (humidity of a thermostat, power of a socket) go into the
+ * header of the main widget, a window contact next to a thermostat becomes its window
+ * badge — one device, one tile, wherever the widget can show it (`placement`).
  *
- * `buildDeviceGroup` puts the chosen suggestions into one group, shaped like a widget
- * preset (`{ widget, groupDefs }`) so the editor inserts it through instantiatePreset —
- * which also hands out fresh ids. The battery/reachability badge goes on the first child.
+ * `buildDeviceInsert` turns the chosen suggestions into what the editor inserts, shaped
+ * like a widget preset (`{ widget, groupDefs }`) so it goes through instantiatePreset —
+ * which also hands out fresh ids. One tile is inserted as it is, titled with the device
+ * name; several become a group with even heights. Battery/reachability badge on the
+ * first tile.
  *
  * Pure: no stores, no registry, no i18n. Titles come from the caller (`titleFor`).
  */
@@ -28,8 +31,13 @@ export interface WidgetSuggestion {
      * (`dimmer`, `temperature` …) or `slot.<NAME>` for a side measurement (`slot.HUMIDITY`).
      */
     labelKey: string;
-    /** Selected by default: the part's own widget yes, side measurements no. */
+    /** Selected by default. */
     primary: boolean;
+    /**
+     * Where it ends up: an own `tile`, a value in the `header` of the first tile
+     * (headerItems), or the window `badge` of the first tile (windowDp).
+     */
+    placement: 'tile' | 'header' | 'badge';
     /** The part has no dedicated widget; this is the generic switch/slider/value fallback. */
     fallback: boolean;
     type: WidgetType;
@@ -59,8 +67,21 @@ const SIZE: Partial<Record<WidgetType, [number, number]>> = {
     slider: [8, 4],
 };
 
-/** Side measurements worth their own (unselected) value tile. */
+/** Side measurements of a part, shown in the header of its main widget. */
 const SIDE_SLOTS = ['HUMIDITY', 'ELECTRIC_POWER', 'CONSUMPTION', 'VALVE', 'CO2', 'PM25'] as const;
+
+/** Header icon per side measurement (Lucide names). */
+const SIDE_ICON: Record<string, string> = {
+    HUMIDITY: 'Droplets',
+    ELECTRIC_POWER: 'Zap',
+    CONSUMPTION: 'Gauge',
+    VALVE: 'Percent',
+    CO2: 'Wind',
+    PM25: 'Wind',
+};
+
+/** Widgets that show a window contact as their own badge (windowDp). */
+const WINDOW_HOSTS = new Set<WidgetType>(['thermostat', 'climate', 'shutter']);
 
 const BINARY_SENSOR: Record<string, string> = {
     motion: 'motion',
@@ -98,6 +119,7 @@ function suggestion(
         partType: part.type,
         labelKey: part.type,
         primary: true,
+        placement: 'tile',
         fallback: false,
         type,
         datapoint,
@@ -264,7 +286,7 @@ function partSuggestions(
         out.push(fallbackFor(objects, part, index));
     }
 
-    // Side measurements: own value tile, not selected by default. Skip what the main widget shows already.
+    // Side measurements: a value in the main widget's header. Skip what the main widget shows already.
     const shown = new Set<string>();
     for (const s of out) {
         shown.add(s.datapoint);
@@ -281,7 +303,7 @@ function partSuggestions(
                 'value',
                 sid,
                 { unit: unitOf(objects, sid) },
-                { labelKey: `slot.${slot}`, primary: false },
+                { labelKey: `slot.${slot}`, placement: 'header' },
             ),
         );
     }
@@ -297,10 +319,25 @@ function mergeClimate(list: WidgetSuggestion[]): WidgetSuggestion[] {
     return list.filter((s) => s !== pressure);
 }
 
+/**
+ * A window contact next to a thermostat, climate or shutter becomes that widget's badge.
+ * Header values need a tile to sit in — without one they stay tiles of their own.
+ */
+function placeOnHost(list: WidgetSuggestion[]): WidgetSuggestion[] {
+    const tiles = list.filter((s) => s.placement === 'tile');
+    if (tiles.some((s) => WINDOW_HOSTS.has(s.type))) {
+        for (const s of list) if (s.type === 'windowcontact') s.placement = 'badge';
+    }
+    if (!list.some((s) => s.placement === 'tile')) {
+        for (const s of list) s.placement = 'tile';
+    }
+    return list;
+}
+
 /** All widgets the assistant offers for one device, in part order. */
 export function suggestWidgets(device: DetectedDevice, objects: Objects): WidgetSuggestion[] {
     const list = device.parts.flatMap((part, i) => partSuggestions(objects, device, part, i));
-    return mergeClimate(list);
+    return placeOnHost(mergeClimate(list));
 }
 
 /** Battery and reachability of a device, as the common badge options every widget reads. */
@@ -325,53 +362,111 @@ export function deviceStatusOptions(device: DetectedDevice): Record<string, unkn
     return out;
 }
 
-export interface BuildDeviceGroupOptions {
-    /** Children side by side (`row`, default) or one below the other (`column`). */
+export interface BuildDeviceInsertOptions {
+    /** Several tiles side by side (`row`, default) or one below the other (`column`). */
     orientation?: 'row' | 'column';
-    /** Group title; default the device name. */
+    /** Title of the single tile or the group; default the device name. */
     title?: string;
-    /** Child title for a suggestion, e.g. a translated `labelKey`. Default: empty. */
+    /** Title of a tile inside a group, e.g. a translated `labelKey`. Default: the labelKey; repeated titles get numbered. */
     titleFor?: (s: WidgetSuggestion) => string;
 }
 
+/** What the chosen suggestions turn into: one widget, or a group of several. */
+export function insertShape(chosen: WidgetSuggestion[]): 'single' | 'group' | 'none' {
+    const tiles = chosen.filter((s) => s.placement === 'tile').length || chosen.length;
+    return tiles === 0 ? 'none' : tiles === 1 ? 'single' : 'group';
+}
+
 /**
- * One group with the chosen suggestions as children, shaped like a widget preset.
+ * The chosen suggestions as the editor inserts them, shaped like a widget preset.
  * Ids are placeholders — insert it through instantiatePreset, which replaces them.
  */
-export function buildDeviceGroup(
+export function buildDeviceInsert(
     device: DetectedDevice,
     chosen: WidgetSuggestion[],
-    opts: BuildDeviceGroupOptions = {},
+    opts: BuildDeviceInsertOptions = {},
 ): { widget: WidgetConfig; groupDefs: Record<string, WidgetConfig[]> } {
+    let tiles = chosen.filter((s) => s.placement === 'tile');
+    let extras = chosen.filter((s) => s.placement !== 'tile');
+    // Nothing to host header values or badges: they become tiles of their own.
+    if (!tiles.length) {
+        tiles = chosen;
+        extras = [];
+    }
+    const title = opts.title ?? device.name;
+
+    // The first tile carries the device's status badges, header values and window badge.
+    const hostOptions: Record<string, unknown> = { ...tiles[0].options, ...deviceStatusOptions(device) };
+    const header = extras.filter((s) => s.placement === 'header');
+    if (header.length) {
+        hostOptions.headerItems = header.map((s, i) => {
+            const item: Record<string, unknown> = {
+                id: `dev-hdr-${i}`,
+                source: 'dp',
+                slot: 'r1-right',
+                dp: s.datapoint,
+            };
+            if (typeof s.options.unit === 'string') item.unit = s.options.unit;
+            const slot = s.labelKey.startsWith('slot.') ? s.labelKey.slice(5) : '';
+            if (SIDE_ICON[slot]) item.icon = SIDE_ICON[slot];
+            return item;
+        });
+    }
+    const badge = extras.find((s) => s.placement === 'badge');
+    if (badge) hostOptions.windowDp = badge.datapoint;
+
+    const toWidget = (s: WidgetSuggestion, i: number, gridPos: WidgetConfig['gridPos'], t: string): WidgetConfig => {
+        const w: WidgetConfig = {
+            id: `dev-child-${i}`,
+            type: s.type,
+            title: t,
+            datapoint: s.datapoint,
+            gridPos,
+            options: i === 0 ? hostOptions : { ...s.options },
+        };
+        if (s.layout) w.layout = s.layout as WidgetConfig['layout'];
+        return w;
+    };
+
+    if (tiles.length === 1) {
+        const s = tiles[0];
+        const widget = toWidget(s, 0, { x: 0, y: 0, w: s.w, h: s.h }, title);
+        widget.id = 'dev-widget';
+        return { widget, groupDefs: {} };
+    }
+
+    // Child titles; the same one twice (two relays) gets numbered: "Steckdose 1", "Steckdose 2".
+    const raw = tiles.map((s) => opts.titleFor?.(s) || s.labelKey);
+    const seen = new Map<string, number>();
+    const childTitles = raw.map((r) => {
+        if (raw.filter((x) => x === r).length < 2) return r;
+        const n = (seen.get(r) ?? 0) + 1;
+        seen.set(r, n);
+        return `${r} ${n}`;
+    });
+
+    // Several tiles: even heights in a row, even widths in a column, so they line up.
     const orientation = opts.orientation ?? 'row';
-    const status = deviceStatusOptions(device);
+    const rowH = Math.max(...tiles.map((s) => s.h));
+    const colW = Math.max(...tiles.map((s) => s.w));
     let x = 0;
     let y = 0;
     let maxW = 0;
     let maxH = 0;
-    const children: WidgetConfig[] = chosen.map((s, i) => {
-        const gridPos = { x, y, w: s.w, h: s.h };
+    const children = tiles.map((s, i) => {
+        const gridPos = orientation === 'row' ? { x, y: 0, w: s.w, h: rowH } : { x: 0, y, w: colW, h: s.h };
         if (orientation === 'row') x += s.w;
         else y += s.h;
-        maxW = Math.max(maxW, gridPos.x + s.w);
-        maxH = Math.max(maxH, gridPos.y + s.h);
-        const child: WidgetConfig = {
-            id: `dev-child-${i}`,
-            type: s.type,
-            title: opts.titleFor?.(s) ?? '',
-            datapoint: s.datapoint,
-            gridPos,
-            options: i === 0 ? { ...s.options, ...status } : { ...s.options },
-        };
-        if (s.layout) child.layout = s.layout as WidgetConfig['layout'];
-        return child;
+        maxW = Math.max(maxW, gridPos.x + gridPos.w);
+        maxH = Math.max(maxH, gridPos.y + gridPos.h);
+        return toWidget(s, i, gridPos, childTitles[i]);
     });
     const defId = 'dev-def';
     return {
         widget: {
             id: 'dev-group',
             type: 'group',
-            title: opts.title ?? device.name,
+            title,
             datapoint: '',
             // One cell of inset on the right, two rows for the title bar; the group hugs its children anyway.
             gridPos: { x: 0, y: 0, w: maxW + 1, h: maxH + 2 },

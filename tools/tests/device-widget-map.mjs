@@ -1,7 +1,7 @@
 // Detected device → Aura widgets (src-vis/utils/deviceWidgetMap.ts), for the
 // "add device" assistant. Runs detectDevices over the fixture devices in
 // tools/tests/fixtures/device-objects.mjs, checks the suggested widget per device
-// type and validates every built group with the MCP validator (lib/mcp/validate.js),
+// type and validates every built insert (single widget and group) with the MCP validator (lib/mcp/validate.js),
 // so an option the widget does not read fails here, not silently in a dashboard.
 //
 //   node tools/tests/device-widget-map.mjs
@@ -52,7 +52,7 @@ const eq = (name, got, want) => {
 const objects = deviceObjects();
 const devices = Object.fromEntries(D.detectDevices(objects).map((d) => [d.id, d]));
 const sugg = (id) => M.suggestWidgets(devices[id], objects);
-const main = (id) => sugg(id).find((s) => s.primary);
+const main = (id) => sugg(id).find((s) => s.placement === 'tile');
 const tail = (id) => (id ? id.split('.').pop() : id);
 const tails = (opts) =>
     Object.fromEntries(
@@ -143,18 +143,48 @@ eq(
 );
 eq('writable number without own widget → slider', main('tuya.0.fan1').type, 'slider');
 
-console.log('side measurements');
-const thermoSide = sugg('hmip.0.devices.3014F7').filter((s) => !s.primary);
+console.log('side measurements and placement');
+const thermoSide = sugg('hmip.0.devices.3014F7').filter((s) => s.placement !== 'tile');
 eq(
-    'thermostat humidity offered, unselected',
-    thermoSide.map((s) => [s.type, s.labelKey, tail(s.datapoint), s.options.unit]),
-    [['value', 'slot.HUMIDITY', 'humidity', '%']],
+    'thermostat humidity goes to the header, selected',
+    thermoSide.map((s) => [s.placement, s.primary, s.labelKey, tail(s.datapoint), s.options.unit]),
+    [['header', true, 'slot.HUMIDITY', 'humidity', '%']],
 );
-const plugSide = sugg('shelly.0.shellyplug-s#A1').filter((s) => !s.primary);
+const plugSide = sugg('shelly.0.shellyplug-s#A1').filter((s) => s.placement !== 'tile');
 eq(
-    'plug power offered, unselected',
-    plugSide.map((s) => [s.labelKey, tail(s.datapoint), s.options.unit]),
-    [['slot.ELECTRIC_POWER', 'Power', 'W']],
+    'plug power goes to the header',
+    plugSide.map((s) => [s.placement, s.labelKey, tail(s.datapoint), s.options.unit]),
+    [['header', 'slot.ELECTRIC_POWER', 'Power', 'W']],
+);
+const WTH = 'hm-rpc.1.000A95699C7334';
+eq(
+    'wall thermostat: thermostat tile, humidity in header, window as badge',
+    sugg(WTH).map((s) => [s.placement, s.type, tail(s.datapoint)]),
+    [
+        ['tile', 'thermostat', 'SET_POINT_TEMPERATURE'],
+        ['header', 'value', 'HUMIDITY'],
+        ['badge', 'windowcontact', 'WINDOW_STATE'],
+    ],
+);
+eq(
+    'a window without a thermostat stays a tile',
+    sugg('zigbee.0.window1').map((s) => s.placement),
+    ['tile'],
+);
+const DOUBLE = 'shelly.0.SHSW-25#2';
+eq(
+    'Shelly 2.5: both relays found (one per channel)',
+    sugg(DOUBLE).map((s) => [s.placement, s.type, s.datapoint.split('.').slice(-2).join('.')]),
+    [
+        ['tile', 'switch', 'Relay0.Switch'],
+        ['tile', 'switch', 'Relay1.Switch'],
+    ],
+);
+const double = M.buildDeviceInsert(devices[DOUBLE], sugg(DOUBLE));
+eq(
+    'two equal tiles: group, titles numbered',
+    [double.widget.type, double.groupDefs[double.widget.options.defId].map((c) => c.title)],
+    ['group', ['socket 1', 'socket 2']],
 );
 eq(
     'keys unique per device',
@@ -176,17 +206,54 @@ eq('Aqara: battery percent', tails(M.deviceStatusOptions(devices['zigbee.0.00158
 });
 eq('no status datapoints → nothing', M.deviceStatusOptions(devices['matter.0.lock1']), {});
 
-console.log('group');
+console.log('one device, one tile');
+const wth = M.buildDeviceInsert(devices[WTH], sugg(WTH));
+eq('wall thermostat: one widget, no group', [wth.widget.type, Object.keys(wth.groupDefs).length], ['thermostat', 0]);
+eq('titled with the device name', wth.widget.title, 'Luisa.Wandthermostat');
+eq(
+    'humidity as header item',
+    wth.widget.options.headerItems.map((h) => [h.source, h.slot, tail(h.dp), h.unit, h.icon]),
+    [['dp', 'r1-right', 'HUMIDITY', '% rF', 'Droplets']],
+);
+eq('window state as window badge', tail(wth.widget.options.windowDp), 'WINDOW_STATE');
+eq(
+    'status badges and read-back kept',
+    [tail(wth.widget.options.unreachDp), tail(wth.widget.options.batteryDp), tail(wth.widget.options.actualDatapoint)],
+    ['UNREACH', 'LOW_BAT', 'ACTUAL_TEMPERATURE'],
+);
+eq('insertShape: single', M.insertShape(sugg(WTH)), 'single');
+const noHeader = M.buildDeviceInsert(
+    devices[WTH],
+    sugg(WTH).filter((s) => s.placement === 'tile'),
+);
+eq(
+    'header and badge left out when unticked',
+    [noHeader.widget.options.headerItems, noHeader.widget.options.windowDp],
+    [undefined, undefined],
+);
+const onlyExtras = M.buildDeviceInsert(
+    devices[WTH],
+    sugg(WTH).filter((s) => s.placement !== 'tile'),
+);
+eq(
+    'without the thermostat the extras become tiles of their own',
+    [onlyExtras.widget.type, onlyExtras.groupDefs[onlyExtras.widget.options.defId]?.map((c) => c.type)],
+    ['group', ['value', 'windowcontact']],
+);
+
+console.log('group of several tiles');
 const thermo = devices['hmip.0.devices.3014F7'];
-const row = M.buildDeviceGroup(thermo, sugg('hmip.0.devices.3014F7'), { titleFor: (s) => s.labelKey });
+const asTiles = sugg('hmip.0.devices.3014F7').map((s) => ({ ...s, placement: 'tile' }));
+eq('insertShape: group', M.insertShape(asTiles), 'group');
+const row = M.buildDeviceInsert(thermo, asTiles, { titleFor: (s) => s.labelKey });
 const rowKids = row.groupDefs[row.widget.options.defId];
 eq('group title = device name', row.widget.title, 'Heizung Bad');
 eq(
-    'row: children side by side',
+    'row: side by side, even height',
     rowKids.map((c) => c.gridPos),
     [
         { x: 0, y: 0, w: 10, h: 6 },
-        { x: 10, y: 0, w: 8, h: 4 },
+        { x: 10, y: 0, w: 8, h: 6 },
     ],
 );
 eq('row: group spans the children', [row.widget.gridPos.w, row.widget.gridPos.h], [19, 8]);
@@ -195,45 +262,53 @@ eq(
     rowKids.map((c) => c.title),
     ['thermostat', 'slot.HUMIDITY'],
 );
-const col = M.buildDeviceGroup(thermo, sugg('hmip.0.devices.3014F7'), { orientation: 'column', title: 'Bad' });
+const col = M.buildDeviceInsert(thermo, asTiles, { orientation: 'column', title: 'Bad' });
 const colKids = col.groupDefs[col.widget.options.defId];
 eq(
-    'column: children below each other',
+    'column: below each other, even width',
     colKids.map((c) => c.gridPos),
     [
         { x: 0, y: 0, w: 10, h: 6 },
-        { x: 0, y: 6, w: 8, h: 4 },
+        { x: 0, y: 6, w: 10, h: 4 },
     ],
 );
 eq('own group title', col.widget.title, 'Bad');
-const hm = M.buildDeviceGroup(devices['hm-rpc.0.MEQ123'], sugg('hm-rpc.0.MEQ123'));
-const hmKid = hm.groupDefs[hm.widget.options.defId][0];
+const hm = M.buildDeviceInsert(devices['hm-rpc.0.MEQ123'], sugg('hm-rpc.0.MEQ123'));
 eq(
-    'status badge on the first child',
-    [tail(hmKid.options.unreachDp), tail(hmKid.options.batteryDp)],
+    'status badge on the single widget',
+    [tail(hm.widget.options.unreachDp), tail(hm.widget.options.batteryDp)],
     ['UNREACH', 'LOWBAT'],
 );
 
-console.log('every built group passes the MCP validator');
+console.log('every built insert passes the MCP validator');
 for (const d of Object.values(devices)) {
-    const g = M.buildDeviceGroup(d, M.suggestWidgets(d, objects), { titleFor: (s) => s.labelKey });
-    const problems = [];
-    const check = (w) => {
-        const res = validateWidget(w, schema, {});
-        for (const e of res.errors) {
-            problems.push(`${w.type}: ${e}`);
-        }
-        for (const wn of res.warnings) {
-            if (/liest die Option|unbekannt|unknown/i.test(wn)) {
-                problems.push(`${w.type}: ${wn}`);
+    const all = M.suggestWidgets(d, objects);
+    for (const g of [
+        M.buildDeviceInsert(d, all),
+        M.buildDeviceInsert(
+            d,
+            all.map((s) => ({ ...s, placement: 'tile' })),
+            { titleFor: (s) => s.labelKey },
+        ),
+    ]) {
+        const problems = [];
+        const check = (w) => {
+            const res = validateWidget(w, schema, {});
+            for (const e of res.errors) {
+                problems.push(`${w.type}: ${e}`);
             }
+            for (const wn of res.warnings) {
+                if (/liest die Option|unbekannt|unknown/i.test(wn)) {
+                    problems.push(`${w.type}: ${wn}`);
+                }
+            }
+        };
+        check(g.widget);
+        for (const c of Object.values(g.groupDefs).flat()) {
+            check(c);
         }
-    };
-    check(g.widget);
-    for (const c of Object.values(g.groupDefs).flat()) {
-        check(c);
+        eq(`${d.id} (${g.widget.type})`, problems, []);
     }
-    eq(`${d.id}`, problems, []);
 }
 
 console.log(failed ? `\n${failed} FAILED` : '\nall passed');

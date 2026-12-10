@@ -6,7 +6,7 @@ import type { WidgetConfig } from '../../types';
 import { WIDGET_BY_TYPE } from '../../widgetRegistry';
 import { loadDeviceObjects } from '../../hooks/deviceObjects';
 import { detectDevices, type DetectObject, type DetectedDevice } from '../../utils/deviceDetect';
-import { buildDeviceGroup, suggestWidgets, type WidgetSuggestion } from '../../utils/deviceWidgetMap';
+import { buildDeviceInsert, insertShape, suggestWidgets, type WidgetSuggestion } from '../../utils/deviceWidgetMap';
 import { instantiatePreset, commitPresetGroupDefs } from '../../utils/widgetExportImport';
 import { ConfigModal } from './ConfigModal';
 
@@ -97,32 +97,35 @@ export function DeviceAssistDialog({
     const [orientation, setOrientation] = useState<DeviceGroupOrientation>('row');
     const [groupTitle, setGroupTitle] = useState('');
     useEffect(() => {
-        const init: Record<string, Choice> = {};
-        suggestions.forEach((s, i) => (init[s.key] = { on: s.primary, order: i }));
-        setChoices(init);
         setGroupTitle(selected?.name ?? '');
-    }, [suggestions, selected]);
+    }, [selected]);
+    // Choices are keyed per device, so nothing carries over to the next one; what the user
+    // has not touched falls back to the suggestion's own default in the same render.
+    const choiceKey = (s: WidgetSuggestion) => `${selectedId}|${s.key}`;
+    const isOn = (s: WidgetSuggestion) => choices[choiceKey(s)]?.on ?? s.primary;
+    const orderOf = (s: WidgetSuggestion) => choices[choiceKey(s)]?.order ?? suggestions.indexOf(s);
 
-    const ordered = useMemo(
-        () => [...suggestions].sort((a, b) => (choices[a.key]?.order ?? 0) - (choices[b.key]?.order ?? 0)),
-        [suggestions, choices],
-    );
-    const chosen = ordered.filter((s) => choices[s.key]?.on);
+    // A handful of rows — sorted per render, no memo needed.
+    const ordered = [...suggestions].sort((a, b) => orderOf(a) - orderOf(b));
+    const chosen = ordered.filter(isOn);
+    const shape = insertShape(chosen);
+    const tileCount = chosen.filter((s) => s.placement === 'tile').length;
 
     const move = (key: string, dir: -1 | 1) => {
         const idx = ordered.findIndex((s) => s.key === key);
         const other = ordered[idx + dir];
         if (!other) return;
+        const self = ordered[idx];
         setChoices((prev) => ({
             ...prev,
-            [key]: { ...prev[key], order: prev[other.key].order },
-            [other.key]: { ...prev[other.key], order: prev[key].order },
+            [choiceKey(self)]: { on: isOn(self), order: orderOf(other) },
+            [choiceKey(other)]: { on: isOn(other), order: orderOf(self) },
         }));
     };
 
     const handleInsert = () => {
         if (!selected || !chosen.length) return;
-        const built = buildDeviceGroup(selected, chosen, {
+        const built = buildDeviceInsert(selected, chosen, {
             orientation,
             title: groupTitle.trim() || selected.name,
             titleFor: (s) => partLabel(s.labelKey),
@@ -309,7 +312,11 @@ export function DeviceAssistDialog({
                                     <div className="flex-1 overflow-y-auto aura-scroll p-4 space-y-4">
                                         <div className="space-y-1">
                                             <label className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                                                {t('deviceAssist.groupTitle')}
+                                                {t(
+                                                    shape === 'group'
+                                                        ? 'deviceAssist.groupTitle'
+                                                        : 'deviceAssist.tileTitle',
+                                                )}
                                             </label>
                                             <input
                                                 data-aura-device-title
@@ -330,7 +337,7 @@ export function DeviceAssistDialog({
                                             {ordered.map((s, i) => {
                                                 const reg = WIDGET_BY_TYPE[s.type];
                                                 const Icon = reg?.Icon ?? Cpu;
-                                                const on = !!choices[s.key]?.on;
+                                                const on = isOn(s);
                                                 return (
                                                     <div
                                                         key={s.key}
@@ -348,7 +355,10 @@ export function DeviceAssistDialog({
                                                             onChange={(e) =>
                                                                 setChoices((prev) => ({
                                                                     ...prev,
-                                                                    [s.key]: { ...prev[s.key], on: e.target.checked },
+                                                                    [choiceKey(s)]: {
+                                                                        order: orderOf(s),
+                                                                        on: e.target.checked,
+                                                                    },
                                                                 }))
                                                             }
                                                         />
@@ -366,7 +376,10 @@ export function DeviceAssistDialog({
                                                                 <span style={{ color: 'var(--text-secondary)' }}>
                                                                     {' · '}
                                                                     {reg?.label ?? s.type}
-                                                                    {!s.primary && ` · ${t('deviceAssist.extra')}`}
+                                                                    {s.placement === 'header' &&
+                                                                        ` · ${t('deviceAssist.place.header')}`}
+                                                                    {s.placement === 'badge' &&
+                                                                        ` · ${t('deviceAssist.place.badge')}`}
                                                                     {s.fallback && ` · ${t('deviceAssist.generic')}`}
                                                                 </span>
                                                             </div>
@@ -405,9 +418,19 @@ export function DeviceAssistDialog({
                                             })}
                                         </div>
 
-                                        <div className="space-y-1">
+                                        <div
+                                            className="space-y-1"
+                                            data-aura-device-orientation-box
+                                            style={{ opacity: shape === 'group' ? 1 : 0.5 }}
+                                        >
                                             <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
                                                 {t('deviceAssist.orientation')}
+                                                {shape !== 'group' && (
+                                                    <span className="aura-cfg-unavailable-reason">
+                                                        {' – '}
+                                                        {t('deviceAssist.orientationOnlyGroup')}
+                                                    </span>
+                                                )}
                                             </div>
                                             <div className="flex gap-2">
                                                 {(
@@ -420,6 +443,7 @@ export function DeviceAssistDialog({
                                                         key={value}
                                                         type="button"
                                                         data-aura-device-orientation={value}
+                                                        disabled={shape !== 'group'}
                                                         onClick={() => setOrientation(value)}
                                                         className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg"
                                                         style={{
@@ -449,14 +473,17 @@ export function DeviceAssistDialog({
                                         className="flex items-center justify-end gap-2 px-4 py-3"
                                         style={{ borderTop: '1px solid var(--app-border)' }}
                                     >
-                                        {!chosen.length && (
-                                            <span
-                                                className="text-xs mr-auto"
-                                                style={{ color: 'var(--text-secondary)' }}
-                                            >
-                                                {t('deviceAssist.noneChosen')}
-                                            </span>
-                                        )}
+                                        <span
+                                            className="text-xs mr-auto"
+                                            data-aura-device-result={shape}
+                                            style={{ color: 'var(--text-secondary)' }}
+                                        >
+                                            {shape === 'none'
+                                                ? t('deviceAssist.noneChosen')
+                                                : shape === 'single'
+                                                  ? t('deviceAssist.result.single')
+                                                  : t('deviceAssist.result.group', { n: tileCount })}
+                                        </span>
                                         <button
                                             type="button"
                                             onClick={onClose}
@@ -473,7 +500,9 @@ export function DeviceAssistDialog({
                                             className="px-4 py-2 text-sm font-medium text-white rounded-lg hover:opacity-80 disabled:opacity-40 disabled:cursor-not-allowed"
                                             style={{ background: 'var(--accent)' }}
                                         >
-                                            {t('deviceAssist.insert')}
+                                            {shape === 'group'
+                                                ? t('deviceAssist.insert')
+                                                : t('deviceAssist.insertSingle')}
                                         </button>
                                     </div>
                                 </>

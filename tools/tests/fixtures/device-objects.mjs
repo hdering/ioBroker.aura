@@ -93,6 +93,26 @@ export function deviceObjects() {
     obj('tuya.0.fan1', 'device', 'Ventilator');
     st('tuya.0.fan1.speed', 'level.speed', 'number', { write: true, min: 0, max: 5 });
 
+    // hm-rpc: HmIP wall thermostat (HmIP-WTH) — thermostat, humidity and window state in channel 1
+    const wth = 'hm-rpc.1.000A95699C7334';
+    obj(wth, 'device', 'Luisa.Wandthermostat');
+    obj(`${wth}.0`, 'channel', 'Wartung');
+    st(`${wth}.0.UNREACH`, 'indicator.unreach', 'boolean');
+    st(`${wth}.0.LOW_BAT`, 'indicator.lowbat', 'boolean');
+    obj(`${wth}.1`, 'channel', 'Heizung');
+    st(`${wth}.1.SET_POINT_TEMPERATURE`, 'level.temperature', 'number', { write: true, unit: '°C', min: 5, max: 30 });
+    st(`${wth}.1.ACTUAL_TEMPERATURE`, 'value.temperature', 'number', { unit: '°C' });
+    st(`${wth}.1.HUMIDITY`, 'value.humidity', 'number', { unit: '% rF' });
+    st(`${wth}.1.WINDOW_STATE`, 'value.window', 'number', { states: { 0: 'CLOSED', 1: 'OPEN' } });
+    st(`${wth}.1.BOOST_MODE`, 'switch.boost', 'boolean', { write: true });
+
+    // shelly: Shelly 2.5 with two relays — two equal functions in one device
+    obj('shelly.0.SHSW-25#2', 'device', 'Flur Doppelschalter');
+    obj('shelly.0.SHSW-25#2.Relay0', 'channel', 'Relay0');
+    st('shelly.0.SHSW-25#2.Relay0.Switch', 'switch', 'boolean', { write: true });
+    obj('shelly.0.SHSW-25#2.Relay1', 'channel', 'Relay1');
+    st('shelly.0.SHSW-25#2.Relay1.Switch', 'switch', 'boolean', { write: true });
+
     // javascript: nothing the detector knows (text only)
     obj('javascript.0.notes', 'channel', 'Notizen');
     st('javascript.0.notes.text', 'text', 'string', { write: true });

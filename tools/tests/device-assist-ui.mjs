@@ -5,9 +5,10 @@
 //
 // The object tree comes from tools/tests/fixtures/device-objects.mjs through the
 // harness' object-view mock. Opens the dialog from the editor toolbar, filters by
-// room and search, picks the thermostat, switches its humidity tile on, reorders,
-// switches to "one below the other", inserts — and reads the group and its
-// children back from the stores. Nothing is written to a datapoint.
+// room and search; inserts the HmIP wall thermostat as ONE thermostat tile (humidity
+// in the header, window state as badge) and a two-relay Shelly as a group with
+// numbered titles, then reads both back from the stores. Nothing is written to a
+// datapoint.
 import { chromium } from 'playwright';
 import { deviceObjects } from './fixtures/device-objects.mjs';
 
@@ -80,18 +81,29 @@ try {
     });
     const open = page.locator('[data-aura-device-assist-open]');
     await open.waitFor({ timeout: 20000 });
-    const defsBefore = await page.evaluate(() => window.__auraShot.groupDefIds());
-
-    await open.click();
     const dlg = page.locator('[data-aura-device-assist]');
-    await dlg.waitFor({ timeout: 5000 });
-    await dlg.locator('[data-device-id]').first().waitFor({ timeout: 10000 });
-
     const listed = () => dlg.locator('[data-device-id]').evaluateAll((els) => els.map((e) => e.dataset.deviceId));
-    const all = await listed();
-    eq('all 12 fixture devices listed', all.length, 12);
-    check('the text-only channel is hidden by default', !all.includes('javascript.0.notes'));
+    const rows = dlg.locator('[data-suggestion-key]');
+    const types = () => rows.evaluateAll((els) => els.map((e) => e.dataset.suggestionType));
+    const checked = () => rows.evaluateAll((els) => els.map((e) => e.querySelector('input[type=checkbox]').checked));
+    const openDialog = async () => {
+        await open.click();
+        await dlg.waitFor({ timeout: 5000 });
+        await dlg.locator('[data-device-id]').first().waitFor({ timeout: 10000 });
+    };
+    /** Configs of the widgets on the tab, read through the harness. */
+    const tabWidgets = () =>
+        page.evaluate(() =>
+            [...document.querySelectorAll('[data-aura-widget]')]
+                .map((el) => window.__auraShot.widgetConfig(el.dataset.auraWidget))
+                .filter(Boolean),
+        );
 
+    // ── 1. List and filters ───────────────────────────────────────────────────
+    await openDialog();
+    const all = await listed();
+    eq('all 14 fixture devices listed', all.length, 14);
+    check('the text-only channel is hidden by default', !all.includes('javascript.0.notes'));
     await dlg.locator('[data-aura-device-room]').selectOption('Bad');
     eq('room filter: only the two bathroom devices', (await listed()).sort(), [
         'hmip.0.devices.3014F7',
@@ -99,45 +111,66 @@ try {
     ]);
     await dlg.locator('[data-aura-device-search]').fill('heizung');
     eq('search narrows to the thermostat', await listed(), ['hmip.0.devices.3014F7']);
+    await dlg.locator('[data-aura-device-room]').selectOption('');
 
-    await dlg.locator('[data-device-id="hmip.0.devices.3014F7"]').click();
-    const rows = dlg.locator('[data-suggestion-key]');
+    // ── 2. Wall thermostat: one tile, humidity in the header, window as badge ──
+    const WTH = 'hm-rpc.1.000A95699C7334';
+    await dlg.locator('[data-aura-device-search]').fill('wandthermostat');
+    await dlg.locator(`[data-device-id="${WTH}"]`).click();
     await rows.first().waitFor({ timeout: 5000 });
+    eq('suggestions: thermostat, humidity, window', await types(), ['thermostat', 'value', 'windowcontact']);
+    eq('all selected', await checked(), [true, true, true]);
     eq(
-        'suggestions: thermostat + humidity',
-        await rows.evaluateAll((els) => els.map((e) => e.dataset.suggestionType)),
-        ['thermostat', 'value'],
+        'result: one tile',
+        await dlg.locator('[data-aura-device-result]').getAttribute('data-aura-device-result'),
+        'single',
     );
-    const checked = () => rows.evaluateAll((els) => els.map((e) => e.querySelector('input[type=checkbox]').checked));
-    eq('only the thermostat starts selected', await checked(), [true, false]);
-    eq(
-        'group title defaults to the device name',
-        await dlg.locator('[data-aura-device-title]').inputValue(),
-        'Heizung Bad',
+    check(
+        'arrangement greyed out with a reason',
+        (await dlg.locator('[data-aura-device-orientation="row"]').isDisabled()) &&
+            (await dlg.locator('[data-aura-device-orientation-box] .aura-cfg-unavailable-reason').count()) === 1,
     );
-
-    // Humidity on, move it to the top, one below the other, own title.
-    await rows.nth(1).locator('input[type=checkbox]').check();
-    await rows.nth(1).locator('button').first().click();
-    eq('humidity moved to the top', await rows.evaluateAll((els) => els.map((e) => e.dataset.suggestionType)), [
-        'value',
-        'thermostat',
-    ]);
-    await dlg.locator('[data-aura-device-orientation="column"]').click();
-    await dlg.locator('[data-aura-device-title]').fill('Bad Heizung');
+    const defsBefore = await page.evaluate(() => window.__auraShot.groupDefIds());
     await dlg.locator('[data-aura-device-insert]').click();
     await dlg.waitFor({ state: 'detached', timeout: 5000 });
+    eq('no group created', (await page.evaluate(() => window.__auraShot.groupDefIds())).length, defsBefore.length);
+    const thermo = (await tabWidgets()).find((w) => w.type === 'thermostat');
+    check('a thermostat widget is on the tab', !!thermo);
+    eq('titled with the device name', thermo?.title, 'Luisa.Wandthermostat');
+    eq(
+        'humidity in the header',
+        thermo?.options.headerItems?.map((h) => [h.source, h.dp, h.unit]),
+        [['dp', `${WTH}.1.HUMIDITY`, '% rF']],
+    );
+    eq('window state as badge', thermo?.options.windowDp, `${WTH}.1.WINDOW_STATE`);
+    eq('battery badge', thermo?.options.batteryDp, `${WTH}.0.LOW_BAT`);
 
+    // ── 3. Two relays: a group, numbered, one below the other ─────────────────
+    await openDialog();
+    await dlg.locator('[data-aura-device-search]').fill('doppel');
+    await dlg.locator('[data-device-id="shelly.0.SHSW-25#2"]').click();
+    await rows.first().waitFor({ timeout: 5000 });
+    eq('suggestions: two switches', await types(), ['switch', 'switch']);
+    eq(
+        'result: group',
+        await dlg.locator('[data-aura-device-result]').getAttribute('data-aura-device-result'),
+        'group',
+    );
+    check('arrangement enabled', !(await dlg.locator('[data-aura-device-orientation="column"]').isDisabled()));
+    await dlg.locator('[data-aura-device-orientation="column"]').click();
+    await dlg.locator('[data-aura-device-title]').fill('Flur');
+    await dlg.locator('[data-aura-device-insert]').click();
+    await dlg.waitFor({ state: 'detached', timeout: 5000 });
     const defsAfter = await page.evaluate(() => window.__auraShot.groupDefIds());
     const newDefs = defsAfter.filter((d) => !defsBefore.includes(d));
     eq('one new group definition', newDefs.length, 1);
     const kids = await page.evaluate((id) => window.__auraShot.groupDefChildren(id), newDefs[0]);
     eq(
-        'children: humidity, then thermostat',
-        kids.map((k) => [k.type, k.datapoint, k.title]),
+        'children: both relays, numbered titles',
+        kids.map((k) => [k.type, k.datapoint.split('.').slice(-2).join('.'), k.title]),
         [
-            ['value', 'hmip.0.devices.3014F7.channels.humidity', 'Luftfeuchte'],
-            ['thermostat', 'hmip.0.devices.3014F7.channels.setPointTemperature', 'Heizung'],
+            ['switch', 'Relay0.Switch', 'Steckdose 1'],
+            ['switch', 'Relay1.Switch', 'Steckdose 2'],
         ],
     );
     eq(
@@ -148,26 +181,17 @@ try {
             [0, 4],
         ],
     );
-    eq(
-        'thermostat keeps its read-back',
-        kids[1].options.actualDatapoint,
-        'hmip.0.devices.3014F7.channels.actualTemperature',
-    );
     check(
         'fresh child ids',
         kids.every((k) => !k.id.startsWith('dev-child')),
         JSON.stringify(kids.map((k) => k.id)),
     );
-
-    // The group is on the tab, with its title.
-    await page.getByText('Bad Heizung', { exact: true }).first().waitFor({ timeout: 5000 });
+    await page.getByText('Flur', { exact: true }).first().waitFor({ timeout: 5000 });
     check('group with its title is on the tab', true);
     eq('nothing written to a datapoint', await page.evaluate(() => window.__auraShot.writes().length), 0);
 
-    // Unmatched devices: shown greyed out on request, not selectable.
-    await open.click();
-    await dlg.waitFor({ timeout: 5000 });
-    await dlg.locator('[data-device-id]').first().waitFor({ timeout: 10000 });
+    // ── 4. Unmatched devices: shown greyed out on request, not selectable ─────
+    await openDialog();
     await dlg.locator('[data-aura-device-unmatched]').check();
     const notes = dlg.locator('[data-device-id="javascript.0.notes"]');
     check('unmatched device shown on request', (await notes.count()) === 1);

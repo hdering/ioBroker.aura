@@ -137,6 +137,23 @@ function enumsFor(
 }
 
 /**
+ * Parts of the same type in id order (Relay0 before Relay1, channel 2 before 10); the
+ * order between different types stays as detected — the main function comes first.
+ */
+function sortSameTypeParts(parts: DetectedPart[]): void {
+    const byType = new Map<string, DetectedPart[]>();
+    for (const p of parts) {
+        const list = byType.get(p.type);
+        if (list) list.push(p);
+        else byType.set(p.type, [p]);
+    }
+    const sorted = [...byType.values()].flatMap((list) =>
+        list.sort((a, b) => a.mainId.localeCompare(b.mainId, undefined, { numeric: true })),
+    );
+    parts.splice(0, parts.length, ...sorted);
+}
+
+/**
  * Detects the devices in `objects`. Roots are all `device` objects plus every `channel`
  * that has no device above it (adapters that model a device as a channel, aliases of the
  * devices adapter). A state belongs to at most one detected part.
@@ -162,6 +179,8 @@ export function detectDevices(
     const enumIndex = buildEnumIndex(objects, lang);
     const detector = new ChannelDetector();
     const usedIds: string[] = [];
+    /** Value states already in a part — across all devices, so no state is offered twice. */
+    const usedValues = new Set<string>();
     const out: DetectedDevice[] = [];
 
     for (const rootId of roots) {
@@ -176,6 +195,14 @@ export function detectDevices(
             ignoreCache: true,
         };
         const found = detector.detect(detectOptions) ?? [];
+        // The detector reports each type once per call: a second relay of the same kind
+        // (Shelly 2.5, multi-channel actuators) is lost. Ask every channel below the root
+        // as well — usedIds keeps the states already found out of it.
+        const channelPrefix = `${rootId}.`;
+        for (const id of keys) {
+            if (!id.startsWith(channelPrefix) || objects[id]?.type !== 'channel') continue;
+            found.push(...(detector.detect({ ...detectOptions, id }) ?? []));
+        }
 
         const parts: DetectedPart[] = [];
         for (const control of found) {
@@ -191,10 +218,17 @@ export function detectDevices(
                 });
             }
             if (!states.length) continue;
+            // The channel pass above finds the root's parts a second time: a part whose
+            // values are taken already is a duplicate. Status flags (UNREACH, LOWBAT …)
+            // are shared by every part of a device and do not count.
+            const values = states.filter((s) => !s.indicator).map((s) => s.id);
+            if (values.some((id) => usedValues.has(id))) continue;
+            values.forEach((id) => usedValues.add(id));
             const main = states.find((s) => s.required) ?? states[0];
             parts.push({ type: control.type, mainId: main.id, states });
         }
 
+        sortSameTypeParts(parts);
         if (!parts.length && !options.includeUnmatched) continue;
         const root = objects[rootId];
         const { rooms, funcs } = enumsFor(
