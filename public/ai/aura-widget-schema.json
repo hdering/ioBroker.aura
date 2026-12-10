@@ -1,7 +1,7 @@
 {
   "$meta": {
     "name": "AURA widget schema",
-    "auraVersion": "1.18.3",
+    "auraVersion": "1.20.0",
     "generator": "tools/schema/gen-widget-schema.mjs",
     "purpose": "Describes every AURA widget type so a JSON widget/tab config can be generated and pasted into the dashboard editor (\"Widget importieren\").",
     "usage": [
@@ -10962,6 +10962,11 @@
           "default": false,
           "description": "Gitternetz einzeichnen."
         },
+        "showMinMaxAsValue": {
+          "type": "boolean",
+          "default": false,
+          "description": "Kleinsten und größten Wert des gewählten Zeitraums als Zahl anzeigen (↓ min · ↑ max)."
+        },
         "showXAxis": {
           "type": "boolean",
           "default": true,
@@ -11568,6 +11573,11 @@
           "type": "boolean",
           "default": true,
           "description": "Beschriftung (label) vor dem Wert der weiteren Werte anzeigen. Aus = nur Icon und Zahl."
+        },
+        "showMinMaxAsValue": {
+          "type": "boolean",
+          "default": false,
+          "description": "Kleinste und größte Ist-Temperatur des gewählten Zeitraums als Zahl unter dem Ist-Wert (↓ min · ↑ max). Braucht die Diagramm-Historie; im Custom-Layout als Feld \"minmax\" auch ohne diesen Schalter."
         },
         "showPresets": {
           "type": "boolean",

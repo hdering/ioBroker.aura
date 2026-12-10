@@ -26,7 +26,7 @@ import { getWidgetIcon } from '../../utils/widgetIconMap';
 import type { WidgetProps } from '../../types';
 import { useGlobalSettingsStore } from '../../store/globalSettingsStore';
 import { formatNum, type NumberFormat } from '../../utils/formatValue';
-import { formatYTick } from '../../utils/chartFormat';
+import { formatMinMax, formatYTick } from '../../utils/chartFormat';
 import { samplePreviewHistory } from '../../utils/sampleChartData';
 import { applyValueTransform } from '../../utils/valueTransform';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
@@ -121,6 +121,7 @@ export function ChartWidget({ config, editMode }: WidgetProps) {
     const titleAlign = (o.titleAlign as string) ?? 'left';
     const showAverage = o.showAverage === true;
     const showAverageAsValue = o.showAverageAsValue === true;
+    const showMinMaxAsValue = o.showMinMaxAsValue === true;
     const layout = config.layout ?? 'default';
     const lineColor = (o.lineColor as string | undefined) ?? 'var(--accent)';
     const unitColor = (o.unitColor as string | undefined) ?? 'var(--text-primary)';
@@ -223,6 +224,15 @@ export function ChartWidget({ config, editMode }: WidgetProps) {
         (showAverage || showAverageAsValue) && history.length > 1
             ? history.reduce((sum, p) => sum + p.v, 0) / history.length
             : null;
+    // Smallest and largest value of the loaded range, as numbers.
+    const minMaxText = showMinMaxAsValue
+        ? formatMinMax(
+              history.map((p) => p.v),
+              decimals,
+              unit,
+              numFmt,
+          )
+        : null;
 
     // Mount/unmount ResponsiveContainer based on container visibility.
     // Recharts' internal ResizeObserver fires when display:none collapses the container to 0×0
@@ -401,6 +411,14 @@ export function ChartWidget({ config, editMode }: WidgetProps) {
                                     {unit ? ` ${unit}` : ''}
                                 </p>
                             )}
+                            {minMaxText && (
+                                <p
+                                    className="aura-chart-minmax text-xs leading-tight mt-0.5"
+                                    style={{ color: 'var(--text-secondary)' }}
+                                >
+                                    {minMaxText}
+                                </p>
+                            )}
                         </div>
                     </div>
                 </div>
@@ -510,6 +528,14 @@ export function ChartWidget({ config, editMode }: WidgetProps) {
                                 <span className="text-[10px] leading-tight" style={{ color: avgColor }}>
                                     Ø {formatNum(avg, decimals, numFmt)}
                                     {unit ? ` ${unit}` : ''}
+                                </span>
+                            )}
+                            {minMaxText && (
+                                <span
+                                    className="aura-chart-minmax text-[10px] leading-tight"
+                                    style={{ color: 'var(--text-secondary)' }}
+                                >
+                                    {minMaxText}
                                 </span>
                             )}
                         </div>

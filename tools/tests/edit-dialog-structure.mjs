@@ -82,7 +82,7 @@ const VISIBLE = {
     ],
     evcc: ['showBattery', 'showLoadpoints'],
     historytable: ['showHeader'],
-    chart: ['showAverage', 'showAverageAsValue', 'showYAxis', 'showXAxis', 'showGridLines'],
+    chart: ['showAverage', 'showAverageAsValue', 'showMinMaxAsValue', 'showYAxis', 'showXAxis', 'showGridLines'],
     climate: [
         'showActualTemp',
         'showTargetTemp',
@@ -93,6 +93,7 @@ const VISIBLE = {
         'showChartLegend',
         'showAverage',
         'showAverageAsValue',
+        'showMinMaxAsValue',
         'showYAxis',
         'showGridLines',
     ],

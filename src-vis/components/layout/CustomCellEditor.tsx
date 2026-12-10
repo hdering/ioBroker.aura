@@ -166,6 +166,7 @@ const FIELD_OPTIONS: Record<string, { key: string; label: string }[]> = {
         lbl('humidity', 'weather.humidity'),
         lbl('pressure', 'wf.weather.showPressure'),
         lbl('average', 'cfg.cellEditor.field.average'),
+        lbl('minmax', 'cfg.cellEditor.field.minmax'),
         lbl('comfort', 'cfg.cellEditor.field.comfort'),
         lbl('battery', 'statusItems.fixedBattery'),
         lbl('reach', 'statusItems.fixedReach'),

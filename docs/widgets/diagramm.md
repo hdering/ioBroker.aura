@@ -110,4 +110,5 @@ Liegt der Standard-Zeitraum nicht in der Liste, startet das Diagramm mit dem ers
 | `unitColor`          | `--text-primary` | Farbe der Einheit                          |
 | `showAverage`        | `false`          | Durchschnitts-Referenzlinie im Diagramm    |
 | `showAverageAsValue` | `false`          | Durchschnitt als Textwert (Ø) anzeigen     |
+| `showMinMaxAsValue`  | `false`          | kleinster und größter Wert des Zeitraums als Zahl (↓ min · ↑ max) |
 | `avgColor`           | `lineColor`      | Farbe von Linie und Wert des Durchschnitts |

@@ -244,6 +244,7 @@ export const KEY_DESCRIPTIONS = {
     avgColor: 'Farbe der Mittelwertlinie.',
     showAverage: 'Mittelwertlinie einzeichnen.',
     showAverageAsValue: 'Mittelwert zusätzlich als Zahl anzeigen.',
+    showMinMaxAsValue: 'Kleinsten und größten Wert des gewählten Zeitraums als Zahl anzeigen (↓ min · ↑ max).',
     showGridLines: 'Gitternetz einzeichnen.',
     showYAxis: 'Y-Achse anzeigen.',
     showXAxis: 'X-Achse anzeigen.',
@@ -1348,6 +1349,11 @@ export const WIDGET_OPTION_NOTES = {
         mediaLengthStrDp: { description: 'Datenpunkt der Titellänge als fertiger Text.' },
     },
     climate: {
+        showMinMaxAsValue: {
+            description:
+                'Kleinste und größte Ist-Temperatur des gewählten Zeitraums als Zahl unter dem Ist-Wert (↓ min · ↑ max). ' +
+                'Braucht die Diagramm-Historie; im Custom-Layout als Feld "minmax" auch ohne diesen Schalter.',
+        },
         targetDatapoint: { description: 'Datenpunkt der Soll-Temperatur.' },
         targetControl: {
             description:
@@ -2685,7 +2691,9 @@ export const WIDGET_OPTION_NOTES = {
             description:
                 "Zeitstempel der Zeile bei showEntryLastChange: 'lastChange' (lc, Standard) oder 'lastUpdate' (ts, letzte Aktualisierung).",
         },
-        noRoomLabel: { description: 'Überschrift für Zeilen ohne Raum. Leer = „Ohne Raum“ bzw. „No room“ (Sprache des Frontends).' },
+        noRoomLabel: {
+            description: 'Überschrift für Zeilen ohne Raum. Leer = „Ohne Raum“ bzw. „No room“ (Sprache des Frontends).',
+        },
         roomHeaderBg: { description: 'Hintergrundfarbe der Raumüberschrift.' },
         roomHeaderColor: { description: 'Textfarbe der Raumüberschrift.' },
         roomHeaderFontSize: { description: 'Schriftgröße der Raumüberschrift in px.' },

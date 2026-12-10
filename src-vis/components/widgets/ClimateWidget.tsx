@@ -22,7 +22,7 @@ import { getWidgetIcon } from '../../utils/widgetIconMap';
 import type { ClimateMetric, WidgetProps } from '../../types';
 import { useGlobalSettingsStore } from '../../store/globalSettingsStore';
 import { formatNum, type NumberFormat } from '../../utils/formatValue';
-import { formatYTick } from '../../utils/chartFormat';
+import { formatMinMax, formatYTick } from '../../utils/chartFormat';
 import { StatusBadges } from './StatusBadges';
 import { CustomGridView } from './CustomGridView';
 import {
@@ -148,6 +148,7 @@ export function ClimateWidget({ config }: WidgetProps) {
     const showGridLines = o.showGridLines === true;
     const showAverage = o.showAverage === true;
     const showAverageAsValue = o.showAverageAsValue === true;
+    const showMinMaxAsValue = o.showMinMaxAsValue === true;
     const avgColor = (o.avgColor as string | undefined) ?? lineColor;
     // Weitere Werte (Issue #698)
     const metricColumns = (o.metricColumns as number | undefined) ?? 0;
@@ -366,6 +367,14 @@ export function ClimateWidget({ config }: WidgetProps) {
         (showAverage || showAverageAsValue) && tempPoints.length > 1
             ? tempPoints.reduce((sum, p) => sum + p[1], 0) / tempPoints.length
             : null;
+    // Smallest and largest temperature of the loaded range — always computed, so the custom
+    // grid's "minmax" field works without switching showMinMaxAsValue on.
+    const minMaxText = formatMinMax(
+        tempPoints.map((p) => p[1]),
+        decimals,
+        unit,
+        numFmt,
+    );
 
     /** Beschriftung, Einheit und Nachkommastellen je Reihe — für Tooltip und Legende. */
     const seriesMeta = useMemo(() => {
@@ -466,6 +475,14 @@ export function ClimateWidget({ config }: WidgetProps) {
             {showAverageAsValue && avg !== null && (
                 <span className="mt-0.5" style={{ fontSize: Math.round(11 * fontScale), color: avgColor }}>
                     Ø {formatNum(avg, decimals, numFmt)} {unit}
+                </span>
+            )}
+            {showMinMaxAsValue && minMaxText && (
+                <span
+                    className="aura-chart-minmax mt-0.5"
+                    style={{ fontSize: Math.round(11 * fontScale), color: 'var(--text-secondary)' }}
+                >
+                    {minMaxText}
                 </span>
             )}
         </div>
@@ -750,6 +767,7 @@ export function ClimateWidget({ config }: WidgetProps) {
                         humidity: metricText(LEGACY_HUMIDITY),
                         pressure: metricText(LEGACY_PRESSURE),
                         average: avg !== null ? `Ø ${formatNum(avg, decimals, numFmt)} ${unit}` : '',
+                        minmax: minMaxText ?? '',
                         comfort: comfortState(actualTemp, humidity).label,
                         battery,
                         reach,

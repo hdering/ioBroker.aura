@@ -21,6 +21,30 @@ export function formatYTick(value: number, decimals: number, compact: boolean, f
 }
 
 /** Calendar bucket a `delta` series is differenced over — mirrors `DeltaBucket` of the data hook. */
+/**
+ * Min/max readout of a loaded series ("↓ 18,2 · ↑ 23,4 °C") — null with fewer than two finite
+ * points, the same threshold the average uses.
+ */
+export function formatMinMax(
+    values: number[],
+    decimals: number,
+    unit: string | undefined,
+    format?: NumberFormat,
+): string | null {
+    let min = Infinity;
+    let max = -Infinity;
+    let n = 0;
+    for (const v of values) {
+        if (!Number.isFinite(v)) continue;
+        if (v < min) min = v;
+        if (v > max) max = v;
+        n++;
+    }
+    if (n < 2) return null;
+    const suffix = unit ? ` ${unit}` : '';
+    return `↓ ${formatNum(min, decimals, format)} · ↑ ${formatNum(max, decimals, format)}${suffix}`;
+}
+
 export type ChartBucket = 'hour' | 'day' | 'week' | 'month' | 'quarter' | 'year';
 
 const BUCKET_ORDER: ChartBucket[] = ['hour', 'day', 'week', 'month', 'quarter', 'year'];

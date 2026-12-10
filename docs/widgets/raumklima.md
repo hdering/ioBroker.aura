@@ -112,7 +112,7 @@ Das Diagramm erscheint nur, wenn `showChart` aktiv ist und eine `historyInstance
 
 Neben der Temperatur zeichnet das Diagramm jeden weiteren Wert mit `inChart`. Ein Wert in einer anderen Größenordnung gehört auf `chartAxis: right` — sonst drückt er die Temperaturkurve platt. Gerechnete Werte (Taupunkt, absolute Feuchte, Behaglichkeit) haben keinen Verlauf.
 
-### Y-Achse & Durchschnitt
+### Y-Achse, Durchschnitt & Min/Max
 
 | Option | Standard | |
 | --- | --- | --- |
@@ -121,6 +121,7 @@ Neben der Temperatur zeichnet das Diagramm jeden weiteren Wert mit `inChart`. Ei
 | `showGridLines` | `false` | horizontale Hilfslinien an den Y-Werten |
 | `showAverage` | `false` | Durchschnittslinie im Diagramm |
 | `showAverageAsValue` | `false` | Durchschnitt als Ø-Wert unter der Temperatur |
+| `showMinMaxAsValue` | `false` | kleinste und größte Temperatur des Zeitraums unter der Temperatur (↓ min · ↑ max); im Custom-Layout als Feld `minmax` |
 | `avgColor` | wie `lineColor` | Farbe von Linie/Wert |
 
 ## Weitere Werte

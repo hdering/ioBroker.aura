@@ -1528,6 +1528,7 @@ function chartVisibleFields(
             ) : undefined,
         },
         { key: 'showAverageAsValue', label: t('wf.frame.history.avgValue'), def: false },
+        { key: 'showMinMaxAsValue', label: t('wf.frame.history.minMaxValue'), def: false },
         {
             key: 'showYAxis',
             label: t('wf.history.showYAxis'),
