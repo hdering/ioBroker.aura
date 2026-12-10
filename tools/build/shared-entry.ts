@@ -57,3 +57,4 @@ export { BATTERY_LIBRARY, SNAPSHOT_DATE, SOURCE_VERSION } from '../../src-vis/da
 // Dynamische Liste: the periodic sync runs in the adapter (lib/autoListSync.js, #893).
 export { discoverFromRows, hasDiscoveryFilter } from '../../src-vis/utils/autoListDiscovery';
 export { autoListSyncRound } from '../../src-vis/utils/autoListSync';
+export { findDpHits, applyDpHits, remapPublished, widgetStrings, normalizeQuery } from '../../src-vis/utils/dpReplace';

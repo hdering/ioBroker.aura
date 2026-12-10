@@ -200,7 +200,9 @@ function harnessSendTo(byCommand: Record<string, unknown>) {
     return (target: string, command: string, payload: unknown) => {
         if (command in byCommand) {
             sendToLog.push({ target, command, payload });
-            return byCommand[command];
+            // A function answers per request (e.g. checkDps for whatever ids it is asked).
+            const answer = byCommand[command];
+            return typeof answer === 'function' ? (answer as (p: unknown) => unknown)(payload) : answer;
         }
         if (!HARNESS_SENDTO_DEFAULTS.has(command)) return undefined;
         return objectViewMocked ? null : undefined;

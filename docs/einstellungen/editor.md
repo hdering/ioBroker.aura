@@ -18,6 +18,7 @@ WYSIWYG-Editor für die Tabs und Widgets des gewählten Layouts. Widgets werden 
 | Anordnen | Nur auf Touch-Geräten: Widgets verschieben und in der Größe ändern, siehe [Auf dem Tablet anordnen](#auf-dem-tablet-anordnen) |
 | Schloss | Bedienelemente der Widgets sperren (Standard) oder freigeben |
 | Hilfslinien | Rote Ziellinien ein-/ausblenden |
+| Datenpunkte ersetzen | Datenpunkt-Ids über alle Widgets suchen und ersetzen, siehe [Datenpunkte suchen & ersetzen](#datenpunkte-suchen-ersetzen) |
 | Wie im Frontend skalieren | Nur bei „Fensterbreite füllen“: Raster gestreckt wie im Frontend auf der Zielgröße der Hilfslinien (Breite × Höhe). Gespeichert wird weiter in Rasterzellen; beim Einschalten erklärt ein kurzer Hinweis darunter die Vorschau. Bei Höhe „Bildschirm füllen“ ändern sich beim Verschieben die angezeigten Höhen aller Widgets mit |
 | Strg+Alt halten (Mac: ⌘+⌥) | Vorschau ohne Bearbeiten-Buttons |
 
@@ -68,6 +69,23 @@ Jedes Widget bietet über sein Menü (Chevron) `Bearbeiten`, `Bedingungen`, `Kli
 | Doppelklick / Enter | führt die Aktion aus |
 
 Die Zielgruppe wächst mit, die verlassene Gruppe schrumpft. Ein Schritt `Rückgängig` macht die ganze Aktion rückgängig.
+
+## Datenpunkte suchen & ersetzen
+
+![](./assets/editor-dp-ersetzen.png)
+
+Aufruf: Editor-Toolbar (startet auf dem aktuellen Tab) · Übersicht › Widget-Referenzen auf fehlende DPs (`Datenpunkte ersetzen …` oder `Ersetzen …` je Zeile, vorbefüllt).
+
+| Element | Wirkung |
+| --- | --- |
+| Genau dieser Datenpunkt | nur diese Id; `alias.0.licht-1` trifft nicht `alias.0.licht-10` |
+| Ordner (Präfix) | Ordner und alles darunter: `alias.0.wohnzimmer.licht` → `alias.0.living.licht` |
+| Überall / Aktuelles Layout / Aktueller Tab | Bereich; Gruppen-Kinder zählen zu ihrem Tab, Popups nur bei „Überall“ |
+| Fundstellen | Widget-Datenpunkt, alle Optionen, Listenzeilen, Chart-Reihen, Bindungen in Texten (`{alias.0.x}`, `{{ … }}`), Gruppen, Gerätekarten, Popups |
+| unverändert | JSON-Pfad (`?soc`), Platzhalter (`{{dp}}`, `{mode}`), Text außerhalb von `{…}` |
+| Häkchen | Fundstelle auslassen |
+| ⚠ gelb | neue Id gibt es in ioBroker (noch) nicht – wird trotzdem ersetzt |
+| Ersetzen | ein Schritt `Rückgängig`; wirksam nach `Speichern` |
 
 ## Widget bearbeiten: Aufbau
 

@@ -18,6 +18,7 @@ import {
     ExternalLink,
     BookOpen,
     X,
+    Replace,
 } from 'lucide-react';
 import { useState } from 'react';
 import { useT } from '../../i18n';
@@ -28,6 +29,7 @@ import { useTimerOrphans, type OrphanItem } from '../../hooks/useTimerOrphans';
 import { useBrokenDpRefs, type BrokenRef } from '../../hooks/useBrokenDpRefs';
 import { useMcpStatus } from '../../hooks/useMcpStatus';
 import { ConfigModal } from '../../components/config/ConfigModal';
+import { DpReplaceDialog } from '../../components/config/DpReplaceDialog';
 import { Link } from 'react-router-dom';
 import { NS } from '../../utils/namespace';
 import { ADMIN_PAGE_CLASS, AdminPageTitle, AdminPageSubtitle } from './AdminPageHeader';
@@ -295,7 +297,7 @@ function TimerOrphansSection() {
     );
 }
 
-function BrokenDpTable({ rows }: { rows: BrokenRef[] }) {
+function BrokenDpTable({ rows, onReplace }: { rows: BrokenRef[]; onReplace: (dp: string) => void }) {
     const t = useT();
     return (
         <table className="w-full text-xs">
@@ -305,6 +307,7 @@ function BrokenDpTable({ rows }: { rows: BrokenRef[] }) {
                     <th className="text-left font-medium px-3 py-1.5">{t('dashboard.brokenDps.colLocation')}</th>
                     <th className="text-left font-medium px-3 py-1.5">{t('dashboard.brokenDps.colField')}</th>
                     <th className="text-left font-medium px-3 py-1.5">{t('dashboard.brokenDps.colDp')}</th>
+                    <th className="px-3 py-1.5" />
                 </tr>
             </thead>
             <tbody>
@@ -335,6 +338,18 @@ function BrokenDpTable({ rows }: { rows: BrokenRef[] }) {
                         <td className="px-3 py-1.5 font-mono" style={{ color: 'var(--accent-red)' }}>
                             {ref.dp}
                         </td>
+                        <td className="px-3 py-1.5 text-right whitespace-nowrap">
+                            <button
+                                type="button"
+                                onClick={() => onReplace(ref.dp)}
+                                className="inline-flex items-center gap-1 hover:underline"
+                                style={{ color: 'var(--accent)' }}
+                                data-aura-broken-replace
+                            >
+                                <Replace size={12} />
+                                {t('dashboard.brokenDps.replace')}
+                            </button>
+                        </td>
                     </tr>
                 ))}
             </tbody>
@@ -346,6 +361,8 @@ function BrokenDpRefsSection() {
     const t = useT();
     const { broken, loading, refresh } = useBrokenDpRefs();
     const [showAll, setShowAll] = useState(false);
+    // Search & replace (#681): '' = free search, an id = prefilled from a broken row.
+    const [replaceFrom, setReplaceFrom] = useState<string | null>(null);
     const clean = broken.length === 0;
     const accent = clean ? 'var(--accent-green)' : 'var(--accent-yellow)';
     const hidden = broken.length - PREVIEW_ROWS;
@@ -374,6 +391,10 @@ function BrokenDpRefsSection() {
                         <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />
                         {t('dashboard.orphans.refresh')}
                     </GhostButton>
+                    <GhostButton onClick={() => setReplaceFrom('')} testId="dp-replace-open">
+                        <Replace size={12} />
+                        {t('dashboard.brokenDps.replaceAll')}
+                    </GhostButton>
                     {hidden > 0 && (
                         <GhostButton onClick={() => setShowAll(true)} testId="broken-show-all">
                             {t('dashboard.brokenDps.showAll', { count: broken.length })}
@@ -390,7 +411,7 @@ function BrokenDpRefsSection() {
                         className="rounded-lg overflow-hidden"
                         style={{ background: 'var(--app-bg)', border: '1px solid var(--app-border)' }}
                     >
-                        <BrokenDpTable rows={broken.slice(0, PREVIEW_ROWS)} />
+                        <BrokenDpTable rows={broken.slice(0, PREVIEW_ROWS)} onReplace={setReplaceFrom} />
                     </div>
                     {hidden > 0 && (
                         <p className="text-xs italic" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
@@ -411,9 +432,25 @@ function BrokenDpRefsSection() {
                         className="aura-scroll max-h-[70vh] overflow-y-auto rounded-lg"
                         style={{ background: 'var(--app-bg)', border: '1px solid var(--app-border)' }}
                     >
-                        <BrokenDpTable rows={broken} />
+                        <BrokenDpTable
+                            rows={broken}
+                            onReplace={(dp) => {
+                                setShowAll(false);
+                                setReplaceFrom(dp);
+                            }}
+                        />
                     </div>
                 </ConfigModal>
+            )}
+            {replaceFrom !== null && (
+                <DpReplaceDialog
+                    key={replaceFrom}
+                    initialFrom={replaceFrom}
+                    onClose={() => {
+                        setReplaceFrom(null);
+                        void refresh();
+                    }}
+                />
             )}
         </div>
     );

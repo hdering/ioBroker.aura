@@ -55,6 +55,7 @@ import { useEditHistoryLifecycle, useUndoRedoShortcuts, wasSeededDefault } from 
 import { EditHistoryControls } from './EditHistoryControls';
 import { RemoteChangeNotice } from './RemoteChangeNotice';
 import { useGroupStore } from '../../store/groupStore';
+import { useGroupDefsStore } from '../../store/groupDefsStore';
 import { useConfigStore } from '../../store/configStore';
 import { usePopupConfigStore } from '../../store/popupConfigStore';
 import { loadConfigUntilComplete, applyRaw } from '../../utils/configLoader';
@@ -68,6 +69,7 @@ import {
 } from '../../hooks/useIoBroker';
 import { renameAllTimers } from '../../utils/publishTimerConfig';
 import { renameAllCountdowns } from '../../utils/publishCountdown';
+import { flushPublishedConfigs } from '../../utils/dpReplaceBackend';
 import { useVersionGuard } from '../../hooks/useVersionGuard';
 import { useT } from '../../i18n';
 import { NS } from '../../utils/namespace';
@@ -96,6 +98,12 @@ function useSaveState() {
                 .layouts.flatMap((l) => l.sections.flatMap((s) => s.tabs.flatMap((t) => t.widgets)));
             renameAllTimers(widgets);
             renameAllCountdowns(widgets);
+            // Datapoint replace (#681): adapter copies of timer / countdown configs.
+            void flushPublishedConfigs([
+                widgets,
+                ...Object.values(useGroupDefsStore.getState().defs),
+                ...usePopupConfigStore.getState().views.map((v) => v.widgets),
+            ]);
         } catch {
             setSaveError('Speichern fehlgeschlagen: localStorage-Speicher voll');
         }

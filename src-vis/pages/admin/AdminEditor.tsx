@@ -29,8 +29,10 @@ import {
     FolderInput,
     Copy,
     Link2,
+    Replace,
 } from 'lucide-react';
 import { ImportWidgetDialog } from '../../components/config/ImportWidgetDialog';
+import { DpReplaceDialog } from '../../components/config/DpReplaceDialog';
 import { ManualWidgetDialog } from '../../components/config/ManualWidgetDialog';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { flowOrderField, normalizeFlowFill, sortForFlow, tabletBandActive, type FlowMode } from '../../utils/flowOrder';
@@ -1854,6 +1856,7 @@ export function AdminEditor() {
     // tried out in place.
     const lockWidgets = useAdminPrefsStore((s) => s.lockWidgets);
     const setLockWidgets = useAdminPrefsStore((s) => s.setLockWidgets);
+    const [dpReplaceOpen, setDpReplaceOpen] = useState(false);
 
     // Narrow subscriptions — none of these change on tab switch, so AdminEditor
     // itself does NOT re-render when the user clicks a different tab.
@@ -2145,6 +2148,22 @@ export function AdminEditor() {
                 >
                     <Ruler size={15} />
                 </button>
+                {/* Datapoint search & replace (#681) — opens on the current tab. */}
+                <button
+                    onClick={() => setDpReplaceOpen(true)}
+                    className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium hover:opacity-80"
+                    style={{
+                        background: 'var(--app-bg)',
+                        color: 'var(--text-secondary)',
+                        border: '1px solid var(--app-border)',
+                    }}
+                    title={t('dpReplace.open')}
+                    aria-label={t('dpReplace.open')}
+                    data-aura-dp-replace-open
+                >
+                    <Replace size={15} />
+                </button>
+                {dpReplaceOpen && <DpReplaceDialog initialScope="tab" onClose={() => setDpReplaceOpen(false)} />}
                 {/* Fluid grid as in the frontend, on the guidelines' target size (#981).
                     Greyed with the reason on the fixed grid, where there is nothing to scale. */}
                 {(() => {

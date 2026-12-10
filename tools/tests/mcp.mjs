@@ -3574,7 +3574,7 @@ check('the instructions tell the model where datapoints come from', () => {
 });
 
 const { tools } = await client.listTools();
-check('all thirty-eight tools are announced with descriptions', () => {
+check('all thirty-nine tools are announced with descriptions', () => {
     assert.deepEqual(tools.map((t) => t.name).sort(), [
         'aura_add_widget',
         'aura_backups',
@@ -3598,6 +3598,7 @@ check('all thirty-eight tools are announced with descriptions', () => {
         'aura_rename',
         'aura_rendered',
         'aura_reorder',
+        'aura_replace_datapoint',
         'aura_restore',
         'aura_review',
         'aura_save_preset',
@@ -7440,6 +7441,89 @@ const noNeedle = await client.callTool({ name: 'aura_find', arguments: {} });
 check('a search without a criterion is refused rather than dumping everything', () => {
     assert.ok(noNeedle.isError);
     assert.match(noNeedle.content[0].text, /Mindestens eines/);
+});
+
+// ── Datenpunkte ersetzen (#681) ──────────────────────────────────────────────
+
+/** A dashboard whose datapoints moved: a switch, a look-alike, a group child, a timer. */
+function replaceSeed() {
+    const a = seeded();
+    const cfg = JSON.parse(a.states['config.dashboard']);
+    const widgets = cfg.state.layouts[0].sections[0].tabs[0].widgets;
+    widgets[0].datapoint = 'alias.0.alt.licht';
+    widgets[1].datapoint = 'alias.0.alt.licht0';
+    widgets.push({
+        id: 'uhr',
+        type: 'timer',
+        title: 'Uhr',
+        gridPos: { x: 0, y: 4, w: 8, h: 6 },
+        options: { targetDp: 'alias.0.alt.licht', stateBaseId: 'aura.0.timers.uhr' },
+    });
+    // Hosts d9 — a definition nothing points at is an orphan and left alone.
+    widgets.push({
+        id: 'gruppe',
+        type: 'group',
+        title: 'Gruppe',
+        datapoint: '',
+        gridPos: { x: 8, y: 4, w: 8, h: 6 },
+        options: { defId: 'd9' },
+    });
+    a.states['config.dashboard'] = JSON.stringify(cfg);
+    a.states['config.group-defs'] = JSON.stringify({
+        version: 0,
+        state: { defs: { d9: [{ ...OK_SWITCH, id: 'kind-a', datapoint: 'alias.0.alt.licht' }] } },
+    });
+    const foreign = {
+        'aura.0.timers.uhr.config': { val: JSON.stringify({ targetDp: 'alias.0.alt.licht', events: [] }), ack: true },
+    };
+    a.getForeignStateAsync = async (id) => foreign[id] || null;
+    a.setForeignStateAsync = async (id, val) => {
+        foreign[id] = { val, ack: false };
+    };
+    a.foreign = foreign;
+    return a;
+}
+
+const replaceDry = await callAt(
+    'write',
+    'aura_replace_datapoint',
+    { from: 'alias.0.alt.licht', to: 'alias.0.licht', dryRun: true },
+    replaceSeed(),
+);
+check('aura_replace_datapoint dryRun lists the hits and writes nothing', () => {
+    assert.ok(!replaceDry.res.isError, replaceDry.res.content[0].text);
+    const t = replaceDry.res.content[0].text;
+    assert.match(t, /3 Fundstelle\(n\) würden ersetzt/, t);
+    assert.doesNotMatch(t, /licht0/, 'a longer id is a different datapoint');
+    assert.ok(replaceDry.adapter.states['config.dashboard'].includes('alias.0.alt.licht"'));
+});
+
+const dpReplaced = await callAt(
+    'write',
+    'aura_replace_datapoint',
+    { from: 'alias.0.alt', to: 'alias.0', mode: 'prefix' },
+    replaceSeed(),
+);
+check('aura_replace_datapoint moves a folder in tabs, groups and the timer schedule', () => {
+    assert.ok(!dpReplaced.res.isError, dpReplaced.res.content[0].text);
+    const t = dpReplaced.res.content[0].text;
+    const widgets = JSON.parse(dpReplaced.adapter.states['config.dashboard']).state.layouts[0].sections[0].tabs[0]
+        .widgets;
+    assert.equal(widgets[0].datapoint, 'alias.0.licht');
+    assert.equal(widgets[1].datapoint, 'alias.0.licht0', 'prefix mode moves the folder, siblings included');
+    assert.equal(widgets[2].options.targetDp, 'alias.0.licht');
+    const defs = JSON.parse(dpReplaced.adapter.states['config.group-defs']).state.defs;
+    assert.equal(defs.d9[0].datapoint, 'alias.0.licht');
+    assert.equal(JSON.parse(dpReplaced.adapter.foreign['aura.0.timers.uhr.config'].val).targetDp, 'alias.0.licht');
+    assert.match(t, /Zeitplan/);
+    assert.match(t, /Sicherung: aura\.0\.backups\//);
+    // alias.0.licht exists, alias.0.licht0 does not — reported, not refused.
+    assert.match(t, /1 neue Id\(s\) gibt es in ioBroker nicht: alias\.0\.licht0/, t);
+});
+
+const replaceRead = await callAt('read', 'aura_replace_datapoint', { from: 'a.0.x', to: 'a.0.y' }, replaceSeed());
+check('aura_replace_datapoint needs write access', () => {
+    assert.ok(replaceRead.res === undefined || replaceRead.res.isError, JSON.stringify(replaceRead.res));
 });
 
 // ── Popups sind kein Sonderfall mehr ─────────────────────────────────────────

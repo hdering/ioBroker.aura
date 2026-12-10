@@ -181,6 +181,7 @@ angewiesen, das JSON zum manuellen Import anzubieten.
 | `aura_icons`                          | Installierte ioBroker-Icon-Adapter, vis-2-Iconsets und eigene Icons (Set `aura`, #1064) als `iob:<adapter>/<pfad>`-IDs (#716)  | read         |
 | `aura_web_components`                 | Installierte ioBroker-Web-Komponenten (`common.webComponents`): Tag, Adapter, Name, Größe, Einstellungen — die gültigen `wcTag`/`wcSettings` des Typs `webcomponent` | read         |
 | `aura_find`                           | Widgets nach Datenpunkt, Typ oder Titel finden — über Tabs, Gruppen und Popups, inkl. Datenpunkten in Optionen | read         |
+| `aura_replace_datapoint`              | Datenpunkt-Id in allen Widgets ersetzen (#681): `exact` oder `prefix` (Ordner), optional `layoutId`/`tabId`, `dryRun`; Zeitplan von Zeitschaltuhr/Countdown im Adapter wird mitgezogen | write        |
 | `aura_copy_node`                      | Tab, Bereich, Layout oder Popup kopieren bzw. verschieben (`mode:"move"`)                                      | write        |
 | `aura_reorder`                        | Layouts, Bereiche oder Tabs neu sortieren — die Reihenfolge muss vollständig sein                              | write        |
 | `aura_copy_widget`                    | Ein Widget in einen anderen Tab kopieren oder verschieben (`mode:"move"`)                                      | write        |

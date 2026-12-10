@@ -10,7 +10,7 @@ import { NS } from '../utils/namespace';
 import { baseDpId } from '../utils/dpRef';
 import { CLIMATE_PROFILES, MODE_PLACEHOLDER, applyModeSlug, getProfile } from '../utils/climateProfiles';
 import type { WidgetConfig } from '../types';
-import { hostsGroupDef } from '../utils/groupTypes';
+import { collectWidgetSites, forEachDpField, formatDpPath } from '../utils/dpRefs';
 import { deviceCardVars } from '../utils/deviceCard';
 import { substituteWidget } from '../utils/popupPlaceholders';
 
@@ -45,9 +45,7 @@ function modeProbeIds(widget: WidgetConfig, dp: string): string[] | null {
 /** A `{word}` token — a placeholder resolved at render time, never part of a real id. */
 const SINGLE_PLACEHOLDER = /\{[A-Za-z_]+\}/;
 
-/** Collect all DP-bearing string fields in a widget config. Picks up the
- *  top-level `datapoint` plus any nested key ending in `Dp` or `Datapoint`
- *  inside options (handles TimerWidget events[].targetDp, light_*Dp, etc.). */
+/** Collect all DP-bearing string fields in a widget config (see forEachDpField). */
 function collectRefs(widget: WidgetConfig, location: string, routeTo: string | undefined): BrokenRef[] {
     const refs: BrokenRef[] = [];
     const push = (field: string, dp: string) => {
@@ -81,113 +79,22 @@ function collectRefs(widget: WidgetConfig, location: string, routeTo: string | u
         });
     };
 
-    if (typeof widget.datapoint === 'string' && widget.datapoint.trim()) {
-        push('datapoint', widget.datapoint);
-    }
-
-    const walk = (obj: unknown, path: string): void => {
-        if (!obj || typeof obj !== 'object') return;
-        if (Array.isArray(obj)) {
-            obj.forEach((item, i) => walk(item, `${path}[${i}]`));
-            return;
-        }
-        for (const [key, val] of Object.entries(obj as Record<string, unknown>)) {
-            const here = `${path}.${key}`;
-            if (typeof val === 'string' && (key.endsWith('Dp') || key.endsWith('Datapoint'))) {
-                push(here, val);
-            } else if (val && typeof val === 'object') {
-                walk(val, here);
-            }
-        }
-    };
-    walk(widget.options, 'options');
-
+    forEachDpField(widget, (path, value) => push(formatDpPath(path), value));
     return refs;
 }
 
-const isGroupHost = (w: WidgetConfig): boolean => hostsGroupDef(w);
-
 function collectAllRefs(): BrokenRef[] {
-    const out: BrokenRef[] = [];
-    const layouts = useDashboardStore.getState().layouts;
-    const defs = useGroupDefsStore.getState().defs;
-    const views = usePopupConfigStore.getState().views;
-
-    // Build a defId -> host map so group children can deep-link into the editor.
-    // A defId is hosted by a group/panels widget that lives either on a dashboard
-    // tab or inside a popup view, possibly nested inside other group defs. The
-    // editor can only focus a *top-level* widget, so we walk each host's def tree
-    // and map every reachable defId (including nested ones) back to that same host.
-    // Defs that never appear here are orphans (no widget references them anymore)
-    // and are skipped below — listing their broken DPs would be noise the user
-    // can neither locate nor fix.
-    type ParentLoc = { parent: WidgetConfig; route: string; locationPrefix: string };
-    const defIdToParent = new Map<string, ParentLoc>();
-    // Device card defs (#743) are checked once per card with `{{dp}}` & co. resolved
-    // against that card's datapoint — not as a bare def, where the placeholders
-    // would be skipped and the fixed DPs counted once more.
-    const cardDefs = new Set<string>();
-    const collectCard = (card: WidgetConfig, location: string, route: string): void => {
-        if (card.type !== 'devicecard' || !hostsGroupDef(card)) return;
-        cardDefs.add(card.options.defId);
-        const vars = deviceCardVars(card);
-        const where = `${location} · in ${card.title || card.type}`;
-        for (const child of defs[card.options.defId] ?? []) {
-            out.push(...collectRefs(substituteWidget(child, vars), where, route));
-        }
-    };
-    // First-wins (Map.has guard) keeps the deep-link stable when a defId is
-    // referenced from multiple hosts, and doubles as cycle protection while
-    // recursing through nested group defs.
-    const mapDefTree = (defId: string, loc: ParentLoc): void => {
-        if (!defId || defIdToParent.has(defId)) return;
-        defIdToParent.set(defId, loc);
-        for (const child of defs[defId] ?? []) {
-            if (isGroupHost(child)) mapDefTree(child.options!.defId as string, loc);
-        }
-    };
-
-    for (const l of layouts) {
-        const multiSection = l.sections.length > 1;
-        for (const sec of l.sections) {
-            const locationPrefix = multiSection ? `${l.name} / ${sec.name} / ` : `${l.name} / `;
-            for (const tab of sec.tabs) {
-                for (const w of tab.widgets) {
-                    const route = `/admin/editor?layout=${encodeURIComponent(l.id)}&tab=${encodeURIComponent(tab.id)}&focus=${encodeURIComponent(w.id)}`;
-                    if (isGroupHost(w)) {
-                        mapDefTree(w.options!.defId as string, {
-                            parent: w,
-                            route,
-                            locationPrefix: `${locationPrefix}${tab.name}`,
-                        });
-                    }
-                    collectCard(w, `${locationPrefix}${tab.name}`, route);
-                    out.push(...collectRefs(w, `${locationPrefix}${tab.name}`, route));
-                }
-            }
-        }
-    }
-
-    for (const v of views) {
-        const locationPrefix = `Popup ${v.name || v.id}`;
-        for (const w of v.widgets) {
-            const route = `/admin/popups/${encodeURIComponent(v.id)}?focus=${encodeURIComponent(w.id)}`;
-            if (isGroupHost(w)) mapDefTree(w.options!.defId as string, { parent: w, route, locationPrefix });
-            collectCard(w, locationPrefix, route);
-            out.push(...collectRefs(w, locationPrefix, route));
-        }
-    }
-
-    for (const [defId, children] of Object.entries(defs)) {
-        const parentLoc = defIdToParent.get(defId);
-        if (!parentLoc) continue; // orphaned def — not reachable from any dashboard/popup
-        if (cardDefs.has(defId)) continue; // checked per card above
-        const location = `${parentLoc.locationPrefix} · in ${parentLoc.parent.title || parentLoc.parent.type}`;
-        for (const w of children) {
-            out.push(...collectRefs(w, location, parentLoc.route));
-        }
-    }
-    return out;
+    const sites = collectWidgetSites({
+        layouts: useDashboardStore.getState().layouts,
+        defs: useGroupDefsStore.getState().defs,
+        views: usePopupConfigStore.getState().views,
+    });
+    // Device card children (#743) are checked once per card with `{{dp}}` & co.
+    // resolved against that card's datapoint — as a bare def the placeholders would
+    // be skipped and the fixed DPs counted once more.
+    return sites.flatMap((s) =>
+        collectRefs(s.card ? substituteWidget(s.widget, deviceCardVars(s.card)) : s.widget, s.location, s.routeTo),
+    );
 }
 
 export interface BrokenDpRefsState {
