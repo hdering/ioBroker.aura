@@ -81,6 +81,7 @@ const { adapterTimers } = require('./lib/timers');
 const { createAutoListSync } = require('./lib/autoListSync');
 const { compareVersions, usableRepoNames, bestRepoVersion, computeAdapterUpdates } = require('./lib/adapterUpdates');
 const { repoWebComponents } = require('./lib/repoWebComponents');
+const { readRepositories } = require('./lib/repoContent');
 const { HELP, COMMANDS } = require('./lib/help');
 
 // ── Calendar fetch helper ────────────────────────────────────────────────────
@@ -4593,7 +4594,7 @@ class Aura extends utils.Adapter {
         const active = sys?.common?.activeRepo ?? [];
         const names = (typeof active === 'string' ? [active] : Array.isArray(active) ? active : []).map(String);
         /** @type {Record<string, any>} */
-        const repos = (await this.getForeignObjectAsync('system.repositories'))?.native?.repositories || {};
+        const repos = await readRepositories(this);
         // js-controller 5 allows several repositories at once; the highest offer wins.
         return bestRepoVersion(repos, usableRepoNames(names, repos), this.name);
     }
@@ -4612,7 +4613,7 @@ class Aura extends utils.Adapter {
             return this._adapterUpdatesCache.result;
         }
         const sys = await this.getForeignObjectAsync('system.config');
-        const repos = (await this.getForeignObjectAsync('system.repositories'))?.native?.repositories || {};
+        const repos = await readRepositories(this);
         const view = await this.getObjectViewAsync('system', 'adapter', {
             startkey: 'system.adapter.',
             endkey: 'system.adapter.香',
@@ -4644,7 +4645,7 @@ class Aura extends utils.Adapter {
             return this._repoWebComponentsCache.result;
         }
         const sys = await this.getForeignObjectAsync('system.config');
-        const repos = (await this.getForeignObjectAsync('system.repositories'))?.native?.repositories || {};
+        const repos = await readRepositories(this);
         const found = repoWebComponents({ activeRepo: sys?.common?.activeRepo, repos });
         const result = found
             ? { ok: true, repos: found.repos, components: found.components }

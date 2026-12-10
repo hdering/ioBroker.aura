@@ -108,4 +108,46 @@ const repos = {
     assert.strictEqual(adminFolderUrl(undefined), null);
 }
 
-console.log('repo-web-components: ok');
+// ── js-controller 8: the content lies gzipped in system.repositories.files ──
+{
+    const zlib = require('node:zlib');
+    const { readRepositories, REPOSITORY_FILES_ID } = require('../lib/repoContent');
+    const content = { flow: flow('1.2.0') };
+    let reads = 0;
+    const fake = (entry) => ({
+        getForeignObjectAsync: async (id) =>
+            id === 'system.repositories'
+                ? { native: { repositories: { beta: entry, old: { link: 'x', json: { a: 1 } } } } }
+                : null,
+        readFileAsync: async (id, file) => {
+            reads++;
+            assert.strictEqual(id, REPOSITORY_FILES_ID);
+            if (file !== 'beta.json.gz') {
+                throw new Error('Not exists');
+            }
+            return { file: zlib.gzipSync(JSON.stringify(content)) };
+        },
+    });
+    const run = async () => {
+        const entry = { link: 'l', json: null, hash: 'h1', file: 'beta.json.gz' };
+        const out = await readRepositories(fake(entry));
+        assert.deepStrictEqual(out.beta.json, content, 'content read from the file');
+        assert.deepStrictEqual(out.old.json, { a: 1 }, 'inline json (js-controller 7) stays');
+        assert.strictEqual(entry.json, null, 'the object is not changed');
+        const found = repoWebComponents({ activeRepo: 'beta', repos: out });
+        assert.ok(found && found.components.length > 0, 'components found from the file');
+        await readRepositories(fake(entry));
+        assert.strictEqual(reads, 1, 'same hash: cached');
+        await readRepositories(fake({ ...entry, hash: 'h2' }));
+        assert.strictEqual(reads, 2, 'new hash: read again');
+        const missing = await readRepositories(fake({ ...entry, file: 'gone.json.gz' }));
+        assert.strictEqual(missing.beta.json, null, 'unreadable file: no content');
+    };
+    run().then(
+        () => console.log('repo-web-components: ok'),
+        (e) => {
+            console.error(e);
+            process.exit(1);
+        },
+    );
+}
