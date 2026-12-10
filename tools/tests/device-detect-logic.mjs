@@ -1,0 +1,212 @@
+// Device detection for the "add device" assistant (src-vis/utils/deviceDetect.ts),
+// built on @iobroker/type-detector. Fixtures follow real object trees:
+//   * Aqara temperature/humidity/pressure sensor modelled as a channel (zigbee)
+//   * Homematic dimmer: device → channel 1 → LEVEL
+//   * devices-adapter alias: folder alias.0.Wohnzimmer → channel Licht (SET/ACTUAL)
+//   * HmIP thermostat, Matter lock, Shelly roller shutter
+//   * a channel with nothing the detector knows (text only)
+// Plus: enums → rooms/functions, translated names, rootIds, no state in two parts.
+//
+//   node tools/tests/device-detect-logic.mjs
+//
+// No dev server needed.
+import { build } from 'esbuild';
+import { pathToFileURL } from 'node:url';
+import { join } from 'node:path';
+import { mkdirSync, rmSync } from 'node:fs';
+
+const cache = join(process.cwd(), 'node_modules', '.cache');
+mkdirSync(cache, { recursive: true });
+const bundle = join(cache, `aura-device-detect-${process.pid}.mjs`);
+await build({
+    entryPoints: ['src-vis/utils/deviceDetect.ts'],
+    bundle: true,
+    platform: 'node',
+    format: 'esm',
+    outfile: bundle,
+    logLevel: 'error',
+});
+const D = await import(pathToFileURL(bundle).href);
+rmSync(bundle, { force: true });
+
+let failed = 0;
+const eq = (name, got, want) => {
+    const g = JSON.stringify(got);
+    const w = JSON.stringify(want);
+    if (g === w) {
+        console.log(`  ok   ${name}`);
+    } else {
+        failed++;
+        console.log(`  FAIL ${name}\n       got  ${g}\n       want ${w}`);
+    }
+};
+
+// ── fixtures ──────────────────────────────────────────────────────────────────
+const objects = {};
+const obj = (id, type, name, common = {}) => {
+    objects[id] = { _id: id, type, common: { name, ...common }, native: {} };
+};
+const st = (id, role, type, common = {}) =>
+    obj(id, 'state', id.split('.').pop(), { role, type, read: true, write: false, ...common });
+
+// Aqara as channel
+obj('zigbee.0.00158d0001', 'channel', { de: 'Bad Klima', en: 'Bath climate' });
+st('zigbee.0.00158d0001.temperature', 'value.temperature', 'number', { unit: '°C' });
+st('zigbee.0.00158d0001.humidity', 'value.humidity', 'number', { unit: '%' });
+st('zigbee.0.00158d0001.pressure', 'value.pressure', 'number', { unit: 'hPa' });
+st('zigbee.0.00158d0001.battery', 'value.battery', 'number', { unit: '%' });
+st('zigbee.0.00158d0001.available', 'indicator.reachable', 'boolean');
+
+// Homematic dimmer: device → channel → states
+obj('hm-rpc.0.MEQ123', 'device', 'Licht Esstisch');
+obj('hm-rpc.0.MEQ123.0', 'channel', 'Wartung');
+st('hm-rpc.0.MEQ123.0.UNREACH', 'indicator.maintenance.unreach', 'boolean');
+obj('hm-rpc.0.MEQ123.1', 'channel', 'Dimmer');
+st('hm-rpc.0.MEQ123.1.LEVEL', 'level.dimmer', 'number', { write: true, unit: '%', min: 0, max: 100 });
+st('hm-rpc.0.MEQ123.1.WORKING', 'indicator.working', 'boolean');
+
+// devices-adapter alias light
+obj('alias.0.Wohnzimmer', 'folder', 'Wohnzimmer');
+obj('alias.0.Wohnzimmer.Licht', 'channel', 'Deckenlicht', { role: 'light' });
+st('alias.0.Wohnzimmer.Licht.SET', 'switch.light', 'boolean', { write: true });
+st('alias.0.Wohnzimmer.Licht.ACTUAL', 'state.light', 'boolean');
+
+// HmIP thermostat
+obj('hmip.0.devices.3014F7', 'device', 'Heizung Bad');
+obj('hmip.0.devices.3014F7.channels', 'channel', 'channels');
+st('hmip.0.devices.3014F7.channels.setPointTemperature', 'level.temperature', 'number', {
+    write: true,
+    unit: '°C',
+});
+st('hmip.0.devices.3014F7.channels.actualTemperature', 'value.temperature', 'number', { unit: '°C' });
+
+// Matter lock
+obj('matter.0.lock1', 'device', 'Haustür');
+st('matter.0.lock1.SET', 'switch.lock', 'boolean', { write: true });
+st('matter.0.lock1.OPEN', 'button', 'boolean', { write: true, read: false });
+
+// Shelly roller
+obj('shelly.0.SHSW-25#1', 'device', 'Rollladen Küche');
+obj('shelly.0.SHSW-25#1.Shutter', 'channel', 'Shutter');
+st('shelly.0.SHSW-25#1.Shutter.Position', 'level.blind', 'number', { write: true, unit: '%' });
+
+// Nothing to recognise
+obj('javascript.0.notes', 'channel', 'Notizen');
+st('javascript.0.notes.text', 'text', 'string', { write: true });
+
+// enums
+obj(
+    'enum.rooms.bathroom',
+    'enum',
+    { de: 'Bad', en: 'Bathroom' },
+    {
+        members: ['zigbee.0.00158d0001', 'hmip.0.devices.3014F7'],
+    },
+);
+obj('enum.rooms.living', 'enum', 'Wohnzimmer', { members: ['alias.0.Wohnzimmer.Licht'] });
+obj('enum.functions.light', 'enum', 'Licht', {
+    members: ['hm-rpc.0.MEQ123.1.LEVEL', 'alias.0.Wohnzimmer.Licht'],
+});
+
+// ── detection ─────────────────────────────────────────────────────────────────
+const all = D.detectDevices(objects);
+const byId = Object.fromEntries(all.map((d) => [d.id, d]));
+const types = (id) => (byId[id]?.parts ?? []).map((p) => p.type);
+const slots = (id, type) => {
+    const p = byId[id]?.parts.find((x) => x.type === type);
+    return p ? Object.fromEntries(p.states.map((s) => [s.name, s.id.split('.').pop()])) : null;
+};
+
+console.log('roots');
+eq(
+    'devices + channels without device, sorted, unmatched dropped',
+    all.map((d) => d.id),
+    [
+        'alias.0.Wohnzimmer.Licht',
+        'hm-rpc.0.MEQ123',
+        'hmip.0.devices.3014F7',
+        'matter.0.lock1',
+        'shelly.0.SHSW-25#1',
+        'zigbee.0.00158d0001',
+    ],
+);
+eq('channel below a device is not a root of its own', !!byId['hm-rpc.0.MEQ123.1'], false);
+eq('Aqara is reported as channel', byId['zigbee.0.00158d0001'].objectType, 'channel');
+eq('HM dimmer is reported as device', byId['hm-rpc.0.MEQ123'].objectType, 'device');
+
+console.log('types and slots');
+eq('Aqara: temperature + pressure', types('zigbee.0.00158d0001').sort(), ['pressure', 'temperature']);
+eq('Aqara temperature slots', slots('zigbee.0.00158d0001', 'temperature'), {
+    ACTUAL: 'temperature',
+    SECOND: 'humidity',
+    BATTERY: 'battery',
+});
+eq(
+    'Aqara mainId is the temperature',
+    byId['zigbee.0.00158d0001'].parts.find((p) => p.type === 'temperature').mainId,
+    'zigbee.0.00158d0001.temperature',
+);
+eq('HM dimmer found through its channel', types('hm-rpc.0.MEQ123'), ['dimmer']);
+eq('HM dimmer SET = LEVEL', slots('hm-rpc.0.MEQ123', 'dimmer')?.SET, 'LEVEL');
+eq('HM dimmer UNREACH from channel 0', slots('hm-rpc.0.MEQ123', 'dimmer')?.UNREACH, 'UNREACH');
+eq('alias light', types('alias.0.Wohnzimmer.Licht'), ['light']);
+eq('alias light slots', slots('alias.0.Wohnzimmer.Licht', 'light'), { SET: 'SET', ON_ACTUAL: 'ACTUAL' });
+eq('HmIP thermostat', types('hmip.0.devices.3014F7'), ['thermostat']);
+eq('HmIP thermostat SET/ACTUAL', slots('hmip.0.devices.3014F7', 'thermostat'), {
+    SET: 'setPointTemperature',
+    ACTUAL: 'actualTemperature',
+});
+eq('Matter lock', types('matter.0.lock1'), ['lock']);
+eq('Matter lock OPEN', slots('matter.0.lock1', 'lock')?.OPEN, 'OPEN');
+eq('Shelly blind', types('shelly.0.SHSW-25#1'), ['blind']);
+eq('state roles are carried', byId['shelly.0.SHSW-25#1'].parts[0].states[0].role, 'level.blind');
+eq(
+    'required flag on the main slot',
+    byId['hm-rpc.0.MEQ123'].parts[0].states.find((s) => s.name === 'SET').required,
+    true,
+);
+
+console.log('no state twice');
+const used = all.flatMap((d) => d.parts.flatMap((p) => p.states.map((s) => s.id)));
+eq('every state in at most one part', used.length, new Set(used).size);
+
+console.log('names, rooms, functions');
+eq('translated name, de', byId['zigbee.0.00158d0001'].name, 'Bad Klima');
+eq(
+    'translated name, en',
+    D.detectDevices(objects, { lang: 'en', rootIds: ['zigbee.0.00158d0001'] })[0].name,
+    'Bath climate',
+);
+eq('plain name', byId['hm-rpc.0.MEQ123'].name, 'Licht Esstisch');
+eq('room at the channel', byId['zigbee.0.00158d0001'].rooms, ['Bad']);
+eq('room in english', D.detectDevices(objects, { lang: 'en', rootIds: ['hmip.0.devices.3014F7'] })[0].rooms, [
+    'Bathroom',
+]);
+eq('function at a state below the device', byId['hm-rpc.0.MEQ123'].funcs, ['Licht']);
+eq(
+    'room + function at the alias channel',
+    [byId['alias.0.Wohnzimmer.Licht'].rooms, byId['alias.0.Wohnzimmer.Licht'].funcs],
+    [['Wohnzimmer'], ['Licht']],
+);
+eq('no enums → empty lists', [byId['matter.0.lock1'].rooms, byId['matter.0.lock1'].funcs], [[], []]);
+eq('objectName falls back to the id', D.objectName({ _id: 'a.0.b.c', type: 'state', common: {} }), 'c');
+
+console.log('options');
+const unmatched = D.detectDevices(objects, { includeUnmatched: true }).find((d) => d.id === 'javascript.0.notes');
+eq('includeUnmatched keeps an empty device', unmatched && unmatched.parts, []);
+eq(
+    'rootIds limits the search',
+    D.detectDevices(objects, { rootIds: ['matter.0.lock1', 'nope.0.x'] }).map((d) => d.id),
+    ['matter.0.lock1'],
+);
+eq(
+    'excludedTypes drops a type',
+    D.detectDevices(objects, { rootIds: ['zigbee.0.00158d0001'], excludedTypes: ['info', 'pressure'] })[0].parts.map(
+        (p) => p.type,
+    ),
+    ['temperature'],
+);
+eq('partState', D.partState(byId['matter.0.lock1'].parts[0], 'SET')?.id, 'matter.0.lock1.SET');
+
+console.log(failed ? `\n${failed} FAILED` : '\nall passed');
+process.exit(failed ? 1 : 0);

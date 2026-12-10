@@ -1,0 +1,220 @@
+/**
+ * Device detection for the "add device" assistant (and later the start templates, #1089).
+ *
+ * Wraps `@iobroker/type-detector` — the same role/structure based detection material,
+ * matter, alexa and the devices adapter use — so Aura does not keep its own mapping of
+ * roles to device kinds. Input is the plain object map (states, channels, devices and
+ * enums); output is one entry per physical device with every detected part, e.g. an
+ * Aqara sensor in a channel → `temperature {ACTUAL, SECOND, BATTERY}` + `pressure`.
+ *
+ * Pure: no stores, no React, no socket — it is bundled for the adapter as well.
+ * Detection runs once when a device is inserted; nothing here is evaluated at render time.
+ */
+import { ChannelDetector, Types, type DetectOptions } from '@iobroker/type-detector';
+
+/** The slice of an ioBroker object the detection reads. */
+export interface DetectObject {
+    _id: string;
+    type: string;
+    common?: {
+        name?: string | Record<string, string>;
+        role?: string;
+        type?: string;
+        members?: string[];
+        [key: string]: unknown;
+    };
+    [key: string]: unknown;
+}
+
+export interface DetectedState {
+    /** Name of the slot in the type-detector pattern, e.g. `SET`, `ACTUAL`, `BATTERY`. */
+    name: string;
+    id: string;
+    role?: string;
+    /** The pattern needs this state to recognise the type. */
+    required: boolean;
+    /** A small status flag (battery low, unreachable …) rather than a value of its own. */
+    indicator: boolean;
+}
+
+export interface DetectedPart {
+    /** type-detector type, e.g. `dimmer`, `temperature`, `blind`, `lock`. */
+    type: string;
+    /** The state that carries the part: the first required slot that was found. */
+    mainId: string;
+    /** Only the slots a state was found for. */
+    states: DetectedState[];
+}
+
+export interface DetectedDevice {
+    /** The device (or, without one above, the channel) the parts were found in. */
+    id: string;
+    name: string;
+    objectType: 'device' | 'channel';
+    rooms: string[];
+    funcs: string[];
+    parts: DetectedPart[];
+}
+
+export interface DetectDevicesOptions {
+    /** Language for `common.name` objects; falls back to en, de, then the first one. */
+    lang?: string;
+    /** Only look at these device/channel ids (and what lies below them). Default: all. */
+    rootIds?: string[];
+    /** Keep devices without any detected part (for a greyed-out "nothing recognised" row). */
+    includeUnmatched?: boolean;
+    /** type-detector types to skip. Default: `info` (the catch-all for leftover states). */
+    excludedTypes?: string[];
+}
+
+/** Picks the name in `lang` from a plain or translated `common.name`; falls back to the id's last segment. */
+export function objectName(obj: DetectObject | undefined, lang = 'de', fallbackId = ''): string {
+    const n = obj?.common?.name;
+    const id = obj?._id ?? fallbackId;
+    if (typeof n === 'string' && n.trim()) return n;
+    if (n && typeof n === 'object') {
+        const pick = n[lang] ?? n.en ?? n.de ?? Object.values(n).find((v) => typeof v === 'string' && v.trim());
+        if (pick) return pick;
+    }
+    return id.split('.').pop() ?? id;
+}
+
+function parentId(id: string): string {
+    const i = id.lastIndexOf('.');
+    return i > 0 ? id.slice(0, i) : '';
+}
+
+function hasDeviceAncestor(objects: Record<string, DetectObject>, id: string): boolean {
+    for (let p = parentId(id); p; p = parentId(p)) {
+        if (objects[p]?.type === 'device') return true;
+    }
+    return false;
+}
+
+/** memberId → room/function labels, from `enum.rooms.*` and `enum.functions.*`. */
+function buildEnumIndex(
+    objects: Record<string, DetectObject>,
+    lang: string,
+): Map<string, { rooms: string[]; funcs: string[] }> {
+    const index = new Map<string, { rooms: string[]; funcs: string[] }>();
+    for (const obj of Object.values(objects)) {
+        if (obj?.type !== 'enum') continue;
+        const isRoom = obj._id.startsWith('enum.rooms.');
+        const isFunc = obj._id.startsWith('enum.functions.');
+        if (!isRoom && !isFunc) continue;
+        const members = obj.common?.members;
+        if (!Array.isArray(members) || !members.length) continue;
+        const label = objectName(obj, lang);
+        for (const member of members) {
+            let entry = index.get(member);
+            if (!entry) index.set(member, (entry = { rooms: [], funcs: [] }));
+            (isRoom ? entry.rooms : entry.funcs).push(label);
+        }
+    }
+    return index;
+}
+
+/** Rooms/functions of a device: enum members at the device, above it, or at any state found in it. */
+function enumsFor(
+    index: Map<string, { rooms: string[]; funcs: string[] }>,
+    rootId: string,
+    stateIds: string[],
+): { rooms: string[]; funcs: string[] } {
+    const rooms = new Set<string>();
+    const funcs = new Set<string>();
+    const add = (id: string) => {
+        const e = index.get(id);
+        if (!e) return;
+        e.rooms.forEach((r) => rooms.add(r));
+        e.funcs.forEach((f) => funcs.add(f));
+    };
+    for (let p = rootId; p; p = parentId(p)) add(p);
+    for (const id of stateIds) {
+        // State and the channels between it and the device root.
+        for (let p = id; p && p.length > rootId.length; p = parentId(p)) add(p);
+    }
+    return { rooms: [...rooms].sort(), funcs: [...funcs].sort() };
+}
+
+/**
+ * Detects the devices in `objects`. Roots are all `device` objects plus every `channel`
+ * that has no device above it (adapters that model a device as a channel, aliases of the
+ * devices adapter). A state belongs to at most one detected part.
+ */
+export function detectDevices(
+    objects: Record<string, DetectObject>,
+    options: DetectDevicesOptions = {},
+): DetectedDevice[] {
+    const lang = options.lang ?? 'de';
+    const excluded = (options.excludedTypes ?? [Types.info]) as Types[];
+    const keys = Object.keys(objects).sort();
+
+    let roots: string[];
+    if (options.rootIds) {
+        roots = options.rootIds.filter((id) => objects[id]);
+    } else {
+        roots = keys.filter((id) => {
+            const t = objects[id]?.type;
+            return t === 'device' || (t === 'channel' && !hasDeviceAncestor(objects, id));
+        });
+    }
+
+    const enumIndex = buildEnumIndex(objects, lang);
+    const detector = new ChannelDetector();
+    const usedIds: string[] = [];
+    const out: DetectedDevice[] = [];
+
+    for (const rootId of roots) {
+        const detectOptions: DetectOptions = {
+            objects: objects as unknown as DetectOptions['objects'],
+            id: rootId,
+            _keysOptional: keys,
+            _keysOptionalSorted: true,
+            _usedIdsOptional: usedIds,
+            excludedTypes: excluded,
+            ignoreIndicators: ['UNREACH_STICKY'],
+            ignoreCache: true,
+        };
+        const found = detector.detect(detectOptions) ?? [];
+
+        const parts: DetectedPart[] = [];
+        for (const control of found) {
+            const states: DetectedState[] = [];
+            for (const s of control.states) {
+                if (!s.id) continue;
+                states.push({
+                    name: s.name,
+                    id: s.id,
+                    role: objects[s.id]?.common?.role,
+                    required: !!(s.required || s.requiredOneOf),
+                    indicator: !!s.indicator,
+                });
+            }
+            if (!states.length) continue;
+            const main = states.find((s) => s.required) ?? states[0];
+            parts.push({ type: control.type, mainId: main.id, states });
+        }
+
+        if (!parts.length && !options.includeUnmatched) continue;
+        const root = objects[rootId];
+        const { rooms, funcs } = enumsFor(
+            enumIndex,
+            rootId,
+            parts.flatMap((p) => p.states.map((s) => s.id)),
+        );
+        out.push({
+            id: rootId,
+            name: objectName(root, lang, rootId),
+            objectType: root?.type === 'device' ? 'device' : 'channel',
+            rooms,
+            funcs,
+            parts,
+        });
+    }
+    return out;
+}
+
+/** The state found for slot `name` in a part, e.g. `partState(dimmer, 'SET')`. */
+export function partState(part: DetectedPart, name: string): DetectedState | undefined {
+    return part.states.find((s) => s.name === name);
+}
