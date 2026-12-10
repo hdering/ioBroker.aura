@@ -1,0 +1,244 @@
+// Door lock widget (#1092) in the browser: state text, action buttons, the
+// confirmation before "open", and what each preset writes where.
+//
+//   npm run dev            (or set AURA_BASE)
+//   node tools/tests/lock-ui.mjs
+//
+// captureWrites() keeps every click off the socket; the datapoints live under a root
+// that exists nowhere. Screenshots of each case go to tools/tests/out/lock-*.png.
+import { chromium } from 'playwright';
+import { mkdirSync } from 'node:fs';
+
+const BASE = process.env.AURA_BASE ?? 'http://localhost:5174';
+const OUT = 'tools/tests/out';
+mkdirSync(OUT, { recursive: true });
+
+const results = [];
+const check = (name, ok, detail = '') => {
+    results.push({ name, ok, detail });
+    console.log(`${ok ? '  ok  ' : '  FAIL'} ${name}${detail ? ` — ${detail}` : ''}`);
+};
+const eq = (name, got, want) =>
+    check(
+        name,
+        JSON.stringify(got) === JSON.stringify(want),
+        `got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`,
+    );
+
+const browser = await chromium.launch();
+const ctx = await browser.newContext({ viewport: { width: 900, height: 700 }, ignoreHTTPSErrors: true });
+const page = await ctx.newPage();
+const pageErrors = [];
+page.on('pageerror', (e) => pageErrors.push(e.message));
+
+await page.goto(`${BASE}/?shot=1`, { waitUntil: 'domcontentloaded' });
+await page.waitForFunction(() => !!window.__auraShot?.ready, null, { timeout: 60000 });
+await page.evaluate(() => window.__auraShot.captureWrites(true));
+
+const R = 'aura-selftest.0.lock';
+const writes = (reset = false) => page.evaluate((r) => window.__auraShot.writes(r), reset);
+/** The writes since the last call, then a fresh log. */
+const take = async () => {
+    const l = await writes();
+    await writes(true);
+    return l;
+};
+let n = 0;
+
+/** Mounts one lock widget with the given state values and options. */
+async function show(values, datapoint, options, layout = 'default', h = 5) {
+    const id = `lock-${++n}`;
+    await page.evaluate(
+        ([vals, wid, dp, opts, lay, hh]) => {
+            window.__auraShot.mockServerState(vals);
+            window.__auraShot.mock(vals);
+            window.__auraShot.showWidgets([
+                {
+                    id: wid,
+                    type: 'lock',
+                    title: 'Haustür',
+                    datapoint: dp,
+                    layout: lay,
+                    gridPos: { x: 0, y: 0, w: 8, h: hh },
+                    options: opts,
+                },
+            ]);
+        },
+        [values, id, datapoint, options, layout, h],
+    );
+    await page.waitForSelector(`.aura-widget-${id}`, { timeout: 10000 });
+    // Offline the socket never connects and useDatapoint takes no live updates; a
+    // simulated reconnect makes the widget subscribe, so later mock() calls arrive.
+    await page.evaluate((vals) => {
+        window.__auraShot.simulateDisconnect();
+        window.__auraShot.simulateReconnect(vals);
+    }, values);
+    await page.waitForTimeout(400);
+    await writes(true);
+    return id;
+}
+const text = (id) => page.evaluate((w) => document.querySelector(`.aura-widget-${w}`)?.innerText ?? '', id);
+const buttons = (id) =>
+    page.evaluate(
+        (w) =>
+            [...document.querySelectorAll(`.aura-widget-${w} [data-aura-lock-action]`)].map(
+                (b) => b.dataset.auraLockAction,
+            ),
+        id,
+    );
+const press = async (id, action) => {
+    await page.click(`.aura-widget-${id} [data-aura-lock-action="${action}"]`);
+    await page.waitForTimeout(250);
+};
+const confirmYes = async (id) => {
+    await page.click(`.aura-widget-${id} button:has-text("Ja")`);
+    await page.waitForTimeout(250);
+};
+const shot = (id, name) => page.locator(`.aura-widget-${id}`).screenshot({ path: `${OUT}/lock-${name}.png` });
+
+// ── 1. Matter / type-detector: ACTUAL read, SET written, OPEN button ─────────
+const M = `${R}.matter`;
+let id = await show({ [`${M}.ACTUAL`]: false }, `${M}.ACTUAL`, {
+    lockPreset: 'typedetector',
+    lockCommandDp: `${M}.SET`,
+    cmdOpenDp: `${M}.OPEN`,
+});
+check('matter: shows "Verriegelt"', (await text(id)).includes('Verriegelt'), await text(id));
+eq('matter: three actions', await buttons(id), ['lock', 'unlock', 'open']);
+await shot(id, 'matter-locked');
+await press(id, 'unlock');
+let log = await take();
+eq(
+    'matter: unlock writes SET true at once',
+    log.map((w) => [w.id, w.val]),
+    [[`${M}.SET`, true]],
+);
+check('matter: shows "Fährt" until the state answers', (await text(id)).includes('Fährt'), await text(id));
+await page.evaluate((dp) => window.__auraShot.mock({ [dp]: true }), `${M}.ACTUAL`);
+await page.waitForTimeout(300);
+check('matter: answer → "Entriegelt"', (await text(id)).includes('Entriegelt'), await text(id));
+
+// Open asks first and writes nothing yet.
+await press(id, 'open');
+log = await take();
+eq('matter: open writes nothing before confirming', log.length, 0);
+check('matter: confirmation is up', (await text(id)).includes('Ja'), await text(id));
+await shot(id, 'matter-confirm');
+await confirmYes(id);
+log = await take();
+eq(
+    'matter: confirmed open writes OPEN true',
+    log.map((w) => [w.id, w.val]),
+    [[`${M}.OPEN`, true]],
+);
+
+// ── 2. HmIP-DLD: LOCK_STATE read, LOCK_TARGET_LEVEL 0/1/2 ───────────────────
+const H = `${R}.hmip.1`;
+id = await show({ [`${H}.LOCK_STATE`]: 2, [`${H}.ACTIVITY_STATE`]: 3 }, `${H}.LOCK_STATE`, {
+    lockPreset: 'hmip_dld',
+    lockCommandDp: `${H}.LOCK_TARGET_LEVEL`,
+    movingDp: `${H}.ACTIVITY_STATE`,
+    movingValues: '1,2',
+    confirmOpen: false,
+});
+check('hmip: 2 = "Entriegelt"', (await text(id)).includes('Entriegelt'), await text(id));
+await press(id, 'lock');
+log = await take();
+eq(
+    'hmip: lock writes TARGET_LEVEL 0',
+    log.map((w) => [w.id, w.val]),
+    [[`${H}.LOCK_TARGET_LEVEL`, 0]],
+);
+await page.evaluate((v) => window.__auraShot.mock(v), { [`${H}.LOCK_STATE`]: 1 });
+await page.waitForTimeout(200);
+await press(id, 'open');
+log = await take();
+eq(
+    'hmip: open without confirmation (confirmOpen false) writes 2',
+    log.map((w) => w.val),
+    [2],
+);
+await page.evaluate((v) => window.__auraShot.mock(v), { [`${H}.LOCK_STATE`]: 2 });
+await page.waitForTimeout(300);
+check('hmip: answer clears "Fährt"', (await text(id)).includes('Entriegelt'), await text(id));
+await page.evaluate((v) => window.__auraShot.mock(v), { [`${H}.ACTIVITY_STATE`]: 1 });
+await page.waitForTimeout(300);
+check('hmip: ACTIVITY_STATE 1 → "Fährt"', (await text(id)).includes('Fährt'), await text(id));
+check(
+    'hmip: buttons locked while moving',
+    await page.evaluate(
+        (w) => [...document.querySelectorAll(`.aura-widget-${w} [data-aura-lock-action]`)].every((b) => b.disabled),
+        id,
+    ),
+    '',
+);
+
+// ── 3. nuki-local: lockState numbers, one button per action, last action ────
+const N = `${R}.nuki`;
+id = await show(
+    {
+        [`${N}.status.lockState`]: 254,
+        [`${N}.activity.lastActionText`]: 'Unlock',
+        [`${N}.activity.lastUser`]: 'MQTT',
+    },
+    `${N}.status.lockState`,
+    {
+        lockPreset: 'nuki_local',
+        cmdLockDp: `${N}.commands.lock`,
+        cmdUnlockDp: `${N}.commands.unlock`,
+        cmdOpenDp: `${N}.commands.unlatch`,
+        lastActionDp: `${N}.activity.lastActionText`,
+        lastUserDp: `${N}.activity.lastUser`,
+    },
+);
+check('nuki: 254 = "Blockiert"', (await text(id)).includes('Blockiert'), await text(id));
+check('nuki: last action line', (await text(id)).includes('Unlock · MQTT'), await text(id));
+await shot(id, 'nuki-jammed');
+await press(id, 'lock');
+log = await take();
+eq(
+    'nuki: lock presses commands.lock',
+    log.map((w) => [w.id, w.val]),
+    [[`${N}.commands.lock`, true]],
+);
+
+// ── 4. NukiHub: text values; allowOpen off hides the button ─────────────────
+const Q = `${R}.mqtt.lock`;
+id = await show({ [`${Q}.state`]: 'unlatched' }, `${Q}.state`, {
+    lockPreset: 'nukihub',
+    lockCommandDp: `${Q}.action`,
+    allowOpen: false,
+});
+check('nukihub: "unlatched" = "Geöffnet"', (await text(id)).includes('Geöffnet'), await text(id));
+eq('nukihub: allowOpen false → no open button', await buttons(id), ['lock', 'unlock']);
+await press(id, 'lock');
+log = await take();
+eq(
+    'nukihub: lock writes the text "lock"',
+    log.map((w) => [w.id, w.val]),
+    [[`${Q}.action`, 'lock']],
+);
+
+// ── 5. Keymatic + compact: STATE itself, toggle + open ──────────────────────
+const K = `${R}.keymatic.1`;
+id = await show({ [`${K}.STATE`]: false }, `${K}.STATE`, { cmdOpenDp: `${K}.OPEN` }, 'compact', 2);
+eq('compact locked: toggle = unlock, plus open', await buttons(id), ['unlock', 'open']);
+await shot(id, 'compact');
+await press(id, 'unlock');
+log = await take();
+eq(
+    'keymatic: unlock writes STATE true',
+    log.map((w) => [w.id, w.val]),
+    [[`${K}.STATE`, true]],
+);
+
+// ── 6. Boolean preset has no "open" ─────────────────────────────────────────
+id = await show({ [`${R}.bool.locked`]: true }, `${R}.bool.locked`, { lockPreset: 'boolean' });
+eq('boolean: no open action', await buttons(id), ['lock', 'unlock']);
+check('boolean: true = "Verriegelt"', (await text(id)).includes('Verriegelt'), await text(id));
+
+eq('no page errors', pageErrors, []);
+await browser.close();
+const failed = results.filter((r) => !r.ok).length;
+console.log(failed ? `\n${failed} FAILED` : `\nall ${results.length} passed`);
+process.exit(failed ? 1 : 0);

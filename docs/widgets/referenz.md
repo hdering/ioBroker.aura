@@ -18,6 +18,7 @@ Nicht nur das Default-Layout verwenden: jedes Widget kann in **allen** unten gel
 | [Füllstandsanzeige](./fuellstandsanzeige) | `fill` | `default` · `battery` · `bar` · `segments` · `wave` | 9×9 |
 | [Drehregler](./drehregler) | `knob` | `default` · `knob-scale` · `knob-endless` · `custom` | 8×8 |
 | [Fenster-/Türkontakt](./fensterkontakt) | `windowcontact` | `default` · `card` · `compact` · `minimal` · `custom` | 11×5 |
+| [Türschloss](./tuerschloss) | `lock` | `default` · `compact` | 11×5 |
 | [Binärsensor](./binaersensor) | `binarysensor` | `default` · `card` · `compact` · `minimal` · `custom` | 11×5 |
 | [Raumklima](./raumklima) | `climate` | `default` · `custom` | 12×7 |
 | [Datumswähler](./datumswaehler) | `datepicker` | `default` · `card` · `compact` · `minimal` | 11×5 |
@@ -45,16 +46,17 @@ Nicht nur das Default-Layout verwenden: jedes Widget kann in **allen** unten gel
 | [Uhrzeit](./uhrzeit) | `clock` | `default` · `card` · `minimal` · `custom` | 11×6 |
 | [Wetter](./wetter) | `weather` | `default` · `compact` · `minimal` · `custom` | 12×6 |
 | [Kalender](./kalender) | `calendar` | `default` · `card` · `compact` · `minimal` · `agenda` · `custom` | 12×6 |
-| [Energiefluss (evcc)](./evcc) | `evcc` | `default` · `compact` · `flow` · `battery` · `production` · `consumption` · `loadpoints` · `custom` | 12×6 |
+| [Energiefluss (evcc)](./evcc) | `evcc` | `default` · `compact` · `flow` · `bar` · `battery` · `production` · `consumption` · `loadpoints` · `custom` | 12×6 |
 | [Kamera](./kamera) | `camera` | `minimal` · `default` · `custom` | 12×6 |
 | [Bild](./bild) | `image` | `default` · `custom` | 12×6 |
-| [Diashow](./diashow) | `slideshow` | `default`, `viewer` | 12×8 |
+| [Diashow](./diashow) | `slideshow` | `default` · `viewer` | 12×8 |
 | [Nachrichten (RSS)](./nachrichten) | `feed` | `default` · `card` · `ticker` · `single` | 8×8 |
 | [Müllabfuhr](./muellabfuhr) | `trash` | `default` | 12×6 |
 | [Müllabfuhr-Zeitplan](./muellabfuhr-zeitplan) | `trashSchedule` | `default` · `list` · `compact` | 12×6 |
 | [JSON-Tabelle](./json-tabelle) | `jsontable` | `default` | 13×6 |
 | [iFrame](./iframe) | `iframe` | `default` | 12×6 |
 | [HTML](./html) | `html` | `default` | 12×6 |
+| [Web-Komponente](./web-komponente) | `webcomponent` | `default` | 12×6 |
 | [Zustandsbild](./zustandsbild) | `stateimage` | `default` · `card` · `compact` · `minimal` · `custom` | 12×6 |
 | [Adapter-Status](./adapter-status) | `adapterstatus` | `default` | 12×6 |
 | [Skript-Status](./skript-status) | `scriptstatus` | `default` | 12×6 |
@@ -112,7 +114,7 @@ Bislang formal erfasst (weitere folgen; alle Optionen stehen auf der jeweiligen 
 | `bars[].legendSide` | `left` · `right` · `top` · `below` | `below` | Legende dieser Gruppe |
 | `bars[].entries` | `EnergyEntry[]` | `[]` | Einträge der Gruppe |
 | `entries[].datapointId` | `datapoint` | `—` | Pflicht je Eintrag |
-| `entries[].historyInstance` | `string` | `auto` | history/influxdb/sql; leer = aus common.custom erkannt |
+| `entries[].historyInstance` | `string` | `auto` | history/influxdb/sql/victoriametrics; leer = aus common.custom erkannt |
 | `entries[].aggregate` | `last` · `delta` · `sum` · `average` · `max` · `min` | `last` | reduziert den Eintrag auf EINEN Wert im Zeitraum |
 | `entries[].label` | `string` | `—` | Bezeichnung in der Legende |
 | `entries[].icon` | `lucide-icon` | `—` |  |

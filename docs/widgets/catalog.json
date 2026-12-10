@@ -1,7 +1,7 @@
 {
   "version": 1,
   "generatedFrom": "tools/screenshots/widgets-meta.mjs",
-  "generatedAt": "2026-10-27",
+  "generatedAt": "2026-12-10",
   "note": "SSoT for Aura widgets. Options are seeded semi-automatically (see build-widget-catalog.mjs).",
   "groups": [
     {
@@ -609,6 +609,37 @@
       }
     },
     {
+      "type": "lock",
+      "slug": "tuerschloss",
+      "label": "Türschloss",
+      "group": "control",
+      "hint": "Türschloss: Zustand, Verriegeln / Entriegeln / Öffnen mit Rückfrage (Nuki, Homematic, Matter …).",
+      "defaultGrid": {
+        "w": 11,
+        "h": 5
+      },
+      "layouts": [
+        "default",
+        "compact"
+      ],
+      "options": [],
+      "crosscutting": [
+        "clickAction",
+        "conditions",
+        "badges",
+        "batteryDp",
+        "unreachDp",
+        "popupTitle",
+        "popupShowHistory"
+      ],
+      "customComponentKeys": null,
+      "screenshots": {
+        "hero": "assets/tuerschloss/runtime.png",
+        "config": "assets/tuerschloss/config.png",
+        "shots": {}
+      }
+    },
+    {
       "type": "binarysensor",
       "slug": "binaersensor",
       "label": "Binärsensor",
@@ -956,7 +987,7 @@
           "key": "entries[].historyInstance",
           "type": "string",
           "default": "auto",
-          "note": "history/influxdb/sql; leer = aus common.custom erkannt"
+          "note": "history/influxdb/sql/victoriametrics; leer = aus common.custom erkannt"
         },
         {
           "key": "entries[].aggregate",
@@ -1586,6 +1617,7 @@
         "default",
         "compact",
         "flow",
+        "bar",
         "battery",
         "production",
         "consumption",
@@ -1599,6 +1631,7 @@
           "header",
           "flow-row",
           "flow-diagram",
+          "energy-bar",
           "compact-row",
           "battery-view",
           "production-view",
@@ -1681,7 +1714,8 @@
         "h": 8
       },
       "layouts": [
-        "default"
+        "default",
+        "viewer"
       ],
       "options": [],
       "crosscutting": [],
@@ -1834,6 +1868,28 @@
       "screenshots": {
         "hero": "assets/html/runtime.png",
         "config": "assets/html/config.png",
+        "shots": {}
+      }
+    },
+    {
+      "type": "webcomponent",
+      "slug": "web-komponente",
+      "label": "Web-Komponente",
+      "group": "special",
+      "hint": "Web-Komponente eines installierten Adapters einbetten (z. B. das Fluss-Diagramm von flow).",
+      "defaultGrid": {
+        "w": 12,
+        "h": 6
+      },
+      "layouts": [
+        "default"
+      ],
+      "options": [],
+      "crosscutting": [],
+      "customComponentKeys": null,
+      "screenshots": {
+        "hero": "assets/web-komponente/runtime.png",
+        "config": "assets/web-komponente/config.png",
         "shots": {}
       }
     },

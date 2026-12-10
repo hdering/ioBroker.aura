@@ -124,6 +124,10 @@
         "link": "/widgets/thermostat"
       },
       {
+        "text": "Türschloss",
+        "link": "/widgets/tuerschloss"
+      },
+      {
         "text": "Universal-Widget",
         "link": "/widgets/universal-widget"
       },

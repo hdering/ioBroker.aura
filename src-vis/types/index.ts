@@ -73,6 +73,7 @@ export type WidgetType =
     | 'shutter'
     | 'jsontable'
     | 'windowcontact'
+    | 'lock'
     | 'binarysensor'
     | 'stateimage'
     | 'echartsPreset'

@@ -1,0 +1,59 @@
+# Türschloss
+
+Zustand eines Türschlosses mit Verriegeln, Entriegeln und Öffnen (Falle ziehen). Öffnen fragt standardmäßig nach. Vorlagen für Nuki, Homematic und Matter; jedes andere Schloss über eigene Werte.
+
+![](./assets/tuerschloss/runtime.png)
+
+| Zustand | Rückfrage | Blockiert |
+| --- | --- | --- |
+| ![](./assets/tuerschloss/unlocked.png) | ![](./assets/tuerschloss/confirm.png) | ![](./assets/tuerschloss/jammed.png) |
+
+## Datenpunkte
+
+| Feld | Pflicht | |
+| --- | --- | --- |
+| `datapoint` | ja | Zustand des Schlosses (lesen) |
+| `lockCommandDp` | nein | Befehls-DP für alle Aktionen; leer = `datapoint` |
+| `cmdLockDp` · `cmdUnlockDp` · `cmdOpenDp` | nein | eigener DP je Aktion (z. B. Taster); leer = `lockCommandDp` |
+| `movingDp` + `movingValues` | nein | „fährt gerade“ (Standard-Werte `true,1`) |
+| `errorDp` + `errorValues` | nein | Fehler → „Blockiert“ (Standard-Werte `true,1`) |
+| `lastActionDp` · `lastUserDp` · `lastTimeDp` | nein | Zeile „Letzte Aktion“ (Text · Wer · vor …) |
+
+**Gerät erkennen** füllt Vorlage und Datenpunkte aus dem Gerät des Zustands-DPs. Akku, Erreichbarkeit und Türkontakt: Abschnitt **Status-Datenpunkte** (`batteryDp`, `unreachDp`, `windowDp`).
+
+## Vorlagen (`lockPreset`)
+
+| Vorlage | Gerät | Zustand lesen | Schreiben |
+| --- | --- | --- | --- |
+| `typedetector` (Standard) | Matter, Alias, HM Keymatic | `false` verriegelt · `true` entriegelt | `SET`/`STATE` `false`/`true`, Öffnen: `OPEN` `true` |
+| `hmip_dld` | HmIP-DLD | `LOCK_STATE` 1 / 2 | `LOCK_TARGET_LEVEL` 0 / 1 / 2 |
+| `nuki_local` | nuki-local | `status.lockState` 1 / 3,6 / 5 · fährt 2,4,7 · blockiert 254 | `commands.lock` / `unlock` / `unlatch` `true` |
+| `nukihub` | NukiHub (MQTT) | `lock/state` `locked` / `unlocked` / `unlatched` | `lock/action` `lock` / `unlock` / `unlatch` |
+| `boolean` | einfacher Boolean | `true` verriegelt | `true` / `false`, kein Öffnen |
+| `custom` | alles andere | `stateLocked` · `stateUnlocked` · `stateOpen` · `stateMoving` · `stateJammed` | `cmdLockValue` · `cmdUnlockValue` · `cmdOpenValue` |
+
+Werte kommagetrennt. Bei einer Vorlage stehen ihre Werte ausgegraut im Editor; „Benutzerdefiniert“ übernimmt sie zum Ändern.
+
+## Layouts
+
+| Layout | |
+| --- | --- |
+| `default` | Zustand groß, Knopfleiste darunter (schmal: nur Symbole) |
+| `compact` | eine Zeile: Umschalten + Öffnen als Symbol-Knöpfe |
+
+![](./assets/tuerschloss/compact.png)
+
+## Einstellungen
+
+![](./assets/tuerschloss/config.png)
+
+| Option | Standard | |
+| --- | --- | --- |
+| `showLabel` | `true` | Zustandstext |
+| `showActions` | `true` | Knöpfe |
+| `showLastAction` | `true` | Zeile „Letzte Aktion“ (nur mit DPs) |
+| `allowLock` · `allowUnlock` · `allowOpen` | `true` | Aktion anbieten |
+| `confirmOpen` | `true` | Rückfrage vor Öffnen |
+| `confirmUnlock` · `confirmLock` | `false` | Rückfrage vor Entriegeln / Verriegeln |
+
+PIN nur für Öffnen: Kontextmenü › **Zugriffsschutz** › Bedienung schützen › Aktion „Öffnen (Falle ziehen)“.

@@ -75,6 +75,8 @@ const LAYOUTS: Record<string, WidgetLayout[]> = {
     adapterlogs: ['default'],
     loadtimes: ['default'],
     alarm: ['default'],
+    // Door lock (#1092): state + action buttons, or one row with icon buttons.
+    lock: ['default', 'compact'],
     map: ['default'],
     energiebilanz: ['default'],
     iframe: ['default'],

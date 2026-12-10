@@ -1,0 +1,323 @@
+/**
+ * LockWidget — door lock (#1092): big state, lock / unlock / open, optional
+ * confirmation per action, "last action" line. Value mapping and write targets come
+ * from utils/lock.ts; battery, reachability and door contact are the shared status
+ * datapoints every widget has (StatusBadges).
+ *
+ * Writes are marked as PIN actions 'lock' / 'unlock' / 'open', so "Bedienung schützen"
+ * can guard opening only.
+ */
+import { useEffect, useState } from 'react';
+import { DoorOpen, HelpCircle, Loader2, Lock, LockOpen, TriangleAlert, type LucideIcon } from 'lucide-react';
+import { useT } from '../../i18n';
+import type { TranslationKey } from '../../i18n';
+import { useDatapoint } from '../../hooks/useDatapoint';
+import { useIoBroker } from '../../hooks/useIoBroker';
+import { asPinAction } from '../../hooks/widgetPinGate';
+import { useConfirmGate } from '../../hooks/useConfirmAction';
+import type { WidgetProps } from '../../types';
+import { valueHidden, valueTextOverride } from '../../utils/conditionSet';
+import { contentPositionClass } from '../../utils/widgetUtils';
+import { formatLastChange } from '../../utils/formatLastChange';
+import {
+    lockReadMap,
+    lockWriteFor,
+    matchesList,
+    resolveLockState,
+    toggleActionFor,
+    type LockAction,
+    type LockState,
+} from '../../utils/lock';
+import { StatusBadges } from './StatusBadges';
+import { ConfirmOverlay } from './ConfirmOverlay';
+import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
+import { useScaledPx } from '../../contexts/UiScaleContext';
+
+/** How long a sent command shows "moving" while the state datapoint has not changed yet. */
+const PENDING_MS = 30_000;
+
+const STATE_LOOK: Record<LockState, { Icon: LucideIcon; color: string; label: TranslationKey }> = {
+    locked: { Icon: Lock, color: 'var(--accent-green, #22c55e)', label: 'lock.state.locked' },
+    unlocked: { Icon: LockOpen, color: 'var(--accent-yellow, #f59e0b)', label: 'lock.state.unlocked' },
+    open: { Icon: DoorOpen, color: 'var(--accent, #3b82f6)', label: 'lock.state.open' },
+    moving: { Icon: Loader2, color: 'var(--accent, #3b82f6)', label: 'lock.state.moving' },
+    jammed: { Icon: TriangleAlert, color: 'var(--accent-red, #ef4444)', label: 'lock.state.jammed' },
+    unknown: { Icon: HelpCircle, color: 'var(--text-secondary)', label: 'lock.state.unknown' },
+};
+
+const ACTION_LOOK: Record<LockAction, { Icon: LucideIcon; label: TranslationKey }> = {
+    lock: { Icon: Lock, label: 'lock.action.lock' },
+    unlock: { Icon: LockOpen, label: 'lock.action.unlock' },
+    open: { Icon: DoorOpen, label: 'lock.action.open' },
+};
+
+/** The state an action leads to — its button shows as current while the lock is there. */
+const ACTION_TARGET: Record<LockAction, LockState> = { lock: 'locked', unlock: 'unlocked', open: 'open' };
+
+function toTime(v: unknown): number | null {
+    if (typeof v === 'number' && Number.isFinite(v)) return v < 1e12 ? v * 1000 : v;
+    if (typeof v === 'string' && v.trim()) {
+        const ms = Date.parse(v);
+        return Number.isFinite(ms) ? ms : null;
+    }
+    return null;
+}
+
+export function LockWidget({ config }: WidgetProps) {
+    const t = useT();
+    const o = config.options ?? {};
+    const layout = config.layout ?? 'default';
+    const { setState } = useIoBroker();
+
+    const { value } = useDatapoint(config.datapoint);
+    const { value: movingRaw } = useDatapoint((o.movingDp as string) ?? '');
+    const { value: errorRaw } = useDatapoint((o.errorDp as string) ?? '');
+    const { value: lastAction } = useDatapoint((o.lastActionDp as string) ?? '');
+    const { value: lastUser } = useDatapoint((o.lastUserDp as string) ?? '');
+    const { value: lastTime } = useDatapoint((o.lastTimeDp as string) ?? '');
+
+    // Every option is read here by name (not inside utils/lock.ts): the MCP schema
+    // generator only sees reads on config.options in the widget itself.
+    const lockOpts: Record<string, unknown> = {
+        lockPreset: o.lockPreset,
+        lockCommandDp: o.lockCommandDp,
+        cmdLockDp: o.cmdLockDp,
+        cmdUnlockDp: o.cmdUnlockDp,
+        cmdOpenDp: o.cmdOpenDp,
+        cmdLockValue: o.cmdLockValue,
+        cmdUnlockValue: o.cmdUnlockValue,
+        cmdOpenValue: o.cmdOpenValue,
+        stateLocked: o.stateLocked,
+        stateUnlocked: o.stateUnlocked,
+        stateOpen: o.stateOpen,
+        stateMoving: o.stateMoving,
+        stateJammed: o.stateJammed,
+    };
+    const allowedActions: Record<LockAction, boolean> = {
+        lock: o.allowLock !== false,
+        unlock: o.allowUnlock !== false,
+        open: o.allowOpen !== false,
+    };
+    const readMap = lockReadMap(lockOpts);
+    const resting = resolveLockState(value, readMap, {
+        moving: !!o.movingDp && matchesList(movingRaw, (o.movingValues as string) || 'true,1'),
+        error: !!o.errorDp && matchesList(errorRaw, (o.errorValues as string) || 'true,1'),
+    });
+
+    // A command was sent and the lock has not answered yet: show "moving" until the
+    // state datapoint changes or PENDING_MS pass. Keyed on the value it was sent at.
+    const [pending, setPending] = useState<{ from: unknown; until: number } | null>(null);
+    useEffect(() => {
+        if (!pending) return;
+        if (value !== pending.from) {
+            setPending(null);
+            return;
+        }
+        const id = setTimeout(() => setPending(null), Math.max(0, pending.until - Date.now()));
+        return () => clearTimeout(id);
+    }, [pending, value]);
+    const state: LockState = pending && resting !== 'jammed' ? 'moving' : resting;
+
+    const writeOf = (a: LockAction) => (allowedActions[a] ? lockWriteFor(a, lockOpts, config.datapoint) : null);
+    const needsConfirm = (a: LockAction) =>
+        a === 'open' ? o.confirmOpen !== false : a === 'lock' ? o.confirmLock === true : o.confirmUnlock === true;
+
+    const gate = useConfirmGate(true);
+    const run = (a: LockAction) => {
+        const w = writeOf(a);
+        if (!w) return;
+        const go = () =>
+            asPinAction(a, () => {
+                // Already there (lock pressed on a locked lock): nothing will change.
+                if (resting !== ACTION_TARGET[a]) setPending({ from: value, until: Date.now() + PENDING_MS });
+                setState(w.dp, w.value);
+            });
+        if (needsConfirm(a)) gate.guard(go, t(ACTION_LOOK[a].label));
+        else go();
+    };
+
+    const look = STATE_LOOK[state];
+    const stateLabel = valueHidden(config) ? '' : (valueTextOverride(config) ?? t(look.label));
+    const showTitle = o.showTitle !== false;
+    const showIcon = o.showIcon !== false;
+    const showLabel = o.showLabel !== false;
+    const showActions = o.showActions !== false;
+    const showLastAction = o.showLastAction !== false;
+    const titleAlign = (o.titleAlign as string) ?? 'left';
+    const iconSize = useScaledPx((o.iconSize as number) || 28);
+    const smallIcon = useScaledPx(16);
+
+    const lastParts: string[] = [];
+    if (lastAction !== undefined && lastAction !== null && String(lastAction).trim())
+        lastParts.push(String(lastAction));
+    if (lastUser !== undefined && lastUser !== null && String(lastUser).trim()) lastParts.push(String(lastUser));
+    const lastMs = toTime(lastTime);
+    if (lastMs !== null)
+        lastParts.push(formatLastChange(t as (k: string, v?: Record<string, string | number>) => string, lastMs));
+    const lastLine = showLastAction && lastParts.length ? lastParts.join(' · ') : '';
+
+    const confirmOverlay = gate.pending ? (
+        <ConfirmOverlay text={t('lock.confirm')} detail={gate.detail} onConfirm={gate.confirm} onCancel={gate.cancel} />
+    ) : null;
+
+    const StateIcon = look.Icon;
+    const stateIcon = (size: number) => (
+        <StateIcon
+            className={`aura-widget-icon${state === 'moving' ? ' animate-spin' : ''}`}
+            size={size}
+            style={{ '--aura-icon-color': look.color, color: look.color, flexShrink: 0 }}
+        />
+    );
+
+    const actions = (['lock', 'unlock', 'open'] as LockAction[]).filter((a) => writeOf(a));
+
+    // ── COMPACT: one row — icon, title, state, toggle + open as icon buttons ──
+    if (layout === 'compact') {
+        const toggle = toggleActionFor(state);
+        const iconBtn = (a: LockAction) => {
+            const A = ACTION_LOOK[a];
+            return (
+                <button
+                    key={a}
+                    data-aura-lock-action={a}
+                    onClick={() => run(a)}
+                    disabled={state === 'moving'}
+                    className="aura-widget-action nodrag shrink-0 flex items-center justify-center rounded-lg hover:opacity-80 disabled:opacity-40"
+                    style={{
+                        width: smallIcon * 2,
+                        height: smallIcon * 2,
+                        background: 'var(--app-bg)',
+                        border: '1px solid var(--app-border)',
+                        color: a === 'open' ? 'var(--accent)' : 'var(--text-primary)',
+                    }}
+                    title={t(A.label)}
+                    aria-label={t(A.label)}
+                >
+                    <A.Icon size={smallIcon} />
+                </button>
+            );
+        };
+        return (
+            <div className="aura-widget-row flex items-center gap-3 h-full" style={{ position: 'relative' }}>
+                {showIcon && stateIcon(iconSize)}
+                <div className="flex-1 min-w-0">
+                    {showTitle && (
+                        <p
+                            className="aura-widget-title text-sm font-medium truncate"
+                            style={{
+                                '--aura-title-color': 'var(--text-primary)',
+                                textAlign: titleAlign as React.CSSProperties['textAlign'],
+                            }}
+                        >
+                            {config.title}
+                        </p>
+                    )}
+                    {showLabel && (
+                        <p className="aura-widget-value text-xs font-semibold truncate" style={{ color: look.color }}>
+                            {stateLabel}
+                        </p>
+                    )}
+                </div>
+                {showActions && (
+                    <div className="flex items-center gap-1.5 shrink-0">
+                        {actions.includes(toggle) && iconBtn(toggle)}
+                        {actions.includes('open') && iconBtn('open')}
+                    </div>
+                )}
+                <StatusBadges config={config} />
+                {confirmOverlay}
+            </div>
+        );
+    }
+
+    // ── DEFAULT ──
+    const posClass = contentPositionClass(o.contentPosition as string | undefined);
+    return (
+        <div className={`aura-widget-row flex flex-col h-full gap-2 ${posClass}`} style={{ position: 'relative' }}>
+            <HeaderGroup>
+                {showTitle && (
+                    <TitleRow align={titleAlign} className="flex items-center gap-2">
+                        <p
+                            className="aura-widget-title text-xs truncate flex-1 min-w-0"
+                            style={{
+                                '--aura-title-color': 'var(--text-secondary)',
+                                textAlign: titleAlign as React.CSSProperties['textAlign'],
+                            }}
+                        >
+                            {config.title}
+                        </p>
+                        <HeaderSlotsInline />
+                    </TitleRow>
+                )}
+                <HeaderSlotsRow2 />
+            </HeaderGroup>
+            {(showIcon || showLabel || lastLine) && (
+                <div className="flex items-center gap-3 min-w-0">
+                    {showIcon && (
+                        <span
+                            className="flex items-center justify-center rounded-full shrink-0"
+                            style={{
+                                width: iconSize * 1.7,
+                                height: iconSize * 1.7,
+                                background: `color-mix(in srgb, ${look.color} 15%, transparent)`,
+                            }}
+                        >
+                            {stateIcon(iconSize)}
+                        </span>
+                    )}
+                    <div className="flex flex-col min-w-0">
+                        {showLabel && (
+                            <span
+                                className="aura-widget-value text-base font-semibold truncate"
+                                style={{ color: look.color }}
+                            >
+                                {stateLabel}
+                            </span>
+                        )}
+                        {lastLine && (
+                            <span
+                                className="aura-lock-last text-[11px] truncate"
+                                style={{ color: 'var(--text-secondary)' }}
+                                title={lastLine}
+                            >
+                                {lastLine}
+                            </span>
+                        )}
+                    </div>
+                </div>
+            )}
+            {showActions && actions.length > 0 && (
+                <div className="aura-lock-actions flex gap-1.5 mt-auto" data-count={actions.length}>
+                    {actions.map((a) => {
+                        const A = ACTION_LOOK[a];
+                        const current = state === ACTION_TARGET[a];
+                        return (
+                            <button
+                                key={a}
+                                data-aura-lock-action={a}
+                                onClick={() => run(a)}
+                                disabled={state === 'moving'}
+                                aria-pressed={current}
+                                title={t(A.label)}
+                                aria-label={t(A.label)}
+                                className="aura-widget-action nodrag flex-1 min-w-0 flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium hover:opacity-85 disabled:opacity-40 transition-opacity"
+                                style={{
+                                    background: current
+                                        ? `color-mix(in srgb, ${STATE_LOOK[ACTION_TARGET[a]].color} 20%, var(--app-bg))`
+                                        : 'var(--app-bg)',
+                                    border: `1px solid ${current ? STATE_LOOK[ACTION_TARGET[a]].color : 'var(--app-border)'}`,
+                                    color: 'var(--text-primary)',
+                                }}
+                            >
+                                <A.Icon size={smallIcon * 0.85} className="shrink-0" />
+                                <span className="aura-lock-action-label truncate">{t(A.label)}</span>
+                            </button>
+                        );
+                    })}
+                </div>
+            )}
+            <StatusBadges config={config} />
+            {confirmOverlay}
+        </div>
+    );
+}

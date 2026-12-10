@@ -1,7 +1,7 @@
 {
   "$meta": {
     "name": "AURA widget schema",
-    "auraVersion": "1.20.0",
+    "auraVersion": "1.20.1",
     "generator": "tools/schema/gen-widget-schema.mjs",
     "purpose": "Describes every AURA widget type so a JSON widget/tab config can be generated and pasted into the dashboard editor (\"Widget importieren\").",
     "usage": [
@@ -19710,6 +19710,227 @@
         },
         "view": {
           "type": "string"
+        }
+      }
+    },
+    "lock": {
+      "label": "Türschloss",
+      "group": "control",
+      "addMode": "datapoint",
+      "hint": "Türschloss: Zustand, Verriegeln / Entriegeln / Öffnen mit Rückfrage (Nuki, Homematic, Matter …)",
+      "defaultSize": {
+        "w": 8,
+        "h": 5
+      },
+      "layouts": [
+        "default",
+        "compact"
+      ],
+      "conditionSlots": [
+        "title",
+        "value"
+      ],
+      "commonOptions": [
+        "actionPin",
+        "badges",
+        "batteryColor",
+        "batteryDp",
+        "batteryLowThreshold",
+        "batteryMode",
+        "bgImage",
+        "clickAction",
+        "clickActionIcon",
+        "clickActionIconName",
+        "clickActionIconPosition",
+        "collapseGroup",
+        "collapseGroupMode",
+        "collapseInEditor",
+        "collapsePosition",
+        "conditions",
+        "confirmAction",
+        "confirmText",
+        "contentPosition",
+        "cssClass",
+        "defaultCollapsed",
+        "fullscreenPosition",
+        "fullscreenScreen",
+        "fullscreenWidget",
+        "headerItems",
+        "iconColor",
+        "iconPlace",
+        "lastChangeDatapoint",
+        "lastChangePosition",
+        "lastChangeSource",
+        "lockDp",
+        "lockLockedValues",
+        "paddingX",
+        "paddingY",
+        "reachColor",
+        "reachMode",
+        "reachTrueValues",
+        "showLastChange",
+        "showStatusBadges",
+        "showTitle",
+        "statusBadgesAlertOnly",
+        "statusItems",
+        "statusOnEdge",
+        "statusOrder",
+        "statusPosition",
+        "styleOverride",
+        "textLines",
+        "titleAlign",
+        "titleColor",
+        "titleRow",
+        "titleSize",
+        "transparency",
+        "transparent",
+        "unreachDp",
+        "windowColor",
+        "windowDp",
+        "windowOpenValues"
+      ],
+      "options": {
+        "allowLock": {
+          "type": "boolean",
+          "default": true,
+          "description": "Knopf „Verriegeln“ anbieten (Standard true)."
+        },
+        "allowOpen": {
+          "type": "boolean",
+          "default": true,
+          "description": "Knopf „Öffnen“ anbieten (Standard true, wenn ein Öffnen-Wert existiert)."
+        },
+        "allowUnlock": {
+          "type": "boolean",
+          "default": true,
+          "description": "Knopf „Entriegeln“ anbieten (Standard true)."
+        },
+        "cmdLockDp": {
+          "description": "Eigener Datenpunkt für „Verriegeln“ (z. B. nuki-local commands.lock). Leer = lockCommandDp.",
+          "type": "string",
+          "datapoint": true
+        },
+        "cmdLockValue": {
+          "description": "Nur lockPreset \"custom\": Wert für „Verriegeln“ (true/false, Zahl oder Text)."
+        },
+        "cmdOpenDp": {
+          "description": "Eigener Datenpunkt für „Öffnen“ (Falle ziehen: Matter/Keymatic OPEN, nuki-local commands.unlatch). Leer = lockCommandDp.",
+          "type": "string",
+          "datapoint": true
+        },
+        "cmdOpenValue": {
+          "description": "Nur lockPreset \"custom\": Wert für „Öffnen“. Leer = kein Öffnen."
+        },
+        "cmdUnlockDp": {
+          "description": "Eigener Datenpunkt für „Entriegeln“ (z. B. commands.unlock). Leer = lockCommandDp.",
+          "type": "string",
+          "datapoint": true
+        },
+        "cmdUnlockValue": {
+          "description": "Nur lockPreset \"custom\": Wert für „Entriegeln“."
+        },
+        "confirmLock": {
+          "type": "boolean",
+          "default": false,
+          "description": "Rückfrage vor „Verriegeln“ (Standard false)."
+        },
+        "confirmOpen": {
+          "type": "boolean",
+          "default": true,
+          "description": "Rückfrage vor „Öffnen“ (Standard true — die Tür springt auf)."
+        },
+        "confirmUnlock": {
+          "type": "boolean",
+          "default": false,
+          "description": "Rückfrage vor „Entriegeln“ (Standard false)."
+        },
+        "errorDp": {
+          "type": "string",
+          "default": "",
+          "description": "Optionaler Fehler-Datenpunkt (HmIP ERROR_JAMMED, Keymatic ERROR) → Zustand „blockiert“.",
+          "datapoint": true
+        },
+        "errorValues": {
+          "type": "string",
+          "default": "true,1",
+          "description": "Werte von errorDp, die einen Fehler bedeuten, kommagetrennt (Standard \"true,1\")."
+        },
+        "iconSize": {
+          "type": "number",
+          "default": 28,
+          "description": "Icongröße in px."
+        },
+        "lastActionDp": {
+          "type": "string",
+          "default": "",
+          "description": "Text der letzten Aktion (nuki-local activity.lastActionText) für die Zeile „Letzte Aktion“.",
+          "datapoint": true
+        },
+        "lastTimeDp": {
+          "type": "string",
+          "default": "",
+          "description": "Zeitpunkt der letzten Aktion (ISO-Text oder Zeitstempel), angezeigt als „vor … Minuten“.",
+          "datapoint": true
+        },
+        "lastUserDp": {
+          "type": "string",
+          "default": "",
+          "description": "Wer zuletzt bedient hat (nuki-local activity.lastUser).",
+          "datapoint": true
+        },
+        "lockCommandDp": {
+          "description": "Datenpunkt, in den alle Befehle geschrieben werden (HmIP LOCK_TARGET_LEVEL, Matter SET, NukiHub lock/action). Leer = in datapoint schreiben (Keymatic STATE).",
+          "type": "string",
+          "datapoint": true
+        },
+        "lockPreset": {
+          "description": "Wertzuordnung: \"typedetector\" (Standard; ioBroker-type-detector-Schloss wie Matter, Aliase, HM Keymatic: SET/STATE boolean, true = entriegelt, OPEN-Taster), \"hmip_dld\" (LOCK_STATE 1/2 lesen, LOCK_TARGET_LEVEL 0/1/2 schreiben), \"nuki_local\" (status.lockState 0…255, je Aktion ein Taster commands.*), \"nukihub\" (MQTT lock/state und lock/action als Text), \"boolean\" (true = verriegelt) oder \"custom\" (state*/cmd*Value)."
+        },
+        "movingDp": {
+          "type": "string",
+          "default": "",
+          "description": "Optionaler Datenpunkt „Motor läuft“ (HmIP ACTIVITY_STATE, Keymatic DIRECTION); Werte in movingValues.",
+          "datapoint": true
+        },
+        "movingValues": {
+          "type": "string",
+          "default": "true,1",
+          "description": "Werte von movingDp, die „fährt“ bedeuten, kommagetrennt (Standard \"true,1\")."
+        },
+        "showActions": {
+          "type": "boolean",
+          "default": true,
+          "description": "Aktions-Knöpfe anzeigen (compact: Umschalten + Öffnen als Symbol-Knöpfe)."
+        },
+        "showIcon": {
+          "type": "boolean",
+          "default": true,
+          "description": "Großes Zustandssymbol anzeigen (folgt dem Zustand, nicht wählbar)."
+        },
+        "showLabel": {
+          "type": "boolean",
+          "default": true,
+          "description": "Zustandstext (Verriegelt / Entriegelt / Geöffnet / Fährt / Blockiert) anzeigen."
+        },
+        "showLastAction": {
+          "type": "boolean",
+          "default": true,
+          "description": "Zeile „Letzte Aktion“ anzeigen, sofern lastActionDp/lastUserDp/lastTimeDp gesetzt sind."
+        },
+        "stateJammed": {
+          "description": "Nur lockPreset \"custom\": Werte für „blockiert“, kommagetrennt."
+        },
+        "stateLocked": {
+          "description": "Nur lockPreset \"custom\": Werte von datapoint für „verriegelt“, kommagetrennt."
+        },
+        "stateMoving": {
+          "description": "Nur lockPreset \"custom\": Werte für „fährt“, kommagetrennt."
+        },
+        "stateOpen": {
+          "description": "Nur lockPreset \"custom\": Werte für „geöffnet“ (Falle gezogen), kommagetrennt."
+        },
+        "stateUnlocked": {
+          "description": "Nur lockPreset \"custom\": Werte für „entriegelt“, kommagetrennt."
         }
       }
     },
