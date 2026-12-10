@@ -337,7 +337,6 @@ export function LockConfig({ config, onConfigChange, mainDpField }: Props) {
                                 />
                                 <ColorPicker
                                     value={color || d.color}
-                                    unset={!color}
                                     onChange={(v) => setO({ [colorKey]: v || undefined })}
                                     title={t('cfg.lock.stateColor')}
                                     className="w-8 h-7 rounded cursor-pointer shrink-0 p-0.5"

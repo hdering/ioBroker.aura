@@ -29,11 +29,11 @@ export const LOCK_STATES: LockState[] = ['locked', 'unlocked', 'open', 'moving',
 
 /** Default symbol (Lucide name) and colour per state — what an unset `<state>Icon` / `<state>Color` shows. */
 export const LOCK_STATE_DEFAULTS: Record<LockState, { icon: string; color: string }> = {
-    locked: { icon: 'Lock', color: 'var(--accent-green, #22c55e)' },
-    unlocked: { icon: 'LockOpen', color: 'var(--accent-yellow, #f59e0b)' },
-    open: { icon: 'DoorOpen', color: 'var(--accent, #3b82f6)' },
-    moving: { icon: 'Loader2', color: 'var(--accent, #3b82f6)' },
-    jammed: { icon: 'TriangleAlert', color: 'var(--accent-red, #ef4444)' },
+    locked: { icon: 'Lock', color: 'var(--accent-green)' },
+    unlocked: { icon: 'LockOpen', color: 'var(--accent-yellow)' },
+    open: { icon: 'DoorOpen', color: 'var(--accent)' },
+    moving: { icon: 'Loader2', color: 'var(--accent)' },
+    jammed: { icon: 'TriangleAlert', color: 'var(--accent-red)' },
     unknown: { icon: 'HelpCircle', color: 'var(--text-secondary)' },
 };
 
