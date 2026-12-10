@@ -2,7 +2,7 @@
   "$meta": {
     "name": "AURA widget height metrics",
     "generator": "tools/schema/measure-widget-metrics.mjs",
-    "measured": "2026-12-02",
+    "measured": "2026-12-10",
     "reference": {
       "fontScale": 1,
       "widgetPaddingPx": 16
@@ -2939,6 +2939,45 @@
           "basePx": 20,
           "fontScalePx": {
             "basePx": 20
+          }
+        }
+      ]
+    },
+    "lock": {
+      "minPx": 122,
+      "minRowsDefaultGrid": 5,
+      "fontScalePx": 80,
+      "atWidthPx": 160,
+      "variants": {
+        "compact": {
+          "minPx": 64,
+          "minRowsDefaultGrid": 3,
+          "fontScalePx": 33.3
+        }
+      },
+      "modifiers": [
+        {
+          "key": "headerRow2",
+          "label": "zweite Kopfzeile (headerItems auf r2-*, titleRow 2 oder iconPlace r2-*)",
+          "when": {
+            "any": [
+              {
+                "path": "headerItems[].slot",
+                "startsWith": "r2-"
+              },
+              {
+                "path": "titleRow",
+                "equals": 2
+              },
+              {
+                "path": "iconPlace",
+                "startsWith": "r2-"
+              }
+            ]
+          },
+          "basePx": 20,
+          "fontScalePx": {
+            "basePx": 13.3
           }
         }
       ]
