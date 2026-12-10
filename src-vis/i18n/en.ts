@@ -379,6 +379,12 @@ export const en: Record<TranslationKey, string> = {
     'settings.grid.fluidOff': 'Fixed',
     'settings.grid.fluidDesignWidth': 'Design width',
     'settings.grid.fluidAuto': 'Auto',
+    'settings.grid.fluidPerTab': 'Every tab fills the width',
+    'settings.grid.fluidPerTabHint':
+        'With design width "Auto", the rightmost widget edge of each tab counts as 100 % on its own — every tab fills the full width, even if another tab reaches further right. Off: the widest tab of the section sets the scale, narrower tabs keep a proportional gap on the right and the same widget is equally wide on every tab.',
+    'settings.grid.fluidPerTabUnavailable': 'Only with design width "Auto" — a fixed design width applies to all tabs.',
+    'settings.grid.fluidPerTabOn': 'Per tab',
+    'settings.grid.fluidPerTabOff': 'Section',
     'settings.grid.fluidMinScale': 'Squeeze down to at most',
     'settings.grid.fluidMaxScale': 'Stretch up to at most',
     'settings.grid.height': 'Height',
@@ -391,7 +397,7 @@ export const en: Record<TranslationKey, string> = {
     'settings.grid.heightFillHint':
         'Rows stretch until the content of every tab reaches the bottom edge. Never squeezed: a tab taller than the screen scrolls as before. "Stretch up to at most" applies here too.',
     'settings.grid.fluidDesignWidthHint':
-        'The width the layout is built for — this is 100 %. Auto: the rightmost widget edge of the section, so the content always fills the whole width. With a fixed value (e.g. 1920) narrower content stays proportionally narrower.',
+        'The width the layout is built for — this is 100 %. Auto: the rightmost widget edge of all tabs of the section — or of each tab on its own with "Every tab fills the width". With a fixed value (e.g. 1920) narrower content stays proportionally narrower.',
     'settings.grid.fluidMinScaleHint':
         'How far widgets are squeezed at most on narrow screens (in % of the design width). If the window gets narrower still, this width is kept and the dashboard scrolls horizontally — unless the tablet or mobile mode already applies.',
     'settings.grid.fluidMaxScaleHint':

@@ -204,6 +204,7 @@ export interface LayoutSettings {
     flowFill?: 'count' | 'height' | 'compact';
     gridWidthMode?: 'fixed' | 'fluid';
     fluidDesignWidth?: number;
+    fluidPerTab?: boolean;
     fluidMinScale?: number;
     fluidMaxScale?: number;
     gridHeightMode?: 'fixed' | 'scale' | 'fill';

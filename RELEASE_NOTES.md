@@ -14,3 +14,4 @@
 # Long list before a stable release: put a '## Summary' block above an '## All changes' heading
 # (about 10 bullets, same style). The stable release then puts only the summary into the
 # admin news and README; the full list goes to the GitHub release notes. Betas ignore it.
+- feat: Settings - new grid option "Every tab fills the width": with the fluid grid on design width Auto, each tab stretches to the full window width on its own, instead of narrower tabs keeping a gap on the right (#1095)

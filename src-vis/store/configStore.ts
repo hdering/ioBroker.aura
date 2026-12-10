@@ -66,6 +66,9 @@ export interface FrontendSettings {
     /** Fluid grid: width in px the layout was designed for. 0 = the width the section's
      *  widgets occupy, so the content always spans the full window. */
     fluidDesignWidth: number;
+    /** Fluid grid with design width 0 (auto): every tab takes its OWN rightmost widget edge as
+     *  100 %, so each tab fills the window; off = one extent for all tabs of the section (#1095). */
+    fluidPerTab: boolean;
     /** Fluid grid: smallest factor the design is squeezed to; below it the grid scrolls. */
     fluidMinScale: number;
     /** Fluid grid: largest factor the design is stretched to (ultra-wide screens); 0 = no cap. */
@@ -260,6 +263,7 @@ export const DEFAULT_FRONTEND: FrontendSettings = {
     // existing dashboard after an update (#413).
     gridWidthMode: 'fixed',
     fluidDesignWidth: 0,
+    fluidPerTab: false,
     fluidMinScale: 0.6,
     fluidMaxScale: 0,
     gridHeightMode: 'fixed',

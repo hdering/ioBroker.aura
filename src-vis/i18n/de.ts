@@ -381,6 +381,13 @@ export const de = {
     'settings.grid.fluidOff': 'Fest',
     'settings.grid.fluidDesignWidth': 'Entwurfsbreite',
     'settings.grid.fluidAuto': 'Auto',
+    'settings.grid.fluidPerTab': 'Jeder Tab füllt die Breite',
+    'settings.grid.fluidPerTabHint':
+        'Bei Entwurfsbreite „Auto“ gilt die rechteste Widget-Kante jedes Tabs für sich als 100 % — jeder Tab füllt die ganze Breite, auch wenn ein anderer Tab weiter nach rechts reicht. Aus: Die breiteste Seite des Bereichs gibt den Maßstab vor, schmalere Tabs lassen rechts anteilig Platz und gleiche Widgets sind auf allen Tabs gleich breit.',
+    'settings.grid.fluidPerTabUnavailable':
+        'Nur bei Entwurfsbreite „Auto“ — eine feste Entwurfsbreite gilt für alle Tabs.',
+    'settings.grid.fluidPerTabOn': 'Je Tab',
+    'settings.grid.fluidPerTabOff': 'Bereich',
     'settings.grid.fluidMinScale': 'Höchstens stauchen auf',
     'settings.grid.fluidMaxScale': 'Höchstens strecken auf',
     'settings.grid.height': 'Höhe',
@@ -393,7 +400,7 @@ export const de = {
     'settings.grid.heightFillHint':
         'Die Zeilen strecken sich, bis der Inhalt jedes Tabs bis zum unteren Rand reicht. Gestaucht wird nie: ein Tab, der höher als der Bildschirm ist, scrollt wie bisher. „Höchstens strecken auf“ gilt auch hier.',
     'settings.grid.fluidDesignWidthHint':
-        'Die Breite, für die das Layout gebaut ist — sie entspricht 100 %. Auto: die rechteste Widget-Kante des Bereichs, der Inhalt füllt dann immer die ganze Breite. Mit festem Wert (z. B. 1920) bleibt ein schmalerer Inhalt anteilig schmaler.',
+        'Die Breite, für die das Layout gebaut ist — sie entspricht 100 %. Auto: die rechteste Widget-Kante aller Tabs des Bereichs — mit „Jeder Tab füllt die Breite“ die jedes Tabs für sich. Mit festem Wert (z. B. 1920) bleibt ein schmalerer Inhalt anteilig schmaler.',
     'settings.grid.fluidMinScaleHint':
         'Wie weit die Widgets auf schmalen Bildschirmen höchstens zusammengedrückt werden (in % der Entwurfsbreite). Wird das Fenster noch schmaler, bleibt diese Breite und es wird waagerecht gescrollt — sofern nicht schon der Tablet- oder Mobile-Modus greift.',
     'settings.grid.fluidMaxScaleHint':

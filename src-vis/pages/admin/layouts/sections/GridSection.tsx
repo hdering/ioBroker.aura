@@ -27,6 +27,7 @@ const GRID_KEYS = [
     'flowFill',
     'gridWidthMode',
     'fluidDesignWidth',
+    'fluidPerTab',
     'fluidMinScale',
     'fluidMaxScale',
     'gridHeightMode',
@@ -55,6 +56,7 @@ export function GridSection({ contextId }: GridSectionProps) {
     const [hideScroll, hideScrollOv] = eff('hideGridScrollbar');
     const [widthMode, widthModeOv] = eff('gridWidthMode');
     const [designW, designWOv] = eff('fluidDesignWidth');
+    const [perTab, perTabOv] = eff('fluidPerTab');
     const [minScale, minScaleOv] = eff('fluidMinScale');
     const [maxScale, maxScaleOv] = eff('fluidMaxScale');
     const [heightMode, heightModeOv] = eff('gridHeightMode');
@@ -319,6 +321,30 @@ export function GridSection({ contextId }: GridSectionProps) {
                             ]}
                         />
                     </div>
+                )}
+                {/* Each tab its own 100 % (#1095): only meaningful on the auto design width. */}
+                {fluid && (
+                    <Unavailable
+                        reason={((designW ?? 0) as number) > 0 ? t('settings.grid.fluidPerTabUnavailable') : undefined}
+                    >
+                        <ToggleRow
+                            label={t('settings.grid.fluidPerTab')}
+                            hint={t('settings.grid.fluidPerTabHint')}
+                            value={!!perTab}
+                            onChange={(v) => set('fluidPerTab', v)}
+                            isOverridden={perTabOv}
+                            info={
+                                <OverrideState
+                                    contextId={contextId}
+                                    keys={['fluidPerTab']}
+                                    label={t('settings.grid.fluidPerTab')}
+                                    format={(_, v) =>
+                                        v ? t('settings.grid.fluidPerTabOn') : t('settings.grid.fluidPerTabOff')
+                                    }
+                                />
+                            }
+                        />
+                    </Unavailable>
                 )}
             </div>
             {/* Mobile and tablet belong together: each is a breakpoint plus its column

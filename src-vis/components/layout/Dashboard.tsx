@@ -106,6 +106,9 @@ interface DashboardProps {
     noFillRows?: boolean;
 }
 
+/** Highest column a list of widgets occupies (x + w), floor 2. */
+const usedColsOf = (list: readonly WidgetConfig[]) => list.reduce((m, w) => Math.max(m, w.gridPos.x + w.gridPos.w), 2);
+
 export function Dashboard({
     readonly = false,
     editMode = false,
@@ -564,14 +567,7 @@ export function Dashboard({
     // column count and stretches the columns to the window instead — frontend
     // only: the editor stays the design view on the fixed pitch, so there is room
     // to drag a widget further right and the frontend follows the new extent.
-    const minCols = useMemo(
-        () =>
-            tabs.reduce(
-                (max, tab) => (tab.widgets ?? []).reduce((m, w) => Math.max(m, w.gridPos.x + w.gridPos.w), max),
-                2,
-            ),
-        [tabs],
-    );
+    const minCols = useMemo(() => tabs.reduce((max, tab) => Math.max(max, usedColsOf(tab.widgets ?? [])), 2), [tabs]);
     // Editor preview of the fluid grid (#981): laid out like the frontend, but on the
     // guidelines' target device instead of the editor's own (smaller) area — otherwise
     // the stretch would follow the admin window, not the wall tablet. Display only: the
@@ -592,17 +588,26 @@ export function Dashboard({
             SCROLLER_PAD,
     );
     const fluidMode = (settings.gridWidthMode ?? 'fixed') === 'fluid' && (!editMode || fluidPreview);
-    const gridCols = gridColumns({
-        mode: fluidMode ? 'fluid' : 'fixed',
-        width: fluidPreview ? previewWidth : rglWidth,
-        snapX,
-        gap: MARGIN,
-        usedCols: minCols,
-        designWidth: settings.fluidDesignWidth ?? 0,
-        minScale: settings.fluidMinScale ?? 0.6,
-        maxScale: settings.fluidMaxScale ?? 0,
-    });
-    const effectiveCols = gridCols.cols;
+    const columnsFor = (usedCols: number) =>
+        gridColumns({
+            mode: fluidMode ? 'fluid' : 'fixed',
+            width: fluidPreview ? previewWidth : rglWidth,
+            snapX,
+            gap: MARGIN,
+            usedCols,
+            designWidth: settings.fluidDesignWidth ?? 0,
+            minScale: settings.fluidMinScale ?? 0.6,
+            maxScale: settings.fluidMaxScale ?? 0,
+        });
+    const sectionGridCols = columnsFor(minCols);
+    // "Jeder Tab füllt die Breite" (#1095): on the auto design width every tab takes its OWN
+    // rightmost edge as 100 % — a narrower tab no longer keeps the gap the widest tab of the
+    // section leaves it. Off (default), one extent for all tabs: a widget is equally wide on each.
+    const perTabFluid = fluidMode && !!settings.fluidPerTab && !((settings.fluidDesignWidth ?? 0) > 0);
+    const gridColsFor = (tab: { widgets?: WidgetConfig[] }) =>
+        perTabFluid ? columnsFor(usedColsOf(tab.widgets ?? [])) : sectionGridCols;
+    const activeGridTab = perTabFluid ? tabs.find((t) => t.id === activeTabId) : undefined;
+    const gridCols = activeGridTab ? gridColsFor(activeGridTab) : sectionGridCols;
     const effectiveRglWidth = gridCols.rglWidth;
     // Vertical counterpart (#413): only together with the fluid width, frontend only.
     const heightMode = gridCols.fluid
@@ -610,12 +615,12 @@ export function Dashboard({
             ? 'fixed'
             : (settings.gridHeightMode ?? 'fixed')
         : 'fixed';
-    const rowsFor = (usedRows: number) =>
+    const rowsFor = (usedRows: number, scaleX = gridCols.scale) =>
         gridRows({
             mode: heightMode,
             rowHeight: cellSize,
             gap: MARGIN,
-            scaleX: gridCols.scale,
+            scaleX,
             height: fluidPreview ? previewHeight : containerHeight,
             usedRows,
             maxScale: settings.fluidMaxScale ?? 0,
@@ -1072,6 +1077,9 @@ export function Dashboard({
                                         .filter((tab) => mountedTabIds.has(tab.id))
                                         .map((tab) => {
                                             const isActive = tab.id === activeTabId;
+                                            // Columns, width and stretch of THIS tab's grid — the section's unless
+                                            // every tab fills the width on its own (#1095).
+                                            const tabGrid = gridColsFor(tab);
                                             const tabWidgets = tab.widgets ?? [];
                                             // Exclude the fillTab widget from the grid — it is rendered as an absolute overlay above
                                             const tabGridWidgets = tabWidgets.filter(
@@ -1313,9 +1321,9 @@ export function Dashboard({
                                                         (!!mirrorTarget && hasGroupChildren(gw));
                                                     return {
                                                         i: w.id,
-                                                        x: Math.min(w.gridPos.x ?? 0, effectiveCols - 1),
+                                                        x: Math.min(w.gridPos.x ?? 0, tabGrid.cols - 1),
                                                         y: w.gridPos.y ?? 9999,
-                                                        w: Math.min(w.gridPos.w ?? 2, effectiveCols),
+                                                        w: Math.min(w.gridPos.w ?? 2, tabGrid.cols),
                                                         h,
                                                         minH,
                                                         ...(editMode && lockedH ? { minH: h, maxH: h } : {}),
@@ -1341,6 +1349,7 @@ export function Dashboard({
                                             // bottom edge instead.
                                             const tabRows = rowsFor(
                                                 heightMode === 'fill' ? compactedRows(designLayout) : 0,
+                                                tabGrid.scale,
                                             );
                                             const stretchedRowPx =
                                                 tabRows.rowHeight !== cellSize ? tabRows.rowHeight : null;
@@ -1430,11 +1439,11 @@ export function Dashboard({
                                             // "Größe" in the edit dialog (#1086): sizes in cells, the corner
                                             // handle's way — covered neighbours move down, all persisted.
                                             const gridResize: GridResizeApi = {
-                                                cols: effectiveCols,
+                                                cols: tabGrid.cols,
                                                 item: (id) => itemLayout.find((l) => l.i === id),
                                                 resize: (id, nw, nh) => {
                                                     if (readonly) return;
-                                                    const next = resizeInGrid(tabWidgets, id, nw, nh, effectiveCols);
+                                                    const next = resizeInGrid(tabWidgets, id, nw, nh, tabGrid.cols);
                                                     const changed = next.filter((nwd, idx) => nwd !== tabWidgets[idx]);
                                                     if (!changed.length) return;
                                                     if (frontendView)
@@ -1451,157 +1460,190 @@ export function Dashboard({
                                                     className={`aura-tab aura-tab-${tab.slug}`}
                                                     style={{ display: isActive ? undefined : 'none' }}
                                                 >
-                                                    <TabChainProvider tabId={tab.id}>
-                                                        <ViewVisibleContext.Provider value={!inactive && isActive}>
-                                                            <GridRowHeightContext.Provider value={stretchedRowPx}>
-                                                                <GridResizeContext.Provider value={gridResize}>
-                                                                    <ReactGridLayout
-                                                                        className="layout"
-                                                                        layout={itemLayout}
-                                                                        cols={effectiveCols}
-                                                                        rowHeight={tabRows.rowHeight}
-                                                                        width={effectiveRglWidth}
-                                                                        isDraggable={isActive && gridEditable}
-                                                                        isResizable={isActive && gridEditable}
-                                                                        draggableCancel=".nodrag"
-                                                                        draggableHandle={gridEdit.draggableHandle}
-                                                                        onDragStart={(_nl, _o, _n, _p, e, node) =>
-                                                                            gridEdit.onInteractStart(e, node)
-                                                                        }
-                                                                        onDrag={(_nl, _o, _n, _p, e, node) =>
-                                                                            gridEdit.onInteract(e, node)
-                                                                        }
-                                                                        onLayoutChange={(nl) => {
-                                                                            if (isActive)
-                                                                                onLayoutChange?.(buildTabUpdated(nl));
-                                                                        }}
-                                                                        onDragStop={(nl, oldItem, newItem, _p, e) => {
-                                                                            if (
-                                                                                !isActive ||
-                                                                                readonly ||
-                                                                                !gridEdit.mayPersist(e)
-                                                                            )
-                                                                                return;
-                                                                            if (!itemMoved(oldItem, newItem)) return;
-                                                                            // Skip if nothing moved (a click without drag fires onDragStop
-                                                                            // too). buildTabUpdated hands back the very same object for an
-                                                                            // untouched widget, so identity is the exact test — comparing
-                                                                            // RGL's h against the stored one would flag every derived-height
-                                                                            // item (group, auto-height card) on every click.
-                                                                            const updated = buildTabUpdated(nl);
-                                                                            if (
-                                                                                updated.some(
-                                                                                    (uw, idx) => uw !== tabWidgets[idx],
+                                                    <GridScaleContext.Provider value={tabGrid.scale}>
+                                                        <TabChainProvider tabId={tab.id}>
+                                                            <ViewVisibleContext.Provider value={!inactive && isActive}>
+                                                                <GridRowHeightContext.Provider value={stretchedRowPx}>
+                                                                    <GridResizeContext.Provider value={gridResize}>
+                                                                        <ReactGridLayout
+                                                                            className="layout"
+                                                                            layout={itemLayout}
+                                                                            cols={tabGrid.cols}
+                                                                            rowHeight={tabRows.rowHeight}
+                                                                            width={tabGrid.rglWidth}
+                                                                            isDraggable={isActive && gridEditable}
+                                                                            isResizable={isActive && gridEditable}
+                                                                            draggableCancel=".nodrag"
+                                                                            draggableHandle={gridEdit.draggableHandle}
+                                                                            onDragStart={(_nl, _o, _n, _p, e, node) =>
+                                                                                gridEdit.onInteractStart(e, node)
+                                                                            }
+                                                                            onDrag={(_nl, _o, _n, _p, e, node) =>
+                                                                                gridEdit.onInteract(e, node)
+                                                                            }
+                                                                            onLayoutChange={(nl) => {
+                                                                                if (isActive)
+                                                                                    onLayoutChange?.(
+                                                                                        buildTabUpdated(nl),
+                                                                                    );
+                                                                            }}
+                                                                            onDragStop={(
+                                                                                nl,
+                                                                                oldItem,
+                                                                                newItem,
+                                                                                _p,
+                                                                                e,
+                                                                            ) => {
+                                                                                if (
+                                                                                    !isActive ||
+                                                                                    readonly ||
+                                                                                    !gridEdit.mayPersist(e)
                                                                                 )
-                                                                            )
-                                                                                updateLayouts(updated);
-                                                                        }}
-                                                                        onResizeStart={(
-                                                                            _nl,
-                                                                            oldItem,
-                                                                            _n,
-                                                                            _p,
-                                                                            e,
-                                                                            node,
-                                                                        ) => {
-                                                                            gridEdit.onInteractStart(e, node);
-                                                                            if (!oldItem) return;
-                                                                            const rw = tabGridWidgets.find(
-                                                                                (x) => x.id === oldItem.i,
-                                                                            );
-                                                                            if (!usesContentAutoHeight(rw)) return;
-                                                                            if (heightLockTimer.current)
-                                                                                clearTimeout(heightLockTimer.current);
-                                                                            setHeightLockHintId(oldItem.i);
-                                                                        }}
-                                                                        onResize={(_nl, _o, newItem, _p, e, node) => {
-                                                                            gridEdit.onInteract(e, node);
-                                                                            showResizeSize(node, newItem);
-                                                                        }}
-                                                                        onResizeStop={(
-                                                                            nl,
-                                                                            oldItem,
-                                                                            newItem,
-                                                                            _p,
-                                                                            e,
-                                                                            node,
-                                                                        ) => {
-                                                                            clearResizeSize(node);
-                                                                            if (
-                                                                                oldItem &&
-                                                                                heightLockHintId === oldItem.i
-                                                                            ) {
+                                                                                    return;
+                                                                                if (!itemMoved(oldItem, newItem))
+                                                                                    return;
+                                                                                // Skip if nothing moved (a click without drag fires onDragStop
+                                                                                // too). buildTabUpdated hands back the very same object for an
+                                                                                // untouched widget, so identity is the exact test — comparing
+                                                                                // RGL's h against the stored one would flag every derived-height
+                                                                                // item (group, auto-height card) on every click.
+                                                                                const updated = buildTabUpdated(nl);
+                                                                                if (
+                                                                                    updated.some(
+                                                                                        (uw, idx) =>
+                                                                                            uw !== tabWidgets[idx],
+                                                                                    )
+                                                                                )
+                                                                                    updateLayouts(updated);
+                                                                            }}
+                                                                            onResizeStart={(
+                                                                                _nl,
+                                                                                oldItem,
+                                                                                _n,
+                                                                                _p,
+                                                                                e,
+                                                                                node,
+                                                                            ) => {
+                                                                                gridEdit.onInteractStart(e, node);
+                                                                                if (!oldItem) return;
+                                                                                const rw = tabGridWidgets.find(
+                                                                                    (x) => x.id === oldItem.i,
+                                                                                );
+                                                                                if (!usesContentAutoHeight(rw)) return;
                                                                                 if (heightLockTimer.current)
                                                                                     clearTimeout(
                                                                                         heightLockTimer.current,
                                                                                     );
-                                                                                heightLockTimer.current = setTimeout(
-                                                                                    () => setHeightLockHintId(null),
-                                                                                    2500,
-                                                                                );
-                                                                            }
-                                                                            if (
-                                                                                !isActive ||
-                                                                                readonly ||
-                                                                                !gridEdit.mayPersist(e)
-                                                                            )
-                                                                                return;
-                                                                            if (!itemMoved(oldItem, newItem)) return;
-                                                                            const updated = buildTabUpdated(nl);
-                                                                            if (
-                                                                                updated.some(
-                                                                                    (uw, idx) => uw !== tabWidgets[idx],
+                                                                                setHeightLockHintId(oldItem.i);
+                                                                            }}
+                                                                            onResize={(
+                                                                                _nl,
+                                                                                _o,
+                                                                                newItem,
+                                                                                _p,
+                                                                                e,
+                                                                                node,
+                                                                            ) => {
+                                                                                gridEdit.onInteract(e, node);
+                                                                                showResizeSize(node, newItem);
+                                                                            }}
+                                                                            onResizeStop={(
+                                                                                nl,
+                                                                                oldItem,
+                                                                                newItem,
+                                                                                _p,
+                                                                                e,
+                                                                                node,
+                                                                            ) => {
+                                                                                clearResizeSize(node);
+                                                                                if (
+                                                                                    oldItem &&
+                                                                                    heightLockHintId === oldItem.i
+                                                                                ) {
+                                                                                    if (heightLockTimer.current)
+                                                                                        clearTimeout(
+                                                                                            heightLockTimer.current,
+                                                                                        );
+                                                                                    heightLockTimer.current =
+                                                                                        setTimeout(
+                                                                                            () =>
+                                                                                                setHeightLockHintId(
+                                                                                                    null,
+                                                                                                ),
+                                                                                            2500,
+                                                                                        );
+                                                                                }
+                                                                                if (
+                                                                                    !isActive ||
+                                                                                    readonly ||
+                                                                                    !gridEdit.mayPersist(e)
                                                                                 )
-                                                                            )
-                                                                                updateLayouts(updated);
-                                                                        }}
-                                                                        margin={[MARGIN, MARGIN]}
-                                                                        containerPadding={[0, 0]}
-                                                                    >
-                                                                        {tabItemWidgets.map((w) =>
-                                                                            reflowHiddenIds.has(rid(w.id)) ? (
-                                                                                // Same element as when shown, only not displayed: the
-                                                                                // widget keeps its DOM node (gridHoldsHidden).
-                                                                                <div
-                                                                                    key={w.id}
-                                                                                    data-aura-reflow-hidden={w.id}
-                                                                                    style={{ display: 'none' }}
-                                                                                >
-                                                                                    <WidgetFrame
-                                                                                        config={w}
-                                                                                        editMode={isActive && editMode}
-                                                                                        onRemove={removeWidget}
-                                                                                        onConfigChange={
-                                                                                            handleConfigChange
+                                                                                    return;
+                                                                                if (!itemMoved(oldItem, newItem))
+                                                                                    return;
+                                                                                const updated = buildTabUpdated(nl);
+                                                                                if (
+                                                                                    updated.some(
+                                                                                        (uw, idx) =>
+                                                                                            uw !== tabWidgets[idx],
+                                                                                    )
+                                                                                )
+                                                                                    updateLayouts(updated);
+                                                                            }}
+                                                                            margin={[MARGIN, MARGIN]}
+                                                                            containerPadding={[0, 0]}
+                                                                        >
+                                                                            {tabItemWidgets.map((w) =>
+                                                                                reflowHiddenIds.has(rid(w.id)) ? (
+                                                                                    // Same element as when shown, only not displayed: the
+                                                                                    // widget keeps its DOM node (gridHoldsHidden).
+                                                                                    <div
+                                                                                        key={w.id}
+                                                                                        data-aura-reflow-hidden={w.id}
+                                                                                        style={{ display: 'none' }}
+                                                                                    >
+                                                                                        <WidgetFrame
+                                                                                            config={w}
+                                                                                            editMode={
+                                                                                                isActive && editMode
+                                                                                            }
+                                                                                            onRemove={removeWidget}
+                                                                                            onConfigChange={
+                                                                                                handleConfigChange
+                                                                                            }
+                                                                                        />
+                                                                                    </div>
+                                                                                ) : (
+                                                                                    <div
+                                                                                        key={w.id}
+                                                                                        data-aura-widget={w.id}
+                                                                                        data-aura-widget-type={w.type}
+                                                                                        data-aura-widget-rows={
+                                                                                            w.gridPos.h
                                                                                         }
-                                                                                    />
-                                                                                </div>
-                                                                            ) : (
-                                                                                <div
-                                                                                    key={w.id}
-                                                                                    data-aura-widget={w.id}
-                                                                                    data-aura-widget-type={w.type}
-                                                                                    data-aura-widget-rows={w.gridPos.h}
-                                                                                >
-                                                                                    <WidgetFrame
-                                                                                        config={w}
-                                                                                        editMode={isActive && editMode}
-                                                                                        onRemove={removeWidget}
-                                                                                        onConfigChange={
-                                                                                            handleConfigChange
-                                                                                        }
-                                                                                    />
-                                                                                    {heightLockHintId === w.id && (
-                                                                                        <AutoHeightLockHint />
-                                                                                    )}
-                                                                                </div>
-                                                                            ),
-                                                                        )}
-                                                                    </ReactGridLayout>
-                                                                </GridResizeContext.Provider>
-                                                            </GridRowHeightContext.Provider>
-                                                        </ViewVisibleContext.Provider>
-                                                    </TabChainProvider>
+                                                                                    >
+                                                                                        <WidgetFrame
+                                                                                            config={w}
+                                                                                            editMode={
+                                                                                                isActive && editMode
+                                                                                            }
+                                                                                            onRemove={removeWidget}
+                                                                                            onConfigChange={
+                                                                                                handleConfigChange
+                                                                                            }
+                                                                                        />
+                                                                                        {heightLockHintId === w.id && (
+                                                                                            <AutoHeightLockHint />
+                                                                                        )}
+                                                                                    </div>
+                                                                                ),
+                                                                            )}
+                                                                        </ReactGridLayout>
+                                                                    </GridResizeContext.Provider>
+                                                                </GridRowHeightContext.Provider>
+                                                            </ViewVisibleContext.Provider>
+                                                        </TabChainProvider>
+                                                    </GridScaleContext.Provider>
                                                 </div>
                                             );
                                         })}

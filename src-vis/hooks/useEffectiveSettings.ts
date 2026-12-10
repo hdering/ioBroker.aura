@@ -37,6 +37,7 @@ const LAYOUT_FRONTEND_KEYS: (keyof LayoutSettings & keyof FrontendSettings)[] = 
     'flowFill',
     'gridWidthMode',
     'fluidDesignWidth',
+    'fluidPerTab',
     'fluidMinScale',
     'fluidMaxScale',
     'gridHeightMode',

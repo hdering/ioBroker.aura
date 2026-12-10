@@ -1957,6 +1957,9 @@ Entwurfsbreite, Höhen bleiben in px. `designCanvas()` liefert `widthMode` und
 `designCols`: bei `fluidDesignWidth > 0` die Spalten dieser Breite (das ist dann
 `maxCols`), bei 0 (automatisch = belegte Breite des Bereichs) `null` — es gibt
 keine rechte Kante, die Breitenwarnung gegen die Hilfslinie entfällt.
+Mit `fluidPerTab: true` (nur bei automatischer Entwurfsbreite) zählt statt des
+Bereichs die rechteste Kante jedes Tabs für sich (#1095); `designCanvas()` meldet
+das als `perTab`, `renderWidthMode()` erklärt es.
 `renderCanvas()`/`renderWidthMode()` sagen den Modus in jeder Antwort mit dazu,
 auch ohne Hilfslinien; `aura_dashboard` markiert solche Bereiche mit
 „[Breite: füllt das Fenster]". Der Editor zeigt weiterhin die feste

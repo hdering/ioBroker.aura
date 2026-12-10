@@ -278,6 +278,7 @@
     "test:mobile-header": "node tools/tests/mobile-header-clip.mjs",
     "test:tablet-flow": "node tools/tests/tablet-flow.mjs",
     "test:grid-fluid": "node tools/tests/grid-fluid.mjs",
+    "test:grid-fluid-per-tab": "node tools/tests/grid-fluid-per-tab.mjs",
     "test:grid-columns-logic": "node tools/tests/grid-columns-logic.mjs",
     "test:custom-grid-edit": "node tools/tests/custom-grid-edit.mjs",
     "test:custom-grid-edit-ui": "node tools/tests/custom-grid-edit-ui.mjs",

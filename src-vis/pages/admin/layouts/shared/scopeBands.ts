@@ -123,6 +123,7 @@ export const TAB_KEYS: Record<SubTab, readonly (keyof LayoutSettings)[]> = {
         'flowFill',
         'gridWidthMode',
         'fluidDesignWidth',
+        'fluidPerTab',
         'fluidMinScale',
         'fluidMaxScale',
         'gridHeightMode',

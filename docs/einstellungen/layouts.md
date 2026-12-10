@@ -160,7 +160,8 @@ Schriftart, Schriftgrößen und Abstände.
 | Spalten im Querformat      | Spaltenzahl im Tablet-Bereich, solange das Fenster quer liegt und nicht höher ist als „Querformat bis Höhe“ (Vorgabe 500 px) — Handy quer. Aus = Tablet-Spalten. Feste Spalten, die es dann nicht gibt, werden neu verteilt |
 | Spalten füllen             | Wie Karten ohne feste Spalte verteilt werden, gilt für Tablet- und mehrspaltigen Mobile-Fluss (siehe unten) |
 | Fensterbreite füllen       | Aus = feste Spaltenbreite (breites Fenster lässt rechts Platz, schmales scrollt). An = Spaltenzahl bleibt, die Widgets strecken sich auf die volle Fensterbreite; Höhen bleiben. Der Editor zeigt die Entwurfsansicht, mit [Wie im Frontend skalieren](./editor) die gestreckte |
-| Entwurfsbreite             | Breite, auf die das Layout gestreckt wird. Auto = belegte Breite des Bereichs (Inhalt füllt immer die volle Breite) |
+| Entwurfsbreite             | Breite, auf die das Layout gestreckt wird. Auto = rechteste Widget-Kante aller Tabs des Bereichs |
+| Jeder Tab füllt die Breite | Nur bei Entwurfsbreite Auto. An = jeder Tab nimmt seine eigene rechteste Kante als 100 % und füllt die Breite. Aus = der breiteste Tab gibt den Maßstab vor, schmalere lassen rechts Platz |
 | Höchstens stauchen auf     | Schmaler als dieser Anteil der Entwurfsbreite wird nicht gestaucht, darunter wird gescrollt |
 | Höchstens strecken auf     | Obergrenze für sehr breite Bildschirme (Aus = unbegrenzt) |
 | Höhe                       | Nur bei „Fensterbreite füllen“. Fest = Zeilen behalten ihre Größe. Mitskalieren = Zeilen wachsen mit der Breite, Widgets behalten ihr Seitenverhältnis. Fensterhöhe füllen = Zeilen strecken sich, bis jeder Tab bis zum unteren Rand reicht (nie gestaucht, höhere Tabs scrollen) |
