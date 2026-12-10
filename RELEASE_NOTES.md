@@ -14,6 +14,3 @@
 # Long list before a stable release: put a '## Summary' block above an '## All changes' heading
 # (about 10 bullets, same style). The stable release then puts only the summary into the
 # admin news and README; the full list goes to the GitHub release notes. Betas ignore it.
-- fix: Web components from the repository, adapter update offers and Aura's own update check work again with js-controller 8, which keeps the repository content in a file instead of system.repositories
-- feat: Chart, Room climate - new option `showMinMaxAsValue` shows the lowest and highest value of the selected time range as numbers; the room climate custom layout gets a matching `minmax` field
-- feat: List, Dynamic list - font size of the row name and the row value, list-wide (`labelFontSize`, `valueFontSize`) and per row (`fontSize`, `valueFontSize`); the row setting wins
