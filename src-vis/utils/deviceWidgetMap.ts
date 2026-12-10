@@ -80,6 +80,12 @@ const SIDE_ICON: Record<string, string> = {
     PM25: 'Wind',
 };
 
+/**
+ * Most tiles selected by default. Hubs and virtual devices bring dozens of parts (a CCU's
+ * 50 virtual channels, a forecast with one reading per day); the rest is listed unticked.
+ */
+export const MAX_PRESELECTED_TILES = 8;
+
 /** Widgets that show a window contact as their own badge (windowDp). */
 const WINDOW_HOSTS = new Set<WidgetType>(['thermostat', 'climate', 'shutter']);
 
@@ -330,6 +336,10 @@ function placeOnHost(list: WidgetSuggestion[]): WidgetSuggestion[] {
     }
     if (!list.some((s) => s.placement === 'tile')) {
         for (const s of list) s.placement = 'tile';
+    }
+    let tileCount = 0;
+    for (const s of list) {
+        if (s.placement === 'tile' && ++tileCount > MAX_PRESELECTED_TILES) s.primary = false;
     }
     return list;
 }

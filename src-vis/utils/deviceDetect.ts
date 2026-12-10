@@ -63,9 +63,27 @@ export interface DetectDevicesOptions {
     rootIds?: string[];
     /** Keep devices without any detected part (for a greyed-out "nothing recognised" row). */
     includeUnmatched?: boolean;
-    /** type-detector types to skip. Default: `info` (the catch-all for leftover states). */
+    /** type-detector types to skip. Default: DEFAULT_EXCLUDED_TYPES. */
     excludedTypes?: string[];
 }
+
+/**
+ * Types that are no device function of their own: `info` is the catch-all for leftover
+ * states; buttons are actions (reboot, update, the 50 virtual keys of a CCU); positions and
+ * weather data (and its icons) have widgets of their own. Measured on a real installation (52k objects):
+ * with them, 437 action buttons became switch tiles and a weather adapter 102 tiles.
+ */
+export const DEFAULT_EXCLUDED_TYPES: string[] = [
+    Types.info,
+    Types.button,
+    Types.buttonSensor,
+    Types.location,
+    Types.locationOne,
+    Types.weatherCurrent,
+    Types.weatherForecast,
+    Types.chart,
+    Types.image,
+];
 
 /** Picks the name in `lang` from a plain or translated `common.name`; falls back to the id's last segment. */
 export function objectName(obj: DetectObject | undefined, lang = 'de', fallbackId = ''): string {
@@ -163,7 +181,7 @@ export function detectDevices(
     options: DetectDevicesOptions = {},
 ): DetectedDevice[] {
     const lang = options.lang ?? 'de';
-    const excluded = (options.excludedTypes ?? [Types.info]) as Types[];
+    const excluded = (options.excludedTypes ?? DEFAULT_EXCLUDED_TYPES) as Types[];
     const keys = Object.keys(objects).sort();
 
     let roots: string[];
@@ -177,6 +195,21 @@ export function detectDevices(
     }
 
     const enumIndex = buildEnumIndex(objects, lang);
+
+    // Channels below each root, collected once — scanning every key per root took
+    // seconds on a real installation (52k objects, 3.9k roots).
+    const rootSet = new Set(roots);
+    const channelsOf = new Map<string, string[]>();
+    for (const id of keys) {
+        if (objects[id]?.type !== 'channel') continue;
+        for (let p = parentId(id); p; p = parentId(p)) {
+            if (!rootSet.has(p)) continue;
+            const list = channelsOf.get(p);
+            if (list) list.push(id);
+            else channelsOf.set(p, [id]);
+            break;
+        }
+    }
     const detector = new ChannelDetector();
     const usedIds: string[] = [];
     /** Value states already in a part — across all devices, so no state is offered twice. */
@@ -198,9 +231,7 @@ export function detectDevices(
         // The detector reports each type once per call: a second relay of the same kind
         // (Shelly 2.5, multi-channel actuators) is lost. Ask every channel below the root
         // as well — usedIds keeps the states already found out of it.
-        const channelPrefix = `${rootId}.`;
-        for (const id of keys) {
-            if (!id.startsWith(channelPrefix) || objects[id]?.type !== 'channel') continue;
+        for (const id of channelsOf.get(rootId) ?? []) {
             found.push(...(detector.detect({ ...detectOptions, id }) ?? []));
         }
 
