@@ -5,6 +5,7 @@ import { shallow } from 'zustand/shallow';
 import { useStoreWithEqualityFn } from 'zustand/traditional';
 import {
     Plus,
+    Cpu,
     Trash2,
     Edit3,
     Check,
@@ -34,6 +35,7 @@ import {
 import { ImportWidgetDialog } from '../../components/config/ImportWidgetDialog';
 import { DpReplaceDialog } from '../../components/config/DpReplaceDialog';
 import { ManualWidgetDialog } from '../../components/config/ManualWidgetDialog';
+import { DeviceAssistDialog } from '../../components/config/DeviceAssistDialog';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { flowOrderField, normalizeFlowFill, sortForFlow, tabletBandActive, type FlowMode } from '../../utils/flowOrder';
 import { FlowSettingsLink, TabletOrderPanel } from './editor/TabletOrderPanel';
@@ -2004,6 +2006,7 @@ export function AdminEditor() {
     // scoped to the [data-aura-css-scope] boxes, never the admin UI around them (#710).
     useCustomCss(activeLayoutId, activeSectionForEditor.id, true);
     const [showManual, setShowManual] = useState(false);
+    const [showDeviceAssist, setShowDeviceAssist] = useState(false);
     const [showImport, setShowImport] = useState(false);
     // Which flow-order panel is open (phone or tablet) — at most one at a time.
     const [orderPanel, setOrderPanel] = useState<FlowMode | null>(null);
@@ -2082,6 +2085,20 @@ export function AdminEditor() {
                     style={{ background: 'var(--accent)' }}
                 >
                     <Plus size={15} /> Neues Widget
+                </button>
+                <button
+                    data-aura-device-assist-open
+                    onClick={() => setShowDeviceAssist(true)}
+                    disabled={!!activeLink}
+                    title={t('deviceAssist.buttonHint')}
+                    className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium hover:opacity-80 disabled:opacity-40 disabled:cursor-not-allowed"
+                    style={{
+                        background: 'var(--app-bg)',
+                        color: 'var(--text-primary)',
+                        border: '1px solid var(--app-border)',
+                    }}
+                >
+                    <Cpu size={15} /> {t('deviceAssist.button')}
                 </button>
                 <button
                     onClick={() => setShowImport(true)}
@@ -2342,6 +2359,7 @@ export function AdminEditor() {
             </div>
 
             {showManual && <ManualWidgetDialog onAdd={addWidget} onClose={() => setShowManual(false)} />}
+            {showDeviceAssist && <DeviceAssistDialog onInsert={addWidget} onClose={() => setShowDeviceAssist(false)} />}
             {showImport && (
                 <ImportWidgetDialog
                     tabs={tabs}
