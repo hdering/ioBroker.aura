@@ -3986,7 +3986,11 @@
         },
         "fontSize": {
           "type": "number",
-          "description": "Per-DP label font size in px. Falls back to per-layout default."
+          "description": "Per-DP label font size in px. Falls back to options.labelFontSize, then the per-layout default."
+        },
+        "valueFontSize": {
+          "type": "number",
+          "description": "Per-DP value font size in px. Falls back to options.valueFontSize, then the per-layout default."
         },
         "showLastChange": {
           "type": "boolean",
@@ -5187,6 +5191,14 @@
             "ref": "ElementConditionRule"
           },
           "description": "Conditional formatting of this row (issue #572)."
+        },
+        "fontSize": {
+          "type": "number",
+          "description": "Label font size of this row in px. Falls back to options.labelFontSize, then the per-layout default."
+        },
+        "valueFontSize": {
+          "type": "number",
+          "description": "Value font size of this row in px. Falls back to options.valueFontSize, then the per-layout default."
         }
       }
     },
@@ -8866,6 +8878,10 @@
           "default": "var(--text-secondary)",
           "color": true
         },
+        "labelFontSize": {
+          "type": "number",
+          "description": "Schriftgröße aller Zeilennamen in px. Leer = Größe der Darstellung. Eine Zeile mit eigenem entries[].fontSize gewinnt, eine Bedingung (Ziel name, fontSize) gewinnt über beides."
+        },
         "labelMinPercent": {
           "type": "number",
           "description": "When wrapText is on: minimum % of the row reserved for the label (10..90). Value gets the rest. Default 50.",
@@ -9161,6 +9177,10 @@
           "type": "string",
           "description": "Filter the frontend starts with: 'all' (default), the built-ins 'active' / 'inactive', or the id of a filterPresets entry (see utils/listFilter).",
           "default": "all"
+        },
+        "valueFontSize": {
+          "type": "number",
+          "description": "Schriftgröße aller Zeilenwerte in px (auch Pills/Texte der Bedienelemente). Leer = Größe der Darstellung. Eine Zeile mit eigenem entries[].valueFontSize gewinnt, eine Bedingung (Ziel value, fontSize) gewinnt über beides."
         },
         "valueOffset": {
           "type": "number",
@@ -19308,6 +19328,10 @@
           "default": "var(--text-secondary)",
           "color": true
         },
+        "labelFontSize": {
+          "type": "number",
+          "description": "Schriftgröße aller Zeilennamen in px. Leer = Größe der Darstellung. Eine Zeile mit eigenem entries[].fontSize gewinnt, eine Bedingung (Ziel name, fontSize) gewinnt über beides."
+        },
         "labelMinPercent": {
           "type": "number",
           "description": "When wrapText is on: minimum % of the row reserved for the label (10..90). Value gets the rest. Default 50.",
@@ -19550,6 +19574,10 @@
           "type": "string",
           "description": "Filter the frontend starts with: 'all' (default), the built-ins 'active' / 'inactive', or the id of a filterPresets entry (see utils/listFilter).",
           "default": "all"
+        },
+        "valueFontSize": {
+          "type": "number",
+          "description": "Schriftgröße aller Zeilenwerte in px (auch Pills/Texte der Bedienelemente). Leer = Größe der Darstellung. Eine Zeile mit eigenem entries[].valueFontSize gewinnt, eine Bedingung (Ziel value, fontSize) gewinnt über beides."
         },
         "valueOffset": {
           "type": "number",
