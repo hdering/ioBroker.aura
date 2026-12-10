@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { AlertTriangle, ArrowRight, Database } from 'lucide-react';
 import { useT } from '../../i18n';
 import { ConfigModal } from './ConfigModal';
+import { UnavailableReason } from './Unavailable';
 import { DatapointPicker } from './DatapointPicker';
 import { useDashboardStore } from '../../store/dashboardStore';
 import { useGroupDefsStore } from '../../store/groupDefsStore';
@@ -24,11 +25,12 @@ import {
 export type DpReplaceScopeKind = 'all' | 'layout' | 'tab';
 
 /** Layout and tab the editor shows right now — read once when the dialog opens. */
-function activeScope(): { layoutId: string; tabId: string } {
+function activeScope(): { layoutId: string; tabId: string; layoutName: string; tabName: string } {
     const s = useDashboardStore.getState();
     const l = s.layouts.find((x) => x.id === s.activeLayoutId) ?? s.layouts[0];
     const sec = l?.sections.find((x) => x.id === l.activeSectionId) ?? l?.sections[0];
-    return { layoutId: l?.id ?? '', tabId: sec?.activeTabId ?? sec?.tabs[0]?.id ?? '' };
+    const tab = sec?.tabs.find((x) => x.id === sec.activeTabId) ?? sec?.tabs[0];
+    return { layoutId: l?.id ?? '', tabId: tab?.id ?? '', layoutName: l?.name ?? '', tabName: tab?.name ?? '' };
 }
 
 /**
@@ -40,17 +42,24 @@ function activeScope(): { layoutId: string; tabId: string } {
 export function DpReplaceDialog({
     initialFrom = '',
     initialScope = 'all',
+    inEditor = false,
     onClose,
 }: {
     initialFrom?: string;
     initialScope?: DpReplaceScopeKind;
+    /**
+     * Opened from the editor, where an open layout and tab are on screen. Elsewhere
+     * (the overview) "current tab" would mean the one last open in the editor, which
+     * the user cannot see — those scopes are greyed out there, with the reason.
+     */
+    inEditor?: boolean;
     onClose: () => void;
 }) {
     const t = useT();
     const [from, setFrom] = useState(initialFrom);
     const [to, setTo] = useState('');
     const [mode, setMode] = useState<ReplaceMode>('exact');
-    const [scopeKind, setScopeKind] = useState<DpReplaceScopeKind>(initialScope);
+    const [scopeKind, setScopeKind] = useState<DpReplaceScopeKind>(inEditor ? initialScope : 'all');
     const [where] = useState(activeScope);
     const [picker, setPicker] = useState<'from' | 'to' | null>(null);
     const [unticked, setUnticked] = useState<Set<string>>(new Set());
@@ -230,22 +239,36 @@ export function DpReplaceDialog({
                         ))}
                     </div>
                     <div className="flex items-center gap-1" role="radiogroup" aria-label={t('dpReplace.scope')}>
-                        {(['all', 'layout', 'tab'] as const).map((s) => (
-                            <button
-                                key={s}
-                                type="button"
-                                role="radio"
-                                aria-checked={scopeKind === s}
-                                onClick={() => setScopeKind(s)}
-                                className="px-2.5 py-1 rounded-lg"
-                                style={segBtn(scopeKind === s)}
-                                data-aura-dp-replace-scope={s}
-                            >
-                                {t(`dpReplace.scope.${s}`)}
-                            </button>
-                        ))}
+                        {(['all', 'layout', 'tab'] as const).map((s) => {
+                            const locked = s !== 'all' && !inEditor;
+                            const label =
+                                s === 'all'
+                                    ? t('dpReplace.scope.all')
+                                    : locked
+                                      ? t(`dpReplace.scope.${s}`)
+                                      : t(`dpReplace.scope.${s}Named`, {
+                                            name: s === 'layout' ? where.layoutName : where.tabName,
+                                        });
+                            return (
+                                <button
+                                    key={s}
+                                    type="button"
+                                    role="radio"
+                                    aria-checked={scopeKind === s}
+                                    onClick={() => setScopeKind(s)}
+                                    disabled={locked}
+                                    className="px-2.5 py-1 rounded-lg disabled:opacity-45 disabled:cursor-not-allowed"
+                                    style={segBtn(scopeKind === s)}
+                                    title={locked ? t('dpReplace.scope.editorOnly') : undefined}
+                                    data-aura-dp-replace-scope={s}
+                                >
+                                    {label}
+                                </button>
+                            );
+                        })}
                     </div>
                 </div>
+                {!inEditor && <UnavailableReason reason={t('dpReplace.scope.editorOnly')} />}
 
                 <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
                     {t(mode === 'prefix' ? 'dpReplace.mode.prefix.hint' : 'dpReplace.mode.exact.hint')}

@@ -80,7 +80,7 @@ Aufruf: Editor-Toolbar (startet auf dem aktuellen Tab) · Übersicht › Widget-
 | --- | --- |
 | Genau dieser Datenpunkt | nur diese Id; `alias.0.licht-1` trifft nicht `alias.0.licht-10` |
 | Ordner (Präfix) | Ordner und alles darunter: `alias.0.wohnzimmer.licht` → `alias.0.living.licht` |
-| Überall / Aktuelles Layout / Aktueller Tab | Bereich; Gruppen-Kinder zählen zu ihrem Tab, Popups nur bei „Überall“ |
+| Überall / Layout: … / Tab: … | Bereich; Layout und Tab = die im Editor geöffneten (aus der Übersicht ausgegraut). Gruppen-Kinder zählen zu ihrem Tab, Popups nur bei „Überall“ |
 | Fundstellen | Widget-Datenpunkt, alle Optionen, Listenzeilen, Chart-Reihen, Bindungen in Texten (`{alias.0.x}`, `{{ … }}`), Gruppen, Gerätekarten, Popups |
 | unverändert | JSON-Pfad (`?soc`), Platzhalter (`{{dp}}`, `{mode}`), Text außerhalb von `{…}` |
 | Häkchen | Fundstelle auslassen |

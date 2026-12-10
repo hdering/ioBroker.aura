@@ -112,6 +112,17 @@ try {
     const dlg = page.locator('[data-aura-dp-replace]');
     await dlg.waitFor({ timeout: 5000 });
     check('prefilled with the broken id', (await dlg.locator('[data-aura-dp-replace-from]').inputValue()) === OLD);
+    // Outside the editor no tab is on screen — layout / tab are greyed, with the reason.
+    check(
+        'overview: layout and tab scope greyed out',
+        (await dlg.locator('[data-aura-dp-replace-scope="layout"]').isDisabled()) &&
+            (await dlg.locator('[data-aura-dp-replace-scope="tab"]').isDisabled()),
+    );
+    check('overview: the reason is shown', (await dlg.locator('.aura-cfg-unavailable-reason').count()) === 1);
+    check(
+        'overview: searches everywhere',
+        (await dlg.locator('[data-aura-dp-replace-scope="all"]').getAttribute('aria-checked')) === 'true',
+    );
 
     // Uses are listed before a target is typed.
     const fields = async () =>
@@ -185,6 +196,12 @@ try {
         'editor: scope defaults to the current tab',
         (await dlg.locator('[data-aura-dp-replace-scope="tab"]').getAttribute('aria-checked')) === 'true',
     );
+    check(
+        'editor: buttons name the open layout and tab',
+        (await dlg.locator('[data-aura-dp-replace-scope="layout"]').innerText()).includes('Haus') &&
+            (await dlg.locator('[data-aura-dp-replace-scope="tab"]').innerText()).includes('Wohnen'),
+    );
+    check('editor: no greyed scope', (await dlg.locator('.aura-cfg-unavailable-reason').count()) === 0);
     await dlg.locator('[data-aura-dp-replace-from]').fill(OLD);
     const tabRows = await fields();
     check('editor: tab scope drops the popup', tabRows.length === 4, JSON.stringify(tabRows));

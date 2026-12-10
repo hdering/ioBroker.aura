@@ -2163,7 +2163,9 @@ export function AdminEditor() {
                 >
                     <Replace size={15} />
                 </button>
-                {dpReplaceOpen && <DpReplaceDialog initialScope="tab" onClose={() => setDpReplaceOpen(false)} />}
+                {dpReplaceOpen && (
+                    <DpReplaceDialog inEditor initialScope="tab" onClose={() => setDpReplaceOpen(false)} />
+                )}
                 {/* Fluid grid as in the frontend, on the guidelines' target size (#981).
                     Greyed with the reason on the fixed grid, where there is nothing to scale. */}
                 {(() => {
