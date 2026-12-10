@@ -19860,6 +19860,15 @@
           "default": 28,
           "description": "Icongröße in px."
         },
+        "jammedColor": {
+          "type": "string",
+          "description": "Farbe im Zustand „blockiert“ für Symbol, Zustandstext und hervorgehobenen Knopf; am besten var(--accent-…). Leer = rot.",
+          "color": true
+        },
+        "jammedIcon": {
+          "type": "string",
+          "description": "Symbol im Zustand „blockiert“ (Lucide-Name, Iconify-ID oder iob:<adapter>/<pfad>). Leer = TriangleAlert."
+        },
         "lastActionDp": {
           "type": "string",
           "default": "",
@@ -19886,16 +19895,43 @@
         "lockPreset": {
           "description": "Wertzuordnung: \"typedetector\" (Standard; ioBroker-type-detector-Schloss wie Matter, Aliase, HM Keymatic: SET/STATE boolean, true = entriegelt, OPEN-Taster), \"hmip_dld\" (LOCK_STATE 1/2 lesen, LOCK_TARGET_LEVEL 0/1/2 schreiben), \"nuki_local\" (status.lockState 0…255, je Aktion ein Taster commands.*), \"nukihub\" (MQTT lock/state und lock/action als Text), \"boolean\" (true = verriegelt) oder \"custom\" (state*/cmd*Value)."
         },
+        "lockedColor": {
+          "type": "string",
+          "description": "Farbe im Zustand „verriegelt“ für Symbol, Zustandstext und hervorgehobenen Knopf; am besten var(--accent-…). Leer = grün.",
+          "color": true
+        },
+        "lockedIcon": {
+          "type": "string",
+          "description": "Symbol im Zustand „verriegelt“ (Lucide-Name, Iconify-ID oder iob:<adapter>/<pfad>). Leer = Lock."
+        },
+        "movingColor": {
+          "type": "string",
+          "description": "Farbe im Zustand „fährt“ für Symbol, Zustandstext und hervorgehobenen Knopf; am besten var(--accent-…). Leer = Akzent.",
+          "color": true
+        },
         "movingDp": {
           "type": "string",
           "default": "",
           "description": "Optionaler Datenpunkt „Motor läuft“ (HmIP ACTIVITY_STATE, Keymatic DIRECTION); Werte in movingValues.",
           "datapoint": true
         },
+        "movingIcon": {
+          "type": "string",
+          "description": "Symbol im Zustand „fährt“ (Lucide-Name, Iconify-ID oder iob:<adapter>/<pfad>). Leer = Loader2 drehend."
+        },
         "movingValues": {
           "type": "string",
           "default": "true,1",
           "description": "Werte von movingDp, die „fährt“ bedeuten, kommagetrennt (Standard \"true,1\")."
+        },
+        "openColor": {
+          "type": "string",
+          "description": "Farbe im Zustand „geöffnet“ für Symbol, Zustandstext und hervorgehobenen Knopf; am besten var(--accent-…). Leer = Akzent.",
+          "color": true
+        },
+        "openIcon": {
+          "type": "string",
+          "description": "Symbol im Zustand „geöffnet“ (Lucide-Name, Iconify-ID oder iob:<adapter>/<pfad>). Leer = DoorOpen."
         },
         "showActions": {
           "type": "boolean",
@@ -19931,6 +19967,24 @@
         },
         "stateUnlocked": {
           "description": "Nur lockPreset \"custom\": Werte für „entriegelt“, kommagetrennt."
+        },
+        "unknownColor": {
+          "type": "string",
+          "description": "Farbe im Zustand „unbekannt“ für Symbol, Zustandstext und hervorgehobenen Knopf; am besten var(--accent-…). Leer = grau.",
+          "color": true
+        },
+        "unknownIcon": {
+          "type": "string",
+          "description": "Symbol im Zustand „unbekannt“ (Lucide-Name, Iconify-ID oder iob:<adapter>/<pfad>). Leer = HelpCircle."
+        },
+        "unlockedColor": {
+          "type": "string",
+          "description": "Farbe im Zustand „entriegelt“ für Symbol, Zustandstext und hervorgehobenen Knopf; am besten var(--accent-…). Leer = gelb.",
+          "color": true
+        },
+        "unlockedIcon": {
+          "type": "string",
+          "description": "Symbol im Zustand „entriegelt“ (Lucide-Name, Iconify-ID oder iob:<adapter>/<pfad>). Leer = LockOpen."
         }
       }
     },
