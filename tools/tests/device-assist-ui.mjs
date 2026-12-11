@@ -250,6 +250,35 @@ try {
     await page.keyboard.press('Escape');
     await dlg.waitFor({ state: 'detached', timeout: 5000 });
 
+    // ── 4b. Add-on sensor: ticked only when it reports a value ────────────────
+    const G3 = 'shelly.0.shelly1g3#e4b3233aedd4#1';
+    await page.evaluate(
+        (g3) =>
+            window.__auraShot.mockServerState({ [`${g3}.Ext.temperature100C`]: 21.5, [`${g3}.Ext.humidity100`]: null }),
+        G3,
+    );
+    await openDialog();
+    await dlg.locator('[data-aura-device-search]').fill('Aussen');
+    await dlg.locator(`[data-device-id="${G3}"]`).click();
+    await rows.first().waitFor({ timeout: 5000 });
+    await page
+        .waitForFunction(
+            () =>
+                [...document.querySelectorAll('[data-aura-device-assist] [data-suggestion-key]')].filter((e) =>
+                    /Zusatzsensor, (liefert|kein)/.test(e.textContent ?? ''),
+                ).length === 2,
+            null,
+            { timeout: 5000 },
+        )
+        .catch(() => {});
+    eq('add-on: temperature reports, humidity does not', await checked(), [true, true, false]);
+    const addonText = await rows.evaluateAll((els) => els.map((e) => /kein Wert/.test(e.textContent ?? '')));
+    eq('add-on: the row says which one reports nothing', addonText, [false, false, true]);
+    await page.screenshot({ path: process.env.AURA_SHOT_OUT_ADDON ?? 'tools/tests/out/device-assist-addon.png' });
+    await page.keyboard.press('Escape');
+    await dlg.waitFor({ state: 'detached', timeout: 5000 });
+    await page.evaluate(() => window.__auraShot.mockServerState(false));
+
     // ── 5. Cached list, refresh on demand ──────────────────────────────────────
     const t0 = Date.now();
     await openDialog();

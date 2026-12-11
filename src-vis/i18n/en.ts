@@ -2931,6 +2931,8 @@ export const en: Record<TranslationKey, string> = {
     'deviceAssist.part.pump': 'Pump',
     'deviceAssist.part.valve': 'Valve',
     'deviceAssist.optional': 'add-on sensor, may not be connected',
+    'deviceAssist.optionalOn': 'add-on sensor, reports values',
+    'deviceAssist.optionalOff': 'add-on sensor, no value',
     'deviceAssist.part.button': 'Button',
     'deviceAssist.part.buttonSensor': 'Button',
     'deviceAssist.part.weatherCurrent': 'Weather',

@@ -33,6 +33,8 @@ import {
 } from '../../utils/deviceWidgetMap';
 import { instantiatePreset, commitPresetGroupDefs } from '../../utils/widgetExportImport';
 import { ConfigModal } from './ConfigModal';
+import { getStateDirect } from '../../hooks/useIoBroker';
+import { addonConnected } from '../../utils/deviceProfiles';
 
 /**
  * "Gerät hinzufügen": pick a device from ioBroker, Aura detects what it can do
@@ -149,7 +151,25 @@ export function DeviceAssistDialog({
     // Choices are keyed per device, so nothing carries over to the next one; what the user
     // has not touched falls back to the suggestion's own default in the same render.
     const choiceKey = (s: WidgetSuggestion) => `${selectedId}|${s.key}`;
-    const isOn = (s: WidgetSuggestion) => choices[choiceKey(s)]?.on ?? s.primary;
+    // Optional add-on readings: read their current value once; a plausible, fresh one
+    // means the sensor is connected, and that ticks it by default.
+    const [addon, setAddon] = useState<Record<string, boolean>>({});
+    useEffect(() => {
+        if (!selectedId || !objects) return;
+        let live = true;
+        for (const s of suggestions) {
+            if (!s.optional || !s.datapoint) continue;
+            const key = `${selectedId}|${s.key}`;
+            const dp = s.datapoint;
+            void getStateDirect(dp).then((st) => {
+                if (live) setAddon((prev) => ({ ...prev, [key]: addonConnected(st, objects[dp]) }));
+            });
+        }
+        return () => {
+            live = false;
+        };
+    }, [selectedId, objects, suggestions]);
+    const isOn = (s: WidgetSuggestion) => choices[choiceKey(s)]?.on ?? (s.primary || addon[choiceKey(s)] === true);
     const orderOf = (s: WidgetSuggestion) => choices[choiceKey(s)]?.order ?? suggestions.indexOf(s);
 
     // A handful of rows — sorted per render, no memo needed.
@@ -521,7 +541,8 @@ export function DeviceAssistDialog({
                                                                                 : 'deviceAssist.place.status',
                                                                         )}`}
                                                                     {s.fallback && ` · ${t('deviceAssist.generic')}`}
-                                                                    {s.optional && ` · ${t('deviceAssist.optional')}`}
+                                                                    {s.optional &&
+                                                                        ` · ${t(addon[choiceKey(s)] === undefined ? 'deviceAssist.optional' : addon[choiceKey(s)] ? 'deviceAssist.optionalOn' : 'deviceAssist.optionalOff')}`}
                                                                 </span>
                                                             </div>
                                                             <div

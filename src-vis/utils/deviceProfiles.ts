@@ -129,3 +129,29 @@ export function modelProfile(obj: DetectObject | undefined): ModelProfile | null
     if (!model) return null;
     return PROFILES.find((p) => p.adapter === adapter && p.model.test(model)) ?? null;
 }
+
+/** A reading older than this counts as "no sensor": ioBroker keeps the last value of an unplugged one for ever. */
+const ADDON_STALE_MS = 24 * 3600 * 1000;
+
+/**
+ * Whether an optional add-on reading comes from a connected sensor: a number, fresh
+ * (written within a day), inside the state's min/max or, without them, inside what a
+ * sensor of that unit can measure (a DS18B20 reports -127 °C when it is gone).
+ */
+export function addonConnected(
+    state: { val?: unknown; ts?: number } | null | undefined,
+    obj: DetectObject | undefined,
+    now: number = Date.now(),
+): boolean {
+    if (!state) return false;
+    const val = typeof state.val === 'string' && state.val.trim() !== '' ? Number(state.val) : state.val;
+    if (typeof val !== 'number' || !Number.isFinite(val)) return false;
+    if (typeof state.ts === 'number' && now - state.ts > ADDON_STALE_MS) return false;
+    const common = (obj?.common ?? {}) as { min?: unknown; max?: unknown; unit?: unknown };
+    const unit = typeof common.unit === 'string' ? common.unit.trim() : '';
+    const [lo, hi] =
+        unit === '°C' ? [-55, 125] : unit === '°F' ? [-67, 257] : unit === '%' ? [0, 100] : [-Infinity, Infinity];
+    const min = typeof common.min === 'number' ? common.min : lo;
+    const max = typeof common.max === 'number' ? common.max : hi;
+    return val >= min && val <= max;
+}

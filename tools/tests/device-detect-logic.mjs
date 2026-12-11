@@ -28,6 +28,17 @@ await build({
 });
 const D = await import(pathToFileURL(bundle).href);
 rmSync(bundle, { force: true });
+const profBundle = join(cache, `aura-device-profiles-${process.pid}.mjs`);
+await build({
+    entryPoints: ['src-vis/utils/deviceProfiles.ts'],
+    bundle: true,
+    platform: 'node',
+    format: 'esm',
+    outfile: profBundle,
+    logLevel: 'error',
+});
+const P = await import(pathToFileURL(profBundle).href);
+rmSync(profBundle, { force: true });
 
 let failed = 0;
 const eq = (name, got, want) => {
@@ -430,6 +441,25 @@ eq('partState', D.partState(byId['matter.0.lock1'].parts[0], 'SET')?.id, 'matter
         by(H).parts.map((p) => [p.type, !!p.optional]),
         [['temperature', false]],
     );
+}
+
+// ── add-on value check (addonConnected) ───────────────────────────────────────
+console.log('\nadd-on value check');
+{
+    const now = 1_800_000_000_000;
+    const tC = { _id: 'x.temperatureC1', type: 'state', common: { unit: '°C' } };
+    const hum = { _id: 'x.humidity1', type: 'state', common: { unit: '%' } };
+    const ok = (name, st, obj, want) => eq(name, P.addonConnected(st, obj, now), want);
+    ok('no state', null, tC, false);
+    ok('null value', { val: null, ts: now }, tC, false);
+    ok('fresh 21.5 °C', { val: 21.5, ts: now - 60_000 }, tC, true);
+    ok('numeric string', { val: '21.5', ts: now }, tC, true);
+    ok('DS18B20 gone: -127 °C', { val: -127, ts: now }, tC, false);
+    ok('stale for two days', { val: 21.5, ts: now - 2 * 86_400_000 }, tC, false);
+    ok('humidity 140 %', { val: 140, ts: now }, hum, false);
+    ok('humidity 55 %', { val: 55, ts: now }, hum, true);
+    ok('boolean is no reading', { val: true, ts: now }, tC, false);
+    ok('common.min/max win', { val: 5, ts: now }, { ...tC, common: { unit: '°C', min: 10, max: 40 } }, false);
 }
 
 console.log(failed ? `\n${failed} FAILED` : '\nall passed');

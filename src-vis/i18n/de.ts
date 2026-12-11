@@ -2965,6 +2965,8 @@ export const de = {
     'deviceAssist.part.pump': 'Pumpe',
     'deviceAssist.part.valve': 'Ventil',
     'deviceAssist.optional': 'Zusatzsensor, evtl. nicht angeschlossen',
+    'deviceAssist.optionalOn': 'Zusatzsensor, liefert Werte',
+    'deviceAssist.optionalOff': 'Zusatzsensor, kein Wert',
     'deviceAssist.part.button': 'Taster',
     'deviceAssist.part.buttonSensor': 'Taster',
     'deviceAssist.part.weatherCurrent': 'Wetter',
