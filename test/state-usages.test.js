@@ -108,6 +108,57 @@ test('named fields: buttons write, controls read and write, a trigger starts som
     assert.deepStrictEqual(one(usages, 'knx.0.blind.up').where, ['Layout "Home"', 'Tab "Living"', 'Widget (shutter)']);
 });
 
+test('per-widget rules: lock, climate setpoint, panels, alarm modes, fill limits', () => {
+    const usages = usagesOf({
+        layouts: [
+            layout('l1', 'Home', [
+                section('s1', 'Main', [
+                    tab('t1', 'Door', [
+                        // no command datapoints: the actions write the state datapoint
+                        W('lock1', 'lock', { datapoint: 'nuki.0.door1.state' }),
+                        // one command datapoint for all: the state is only shown
+                        W('lock2', 'lock', {
+                            datapoint: 'nuki.0.door2.state',
+                            options: { lockCommandDp: 'nuki.0.door2.action' },
+                        }),
+                        // own datapoints for lock and unlock, open switched off
+                        W('lock3', 'lock', {
+                            datapoint: 'nuki.0.door3.state',
+                            options: {
+                                cmdLockDp: 'nuki.0.door3.lock',
+                                cmdUnlockDp: 'nuki.0.door3.unlock',
+                                allowOpen: false,
+                            },
+                        }),
+                        // open allowed without its own datapoint: falls back to the state
+                        W('lock4', 'lock', {
+                            datapoint: 'nuki.0.door4.state',
+                            options: { cmdLockDp: 'nuki.0.door4.lock', cmdUnlockDp: 'nuki.0.door4.unlock' },
+                        }),
+                        W('clim', 'climate', { options: { targetDatapoint: 'hm-rpc.0.room.SET_POINT' } }),
+                        W('p1', 'panels', { options: { activeDp: '0_userdata.0.panel.active' } }),
+                        W('p2', 'panels', { options: { activeDp: '0_userdata.0.panel.shown', activeDpWrite: false } }),
+                        W('alarm', 'alarm', { options: { modes: [{ activeDp: 'alarm.0.mode.away' }] } }),
+                        W('fill', 'fill', { options: { limits: [{ datapoint: '0_userdata.0.tank.min' }] } }),
+                    ]),
+                ]),
+            ]),
+        ],
+    });
+    assert.deepStrictEqual(one(usages, 'nuki.0.door1.state').access, ['read', 'write']);
+    assert.deepStrictEqual(one(usages, 'nuki.0.door2.state').access, ['read']);
+    assert.deepStrictEqual(one(usages, 'nuki.0.door2.action').access, ['write']);
+    assert.deepStrictEqual(one(usages, 'nuki.0.door3.state').access, ['read']);
+    assert.deepStrictEqual(one(usages, 'nuki.0.door3.lock').access, ['write']);
+    assert.deepStrictEqual(one(usages, 'nuki.0.door4.state').access, ['read', 'write']);
+    assert.deepStrictEqual(one(usages, 'hm-rpc.0.room.SET_POINT').access, ['read', 'write']);
+    assert.deepStrictEqual(one(usages, '0_userdata.0.panel.active').access, ['read', 'write']);
+    assert.deepStrictEqual(one(usages, '0_userdata.0.panel.shown').access, ['read']);
+    assert.deepStrictEqual(one(usages, 'alarm.0.mode.away').access, ['read']);
+    // a draggable limit is shown and set
+    assert.deepStrictEqual(one(usages, '0_userdata.0.tank.min').access, ['read', 'write']);
+});
+
 test('chips, list rows, cells, timer targets, conditions, badges and texts', () => {
     const usages = usagesOf({
         layouts: [
