@@ -275,35 +275,8 @@ try {
     const addonText = await rows.evaluateAll((els) => els.map((e) => /kein Wert/.test(e.textContent ?? '')));
     eq('add-on: the row says which one reports nothing', addonText, [false, false, true]);
     await page.screenshot({ path: process.env.AURA_SHOT_OUT_ADDON ?? 'tools/tests/out/device-assist-addon.png' });
-
-    // ── 4c. Remember the choice for the model ─────────────────────────────────
-    const remember = dlg.locator('[data-aura-device-remember] input');
-    eq('remember: offered for a known model, off', [await remember.count(), await remember.isChecked()], [1, false]);
-    check('remember: names the model', /shelly1g3/.test(await dlg.locator('[data-aura-device-remember]').innerText()));
-    await rows.nth(1).locator('input[type=checkbox]').uncheck();
-    await remember.check();
-    await dlg.locator('[data-aura-device-insert]').click();
+    await page.keyboard.press('Escape');
     await dlg.waitFor({ state: 'detached', timeout: 5000 });
-    eq(
-        'remember: kept per model',
-        await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('aura-device-model-memory') ?? '{}'))),
-        ['shelly|shelly1g3'],
-    );
-    await openDialog();
-    await dlg.locator('[data-aura-device-search]').fill('Aussen');
-    await dlg.locator(`[data-device-id="${G3}"]`).click();
-    await rows.first().waitFor({ timeout: 5000 });
-    await page.waitForTimeout(300);
-    eq('remember: preset on reopen, the reporting sensor stays off', await checked(), [true, false, false]);
-    check('remember: ticked and says the choice is preset', await remember.isChecked());
-    await remember.uncheck();
-    await dlg.locator('[data-aura-device-insert]').click();
-    await dlg.waitFor({ state: 'detached', timeout: 5000 });
-    eq(
-        'remember: unticked and inserted forgets it',
-        await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('aura-device-model-memory') ?? '{}'))),
-        [],
-    );
     await page.evaluate(() => window.__auraShot.mockServerState(false));
 
     // ── 5. Cached list, refresh on demand ──────────────────────────────────────

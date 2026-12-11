@@ -36,7 +36,6 @@ const load = async (entry, tag) => {
 };
 const D = await load('src-vis/utils/deviceDetect.ts', 'device-detect');
 const M = await load('src-vis/utils/deviceWidgetMap.ts', 'device-widget-map');
-const MEM = await load('src-vis/utils/deviceModelMemory.ts', 'device-model-memory');
 
 let failed = 0;
 const eq = (name, got, want) => {
@@ -413,49 +412,6 @@ for (const d of Object.values(devices)) {
         }
         eq(`${d.id} (${g.widget.type})`, problems, []);
     }
-}
-
-// ── "remember for all devices of this model" (deviceModelMemory.ts) ─────────────
-console.log('\nmodel memory');
-{
-    const objs = deviceObjects();
-    const A = 'shelly.0.shelly1g3#e4b3233aedd4#1';
-    const B = 'shelly.0.shelly1g3#0011223344aa#1';
-    // A second device of the same model, other serial, other name.
-    for (const [id, o] of Object.entries({ ...objs })) {
-        if (id === A || id.startsWith(`${A}.`)) {
-            const nid = B + id.slice(A.length);
-            objs[nid] = { ...o, _id: nid, common: { ...o.common, name: id === A ? 'Garage' : o.common?.name } };
-        }
-    }
-    const devs = Object.fromEntries(D.detectDevices(objs).map((d) => [d.id, d]));
-    eq('model key: adapter and model', MEM.modelKey(A, objs), 'shelly|shelly1g3');
-    eq('same key for the other serial', MEM.modelKey(B, objs), 'shelly|shelly1g3');
-    eq('no model, no key', MEM.modelKey('javascript.0.notes', objs), null);
-    const sa = M.suggestWidgets(devs[A], objs, 'separate');
-    // User on A: the switch moved to the front, the add-on temperature (with humidity) left out.
-    const byType = (list, re) => list.find((x) => re.test(x.datapoint));
-    const want = [byType(sa, /Switch$/)];
-    const ordered = [...want, byType(sa, /temperature/)];
-    const mem = MEM.memoryFrom(A, 'separate', ordered, (x) => want.includes(x));
-    eq('signatures are device-relative', [mem.on, mem.off], [['main|.Relay0.Switch'], ['main|.Ext.temperature100C']]);
-    const sb = M.suggestWidgets(devs[B], objs, 'separate');
-    const ap = MEM.applyMemory(B, sb, mem);
-    const onB = [...sb]
-        .sort((x, y) => ap.order[x.key] - ap.order[y.key])
-        .map((x) => [x.datapoint.slice(B.length), ap.on[x.key]]);
-    eq('carries over to the other device: order and ticks', onB, [
-        ['.Relay0.Switch', true],
-        ['.Ext.temperature100C', false],
-    ]);
-    globalThis.localStorage = (() => {
-        const m = new Map();
-        return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)) };
-    })();
-    MEM.saveModelMemory('shelly|shelly1g3', mem);
-    eq('stored and read back', MEM.loadModelMemory('shelly|shelly1g3'), mem);
-    MEM.saveModelMemory('shelly|shelly1g3', null);
-    eq('forgotten', MEM.loadModelMemory('shelly|shelly1g3'), null);
 }
 
 console.log(failed ? `\n${failed} FAILED` : '\nall passed');

@@ -2964,11 +2964,6 @@ export const de = {
     'deviceAssist.part.vacuumCleaner': 'Saugroboter',
     'deviceAssist.part.pump': 'Pumpe',
     'deviceAssist.part.valve': 'Ventil',
-    'deviceAssist.remember': 'Für alle Geräte des Modells {model} merken',
-    'deviceAssist.rememberHint':
-        'Beim Einfügen werden Darstellung, Auswahl und Reihenfolge in diesem Browser gespeichert und beim nächsten Gerät dieses Modells vorgeschlagen.',
-    'deviceAssist.rememberActive':
-        'Die gemerkte Auswahl für dieses Modell ist vorbelegt. Haken entfernen und einfügen, um sie zu vergessen.',
     'deviceAssist.optional': 'Zusatzsensor, evtl. nicht angeschlossen',
     'deviceAssist.optionalOn': 'Zusatzsensor, liefert Werte',
     'deviceAssist.optionalOff': 'Zusatzsensor, kein Wert',
