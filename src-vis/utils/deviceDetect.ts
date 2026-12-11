@@ -85,6 +85,52 @@ export const DEFAULT_EXCLUDED_TYPES: string[] = [
     Types.image,
 ];
 
+/**
+ * Adapter namespaces that hold no devices: Aura's own per-browser remote control
+ * (`aura.0.clients.*` — idle, navigation, speech volume) came up as 112 "devices".
+ */
+const IGNORED_NAMESPACES = ['aura.'];
+
+/** Roles that make the type-detector offer a control. */
+const CONTROL_ROLE = /^(switch|level)(\.|$)/;
+
+/**
+ * States that carry a control role but are no device function: a calibration offset
+ * (Shelly `ext.temperatureOffsetC1`, level.temperature) made every Shelly relay with an
+ * add-on sensor a thermostat; UniFi's `blocked` (switch: lock a WLAN client out) made 161
+ * network clients sockets; alexa2 keeps settings in `#`-states (`#includeInAllQuery`).
+ */
+const IGNORED_STATE_NAME = /offset|^blocked$|^#/i;
+
+/**
+ * Leaves out what must not reach the detector (see above), controls on a read-only state
+ * and writable flags without a role:
+ * a switch or colour that cannot be written is a reading (trashschedule's bin colours as
+ * colour lights, Shelly's `ext.switch1` as a socket). Without them the detector can still
+ * pick the sensor type for the same state.
+ */
+function detectable(objects: Record<string, DetectObject>): Record<string, DetectObject> {
+    const out: Record<string, DetectObject> = {};
+    for (const id in objects) {
+        const obj = objects[id];
+        if (IGNORED_NAMESPACES.some((ns) => id.startsWith(ns))) continue;
+        if (obj?.type === 'state') {
+            const role = obj.common?.role ?? '';
+            if (CONTROL_ROLE.test(role)) {
+                if (obj.common?.write === false) continue;
+                if (IGNORED_STATE_NAME.test(id.slice(id.lastIndexOf('.') + 1))) continue;
+            }
+            // A writable boolean with the bare role `state` is the detector's fallback for a
+            // socket: settings and flags (Shelly `Sys.eco`, PoE per switch port, ping's
+            // `browse.running`) — 119 of 246 sockets on that installation. Real relays carry
+            // a switch role (Shelly `Relay0.Switch`, Homematic `STATE`, Tasmota `POWER`).
+            if (role === 'state' && obj.common?.type === 'boolean' && obj.common?.write !== false) continue;
+        }
+        out[id] = obj;
+    }
+    return out;
+}
+
 /** Picks the name in `lang` from a plain or translated `common.name`; falls back to the id's last segment. */
 export function objectName(obj: DetectObject | undefined, lang = 'de', fallbackId = ''): string {
     const n = obj?.common?.name;
@@ -177,9 +223,10 @@ function sortSameTypeParts(parts: DetectedPart[]): void {
  * devices adapter). A state belongs to at most one detected part.
  */
 export function detectDevices(
-    objects: Record<string, DetectObject>,
+    allObjects: Record<string, DetectObject>,
     options: DetectDevicesOptions = {},
 ): DetectedDevice[] {
+    const objects = detectable(allObjects);
     const lang = options.lang ?? 'de';
     const excluded = (options.excludedTypes ?? DEFAULT_EXCLUDED_TYPES) as Types[];
     const keys = Object.keys(objects).sort();

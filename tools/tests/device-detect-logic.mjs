@@ -208,5 +208,43 @@ eq(
 );
 eq('partState', D.partState(byId['matter.0.lock1'].parts[0], 'SET')?.id, 'matter.0.lock1.SET');
 
+// ── no device functions (found on a real installation, 52k objects) ───────────
+{
+    const o = {};
+    const add = (id, type, name, common = {}) => (o[id] = { _id: id, type, common: { name, ...common }, native: {} });
+    const s = (id, role, type, common = {}) =>
+        add(id, 'state', id.split('.').pop(), { role, type, read: true, write: true, ...common });
+    // Shelly 1 with add-on sensor: calibration offsets, a read-only add-on input
+    add('shelly.0.SHSW-1#98CD#1', 'device', 'Garage Licht');
+    add('shelly.0.SHSW-1#98CD#1.Relay0', 'channel', 'Relay0');
+    s('shelly.0.SHSW-1#98CD#1.Relay0.Switch', 'switch', 'boolean');
+    add('shelly.0.SHSW-1#98CD#1.ext', 'channel', 'ext');
+    s('shelly.0.SHSW-1#98CD#1.ext.temperatureC1', 'value.temperature', 'number', { write: false, unit: '°C' });
+    s('shelly.0.SHSW-1#98CD#1.ext.temperatureOffsetC1', 'level.temperature', 'number', { unit: '°C' });
+    s('shelly.0.SHSW-1#98CD#1.ext.switch1', 'switch', 'boolean', { write: false });
+    add('shelly.0.SHSW-1#98CD#1.Sys', 'channel', 'Sys');
+    s('shelly.0.SHSW-1#98CD#1.Sys.eco', 'state', 'boolean');
+    // UniFi network client
+    add('unifi.0.default.clients.8a:f3', 'device', '192.168.188.113');
+    s('unifi.0.default.clients.8a:f3.blocked', 'switch', 'boolean');
+    s('unifi.0.default.clients.8a:f3.blocked2', 'state', 'boolean');
+    s('unifi.0.default.clients.8a:f3.is_online', 'indicator.reachable', 'boolean', { write: false });
+    // trashschedule: read-only bin colours
+    add('trashschedule.0.type', 'channel', 'Typ');
+    s('trashschedule.0.type.papier.color', 'level.color.rgb', 'string', { write: false });
+    // Aura's own browser clients
+    add('aura.0.clients.a286', 'device', 'Macintosh');
+    s('aura.0.clients.a286.speech.volume', 'level.volume', 'number');
+    const found = Object.fromEntries(D.detectDevices(o).map((d) => [d.id, d.parts.map((p) => p.type)]));
+    eq(
+        'Shelly relay: a socket and a temperature, no thermostat, no socket for eco mode or the add-on input',
+        found['shelly.0.SHSW-1#98CD#1'],
+        ['socket', 'temperature'],
+    );
+    eq('UniFi client "blocked" is no socket', found['unifi.0.default.clients.8a:f3'], undefined);
+    eq('read-only bin colour is no colour light', found['trashschedule.0.type'], undefined);
+    eq("Aura's own clients are no devices", found['aura.0.clients.a286'], undefined);
+}
+
 console.log(failed ? `\n${failed} FAILED` : '\nall passed');
 process.exit(failed ? 1 : 0);
