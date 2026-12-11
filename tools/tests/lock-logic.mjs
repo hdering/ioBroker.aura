@@ -226,12 +226,14 @@ const nukiExt = (doorVal) => [
     e(`${X}.state.lastStateUpdate`, 'date', 'number', false),
     e(`${X}.state.lockState`, 'value', 'number', false),
     e(`${X}.state.locked`, 'sensor.lock', 'boolean', false),
+    e(`${X}.logs`, 'json', 'string', false),
 ];
 const nukiExtBase = {
     lockPreset: 'nuki_extended',
     lockCommandDp: `${X}._ACTION`,
     lastActionDp: `${X}.state.lastAction`,
     lastTimeDp: `${X}.state.lastStateUpdate`,
+    logDp: `${X}.logs`,
     batteryDp: `${X}.state.batteryCharge`,
     batteryMode: 'percent',
 };
@@ -261,6 +263,45 @@ eq('nuki-extended lock → _ACTION 2', L.lockWriteFor('lock', xo, `${X}.state.lo
 });
 eq('nuki-extended 254 = jammed', L.resolveLockState(254, L.lockReadMap(xo)), 'jammed');
 eq('nuki-extended 6 = unlocked', L.resolveLockState(6, L.lockReadMap(xo)), 'unlocked');
+
+// nuki-extended `logs`: the anonymised test run from #1092 (one entry per way).
+const log = [
+    {
+        name: 'User4',
+        accountUserId: 7350918264,
+        action: 3,
+        trigger: 0,
+        state: 0,
+        source: 0,
+        date: '2026-12-11T13:10:46.000Z',
+    },
+    { name: 'User3', action: 3, trigger: 255, state: 0, source: 1, date: '2026-12-11T13:10:57.000Z' },
+    { name: 'User3', action: 3, trigger: 255, state: 0, source: 2, date: '2026-12-11T13:11:05.000Z' },
+    { name: '', action: 2, trigger: 2, state: 0, source: 0, date: '2026-12-11T13:10:18.000Z' },
+    { name: '', action: 1, trigger: 2, state: 0, source: 0, date: '2026-12-11T13:10:24.000Z' },
+    { name: '', action: 2, trigger: 3, state: 0, source: 0, date: '2026-12-10T21:00:01.000Z' },
+    { name: 'Nuki Web ()', action: 2, trigger: 0, state: 0, source: 0, date: '2026-12-10T20:24:17.000Z' },
+    { name: 'Nuki Keypad', action: 2, trigger: 255, state: 0, source: 0, date: '2026-12-10T08:38:09.000Z' },
+    { name: 'Nuki Keypad', action: 3, trigger: 255, state: 225, source: 2, date: '2026-12-06T10:49:46.000Z' },
+    { name: '', action: 252, trigger: 0, state: 0, source: 0, date: '2026-12-10T05:16:30.000Z' },
+];
+const parsed = L.parseLockLog(JSON.stringify(log));
+const brief = (x) => [x.action, x.user, x.via, x.failed ? x.reason : 'ok'].join('|');
+eq('log: newest first, 252 left out', parsed.map(brief), [
+    'open|User3|fingerprint|ok',
+    'open|User3|keypadCode|ok',
+    'open|User4|app|ok',
+    'unlock||button|ok',
+    'lock||button|ok',
+    'lock||auto|ok',
+    'lock|Nuki Web|web|ok',
+    'lock|Nuki Keypad|keypadButton|ok',
+    'open|Nuki Keypad|fingerprint|wrongFingerprint',
+]);
+eq('log: time in ms', parsed[0].time, Date.parse('2026-12-11T13:11:05.000Z'));
+eq('log: array accepted', L.parseLockLog(log, 2).length, 2);
+eq('log: broken JSON', L.parseLockLog('{oops'), []);
+eq('log: not a list', L.parseLockLog('{"a":1}'), []);
 
 const Q = 'mqtt.0.nuki.lock';
 const nukihub = [

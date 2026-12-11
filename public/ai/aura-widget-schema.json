@@ -1,7 +1,7 @@
 {
   "$meta": {
     "name": "AURA widget schema",
-    "auraVersion": "1.21.0",
+    "auraVersion": "1.22.1",
     "generator": "tools/schema/gen-widget-schema.mjs",
     "purpose": "Describes every AURA widget type so a JSON widget/tab config can be generated and pasted into the dashboard editor (\"Widget importieren\").",
     "usage": [
@@ -19904,6 +19904,12 @@
           "type": "string",
           "description": "Symbol im Zustand „verriegelt“ (Lucide-Name, Iconify-ID oder iob:<adapter>/<pfad>). Leer = Lock."
         },
+        "logDp": {
+          "type": "string",
+          "default": "",
+          "description": "Protokoll-Datenpunkt (nuki-extended smartlocks.<schloss>.logs, JSON-Liste der Nuki-Web-Ereignisse): die Zeile „Letzte Aktion“ zeigt dann den neuesten Eintrag mit Wer und Wie (App, Keypad-Code, Fingerabdruck, Knopf, Automatik …) und öffnet per Klick das Protokoll als Popup. Gerät erkennen setzt ihn.",
+          "datapoint": true
+        },
         "movingColor": {
           "type": "string",
           "description": "Farbe im Zustand „fährt“ für Symbol, Zustandstext und hervorgehobenen Knopf; am besten var(--accent-…). Leer = Akzent.",
@@ -19952,6 +19958,11 @@
           "type": "boolean",
           "default": true,
           "description": "Zeile „Letzte Aktion“ anzeigen, sofern lastActionDp/lastUserDp/lastTimeDp gesetzt sind."
+        },
+        "showLog": {
+          "type": "boolean",
+          "default": true,
+          "description": "Protokoll-Zugang anzeigen (Standard true; nur mit logDp)."
         },
         "stateJammed": {
           "description": "Nur lockPreset \"custom\": Werte für „blockiert“, kommagetrennt."

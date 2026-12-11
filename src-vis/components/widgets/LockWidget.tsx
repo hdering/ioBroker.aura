@@ -1,14 +1,15 @@
 /**
  * LockWidget — door lock (#1092): big state, lock / unlock / open, optional
- * confirmation per action, "last action" line. Value mapping and write targets come
+ * confirmation per action, "last action" line, protocol popup (nuki-extended `logs`,
+ * LockLogModal). Value mapping and write targets come
  * from utils/lock.ts; battery, reachability and door contact are the shared status
  * datapoints every widget has (StatusBadges).
  *
  * Writes are marked as PIN actions 'lock' / 'unlock' / 'open', so "Bedienung schützen"
  * can guard opening only.
  */
-import { useEffect, useState } from 'react';
-import { DoorOpen, HelpCircle, Loader2, Lock, LockOpen, TriangleAlert, type LucideIcon } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { DoorOpen, HelpCircle, History, Loader2, Lock, LockOpen, TriangleAlert, type LucideIcon } from 'lucide-react';
 import { useT } from '../../i18n';
 import type { TranslationKey } from '../../i18n';
 import { useDatapoint } from '../../hooks/useDatapoint';
@@ -27,6 +28,7 @@ import {
     lockReadMap,
     lockWriteFor,
     matchesList,
+    parseLockLog,
     resolveLockState,
     toggleActionFor,
     type LockAction,
@@ -34,6 +36,7 @@ import {
 } from '../../utils/lock';
 import { StatusBadges } from './StatusBadges';
 import { ConfirmOverlay } from './ConfirmOverlay';
+import { LOG_ACTION_LOOK, LockLogModal, logWho } from './LockLogModal';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
 import { useScaledPx } from '../../contexts/UiScaleContext';
 
@@ -79,6 +82,9 @@ export function LockWidget({ config }: WidgetProps) {
     const { value: lastAction } = useDatapoint((o.lastActionDp as string) ?? '');
     const { value: lastUser } = useDatapoint((o.lastUserDp as string) ?? '');
     const { value: lastTime } = useDatapoint((o.lastTimeDp as string) ?? '');
+    const { value: logRaw } = useDatapoint((o.logDp as string) ?? '');
+    const log = useMemo(() => (o.logDp ? parseLockLog(logRaw) : []), [o.logDp, logRaw]);
+    const [logOpen, setLogOpen] = useState(false);
     // Value texts of the "last action" datapoint — a number (nuki-extended) reads as its name.
     const lastActionDp = (o.lastActionDp as string) ?? '';
     const [lastActionStates, setLastActionStates] = useState<Record<string, string> | null>(null);
@@ -172,22 +178,36 @@ export function LockWidget({ config }: WidgetProps) {
     const showLabel = o.showLabel !== false;
     const showActions = o.showActions !== false;
     const showLastAction = o.showLastAction !== false;
+    const hasLog = !!o.logDp && o.showLog !== false;
     const titleAlign = (o.titleAlign as string) ?? 'left';
     const iconSize = useScaledPx((o.iconSize as number) || 28);
     const smallIcon = useScaledPx(16);
 
     const lastParts: string[] = [];
-    const lastActionLabel = lastActionText(lastAction, lastActionStates, (a) => t(ACTION_LOOK[a].label));
-    if (lastActionLabel) lastParts.push(lastActionLabel);
-    if (lastUser !== undefined && lastUser !== null && String(lastUser).trim()) lastParts.push(String(lastUser));
-    const lastMs = toTime(lastTime);
-    if (lastMs !== null)
-        lastParts.push(formatLastChange(t as (k: string, v?: Record<string, string | number>) => string, lastMs));
+    const ago = (ms: number) => formatLastChange(t as (k: string, v?: Record<string, string | number>) => string, ms);
+    // The protocol knows who and how — its newest entry beats the separate datapoints.
+    const newest = log[0];
+    if (newest) {
+        lastParts.push(t(LOG_ACTION_LOOK[newest.action].label));
+        const who = logWho(newest, t);
+        if (who) lastParts.push(who);
+        lastParts.push(ago(newest.time));
+    } else {
+        const lastActionLabel = lastActionText(lastAction, lastActionStates, (a) => t(ACTION_LOOK[a].label));
+        if (lastActionLabel) lastParts.push(lastActionLabel);
+        if (lastUser !== undefined && lastUser !== null && String(lastUser).trim()) lastParts.push(String(lastUser));
+        const lastMs = toTime(lastTime);
+        if (lastMs !== null) lastParts.push(ago(lastMs));
+    }
     const lastLine = showLastAction && lastParts.length ? lastParts.join(' · ') : '';
 
     const confirmOverlay = gate.pending ? (
         <ConfirmOverlay text={t('lock.confirm')} detail={gate.detail} onConfirm={gate.confirm} onCancel={gate.cancel} />
     ) : null;
+    const logModal =
+        hasLog && logOpen ? (
+            <LockLogModal title={config.title ?? ''} entries={log} onClose={() => setLogOpen(false)} />
+        ) : null;
 
     const StateIcon = getWidgetIcon(own[state].icon || undefined, look.Icon);
     // Only the built-in spinner turns; an own symbol for "moving" stays still.
@@ -249,14 +269,31 @@ export function LockWidget({ config }: WidgetProps) {
                         </p>
                     )}
                 </div>
-                {showActions && (
+                {(showActions || hasLog) && (
                     <div className="flex items-center gap-1.5 shrink-0">
-                        {actions.includes(toggle) && iconBtn(toggle)}
-                        {actions.includes('open') && iconBtn('open')}
+                        {hasLog && (
+                            <button
+                                data-aura-lock-log=""
+                                onClick={() => setLogOpen(true)}
+                                className="aura-widget-action nodrag shrink-0 flex items-center justify-center rounded-lg hover:opacity-80"
+                                style={{
+                                    width: smallIcon * 2,
+                                    height: smallIcon * 2,
+                                    color: 'var(--text-secondary)',
+                                }}
+                                title={t('lock.log.title')}
+                                aria-label={t('lock.log.title')}
+                            >
+                                <History size={smallIcon} />
+                            </button>
+                        )}
+                        {showActions && actions.includes(toggle) && iconBtn(toggle)}
+                        {showActions && actions.includes('open') && iconBtn('open')}
                     </div>
                 )}
                 <StatusBadges config={config} />
                 {confirmOverlay}
+                {logModal}
             </div>
         );
     }
@@ -282,7 +319,7 @@ export function LockWidget({ config }: WidgetProps) {
                 )}
                 <HeaderSlotsRow2 />
             </HeaderGroup>
-            {(showIcon || showLabel || lastLine) && (
+            {(showIcon || showLabel || lastLine || hasLog) && (
                 <div className="flex items-center gap-3 min-w-0">
                     {showIcon && (
                         <span
@@ -305,7 +342,7 @@ export function LockWidget({ config }: WidgetProps) {
                                 {stateLabel}
                             </span>
                         )}
-                        {lastLine && (
+                        {lastLine && !hasLog && (
                             <span
                                 className="aura-lock-last text-[11px] truncate"
                                 style={{ color: 'var(--text-secondary)' }}
@@ -313,6 +350,18 @@ export function LockWidget({ config }: WidgetProps) {
                             >
                                 {lastLine}
                             </span>
+                        )}
+                        {hasLog && (
+                            <button
+                                data-aura-lock-log=""
+                                onClick={() => setLogOpen(true)}
+                                className="aura-lock-last nodrag flex items-center gap-1 text-[11px] min-w-0 text-left hover:opacity-80"
+                                style={{ color: 'var(--text-secondary)' }}
+                                title={t('lock.log.title')}
+                            >
+                                <History size={11} className="shrink-0" />
+                                <span className="truncate">{lastLine || t('lock.log.title')}</span>
+                            </button>
                         )}
                     </div>
                 </div>
@@ -349,6 +398,7 @@ export function LockWidget({ config }: WidgetProps) {
             )}
             <StatusBadges config={config} />
             {confirmOverlay}
+            {logModal}
         </div>
     );
 }

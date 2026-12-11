@@ -18,8 +18,18 @@ Zustand eines Türschlosses mit Verriegeln, Entriegeln und Öffnen (Falle ziehen
 | `movingDp` + `movingValues` | nein | „fährt gerade“ (Standard-Werte `true,1`) |
 | `errorDp` + `errorValues` | nein | Fehler → „Blockiert“ (Standard-Werte `true,1`) |
 | `lastActionDp` · `lastUserDp` · `lastTimeDp` | nein | Zeile „Letzte Aktion“ (Text · Wer · vor …) |
+| `logDp` | nein | Protokoll (nuki-extended `logs`): Zeile „Letzte Aktion“ aus dem neuesten Eintrag, Klick öffnet die Liste |
 
 **Gerät erkennen** füllt Vorlage und Datenpunkte aus dem Gerät des Zustands-DPs. Akku, Erreichbarkeit und Türkontakt: Abschnitt **Status-Datenpunkte** (`batteryDp`, `unreachDp`, `windowDp`). nuki-extended: Türkontakt `state.doorState` nur bei gekoppeltem Nuki-Türsensor, mit `windowOpenValues` `3`. Zahlenwerte in `lastActionDp` zeigen den Text aus `common.states`.
+
+**Protokoll** (nuki-extended `logs`): Wer · Wie · Uhrzeit, nach Tagen gruppiert; fehlgeschlagene Versuche rot.
+
+| trigger | source | Wie |
+| --- | --- | --- |
+| 0 | – | App (mit `accountUserId`), Nuki Web (Name „Nuki Web“), sonst System |
+| 2 | – | Knopf am Schloss |
+| 3 / 6 | – | Automatik |
+| 255 | 0 / 1 / 2 | Keypad-Taste / Keypad-Code / Fingerabdruck |
 
 ## Vorlagen (`lockPreset`)
 

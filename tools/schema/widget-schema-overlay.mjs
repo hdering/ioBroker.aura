@@ -2281,6 +2281,13 @@ export const WIDGET_OPTION_NOTES = {
         lastTimeDp: {
             description: 'Zeitpunkt der letzten Aktion (ISO-Text oder Zeitstempel), angezeigt als „vor … Minuten“.',
         },
+        logDp: {
+            description:
+                'Protokoll-Datenpunkt (nuki-extended smartlocks.<schloss>.logs, JSON-Liste der Nuki-Web-Ereignisse): ' +
+                'die Zeile „Letzte Aktion“ zeigt dann den neuesten Eintrag mit Wer und Wie (App, Keypad-Code, ' +
+                'Fingerabdruck, Knopf, Automatik …) und öffnet per Klick das Protokoll als Popup. Gerät erkennen setzt ihn.',
+        },
+        showLog: { description: 'Protokoll-Zugang anzeigen (Standard true; nur mit logDp).' },
         allowLock: { description: 'Knopf „Verriegeln“ anbieten (Standard true).' },
         allowUnlock: { description: 'Knopf „Entriegeln“ anbieten (Standard true).' },
         allowOpen: { description: 'Knopf „Öffnen“ anbieten (Standard true, wenn ein Öffnen-Wert existiert).' },

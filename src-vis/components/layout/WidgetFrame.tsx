@@ -405,6 +405,7 @@ const visFieldsPerType = (): Partial<Record<WidgetType, VisibleField[]>> => ({
         { key: 'showLabel', label: t('cgc.statusText') },
         { key: 'showActions', label: t('cfg.lock.vis.actions') },
         { key: 'showLastAction', label: t('cfg.lock.lastAction'), hint: t('cfg.lock.vis.lastActionHint') },
+        { key: 'showLog', label: t('lock.log.title'), hint: t('cfg.lock.vis.logHint') },
     ],
     binarysensor: [{ key: 'showLabel', label: t('cgc.statusText') }],
     stateimage: [{ key: 'showLabel', label: t('cgc.statusText') }],

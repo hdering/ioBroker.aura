@@ -249,6 +249,7 @@ export function LockConfig({ config, onConfigChange, mainDpField }: Props) {
                     {dp('lastActionDp', t('cfg.lock.lastActionDp'), t('cfg.lock.lastActionDpHint'))}
                     {dp('lastUserDp', t('cfg.lock.lastUserDp'), t('cfg.lock.lastUserDpHint'))}
                     {dp('lastTimeDp', t('cfg.lock.lastTimeDp'), t('cfg.lock.lastTimeDpHint'))}
+                    {dp('logDp', t('cfg.lock.logDp'), t('cfg.lock.logDpHint'))}
                 </SubGroup>
             </ConfigSection>
 

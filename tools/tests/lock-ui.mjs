@@ -192,7 +192,7 @@ id = await show(
     },
 );
 check('nuki: 254 = "Blockiert"', (await text(id)).includes('Blockiert'), await text(id));
-check('nuki: last action line', (await text(id)).includes('Unlock · MQTT'), await text(id));
+check('nuki: last action line', (await text(id)).includes('Entriegeln · MQTT'), await text(id));
 await shot(id, 'nuki-jammed');
 await press(id, 'lock');
 log = await take();
@@ -270,6 +270,49 @@ check(
     !moving.includes('lucide-loader') && !moving.includes('lucide-lock') && !moving.includes('animate-spin'),
     moving,
 );
+
+// ── 8. nuki-extended protocol (logs) ─────────────────────────────────────────
+const X = `${R}.nukiext`;
+const iso = (minAgo) => new Date(Date.now() - minAgo * 60000).toISOString();
+const logs = JSON.stringify([
+    { name: 'User4', accountUserId: 1, action: 3, trigger: 0, state: 0, source: 0, date: iso(90) },
+    { name: 'User3', action: 3, trigger: 255, state: 0, source: 2, date: iso(5) },
+    { name: 'Nuki Keypad', action: 3, trigger: 255, state: 225, source: 2, date: iso(6) },
+    { name: '', action: 2, trigger: 3, state: 0, source: 0, date: iso(60 * 30) },
+    { name: '', action: 252, trigger: 0, state: 0, source: 0, date: iso(1) },
+]);
+id = await show({ [`${X}.state.lockState`]: 3, [`${X}.logs`]: logs }, `${X}.state.lockState`, {
+    lockPreset: 'nuki_extended',
+    lockCommandDp: `${X}._ACTION`,
+    logDp: `${X}.logs`,
+});
+const lastLine = await page.evaluate(
+    (w) => document.querySelector(`.aura-widget-${w} [data-aura-lock-log]`)?.textContent ?? '',
+    id,
+);
+check('last line from the newest log entry', /User3 · (Fingerabdruck|Fingerprint)/.test(lastLine), lastLine);
+await shot(id, 'log-line');
+await page.click(`.aura-widget-${id} [data-aura-lock-log]`);
+await page.waitForSelector('.aura-lock-log-modal', { timeout: 5000 });
+const rows = await page.$$eval('.aura-lock-log-entry', (els) =>
+    els.map((e) => ({ text: e.innerText.replace(/\s+/g, ' '), failed: e.hasAttribute('data-failed') })),
+);
+eq('log rows (252 left out)', rows.length, 4);
+check('failed attempt marked', rows[1]?.failed === true, JSON.stringify(rows[1]));
+check('app entry names the app', /User4 · App/.test(rows[2]?.text ?? ''), rows[2]?.text);
+await page.locator('.aura-lock-log-modal > div').screenshot({ path: `${OUT}/lock-log-modal.png` });
+await page.keyboard.press('Escape');
+await page.waitForSelector('.aura-lock-log-modal', { state: 'detached', timeout: 3000 });
+check('Escape closes the log', true);
+id = await show(
+    { [`${X}.state.lockState`]: 1, [`${X}.logs`]: logs },
+    `${X}.state.lockState`,
+    { lockPreset: 'nuki_extended', lockCommandDp: `${X}._ACTION`, logDp: `${X}.logs` },
+    'compact',
+    2,
+);
+check('compact: log button', (await page.$(`.aura-widget-${id} [data-aura-lock-log]`)) !== null);
+await shot(id, 'log-compact');
 
 eq('no page errors', pageErrors, []);
 await browser.close();

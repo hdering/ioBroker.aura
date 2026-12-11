@@ -282,6 +282,7 @@ export function detectLockDps(mainId: string, entries: LockDpEntry[]): LockDetec
         out.lockCommandDp = inGrand('_ACTION')!;
         if (inParent('lastAction')) out.lastActionDp = inParent('lastAction')!;
         if (inParent('lastStateUpdate')) out.lastTimeDp = inParent('lastStateUpdate')!;
+        if (inGrand('logs')) out.logDp = inGrand('logs')!;
         // doorState (Nuki Web API): 2 = closed, 3 = open; 0 = no sensor, 1 = deactivated,
         // the rest unknown/calibrating/removed. Only a sensor that reports is taken, and
         // with its own open value — the default list would read 2 (closed) as open.
@@ -354,4 +355,122 @@ export function lockDetectionScopes(mainId: string, grandType: string | undefine
         else if (mainId.startsWith('matter.') && grandType === 'folder') scopes.push(grand);
     }
     return scopes;
+}
+
+// ─── protocol (nuki-extended `logs`) ──────────────────────────────────────────
+
+/** How an entry was triggered — the widget shows a label per value. */
+export type LockLogVia =
+    | 'app'
+    | 'web'
+    | 'system'
+    | 'manual'
+    | 'button'
+    | 'auto'
+    | 'keypadCode'
+    | 'fingerprint'
+    | 'keypadButton'
+    | 'accessory';
+
+/** What happened: the three actions, Lock 'n' Go, and the door sensor's events. */
+export type LockLogAction = LockAction | 'lockngo' | 'lockngoOpen' | 'doorOpened' | 'doorClosed' | 'doorAjar';
+
+export interface LockLogEntry {
+    /** Epoch ms. */
+    time: number;
+    action: LockLogAction;
+    /** User, keypad code or app account; '' when the lock did it on its own. */
+    user: string;
+    via: LockLogVia | null;
+    /** The lock refused or could not finish — `reason` names why where known. */
+    failed: boolean;
+    reason: 'wrongCode' | 'wrongFingerprint' | 'blocked' | 'other' | null;
+}
+
+const LOG_ACTIONS: Record<number, LockLogAction> = {
+    1: 'unlock',
+    2: 'lock',
+    3: 'open',
+    4: 'lockngo',
+    5: 'lockngoOpen',
+    208: 'doorAjar',
+    240: 'doorOpened',
+    241: 'doorClosed',
+};
+
+/**
+ * Trigger/source of a Nuki Web API log entry, as #1092's test showed them:
+ * trigger 0 is app, Nuki Web and the system alike — the app carries accountUserId,
+ * Nuki Web names itself "Nuki Web (…)". Trigger 255 is the keypad; source tells the
+ * key (0), a code (1) and a fingerprint (2) apart.
+ */
+function logVia(trigger: number, source: number, name: string, hasAccount: boolean): LockLogVia | null {
+    switch (trigger) {
+        case 0:
+            if (/^nuki web\b/i.test(name)) return 'web';
+            if (hasAccount) return 'app';
+            return name ? 'app' : 'system';
+        case 1:
+            return 'manual';
+        case 2:
+            return 'button';
+        case 3:
+        case 6:
+            return 'auto';
+        case 4:
+            return 'web';
+        case 5:
+            return 'app';
+        case 7:
+            return 'accessory';
+        case 255:
+            return source === 2 ? 'fingerprint' : source === 1 ? 'keypadCode' : 'keypadButton';
+        default:
+            return null;
+    }
+}
+
+function logReason(state: number): LockLogEntry['reason'] {
+    if (state === 224) return 'wrongCode';
+    if (state === 225) return 'wrongFingerprint';
+    if (state === 1) return 'blocked';
+    return 'other';
+}
+
+/**
+ * The protocol from nuki-extended's `logs` datapoint (JSON text or array of Nuki Web API
+ * log entries), newest first. Entries the widget has no words for — firmware update,
+ * calibration, initialisation (252), log switched on/off — are left out.
+ */
+export function parseLockLog(value: unknown, max = 50): LockLogEntry[] {
+    let raw: unknown = value;
+    if (typeof raw === 'string') {
+        try {
+            raw = JSON.parse(raw);
+        } catch {
+            return [];
+        }
+    }
+    if (!Array.isArray(raw)) return [];
+    const out: LockLogEntry[] = [];
+    for (const e of raw as Record<string, unknown>[]) {
+        if (!e || typeof e !== 'object') continue;
+        const action = LOG_ACTIONS[Number(e.action)];
+        const time = typeof e.date === 'string' ? Date.parse(e.date) : Number(e.date);
+        if (!action || !Number.isFinite(time)) continue;
+        const rawName = typeof e.name === 'string' ? e.name.trim() : '';
+        const state = Number(e.state ?? 0);
+        const failed = Number.isFinite(state) && state !== 0;
+        out.push({
+            time,
+            action,
+            // "Nuki Web ()" — the empty brackets carry no name.
+            user: rawName.replace(/\s*\(\s*\)$/, ''),
+            via: logVia(Number(e.trigger), Number(e.source ?? 0), rawName, e.accountUserId != null),
+            failed,
+            reason: failed ? logReason(state) : null,
+        });
+    }
+    out.sort((a, b) => b.time - a.time);
+    return out.slice(0, max);
 }
