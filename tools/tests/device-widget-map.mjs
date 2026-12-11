@@ -336,6 +336,28 @@ console.log('combined or separate');
     );
     eq('… and no group', [duo.widget.type, Object.keys(duo.groupDefs).length], ['switch', 0]);
 
+    // Shelly relay with an add-on climate sensor: the switch hosts, the readings go into its header.
+    const G3 = 'shelly.0.shelly1g3#e4b3233aedd4#1';
+    eq(
+        'Shelly relay + climate sensor: one switch, the inverted-input flag is no second one',
+        devices[G3].parts.map((p) => p.type).sort(),
+        ['socket', 'temperature'],
+    );
+    eq('… combined: the switch hosts, temperature and humidity in its header', shape(G3, 'combined'), [
+        ['tile', 'switch', 'Switch'],
+        ['header', 'value', 'temperature100C'],
+        ['header', 'value', 'humidity100'],
+    ]);
+    const g3 = M.buildDeviceInsert(devices[G3], M.suggestWidgets(devices[G3], objects, 'combined'));
+    eq(
+        '… header icons',
+        g3.widget.options.headerItems?.map((h) => [h.icon, h.unit]),
+        [
+            ['Thermometer', '°C'],
+            ['Droplets', '%'],
+        ],
+    );
+
     // Floor heating actuator: valves (read-only binary sensors) named after their channel.
     const FAL = 'hm-rpc.1.000595699CEE37';
     eq('FAL230: several valves start separate', M.defaultInsertMode(devices[FAL], objects), 'separate');

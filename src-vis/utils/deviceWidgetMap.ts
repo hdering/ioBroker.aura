@@ -113,11 +113,11 @@ const PART_ICON: Record<string, string> = {
 
 /**
  * Which tile carries the others in `combined` mode: the device's main control before a
- * reading — a Shelly plug with its temperature is a switch with a value in its header.
+ * reading — a Shelly plug with its temperature is a switch with a value in its header, a
+ * Shelly relay with an add-on temperature/humidity sensor a switch with both in its header.
  */
 const HOST_RANK: WidgetType[] = [
     'thermostat',
-    'climate',
     'shutter',
     'light',
     'dimmer',
@@ -125,6 +125,7 @@ const HOST_RANK: WidgetType[] = [
     'mediaplayer',
     'switch',
     'slider',
+    'climate',
     'camera',
     'binarysensor',
     'windowcontact',
@@ -393,6 +394,19 @@ function mergeClimate(list: WidgetSuggestion[]): WidgetSuggestion[] {
  * there (a second dimmer, a volume slider) stays a tile and the device becomes a group.
  * Header values need a tile to sit in — without one they stay tiles of their own.
  */
+/** A climate suggestion as plain readings: temperature, humidity and pressure, each a value. */
+function climateValues(s: WidgetSuggestion): WidgetSuggestion[] {
+    const value = (key: string, datapoint: unknown, extra: Partial<WidgetSuggestion>): WidgetSuggestion[] =>
+        typeof datapoint === 'string' && datapoint
+            ? [{ ...s, key: `${s.key}:${key}`, type: 'value', datapoint, title: undefined, ...extra }]
+            : [];
+    return [
+        ...value('t', s.datapoint, { options: s.options.unit ? { unit: s.options.unit } : {} }),
+        ...value('h', s.options.humidityDatapoint, { labelKey: 'slot.HUMIDITY', options: { unit: '%' } }),
+        ...value('p', s.options.pressureDatapoint, { partType: 'pressure', labelKey: 'pressure', options: {} }),
+    ];
+}
+
 function placeOnHost(list: WidgetSuggestion[], mode: DeviceInsertMode): WidgetSuggestion[] {
     if (mode === 'separate') {
         for (const s of list) s.placement = 'tile';
@@ -403,6 +417,10 @@ function placeOnHost(list: WidgetSuggestion[], mode: DeviceInsertMode): WidgetSu
             undefined,
         );
         if (host) {
+            // A climate reading under another host: its values go into the header.
+            list = list.flatMap((s) =>
+                s !== host && s.placement === 'tile' && s.type === 'climate' ? climateValues(s) : [s],
+            );
             // The host first: buildDeviceInsert hangs everything on the first tile.
             list.splice(list.indexOf(host), 1);
             list.unshift(host);

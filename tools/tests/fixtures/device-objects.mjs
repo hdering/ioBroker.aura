@@ -143,6 +143,17 @@ export function deviceObjects() {
     st('shelly.0.SHPLG-S#B2.Relay0.Switch', 'switch', 'boolean', { write: true });
     st('shelly.0.SHPLG-S#B2.temperatureC', 'value.temperature', 'number', { unit: '°C' });
 
+    // shelly: Gen3 relay with an add-on temperature/humidity sensor and an inverted-input flag
+    const g3 = 'shelly.0.shelly1g3#e4b3233aedd4#1';
+    obj(g3, 'device', 'Aussensteckdose');
+    obj(`${g3}.Relay0`, 'channel', 'Relay0');
+    st(`${g3}.Relay0.Switch`, 'switch', 'boolean', { write: true });
+    obj(`${g3}.Input0`, 'channel', 'Input0');
+    st(`${g3}.Input0.InputInverted`, 'switch', 'boolean', { write: true });
+    obj(`${g3}.Ext`, 'channel', 'Ext');
+    st(`${g3}.Ext.temperature100C`, 'value.temperature', 'number', { unit: '°C' });
+    st(`${g3}.Ext.humidity100`, 'value.humidity', 'number', { unit: '%' });
+
     // javascript: nothing the detector knows (text only)
     obj('javascript.0.notes', 'channel', 'Notizen');
     st('javascript.0.notes.text', 'text', 'string', { write: true });

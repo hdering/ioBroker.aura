@@ -108,7 +108,7 @@ try {
     check('beta notice shown in the dialog', /#1098/.test(await dlg.locator('[data-aura-device-beta-notice]').innerText()));
     await page.screenshot({ path: process.env.AURA_SHOT_OUT ?? 'tools/tests/out/device-assist-beta.png' });
     const all = await listed();
-    eq('all 17 fixture devices listed', all.length, 17);
+    eq('all 18 fixture devices listed', all.length, 18);
     check('the text-only channel is hidden by default', !all.includes('javascript.0.notes'));
     await dlg.locator('[data-aura-device-room]').selectOption('Bad');
     eq('room filter: only the two bathroom devices', (await listed()).sort(), [
@@ -246,7 +246,7 @@ try {
     await page.waitForFunction(() => !document.querySelector('[data-aura-device-refresh]')?.disabled, null, {
         timeout: 20000,
     });
-    eq('refresh: the list is back, all 17', (await listed()).length, 17);
+    eq('refresh: the list is back, all 18', (await listed()).length, 18);
 
     // ── 6. Unmatched devices: shown greyed out on request, not selectable ─────
     await dlg.locator('[data-aura-device-unmatched]').check();

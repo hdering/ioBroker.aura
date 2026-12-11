@@ -101,9 +101,10 @@ const CONTROL_ROLE = /^(switch|level)(\.|$)/;
  * States that carry a control role but are no device function: a calibration offset
  * (Shelly `ext.temperatureOffsetC1`, level.temperature) made every Shelly relay with an
  * add-on sensor a thermostat; UniFi's `blocked` (switch: lock a WLAN client out) made 161
- * network clients sockets; alexa2 keeps settings in `#`-states (`#includeInAllQuery`).
+ * network clients sockets; alexa2 keeps settings in `#`-states (`#includeInAllQuery`); Shelly
+ * Gen3 flags an inverted input as a switch (`Input0.InputInverted`) — a second "socket".
  */
-const IGNORED_STATE_NAME = /offset|^blocked$|^#/i;
+const IGNORED_STATE_NAME = /offset|^blocked$|^#|inverted$/i;
 
 /**
  * Leaves out what must not reach the detector (see above), controls on a read-only state
