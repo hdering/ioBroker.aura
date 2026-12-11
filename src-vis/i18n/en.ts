@@ -4918,7 +4918,8 @@ export const en: Record<TranslationKey, string> = {
     'cfg.lock.lastTimeDp': 'When',
     'cfg.lock.lastTimeDpHint': 'Time (date text or timestamp).',
     'cfg.lock.logDp': 'Log',
-    'cfg.lock.logDpHint': 'Event list (nuki-extended “logs”). Shows who operated the lock, when and how; a click on the “last action” line opens it.',
+    'cfg.lock.logDpHint':
+        'Event list (nuki-extended “logs”). Shows who operated the lock, when and how; a click on the “last action” line opens it.',
     'cfg.lock.stateLook': 'Symbol and color per state',
     'cfg.lock.stateColor': 'Color',
     'cfg.lock.lookReset': 'Reset to default',

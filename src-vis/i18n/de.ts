@@ -4965,7 +4965,8 @@ export const de = {
     'cfg.lock.lastTimeDp': 'Wann',
     'cfg.lock.lastTimeDpHint': 'Zeitpunkt (Datum als Text oder Zeitstempel).',
     'cfg.lock.logDp': 'Protokoll',
-    'cfg.lock.logDpHint': 'Ereignisliste (nuki-extended „logs“). Zeigt wer wann wie bedient hat; ein Klick auf die Zeile „Letzte Aktion“ öffnet sie.',
+    'cfg.lock.logDpHint':
+        'Ereignisliste (nuki-extended „logs“). Zeigt wer wann wie bedient hat; ein Klick auf die Zeile „Letzte Aktion“ öffnet sie.',
     'cfg.lock.stateLook': 'Symbol und Farbe je Zustand',
     'cfg.lock.stateColor': 'Farbe',
     'cfg.lock.lookReset': 'Auf Standard zurücksetzen',
