@@ -21,6 +21,7 @@ const STATIC: Record<string, string[]> = {
     switch: ['on', 'off'],
     shutter: ['up', 'down', 'stop', 'position', 'tilt'],
     dimmer: ['power', 'brightness'],
+    lock: ['lock', 'unlock', 'open'],
 };
 
 export function pinActionsFor(config: Pick<WidgetConfig, 'type' | 'options'>): PinActionOption[] {

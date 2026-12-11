@@ -264,6 +264,7 @@ import {
     type GroupActionType,
 } from '../../utils/groupTargets';
 import { EnumConfig } from '../config/EnumConfig';
+import { LockConfig } from '../config/LockConfig';
 import {
     type CameraSlot,
     type CameraSlotType,
@@ -400,6 +401,11 @@ const visFieldsPerType = (): Partial<Record<WidgetType, VisibleField[]>> => ({
     // climate: Ist/Soll/Luftfeuchtigkeit/Komfortzone toggles and the chart series live
     // in the Raumklima settings block (ClimateConfig) — kept out of this generic list.
     windowcontact: [{ key: 'showLabel', label: t('cgc.statusText') }],
+    lock: [
+        { key: 'showLabel', label: t('cgc.statusText') },
+        { key: 'showActions', label: t('cfg.lock.vis.actions') },
+        { key: 'showLastAction', label: t('cfg.lock.lastAction'), hint: t('cfg.lock.vis.lastActionHint') },
+    ],
     binarysensor: [{ key: 'showLabel', label: t('cgc.statusText') }],
     stateimage: [{ key: 'showLabel', label: t('cgc.statusText') }],
     calendar: [
@@ -561,6 +567,7 @@ const SECTIONED_EDIT_TYPES = new Set<WidgetType>([
     'feed',
     'switch',
     'windowcontact',
+    'lock',
     'gauge',
     'fill',
     'camera',
@@ -7947,21 +7954,23 @@ function WidgetFrameInner({
                     ? t('wf.frame.mainDp.thermostat')
                     : config.type === 'windowcontact'
                       ? t('wf.frame.mainDp.windowContact')
-                      : config.type === 'binarysensor'
-                        ? t('wf.frame.mainDp.binarySensor')
-                        : config.type === 'stateimage'
-                          ? config.options?.stateMode === 'condition'
-                              ? t('wf.frame.mainDp.stateImageCond')
-                              : t('wf.frame.mainDp.stateImage')
-                          : config.type === 'shutter'
-                            ? t('wf.frame.mainDp.shutter')
-                            : config.type === 'dimmer'
-                              ? controlValueTransform(config.options).active
-                                  ? t('wf.frame.mainDp.dimmerRaw')
-                                  : t('wf.frame.mainDp.dimmer')
-                              : config.type === 'climate'
-                                ? t('wf.thermo.actualDp')
-                                : t('wf.edit.datapointId')}
+                      : config.type === 'lock'
+                        ? t('wf.frame.mainDp.lock')
+                        : config.type === 'binarysensor'
+                          ? t('wf.frame.mainDp.binarySensor')
+                          : config.type === 'stateimage'
+                            ? config.options?.stateMode === 'condition'
+                                ? t('wf.frame.mainDp.stateImageCond')
+                                : t('wf.frame.mainDp.stateImage')
+                            : config.type === 'shutter'
+                              ? t('wf.frame.mainDp.shutter')
+                              : config.type === 'dimmer'
+                                ? controlValueTransform(config.options).active
+                                    ? t('wf.frame.mainDp.dimmerRaw')
+                                    : t('wf.frame.mainDp.dimmer')
+                                : config.type === 'climate'
+                                  ? t('wf.thermo.actualDp')
+                                  : t('wf.edit.datapointId')}
             </label>
             <div className="flex gap-1">
                 <input
@@ -8076,6 +8085,7 @@ function WidgetFrameInner({
                     'climate',
                     'shutter',
                     'windowcontact',
+                    'lock',
                     'binarysensor',
                     'stateimage',
                     'value',
@@ -10068,7 +10078,9 @@ function WidgetFrameInner({
                                                                     head={{
                                                                         iconAllowed: hdrType !== 'stateimage',
                                                                         titleAllowed: hdrType !== 'mediaplayer',
-                                                                        iconPickable: hdrType !== 'windowcontact',
+                                                                        iconPickable:
+                                                                            hdrType !== 'windowcontact' &&
+                                                                            hdrType !== 'lock',
                                                                         offByDefault: hdrType === 'menu',
                                                                         dividerAllowed: LIST_HEADER_TYPES.has(hdrType),
                                                                         onChange: (patch) => setO(patch),
@@ -14811,6 +14823,15 @@ function WidgetFrameInner({
                             {/* ── Static List config ── */}
                             {config.type === 'list' && (
                                 <StaticListConfig config={config} onConfigChange={onConfigChange} />
+                            )}
+
+                            {/* ── Door lock config (#1092) ── */}
+                            {config.type === 'lock' && (
+                                <LockConfig
+                                    config={config}
+                                    onConfigChange={onConfigChange}
+                                    mainDpField={renderMainDpField()}
+                                />
                             )}
 
                             {/* ── Enum / Auswahlfeld config ── */}

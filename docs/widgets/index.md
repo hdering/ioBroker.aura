@@ -33,6 +33,7 @@
 | [Statische Liste](./liste) | Manuell gepflegte Liste mit frei konfigurierbaren Datenpunkt-Links. |
 | [Szenen](./szenen) | Szenen des ioBroker-Szenen-Adapters auslösen – und in Aura anlegen: Geräte wählen, Werte festlegen. |
 | [Thermostat](./thermostat) | Soll-Temperatur einstellen und Ist-Temperatur anzeigen. |
+| [Türschloss](./tuerschloss) | Türschloss: Zustand, Verriegeln / Entriegeln / Öffnen mit Rückfrage (Nuki, Homematic, Matter …). |
 | [Universal-Widget](./universal-widget) | Freies Raster – Zellen einzeln mit Schaltern, Reglern, Werten und Bildern belegen. |
 | [Verlaufstabelle](./verlaufstabelle) | Aufgezeichnete Werte eines Datenpunkts aus dem History-Adapter als Tabelle – die letzten N Werte oder ein Zeitraum. |
 | [Wert-Anzeige](./wert-anzeige) | Einen Datenpunktwert als Zahl/Text anzeigen (read-only). |

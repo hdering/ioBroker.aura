@@ -923,6 +923,7 @@ const DP_FOR = {
     light: DP_DIM,
     binarysensor: DP_BOOL,
     windowcontact: DP_BOOL,
+    lock: DP_BOOL,
     stateimage: DP_BOOL,
     jsontable: DP_JSON,
     // The simple chart reads the widget's own datapoint; the fabricated history
@@ -1065,6 +1066,9 @@ const MIN_NOTES = {
  * without a card, all within 2 px of the number the type already carries.
  */
 const MIN_VARIANTS = {
+    // Door lock (#1092): compact is one row (icon, title/state, two icon buttons) —
+    // far lower than the default with its button row.
+    lock: [{ layout: 'compact', hard: 'pad' }],
     // card and minimal stack icon, title and state in one centred column — taller
     // than the default row. The tile is drawn inside the padding, so content that
     // spills into the padding already looks cut off: `pad` is the hard limit.

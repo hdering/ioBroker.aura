@@ -23,6 +23,7 @@ const VISIBLE = {
     dimmer: ['showValue', 'showSlider', 'showToggle'],
     value: ['showValue', 'showUnit'],
     windowcontact: ['showLabel'],
+    lock: ['showLabel', 'showActions', 'showLastAction'],
     binarysensor: ['showLabel'],
     stateimage: ['showLabel', 'showIcon'],
     calendar: [
@@ -181,6 +182,7 @@ const SECTIONED = [
     'historytable',
     'switch',
     'windowcontact',
+    'lock',
     'gauge',
     'fill',
     'camera',

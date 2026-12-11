@@ -616,6 +616,22 @@ iframe {
     }
 }
 
+/* Door lock (#1092): too narrow for "Verriegeln / Entriegeln / Öffnen" side by side —
+   the buttons keep their symbol only (name stays in title and aria-label). */
+.aura-lock-actions {
+    container-type: inline-size;
+}
+@container (max-width: 18rem) {
+    .aura-lock-actions[data-count='3'] .aura-lock-action-label {
+        display: none;
+    }
+}
+@container (max-width: 12.5rem) {
+    .aura-lock-actions .aura-lock-action-label {
+        display: none;
+    }
+}
+
 @keyframes tabPulse {
     0%,
     100% {

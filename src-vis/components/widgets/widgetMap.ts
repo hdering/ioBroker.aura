@@ -26,6 +26,7 @@ import { JsonTableWidget } from './JsonTableWidget';
 import { HtmlWidget } from './HtmlWidget';
 import { WebComponentWidget } from './WebComponentWidget';
 import { WindowContactWidget } from './WindowContactWidget';
+import { LockWidget } from './LockWidget';
 import { BinarySensorWidget } from './BinarySensorWidget';
 import { StateImageWidget } from './StateImageWidget';
 import { DatePickerWidget } from './DatePickerWidget';
@@ -107,6 +108,7 @@ export function getWidgetMap() {
         html: HtmlWidget,
         webcomponent: WebComponentWidget,
         windowcontact: WindowContactWidget,
+        lock: LockWidget,
         binarysensor: BinarySensorWidget,
         stateimage: StateImageWidget,
         echartsPreset: EChartsPresetWidget,

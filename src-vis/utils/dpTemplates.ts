@@ -50,6 +50,9 @@ export function detectWidgetTypeFromRole(role?: string, valueType?: string): Wid
     if (r === 'sensor.window' || r === 'window') return 'windowcontact';
     if (r === 'sensor.door' || r === 'door') return 'windowcontact';
 
+    // ── DOOR LOCK (#1092) — before switch.*: the type-detector lock is switch.lock ──
+    if (r === 'switch.lock') return 'lock';
+
     // ── SWITCH / BUTTON / SENSOR / INDICATOR ──────────────────────────────────
     if (r === 'switch' || r.startsWith('switch.')) return 'switch';
     if (r === 'button') return 'switch';
@@ -481,6 +484,28 @@ export const DP_TEMPLATES: DpTemplate[] = [
     },
 
     // ── SICHERHEIT ───────────────────────────────────────────────────────────
+    {
+        id: 'lock',
+        get label() {
+            return tr('dpTemplate.lock.label', 'Türschloss');
+        },
+        icon: '🔒',
+        widgetType: 'lock',
+        category: 'security',
+        get hint() {
+            return tr(
+                'dpTemplate.lock.hint',
+                'Für Türschlösser (Nuki, Homematic, Matter …) – Zustand, Verriegeln / Entriegeln / Öffnen mit Rückfrage',
+            );
+        },
+        secondaryDps: [
+            {
+                optionKey: 'batteryDp',
+                siblingNames: ['LOWBAT', 'LOW_BAT', 'lowBat', 'low_bat', 'battery_low', 'batteryLow'],
+            },
+            { optionKey: 'unreachDp', siblingNames: ['UNREACH', 'unreach', 'UNREACHABLE'] },
+        ],
+    },
     {
         id: 'sensor_contact',
         get label() {

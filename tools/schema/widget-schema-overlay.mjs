@@ -2230,6 +2230,118 @@ export const WIDGET_OPTION_NOTES = {
         },
         stayMinutes: { description: 'Zeitleiste: Mindestdauer in Minuten für einen Aufenthalt (Standard 10).' },
     },
+    // Door lock (#1092). datapoint = state of the lock; writes go to the action datapoints.
+    lock: {
+        lockPreset: {
+            description:
+                'Wertzuordnung: "typedetector" (Standard; ioBroker-type-detector-Schloss wie Matter, Aliase, HM Keymatic: ' +
+                'SET/STATE boolean, true = entriegelt, OPEN-Taster), "hmip_dld" (LOCK_STATE 1/2 lesen, LOCK_TARGET_LEVEL ' +
+                '0/1/2 schreiben), "nuki_local" (status.lockState 0…255, je Aktion ein Taster commands.*), "nuki_extended" ' +
+                '(state.lockState 0…255, lockCommandDp _ACTION 1 = entriegeln, 2 = verriegeln, 3 = öffnen), "nukihub" ' +
+                '(MQTT lock/state und lock/action als Text), "boolean" (true = verriegelt) oder "custom" (state*/cmd*Value).',
+        },
+        lockCommandDp: {
+            description:
+                'Datenpunkt, in den alle Befehle geschrieben werden (HmIP LOCK_TARGET_LEVEL, Matter SET, NukiHub ' +
+                'lock/action). Leer = in datapoint schreiben (Keymatic STATE).',
+        },
+        cmdLockDp: {
+            description: 'Eigener Datenpunkt für „Verriegeln“ (z. B. nuki-local commands.lock). Leer = lockCommandDp.',
+        },
+        cmdUnlockDp: {
+            description: 'Eigener Datenpunkt für „Entriegeln“ (z. B. commands.unlock). Leer = lockCommandDp.',
+        },
+        cmdOpenDp: {
+            description:
+                'Eigener Datenpunkt für „Öffnen“ (Falle ziehen: Matter/Keymatic OPEN, nuki-local commands.unlatch). Leer = lockCommandDp.',
+        },
+        cmdLockValue: { description: 'Nur lockPreset "custom": Wert für „Verriegeln“ (true/false, Zahl oder Text).' },
+        cmdUnlockValue: { description: 'Nur lockPreset "custom": Wert für „Entriegeln“.' },
+        cmdOpenValue: { description: 'Nur lockPreset "custom": Wert für „Öffnen“. Leer = kein Öffnen.' },
+        stateLocked: { description: 'Nur lockPreset "custom": Werte von datapoint für „verriegelt“, kommagetrennt.' },
+        stateUnlocked: { description: 'Nur lockPreset "custom": Werte für „entriegelt“, kommagetrennt.' },
+        stateOpen: { description: 'Nur lockPreset "custom": Werte für „geöffnet“ (Falle gezogen), kommagetrennt.' },
+        stateMoving: { description: 'Nur lockPreset "custom": Werte für „fährt“, kommagetrennt.' },
+        stateJammed: { description: 'Nur lockPreset "custom": Werte für „blockiert“, kommagetrennt.' },
+        movingDp: {
+            description:
+                'Optionaler Datenpunkt „Motor läuft“ (HmIP ACTIVITY_STATE, Keymatic DIRECTION); Werte in movingValues.',
+        },
+        movingValues: { description: 'Werte von movingDp, die „fährt“ bedeuten, kommagetrennt (Standard "true,1").' },
+        errorDp: {
+            description: 'Optionaler Fehler-Datenpunkt (HmIP ERROR_JAMMED, Keymatic ERROR) → Zustand „blockiert“.',
+        },
+        errorValues: {
+            description: 'Werte von errorDp, die einen Fehler bedeuten, kommagetrennt (Standard "true,1").',
+        },
+        lastActionDp: {
+            description: 'Text der letzten Aktion (nuki-local activity.lastActionText) für die Zeile „Letzte Aktion“.',
+        },
+        lastUserDp: { description: 'Wer zuletzt bedient hat (nuki-local activity.lastUser).' },
+        lastTimeDp: {
+            description: 'Zeitpunkt der letzten Aktion (ISO-Text oder Zeitstempel), angezeigt als „vor … Minuten“.',
+        },
+        allowLock: { description: 'Knopf „Verriegeln“ anbieten (Standard true).' },
+        allowUnlock: { description: 'Knopf „Entriegeln“ anbieten (Standard true).' },
+        allowOpen: { description: 'Knopf „Öffnen“ anbieten (Standard true, wenn ein Öffnen-Wert existiert).' },
+        confirmOpen: { description: 'Rückfrage vor „Öffnen“ (Standard true — die Tür springt auf).' },
+        confirmUnlock: { description: 'Rückfrage vor „Entriegeln“ (Standard false).' },
+        confirmLock: { description: 'Rückfrage vor „Verriegeln“ (Standard false).' },
+        showLabel: { description: 'Zustandstext (Verriegelt / Entriegelt / Geöffnet / Fährt / Blockiert) anzeigen.' },
+        showIcon: { description: 'Großes Zustandssymbol anzeigen (folgt dem Zustand, nicht wählbar).' },
+        showActions: { description: 'Aktions-Knöpfe anzeigen (compact: Umschalten + Öffnen als Symbol-Knöpfe).' },
+        lockedIcon: {
+            description:
+                'Symbol im Zustand „verriegelt“ (Lucide-Name, Iconify-ID oder iob:<adapter>/<pfad>). Leer = Lock.',
+        },
+        lockedColor: {
+            description:
+                'Farbe im Zustand „verriegelt“ für Symbol, Zustandstext und hervorgehobenen Knopf; am besten var(--accent-…). Leer = grün.',
+        },
+        unlockedIcon: {
+            description:
+                'Symbol im Zustand „entriegelt“ (Lucide-Name, Iconify-ID oder iob:<adapter>/<pfad>). Leer = LockOpen.',
+        },
+        unlockedColor: {
+            description:
+                'Farbe im Zustand „entriegelt“ für Symbol, Zustandstext und hervorgehobenen Knopf; am besten var(--accent-…). Leer = gelb.',
+        },
+        openIcon: {
+            description:
+                'Symbol im Zustand „geöffnet“ (Lucide-Name, Iconify-ID oder iob:<adapter>/<pfad>). Leer = DoorOpen.',
+        },
+        openColor: {
+            description:
+                'Farbe im Zustand „geöffnet“ für Symbol, Zustandstext und hervorgehobenen Knopf; am besten var(--accent-…). Leer = Akzent.',
+        },
+        movingIcon: {
+            description:
+                'Symbol im Zustand „fährt“ (Lucide-Name, Iconify-ID oder iob:<adapter>/<pfad>). Leer = Loader2 drehend.',
+        },
+        movingColor: {
+            description:
+                'Farbe im Zustand „fährt“ für Symbol, Zustandstext und hervorgehobenen Knopf; am besten var(--accent-…). Leer = Akzent.',
+        },
+        jammedIcon: {
+            description:
+                'Symbol im Zustand „blockiert“ (Lucide-Name, Iconify-ID oder iob:<adapter>/<pfad>). Leer = TriangleAlert.',
+        },
+        jammedColor: {
+            description:
+                'Farbe im Zustand „blockiert“ für Symbol, Zustandstext und hervorgehobenen Knopf; am besten var(--accent-…). Leer = rot.',
+        },
+        unknownIcon: {
+            description:
+                'Symbol im Zustand „unbekannt“ (Lucide-Name, Iconify-ID oder iob:<adapter>/<pfad>). Leer = HelpCircle.',
+        },
+        unknownColor: {
+            description:
+                'Farbe im Zustand „unbekannt“ für Symbol, Zustandstext und hervorgehobenen Knopf; am besten var(--accent-…). Leer = grau.',
+        },
+        showLastAction: {
+            description: 'Zeile „Letzte Aktion“ anzeigen, sofern lastActionDp/lastUserDp/lastTimeDp gesetzt sind.',
+        },
+    },
     alarm: {
         sourceMode: {
             description:

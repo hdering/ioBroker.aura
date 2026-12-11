@@ -1,0 +1,371 @@
+// Device detection for the "add device" assistant (src-vis/utils/deviceDetect.ts),
+// built on @iobroker/type-detector. Fixtures follow real object trees:
+//   * Aqara temperature/humidity/pressure sensor modelled as a channel (zigbee)
+//   * Homematic dimmer: device → channel 1 → LEVEL
+//   * devices-adapter alias: folder alias.0.Wohnzimmer → channel Licht (SET/ACTUAL)
+//   * HmIP thermostat, Matter lock, Shelly roller shutter
+//   * a channel with nothing the detector knows (text only)
+// Plus: enums → rooms/functions, translated names, rootIds, no state in two parts.
+//
+//   node tools/tests/device-detect-logic.mjs
+//
+// No dev server needed.
+import { build } from 'esbuild';
+import { pathToFileURL } from 'node:url';
+import { join } from 'node:path';
+import { mkdirSync, rmSync } from 'node:fs';
+
+const cache = join(process.cwd(), 'node_modules', '.cache');
+mkdirSync(cache, { recursive: true });
+const bundle = join(cache, `aura-device-detect-${process.pid}.mjs`);
+await build({
+    entryPoints: ['src-vis/utils/deviceDetect.ts'],
+    bundle: true,
+    platform: 'node',
+    format: 'esm',
+    outfile: bundle,
+    logLevel: 'error',
+});
+const D = await import(pathToFileURL(bundle).href);
+rmSync(bundle, { force: true });
+
+let failed = 0;
+const eq = (name, got, want) => {
+    const g = JSON.stringify(got);
+    const w = JSON.stringify(want);
+    if (g === w) {
+        console.log(`  ok   ${name}`);
+    } else {
+        failed++;
+        console.log(`  FAIL ${name}\n       got  ${g}\n       want ${w}`);
+    }
+};
+
+// ── fixtures ──────────────────────────────────────────────────────────────────
+const objects = {};
+const obj = (id, type, name, common = {}) => {
+    objects[id] = { _id: id, type, common: { name, ...common }, native: {} };
+};
+const st = (id, role, type, common = {}) =>
+    obj(id, 'state', id.split('.').pop(), { role, type, read: true, write: false, ...common });
+
+// Aqara as channel
+obj('zigbee.0.00158d0001', 'channel', { de: 'Bad Klima', en: 'Bath climate' });
+st('zigbee.0.00158d0001.temperature', 'value.temperature', 'number', { unit: '°C' });
+st('zigbee.0.00158d0001.humidity', 'value.humidity', 'number', { unit: '%' });
+st('zigbee.0.00158d0001.pressure', 'value.pressure', 'number', { unit: 'hPa' });
+st('zigbee.0.00158d0001.battery', 'value.battery', 'number', { unit: '%' });
+st('zigbee.0.00158d0001.available', 'indicator.reachable', 'boolean');
+
+// Homematic dimmer: device → channel → states
+obj('hm-rpc.0.MEQ123', 'device', 'Licht Esstisch');
+obj('hm-rpc.0.MEQ123.0', 'channel', 'Wartung');
+st('hm-rpc.0.MEQ123.0.UNREACH', 'indicator.maintenance.unreach', 'boolean');
+obj('hm-rpc.0.MEQ123.1', 'channel', 'Dimmer');
+st('hm-rpc.0.MEQ123.1.LEVEL', 'level.dimmer', 'number', { write: true, unit: '%', min: 0, max: 100 });
+st('hm-rpc.0.MEQ123.1.WORKING', 'indicator.working', 'boolean');
+
+// devices-adapter alias light
+obj('alias.0.Wohnzimmer', 'folder', 'Wohnzimmer');
+obj('alias.0.Wohnzimmer.Licht', 'channel', 'Deckenlicht', { role: 'light' });
+st('alias.0.Wohnzimmer.Licht.SET', 'switch.light', 'boolean', { write: true });
+st('alias.0.Wohnzimmer.Licht.ACTUAL', 'state.light', 'boolean');
+
+// HmIP thermostat
+obj('hmip.0.devices.3014F7', 'device', 'Heizung Bad');
+obj('hmip.0.devices.3014F7.channels', 'channel', 'channels');
+st('hmip.0.devices.3014F7.channels.setPointTemperature', 'level.temperature', 'number', {
+    write: true,
+    unit: '°C',
+});
+st('hmip.0.devices.3014F7.channels.actualTemperature', 'value.temperature', 'number', { unit: '°C' });
+
+// Matter lock
+obj('matter.0.lock1', 'device', 'Haustür');
+st('matter.0.lock1.SET', 'switch.lock', 'boolean', { write: true });
+st('matter.0.lock1.OPEN', 'button', 'boolean', { write: true, read: false });
+
+// Shelly roller
+obj('shelly.0.SHSW-25#1', 'device', 'Rollladen Küche');
+obj('shelly.0.SHSW-25#1.Shutter', 'channel', 'Shutter');
+st('shelly.0.SHSW-25#1.Shutter.Position', 'level.blind', 'number', { write: true, unit: '%' });
+
+// Nothing to recognise
+obj('javascript.0.notes', 'channel', 'Notizen');
+st('javascript.0.notes.text', 'text', 'string', { write: true });
+
+// enums
+obj(
+    'enum.rooms.bathroom',
+    'enum',
+    { de: 'Bad', en: 'Bathroom' },
+    {
+        members: ['zigbee.0.00158d0001', 'hmip.0.devices.3014F7'],
+    },
+);
+obj('enum.rooms.living', 'enum', 'Wohnzimmer', { members: ['alias.0.Wohnzimmer.Licht'] });
+obj('enum.functions.light', 'enum', 'Licht', {
+    members: ['hm-rpc.0.MEQ123.1.LEVEL', 'alias.0.Wohnzimmer.Licht'],
+});
+
+// ── detection ─────────────────────────────────────────────────────────────────
+const all = D.detectDevices(objects);
+const byId = Object.fromEntries(all.map((d) => [d.id, d]));
+const types = (id) => (byId[id]?.parts ?? []).map((p) => p.type);
+const slots = (id, type) => {
+    const p = byId[id]?.parts.find((x) => x.type === type);
+    return p ? Object.fromEntries(p.states.map((s) => [s.name, s.id.split('.').pop()])) : null;
+};
+
+console.log('roots');
+eq(
+    'devices + channels without device, sorted, unmatched dropped',
+    all.map((d) => d.id),
+    [
+        'alias.0.Wohnzimmer.Licht',
+        'hm-rpc.0.MEQ123',
+        'hmip.0.devices.3014F7',
+        'matter.0.lock1',
+        'shelly.0.SHSW-25#1',
+        'zigbee.0.00158d0001',
+    ],
+);
+eq('channel below a device is not a root of its own', !!byId['hm-rpc.0.MEQ123.1'], false);
+eq('Aqara is reported as channel', byId['zigbee.0.00158d0001'].objectType, 'channel');
+eq('HM dimmer is reported as device', byId['hm-rpc.0.MEQ123'].objectType, 'device');
+
+console.log('types and slots');
+eq('Aqara: temperature + pressure', types('zigbee.0.00158d0001').sort(), ['pressure', 'temperature']);
+eq('Aqara temperature slots', slots('zigbee.0.00158d0001', 'temperature'), {
+    ACTUAL: 'temperature',
+    SECOND: 'humidity',
+    BATTERY: 'battery',
+});
+eq(
+    'Aqara mainId is the temperature',
+    byId['zigbee.0.00158d0001'].parts.find((p) => p.type === 'temperature').mainId,
+    'zigbee.0.00158d0001.temperature',
+);
+eq('HM dimmer found through its channel', types('hm-rpc.0.MEQ123'), ['dimmer']);
+eq('HM dimmer SET = LEVEL', slots('hm-rpc.0.MEQ123', 'dimmer')?.SET, 'LEVEL');
+eq('HM dimmer UNREACH from channel 0', slots('hm-rpc.0.MEQ123', 'dimmer')?.UNREACH, 'UNREACH');
+eq('alias light', types('alias.0.Wohnzimmer.Licht'), ['light']);
+eq('alias light slots', slots('alias.0.Wohnzimmer.Licht', 'light'), { SET: 'SET', ON_ACTUAL: 'ACTUAL' });
+eq('HmIP thermostat', types('hmip.0.devices.3014F7'), ['thermostat']);
+eq('HmIP thermostat SET/ACTUAL', slots('hmip.0.devices.3014F7', 'thermostat'), {
+    SET: 'setPointTemperature',
+    ACTUAL: 'actualTemperature',
+});
+eq('Matter lock', types('matter.0.lock1'), ['lock']);
+eq('Matter lock OPEN', slots('matter.0.lock1', 'lock')?.OPEN, 'OPEN');
+eq('Shelly blind', types('shelly.0.SHSW-25#1'), ['blind']);
+eq('state roles are carried', byId['shelly.0.SHSW-25#1'].parts[0].states[0].role, 'level.blind');
+eq(
+    'required flag on the main slot',
+    byId['hm-rpc.0.MEQ123'].parts[0].states.find((s) => s.name === 'SET').required,
+    true,
+);
+
+console.log('no state twice');
+const used = all.flatMap((d) => d.parts.flatMap((p) => p.states.map((s) => s.id)));
+eq('every state in at most one part', used.length, new Set(used).size);
+
+console.log('names, rooms, functions');
+eq('translated name, de', byId['zigbee.0.00158d0001'].name, 'Bad Klima');
+eq(
+    'translated name, en',
+    D.detectDevices(objects, { lang: 'en', rootIds: ['zigbee.0.00158d0001'] })[0].name,
+    'Bath climate',
+);
+eq('plain name', byId['hm-rpc.0.MEQ123'].name, 'Licht Esstisch');
+eq('room at the channel', byId['zigbee.0.00158d0001'].rooms, ['Bad']);
+eq('room in english', D.detectDevices(objects, { lang: 'en', rootIds: ['hmip.0.devices.3014F7'] })[0].rooms, [
+    'Bathroom',
+]);
+eq('function at a state below the device', byId['hm-rpc.0.MEQ123'].funcs, ['Licht']);
+eq(
+    'room + function at the alias channel',
+    [byId['alias.0.Wohnzimmer.Licht'].rooms, byId['alias.0.Wohnzimmer.Licht'].funcs],
+    [['Wohnzimmer'], ['Licht']],
+);
+eq('no enums → empty lists', [byId['matter.0.lock1'].rooms, byId['matter.0.lock1'].funcs], [[], []]);
+eq('objectName falls back to the id', D.objectName({ _id: 'a.0.b.c', type: 'state', common: {} }), 'c');
+
+console.log('options');
+const unmatched = D.detectDevices(objects, { includeUnmatched: true }).find((d) => d.id === 'javascript.0.notes');
+eq('includeUnmatched keeps an empty device', unmatched && unmatched.parts, []);
+eq(
+    'rootIds limits the search',
+    D.detectDevices(objects, { rootIds: ['matter.0.lock1', 'nope.0.x'] }).map((d) => d.id),
+    ['matter.0.lock1'],
+);
+eq(
+    'excludedTypes drops a type',
+    D.detectDevices(objects, { rootIds: ['zigbee.0.00158d0001'], excludedTypes: ['info', 'pressure'] })[0].parts.map(
+        (p) => p.type,
+    ),
+    ['temperature'],
+);
+eq('partState', D.partState(byId['matter.0.lock1'].parts[0], 'SET')?.id, 'matter.0.lock1.SET');
+
+// ── no device functions (found on a real installation, 52k objects) ───────────
+{
+    const o = {};
+    const add = (id, type, name, common = {}) => (o[id] = { _id: id, type, common: { name, ...common }, native: {} });
+    const s = (id, role, type, common = {}) =>
+        add(id, 'state', id.split('.').pop(), { role, type, read: true, write: true, ...common });
+    // Shelly 1 with add-on sensor: calibration offsets, a read-only add-on input
+    add('shelly.0.SHSW-1#98CD#1', 'device', 'Garage Licht');
+    add('shelly.0.SHSW-1#98CD#1.Relay0', 'channel', 'Relay0');
+    s('shelly.0.SHSW-1#98CD#1.Relay0.Switch', 'switch', 'boolean');
+    add('shelly.0.SHSW-1#98CD#1.ext', 'channel', 'ext');
+    s('shelly.0.SHSW-1#98CD#1.ext.temperatureC1', 'value.temperature', 'number', { write: false, unit: '°C' });
+    s('shelly.0.SHSW-1#98CD#1.ext.temperatureOffsetC1', 'level.temperature', 'number', { unit: '°C' });
+    s('shelly.0.SHSW-1#98CD#1.ext.temperatureF1', 'value.temperature', 'number', { write: false, unit: '°F' });
+    s('shelly.0.SHSW-1#98CD#1.ext.switch1', 'switch', 'boolean', { write: false });
+    add('shelly.0.SHSW-1#98CD#1.Sys', 'channel', 'Sys');
+    s('shelly.0.SHSW-1#98CD#1.Sys.eco', 'state', 'boolean');
+    // UniFi network client
+    add('unifi.0.default.clients.8a:f3', 'device', '192.168.188.113');
+    s('unifi.0.default.clients.8a:f3.blocked', 'switch', 'boolean');
+    s('unifi.0.default.clients.8a:f3.blocked2', 'state', 'boolean');
+    s('unifi.0.default.clients.8a:f3.is_online', 'indicator.reachable', 'boolean', { write: false });
+    // trashschedule: read-only bin colours
+    add('trashschedule.0.type', 'channel', 'Typ');
+    s('trashschedule.0.type.papier.color', 'level.color.rgb', 'string', { write: false });
+    // Aura's own browser clients
+    add('aura.0.clients.a286', 'device', 'Macintosh');
+    s('aura.0.clients.a286.speech.volume', 'level.volume', 'number');
+    const detected = D.detectDevices(o);
+    const found = Object.fromEntries(detected.map((d) => [d.id, d.parts.map((p) => p.type)]));
+    eq(
+        'Shelly relay: a socket and a temperature, no thermostat, no socket for eco mode or the add-on input',
+        found['shelly.0.SHSW-1#98CD#1'],
+        ['socket', 'temperature'],
+    );
+    eq(
+        'Shelly add-on: the Celsius reading, not its Fahrenheit twin',
+        detected.find((d) => d.id === 'shelly.0.SHSW-1#98CD#1')?.parts.find((p) => p.type === 'temperature')?.mainId,
+        'shelly.0.SHSW-1#98CD#1.ext.temperatureC1',
+    );
+    eq('UniFi client "blocked" is no socket', found['unifi.0.default.clients.8a:f3'], undefined);
+    eq('read-only bin colour is no colour light', found['trashschedule.0.type'], undefined);
+    eq("Aura's own clients are no devices", found['aura.0.clients.a286'], undefined);
+}
+
+// ── HmIP: one relay = transmitter channel + three virtual channels ───────────
+{
+    const o = {};
+    const add = (id, type, name, common = {}) => (o[id] = { _id: id, type, common: { name, ...common }, native: {} });
+    const s = (id, role, type, common = {}) =>
+        add(id, 'state', id.split('.').pop(), { role, type, read: true, write: false, ...common });
+    // HmIP-BSM as the CCU exposes it: 3 = actual (read-only), 4-6 = virtual receivers, 7 = metering
+    const D0 = 'hm-rpc.1.000860C9A3A241';
+    add(D0, 'device', 'FlurEG.Licht.Schalter');
+    for (const n of [0, 3, 4, 5, 6, 7]) add(`${D0}.${n}`, 'channel', `FlurEG.Licht.Schalter:${n}`);
+    s(`${D0}.0.UNREACH`, 'indicator.unreach', 'boolean');
+    s(`${D0}.3.STATE`, 'state', 'boolean');
+    for (const n of [4, 5, 6]) s(`${D0}.${n}.STATE`, 'switch', 'boolean', { write: true });
+    s(`${D0}.7.POWER`, 'value.power', 'number', { unit: 'W' });
+    s(`${D0}.7.ENERGY_COUNTER`, 'value.power.consumption', 'number', { unit: 'Wh' });
+    const [dev] = D.detectDevices(o);
+    eq(
+        'HmIP-BSM: one switch, not three',
+        dev.parts.map((p) => p.type),
+        ['socket'],
+    );
+    eq(
+        'first virtual channel, actual value and metering',
+        Object.fromEntries(dev.parts[0].states.filter((x) => !x.indicator).map((x) => [x.name, x.id.slice(D0.length)])),
+        { SET: '.4.STATE', ACTUAL: '.3.STATE', ELECTRIC_POWER: '.7.POWER', CONSUMPTION: '.7.ENERGY_COUNTER' },
+    );
+    // Two real relays in one device stay two (each with its own transmitter).
+    const D1 = 'hm-rpc.1.00316080001127';
+    add(D1, 'device', 'BadOG.Licht.Schalter');
+    for (const n of [3, 4, 5, 6, 7, 8, 9, 10]) add(`${D1}.${n}`, 'channel', `c${n}`);
+    s(`${D1}.3.STATE`, 'state', 'boolean');
+    s(`${D1}.7.STATE`, 'state', 'boolean');
+    for (const n of [4, 5, 6, 8, 9, 10]) s(`${D1}.${n}.STATE`, 'switch', 'boolean', { write: true });
+    const two = D.detectDevices(o, { rootIds: [D1] })[0];
+    eq(
+        'two relays stay two',
+        two.parts.map((p) => p.mainId.slice(D1.length)),
+        ['.4.STATE', '.8.STATE'],
+    );
+}
+
+// ── hm-rpc channel types (native.TYPE, deviceProfiles.ts) ─────────────────────
+{
+    const o = {};
+    const add = (id, type, name, nativeType, common = {}) =>
+        (o[id] = { _id: id, type, common: { name, ...common }, native: nativeType ? { TYPE: nativeType } : {} });
+    const s = (id, role, type, common = {}) =>
+        add(id, 'state', id.split('.').pop(), '', { role, type, read: true, write: false, ...common });
+    // HmIP-FAL230-C6: valve outputs, writable STATE with role switch
+    const F = 'hm-rpc.1.000595699CEE37';
+    add(F, 'device', 'FußbodenheizungEG', 'HmIP-FAL230-C6');
+    add(`${F}.0`, 'channel', 'FußbodenheizungEG:0', 'MAINTENANCE');
+    s(`${F}.0.UNREACH`, 'indicator.unreach', 'boolean');
+    s(`${F}.0.OPERATING_VOLTAGE`, 'value.voltage', 'number', { unit: 'V' });
+    add(`${F}.1`, 'channel', 'FußbodenheizungEG:1', 'CLIMATECONTROL_FLOOR_PUMP_TRANSCEIVER');
+    add(`${F}.2`, 'channel', 'FußbodenheizungEG.Schlafzimmer', 'CLIMATECONTROL_FLOOR_TRANSCEIVER');
+    add(`${F}.3`, 'channel', 'FußbodenheizungEG.BadEG', 'CLIMATECONTROL_FLOOR_TRANSCEIVER');
+    for (const n of [1, 2, 3]) {
+        s(`${F}.${n}.STATE`, 'switch', 'boolean', { write: true });
+        s(`${F}.${n}.FROST_PROTECTION`, 'indicator', 'boolean');
+    }
+    // CCU virtual keys: LEVEL per key
+    const R = 'hm-rpc.0.BidCoS-RF';
+    add(R, 'device', 'HM-RCV-50 BidCoS-RF', 'HM-RCV-50');
+    for (const n of [1, 2]) {
+        add(`${R}.${n}`, 'channel', `BidCoS-RF:${n}`, 'VIRTUAL_KEY');
+        s(`${R}.${n}.LEVEL`, 'level', 'number', { write: true });
+    }
+    // window handle and water sensor: STATE with the bare role state
+    const H = 'hm-rpc.1.0007DBE98D9753';
+    add(H, 'device', 'Fenstergriff Bad', 'HmIP-SRH');
+    add(`${H}.1`, 'channel', 'Fenstergriff Bad:1', 'ROTARY_HANDLE_TRANSCEIVER');
+    s(`${H}.1.STATE`, 'state', 'number', { states: { 0: 'CLOSED', 1: 'TILTED', 2: 'OPEN' } });
+    const W = 'hm-rpc.0.MEQ0123456';
+    add(W, 'device', 'Wassermelder Keller', 'HM-Sec-WDS-2');
+    add(`${W}.1`, 'channel', 'Wassermelder Keller:1', 'WATERDETECTIONSENSOR');
+    s(`${W}.1.STATE`, 'state', 'number');
+    // Without native.TYPE the roles decide, as before.
+    const N = 'hm-rpc.1.NONATIVE';
+    add(N, 'device', 'Ohne native', '');
+    add(`${N}.2`, 'channel', 'Ohne native:2', '');
+    s(`${N}.2.STATE`, 'switch', 'boolean', { write: true });
+
+    const devs = D.detectDevices(o, { includeUnmatched: true });
+    const by = (id) => devs.find((d) => d.id === id);
+    eq(
+        'FAL230: valves, not sockets; no voltage part',
+        by(F).parts.map((p) => p.type),
+        ['valve', 'valve', 'valve'],
+    );
+    eq(
+        'FAL230: channel names as labels, default name none',
+        by(F).parts.map((p) => p.label ?? null),
+        [null, 'Schlafzimmer', 'BadEG'],
+    );
+    eq('FAL230: the valve is its STATE', by(F).parts[1].mainId, `${F}.2.STATE`);
+    eq('CCU virtual keys are no device', by(R), undefined);
+    eq(
+        'window handle',
+        by(H).parts.map((p) => p.type),
+        ['windowTilt'],
+    );
+    eq(
+        'water sensor',
+        by(W).parts.map((p) => p.type),
+        ['floodAlarm'],
+    );
+    eq(
+        'without native.TYPE: roles as before',
+        by(N).parts.map((p) => p.type),
+        ['socket'],
+    );
+}
+
+console.log(failed ? `\n${failed} FAILED` : '\nall passed');
+process.exit(failed ? 1 : 0);

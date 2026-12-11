@@ -1,0 +1,619 @@
+/**
+ * Detected device → Aura widgets, for the "add device" assistant.
+ *
+ * `suggestWidgets` turns each part `detectDevices` found (dimmer, thermostat, blind …)
+ * into a finished widget config: main datapoint plus the option keys the widget reads,
+ * filled from the type-detector slots (SET, ACTUAL, ON_SET, TILT_SET …). Measurements a
+ * part carries on the side (humidity of a thermostat, power of a socket) go into the
+ * header of the main widget, a window contact next to a thermostat becomes its window
+ * badge — one device, one tile, wherever the widget can show it (`placement`).
+ * The caller picks the mode: `combined` puts everything that fits into the first tile
+ * (readings in its header, further switches and sensors in its status row), `separate`
+ * makes every part a tile of its own.
+ *
+ * `buildDeviceInsert` turns the chosen suggestions into what the editor inserts, shaped
+ * like a widget preset (`{ widget, groupDefs }`) so it goes through instantiatePreset —
+ * which also hands out fresh ids. One tile is inserted as it is, titled with the device
+ * name; several become a group with even heights. Battery/reachability badge on the
+ * first tile.
+ *
+ * Pure: no stores, no registry, no i18n. Titles come from the caller (`titleFor`).
+ */
+import type { WidgetConfig, WidgetType } from '../types';
+import type { DetectedDevice, DetectedPart, DetectObject } from './deviceDetect';
+import { partState } from './deviceDetect';
+import { detectLockDps, type LockDpEntry } from './lock';
+
+export type DevicePlacement = 'tile' | 'header' | 'badge' | 'status';
+
+/** `combined`: one tile carries what fits; `separate`: one tile per part. */
+export type DeviceInsertMode = 'combined' | 'separate';
+
+export interface WidgetSuggestion {
+    /** Stable within one device: `<partIndex>:<what>`. */
+    key: string;
+    /** type-detector type of the part it comes from. */
+    partType: string;
+    /**
+     * What the widget shows, for the caller's title lookup: a type-detector type
+     * (`dimmer`, `temperature` …) or `slot.<NAME>` for a side measurement (`slot.HUMIDITY`).
+     */
+    labelKey: string;
+    /** Title the user gave the part's channel (Homematic `Kind3`); wins over the labelKey lookup. */
+    title?: string;
+    /** Selected by default. */
+    primary: boolean;
+    /**
+     * Where it ends up: an own `tile`, a value in the `header` of the first tile
+     * (headerItems), the window `badge` of the first tile (windowDp), or an entry of the
+     * first tile's `status` row (statusItems; a switch toggles on click).
+     */
+    placement: DevicePlacement;
+    /** The part has no dedicated widget; this is the generic switch/slider/value fallback. */
+    fallback: boolean;
+    type: WidgetType;
+    datapoint: string;
+    layout?: string;
+    options: Record<string, unknown>;
+    /** Default size in grid cells (the widget's own default size). */
+    w: number;
+    h: number;
+}
+
+// Default sizes, as in the widget registry (defaultW/defaultH). Kept here so this
+// module stays free of React components and can be bundled for the adapter.
+const SIZE: Partial<Record<WidgetType, [number, number]>> = {
+    switch: [8, 4],
+    dimmer: [10, 5],
+    light: [8, 9],
+    shutter: [8, 5],
+    thermostat: [10, 6],
+    lock: [8, 5],
+    value: [8, 4],
+    binarysensor: [8, 4],
+    windowcontact: [8, 4],
+    climate: [10, 6],
+    mediaplayer: [14, 6],
+    camera: [10, 5],
+    slider: [8, 4],
+};
+
+/** Side measurements of a part, shown in the header of its main widget. */
+const SIDE_SLOTS = ['HUMIDITY', 'ELECTRIC_POWER', 'CONSUMPTION', 'VALVE', 'CO2', 'PM25'] as const;
+
+/** Header icon per side measurement (Lucide names). */
+const SIDE_ICON: Record<string, string> = {
+    HUMIDITY: 'Droplets',
+    ELECTRIC_POWER: 'Zap',
+    CONSUMPTION: 'Gauge',
+    VALVE: 'Percent',
+    CO2: 'Wind',
+    PM25: 'Wind',
+};
+
+/**
+ * Most tiles selected by default. Hubs and virtual devices bring dozens of parts (a CCU's
+ * 50 virtual channels, a forecast with one reading per day); the rest is listed unticked.
+ */
+export const MAX_PRESELECTED_TILES = 8;
+
+/** Widest a host tile grows for its header values (grid cells). */
+const HOST_MAX_W = 16;
+
+/** Header icon of a reading that came as a part of its own (Lucide names). */
+const PART_ICON: Record<string, string> = {
+    temperature: 'Thermometer',
+    humidity: 'Droplets',
+    electricity: 'Zap',
+    pressure: 'Gauge',
+    illuminance: 'Sun',
+    fillLevel: 'Percent',
+    flow: 'Waves',
+};
+
+/**
+ * Which tile carries the others in `combined` mode: the device's main control before a
+ * reading — a Shelly plug with its temperature is a switch with a value in its header.
+ */
+const HOST_RANK: WidgetType[] = [
+    'thermostat',
+    'climate',
+    'shutter',
+    'light',
+    'dimmer',
+    'lock',
+    'mediaplayer',
+    'switch',
+    'slider',
+    'camera',
+    'binarysensor',
+    'windowcontact',
+    'value',
+];
+const hostRank = (t: WidgetType) => {
+    const i = HOST_RANK.indexOf(t);
+    return i < 0 ? HOST_RANK.length : i;
+};
+
+/** Status-row look per widget that becomes a status entry (Iconify ids). */
+const STATUS_ICON: Record<string, [string, string]> = {
+    switch: ['mdi:power-plug', 'mdi:power-plug-off'],
+    motion: ['mdi:motion-sensor', 'mdi:motion-sensor-off'],
+    smoke: ['mdi:smoke-detector-alert', 'mdi:smoke-detector'],
+    generic: ['mdi:checkbox-marked-circle', 'mdi:checkbox-blank-circle-outline'],
+    windowcontact: ['mdi:window-open-variant', 'mdi:window-closed-variant'],
+};
+
+/** Widgets that show a window contact as their own badge (windowDp). */
+const WINDOW_HOSTS = new Set<WidgetType>(['thermostat', 'climate', 'shutter']);
+
+const BINARY_SENSOR: Record<string, string> = {
+    motion: 'motion',
+    fireAlarm: 'smoke',
+    coAlarm: 'smoke',
+    floodAlarm: 'flood',
+    contact: 'generic',
+    buttonSensor: 'generic',
+    /** Floor heating valve output (deviceProfiles.ts): open/closed, not switchable. */
+    valve: 'generic',
+};
+
+const LIGHT_TYPES = new Set(['ct', 'hue', 'rgb', 'rgbSingle', 'rgbwSingle', 'cie']);
+
+type Objects = Record<string, DetectObject>;
+
+function unitOf(objects: Objects, id: string | undefined): string | undefined {
+    const u = id ? objects[id]?.common?.unit : undefined;
+    return typeof u === 'string' && u ? u : undefined;
+}
+
+function suggestion(
+    part: DetectedPart,
+    index: number,
+    what: string,
+    type: WidgetType,
+    datapoint: string,
+    options: Record<string, unknown>,
+    extra: Partial<WidgetSuggestion> = {},
+): WidgetSuggestion {
+    const [w, h] = SIZE[type] ?? [8, 4];
+    // Drop empty option values, so the config carries only what was found.
+    const clean: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(options)) if (v !== undefined && v !== '') clean[k] = v;
+    return {
+        key: `${index}:${what}`,
+        partType: part.type,
+        labelKey: part.type,
+        ...(what === 'main' && part.label ? { title: part.label } : {}),
+        primary: true,
+        placement: 'tile',
+        fallback: false,
+        type,
+        datapoint,
+        options: clean,
+        w,
+        h,
+        ...extra,
+    };
+}
+
+/** Generic widget for a part without a dedicated one: writable boolean → switch, writable number → slider, else value. */
+function fallbackFor(objects: Objects, part: DetectedPart, index: number): WidgetSuggestion {
+    const main = objects[part.mainId]?.common;
+    const unit = unitOf(objects, part.mainId);
+    if (main?.write && main.type === 'boolean')
+        return suggestion(part, index, 'main', 'switch', part.mainId, {}, { fallback: true });
+    if (main?.write && main.type === 'number')
+        return suggestion(part, index, 'main', 'slider', part.mainId, { unit }, { fallback: true });
+    return suggestion(part, index, 'main', 'value', part.mainId, { unit }, { fallback: true });
+}
+
+function lightOptions(part: DetectedPart): { datapoint: string; options: Record<string, unknown> } {
+    const id = (n: string) => partState(part, n)?.id;
+    const brightness = id('DIMMER') ?? id('BRIGHTNESS');
+    const colorMode =
+        part.type === 'hue' ? 'hsv' : part.type === 'rgb' ? 'rgb' : part.type === 'rgbSingle' ? 'hex' : 'none';
+    return {
+        datapoint: brightness ?? id('ON') ?? part.mainId,
+        options: {
+            switchDp: id('ON'),
+            brightnessDp: brightness,
+            temperatureDp: id('TEMPERATURE'),
+            effectDp: id('EFFECT'),
+            colorMode,
+            hueDp: part.type === 'hue' ? id('HUE') : undefined,
+            saturationDp: part.type === 'hue' ? id('SATURATION') : undefined,
+            rDp: part.type === 'rgb' ? id('RED') : undefined,
+            gDp: part.type === 'rgb' ? id('GREEN') : undefined,
+            bDp: part.type === 'rgb' ? id('BLUE') : undefined,
+            colorHexDp: part.type === 'rgbSingle' ? id('RGB') : undefined,
+        },
+    };
+}
+
+/** Lock: reuse the lock widget's own detection (presets for Matter, HmIP, Nuki …). */
+function lockSuggestion(objects: Objects, device: DetectedDevice, part: DetectedPart, index: number): WidgetSuggestion {
+    const set = partState(part, 'SET')?.id ?? part.mainId;
+    const entries: LockDpEntry[] = Object.values(objects)
+        .filter((o) => o?.type === 'state' && o._id.startsWith(`${device.id}.`))
+        .map((o) => ({
+            id: o._id,
+            role: o.common?.role,
+            type: o.common?.type,
+            write: o.common?.write as boolean | undefined,
+        }));
+    const found = detectLockDps(set, entries);
+    const { datapoint, ...options } = found;
+    return suggestion(part, index, 'main', 'lock', datapoint ?? set, options);
+}
+
+function partSuggestions(
+    objects: Objects,
+    device: DetectedDevice,
+    part: DetectedPart,
+    index: number,
+): WidgetSuggestion[] {
+    const id = (n: string) => partState(part, n)?.id;
+    const t = part.type;
+    const out: WidgetSuggestion[] = [];
+
+    if (t === 'light') {
+        out.push(suggestion(part, index, 'main', 'switch', id('SET')!, { statusDp: id('ON_ACTUAL') }));
+    } else if (t === 'socket') {
+        out.push(suggestion(part, index, 'main', 'switch', id('SET')!, { statusDp: id('ACTUAL') }));
+    } else if (t === 'dimmer') {
+        out.push(suggestion(part, index, 'main', 'dimmer', id('SET')!, { switchDp: id('ON_SET') }));
+    } else if (LIGHT_TYPES.has(t)) {
+        const { datapoint, options } = lightOptions(part);
+        out.push(suggestion(part, index, 'main', 'light', datapoint, options));
+    } else if (t === 'thermostat') {
+        const set = id('SET') ?? id('SET_HEATING');
+        if (set) {
+            out.push(
+                suggestion(part, index, 'main', 'thermostat', set, {
+                    actualDatapoint: id('ACTUAL'),
+                }),
+            );
+        } else out.push(fallbackFor(objects, part, index));
+    } else if (t === 'blind') {
+        const set = id('SET')!;
+        const actual = id('ACTUAL');
+        out.push(
+            suggestion(part, index, 'main', 'shutter', set, {
+                actualPositionDp: actual && actual !== set ? actual : undefined,
+                stopDp: id('STOP'),
+                tiltDp: id('TILT_SET'),
+                actualTiltDp: id('TILT_ACTUAL'),
+                directionDp: id('DIRECTION'),
+            }),
+        );
+    } else if (t === 'lock') {
+        out.push(lockSuggestion(objects, device, part, index));
+    } else if (t === 'window' || t === 'door') {
+        const actual = id('ACTUAL')!;
+        const preset = objects[actual]?.common?.type === 'boolean' ? 'boolean' : 'hmip';
+        out.push(suggestion(part, index, 'main', 'windowcontact', actual, { statePreset: preset }));
+    } else if (t === 'windowTilt') {
+        out.push(suggestion(part, index, 'main', 'windowcontact', id('ACTUAL')!, { statePreset: 'hmip' }));
+    } else if (t in BINARY_SENSOR) {
+        out.push(
+            suggestion(part, index, 'main', 'binarysensor', part.mainId, {
+                sensorType: BINARY_SENSOR[t],
+            }),
+        );
+    } else if (t === 'temperature') {
+        const actual = id('ACTUAL')!;
+        const second = id('SECOND');
+        // Temperature with humidity (SECOND) is a room climate: the climate widget shows both.
+        // A pressure part of the same device joins it in mergeClimate().
+        if (second) {
+            out.push(
+                suggestion(part, index, 'main', 'climate', actual, {
+                    humidityDatapoint: second,
+                    unit: unitOf(objects, actual),
+                }),
+            );
+        } else out.push(suggestion(part, index, 'main', 'value', actual, { unit: unitOf(objects, actual) }));
+    } else if (t === 'humidity' || t === 'illuminance' || t === 'fillLevel' || t === 'flow' || t === 'pressure') {
+        out.push(suggestion(part, index, 'main', 'value', part.mainId, { unit: unitOf(objects, part.mainId) }));
+    } else if (t === 'percentage' || t === 'slider' || t === 'volume' || t === 'volumeGroup') {
+        out.push(suggestion(part, index, 'main', 'slider', id('SET')!, { unit: unitOf(objects, id('SET')) }));
+    } else if (t === 'media') {
+        out.push(
+            suggestion(part, index, 'main', 'mediaplayer', id('STATE')!, {
+                playStateDp: id('STATE'),
+                playDp: id('PLAY'),
+                pauseDp: id('PAUSE'),
+                stopDp: id('STOP'),
+                nextDp: id('NEXT'),
+                prevDp: id('PREV'),
+                shuffleDp: id('SHUFFLE'),
+                repeatDp: id('REPEAT'),
+                artistDp: id('ARTIST'),
+                albumDp: id('ALBUM'),
+                titleDp: id('TITLE'),
+                coverDp: id('COVER'),
+                mediaLengthDp: id('DURATION'),
+                mediaProgressDp: id('ELAPSED'),
+                volumeDp: id('VOLUME'),
+                muteDp: id('MUTE'),
+            }),
+        );
+    } else if (t === 'camera') {
+        out.push(
+            suggestion(part, index, 'main', 'camera', '', {
+                streamUrlMode: 'datapoint',
+                streamUrlDp: id('URL'),
+            }),
+        );
+    } else if (t === 'electricity') {
+        const power = id('ELECTRIC_POWER') ?? id('CONSUMPTION') ?? part.mainId;
+        out.push(suggestion(part, index, 'main', 'value', power, { unit: unitOf(objects, power) }));
+    } else {
+        out.push(fallbackFor(objects, part, index));
+    }
+
+    // Side measurements: a value in the main widget's header. Skip what the main widget shows already.
+    const shown = new Set<string>();
+    for (const s of out) {
+        shown.add(s.datapoint);
+        for (const v of Object.values(s.options)) if (typeof v === 'string') shown.add(v);
+    }
+    for (const slot of SIDE_SLOTS) {
+        const sid = id(slot);
+        if (!sid || shown.has(sid)) continue;
+        out.push(
+            suggestion(
+                part,
+                index,
+                slot,
+                'value',
+                sid,
+                { unit: unitOf(objects, sid) },
+                { labelKey: `slot.${slot}`, placement: 'header' },
+            ),
+        );
+    }
+    return out;
+}
+
+/** Aqara & co.: the detector reports pressure as a part of its own — fold it into the climate widget. */
+function mergeClimate(list: WidgetSuggestion[]): WidgetSuggestion[] {
+    const climate = list.find((s) => s.type === 'climate');
+    const pressure = list.find((s) => s.partType === 'pressure' && s.labelKey === 'pressure');
+    if (!climate || !pressure || climate.options.pressureDatapoint) return list;
+    climate.options.pressureDatapoint = pressure.datapoint;
+    return list.filter((s) => s !== pressure);
+}
+
+/**
+ * `separate`: every suggestion a tile. `combined`: the main control hosts the rest — a
+ * window contact next to a thermostat, climate or shutter becomes its badge, readings go
+ * into its header, further switches and sensors into its status row; what cannot be shown
+ * there (a second dimmer, a volume slider) stays a tile and the device becomes a group.
+ * Header values need a tile to sit in — without one they stay tiles of their own.
+ */
+function placeOnHost(list: WidgetSuggestion[], mode: DeviceInsertMode): WidgetSuggestion[] {
+    if (mode === 'separate') {
+        for (const s of list) s.placement = 'tile';
+    } else {
+        const tiles = list.filter((s) => s.placement === 'tile');
+        const host = tiles.reduce<WidgetSuggestion | undefined>(
+            (best, s) => (!best || hostRank(s.type) < hostRank(best.type) ? s : best),
+            undefined,
+        );
+        if (host) {
+            // The host first: buildDeviceInsert hangs everything on the first tile.
+            list.splice(list.indexOf(host), 1);
+            list.unshift(host);
+            let badge = false;
+            for (const s of list) {
+                if (s === host || s.placement !== 'tile') continue;
+                if (s.type === 'windowcontact' && WINDOW_HOSTS.has(host.type) && !badge) {
+                    s.placement = 'badge';
+                    badge = true;
+                } else if (s.type === 'value') s.placement = 'header';
+                else if (s.type === 'switch' || s.type === 'binarysensor' || s.type === 'windowcontact')
+                    s.placement = 'status';
+            }
+        }
+    }
+    if (!list.some((s) => s.placement === 'tile')) {
+        for (const s of list) s.placement = 'tile';
+    }
+    let tileCount = 0;
+    for (const s of list) {
+        if (s.placement === 'tile' && ++tileCount > MAX_PRESELECTED_TILES) s.primary = false;
+    }
+    return list;
+}
+
+/**
+ * The mode a device starts in: several equal controls (two relays, three dimmers) are
+ * separate tiles — one switch in another's status row is not what a two-gang actuator
+ * is; everything else is combined into one tile.
+ */
+export function defaultInsertMode(device: DetectedDevice, objects: Objects): DeviceInsertMode {
+    const all = suggestWidgets(device, objects, 'separate');
+    const controls = all.filter((s) => s.type !== 'value' && s.type !== 'binarysensor' && s.type !== 'windowcontact');
+    // A device of sensors only (six floor heating valves) counts its sensors instead.
+    const types = (controls.length ? controls : all.filter((s) => s.type === 'binarysensor')).map((s) => s.type);
+    return new Set(types).size < types.length ? 'separate' : 'combined';
+}
+
+/**
+ * All widgets the assistant offers for one device; in `combined` mode the host first.
+ * Without a mode, the device's default (defaultInsertMode).
+ */
+export function suggestWidgets(device: DetectedDevice, objects: Objects, mode?: DeviceInsertMode): WidgetSuggestion[] {
+    const list = device.parts.flatMap((part, i) => partSuggestions(objects, device, part, i));
+    return placeOnHost(mergeClimate(list), mode ?? defaultInsertMode(device, objects));
+}
+
+/** Battery and reachability of a device, as the common badge options every widget reads. */
+export function deviceStatusOptions(device: DetectedDevice): Record<string, unknown> {
+    const out: Record<string, unknown> = {};
+    for (const part of device.parts) {
+        const unreach = partState(part, 'UNREACH')?.id;
+        if (unreach && !out.unreachDp) out.unreachDp = unreach;
+        const lowbat = partState(part, 'LOWBAT')?.id;
+        if (lowbat && !out.batteryDp) out.batteryDp = lowbat;
+    }
+    if (!out.batteryDp) {
+        for (const part of device.parts) {
+            const pct = partState(part, 'BATTERY')?.id;
+            if (pct) {
+                out.batteryDp = pct;
+                out.batteryMode = 'percent';
+                break;
+            }
+        }
+    }
+    return out;
+}
+
+export interface BuildDeviceInsertOptions {
+    /** Several tiles side by side (`row`, default) or one below the other (`column`). */
+    orientation?: 'row' | 'column';
+    /** Title of the single tile or the group; default the device name. */
+    title?: string;
+    /** Title of a tile inside a group, e.g. a translated `labelKey`. Default: the labelKey; repeated titles get numbered. */
+    titleFor?: (s: WidgetSuggestion) => string;
+}
+
+/** What the chosen suggestions turn into: one widget, or a group of several. */
+export function insertShape(chosen: WidgetSuggestion[]): 'single' | 'group' | 'none' {
+    const tiles = chosen.filter((s) => s.placement === 'tile').length || chosen.length;
+    return tiles === 0 ? 'none' : tiles === 1 ? 'single' : 'group';
+}
+
+/**
+ * The chosen suggestions as the editor inserts them, shaped like a widget preset.
+ * Ids are placeholders — insert it through instantiatePreset, which replaces them.
+ */
+export function buildDeviceInsert(
+    device: DetectedDevice,
+    chosen: WidgetSuggestion[],
+    opts: BuildDeviceInsertOptions = {},
+): { widget: WidgetConfig; groupDefs: Record<string, WidgetConfig[]> } {
+    let tiles = chosen.filter((s) => s.placement === 'tile');
+    let extras = chosen.filter((s) => s.placement !== 'tile');
+    // Nothing to host header values or badges: they become tiles of their own.
+    if (!tiles.length) {
+        tiles = chosen;
+        extras = [];
+    }
+    const title = opts.title ?? device.name;
+
+    // The first tile carries the device's status badges, header values and window badge.
+    const hostOptions: Record<string, unknown> = { ...tiles[0].options, ...deviceStatusOptions(device) };
+    const header = extras.filter((s) => s.placement === 'header');
+    // Header values share the title row: two cells more per value, so the title and all values fit
+    // (measured on a real flush switch: at the default 8 cells, title and power left no room for energy).
+    if (header.length) tiles[0] = { ...tiles[0], w: Math.min(tiles[0].w + 2 * header.length, HOST_MAX_W) };
+    if (header.length) {
+        hostOptions.headerItems = header.map((s, i) => {
+            const item: Record<string, unknown> = {
+                id: `dev-hdr-${i}`,
+                source: 'dp',
+                slot: 'r1-right',
+                dp: s.datapoint,
+            };
+            if (typeof s.options.unit === 'string') item.unit = s.options.unit;
+            const slot = s.labelKey.startsWith('slot.') ? s.labelKey.slice(5) : '';
+            const icon = SIDE_ICON[slot] ?? PART_ICON[s.partType];
+            if (icon) item.icon = icon;
+            return item;
+        });
+    }
+    const status = extras.filter((s) => s.placement === 'status');
+    if (status.length) {
+        hostOptions.statusItems = status.map((s, i) => {
+            const label = s.title || opts.titleFor?.(s) || s.labelKey;
+            const look = s.type === 'binarysensor' ? String(s.options.sensorType ?? 'generic') : (s.type as string);
+            const [icon, iconInactive] = STATUS_ICON[look] ?? STATUS_ICON.generic;
+            const item: Record<string, unknown> = {
+                id: `dev-st-${i}`,
+                dp: s.datapoint,
+                icon,
+                iconInactive,
+                label,
+                labelInactive: label,
+            };
+            if (s.type === 'switch') {
+                // Shown from the actual value where the device has one, written to the switch.
+                const actual = s.options.statusDp;
+                if (typeof actual === 'string' && actual) {
+                    item.dp = actual;
+                    item.writeDp = s.datapoint;
+                }
+                item.action = 'toggle';
+            }
+            // HmIP window states: 0 closed, 1 tilted, 2 open.
+            if (s.type === 'windowcontact' && s.options.statePreset === 'hmip') item.activeValues = '1,2';
+            return item;
+        });
+    }
+    const badge = extras.find((s) => s.placement === 'badge');
+    if (badge) hostOptions.windowDp = badge.datapoint;
+
+    const toWidget = (s: WidgetSuggestion, i: number, gridPos: WidgetConfig['gridPos'], t: string): WidgetConfig => {
+        const w: WidgetConfig = {
+            id: `dev-child-${i}`,
+            type: s.type,
+            title: t,
+            datapoint: s.datapoint,
+            gridPos,
+            options: i === 0 ? hostOptions : { ...s.options },
+        };
+        if (s.layout) w.layout = s.layout as WidgetConfig['layout'];
+        return w;
+    };
+
+    if (tiles.length === 1) {
+        const s = tiles[0];
+        const widget = toWidget(s, 0, { x: 0, y: 0, w: s.w, h: s.h }, title);
+        widget.id = 'dev-widget';
+        return { widget, groupDefs: {} };
+    }
+
+    // Child titles; the same one twice (two relays) gets numbered: "Steckdose 1", "Steckdose 2".
+    const raw = tiles.map((s) => s.title || opts.titleFor?.(s) || s.labelKey);
+    const seen = new Map<string, number>();
+    const childTitles = raw.map((r) => {
+        if (raw.filter((x) => x === r).length < 2) return r;
+        const n = (seen.get(r) ?? 0) + 1;
+        seen.set(r, n);
+        return `${r} ${n}`;
+    });
+
+    // Several tiles: even heights in a row, even widths in a column, so they line up.
+    const orientation = opts.orientation ?? 'row';
+    const rowH = Math.max(...tiles.map((s) => s.h));
+    const colW = Math.max(...tiles.map((s) => s.w));
+    let x = 0;
+    let y = 0;
+    let maxW = 0;
+    let maxH = 0;
+    const children = tiles.map((s, i) => {
+        const gridPos = orientation === 'row' ? { x, y: 0, w: s.w, h: rowH } : { x: 0, y, w: colW, h: s.h };
+        if (orientation === 'row') x += s.w;
+        else y += s.h;
+        maxW = Math.max(maxW, gridPos.x + gridPos.w);
+        maxH = Math.max(maxH, gridPos.y + gridPos.h);
+        return toWidget(s, i, gridPos, childTitles[i]);
+    });
+    const defId = 'dev-def';
+    return {
+        widget: {
+            id: 'dev-group',
+            type: 'group',
+            title,
+            datapoint: '',
+            // One cell of inset on the right, two rows for the title bar; the group hugs its children anyway.
+            gridPos: { x: 0, y: 0, w: maxW + 1, h: maxH + 2 },
+            options: { defId },
+        },
+        groupDefs: { [defId]: children },
+    };
+}

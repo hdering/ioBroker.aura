@@ -23,6 +23,8 @@ const REL = 'climateControl.temperatureControl.operationModes.{mode}.setpoints.r
 const ROOT_A = 'daikin-cloud.0.dev-a';
 const ROOT_B = 'daikin-cloud.0.dev-b';
 
+const CHIP_URL = 'http://192.0.2.25/YamahaExtendedControl/v1/main/setInput?input=server';
+
 const withMode = (root, slug) => `${root}.${REL}`.replace('{mode}', slug);
 const MISSING = [
     ...SLUGS.filter((s) => s !== 'cooling').map((s) => withMode(ROOT_A, s)),
@@ -33,6 +35,10 @@ const MISSING = [
     // Row-action templates of the status overview (#1008) — never real ids.
     '{id}',
     '0_userdata.0.{device}.reminder',
+    // A separator row's synthetic id and a URL in a chip (forum, v1.20.1) — an
+    // adapter that is asked reports them missing; the check must not ask.
+    'divider:1',
+    CHIP_URL,
 ];
 
 const widget = (id, root, deviceType) => ({
@@ -78,6 +84,24 @@ const LAYOUT = {
                                     { label: 'Mark', targetDp: '0_userdata.0.{device}.reminder', value: '1' },
                                 ],
                             },
+                        },
+                        // Static list with a separator row: `divider:1` is no datapoint.
+                        {
+                            id: 'list-div',
+                            type: 'list',
+                            title: 'list-div',
+                            layout: 'default',
+                            gridPos: { x: 0, y: 16, w: 10, h: 6 },
+                            options: { entries: [{ id: 'divider:1', divider: true }] },
+                        },
+                        // Frame chip whose write DP holds a URL: reported, but as a URL.
+                        {
+                            id: 'url-chip',
+                            type: 'value',
+                            title: 'url-chip',
+                            layout: 'default',
+                            gridPos: { x: 0, y: 22, w: 4, h: 2 },
+                            options: { chips: [{ id: 'c1', label: 'Server', dp: CHIP_URL }] },
                         },
                     ],
                 },
@@ -125,16 +149,26 @@ try {
     const rows = await page.locator('[data-aura-broken-row]').allInnerTexts();
     // Row text starts with the widget title, directly followed by "· <type>".
     const has = (id) => rows.some((r) => r.split('·')[0].trim() === id);
-    check('two references reported', rows.length === 2, JSON.stringify(rows));
+    check('three references reported', rows.length === 3, JSON.stringify(rows));
     check('device A (owns the cooling setpoint) is not reported', !has('dev-a'), JSON.stringify(rows));
     check('device B (no variant at all) is reported', has('dev-b'), JSON.stringify(rows));
     check('device B without a profile is reported too', has('dev-b-custom'), JSON.stringify(rows));
     check(
         'the row shows the id as configured, with {mode}',
-        rows.every((r) => r.includes('{mode}')),
+        rows.filter((r) => !r.startsWith('url-chip')).every((r) => r.includes('{mode}')),
         JSON.stringify(rows),
     );
     check('status overview row-action placeholders are not reported', !has('status'), JSON.stringify(rows));
+    check('list separator row is not reported', !has('list-div'), JSON.stringify(rows));
+    check('URL in a chip is reported', has('url-chip'), JSON.stringify(rows));
+    const kinds = await page
+        .locator('[data-aura-broken-kind]')
+        .evaluateAll((els) => els.map((e) => e.getAttribute('data-aura-broken-kind')));
+    check(
+        'URL row is marked as url, the rest as missing',
+        kinds.filter((k) => k === 'url').length === 1 && kinds.filter((k) => k === 'missing').length === 2,
+        JSON.stringify(kinds),
+    );
     check('no page errors', pageErrors.length === 0, pageErrors.join(' | '));
 } finally {
     await browser.close();

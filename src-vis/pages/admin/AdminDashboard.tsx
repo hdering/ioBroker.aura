@@ -335,8 +335,18 @@ function BrokenDpTable({ rows, onReplace }: { rows: BrokenRef[]; onReplace: (dp:
                         <td className="px-3 py-1.5 font-mono" style={{ color: 'var(--text-secondary)' }}>
                             {ref.field}
                         </td>
-                        <td className="px-3 py-1.5 font-mono" style={{ color: 'var(--accent-red)' }}>
-                            {ref.dp}
+                        <td className="px-3 py-1.5" data-aura-broken-kind={ref.kind ?? 'missing'}>
+                            <span
+                                className="font-mono"
+                                style={{ color: ref.kind === 'url' ? 'var(--accent-yellow)' : 'var(--accent-red)' }}
+                            >
+                                {ref.dp}
+                            </span>
+                            {ref.kind === 'url' && (
+                                <div className="mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                                    {t('dashboard.brokenDps.urlHint')}
+                                </div>
+                            )}
                         </td>
                         <td className="px-3 py-1.5 text-right whitespace-nowrap">
                             <button

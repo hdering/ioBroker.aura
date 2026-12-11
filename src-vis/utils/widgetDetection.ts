@@ -69,6 +69,9 @@ export function detectType(dp: DatapointEntry): { type: WidgetType; unit?: strin
     if (role.includes('value.battery') || (role.includes('battery') && dp.type === 'number'))
         return { type: 'value', unit: unit || '%' };
 
+    // Door lock (#1092): the type-detector lock (Matter, aliases, HM Keymatic)
+    if (role === 'switch.lock') return { type: 'lock' };
+
     // Window / door contact sensor
     if (role.includes('sensor.window') || role.includes('sensor.door')) return { type: 'windowcontact' };
 

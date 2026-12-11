@@ -1,0 +1,448 @@
+/**
+ * Device detection for the "add device" assistant (and later the start templates, #1089).
+ *
+ * Wraps `@iobroker/type-detector` — the same role/structure based detection material,
+ * matter, alexa and the devices adapter use — so Aura does not keep its own mapping of
+ * roles to device kinds. Input is the plain object map (states, channels, devices and
+ * enums); output is one entry per physical device with every detected part, e.g. an
+ * Aqara sensor in a channel → `temperature {ACTUAL, SECOND, BATTERY}` + `pressure`.
+ *
+ * Pure: no stores, no React, no socket — it is bundled for the adapter as well.
+ * Detection runs once when a device is inserted; nothing here is evaluated at render time.
+ */
+import { ChannelDetector, Types, type DetectOptions } from '@iobroker/type-detector';
+import { channelLabel, channelProfile, deviceWithoutFunction } from './deviceProfiles';
+
+/** The slice of an ioBroker object the detection reads. */
+export interface DetectObject {
+    _id: string;
+    type: string;
+    common?: {
+        name?: string | Record<string, string>;
+        role?: string;
+        type?: string;
+        members?: string[];
+        [key: string]: unknown;
+    };
+    [key: string]: unknown;
+}
+
+export interface DetectedState {
+    /** Name of the slot in the type-detector pattern, e.g. `SET`, `ACTUAL`, `BATTERY`. */
+    name: string;
+    id: string;
+    role?: string;
+    /** The pattern needs this state to recognise the type. */
+    required: boolean;
+    /** A small status flag (battery low, unreachable …) rather than a value of its own. */
+    indicator: boolean;
+}
+
+export interface DetectedPart {
+    /** type-detector type, e.g. `dimmer`, `temperature`, `blind`, `lock`. */
+    type: string;
+    /** The state that carries the part: the first required slot that was found. */
+    mainId: string;
+    /** Only the slots a state was found for. */
+    states: DetectedState[];
+    /** Name the user gave the part's channel (Homematic: `Kind3`), for the widget title. */
+    label?: string;
+}
+
+export interface DetectedDevice {
+    /** The device (or, without one above, the channel) the parts were found in. */
+    id: string;
+    name: string;
+    objectType: 'device' | 'channel';
+    rooms: string[];
+    funcs: string[];
+    parts: DetectedPart[];
+}
+
+export interface DetectDevicesOptions {
+    /** Language for `common.name` objects; falls back to en, de, then the first one. */
+    lang?: string;
+    /** Only look at these device/channel ids (and what lies below them). Default: all. */
+    rootIds?: string[];
+    /** Keep devices without any detected part (for a greyed-out "nothing recognised" row). */
+    includeUnmatched?: boolean;
+    /** type-detector types to skip. Default: DEFAULT_EXCLUDED_TYPES. */
+    excludedTypes?: string[];
+}
+
+/**
+ * Types that are no device function of their own: `info` is the catch-all for leftover
+ * states; buttons are actions (reboot, update, the 50 virtual keys of a CCU); positions and
+ * weather data (and its icons) have widgets of their own. Measured on a real installation (52k objects):
+ * with them, 437 action buttons became switch tiles and a weather adapter 102 tiles.
+ */
+export const DEFAULT_EXCLUDED_TYPES: string[] = [
+    Types.info,
+    Types.button,
+    Types.buttonSensor,
+    Types.location,
+    Types.locationOne,
+    Types.weatherCurrent,
+    Types.weatherForecast,
+    Types.chart,
+    Types.image,
+];
+
+/**
+ * Adapter namespaces that hold no devices: Aura's own per-browser remote control
+ * (`aura.0.clients.*` — idle, navigation, speech volume) came up as 112 "devices".
+ */
+const IGNORED_NAMESPACES = ['aura.'];
+
+/** Roles that make the type-detector offer a control. */
+const CONTROL_ROLE = /^(switch|level)(\.|$)/;
+
+/**
+ * States that carry a control role but are no device function: a calibration offset
+ * (Shelly `ext.temperatureOffsetC1`, level.temperature) made every Shelly relay with an
+ * add-on sensor a thermostat; UniFi's `blocked` (switch: lock a WLAN client out) made 161
+ * network clients sockets; alexa2 keeps settings in `#`-states (`#includeInAllQuery`).
+ */
+const IGNORED_STATE_NAME = /offset|^blocked$|^#/i;
+
+/**
+ * Leaves out what must not reach the detector (see above), controls on a read-only state
+ * and writable flags without a role:
+ * a switch or colour that cannot be written is a reading (trashschedule's bin colours as
+ * colour lights, Shelly's `ext.switch1` as a socket). Without them the detector can still
+ * pick the sensor type for the same state.
+ */
+function detectable(objects: Record<string, DetectObject>): Record<string, DetectObject> {
+    const out: Record<string, DetectObject> = {};
+    for (const id in objects) {
+        const obj = objects[id];
+        if (IGNORED_NAMESPACES.some((ns) => id.startsWith(ns))) continue;
+        if (obj?.type === 'state') {
+            // The main state of a channel the adapter profile names a reading (floor heating
+            // valves): detectDevices adds it as that part; the detector would make it a socket.
+            const profile = channelProfile(objects[parentId(id)]);
+            if (profile?.kind === 'reading' && id.endsWith(`.${profile.state}`)) continue;
+            const role = obj.common?.role ?? '';
+            if (CONTROL_ROLE.test(role)) {
+                if (obj.common?.write === false) continue;
+                if (IGNORED_STATE_NAME.test(id.slice(id.lastIndexOf('.') + 1))) continue;
+            }
+            // A writable boolean with the bare role `state` is the detector's fallback for a
+            // socket: settings and flags (Shelly `Sys.eco`, PoE per switch port, ping's
+            // `browse.running`) — 119 of 246 sockets on that installation. Real relays carry
+            // a switch role (Shelly `Relay0.Switch`, Homematic `STATE`, Tasmota `POWER`).
+            if (role === 'state' && obj.common?.type === 'boolean' && obj.common?.write !== false) continue;
+            // The same reading in °F next to °C (Shelly add-on: temperatureF1 beside
+            // temperatureC1): keep the Celsius one, the detector otherwise took either.
+            if (obj.common?.unit === '°F') {
+                const cut = id.lastIndexOf('.') + 1;
+                const name = id.slice(cut);
+                const f = name.lastIndexOf('F');
+                const twin =
+                    f >= 0 ? objects[`${id.slice(0, cut)}${name.slice(0, f)}C${name.slice(f + 1)}`] : undefined;
+                if (twin?.common?.unit === '°C') continue;
+            }
+        }
+        out[id] = obj;
+    }
+    return out;
+}
+
+/** Picks the name in `lang` from a plain or translated `common.name`; falls back to the id's last segment. */
+export function objectName(obj: DetectObject | undefined, lang = 'de', fallbackId = ''): string {
+    const n = obj?.common?.name;
+    const id = obj?._id ?? fallbackId;
+    if (typeof n === 'string' && n.trim()) return n;
+    if (n && typeof n === 'object') {
+        const pick = n[lang] ?? n.en ?? n.de ?? Object.values(n).find((v) => typeof v === 'string' && v.trim());
+        if (pick) return pick;
+    }
+    return id.split('.').pop() ?? id;
+}
+
+function parentId(id: string): string {
+    const i = id.lastIndexOf('.');
+    return i > 0 ? id.slice(0, i) : '';
+}
+
+function hasDeviceAncestor(objects: Record<string, DetectObject>, id: string): boolean {
+    for (let p = parentId(id); p; p = parentId(p)) {
+        if (objects[p]?.type === 'device') return true;
+    }
+    return false;
+}
+
+/** memberId → room/function labels, from `enum.rooms.*` and `enum.functions.*`. */
+function buildEnumIndex(
+    objects: Record<string, DetectObject>,
+    lang: string,
+): Map<string, { rooms: string[]; funcs: string[] }> {
+    const index = new Map<string, { rooms: string[]; funcs: string[] }>();
+    for (const obj of Object.values(objects)) {
+        if (obj?.type !== 'enum') continue;
+        const isRoom = obj._id.startsWith('enum.rooms.');
+        const isFunc = obj._id.startsWith('enum.functions.');
+        if (!isRoom && !isFunc) continue;
+        const members = obj.common?.members;
+        if (!Array.isArray(members) || !members.length) continue;
+        const label = objectName(obj, lang);
+        for (const member of members) {
+            let entry = index.get(member);
+            if (!entry) index.set(member, (entry = { rooms: [], funcs: [] }));
+            (isRoom ? entry.rooms : entry.funcs).push(label);
+        }
+    }
+    return index;
+}
+
+/** Rooms/functions of a device: enum members at the device, above it, or at any state found in it. */
+function enumsFor(
+    index: Map<string, { rooms: string[]; funcs: string[] }>,
+    rootId: string,
+    stateIds: string[],
+): { rooms: string[]; funcs: string[] } {
+    const rooms = new Set<string>();
+    const funcs = new Set<string>();
+    const add = (id: string) => {
+        const e = index.get(id);
+        if (!e) return;
+        e.rooms.forEach((r) => rooms.add(r));
+        e.funcs.forEach((f) => funcs.add(f));
+    };
+    for (let p = rootId; p; p = parentId(p)) add(p);
+    for (const id of stateIds) {
+        // State and the channels between it and the device root.
+        for (let p = id; p && p.length > rootId.length; p = parentId(p)) add(p);
+    }
+    return { rooms: [...rooms].sort(), funcs: [...funcs].sort() };
+}
+
+/** Index of a numbered channel (`hm-rpc.1.0008…A241.4` → 4), else -1. */
+function channelIndex(channelId: string): number {
+    const last = channelId.slice(channelId.lastIndexOf('.') + 1);
+    return /^\d+$/.test(last) ? Number(last) : -1;
+}
+
+/**
+ * Homematic IP actuators carry one relay (or dimmer, shutter) as a transmitter channel with
+ * the read-only actual value and three virtual receiver channels right after it, each with a
+ * writable copy (HmIP-BSM: `3.STATE` read-only, `4.STATE`…`6.STATE` writable). The detector
+ * sees three sockets; it is one. Keeps the first virtual channel, adds the transmitter's value
+ * as ACTUAL, and hands the device's power metering (its own channel) to that part.
+ * Read from the unfiltered objects: the read-only transmitter state is left out of detection.
+ */
+function mergeVirtualChannels(all: Record<string, DetectObject>, rootId: string, parts: DetectedPart[]): void {
+    /** The transmitter state for a part's main state, if the part sits in a virtual channel. */
+    const transmitterOf = (part: DetectedPart): string | null => {
+        const channel = parentId(part.mainId);
+        const name = part.mainId.slice(channel.length + 1);
+        const n = channelIndex(channel);
+        if (n < 1) return null;
+        const base = parentId(channel);
+        for (let k = 1; k <= 3 && n - k >= 0; k++) {
+            const t = all[`${base}.${n - k}.${name}`];
+            if (t?.type === 'state' && t.common?.write === false) return t._id;
+            // Every channel between the transmitter and this one is a writable copy as well.
+            if (all[`${base}.${n - k}.${name}`]?.common?.write !== true) return null;
+        }
+        return null;
+    };
+    // Lowest channel first: the first virtual channel is the one kept. A copy may come out
+    // as another type (a channel in the "light" function enum is a light, its twins sockets).
+    const byChannel = [...parts].sort((a, b) => channelIndex(parentId(a.mainId)) - channelIndex(parentId(b.mainId)));
+    const seen = new Set<string>();
+    const drop = new Set<DetectedPart>();
+    for (const part of byChannel) {
+        const tx = transmitterOf(part);
+        if (!tx) continue;
+        if (seen.has(tx)) {
+            drop.add(part);
+            continue;
+        }
+        seen.add(tx);
+        // The light pattern names its actual value ON_ACTUAL, the others ACTUAL.
+        const actualSlot = part.type === 'light' ? 'ON_ACTUAL' : 'ACTUAL';
+        if (!partState(part, actualSlot)) {
+            part.states.push({
+                name: actualSlot,
+                id: tx,
+                role: all[tx]?.common?.role,
+                required: false,
+                indicator: false,
+            });
+        }
+    }
+    if (!drop.size) return;
+    parts.splice(0, parts.length, ...parts.filter((p) => !drop.has(p)));
+
+    // The power metering lives in a channel of its own (HmIP-BSM channel 7); with a single
+    // merged switch it belongs to that switch.
+    const switches = parts.filter((p) => p.type === 'socket' || p.type === 'light');
+    if (switches.length !== 1) return;
+    const used = new Set(parts.flatMap((p) => p.states.map((st) => st.id)));
+    const prefix = `${rootId}.`;
+    for (const [slot, role] of [
+        ['ELECTRIC_POWER', 'value.power'],
+        ['CONSUMPTION', 'value.power.consumption'],
+    ] as const) {
+        if (partState(switches[0], slot)) continue;
+        const id = Object.keys(all).find(
+            (k) => k.startsWith(prefix) && all[k]?.type === 'state' && all[k].common?.role === role && !used.has(k),
+        );
+        if (id) switches[0].states.push({ name: slot, id, role, required: false, indicator: false });
+    }
+}
+
+/**
+ * Parts of the same type in id order (Relay0 before Relay1, channel 2 before 10); the
+ * order between different types stays as detected — the main function comes first.
+ */
+function sortSameTypeParts(parts: DetectedPart[]): void {
+    const byType = new Map<string, DetectedPart[]>();
+    for (const p of parts) {
+        const list = byType.get(p.type);
+        if (list) list.push(p);
+        else byType.set(p.type, [p]);
+    }
+    const sorted = [...byType.values()].flatMap((list) =>
+        list.sort((a, b) => a.mainId.localeCompare(b.mainId, undefined, { numeric: true })),
+    );
+    parts.splice(0, parts.length, ...sorted);
+}
+
+/**
+ * Detects the devices in `objects`. Roots are all `device` objects plus every `channel`
+ * that has no device above it (adapters that model a device as a channel, aliases of the
+ * devices adapter). A state belongs to at most one detected part.
+ */
+export function detectDevices(
+    allObjects: Record<string, DetectObject>,
+    options: DetectDevicesOptions = {},
+): DetectedDevice[] {
+    const objects = detectable(allObjects);
+    const lang = options.lang ?? 'de';
+    const excluded = (options.excludedTypes ?? DEFAULT_EXCLUDED_TYPES) as Types[];
+    const keys = Object.keys(objects).sort();
+
+    let roots: string[];
+    if (options.rootIds) {
+        roots = options.rootIds.filter((id) => objects[id]);
+    } else {
+        roots = keys.filter((id) => {
+            const t = objects[id]?.type;
+            return t === 'device' || (t === 'channel' && !hasDeviceAncestor(objects, id));
+        });
+        roots = roots.filter((id) => !deviceWithoutFunction(objects[id]));
+    }
+
+    const enumIndex = buildEnumIndex(objects, lang);
+
+    // Channels below each root, collected once — scanning every key per root took
+    // seconds on a real installation (52k objects, 3.9k roots).
+    const rootSet = new Set(roots);
+    const channelsOf = new Map<string, string[]>();
+    for (const id of keys) {
+        if (objects[id]?.type !== 'channel') continue;
+        for (let p = parentId(id); p; p = parentId(p)) {
+            if (!rootSet.has(p)) continue;
+            const list = channelsOf.get(p);
+            if (list) list.push(id);
+            else channelsOf.set(p, [id]);
+            break;
+        }
+    }
+    const detector = new ChannelDetector();
+    const usedIds: string[] = [];
+    /** Value states already in a part — across all devices, so no state is offered twice. */
+    const usedValues = new Set<string>();
+    const out: DetectedDevice[] = [];
+
+    for (const rootId of roots) {
+        const detectOptions: DetectOptions = {
+            objects: objects as unknown as DetectOptions['objects'],
+            id: rootId,
+            _keysOptional: keys,
+            _keysOptionalSorted: true,
+            _usedIdsOptional: usedIds,
+            excludedTypes: excluded,
+            ignoreIndicators: ['UNREACH_STICKY'],
+            ignoreCache: true,
+        };
+        const found = detector.detect(detectOptions) ?? [];
+        // The detector reports each type once per call: a second relay of the same kind
+        // (Shelly 2.5, multi-channel actuators) is lost. Ask every channel below the root
+        // as well — usedIds keeps the states already found out of it.
+        for (const id of channelsOf.get(rootId) ?? []) {
+            found.push(...(detector.detect({ ...detectOptions, id }) ?? []));
+        }
+
+        const parts: DetectedPart[] = [];
+        for (const control of found) {
+            const states: DetectedState[] = [];
+            for (const s of control.states) {
+                if (!s.id) continue;
+                states.push({
+                    name: s.name,
+                    id: s.id,
+                    role: objects[s.id]?.common?.role,
+                    required: !!(s.required || s.requiredOneOf),
+                    indicator: !!s.indicator,
+                });
+            }
+            if (!states.length) continue;
+            // The channel pass above finds the root's parts a second time: a part whose
+            // values are taken already is a duplicate. Status flags (UNREACH, LOWBAT …)
+            // are shared by every part of a device and do not count.
+            const values = states.filter((s) => !s.indicator).map((s) => s.id);
+            if (values.some((id) => usedValues.has(id))) continue;
+            values.forEach((id) => usedValues.add(id));
+            const main = states.find((s) => s.required) ?? states[0];
+            // A channel without a device function (service data, keys, week programs).
+            if (channelProfile(objects[parentId(main.id)])?.kind === 'skip') continue;
+            parts.push({ type: control.type, mainId: main.id, states });
+        }
+        for (const id of channelsOf.get(rootId) ?? []) {
+            const profile = channelProfile(objects[id]);
+            if (profile?.kind !== 'reading') continue;
+            const stateId = `${id}.${profile.state}`;
+            const st = allObjects[stateId];
+            if (st?.type !== 'state') continue;
+            parts.push({
+                type: profile.type,
+                mainId: stateId,
+                states: [{ name: 'ACTUAL', id: stateId, role: st.common?.role, required: true, indicator: false }],
+            });
+        }
+
+        mergeVirtualChannels(allObjects, rootId, parts);
+        sortSameTypeParts(parts);
+        if (!parts.length && !options.includeUnmatched) continue;
+        const root = objects[rootId];
+        const rootName = objectName(root, lang, rootId);
+        for (const part of parts) {
+            const channel = objects[parentId(part.mainId)];
+            if (channel?.type !== 'channel') continue;
+            const label = channelLabel(channel, objectName(channel, lang), rootName);
+            if (label) part.label = label;
+        }
+        const { rooms, funcs } = enumsFor(
+            enumIndex,
+            rootId,
+            parts.flatMap((p) => p.states.map((s) => s.id)),
+        );
+        out.push({
+            id: rootId,
+            name: rootName,
+            objectType: root?.type === 'device' ? 'device' : 'channel',
+            rooms,
+            funcs,
+            parts,
+        });
+    }
+    return out;
+}
+
+/** The state found for slot `name` in a part, e.g. `partState(dimmer, 'SET')`. */
+export function partState(part: DetectedPart, name: string): DetectedState | undefined {
+    return part.states.find((s) => s.name === name);
+}

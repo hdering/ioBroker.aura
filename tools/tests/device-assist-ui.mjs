@@ -1,0 +1,267 @@
+// "Gerät hinzufügen" in the editor, end to end against the dev server.
+//
+//   npm run dev            (or set AURA_BASE)
+//   node tools/tests/device-assist-ui.mjs
+//
+// The object tree comes from tools/tests/fixtures/device-objects.mjs through the
+// harness' object-view mock. Opens the dialog from the editor toolbar, filters by
+// room and search; inserts the HmIP wall thermostat as ONE thermostat tile (humidity
+// in the header, window state as badge) and a two-relay Shelly as a group with
+// numbered titles, then reads both back from the stores; reopens from the cache and
+// refreshes. Nothing is written to a datapoint.
+import { chromium } from 'playwright';
+import { deviceObjects } from './fixtures/device-objects.mjs';
+
+/** A device with a single part (fan: one fallback slider). */
+const SINGLE_PART = 'tuya.0.fan1';
+
+const BASE = process.env.AURA_BASE ?? 'http://localhost:5174';
+
+const results = [];
+const check = (name, ok, detail = '') => {
+    results.push({ name, ok, detail });
+    console.log(`${ok ? '  ok  ' : '  FAIL'} ${name}${detail && !ok ? ` — ${detail}` : ''}`);
+};
+const eq = (name, got, want) =>
+    check(
+        name,
+        JSON.stringify(got) === JSON.stringify(want),
+        `got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`,
+    );
+
+const LAYOUT = {
+    id: 'l-dev',
+    name: 'Haus',
+    slug: 'haus',
+    activeSectionId: 'sec',
+    sections: [
+        {
+            id: 'sec',
+            name: 'Main',
+            slug: 'main',
+            activeTabId: 'tab',
+            tabs: [{ id: 'tab', name: 'Wohnen', slug: 'wohnen', widgets: [] }],
+        },
+    ],
+};
+
+// Object view rows per type, plus enums: the thermostat and the Aqara are in "Bad".
+const objects = deviceObjects();
+objects['enum.rooms.bathroom'] = {
+    _id: 'enum.rooms.bathroom',
+    type: 'enum',
+    common: { name: 'Bad', members: ['zigbee.0.00158d0001', 'hmip.0.devices.3014F7'] },
+    native: {},
+};
+const byType = {};
+for (const o of Object.values(objects)) (byType[o.type] ??= []).push({ id: o._id, value: o });
+
+const browser = await chromium.launch();
+const ctx = await browser.newContext({ viewport: { width: 1400, height: 1000 }, ignoreHTTPSErrors: true });
+const page = await ctx.newPage();
+const pageErrors = [];
+page.on('pageerror', (e) => pageErrors.push(e.message));
+
+await page.goto(`${BASE}/?shot=1`, { waitUntil: 'domcontentloaded' });
+await page.evaluate(() =>
+    localStorage.setItem('aura-auth', JSON.stringify({ state: { sessionActive: true }, version: 0 })),
+);
+await page.goto(`${BASE}/?shot=1`, { waitUntil: 'domcontentloaded' });
+await page.waitForFunction(() => !!window.__auraShot?.ready, { timeout: 30000 });
+
+try {
+    await page.evaluate(
+        ({ layout, rows }) => {
+            window.__auraShot.seed({ layouts: [layout] });
+            window.__auraShot.mockObjectView(rows);
+            window.__auraShot.captureWrites(true);
+        },
+        { layout: LAYOUT, rows: byType },
+    );
+    await page.waitForTimeout(150);
+    await page.evaluate(() => {
+        window.location.hash = '#/admin/editor';
+    });
+    const open = page.locator('[data-aura-device-assist-open]');
+    await open.waitFor({ timeout: 20000 });
+    const dlg = page.locator('[data-aura-device-assist]');
+    const listed = () => dlg.locator('[data-device-id]').evaluateAll((els) => els.map((e) => e.dataset.deviceId));
+    const rows = dlg.locator('[data-suggestion-key]');
+    const types = () => rows.evaluateAll((els) => els.map((e) => e.dataset.suggestionType));
+    const checked = () => rows.evaluateAll((els) => els.map((e) => e.querySelector('input[type=checkbox]').checked));
+    const openDialog = async () => {
+        await open.click();
+        await dlg.waitFor({ timeout: 5000 });
+        await dlg.locator('[data-device-id]').first().waitFor({ timeout: 10000 });
+    };
+    /** Configs of the widgets on the tab, read through the harness. */
+    const tabWidgets = () =>
+        page.evaluate(() =>
+            [...document.querySelectorAll('[data-aura-widget]')]
+                .map((el) => window.__auraShot.widgetConfig(el.dataset.auraWidget))
+                .filter(Boolean),
+        );
+
+    // ── 1. List and filters ───────────────────────────────────────────────────
+    await openDialog();
+    check('button carries the beta chip', (await page.locator('[data-aura-device-assist-beta]').count()) === 1);
+    check('beta notice shown in the dialog', /#1098/.test(await dlg.locator('[data-aura-device-beta-notice]').innerText()));
+    await page.screenshot({ path: process.env.AURA_SHOT_OUT ?? 'tools/tests/out/device-assist-beta.png' });
+    const all = await listed();
+    eq('all 17 fixture devices listed', all.length, 17);
+    check('the text-only channel is hidden by default', !all.includes('javascript.0.notes'));
+    await dlg.locator('[data-aura-device-room]').selectOption('Bad');
+    eq('room filter: only the two bathroom devices', (await listed()).sort(), [
+        'hmip.0.devices.3014F7',
+        'zigbee.0.00158d0001',
+    ]);
+    await dlg.locator('[data-aura-device-search]').fill('heizung');
+    eq('search narrows to the thermostat', await listed(), ['hmip.0.devices.3014F7']);
+    await dlg.locator('[data-aura-device-room]').selectOption('');
+
+    // ── 2. Wall thermostat: one tile, humidity in the header, window as badge ──
+    const WTH = 'hm-rpc.1.000A95699C7334';
+    await dlg.locator('[data-aura-device-search]').fill('wandthermostat');
+    await dlg.locator(`[data-device-id="${WTH}"]`).click();
+    await rows.first().waitFor({ timeout: 5000 });
+    eq('suggestions: thermostat, humidity, window', await types(), ['thermostat', 'value', 'windowcontact']);
+    eq('all selected', await checked(), [true, true, true]);
+    eq(
+        'result: one tile',
+        await dlg.locator('[data-aura-device-result]').getAttribute('data-aura-device-result'),
+        'single',
+    );
+    check(
+        'arrangement greyed out with a reason',
+        (await dlg.locator('[data-aura-device-orientation="row"]').isDisabled()) &&
+            (await dlg.locator('[data-aura-device-orientation-box] .aura-cfg-unavailable-reason').count()) === 1,
+    );
+    const defsBefore = await page.evaluate(() => window.__auraShot.groupDefIds());
+    await dlg.locator('[data-aura-device-insert]').click();
+    await dlg.waitFor({ state: 'detached', timeout: 5000 });
+    eq('no group created', (await page.evaluate(() => window.__auraShot.groupDefIds())).length, defsBefore.length);
+    const thermo = (await tabWidgets()).find((w) => w.type === 'thermostat');
+    check('a thermostat widget is on the tab', !!thermo);
+    eq('titled with the device name', thermo?.title, 'Luisa.Wandthermostat');
+    eq(
+        'humidity in the header',
+        thermo?.options.headerItems?.map((h) => [h.source, h.dp, h.unit]),
+        [['dp', `${WTH}.1.HUMIDITY`, '% rF']],
+    );
+    eq('window state as badge', thermo?.options.windowDp, `${WTH}.1.WINDOW_STATE`);
+    eq('battery badge', thermo?.options.batteryDp, `${WTH}.0.LOW_BAT`);
+
+    // ── 3. Two relays: a group, numbered, one below the other ─────────────────
+    await openDialog();
+    await dlg.locator('[data-aura-device-search]').fill('doppel');
+    await dlg.locator('[data-device-id="shelly.0.SHSW-25#2"]').click();
+    await rows.first().waitFor({ timeout: 5000 });
+    eq('suggestions: two switches', await types(), ['switch', 'switch']);
+    eq(
+        'result: group',
+        await dlg.locator('[data-aura-device-result]').getAttribute('data-aura-device-result'),
+        'group',
+    );
+    check('arrangement enabled', !(await dlg.locator('[data-aura-device-orientation="column"]').isDisabled()));
+    await dlg.locator('[data-aura-device-orientation="column"]').click();
+    await dlg.locator('[data-aura-device-title]').fill('Flur');
+    await dlg.locator('[data-aura-device-insert]').click();
+    await dlg.waitFor({ state: 'detached', timeout: 5000 });
+    const defsAfter = await page.evaluate(() => window.__auraShot.groupDefIds());
+    const newDefs = defsAfter.filter((d) => !defsBefore.includes(d));
+    eq('one new group definition', newDefs.length, 1);
+    const kids = await page.evaluate((id) => window.__auraShot.groupDefChildren(id), newDefs[0]);
+    eq(
+        'children: both relays, numbered titles',
+        kids.map((k) => [k.type, k.datapoint.split('.').slice(-2).join('.'), k.title]),
+        [
+            ['switch', 'Relay0.Switch', 'Steckdose 1'],
+            ['switch', 'Relay1.Switch', 'Steckdose 2'],
+        ],
+    );
+    eq(
+        'one below the other',
+        kids.map((k) => [k.gridPos.x, k.gridPos.y]),
+        [
+            [0, 0],
+            [0, 4],
+        ],
+    );
+    check(
+        'fresh child ids',
+        kids.every((k) => !k.id.startsWith('dev-child')),
+        JSON.stringify(kids.map((k) => k.id)),
+    );
+    await page.getByText('Flur', { exact: true }).first().waitFor({ timeout: 5000 });
+    check('group with its title is on the tab', true);
+    eq('nothing written to a datapoint', await page.evaluate(() => window.__auraShot.writes().length), 0);
+
+    // ── 4. One widget or separate widgets (HmIP-BSM: switch + power + energy) ──
+    await openDialog();
+    const BSM = 'hm-rpc.1.000860C9A3A241';
+    await dlg.locator('[data-aura-device-search]').fill('FlurEG');
+    await dlg.locator(`[data-device-id="${BSM}"]`).click();
+    await rows.first().waitFor({ timeout: 5000 });
+    const result = () => dlg.locator('[data-aura-device-result]').getAttribute('data-aura-device-result');
+    const pressed = () =>
+        dlg
+            .locator('[data-aura-device-mode]')
+            .evaluateAll((els) =>
+                els.filter((e) => e.getAttribute('aria-pressed') === 'true').map((e) => e.dataset.auraDeviceMode),
+            );
+    eq('one switch, not three virtual channels', await types(), ['switch', 'value', 'value']);
+    eq('starts combined', await pressed(), ['combined']);
+    eq('combined: one tile', await result(), 'single');
+    await dlg.locator('[data-aura-device-mode="separate"]').click();
+    eq('separate: a group', await result(), 'group');
+    await dlg.locator('[data-aura-device-mode="combined"]').click();
+    await dlg.locator('[data-aura-device-insert]').click();
+    await dlg.waitFor({ state: 'detached', timeout: 5000 });
+    const bsm = (await tabWidgets()).find((w) => w.title === 'FlurEG.Licht.Schalter');
+    eq(
+        'inserted: a switch with power and energy in the header',
+        [bsm?.type, bsm?.options.headerItems?.map((h) => h.dp.split('.').pop())],
+        ['switch', ['POWER', 'ENERGY_COUNTER']],
+    );
+    const plain = SINGLE_PART;
+    await openDialog();
+    await dlg.locator('[data-aura-device-search]').fill('');
+    await dlg.locator(`[data-device-id="${plain}"]`).click();
+    await rows.first().waitFor({ timeout: 5000 });
+    check(
+        'a device with one part: the choice is greyed out with a reason',
+        (await dlg.locator('[data-aura-device-mode="combined"]').isDisabled()) &&
+            (await dlg.locator('[data-aura-device-mode-box] .aura-cfg-unavailable-reason').count()) === 1,
+    );
+    await page.keyboard.press('Escape');
+    await dlg.waitFor({ state: 'detached', timeout: 5000 });
+
+    // ── 5. Cached list, refresh on demand ──────────────────────────────────────
+    const t0 = Date.now();
+    await openDialog();
+    check('reopened from the cache, no loading step', Date.now() - t0 < 2000, `${Date.now() - t0} ms`);
+    check('count line names the load time', /·/.test(await dlg.locator('[data-aura-device-count]').innerText()));
+    const refresh = dlg.locator('[data-aura-device-refresh]');
+    await refresh.click();
+    await page.waitForFunction(() => !document.querySelector('[data-aura-device-refresh]')?.disabled, null, {
+        timeout: 20000,
+    });
+    eq('refresh: the list is back, all 17', (await listed()).length, 17);
+
+    // ── 6. Unmatched devices: shown greyed out on request, not selectable ─────
+    await dlg.locator('[data-aura-device-unmatched]').check();
+    const notes = dlg.locator('[data-device-id="javascript.0.notes"]');
+    check('unmatched device shown on request', (await notes.count()) === 1);
+    check('and disabled', await notes.isDisabled());
+    await page.keyboard.press('Escape');
+    await dlg.waitFor({ state: 'detached', timeout: 5000 });
+    check('Escape closes the dialog', true);
+} catch (e) {
+    check('test ran through', false, e.message);
+}
+
+check('no page errors', pageErrors.length === 0, pageErrors.join(' | '));
+await browser.close();
+const failed = results.filter((r) => !r.ok).length;
+console.log(failed ? `\n${failed} FAILED` : '\nall passed');
+process.exit(failed ? 1 : 0);
