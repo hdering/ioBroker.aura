@@ -11,6 +11,7 @@
  * Detection runs once when a device is inserted; nothing here is evaluated at render time.
  */
 import { ChannelDetector, Types, type DetectOptions } from '@iobroker/type-detector';
+import { channelLabel, channelProfile, deviceWithoutFunction } from './deviceProfiles';
 
 /** The slice of an ioBroker object the detection reads. */
 export interface DetectObject {
@@ -44,6 +45,8 @@ export interface DetectedPart {
     mainId: string;
     /** Only the slots a state was found for. */
     states: DetectedState[];
+    /** Name the user gave the part's channel (Homematic: `Kind3`), for the widget title. */
+    label?: string;
 }
 
 export interface DetectedDevice {
@@ -115,6 +118,10 @@ function detectable(objects: Record<string, DetectObject>): Record<string, Detec
         const obj = objects[id];
         if (IGNORED_NAMESPACES.some((ns) => id.startsWith(ns))) continue;
         if (obj?.type === 'state') {
+            // The main state of a channel the adapter profile names a reading (floor heating
+            // valves): detectDevices adds it as that part; the detector would make it a socket.
+            const profile = channelProfile(objects[parentId(id)]);
+            if (profile?.kind === 'reading' && id.endsWith(`.${profile.state}`)) continue;
             const role = obj.common?.role ?? '';
             if (CONTROL_ROLE.test(role)) {
                 if (obj.common?.write === false) continue;
@@ -325,6 +332,7 @@ export function detectDevices(
             const t = objects[id]?.type;
             return t === 'device' || (t === 'channel' && !hasDeviceAncestor(objects, id));
         });
+        roots = roots.filter((id) => !deviceWithoutFunction(objects[id]));
     }
 
     const enumIndex = buildEnumIndex(objects, lang);
@@ -389,13 +397,34 @@ export function detectDevices(
             if (values.some((id) => usedValues.has(id))) continue;
             values.forEach((id) => usedValues.add(id));
             const main = states.find((s) => s.required) ?? states[0];
+            // A channel without a device function (service data, keys, week programs).
+            if (channelProfile(objects[parentId(main.id)])?.kind === 'skip') continue;
             parts.push({ type: control.type, mainId: main.id, states });
+        }
+        for (const id of channelsOf.get(rootId) ?? []) {
+            const profile = channelProfile(objects[id]);
+            if (profile?.kind !== 'reading') continue;
+            const stateId = `${id}.${profile.state}`;
+            const st = allObjects[stateId];
+            if (st?.type !== 'state') continue;
+            parts.push({
+                type: profile.type,
+                mainId: stateId,
+                states: [{ name: 'ACTUAL', id: stateId, role: st.common?.role, required: true, indicator: false }],
+            });
         }
 
         mergeVirtualChannels(allObjects, rootId, parts);
         sortSameTypeParts(parts);
         if (!parts.length && !options.includeUnmatched) continue;
         const root = objects[rootId];
+        const rootName = objectName(root, lang, rootId);
+        for (const part of parts) {
+            const channel = objects[parentId(part.mainId)];
+            if (channel?.type !== 'channel') continue;
+            const label = channelLabel(channel, objectName(channel, lang), rootName);
+            if (label) part.label = label;
+        }
         const { rooms, funcs } = enumsFor(
             enumIndex,
             rootId,
@@ -403,7 +432,7 @@ export function detectDevices(
         );
         out.push({
             id: rootId,
-            name: objectName(root, lang, rootId),
+            name: rootName,
             objectType: root?.type === 'device' ? 'device' : 'channel',
             rooms,
             funcs,

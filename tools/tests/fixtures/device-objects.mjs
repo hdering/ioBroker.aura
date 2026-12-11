@@ -123,6 +123,20 @@ export function deviceObjects() {
     st(`${bsm}.7.POWER`, 'value.power', 'number', { unit: 'W' });
     st(`${bsm}.7.ENERGY_COUNTER`, 'value.power.consumption', 'number', { unit: 'Wh' });
 
+    // hm-rpc: HmIP-FAL230-C6 floor heating actuator — valve outputs (channel types in native.TYPE)
+    const fal = 'hm-rpc.1.000595699CEE37';
+    obj(fal, 'device', 'FußbodenheizungEG');
+    objects[fal].native = { TYPE: 'HmIP-FAL230-C6' };
+    for (const [n, name] of [
+        [2, 'FußbodenheizungEG.Schlafzimmer'],
+        [3, 'FußbodenheizungEG.BadEG'],
+        [4, 'FußbodenheizungEG.Büro'],
+    ]) {
+        obj(`${fal}.${n}`, 'channel', name);
+        objects[`${fal}.${n}`].native = { TYPE: 'CLIMATECONTROL_FLOOR_TRANSCEIVER' };
+        st(`${fal}.${n}.STATE`, 'switch', 'boolean', { write: true });
+    }
+
     // shelly: plug with its device temperature as a part of its own
     obj('shelly.0.SHPLG-S#B2', 'device', 'Kühlschrank');
     obj('shelly.0.SHPLG-S#B2.Relay0', 'channel', 'Relay0');

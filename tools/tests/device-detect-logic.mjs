@@ -294,5 +294,78 @@ eq('partState', D.partState(byId['matter.0.lock1'].parts[0], 'SET')?.id, 'matter
     );
 }
 
+// ── hm-rpc channel types (native.TYPE, deviceProfiles.ts) ─────────────────────
+{
+    const o = {};
+    const add = (id, type, name, nativeType, common = {}) =>
+        (o[id] = { _id: id, type, common: { name, ...common }, native: nativeType ? { TYPE: nativeType } : {} });
+    const s = (id, role, type, common = {}) =>
+        add(id, 'state', id.split('.').pop(), '', { role, type, read: true, write: false, ...common });
+    // HmIP-FAL230-C6: valve outputs, writable STATE with role switch
+    const F = 'hm-rpc.1.000595699CEE37';
+    add(F, 'device', 'FußbodenheizungEG', 'HmIP-FAL230-C6');
+    add(`${F}.0`, 'channel', 'FußbodenheizungEG:0', 'MAINTENANCE');
+    s(`${F}.0.UNREACH`, 'indicator.unreach', 'boolean');
+    s(`${F}.0.OPERATING_VOLTAGE`, 'value.voltage', 'number', { unit: 'V' });
+    add(`${F}.1`, 'channel', 'FußbodenheizungEG:1', 'CLIMATECONTROL_FLOOR_PUMP_TRANSCEIVER');
+    add(`${F}.2`, 'channel', 'FußbodenheizungEG.Schlafzimmer', 'CLIMATECONTROL_FLOOR_TRANSCEIVER');
+    add(`${F}.3`, 'channel', 'FußbodenheizungEG.BadEG', 'CLIMATECONTROL_FLOOR_TRANSCEIVER');
+    for (const n of [1, 2, 3]) {
+        s(`${F}.${n}.STATE`, 'switch', 'boolean', { write: true });
+        s(`${F}.${n}.FROST_PROTECTION`, 'indicator', 'boolean');
+    }
+    // CCU virtual keys: LEVEL per key
+    const R = 'hm-rpc.0.BidCoS-RF';
+    add(R, 'device', 'HM-RCV-50 BidCoS-RF', 'HM-RCV-50');
+    for (const n of [1, 2]) {
+        add(`${R}.${n}`, 'channel', `BidCoS-RF:${n}`, 'VIRTUAL_KEY');
+        s(`${R}.${n}.LEVEL`, 'level', 'number', { write: true });
+    }
+    // window handle and water sensor: STATE with the bare role state
+    const H = 'hm-rpc.1.0007DBE98D9753';
+    add(H, 'device', 'Fenstergriff Bad', 'HmIP-SRH');
+    add(`${H}.1`, 'channel', 'Fenstergriff Bad:1', 'ROTARY_HANDLE_TRANSCEIVER');
+    s(`${H}.1.STATE`, 'state', 'number', { states: { 0: 'CLOSED', 1: 'TILTED', 2: 'OPEN' } });
+    const W = 'hm-rpc.0.MEQ0123456';
+    add(W, 'device', 'Wassermelder Keller', 'HM-Sec-WDS-2');
+    add(`${W}.1`, 'channel', 'Wassermelder Keller:1', 'WATERDETECTIONSENSOR');
+    s(`${W}.1.STATE`, 'state', 'number');
+    // Without native.TYPE the roles decide, as before.
+    const N = 'hm-rpc.1.NONATIVE';
+    add(N, 'device', 'Ohne native', '');
+    add(`${N}.2`, 'channel', 'Ohne native:2', '');
+    s(`${N}.2.STATE`, 'switch', 'boolean', { write: true });
+
+    const devs = D.detectDevices(o, { includeUnmatched: true });
+    const by = (id) => devs.find((d) => d.id === id);
+    eq(
+        'FAL230: valves, not sockets; no voltage part',
+        by(F).parts.map((p) => p.type),
+        ['valve', 'valve', 'valve'],
+    );
+    eq(
+        'FAL230: channel names as labels, default name none',
+        by(F).parts.map((p) => p.label ?? null),
+        [null, 'Schlafzimmer', 'BadEG'],
+    );
+    eq('FAL230: the valve is its STATE', by(F).parts[1].mainId, `${F}.2.STATE`);
+    eq('CCU virtual keys are no device', by(R), undefined);
+    eq(
+        'window handle',
+        by(H).parts.map((p) => p.type),
+        ['windowTilt'],
+    );
+    eq(
+        'water sensor',
+        by(W).parts.map((p) => p.type),
+        ['floodAlarm'],
+    );
+    eq(
+        'without native.TYPE: roles as before',
+        by(N).parts.map((p) => p.type),
+        ['socket'],
+    );
+}
+
 console.log(failed ? `\n${failed} FAILED` : '\nall passed');
 process.exit(failed ? 1 : 0);

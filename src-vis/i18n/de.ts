@@ -2920,7 +2920,7 @@ export const de = {
     'deviceAssist.insert': 'Als Gruppe einfügen',
     'deviceAssist.noneChosen': 'Mindestens ein Widget auswählen.',
     'deviceAssist.note':
-        'Erkannt über die Rollen der Datenpunkte (ioBroker type-detector). Danach ist alles wie gewohnt bearbeitbar.',
+        'Erkannt über die Rollen der Datenpunkte (ioBroker type-detector), bei Homematic über die Kanaltypen. Danach ist alles wie gewohnt bearbeitbar.',
     'deviceAssist.part.light': 'Licht',
     'deviceAssist.part.socket': 'Steckdose',
     'deviceAssist.part.dimmer': 'Dimmer',
@@ -2963,6 +2963,7 @@ export const de = {
     'deviceAssist.part.airPurifier': 'Luftreiniger',
     'deviceAssist.part.vacuumCleaner': 'Saugroboter',
     'deviceAssist.part.pump': 'Pumpe',
+    'deviceAssist.part.valve': 'Ventil',
     'deviceAssist.part.button': 'Taster',
     'deviceAssist.part.buttonSensor': 'Taster',
     'deviceAssist.part.weatherCurrent': 'Wetter',

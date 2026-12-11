@@ -335,6 +335,31 @@ console.log('combined or separate');
         [['Relay1.Switch', 'toggle', 'mdi:power-plug']],
     );
     eq('… and no group', [duo.widget.type, Object.keys(duo.groupDefs).length], ['switch', 0]);
+
+    // Floor heating actuator: valves (read-only binary sensors) named after their channel.
+    const FAL = 'hm-rpc.1.000595699CEE37';
+    eq('FAL230: several valves start separate', M.defaultInsertMode(devices[FAL], objects), 'separate');
+    const fal = M.buildDeviceInsert(devices[FAL], M.suggestWidgets(devices[FAL], objects), {
+        titleFor: () => 'Ventil',
+    });
+    eq(
+        '… a group of binary sensors titled by channel',
+        fal.groupDefs[fal.widget.options.defId].map((c) => [c.type, c.title, c.options.sensorType]),
+        [
+            ['binarysensor', 'Schlafzimmer', 'generic'],
+            ['binarysensor', 'BadEG', 'generic'],
+            ['binarysensor', 'Büro', 'generic'],
+        ],
+    );
+    const falOne = M.buildDeviceInsert(devices[FAL], M.suggestWidgets(devices[FAL], objects, 'combined'));
+    eq(
+        '… combined: the others in the status row, labelled',
+        falOne.widget.options.statusItems?.map((s) => [s.label, s.action ?? null]),
+        [
+            ['BadEG', null],
+            ['Büro', null],
+        ],
+    );
 }
 
 console.log('every built insert passes the MCP validator');

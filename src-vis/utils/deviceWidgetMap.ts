@@ -39,6 +39,8 @@ export interface WidgetSuggestion {
      * (`dimmer`, `temperature` …) or `slot.<NAME>` for a side measurement (`slot.HUMIDITY`).
      */
     labelKey: string;
+    /** Title the user gave the part's channel (Homematic `Kind3`); wins over the labelKey lookup. */
+    title?: string;
     /** Selected by default. */
     primary: boolean;
     /**
@@ -149,9 +151,11 @@ const BINARY_SENSOR: Record<string, string> = {
     motion: 'motion',
     fireAlarm: 'smoke',
     coAlarm: 'smoke',
-    floodAlarm: 'generic',
+    floodAlarm: 'flood',
     contact: 'generic',
     buttonSensor: 'generic',
+    /** Floor heating valve output (deviceProfiles.ts): open/closed, not switchable. */
+    valve: 'generic',
 };
 
 const LIGHT_TYPES = new Set(['ct', 'hue', 'rgb', 'rgbSingle', 'rgbwSingle', 'cie']);
@@ -180,6 +184,7 @@ function suggestion(
         key: `${index}:${what}`,
         partType: part.type,
         labelKey: part.type,
+        ...(what === 'main' && part.label ? { title: part.label } : {}),
         primary: true,
         placement: 'tile',
         fallback: false,
@@ -429,9 +434,10 @@ function placeOnHost(list: WidgetSuggestion[], mode: DeviceInsertMode): WidgetSu
  * is; everything else is combined into one tile.
  */
 export function defaultInsertMode(device: DetectedDevice, objects: Objects): DeviceInsertMode {
-    const types = suggestWidgets(device, objects, 'separate')
-        .filter((s) => s.type !== 'value' && s.type !== 'binarysensor' && s.type !== 'windowcontact')
-        .map((s) => s.type);
+    const all = suggestWidgets(device, objects, 'separate');
+    const controls = all.filter((s) => s.type !== 'value' && s.type !== 'binarysensor' && s.type !== 'windowcontact');
+    // A device of sensors only (six floor heating valves) counts its sensors instead.
+    const types = (controls.length ? controls : all.filter((s) => s.type === 'binarysensor')).map((s) => s.type);
     return new Set(types).size < types.length ? 'separate' : 'combined';
 }
 
@@ -523,7 +529,7 @@ export function buildDeviceInsert(
     const status = extras.filter((s) => s.placement === 'status');
     if (status.length) {
         hostOptions.statusItems = status.map((s, i) => {
-            const label = opts.titleFor?.(s) || s.labelKey;
+            const label = s.title || opts.titleFor?.(s) || s.labelKey;
             const look = s.type === 'binarysensor' ? String(s.options.sensorType ?? 'generic') : (s.type as string);
             const [icon, iconInactive] = STATUS_ICON[look] ?? STATUS_ICON.generic;
             const item: Record<string, unknown> = {
@@ -572,7 +578,7 @@ export function buildDeviceInsert(
     }
 
     // Child titles; the same one twice (two relays) gets numbered: "Steckdose 1", "Steckdose 2".
-    const raw = tiles.map((s) => opts.titleFor?.(s) || s.labelKey);
+    const raw = tiles.map((s) => s.title || opts.titleFor?.(s) || s.labelKey);
     const seen = new Map<string, number>();
     const childTitles = raw.map((r) => {
         if (raw.filter((x) => x === r).length < 2) return r;

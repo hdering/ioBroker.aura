@@ -175,7 +175,7 @@ export function DeviceAssistDialog({
         const built = buildDeviceInsert(selected, chosen, {
             orientation,
             title: groupTitle.trim() || selected.name,
-            titleFor: (s) => partLabel(s.labelKey),
+            titleFor: (s) => s.title ?? partLabel(s.labelKey),
         });
         const { widget, groupDefs } = instantiatePreset({ id: 'device-assist', name: selected.name, ...built });
         widget.gridPos = { ...widget.gridPos, x: 0, y: 9999 };
@@ -184,7 +184,7 @@ export function DeviceAssistDialog({
         onClose();
     };
 
-    const suggestionLabel = (s: WidgetSuggestion) => partLabel(s.labelKey);
+    const suggestionLabel = (s: WidgetSuggestion) => s.title ?? partLabel(s.labelKey);
 
     return (
         <ConfigModal title={t('deviceAssist.title')} maxWidth={980} storageKey="aura-device-assist" onClose={onClose}>
