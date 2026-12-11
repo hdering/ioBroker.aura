@@ -1,5 +1,8 @@
 # Changelog (older entries)
 
+## 1.9.2 (2026-11-28)
+Release v1.9.2
+
 ## 1.9.1 (2026-11-27)
 - 🐛 **Bug fix:** Mirror - the mirror now shows its source's header (title colour and size, symbol place, header items) and can format its own header (Appearance -> Header); settings it leaves unset follow the source ([#1042](https://github.com/hdering/ioBroker.aura/issues/1042))
 - 🐛 **Bug fix:** Web component - after a reconnect the component kept the light theme instead of the dark one ([#1043](https://github.com/hdering/ioBroker.aura/issues/1043))
