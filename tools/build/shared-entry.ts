@@ -58,3 +58,8 @@ export { BATTERY_LIBRARY, SNAPSHOT_DATE, SOURCE_VERSION } from '../../src-vis/da
 export { discoverFromRows, hasDiscoveryFilter } from '../../src-vis/utils/autoListDiscovery';
 export { autoListSyncRound } from '../../src-vis/utils/autoListSync';
 export { findDpHits, applyDpHits, remapPublished, widgetStrings, normalizeQuery } from '../../src-vis/utils/dpReplace';
+// Where the dashboards use states, for admin's object browser (lib/stateUsages.js, message getStateUsages).
+export { forEachDpField } from '../../src-vis/utils/dpRefs';
+export { extractTemplateDpRefs } from '../../src-vis/utils/htmlTemplate';
+export { hostsGroupDef } from '../../src-vis/utils/groupTypes';
+export { buildPopupSubMap, dpVarMap, substituteWidget } from '../../src-vis/utils/popupPlaceholders';

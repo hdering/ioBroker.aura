@@ -77,6 +77,7 @@ const { webInstanceNote } = require('./lib/webInstanceNote');
 const { createTtsProxy } = require('./lib/ttsProxy');
 const { speechBaseFor } = require('./lib/speechBase');
 const { createStatusDiscovery } = require('./lib/statusDiscovery');
+const { createStateUsages } = require('./lib/stateUsages');
 const { adapterTimers } = require('./lib/timers');
 const { createAutoListSync } = require('./lib/autoListSync');
 const { compareVersions, usableRepoNames, bestRepoVersion, computeAdapterUpdates } = require('./lib/adapterUpdates');
@@ -1197,6 +1198,8 @@ class Aura extends utils.Adapter {
         this._mediaLibrary = undefined;
         /** @type {ReturnType<typeof createStatusDiscovery> | undefined} Statusübersicht discovery, see statusDiscover */
         this._statusDiscovery = undefined;
+        /** @type {ReturnType<typeof createStateUsages> | undefined} where the dashboards use states, see getStateUsages */
+        this._stateUsages = undefined;
         /** @type {ReturnType<typeof createAutoListSync> | undefined} dynamic list sync, see _initAutoListSync */
         this._autoListSync = undefined;
         /** @type {ReturnType<typeof createCustomIcons> | undefined} own icons, see customIcons */
@@ -1468,6 +1471,7 @@ class Aura extends utils.Adapter {
         ) {
             this._scheduleStatusWidgetOptions();
             this._schedulePublishWidgets();
+            this._stateUsages?.invalidate();
         }
         if (id.endsWith('.config.dashboard') && state) {
             // Server-side PIN gate: strip protected sections/tabs (their PINs and
@@ -7556,6 +7560,32 @@ class Aura extends utils.Adapter {
                 });
                 const m = msg.message || {};
                 reply(await this._statusDiscovery.discover(m.opts, m.overrides));
+                return;
+            }
+
+            // admin: where the dashboards use states (common.supportedMessages.stateUsages). Asked without
+            // ids whenever its object browser opens - the analysis is kept until the configuration changes.
+            if (msg.command === 'getStateUsages') {
+                this._stateUsages ??= createStateUsages({
+                    namespace: this.namespace,
+                    readConfig: async () => {
+                        const [dashboard, groupDefs, popupConfig] = await Promise.all(
+                            ['config.dashboard', 'config.group-defs', 'config.popup-config'].map(async (id) => {
+                                const st = await this.getStateAsync(id);
+                                return st ? st.val : null;
+                            }),
+                        );
+                        return { dashboard, groupDefs, popupConfig };
+                    },
+                    // The "Aura Backend" link of the instance: own port, web adapter or customUrl
+                    linkBase: async () => {
+                        /** @type {any} */
+                        const obj = await this.getForeignObjectAsync(`system.adapter.${this.namespace}`).catch(() => null);
+                        return obj?.common?.localLinks?.backend?.link || '';
+                    },
+                });
+                const m = msg.message || {};
+                reply(await this._stateUsages.answer({ ids: m.ids, lang: m.lang || (await this._systemLanguage()) }));
                 return;
             }
 
