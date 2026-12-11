@@ -20,8 +20,10 @@ import { valueHidden, valueTextOverride } from '../../utils/conditionSet';
 import { contentPositionClass } from '../../utils/widgetUtils';
 import { formatLastChange } from '../../utils/formatLastChange';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
+import { readCommonStates } from '../../utils/commonStates';
 import {
     LOCK_STATE_DEFAULTS,
+    lastActionText,
     lockReadMap,
     lockWriteFor,
     matchesList,
@@ -77,6 +79,20 @@ export function LockWidget({ config }: WidgetProps) {
     const { value: lastAction } = useDatapoint((o.lastActionDp as string) ?? '');
     const { value: lastUser } = useDatapoint((o.lastUserDp as string) ?? '');
     const { value: lastTime } = useDatapoint((o.lastTimeDp as string) ?? '');
+    // Value texts of the "last action" datapoint — a number (nuki-extended) reads as its name.
+    const lastActionDp = (o.lastActionDp as string) ?? '';
+    const [lastActionStates, setLastActionStates] = useState<Record<string, string> | null>(null);
+    useEffect(() => {
+        setLastActionStates(null);
+        if (!lastActionDp) return;
+        let alive = true;
+        readCommonStates(lastActionDp)
+            .then((s) => alive && setLastActionStates(s))
+            .catch(() => {});
+        return () => {
+            alive = false;
+        };
+    }, [lastActionDp]);
 
     // Every option is read here by name (not inside utils/lock.ts): the MCP schema
     // generator only sees reads on config.options in the widget itself.
@@ -161,8 +177,8 @@ export function LockWidget({ config }: WidgetProps) {
     const smallIcon = useScaledPx(16);
 
     const lastParts: string[] = [];
-    if (lastAction !== undefined && lastAction !== null && String(lastAction).trim())
-        lastParts.push(String(lastAction));
+    const lastActionLabel = lastActionText(lastAction, lastActionStates, (a) => t(ACTION_LOOK[a].label));
+    if (lastActionLabel) lastParts.push(lastActionLabel);
     if (lastUser !== undefined && lastUser !== null && String(lastUser).trim()) lastParts.push(String(lastUser));
     const lastMs = toTime(lastTime);
     if (lastMs !== null)

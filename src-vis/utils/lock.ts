@@ -16,6 +16,7 @@
  *                 SET/STATE boolean `switch.lock` — true = unlocked; OPEN button
  *   hmip_dld      HmIP-DLD: LOCK_STATE 1/2, LOCK_TARGET_LEVEL 0/1/2, ACTIVITY_STATE 1/2 = moving
  *   nuki_local    nuki-local: status.lockState 0…255, one button per action under commands.*
+ *   nuki_extended nuki-extended: state.lockState 0…255 (same codes), _ACTION 1 = unlock, 2 = lock, 3 = unlatch
  *   nukihub       NukiHub over MQTT: lock/state and lock/action as strings
  *   boolean       plain boolean, true = locked (status.locked, indicator.lock …)
  */
@@ -70,6 +71,10 @@ export const LOCK_PRESETS: Record<string, LockPreset> = {
     nuki_local: {
         read: { locked: '1', unlocked: '3,6', open: '5', moving: '2,4,7', jammed: '254' },
         write: { lock: 'true', unlock: 'true', open: 'true' },
+    },
+    nuki_extended: {
+        read: { locked: '1', unlocked: '3,6', open: '5', moving: '2,4,7', jammed: '254' },
+        write: { lock: '2', unlock: '1', open: '3' },
     },
     nukihub: {
         read: {
@@ -190,6 +195,28 @@ export function lockWriteFor(action: LockAction, o: Record<string, unknown>, sta
     return { dp, value: parseWriteValue(raw) };
 }
 
+/**
+ * Text of the "last action" value. A number the datapoint explains in common.states
+ * (nuki-extended state.lastAction: 1 = UNLOCK …) shows that text; the adapter's own
+ * names for the three actions become the widget's labels. Anything else stays as it is.
+ */
+export function lastActionText(
+    value: unknown,
+    states: Record<string, string> | null,
+    actionLabel: (a: LockAction) => string,
+): string {
+    if (value === undefined || value === null) return '';
+    const raw = String(value).trim();
+    const text = (states && states[raw]) ?? raw;
+    const key = text
+        .trim()
+        .toLowerCase()
+        .replace(/[\s_-]+/g, '');
+    const action: LockAction | null =
+        key === 'lock' ? 'lock' : key === 'unlock' ? 'unlock' : key === 'unlatch' ? 'open' : null;
+    return action ? actionLabel(action) : text;
+}
+
 /** The action the main button of the compact layout performs in a given state. */
 export function toggleActionFor(state: LockState): LockAction {
     return state === 'locked' ? 'unlock' : 'lock';
@@ -203,6 +230,8 @@ export interface LockDpEntry {
     role?: string;
     type?: string;
     write?: boolean;
+    /** Current value, where the caller has it — only read for nuki-extended's doorState. */
+    val?: unknown;
 }
 
 /**
@@ -248,6 +277,19 @@ export function detectLockDps(mainId: string, entries: LockDpEntry[]): LockDetec
         if (inGrand('activity.lastActionText')) out.lastActionDp = inGrand('activity.lastActionText')!;
         if (inGrand('activity.lastUser')) out.lastUserDp = inGrand('activity.lastUser')!;
         if (inGrand('activity.lastDate')) out.lastTimeDp = inGrand('activity.lastDate')!;
+    } else if (name === 'lockState' && last(parent) === 'state' && inGrand('_ACTION')) {
+        out.lockPreset = 'nuki_extended';
+        out.lockCommandDp = inGrand('_ACTION')!;
+        if (inParent('lastAction')) out.lastActionDp = inParent('lastAction')!;
+        if (inParent('lastStateUpdate')) out.lastTimeDp = inParent('lastStateUpdate')!;
+        // doorState (Nuki Web API): 2 = closed, 3 = open; 0 = no sensor, 1 = deactivated,
+        // the rest unknown/calibrating/removed. Only a sensor that reports is taken, and
+        // with its own open value — the default list would read 2 (closed) as open.
+        const door = entries.find((e) => e.id === `${parent}.doorState`);
+        if (door && (door.val === 2 || door.val === 3 || door.val === '2' || door.val === '3')) {
+            out.windowDp = door.id;
+            out.windowOpenValues = '3';
+        }
     } else if (name === 'state' && last(parent) === 'lock' && inParent('action')) {
         out.lockPreset = 'nukihub';
         out.lockCommandDp = inParent('action')!;
@@ -281,14 +323,18 @@ export function detectLockDps(mainId: string, entries: LockDpEntry[]): LockDetec
     }
 
     // Shared status datapoints — the same keys every widget's status section reads.
-    const battPct = firstMatch((e) => e.role === 'value.battery' || /(^|\.)(BATTERY|percent|level)$/.test(e.id));
+    const battPct = firstMatch(
+        (e) => e.role === 'value.battery' || /(^|\.)(BATTERY|percent|level|batteryCharge)$/.test(e.id),
+    );
     const lowBat = firstMatch((e) => !!e.role?.includes('lowbat') || /(^|\.)(LOW_BAT|LOWBAT|critical)$/.test(e.id));
     const bat = battPct ?? lowBat;
     if (bat) out.batteryDp = bat;
+    // A percentage read as on/off would never warn (100 is not "true,1").
+    if (battPct && entries.find((e) => e.id === battPct)?.type === 'number') out.batteryMode = 'percent';
     const unreach = firstMatch((e) => /(^|\.)UNREACH$/.test(e.id) || e.role === 'indicator.unreach');
     if (unreach) out.unreachDp = unreach;
     const door = firstMatch((e) => e.role === 'sensor.door');
-    if (door) out.windowDp = door;
+    if (door && !out.windowDp) out.windowDp = door;
     return out;
 }
 

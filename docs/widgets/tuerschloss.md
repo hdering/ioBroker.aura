@@ -19,7 +19,7 @@ Zustand eines Türschlosses mit Verriegeln, Entriegeln und Öffnen (Falle ziehen
 | `errorDp` + `errorValues` | nein | Fehler → „Blockiert“ (Standard-Werte `true,1`) |
 | `lastActionDp` · `lastUserDp` · `lastTimeDp` | nein | Zeile „Letzte Aktion“ (Text · Wer · vor …) |
 
-**Gerät erkennen** füllt Vorlage und Datenpunkte aus dem Gerät des Zustands-DPs. Akku, Erreichbarkeit und Türkontakt: Abschnitt **Status-Datenpunkte** (`batteryDp`, `unreachDp`, `windowDp`).
+**Gerät erkennen** füllt Vorlage und Datenpunkte aus dem Gerät des Zustands-DPs. Akku, Erreichbarkeit und Türkontakt: Abschnitt **Status-Datenpunkte** (`batteryDp`, `unreachDp`, `windowDp`). nuki-extended: Türkontakt `state.doorState` nur bei gekoppeltem Nuki-Türsensor, mit `windowOpenValues` `3`. Zahlenwerte in `lastActionDp` zeigen den Text aus `common.states`.
 
 ## Vorlagen (`lockPreset`)
 
@@ -28,6 +28,7 @@ Zustand eines Türschlosses mit Verriegeln, Entriegeln und Öffnen (Falle ziehen
 | `typedetector` (Standard) | Matter, Alias, HM Keymatic | `false` verriegelt · `true` entriegelt | `SET`/`STATE` `false`/`true`, Öffnen: `OPEN` `true` |
 | `hmip_dld` | HmIP-DLD | `LOCK_STATE` 1 / 2 | `LOCK_TARGET_LEVEL` 0 / 1 / 2 |
 | `nuki_local` | nuki-local | `status.lockState` 1 / 3,6 / 5 · fährt 2,4,7 · blockiert 254 | `commands.lock` / `unlock` / `unlatch` `true` |
+| `nuki_extended` | nuki-extended | `state.lockState` wie nuki-local | `_ACTION` 2 / 1 / 3 |
 | `nukihub` | NukiHub (MQTT) | `lock/state` `locked` / `unlocked` / `unlatched` | `lock/action` `lock` / `unlock` / `unlatch` |
 | `boolean` | einfacher Boolean | `true` verriegelt | `true` / `false`, kein Öffnen |
 | `custom` | alles andere | `stateLocked` · `stateUnlocked` · `stateOpen` · `stateMoving` · `stateJammed` | `cmdLockValue` · `cmdUnlockValue` · `cmdOpenValue` |

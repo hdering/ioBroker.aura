@@ -4947,6 +4947,7 @@ export const de = {
     'cfg.lock.preset.typedetector': 'Standard / Matter / Keymatic (true = entriegelt)',
     'cfg.lock.preset.hmip_dld': 'Homematic IP HmIP-DLD',
     'cfg.lock.preset.nuki_local': 'Nuki (nuki-local)',
+    'cfg.lock.preset.nuki_extended': 'Nuki (nuki-extended)',
     'cfg.lock.preset.nukihub': 'Nuki (NukiHub / MQTT)',
     'cfg.lock.preset.boolean': 'Boolean (true = verriegelt)',
     'cfg.lock.preset.custom': 'Benutzerdefiniert',

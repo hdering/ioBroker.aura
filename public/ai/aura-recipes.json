@@ -3595,7 +3595,7 @@
       "instead": "einem Schalter auf SET, der Öffnen nicht kennt und nicht nachfragt",
       "notes": [
         "datapoint ist der ZUSTAND (lesen). Geschrieben wird in lockCommandDp bzw. cmdLockDp/cmdUnlockDp/cmdOpenDp — die Schreib-Datenpunkte müssen common.write true haben, der Zustand nicht.",
-        "lockPreset wählt die Wertzuordnung: typedetector (Matter/Alias/Keymatic: SET true = entriegelt, OPEN-Taster), hmip_dld (LOCK_STATE lesen, LOCK_TARGET_LEVEL 0/1/2 schreiben), nuki_local (je Aktion ein Taster commands.lock/unlock/unlatch), nukihub (MQTT lock/state, lock/action als Text). Unbekanntes Gerät: \"custom\" mit stateLocked/stateUnlocked/… und cmdLockValue/….",
+        "lockPreset wählt die Wertzuordnung: typedetector (Matter/Alias/Keymatic: SET true = entriegelt, OPEN-Taster), hmip_dld (LOCK_STATE lesen, LOCK_TARGET_LEVEL 0/1/2 schreiben), nuki_local (je Aktion ein Taster commands.lock/unlock/unlatch), nuki_extended (state.lockState lesen, lockCommandDp _ACTION 1/2/3; lastActionDp state.lastAction zeigt den Namen aus common.states, Türkontakt state.doorState nur mit windowOpenValues \"3\"), nukihub (MQTT lock/state, lock/action als Text). Unbekanntes Gerät: \"custom\" mit stateLocked/stateUnlocked/… und cmdLockValue/….",
         "confirmOpen ist Standard an — so lassen. Eine PIN nur fürs Öffnen: options.actionPin mit actions [\"open\"].",
         "Akku, Erreichbarkeit und Türkontakt sind die gemeinsamen Status-Datenpunkte batteryDp, unreachDp, windowDp.",
         "Beispiel unten: Matter (ioBroker.matter): ACTUAL lesen, SET schreiben, OPEN-Taster, PowerSource-Akku."

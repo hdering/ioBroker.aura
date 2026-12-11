@@ -20,7 +20,7 @@ import { ToggleRow } from './VisibleFieldsSection';
 import { Unavailable } from './Unavailable';
 import { IconButton } from './ConditionEditor';
 import { ColorPicker } from '../common/ColorPicker';
-import { getObjectDirect, getObjectViewDirect } from '../../hooks/useIoBroker';
+import { getObjectDirect, getObjectViewDirect, getStateDirect } from '../../hooks/useIoBroker';
 import {
     DEFAULT_LOCK_PRESET,
     LOCK_STATES,
@@ -90,6 +90,10 @@ async function readLockEntries(mainId: string): Promise<LockDpEntry[]> {
             const c = (r.value?.common ?? {}) as { role?: string; type?: string; write?: boolean };
             seen.set(r.id, { id: r.id, role: c.role, type: c.type, write: c.write });
         }
+    }
+    // The detection reads one value: nuki-extended's doorState says whether a door sensor is fitted.
+    for (const entry of seen.values()) {
+        if (entry.id.endsWith('.state.doorState')) entry.val = (await getStateDirect(entry.id).catch(() => null))?.val;
     }
     return [...seen.values()];
 }

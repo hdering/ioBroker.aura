@@ -2236,7 +2236,8 @@ export const WIDGET_OPTION_NOTES = {
             description:
                 'Wertzuordnung: "typedetector" (Standard; ioBroker-type-detector-Schloss wie Matter, Aliase, HM Keymatic: ' +
                 'SET/STATE boolean, true = entriegelt, OPEN-Taster), "hmip_dld" (LOCK_STATE 1/2 lesen, LOCK_TARGET_LEVEL ' +
-                '0/1/2 schreiben), "nuki_local" (status.lockState 0…255, je Aktion ein Taster commands.*), "nukihub" ' +
+                '0/1/2 schreiben), "nuki_local" (status.lockState 0…255, je Aktion ein Taster commands.*), "nuki_extended" ' +
+                '(state.lockState 0…255, lockCommandDp _ACTION 1 = entriegeln, 2 = verriegeln, 3 = öffnen), "nukihub" ' +
                 '(MQTT lock/state und lock/action als Text), "boolean" (true = verriegelt) oder "custom" (state*/cmd*Value).',
         },
         lockCommandDp: {
