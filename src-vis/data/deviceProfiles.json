@@ -1,0 +1,21 @@
+{
+    "$comment": "Device profiles for the device assistant (#1098). One entry per adapter and model family; paths are relative to the device and matched as regular expressions. ignore: states left out of the detection. optional: parts offered but not ticked (e.g. add-on sensors that may not be connected). See src-vis/utils/deviceProfiles.ts.",
+    "profiles": [
+        {
+            "adapter": "shelly",
+            "model": "^SH",
+            "name": "Shelly Gen1",
+            "ignore": ["^temperature[CF]$", "^ext\\.(temperature[CF]|humidity)[23]$"],
+            "optional": ["^ext\\."],
+            "note": "temperatureC = the device's own temperature (diagnostics); ext.* = add-on sensor slots 1-3, often not connected; the detector took the last slot, so only slot 1 is offered"
+        },
+        {
+            "adapter": "shelly",
+            "model": "^shelly",
+            "name": "Shelly Gen2/Gen3",
+            "ignore": ["^(Relay|Switch|PM)\\d+\\.temperature[CF]$", "^Ext\\.(temperature10[1-4][CF]|humidity10[1-4])$"],
+            "optional": ["^Ext\\."],
+            "note": "Relay0.temperatureC = the device's own temperature; it paired with the add-on's humidity. Ext.* = add-on slots 100-104; the detector took the last slot, so only slot 100 is offered"
+        }
+    ]
+}

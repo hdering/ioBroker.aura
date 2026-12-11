@@ -521,6 +521,7 @@ export function DeviceAssistDialog({
                                                                                 : 'deviceAssist.place.status',
                                                                         )}`}
                                                                     {s.fallback && ` · ${t('deviceAssist.generic')}`}
+                                                                    {s.optional && ` · ${t('deviceAssist.optional')}`}
                                                                 </span>
                                                             </div>
                                                             <div

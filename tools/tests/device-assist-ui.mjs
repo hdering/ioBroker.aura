@@ -105,7 +105,10 @@ try {
     // ── 1. List and filters ───────────────────────────────────────────────────
     await openDialog();
     check('button carries the beta chip', (await page.locator('[data-aura-device-assist-beta]').count()) === 1);
-    check('beta notice shown in the dialog', /#1098/.test(await dlg.locator('[data-aura-device-beta-notice]').innerText()));
+    check(
+        'beta notice shown in the dialog',
+        /#1098/.test(await dlg.locator('[data-aura-device-beta-notice]').innerText()),
+    );
     await page.screenshot({ path: process.env.AURA_SHOT_OUT ?? 'tools/tests/out/device-assist-beta.png' });
     const all = await listed();
     eq('all 18 fixture devices listed', all.length, 18);
@@ -217,6 +220,17 @@ try {
     await dlg.locator('[data-aura-device-mode="combined"]').click();
     await dlg.locator('[data-aura-device-insert]').click();
     await dlg.waitFor({ state: 'detached', timeout: 5000 });
+    // The inserted widget renders a tick after the dialog closes.
+    await page
+        .waitForFunction(
+            () =>
+                [...document.querySelectorAll('[data-aura-widget]')].some(
+                    (el) => window.__auraShot.widgetConfig(el.dataset.auraWidget)?.title === 'FlurEG.Licht.Schalter',
+                ),
+            null,
+            { timeout: 5000 },
+        )
+        .catch(() => {});
     const bsm = (await tabWidgets()).find((w) => w.title === 'FlurEG.Licht.Schalter');
     eq(
         'inserted: a switch with power and energy in the header',

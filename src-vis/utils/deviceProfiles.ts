@@ -10,6 +10,7 @@
  * Pure, like deviceDetect.ts. Without `native.TYPE` (other adapters, or objects loaded
  * without native) nothing here applies and the detection works on roles as before.
  */
+import profileData from '../data/deviceProfiles.json';
 import type { DetectObject } from './deviceDetect';
 
 /** What a channel means for the detection. */
@@ -78,4 +79,53 @@ export function channelLabel(channel: DetectObject | undefined, name: string, de
     rest = rest.replace(/^[\s.:_-]+/, '');
     if (!rest || /^\d+$/.test(rest) || /:\d+$/.test(rest)) return undefined;
     return rest;
+}
+
+// ── Stage 2: model profiles (src-vis/data/deviceProfiles.json) ─────────────────
+
+/** A model profile, compiled. Paths are relative to the device (`ext.temperatureC1`). */
+export interface ModelProfile {
+    adapter: string;
+    name: string;
+    model: RegExp;
+    /** States left out of the detection. */
+    ignore: RegExp[];
+    /** Parts whose main state matches are offered but not ticked. */
+    optional: RegExp[];
+}
+
+interface ProfileJson {
+    adapter: string;
+    model: string;
+    name?: string;
+    ignore?: string[];
+    optional?: string[];
+}
+
+const PROFILES: ModelProfile[] = (profileData.profiles as ProfileJson[]).map((p) => ({
+    adapter: p.adapter,
+    name: p.name ?? p.model,
+    model: new RegExp(p.model),
+    ignore: (p.ignore ?? []).map((r) => new RegExp(r)),
+    optional: (p.optional ?? []).map((r) => new RegExp(r)),
+}));
+
+/**
+ * The model of a device as its adapter names it: hm-rpc keeps it in `native.TYPE`, the
+ * shelly adapter in the device id (`shelly.0.SHSW-1#98CDAC2DDB9B#1` → `SHSW-1`).
+ */
+export function deviceModel(obj: DetectObject | undefined): string {
+    if (!obj) return '';
+    const parts = obj._id.split('.');
+    if (parts[0] === 'shelly' && parts.length >= 3) return parts[2].split('#')[0];
+    return nativeType(obj);
+}
+
+/** The profile for a device (or channel root), or null. */
+export function modelProfile(obj: DetectObject | undefined): ModelProfile | null {
+    if (!obj) return null;
+    const adapter = obj._id.slice(0, obj._id.indexOf('.'));
+    const model = deviceModel(obj);
+    if (!model) return null;
+    return PROFILES.find((p) => p.adapter === adapter && p.model.test(model)) ?? null;
 }

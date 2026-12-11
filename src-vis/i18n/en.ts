@@ -2886,7 +2886,7 @@ export const en: Record<TranslationKey, string> = {
     'deviceAssist.insert': 'Insert as group',
     'deviceAssist.noneChosen': 'Select at least one widget.',
     'deviceAssist.note':
-        'Detected from the roles of the datapoints (ioBroker type-detector), for Homematic from the channel types. Everything stays editable afterwards.',
+        'Detected from the roles of the datapoints (ioBroker type-detector), for Homematic from the channel types, for some devices from profiles. Everything stays editable afterwards.',
     'deviceAssist.part.light': 'Light',
     'deviceAssist.part.socket': 'Socket',
     'deviceAssist.part.dimmer': 'Dimmer',
@@ -2930,6 +2930,7 @@ export const en: Record<TranslationKey, string> = {
     'deviceAssist.part.vacuumCleaner': 'Robot vacuum',
     'deviceAssist.part.pump': 'Pump',
     'deviceAssist.part.valve': 'Valve',
+    'deviceAssist.optional': 'add-on sensor, may not be connected',
     'deviceAssist.part.button': 'Button',
     'deviceAssist.part.buttonSensor': 'Button',
     'deviceAssist.part.weatherCurrent': 'Weather',

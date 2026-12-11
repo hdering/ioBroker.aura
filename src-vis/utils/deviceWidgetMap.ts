@@ -41,6 +41,8 @@ export interface WidgetSuggestion {
     labelKey: string;
     /** Title the user gave the part's channel (Homematic `Kind3`); wins over the labelKey lookup. */
     title?: string;
+    /** The model profile marks the part optional (an add-on sensor that may not be connected). */
+    optional?: boolean;
     /** Selected by default. */
     primary: boolean;
     /**
@@ -186,7 +188,8 @@ function suggestion(
         partType: part.type,
         labelKey: part.type,
         ...(what === 'main' && part.label ? { title: part.label } : {}),
-        primary: true,
+        primary: !part.optional,
+        ...(part.optional ? { optional: true } : {}),
         placement: 'tile',
         fallback: false,
         type,

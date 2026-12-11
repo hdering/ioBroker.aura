@@ -367,5 +367,70 @@ eq('partState', D.partState(byId['matter.0.lock1'].parts[0], 'SET')?.id, 'matter
     );
 }
 
+// ── model profiles (src-vis/data/deviceProfiles.json) ─────────────────────────
+{
+    const o = {};
+    const add = (id, type, name, common = {}) => (o[id] = { _id: id, type, common: { name, ...common }, native: {} });
+    const s = (id, role, type, common = {}) =>
+        add(id, 'state', id.split('.').pop(), { role, type, read: true, write: false, ...common });
+    // Shelly Gen3: the device temperature paired with the add-on's humidity
+    const G = 'shelly.0.shelly1g3#e4b3233aedd4#1';
+    add(G, 'device', 'Aussensteckdose');
+    s(`${G}.Relay0.Switch`, 'switch', 'boolean', { write: true });
+    s(`${G}.Relay0.temperatureC`, 'value.temperature', 'number', { unit: '°C' });
+    s(`${G}.Ext.temperature100C`, 'value.temperature', 'number', { unit: '°C' });
+    s(`${G}.Ext.humidity100`, 'value.humidity', 'number', { unit: '%' });
+    // Shelly Gen1 relay with add-on slots 1 and 3
+    const S = 'shelly.0.SHSW-1#98CDAC2DDB9B#1';
+    add(S, 'device', 'Garten.Shelly.Aussensteckdose');
+    s(`${S}.Relay0.Switch`, 'switch', 'boolean', { write: true });
+    s(`${S}.ext.temperatureC1`, 'value.temperature', 'number', { unit: '°C' });
+    s(`${S}.ext.temperatureC3`, 'value.temperature', 'number', { unit: '°C' });
+    // Shelly H&T: the sensor is the device, nothing optional
+    const H = 'shelly.0.SHHT-1#706CE5#1';
+    add(H, 'device', 'Pool.Temperatursensor');
+    s(`${H}.tmp.temperatureC`, 'value.temperature', 'number', { unit: '°C' });
+    const devs = D.detectDevices(o);
+    const by = (id) => devs.find((d) => d.id === id);
+    const temp = by(G).parts.find((p) => p.type === 'temperature');
+    eq(
+        'Gen3: the add-on temperature pairs with the add-on humidity',
+        temp.states.filter((x) => !x.indicator).map((x) => x.id.slice(G.length)),
+        ['.Ext.temperature100C', '.Ext.humidity100'],
+    );
+    eq(
+        'Gen3: add-on part optional, relay not',
+        by(G)
+            .parts.map((p) => [p.type, !!p.optional])
+            .sort(),
+        [
+            ['socket', false],
+            ['temperature', true],
+        ],
+    );
+    eq(
+        'Gen1: slot 1, not the last slot',
+        by(S)
+            .parts.find((p) => p.type === 'temperature')
+            .mainId.slice(S.length),
+        '.ext.temperatureC1',
+    );
+    eq(
+        'Gen1: add-on slot optional',
+        by(S)
+            .parts.map((p) => [p.type, !!p.optional])
+            .sort(),
+        [
+            ['socket', false],
+            ['temperature', true],
+        ],
+    );
+    eq(
+        'H&T: own sensor not optional',
+        by(H).parts.map((p) => [p.type, !!p.optional]),
+        [['temperature', false]],
+    );
+}
+
 console.log(failed ? `\n${failed} FAILED` : '\nall passed');
 process.exit(failed ? 1 : 0);

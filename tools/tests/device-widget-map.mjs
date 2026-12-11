@@ -312,16 +312,9 @@ console.log('combined or separate');
         ['tile', 'value', 'POWER'],
         ['tile', 'value', 'ENERGY_COUNTER'],
     ]);
-    eq('plug with temperature, combined: the switch hosts, temperature in its header', shape(PLUG, 'combined'), [
+    eq('Shelly plug: its own temperature is no part (profile Shelly Gen1)', shape(PLUG, 'combined'), [
         ['tile', 'switch', 'Switch'],
-        ['header', 'value', 'temperatureC'],
     ]);
-    const plug = M.buildDeviceInsert(devices[PLUG], M.suggestWidgets(devices[PLUG], objects, 'combined'));
-    eq(
-        '… header item with a thermometer',
-        plug.widget.options.headerItems?.map((h) => h.icon),
-        ['Thermometer'],
-    );
     eq('two relays combined: the second one toggles from the status row', shape(DUO, 'combined'), [
         ['tile', 'switch', 'Switch'],
         ['status', 'switch', 'Switch'],
@@ -348,6 +341,11 @@ console.log('combined or separate');
         ['header', 'value', 'temperature100C'],
         ['header', 'value', 'humidity100'],
     ]);
+    eq(
+        '… the add-on readings are offered, not ticked (profile: may not be connected)',
+        M.suggestWidgets(devices[G3], objects, 'combined').map((x) => x.primary),
+        [true, false, false],
+    );
     const g3 = M.buildDeviceInsert(devices[G3], M.suggestWidgets(devices[G3], objects, 'combined'));
     eq(
         '… header icons',

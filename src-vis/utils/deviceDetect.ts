@@ -11,7 +11,7 @@
  * Detection runs once when a device is inserted; nothing here is evaluated at render time.
  */
 import { ChannelDetector, Types, type DetectOptions } from '@iobroker/type-detector';
-import { channelLabel, channelProfile, deviceWithoutFunction } from './deviceProfiles';
+import { channelLabel, channelProfile, deviceWithoutFunction, modelProfile, type ModelProfile } from './deviceProfiles';
 
 /** The slice of an ioBroker object the detection reads. */
 export interface DetectObject {
@@ -47,6 +47,8 @@ export interface DetectedPart {
     states: DetectedState[];
     /** Name the user gave the part's channel (Homematic: `Kind3`), for the widget title. */
     label?: string;
+    /** The model profile marks it optional (an add-on sensor that may not be connected): offered, not ticked. */
+    optional?: boolean;
 }
 
 export interface DetectedDevice {
@@ -323,7 +325,7 @@ export function detectDevices(
     const objects = detectable(allObjects);
     const lang = options.lang ?? 'de';
     const excluded = (options.excludedTypes ?? DEFAULT_EXCLUDED_TYPES) as Types[];
-    const keys = Object.keys(objects).sort();
+    let keys = Object.keys(objects).sort();
 
     let roots: string[];
     if (options.rootIds) {
@@ -334,6 +336,26 @@ export function detectDevices(
             return t === 'device' || (t === 'channel' && !hasDeviceAncestor(objects, id));
         });
         roots = roots.filter((id) => !deviceWithoutFunction(objects[id]));
+    }
+
+    // Model profiles (deviceProfiles.json): states a profile ignores leave the detection.
+    const profiles = new Map<string, ModelProfile>();
+    for (const id of roots) {
+        const profile = modelProfile(objects[id]);
+        if (profile) profiles.set(id, profile);
+    }
+    if (profiles.size) {
+        for (const id of keys) {
+            if (objects[id]?.type !== 'state') continue;
+            for (let p = parentId(id); p; p = parentId(p)) {
+                const profile = profiles.get(p);
+                if (!profile) continue;
+                const rel = id.slice(p.length + 1);
+                if (profile.ignore.some((r) => r.test(rel))) delete objects[id];
+                break;
+            }
+        }
+        keys = keys.filter((id) => objects[id]);
     }
 
     const enumIndex = buildEnumIndex(objects, lang);
@@ -416,6 +438,13 @@ export function detectDevices(
         }
 
         mergeVirtualChannels(allObjects, rootId, parts);
+        const profile = profiles.get(rootId);
+        if (profile) {
+            for (const part of parts) {
+                const rel = part.mainId.slice(rootId.length + 1);
+                if (profile.optional.some((r) => r.test(rel))) part.optional = true;
+            }
+        }
         sortSameTypeParts(parts);
         if (!parts.length && !options.includeUnmatched) continue;
         const root = objects[rootId];
