@@ -346,6 +346,39 @@ eq('partState', D.partState(byId['matter.0.lock1'].parts[0], 'SET')?.id, 'matter
     add(N, 'device', 'Ohne native', '');
     add(`${N}.2`, 'channel', 'Ohne native:2', '');
     s(`${N}.2.STATE`, 'switch', 'boolean', { write: true });
+    // Classic dimmer HM-LC-Dim1T-DR: channel 1 DIMMER, 2 and 3 VIRTUAL_DIMMER with the same
+    // states (all LEVEL writable, so the write-flag rule finds no transmitter). Once with
+    // channel types, once without.
+    const dimmer = (id, withTypes) => {
+        add(id, 'device', 'FlurOG.Licht', withTypes ? 'HM-LC-Dim1T-DR' : '');
+        add(`${id}.0`, 'channel', 'FlurOG.Licht:0', withTypes ? 'MAINTENANCE' : '');
+        s(`${id}.0.UNREACH`, 'indicator.unreach', 'boolean');
+        for (const n of [1, 2, 3]) {
+            add(`${id}.${n}`, 'channel', `FlurOG.Licht:${n}`, withTypes ? (n === 1 ? 'DIMMER' : 'VIRTUAL_DIMMER') : '');
+            s(`${id}.${n}.LEVEL`, 'level.dimmer', 'number', { write: true, unit: '%' });
+            s(`${id}.${n}.LEVEL_REAL`, 'value.dimmer', 'number', { unit: '%' });
+            s(`${id}.${n}.WORKING`, 'indicator.working', 'boolean');
+        }
+    };
+    const DIM = 'hm-rpc.2.OEQ0331779';
+    const DIM0 = 'hm-rpc.2.OEQNONATIVE';
+    dimmer(DIM, true);
+    dimmer(DIM0, false);
+    // HmIP-PS whose transmitter STATE carries no write flag: the write-flag rule cannot tell
+    // it from its copies, the channel types can.
+    const PS = 'hm-rpc.1.0001D3C99C3C8A';
+    add(PS, 'device', 'BadOG.Handtuchheizung', 'HMIP-PS');
+    add(`${PS}.2`, 'channel', 'BadOG.Handtuchheizung:2', 'SWITCH_TRANSMITTER');
+    o[`${PS}.2.STATE`] = {
+        _id: `${PS}.2.STATE`,
+        type: 'state',
+        common: { name: 'STATE', role: 'switch', type: 'boolean', read: true },
+        native: {},
+    };
+    for (const n of [3, 4, 5]) {
+        add(`${PS}.${n}`, 'channel', `BadOG.Handtuchheizung:${n}`, 'SWITCH_VIRTUAL_RECEIVER');
+        s(`${PS}.${n}.STATE`, 'switch', 'boolean', { write: true });
+    }
 
     const devs = D.detectDevices(o, { includeUnmatched: true });
     const by = (id) => devs.find((d) => d.id === id);
@@ -370,6 +403,25 @@ eq('partState', D.partState(byId['matter.0.lock1'].parts[0], 'SET')?.id, 'matter
         'water sensor',
         by(W).parts.map((p) => p.type),
         ['floodAlarm'],
+    );
+    eq(
+        'HM-LC-Dim1T: one dimmer, the virtual channels go',
+        by(DIM).parts.map((p) => [p.type, p.mainId.slice(DIM.length)]),
+        [['dimmer', '.1.LEVEL']],
+    );
+    eq(
+        'HmIP-PS by channel types: one socket, the transmitter as actual value',
+        by(PS).parts.map((p) => [
+            p.type,
+            p.mainId.slice(PS.length),
+            p.states.find((x) => x.name === 'ACTUAL')?.id.slice(PS.length) ?? null,
+        ]),
+        [['socket', '.3.STATE', '.2.STATE']],
+    );
+    eq(
+        'HM-LC-Dim1T without channel types: three, as before',
+        by(DIM0).parts.map((p) => p.type),
+        ['dimmer', 'dimmer', 'dimmer'],
     );
     eq(
         'without native.TYPE: roles as before',

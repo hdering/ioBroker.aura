@@ -41,6 +41,9 @@ const HM_READINGS: Record<string, { type: string; state: string }> = {
     ROTARY_HANDLE_SENSOR: { type: 'windowTilt', state: 'STATE' },
     ROTARY_HANDLE_TRANSCEIVER: { type: 'windowTilt', state: 'STATE' },
     WATERDETECTIONSENSOR: { type: 'floodAlarm', state: 'STATE' },
+    // HmIP-DLD door lock: no roles at all; LOCK_STATE (1 locked / 2 unlocked) is the lock, the
+    // lock widget finds LOCK_TARGET_LEVEL and ACTIVITY_STATE next to it (preset hmip_dld).
+    DOOR_LOCK_STATE_TRANSMITTER: { type: 'lock', state: 'LOCK_STATE' },
 };
 
 /** hm-rpc models that are no device of their own: the CCU's virtual remote and radio module. */
@@ -59,6 +62,37 @@ export function channelProfile(obj: DetectObject | undefined): ChannelProfile | 
     if (HM_NO_FUNCTION.test(t)) return { kind: 'skip' };
     const reading = HM_READINGS[t];
     return reading ? { kind: 'reading', ...reading } : null;
+}
+
+/**
+ * How a Homematic channel relates to the device's other channels, by its type:
+ * - `receiver`: an HmIP virtual receiver (`SWITCH_VIRTUAL_RECEIVER`), a writable copy of
+ *   the nearest lower channel of type `transmitter` (`SWITCH_TRANSMITTER`), which holds the
+ *   read-only actual value;
+ * - `copy`: a classic Homematic virtual channel (`VIRTUAL_DIMMER`), a second control of the
+ *   nearest lower channel of type `base` (`DIMMER`);
+ * - `plain`: a channel of a known type that is neither;
+ * - null: no channel type (no native.TYPE, not hm-rpc).
+ */
+export type HmChannelRole =
+    | { kind: 'receiver'; transmitter: string }
+    | { kind: 'copy'; base: string }
+    | { kind: 'plain' };
+
+export function hmChannelRole(obj: DetectObject | undefined): HmChannelRole | null {
+    if (obj?.type !== 'channel' || !obj._id.startsWith('hm-rpc.')) return null;
+    const t = nativeType(obj);
+    if (!t) return null;
+    const receiver = /^(.+)_VIRTUAL_RECEIVER$/.exec(t);
+    if (receiver) return { kind: 'receiver', transmitter: `${receiver[1]}_TRANSMITTER` };
+    const copy = /^VIRTUAL_(.+)$/.exec(t);
+    if (copy && copy[1] !== 'KEY') return { kind: 'copy', base: copy[1] };
+    return { kind: 'plain' };
+}
+
+/** The channel type of a channel object ('' without one). */
+export function hmChannelType(obj: DetectObject | undefined): string {
+    return obj?.type === 'channel' ? nativeType(obj) : '';
 }
 
 /** A device that offers nothing to a dashboard (CCU virtual keys, the radio module). */

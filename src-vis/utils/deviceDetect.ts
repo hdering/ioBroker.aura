@@ -11,7 +11,15 @@
  * Detection runs once when a device is inserted; nothing here is evaluated at render time.
  */
 import { ChannelDetector, Types, type DetectOptions } from '@iobroker/type-detector';
-import { channelLabel, channelProfile, deviceWithoutFunction, modelProfile, type ModelProfile } from './deviceProfiles';
+import {
+    channelLabel,
+    channelProfile,
+    deviceWithoutFunction,
+    hmChannelRole,
+    hmChannelType,
+    modelProfile,
+    type ModelProfile,
+} from './deviceProfiles';
 
 /** The slice of an ioBroker object the detection reads. */
 export interface DetectObject {
@@ -233,15 +241,32 @@ function channelIndex(channelId: string): number {
  * sees three sockets; it is one. Keeps the first virtual channel, adds the transmitter's value
  * as ACTUAL, and hands the device's power metering (its own channel) to that part.
  * Read from the unfiltered objects: the read-only transmitter state is left out of detection.
+ *
+ * With channel types (hm-rpc `native.TYPE`) the pairing comes from them: a
+ * `<X>_VIRTUAL_RECEIVER` belongs to the nearest lower `<X>_TRANSMITTER`, and a classic
+ * `VIRTUAL_<X>` channel (HM-LC-Dim1T: `VIRTUAL_DIMMER` 2 and 3) is a second control of
+ * channel `<X>` and goes. Without them the write flags decide (a read-only state with
+ * writable copies in the next one to three channels).
  */
 function mergeVirtualChannels(all: Record<string, DetectObject>, rootId: string, parts: DetectedPart[]): void {
     /** The transmitter state for a part's main state, if the part sits in a virtual channel. */
+    /** The nearest lower channel of a type, as `<base>.<n>`. */
+    const lowerOfType = (base: string, n: number, type: string): string | null => {
+        for (let k = n - 1; k >= 0; k--) if (hmChannelType(all[`${base}.${k}`]) === type) return `${base}.${k}`;
+        return null;
+    };
     const transmitterOf = (part: DetectedPart): string | null => {
         const channel = parentId(part.mainId);
         const name = part.mainId.slice(channel.length + 1);
         const n = channelIndex(channel);
         if (n < 1) return null;
         const base = parentId(channel);
+        const role = hmChannelRole(all[channel]);
+        if (role) {
+            if (role.kind !== 'receiver') return null;
+            const tx = lowerOfType(base, n, role.transmitter);
+            return tx && all[`${tx}.${name}`]?.type === 'state' ? `${tx}.${name}` : null;
+        }
         for (let k = 1; k <= 3 && n - k >= 0; k++) {
             const t = all[`${base}.${n - k}.${name}`];
             if (t?.type === 'state' && t.common?.write === false) return t._id;
@@ -255,7 +280,16 @@ function mergeVirtualChannels(all: Record<string, DetectObject>, rootId: string,
     const byChannel = [...parts].sort((a, b) => channelIndex(parentId(a.mainId)) - channelIndex(parentId(b.mainId)));
     const seen = new Set<string>();
     const drop = new Set<DetectedPart>();
+    const partChannels = new Set(parts.map((p) => parentId(p.mainId)));
     for (const part of byChannel) {
+        // A classic virtual channel goes when its base channel is a part of its own.
+        const channel = parentId(part.mainId);
+        const role = hmChannelRole(all[channel]);
+        if (role?.kind === 'copy') {
+            const base = lowerOfType(parentId(channel), channelIndex(channel), role.base);
+            if (base && partChannels.has(base)) drop.add(part);
+            continue;
+        }
         const tx = transmitterOf(part);
         if (!tx) continue;
         if (seen.has(tx)) {
@@ -275,6 +309,9 @@ function mergeVirtualChannels(all: Record<string, DetectObject>, rootId: string,
             });
         }
     }
+    // A transmitter state that is also writable (no write flag) came out as a part of its own;
+    // it is the merged part's actual value now.
+    for (const part of parts) if (seen.has(part.mainId)) drop.add(part);
     if (!drop.size) return;
     parts.splice(0, parts.length, ...parts.filter((p) => !drop.has(p)));
 

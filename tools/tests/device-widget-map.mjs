@@ -414,5 +414,49 @@ for (const d of Object.values(devices)) {
     }
 }
 
+// ── HmIP-DLD door lock: no roles, recognised by its channel type ──────────────
+console.log('\nHmIP-DLD');
+{
+    const L = 'hm-rpc.1.002A2409910644';
+    const o = {};
+    const add = (id, type, nativeType, common = {}) =>
+        (o[id] = {
+            _id: id,
+            type,
+            common: { name: id.split('.').pop(), ...common },
+            native: nativeType ? { TYPE: nativeType } : {},
+        });
+    add(L, 'device', 'HmIP-DLD', { name: 'Türschloss' });
+    add(`${L}.1`, 'channel', 'DOOR_LOCK_STATE_TRANSMITTER');
+    const num = (n, write, states) =>
+        add(`${L}.1.${n}`, 'state', '', { role: '', type: 'number', read: true, write, states });
+    num('LOCK_STATE', false, { 0: 'UNKNOWN', 1: 'LOCKED', 2: 'UNLOCKED' });
+    num('LOCK_TARGET_LEVEL', true, { 0: 'LOCKED', 1: 'UNLOCKED', 2: 'OPEN' });
+    num('ACTIVITY_STATE', false, { 0: 'UNKNOWN', 1: 'UP', 2: 'DOWN', 3: 'STABLE' });
+    num('PROCESS', false, { 0: 'STABLE', 1: 'NOT_STABLE' });
+    add(`${L}.2`, 'channel', 'ACCESS_RECEIVER');
+    add(`${L}.2.STATE`, 'state', '', { role: 'state', type: 'boolean', read: true, write: false });
+    add(`${L}.2.ACCESS_AUTHORIZATION`, 'state', '', { role: '', type: 'number', read: true, write: true });
+    const [dld] = D.detectDevices(o);
+    eq(
+        'one lock part on LOCK_STATE',
+        dld?.parts.map((p) => [p.type, tail(p.mainId)]),
+        [['lock', 'LOCK_STATE']],
+    );
+    const ls = M.suggestWidgets(dld, o);
+    eq(
+        'lock widget with the HmIP-DLD preset',
+        ls.map((x) => [x.type, tail(x.datapoint), tail(x.options.lockCommandDp)]),
+        [['lock', 'LOCK_STATE', 'LOCK_TARGET_LEVEL']],
+    );
+    const built = M.buildDeviceInsert(dld, ls);
+    const v = validateWidget(built.widget, schema, {});
+    eq(
+        'valid for the MCP validator, no unknown option',
+        [...v.errors, ...v.warnings.filter((w) => /liest die Option|unbekannt|unknown/i.test(w))],
+        [],
+    );
+}
+
 console.log(failed ? `\n${failed} FAILED` : '\nall passed');
 process.exit(failed ? 1 : 0);
