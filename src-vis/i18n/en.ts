@@ -2842,6 +2842,12 @@ export const en: Record<TranslationKey, string> = {
     'deviceAssist.allRooms': 'All rooms',
     'deviceAssist.allFuncs': 'All functions',
     'deviceAssist.count': '{n} devices',
+    'deviceAssist.detecting': 'Detecting devices…',
+    'deviceAssist.loadingHint': 'With many objects this can take a few seconds.',
+    'deviceAssist.loadedAt': 'as of {time}',
+    'deviceAssist.refresh': 'Refresh',
+    'deviceAssist.refreshHint':
+        'Reloads all objects from ioBroker and detects the devices again - with many objects this takes a few seconds.',
     'deviceAssist.noDevices': 'No matching devices found.',
     'deviceAssist.showUnmatched': 'Also show devices without a detected function',
     'deviceAssist.unmatched': 'Not recognised – the datapoints have no known roles',

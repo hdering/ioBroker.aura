@@ -1,11 +1,16 @@
-import { useEffect, useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, Columns2, Cpu, Loader2, Rows2, Search } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowDown, ArrowUp, Columns2, Cpu, Loader2, RefreshCw, Rows2, Search } from 'lucide-react';
 import { useT, type TranslationKey } from '../../i18n';
 import { useConfigStore } from '../../store/configStore';
 import type { WidgetConfig } from '../../types';
 import { WIDGET_BY_TYPE } from '../../widgetRegistry';
-import { loadDeviceObjects } from '../../hooks/deviceObjects';
-import { detectDevices, type DetectObject, type DetectedDevice } from '../../utils/deviceDetect';
+import {
+    cachedDeviceCatalog,
+    loadDeviceCatalog,
+    type DeviceCatalog,
+    type DeviceCatalogStage,
+} from '../../hooks/deviceObjects';
+import type { DetectedDevice } from '../../utils/deviceDetect';
 import { buildDeviceInsert, insertShape, suggestWidgets, type WidgetSuggestion } from '../../utils/deviceWidgetMap';
 import { instantiatePreset, commitPresetGroupDefs } from '../../utils/widgetExportImport';
 import { ConfigModal } from './ConfigModal';
@@ -40,23 +45,39 @@ export function DeviceAssistDialog({
     const t = useT();
     const lang = useConfigStore((s) => s.frontend.language ?? 'de');
 
-    const [objects, setObjects] = useState<Record<string, DetectObject> | null>(null);
+    // Objects and detected devices are cached for the session (hooks/deviceObjects): the
+    // first open loads the whole object tree, later ones are instant. "Aktualisieren"
+    // reloads on purpose — the user then knows it may take a moment.
+    const [catalog, setCatalog] = useState<DeviceCatalog | null>(() => cachedDeviceCatalog(lang));
+    const [stage, setStage] = useState<DeviceCatalogStage | null>(null);
     const [failed, setFailed] = useState(false);
+    const aliveRef = useRef(true);
     useEffect(() => {
-        let alive = true;
-        loadDeviceObjects()
-            .then((o) => alive && setObjects(o))
-            .catch(() => alive && setFailed(true));
+        // Set again on mount: StrictMode unmounts once in between.
+        aliveRef.current = true;
         return () => {
-            alive = false;
+            aliveRef.current = false;
         };
     }, []);
+    const reload = useCallback(() => {
+        setFailed(false);
+        loadDeviceCatalog(lang, (s) => aliveRef.current && setStage(s))
+            .then((c) => aliveRef.current && setCatalog(c))
+            .catch(() => aliveRef.current && setFailed(true))
+            .finally(() => aliveRef.current && setStage(null));
+    }, [lang]);
+    useEffect(() => {
+        if (catalog?.lang === lang) return;
+        const cached = cachedDeviceCatalog(lang);
+        if (cached) setCatalog(cached);
+        else reload();
+    }, [lang, catalog, reload]);
 
-    // Detect once per load (and language: names and enum labels are translated).
-    const allDevices = useMemo(
-        () => (objects ? detectDevices(objects, { lang, includeUnmatched: true }) : []),
-        [objects, lang],
-    );
+    const objects = catalog?.objects ?? null;
+    const allDevices = useMemo(() => catalog?.devices ?? [], [catalog]);
+    const loadedAt = catalog
+        ? new Date(catalog.loadedAt).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit' })
+        : '';
 
     const [search, setSearch] = useState('');
     const [room, setRoom] = useState('');
@@ -146,9 +167,13 @@ export function DeviceAssistDialog({
                     <div
                         className="flex items-center gap-2 p-6 text-sm"
                         style={{ color: 'var(--text-secondary)' }}
-                        data-aura-device-loading
+                        data-aura-device-loading={stage ?? 'objects'}
                     >
-                        <Loader2 size={16} className="animate-spin" /> {t('deviceAssist.loading')}
+                        <Loader2 size={16} className="animate-spin" />
+                        <span>
+                            {t(stage === 'detect' ? 'deviceAssist.detecting' : 'deviceAssist.loading')}
+                            <span className="block text-xs mt-0.5">{t('deviceAssist.loadingHint')}</span>
+                        </span>
                     </div>
                 )}
                 {failed && (
@@ -222,8 +247,27 @@ export function DeviceAssistDialog({
                                     />
                                     {t('deviceAssist.showUnmatched')}
                                 </label>
-                                <div className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                                    {t('deviceAssist.count', { n: filtered.length })}
+                                <div
+                                    className="flex items-center gap-2 text-[11px]"
+                                    style={{ color: 'var(--text-secondary)' }}
+                                >
+                                    <span className="flex-1 min-w-0 truncate" data-aura-device-count>
+                                        {stage
+                                            ? t(stage === 'detect' ? 'deviceAssist.detecting' : 'deviceAssist.loading')
+                                            : `${t('deviceAssist.count', { n: filtered.length })} · ${t('deviceAssist.loadedAt', { time: loadedAt })}`}
+                                    </span>
+                                    <button
+                                        type="button"
+                                        data-aura-device-refresh
+                                        onClick={reload}
+                                        disabled={!!stage}
+                                        title={t('deviceAssist.refreshHint')}
+                                        className="flex items-center gap-1 px-2 py-1 rounded-lg shrink-0 hover:opacity-80 disabled:opacity-40 transition-opacity"
+                                        style={inputStyle}
+                                    >
+                                        <RefreshCw size={11} className={stage ? 'animate-spin' : ''} />
+                                        {t('deviceAssist.refresh')}
+                                    </button>
                                 </div>
                             </div>
                             <div className="flex-1 overflow-y-auto aura-scroll">

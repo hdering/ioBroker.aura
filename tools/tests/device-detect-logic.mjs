@@ -221,6 +221,7 @@ eq('partState', D.partState(byId['matter.0.lock1'].parts[0], 'SET')?.id, 'matter
     add('shelly.0.SHSW-1#98CD#1.ext', 'channel', 'ext');
     s('shelly.0.SHSW-1#98CD#1.ext.temperatureC1', 'value.temperature', 'number', { write: false, unit: '°C' });
     s('shelly.0.SHSW-1#98CD#1.ext.temperatureOffsetC1', 'level.temperature', 'number', { unit: '°C' });
+    s('shelly.0.SHSW-1#98CD#1.ext.temperatureF1', 'value.temperature', 'number', { write: false, unit: '°F' });
     s('shelly.0.SHSW-1#98CD#1.ext.switch1', 'switch', 'boolean', { write: false });
     add('shelly.0.SHSW-1#98CD#1.Sys', 'channel', 'Sys');
     s('shelly.0.SHSW-1#98CD#1.Sys.eco', 'state', 'boolean');
@@ -235,11 +236,17 @@ eq('partState', D.partState(byId['matter.0.lock1'].parts[0], 'SET')?.id, 'matter
     // Aura's own browser clients
     add('aura.0.clients.a286', 'device', 'Macintosh');
     s('aura.0.clients.a286.speech.volume', 'level.volume', 'number');
-    const found = Object.fromEntries(D.detectDevices(o).map((d) => [d.id, d.parts.map((p) => p.type)]));
+    const detected = D.detectDevices(o);
+    const found = Object.fromEntries(detected.map((d) => [d.id, d.parts.map((p) => p.type)]));
     eq(
         'Shelly relay: a socket and a temperature, no thermostat, no socket for eco mode or the add-on input',
         found['shelly.0.SHSW-1#98CD#1'],
         ['socket', 'temperature'],
+    );
+    eq(
+        'Shelly add-on: the Celsius reading, not its Fahrenheit twin',
+        detected.find((d) => d.id === 'shelly.0.SHSW-1#98CD#1')?.parts.find((p) => p.type === 'temperature')?.mainId,
+        'shelly.0.SHSW-1#98CD#1.ext.temperatureC1',
     );
     eq('UniFi client "blocked" is no socket', found['unifi.0.default.clients.8a:f3'], undefined);
     eq('read-only bin colour is no colour light', found['trashschedule.0.type'], undefined);

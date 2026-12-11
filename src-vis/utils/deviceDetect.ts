@@ -125,6 +125,16 @@ function detectable(objects: Record<string, DetectObject>): Record<string, Detec
             // `browse.running`) — 119 of 246 sockets on that installation. Real relays carry
             // a switch role (Shelly `Relay0.Switch`, Homematic `STATE`, Tasmota `POWER`).
             if (role === 'state' && obj.common?.type === 'boolean' && obj.common?.write !== false) continue;
+            // The same reading in °F next to °C (Shelly add-on: temperatureF1 beside
+            // temperatureC1): keep the Celsius one, the detector otherwise took either.
+            if (obj.common?.unit === '°F') {
+                const cut = id.lastIndexOf('.') + 1;
+                const name = id.slice(cut);
+                const f = name.lastIndexOf('F');
+                const twin =
+                    f >= 0 ? objects[`${id.slice(0, cut)}${name.slice(0, f)}C${name.slice(f + 1)}`] : undefined;
+                if (twin?.common?.unit === '°C') continue;
+            }
         }
         out[id] = obj;
     }

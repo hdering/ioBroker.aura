@@ -7,8 +7,8 @@
 // harness' object-view mock. Opens the dialog from the editor toolbar, filters by
 // room and search; inserts the HmIP wall thermostat as ONE thermostat tile (humidity
 // in the header, window state as badge) and a two-relay Shelly as a group with
-// numbered titles, then reads both back from the stores. Nothing is written to a
-// datapoint.
+// numbered titles, then reads both back from the stores; reopens from the cache and
+// refreshes. Nothing is written to a datapoint.
 import { chromium } from 'playwright';
 import { deviceObjects } from './fixtures/device-objects.mjs';
 
@@ -190,8 +190,19 @@ try {
     check('group with its title is on the tab', true);
     eq('nothing written to a datapoint', await page.evaluate(() => window.__auraShot.writes().length), 0);
 
-    // ── 4. Unmatched devices: shown greyed out on request, not selectable ─────
+    // ── 4. Cached list, refresh on demand ──────────────────────────────────────
+    const t0 = Date.now();
     await openDialog();
+    check('reopened from the cache, no loading step', Date.now() - t0 < 2000, `${Date.now() - t0} ms`);
+    check('count line names the load time', /·/.test(await dlg.locator('[data-aura-device-count]').innerText()));
+    const refresh = dlg.locator('[data-aura-device-refresh]');
+    await refresh.click();
+    await page.waitForFunction(() => !document.querySelector('[data-aura-device-refresh]')?.disabled, null, {
+        timeout: 20000,
+    });
+    eq('refresh: the list is back, all 14', (await listed()).length, 14);
+
+    // ── 5. Unmatched devices: shown greyed out on request, not selectable ─────
     await dlg.locator('[data-aura-device-unmatched]').check();
     const notes = dlg.locator('[data-device-id="javascript.0.notes"]');
     check('unmatched device shown on request', (await notes.count()) === 1);

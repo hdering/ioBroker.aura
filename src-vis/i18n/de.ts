@@ -2876,6 +2876,12 @@ export const de = {
     'deviceAssist.allRooms': 'Alle Räume',
     'deviceAssist.allFuncs': 'Alle Funktionen',
     'deviceAssist.count': '{n} Geräte',
+    'deviceAssist.detecting': 'Erkenne Geräte…',
+    'deviceAssist.loadingHint': 'Bei vielen Objekten kann das einige Sekunden dauern.',
+    'deviceAssist.loadedAt': 'Stand {time}',
+    'deviceAssist.refresh': 'Aktualisieren',
+    'deviceAssist.refreshHint':
+        'Lädt alle Objekte neu aus ioBroker und erkennt die Geräte erneut – bei vielen Objekten dauert das einige Sekunden.',
     'deviceAssist.noDevices': 'Keine passenden Geräte gefunden.',
     'deviceAssist.showUnmatched': 'Auch Geräte ohne erkannte Funktion zeigen',
     'deviceAssist.unmatched': 'Nicht erkannt – die Datenpunkte haben keine bekannten Rollen',
