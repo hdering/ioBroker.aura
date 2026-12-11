@@ -1,5 +1,15 @@
 # Changelog (older entries)
 
+## 1.11.0 (2026-11-30)
+- 🐛 **Bug fix:** Faster start after a long pause on phones - Aura reconnects within about 3 s instead of up to 20 s when the old connection died in the background, and the weather widget shows the last forecast right away until fresh data arrives ([#1039](https://github.com/hdering/ioBroker.aura/issues/1039))
+- 🌟 **New feature:** Slideshow - the viewer bar has a refresh button that re-reads the folder at once, independent of the rescan interval ([#1044](https://github.com/hdering/ioBroker.aura/issues/1044))
+- 🐛 **Bug fix:** iFrame - single-page apps like Paperless-ngx work through the proxy under `/aura/` again: Safari no longer ends on a 404 page after the login, and pages load when the web instance requires a login ([#1047](https://github.com/hdering/ioBroker.aura/issues/1047))
+- 🌟 **New feature:** Theme - designs and CSS variables can be set separately for light and dark per layout and section, without switching "follow the browser" on and off; a new light/dark switching setting picks fixed, datapoint or browser ("fixed" hides the sun/moon button). Layout designs now also apply while the theme follows the browser ([#1048](https://github.com/hdering/ioBroker.aura/issues/1048))
+- 🌟 **New feature:** HTML widget - new "Fill tab" switch under "Look", as with the iFrame: the widget covers the whole tab area ([#1050](https://github.com/hdering/ioBroker.aura/issues/1050))
+- 🐛 **Bug fix:** Popup designer - custom CSS (e.g. a custom font) now also applies to the popup canvas in the admin when "also apply in the editor" is on, as in the dashboard editor ([#1052](https://github.com/hdering/ioBroker.aura/issues/1052))
+- 🐛 **Bug fix:** Less load on large installations, especially with the jsonl database - the idle-state summary and the idle-return countdown no longer scan the whole object database several times a minute
+- 🐛 **Bug fix:** Selection - the security prompt now also applies to "Selection" cells in the custom layout: a cell that writes the widget's datapoint asks with the widget's prompt, and every selection cell has its own "Security prompt" switch ([#1054](https://github.com/hdering/ioBroker.aura/issues/1054))
+
 ## 1.10.0 (2026-11-28)
 - 🐛 **Bug fix:** AI/MCP - the datapoint check no longer reports the condition placeholders `{dp}` and `{list:...}` as missing datapoints ([#1045](https://github.com/hdering/ioBroker.aura/issues/1045))
 - 🌟 **New feature:** Slideshow - new layout "Viewer" to browse a folder by hand (e.g. camera recordings): arrows above or below the picture, counter, play/pause, skip 10 s, seek bar and mute for videos, newest first, keyboard arrows and fullscreen ([#1044](https://github.com/hdering/ioBroker.aura/issues/1044))
