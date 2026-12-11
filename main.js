@@ -7580,7 +7580,9 @@ class Aura extends utils.Adapter {
                     // The "Aura Backend" link of the instance: own port, web adapter or customUrl
                     linkBase: async () => {
                         /** @type {any} */
-                        const obj = await this.getForeignObjectAsync(`system.adapter.${this.namespace}`).catch(() => null);
+                        const obj = await this.getForeignObjectAsync(`system.adapter.${this.namespace}`).catch(
+                            () => null,
+                        );
                         return obj?.common?.localLinks?.backend?.link || '';
                     },
                 });
