@@ -15,3 +15,4 @@
 # (about 10 bullets, same style). The stable release then puts only the summary into the
 # admin news and README; the full list goes to the GitHub release notes. Betas ignore it.
 - fix: Editor - "Add device" assistant: a Shelly relay with an add-on temperature/humidity sensor is one switch with both values in its header (was a climate tile with the switch in its status row); device profiles now refine single models - the Shelly add-on readings are ticked only when the sensor reports a current value, and the device's own temperature is left out (#1098)
+- feat: Editor - "Add device" assistant: "Remember for all devices of this model" keeps the display, selection and order per device model in this browser and presets them for the next device of the same model (#1098)

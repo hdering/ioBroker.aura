@@ -35,6 +35,15 @@ import { instantiatePreset, commitPresetGroupDefs } from '../../utils/widgetExpo
 import { ConfigModal } from './ConfigModal';
 import { getStateDirect } from '../../hooks/useIoBroker';
 import { addonConnected } from '../../utils/deviceProfiles';
+import {
+    applyMemory,
+    loadModelMemory,
+    memoryFrom,
+    modelKey,
+    modelName,
+    saveModelMemory,
+    type ModelMemory,
+} from '../../utils/deviceModelMemory';
 
 /**
  * "Gerät hinzufügen": pick a device from ioBroker, Aura detects what it can do
@@ -129,11 +138,23 @@ export function DeviceAssistDialog({
         () => allDevices.find((d) => d.id === selectedId) ?? null,
         [allDevices, selectedId],
     );
-    // One widget or one per part, per device; the device's default until the user picks.
+    // The choice kept for this device's model ("für alle Geräte dieses Modells merken").
+    const model = useMemo(() => (selected && objects ? modelKey(selected.id, objects) : null), [selected, objects]);
+    const [memory, setMemory] = useState<ModelMemory | null>(null);
+    const [remember, setRemember] = useState(false);
+    useEffect(() => {
+        const m = loadModelMemory(model);
+        setMemory(m);
+        setRemember(!!m);
+    }, [model]);
+    // One widget or one per part, per device; the remembered or the device's default until the user picks.
     const [modeByDevice, setModeByDevice] = useState<Record<string, DeviceInsertMode>>({});
     const mode: DeviceInsertMode = useMemo(
-        () => (selected && objects ? (modeByDevice[selected.id] ?? defaultInsertMode(selected, objects)) : 'combined'),
-        [selected, objects, modeByDevice],
+        () =>
+            selected && objects
+                ? (modeByDevice[selected.id] ?? memory?.mode ?? defaultInsertMode(selected, objects))
+                : 'combined',
+        [selected, objects, modeByDevice, memory],
     );
     const suggestions = useMemo(
         () => (selected && objects ? suggestWidgets(selected, objects, mode) : []),
@@ -169,8 +190,14 @@ export function DeviceAssistDialog({
             live = false;
         };
     }, [selectedId, objects, suggestions]);
-    const isOn = (s: WidgetSuggestion) => choices[choiceKey(s)]?.on ?? (s.primary || addon[choiceKey(s)] === true);
-    const orderOf = (s: WidgetSuggestion) => choices[choiceKey(s)]?.order ?? suggestions.indexOf(s);
+    const applied = useMemo(
+        () => (selected && memory && memory.mode === mode ? applyMemory(selected.id, suggestions, memory) : null),
+        [selected, memory, mode, suggestions],
+    );
+    const isOn = (s: WidgetSuggestion) =>
+        choices[choiceKey(s)]?.on ?? applied?.on[s.key] ?? (s.primary || addon[choiceKey(s)] === true);
+    const orderOf = (s: WidgetSuggestion) =>
+        choices[choiceKey(s)]?.order ?? applied?.order[s.key] ?? suggestions.indexOf(s);
 
     // A handful of rows — sorted per render, no memo needed.
     const ordered = [...suggestions].sort((a, b) => orderOf(a) - orderOf(b));
@@ -200,6 +227,8 @@ export function DeviceAssistDialog({
         const { widget, groupDefs } = instantiatePreset({ id: 'device-assist', name: selected.name, ...built });
         widget.gridPos = { ...widget.gridPos, x: 0, y: 9999 };
         commitPresetGroupDefs(groupDefs);
+        if (model && remember) saveModelMemory(model, memoryFrom(selected.id, mode, ordered, isOn));
+        else if (model && memory) saveModelMemory(model, null);
         onInsert(widget);
         onClose();
     };
@@ -625,6 +654,32 @@ export function DeviceAssistDialog({
                                                 ))}
                                             </div>
                                         </div>
+
+                                        {model && (
+                                            <label
+                                                data-aura-device-remember
+                                                className="flex items-start gap-2 text-xs cursor-pointer"
+                                                style={{ color: 'var(--text-primary)' }}
+                                            >
+                                                <input
+                                                    type="checkbox"
+                                                    className="mt-0.5"
+                                                    checked={remember}
+                                                    onChange={(e) => setRemember(e.target.checked)}
+                                                />
+                                                <span>
+                                                    {t('deviceAssist.remember', { model: modelName(model) })}
+                                                    <span
+                                                        className="block text-[11px]"
+                                                        style={{ color: 'var(--text-secondary)' }}
+                                                    >
+                                                        {memory
+                                                            ? t('deviceAssist.rememberActive')
+                                                            : t('deviceAssist.rememberHint')}
+                                                    </span>
+                                                </span>
+                                            </label>
+                                        )}
 
                                         <p className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
                                             {t('deviceAssist.note')}

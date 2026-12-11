@@ -2930,6 +2930,10 @@ export const en: Record<TranslationKey, string> = {
     'deviceAssist.part.vacuumCleaner': 'Robot vacuum',
     'deviceAssist.part.pump': 'Pump',
     'deviceAssist.part.valve': 'Valve',
+    'deviceAssist.remember': 'Remember for all devices of model {model}',
+    'deviceAssist.rememberHint':
+        'On insert, the display, selection and order are kept in this browser and suggested for the next device of this model.',
+    'deviceAssist.rememberActive': 'The remembered choice for this model is preset. Untick and insert to forget it.',
     'deviceAssist.optional': 'add-on sensor, may not be connected',
     'deviceAssist.optionalOn': 'add-on sensor, reports values',
     'deviceAssist.optionalOff': 'add-on sensor, no value',
