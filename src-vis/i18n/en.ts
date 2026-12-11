@@ -1948,6 +1948,8 @@ export const en: Record<TranslationKey, string> = {
     'dp.picker.historyOnlyHint': 'Only datapoints recorded by a logging adapter',
     'dp.picker.showInactive': 'Show inactive',
     'dp.picker.showInactiveHint': 'Also show states of disabled/uninstalled adapters and orphaned or imported states',
+    'dp.picker.inactiveHits':
+        '{count} matches in inactive instances ({instances}). Is the instance enabled in ioBroker admin?',
     'dp.picker.pinFilters': 'Pin filters',
     'dp.picker.pinFiltersHint': 'Remember the current filters – every picker then opens with them',
     'dp.picker.unpinFilters': 'Unpin',

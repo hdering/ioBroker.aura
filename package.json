@@ -314,6 +314,7 @@
     "test:dp-picker-tree": "node tools/tests/dp-picker-tree.mjs",
     "test:dp-picker-preselect": "node tools/tests/dp-picker-preselect.mjs",
     "test:dp-picker-pin": "node tools/tests/dp-picker-pin.mjs",
+    "test:dp-picker-inactive-hint": "node tools/tests/dp-picker-inactive-hint.mjs",
     "test:escape-layers": "node tools/tests/editor-escape-layers.mjs",
     "test:contextmenu-dialog": "node tools/tests/editor-contextmenu-keeps-dialog.mjs",
     "test:evcc-scale": "node tools/tests/evcc-scale.mjs",

@@ -446,22 +446,38 @@ function DpModeBody({
     const typeFilter = pick(typeSel, types);
     const unitFilter = pick(unitSel, units);
 
-    const filtered = useMemo(() => {
-        let list = base;
-        if (allowedTypes?.length) list = list.filter((dp) => dp.type != null && allowedTypes.includes(dp.type));
-        if (adapter) list = list.filter((dp) => dp.id.startsWith(`${adapter}.`));
-        if (room) list = list.filter((dp) => dp.rooms.includes(room));
-        if (func) list = list.filter((dp) => dp.funcs.includes(func));
-        if (role) list = list.filter((dp) => dp.role === role);
-        if (typeFilter) list = list.filter((dp) => dp.type === typeFilter);
-        if (unitFilter) list = list.filter((dp) => dp.unit === unitFilter);
-        if (historyFilter) list = list.filter((dp) => dp.logging.length > 0);
-        if (search.trim()) {
-            const q = search.toLowerCase();
-            list = list.filter((dp) => dp.id.toLowerCase().includes(q) || dp.name.toLowerCase().includes(q));
-        }
-        return list;
-    }, [base, search, adapter, room, func, role, typeFilter, unitFilter, historyFilter, allowedTypes]);
+    const applyFilters = useCallback(
+        (source: DatapointEntry[]) => {
+            let list = source;
+            if (allowedTypes?.length) list = list.filter((dp) => dp.type != null && allowedTypes.includes(dp.type));
+            if (adapter) list = list.filter((dp) => dp.id.startsWith(`${adapter}.`));
+            if (room) list = list.filter((dp) => dp.rooms.includes(room));
+            if (func) list = list.filter((dp) => dp.funcs.includes(func));
+            if (role) list = list.filter((dp) => dp.role === role);
+            if (typeFilter) list = list.filter((dp) => dp.type === typeFilter);
+            if (unitFilter) list = list.filter((dp) => dp.unit === unitFilter);
+            if (historyFilter) list = list.filter((dp) => dp.logging.length > 0);
+            if (search.trim()) {
+                const q = search.toLowerCase();
+                list = list.filter((dp) => dp.id.toLowerCase().includes(q) || dp.name.toLowerCase().includes(q));
+            }
+            return list;
+        },
+        [search, adapter, room, func, role, typeFilter, unitFilter, historyFilter, allowedTypes],
+    );
+
+    const filtered = useMemo(() => applyFilters(base), [applyFilters, base]);
+
+    // A search that only matches states of inactive instances (adapter disabled, or the
+    // instance object not marked enabled) would just say "no results" and leave the user
+    // guessing. Count those hits and name the instances so the empty list explains itself.
+    const inactiveHits = useMemo(() => {
+        if (showInactive || !search.trim()) return null;
+        const hits = applyFilters(datapoints.filter((dp) => dp.active === false));
+        if (hits.length === 0) return null;
+        const instances = Array.from(new Set(hits.map((dp) => dp.id.split('.').slice(0, 2).join('.')))).sort();
+        return { count: hits.length, instances };
+    }, [showInactive, search, applyFilters, datapoints]);
 
     const shown = useMemo(() => filtered.slice(0, MAX_DISPLAY), [filtered]);
 
@@ -922,10 +938,32 @@ function DpModeBody({
                         </p>
                     </div>
                 ) : (view === 'tree' ? treeRows.length === 0 : shown.length === 0) ? (
-                    <div className="flex items-center justify-center py-12">
+                    <div className="flex flex-col items-center justify-center py-12 gap-3 px-6 text-center">
                         <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
                             {t('dp.picker.noResults')}
                         </p>
+                        {inactiveHits && (
+                            <div className="flex flex-col items-center gap-2" data-testid="dp-picker-inactive-hits">
+                                <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+                                    {t('dp.picker.inactiveHits', {
+                                        count: inactiveHits.count,
+                                        instances: inactiveHits.instances.join(', '),
+                                    })}
+                                </p>
+                                <button
+                                    type="button"
+                                    onClick={() => setShowInactive(true)}
+                                    className="px-3 py-1.5 rounded-lg text-xs font-medium hover:opacity-80"
+                                    style={{
+                                        background: '#f59e0b22',
+                                        color: '#f59e0b',
+                                        border: '1px solid #f59e0b',
+                                    }}
+                                >
+                                    {t('dp.picker.showInactive')}
+                                </button>
+                            </div>
+                        )}
                     </div>
                 ) : view === 'tree' ? (
                     <>

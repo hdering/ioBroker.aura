@@ -1969,6 +1969,8 @@ export const de = {
     'dp.picker.showInactive': 'Inaktive anzeigen',
     'dp.picker.showInactiveHint':
         'Auch States von deaktivierten/deinstallierten Adaptern sowie verwaiste oder importierte States anzeigen',
+    'dp.picker.inactiveHits':
+        '{count} Treffer in nicht aktiven Instanzen ({instances}). Ist die Instanz im ioBroker-Admin eingeschaltet?',
     'dp.picker.pinFilters': 'Filter fixieren',
     'dp.picker.pinFiltersHint': 'Aktuelle Filter merken – jeder Auswahldialog öffnet dann mit ihnen',
     'dp.picker.unpinFilters': 'Fixierung lösen',
