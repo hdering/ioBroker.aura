@@ -7,6 +7,9 @@
  * part carries on the side (humidity of a thermostat, power of a socket) go into the
  * header of the main widget, a window contact next to a thermostat becomes its window
  * badge — one device, one tile, wherever the widget can show it (`placement`).
+ * The caller picks the mode: `combined` puts everything that fits into the first tile
+ * (readings in its header, further switches and sensors in its status row), `separate`
+ * makes every part a tile of its own.
  *
  * `buildDeviceInsert` turns the chosen suggestions into what the editor inserts, shaped
  * like a widget preset (`{ widget, groupDefs }`) so it goes through instantiatePreset —
@@ -20,6 +23,11 @@ import type { WidgetConfig, WidgetType } from '../types';
 import type { DetectedDevice, DetectedPart, DetectObject } from './deviceDetect';
 import { partState } from './deviceDetect';
 import { detectLockDps, type LockDpEntry } from './lock';
+
+export type DevicePlacement = 'tile' | 'header' | 'badge' | 'status';
+
+/** `combined`: one tile carries what fits; `separate`: one tile per part. */
+export type DeviceInsertMode = 'combined' | 'separate';
 
 export interface WidgetSuggestion {
     /** Stable within one device: `<partIndex>:<what>`. */
@@ -35,9 +43,10 @@ export interface WidgetSuggestion {
     primary: boolean;
     /**
      * Where it ends up: an own `tile`, a value in the `header` of the first tile
-     * (headerItems), or the window `badge` of the first tile (windowDp).
+     * (headerItems), the window `badge` of the first tile (windowDp), or an entry of the
+     * first tile's `status` row (statusItems; a switch toggles on click).
      */
-    placement: 'tile' | 'header' | 'badge';
+    placement: DevicePlacement;
     /** The part has no dedicated widget; this is the generic switch/slider/value fallback. */
     fallback: boolean;
     type: WidgetType;
@@ -85,6 +94,53 @@ const SIDE_ICON: Record<string, string> = {
  * 50 virtual channels, a forecast with one reading per day); the rest is listed unticked.
  */
 export const MAX_PRESELECTED_TILES = 8;
+
+/** Widest a host tile grows for its header values (grid cells). */
+const HOST_MAX_W = 16;
+
+/** Header icon of a reading that came as a part of its own (Lucide names). */
+const PART_ICON: Record<string, string> = {
+    temperature: 'Thermometer',
+    humidity: 'Droplets',
+    electricity: 'Zap',
+    pressure: 'Gauge',
+    illuminance: 'Sun',
+    fillLevel: 'Percent',
+    flow: 'Waves',
+};
+
+/**
+ * Which tile carries the others in `combined` mode: the device's main control before a
+ * reading — a Shelly plug with its temperature is a switch with a value in its header.
+ */
+const HOST_RANK: WidgetType[] = [
+    'thermostat',
+    'climate',
+    'shutter',
+    'light',
+    'dimmer',
+    'lock',
+    'mediaplayer',
+    'switch',
+    'slider',
+    'camera',
+    'binarysensor',
+    'windowcontact',
+    'value',
+];
+const hostRank = (t: WidgetType) => {
+    const i = HOST_RANK.indexOf(t);
+    return i < 0 ? HOST_RANK.length : i;
+};
+
+/** Status-row look per widget that becomes a status entry (Iconify ids). */
+const STATUS_ICON: Record<string, [string, string]> = {
+    switch: ['mdi:power-plug', 'mdi:power-plug-off'],
+    motion: ['mdi:motion-sensor', 'mdi:motion-sensor-off'],
+    smoke: ['mdi:smoke-detector-alert', 'mdi:smoke-detector'],
+    generic: ['mdi:checkbox-marked-circle', 'mdi:checkbox-blank-circle-outline'],
+    windowcontact: ['mdi:window-open-variant', 'mdi:window-closed-variant'],
+};
 
 /** Widgets that show a window contact as their own badge (windowDp). */
 const WINDOW_HOSTS = new Set<WidgetType>(['thermostat', 'climate', 'shutter']);
@@ -326,13 +382,36 @@ function mergeClimate(list: WidgetSuggestion[]): WidgetSuggestion[] {
 }
 
 /**
- * A window contact next to a thermostat, climate or shutter becomes that widget's badge.
+ * `separate`: every suggestion a tile. `combined`: the main control hosts the rest — a
+ * window contact next to a thermostat, climate or shutter becomes its badge, readings go
+ * into its header, further switches and sensors into its status row; what cannot be shown
+ * there (a second dimmer, a volume slider) stays a tile and the device becomes a group.
  * Header values need a tile to sit in — without one they stay tiles of their own.
  */
-function placeOnHost(list: WidgetSuggestion[]): WidgetSuggestion[] {
-    const tiles = list.filter((s) => s.placement === 'tile');
-    if (tiles.some((s) => WINDOW_HOSTS.has(s.type))) {
-        for (const s of list) if (s.type === 'windowcontact') s.placement = 'badge';
+function placeOnHost(list: WidgetSuggestion[], mode: DeviceInsertMode): WidgetSuggestion[] {
+    if (mode === 'separate') {
+        for (const s of list) s.placement = 'tile';
+    } else {
+        const tiles = list.filter((s) => s.placement === 'tile');
+        const host = tiles.reduce<WidgetSuggestion | undefined>(
+            (best, s) => (!best || hostRank(s.type) < hostRank(best.type) ? s : best),
+            undefined,
+        );
+        if (host) {
+            // The host first: buildDeviceInsert hangs everything on the first tile.
+            list.splice(list.indexOf(host), 1);
+            list.unshift(host);
+            let badge = false;
+            for (const s of list) {
+                if (s === host || s.placement !== 'tile') continue;
+                if (s.type === 'windowcontact' && WINDOW_HOSTS.has(host.type) && !badge) {
+                    s.placement = 'badge';
+                    badge = true;
+                } else if (s.type === 'value') s.placement = 'header';
+                else if (s.type === 'switch' || s.type === 'binarysensor' || s.type === 'windowcontact')
+                    s.placement = 'status';
+            }
+        }
     }
     if (!list.some((s) => s.placement === 'tile')) {
         for (const s of list) s.placement = 'tile';
@@ -344,10 +423,25 @@ function placeOnHost(list: WidgetSuggestion[]): WidgetSuggestion[] {
     return list;
 }
 
-/** All widgets the assistant offers for one device, in part order. */
-export function suggestWidgets(device: DetectedDevice, objects: Objects): WidgetSuggestion[] {
+/**
+ * The mode a device starts in: several equal controls (two relays, three dimmers) are
+ * separate tiles — one switch in another's status row is not what a two-gang actuator
+ * is; everything else is combined into one tile.
+ */
+export function defaultInsertMode(device: DetectedDevice, objects: Objects): DeviceInsertMode {
+    const types = suggestWidgets(device, objects, 'separate')
+        .filter((s) => s.type !== 'value' && s.type !== 'binarysensor' && s.type !== 'windowcontact')
+        .map((s) => s.type);
+    return new Set(types).size < types.length ? 'separate' : 'combined';
+}
+
+/**
+ * All widgets the assistant offers for one device; in `combined` mode the host first.
+ * Without a mode, the device's default (defaultInsertMode).
+ */
+export function suggestWidgets(device: DetectedDevice, objects: Objects, mode?: DeviceInsertMode): WidgetSuggestion[] {
     const list = device.parts.flatMap((part, i) => partSuggestions(objects, device, part, i));
-    return placeOnHost(mergeClimate(list));
+    return placeOnHost(mergeClimate(list), mode ?? defaultInsertMode(device, objects));
 }
 
 /** Battery and reachability of a device, as the common badge options every widget reads. */
@@ -408,6 +502,9 @@ export function buildDeviceInsert(
     // The first tile carries the device's status badges, header values and window badge.
     const hostOptions: Record<string, unknown> = { ...tiles[0].options, ...deviceStatusOptions(device) };
     const header = extras.filter((s) => s.placement === 'header');
+    // Header values share the title row: two cells more per value, so the title and all values fit
+    // (measured on a real flush switch: at the default 8 cells, title and power left no room for energy).
+    if (header.length) tiles[0] = { ...tiles[0], w: Math.min(tiles[0].w + 2 * header.length, HOST_MAX_W) };
     if (header.length) {
         hostOptions.headerItems = header.map((s, i) => {
             const item: Record<string, unknown> = {
@@ -418,7 +515,36 @@ export function buildDeviceInsert(
             };
             if (typeof s.options.unit === 'string') item.unit = s.options.unit;
             const slot = s.labelKey.startsWith('slot.') ? s.labelKey.slice(5) : '';
-            if (SIDE_ICON[slot]) item.icon = SIDE_ICON[slot];
+            const icon = SIDE_ICON[slot] ?? PART_ICON[s.partType];
+            if (icon) item.icon = icon;
+            return item;
+        });
+    }
+    const status = extras.filter((s) => s.placement === 'status');
+    if (status.length) {
+        hostOptions.statusItems = status.map((s, i) => {
+            const label = opts.titleFor?.(s) || s.labelKey;
+            const look = s.type === 'binarysensor' ? String(s.options.sensorType ?? 'generic') : (s.type as string);
+            const [icon, iconInactive] = STATUS_ICON[look] ?? STATUS_ICON.generic;
+            const item: Record<string, unknown> = {
+                id: `dev-st-${i}`,
+                dp: s.datapoint,
+                icon,
+                iconInactive,
+                label,
+                labelInactive: label,
+            };
+            if (s.type === 'switch') {
+                // Shown from the actual value where the device has one, written to the switch.
+                const actual = s.options.statusDp;
+                if (typeof actual === 'string' && actual) {
+                    item.dp = actual;
+                    item.writeDp = s.datapoint;
+                }
+                item.action = 'toggle';
+            }
+            // HmIP window states: 0 closed, 1 tilted, 2 open.
+            if (s.type === 'windowcontact' && s.options.statePreset === 'hmip') item.activeValues = '1,2';
             return item;
         });
     }

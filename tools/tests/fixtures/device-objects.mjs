@@ -113,6 +113,22 @@ export function deviceObjects() {
     obj('shelly.0.SHSW-25#2.Relay1', 'channel', 'Relay1');
     st('shelly.0.SHSW-25#2.Relay1.Switch', 'switch', 'boolean', { write: true });
 
+    // hm-rpc: HmIP-BSM flush switch — channel 3 actual (read-only), 4-6 virtual copies, 7 metering
+    const bsm = 'hm-rpc.1.000860C9A3A241';
+    obj(bsm, 'device', 'FlurEG.Licht.Schalter');
+    for (const n of [0, 3, 4, 5, 6, 7]) obj(`${bsm}.${n}`, 'channel', `FlurEG.Licht.Schalter:${n}`);
+    st(`${bsm}.0.UNREACH`, 'indicator.unreach', 'boolean');
+    st(`${bsm}.3.STATE`, 'state', 'boolean');
+    for (const n of [4, 5, 6]) st(`${bsm}.${n}.STATE`, 'switch', 'boolean', { write: true });
+    st(`${bsm}.7.POWER`, 'value.power', 'number', { unit: 'W' });
+    st(`${bsm}.7.ENERGY_COUNTER`, 'value.power.consumption', 'number', { unit: 'Wh' });
+
+    // shelly: plug with its device temperature as a part of its own
+    obj('shelly.0.SHPLG-S#B2', 'device', 'Kühlschrank');
+    obj('shelly.0.SHPLG-S#B2.Relay0', 'channel', 'Relay0');
+    st('shelly.0.SHPLG-S#B2.Relay0.Switch', 'switch', 'boolean', { write: true });
+    st('shelly.0.SHPLG-S#B2.temperatureC', 'value.temperature', 'number', { unit: '°C' });
+
     // javascript: nothing the detector knows (text only)
     obj('javascript.0.notes', 'channel', 'Notizen');
     st('javascript.0.notes.text', 'text', 'string', { write: true });

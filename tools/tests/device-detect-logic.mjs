@@ -253,5 +253,46 @@ eq('partState', D.partState(byId['matter.0.lock1'].parts[0], 'SET')?.id, 'matter
     eq("Aura's own clients are no devices", found['aura.0.clients.a286'], undefined);
 }
 
+// ── HmIP: one relay = transmitter channel + three virtual channels ───────────
+{
+    const o = {};
+    const add = (id, type, name, common = {}) => (o[id] = { _id: id, type, common: { name, ...common }, native: {} });
+    const s = (id, role, type, common = {}) =>
+        add(id, 'state', id.split('.').pop(), { role, type, read: true, write: false, ...common });
+    // HmIP-BSM as the CCU exposes it: 3 = actual (read-only), 4-6 = virtual receivers, 7 = metering
+    const D0 = 'hm-rpc.1.000860C9A3A241';
+    add(D0, 'device', 'FlurEG.Licht.Schalter');
+    for (const n of [0, 3, 4, 5, 6, 7]) add(`${D0}.${n}`, 'channel', `FlurEG.Licht.Schalter:${n}`);
+    s(`${D0}.0.UNREACH`, 'indicator.unreach', 'boolean');
+    s(`${D0}.3.STATE`, 'state', 'boolean');
+    for (const n of [4, 5, 6]) s(`${D0}.${n}.STATE`, 'switch', 'boolean', { write: true });
+    s(`${D0}.7.POWER`, 'value.power', 'number', { unit: 'W' });
+    s(`${D0}.7.ENERGY_COUNTER`, 'value.power.consumption', 'number', { unit: 'Wh' });
+    const [dev] = D.detectDevices(o);
+    eq(
+        'HmIP-BSM: one switch, not three',
+        dev.parts.map((p) => p.type),
+        ['socket'],
+    );
+    eq(
+        'first virtual channel, actual value and metering',
+        Object.fromEntries(dev.parts[0].states.filter((x) => !x.indicator).map((x) => [x.name, x.id.slice(D0.length)])),
+        { SET: '.4.STATE', ACTUAL: '.3.STATE', ELECTRIC_POWER: '.7.POWER', CONSUMPTION: '.7.ENERGY_COUNTER' },
+    );
+    // Two real relays in one device stay two (each with its own transmitter).
+    const D1 = 'hm-rpc.1.00316080001127';
+    add(D1, 'device', 'BadOG.Licht.Schalter');
+    for (const n of [3, 4, 5, 6, 7, 8, 9, 10]) add(`${D1}.${n}`, 'channel', `c${n}`);
+    s(`${D1}.3.STATE`, 'state', 'boolean');
+    s(`${D1}.7.STATE`, 'state', 'boolean');
+    for (const n of [4, 5, 6, 8, 9, 10]) s(`${D1}.${n}.STATE`, 'switch', 'boolean', { write: true });
+    const two = D.detectDevices(o, { rootIds: [D1] })[0];
+    eq(
+        'two relays stay two',
+        two.parts.map((p) => p.mainId.slice(D1.length)),
+        ['.4.STATE', '.8.STATE'],
+    );
+}
+
 console.log(failed ? `\n${failed} FAILED` : '\nall passed');
 process.exit(failed ? 1 : 0);

@@ -210,6 +210,82 @@ function enumsFor(
     return { rooms: [...rooms].sort(), funcs: [...funcs].sort() };
 }
 
+/** Index of a numbered channel (`hm-rpc.1.0008…A241.4` → 4), else -1. */
+function channelIndex(channelId: string): number {
+    const last = channelId.slice(channelId.lastIndexOf('.') + 1);
+    return /^\d+$/.test(last) ? Number(last) : -1;
+}
+
+/**
+ * Homematic IP actuators carry one relay (or dimmer, shutter) as a transmitter channel with
+ * the read-only actual value and three virtual receiver channels right after it, each with a
+ * writable copy (HmIP-BSM: `3.STATE` read-only, `4.STATE`…`6.STATE` writable). The detector
+ * sees three sockets; it is one. Keeps the first virtual channel, adds the transmitter's value
+ * as ACTUAL, and hands the device's power metering (its own channel) to that part.
+ * Read from the unfiltered objects: the read-only transmitter state is left out of detection.
+ */
+function mergeVirtualChannels(all: Record<string, DetectObject>, rootId: string, parts: DetectedPart[]): void {
+    /** The transmitter state for a part's main state, if the part sits in a virtual channel. */
+    const transmitterOf = (part: DetectedPart): string | null => {
+        const channel = parentId(part.mainId);
+        const name = part.mainId.slice(channel.length + 1);
+        const n = channelIndex(channel);
+        if (n < 1) return null;
+        const base = parentId(channel);
+        for (let k = 1; k <= 3 && n - k >= 0; k++) {
+            const t = all[`${base}.${n - k}.${name}`];
+            if (t?.type === 'state' && t.common?.write === false) return t._id;
+            // Every channel between the transmitter and this one is a writable copy as well.
+            if (all[`${base}.${n - k}.${name}`]?.common?.write !== true) return null;
+        }
+        return null;
+    };
+    // Lowest channel first: the first virtual channel is the one kept. A copy may come out
+    // as another type (a channel in the "light" function enum is a light, its twins sockets).
+    const byChannel = [...parts].sort((a, b) => channelIndex(parentId(a.mainId)) - channelIndex(parentId(b.mainId)));
+    const seen = new Set<string>();
+    const drop = new Set<DetectedPart>();
+    for (const part of byChannel) {
+        const tx = transmitterOf(part);
+        if (!tx) continue;
+        if (seen.has(tx)) {
+            drop.add(part);
+            continue;
+        }
+        seen.add(tx);
+        // The light pattern names its actual value ON_ACTUAL, the others ACTUAL.
+        const actualSlot = part.type === 'light' ? 'ON_ACTUAL' : 'ACTUAL';
+        if (!partState(part, actualSlot)) {
+            part.states.push({
+                name: actualSlot,
+                id: tx,
+                role: all[tx]?.common?.role,
+                required: false,
+                indicator: false,
+            });
+        }
+    }
+    if (!drop.size) return;
+    parts.splice(0, parts.length, ...parts.filter((p) => !drop.has(p)));
+
+    // The power metering lives in a channel of its own (HmIP-BSM channel 7); with a single
+    // merged switch it belongs to that switch.
+    const switches = parts.filter((p) => p.type === 'socket' || p.type === 'light');
+    if (switches.length !== 1) return;
+    const used = new Set(parts.flatMap((p) => p.states.map((st) => st.id)));
+    const prefix = `${rootId}.`;
+    for (const [slot, role] of [
+        ['ELECTRIC_POWER', 'value.power'],
+        ['CONSUMPTION', 'value.power.consumption'],
+    ] as const) {
+        if (partState(switches[0], slot)) continue;
+        const id = Object.keys(all).find(
+            (k) => k.startsWith(prefix) && all[k]?.type === 'state' && all[k].common?.role === role && !used.has(k),
+        );
+        if (id) switches[0].states.push({ name: slot, id, role, required: false, indicator: false });
+    }
+}
+
 /**
  * Parts of the same type in id order (Relay0 before Relay1, channel 2 before 10); the
  * order between different types stays as detected — the main function comes first.
@@ -316,6 +392,7 @@ export function detectDevices(
             parts.push({ type: control.type, mainId: main.id, states });
         }
 
+        mergeVirtualChannels(allObjects, rootId, parts);
         sortSameTypeParts(parts);
         if (!parts.length && !options.includeUnmatched) continue;
         const root = objects[rootId];

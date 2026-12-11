@@ -1,5 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, ArrowUp, Columns2, Cpu, Loader2, RefreshCw, Rows2, Search } from 'lucide-react';
+import {
+    ArrowDown,
+    ArrowUp,
+    Columns2,
+    Cpu,
+    LayoutGrid,
+    Loader2,
+    RefreshCw,
+    Rows2,
+    Search,
+    SquareStack,
+} from 'lucide-react';
 import { useT, type TranslationKey } from '../../i18n';
 import { useConfigStore } from '../../store/configStore';
 import type { WidgetConfig } from '../../types';
@@ -11,7 +22,14 @@ import {
     type DeviceCatalogStage,
 } from '../../hooks/deviceObjects';
 import type { DetectedDevice } from '../../utils/deviceDetect';
-import { buildDeviceInsert, insertShape, suggestWidgets, type WidgetSuggestion } from '../../utils/deviceWidgetMap';
+import {
+    buildDeviceInsert,
+    defaultInsertMode,
+    insertShape,
+    suggestWidgets,
+    type DeviceInsertMode,
+    type WidgetSuggestion,
+} from '../../utils/deviceWidgetMap';
 import { instantiatePreset, commitPresetGroupDefs } from '../../utils/widgetExportImport';
 import { ConfigModal } from './ConfigModal';
 
@@ -108,10 +126,17 @@ export function DeviceAssistDialog({
         () => allDevices.find((d) => d.id === selectedId) ?? null,
         [allDevices, selectedId],
     );
-    const suggestions = useMemo(
-        () => (selected && objects ? suggestWidgets(selected, objects) : []),
-        [selected, objects],
+    // One widget or one per part, per device; the device's default until the user picks.
+    const [modeByDevice, setModeByDevice] = useState<Record<string, DeviceInsertMode>>({});
+    const mode: DeviceInsertMode = useMemo(
+        () => (selected && objects ? (modeByDevice[selected.id] ?? defaultInsertMode(selected, objects)) : 'combined'),
+        [selected, objects, modeByDevice],
     );
+    const suggestions = useMemo(
+        () => (selected && objects ? suggestWidgets(selected, objects, mode) : []),
+        [selected, objects, mode],
+    );
+    const canChooseMode = suggestions.length > 1;
 
     // Per-device choices: which suggestions are on, in which order. Reset on device change.
     const [choices, setChoices] = useState<Record<string, Choice>>({});
@@ -371,6 +396,58 @@ export function DeviceAssistDialog({
                                             />
                                         </div>
 
+                                        <div
+                                            className="space-y-1"
+                                            data-aura-device-mode-box
+                                            style={{ opacity: canChooseMode ? 1 : 0.5 }}
+                                        >
+                                            <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+                                                {t('deviceAssist.mode')}
+                                                {!canChooseMode && (
+                                                    <span className="aura-cfg-unavailable-reason">
+                                                        {' – '}
+                                                        {t('deviceAssist.modeOnlySeveral')}
+                                                    </span>
+                                                )}
+                                            </div>
+                                            <div className="flex gap-2">
+                                                {(
+                                                    [
+                                                        ['combined', SquareStack, 'deviceAssist.mode.combined'],
+                                                        ['separate', LayoutGrid, 'deviceAssist.mode.separate'],
+                                                    ] as const
+                                                ).map(([value, Icon, label]) => (
+                                                    <button
+                                                        key={value}
+                                                        type="button"
+                                                        data-aura-device-mode={value}
+                                                        aria-pressed={mode === value}
+                                                        disabled={!canChooseMode}
+                                                        onClick={() =>
+                                                            selected &&
+                                                            setModeByDevice((prev) => ({
+                                                                ...prev,
+                                                                [selected.id]: value,
+                                                            }))
+                                                        }
+                                                        title={t(`${label}.hint`)}
+                                                        className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg"
+                                                        style={{
+                                                            ...inputStyle,
+                                                            borderColor:
+                                                                mode === value ? 'var(--accent)' : 'var(--app-border)',
+                                                            color:
+                                                                mode === value
+                                                                    ? 'var(--accent)'
+                                                                    : 'var(--text-secondary)',
+                                                        }}
+                                                    >
+                                                        <Icon size={14} /> {t(label)}
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        </div>
+
                                         <div className="space-y-1.5">
                                             <div
                                                 className="text-xs font-semibold"
@@ -424,6 +501,12 @@ export function DeviceAssistDialog({
                                                                         ` · ${t('deviceAssist.place.header')}`}
                                                                     {s.placement === 'badge' &&
                                                                         ` · ${t('deviceAssist.place.badge')}`}
+                                                                    {s.placement === 'status' &&
+                                                                        ` · ${t(
+                                                                            s.type === 'switch'
+                                                                                ? 'deviceAssist.place.statusToggle'
+                                                                                : 'deviceAssist.place.status',
+                                                                        )}`}
                                                                     {s.fallback && ` · ${t('deviceAssist.generic')}`}
                                                                 </span>
                                                             </div>

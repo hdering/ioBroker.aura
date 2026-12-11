@@ -12,6 +12,9 @@
 import { chromium } from 'playwright';
 import { deviceObjects } from './fixtures/device-objects.mjs';
 
+/** A device with a single part (fan: one fallback slider). */
+const SINGLE_PART = 'tuya.0.fan1';
+
 const BASE = process.env.AURA_BASE ?? 'http://localhost:5174';
 
 const results = [];
@@ -102,7 +105,7 @@ try {
     // ── 1. List and filters ───────────────────────────────────────────────────
     await openDialog();
     const all = await listed();
-    eq('all 14 fixture devices listed', all.length, 14);
+    eq('all 16 fixture devices listed', all.length, 16);
     check('the text-only channel is hidden by default', !all.includes('javascript.0.notes'));
     await dlg.locator('[data-aura-device-room]').selectOption('Bad');
     eq('room filter: only the two bathroom devices', (await listed()).sort(), [
@@ -190,7 +193,47 @@ try {
     check('group with its title is on the tab', true);
     eq('nothing written to a datapoint', await page.evaluate(() => window.__auraShot.writes().length), 0);
 
-    // ── 4. Cached list, refresh on demand ──────────────────────────────────────
+    // ── 4. One widget or separate widgets (HmIP-BSM: switch + power + energy) ──
+    await openDialog();
+    const BSM = 'hm-rpc.1.000860C9A3A241';
+    await dlg.locator('[data-aura-device-search]').fill('FlurEG');
+    await dlg.locator(`[data-device-id="${BSM}"]`).click();
+    await rows.first().waitFor({ timeout: 5000 });
+    const result = () => dlg.locator('[data-aura-device-result]').getAttribute('data-aura-device-result');
+    const pressed = () =>
+        dlg
+            .locator('[data-aura-device-mode]')
+            .evaluateAll((els) =>
+                els.filter((e) => e.getAttribute('aria-pressed') === 'true').map((e) => e.dataset.auraDeviceMode),
+            );
+    eq('one switch, not three virtual channels', await types(), ['switch', 'value', 'value']);
+    eq('starts combined', await pressed(), ['combined']);
+    eq('combined: one tile', await result(), 'single');
+    await dlg.locator('[data-aura-device-mode="separate"]').click();
+    eq('separate: a group', await result(), 'group');
+    await dlg.locator('[data-aura-device-mode="combined"]').click();
+    await dlg.locator('[data-aura-device-insert]').click();
+    await dlg.waitFor({ state: 'detached', timeout: 5000 });
+    const bsm = (await tabWidgets()).find((w) => w.title === 'FlurEG.Licht.Schalter');
+    eq(
+        'inserted: a switch with power and energy in the header',
+        [bsm?.type, bsm?.options.headerItems?.map((h) => h.dp.split('.').pop())],
+        ['switch', ['POWER', 'ENERGY_COUNTER']],
+    );
+    const plain = SINGLE_PART;
+    await openDialog();
+    await dlg.locator('[data-aura-device-search]').fill('');
+    await dlg.locator(`[data-device-id="${plain}"]`).click();
+    await rows.first().waitFor({ timeout: 5000 });
+    check(
+        'a device with one part: the choice is greyed out with a reason',
+        (await dlg.locator('[data-aura-device-mode="combined"]').isDisabled()) &&
+            (await dlg.locator('[data-aura-device-mode-box] .aura-cfg-unavailable-reason').count()) === 1,
+    );
+    await page.keyboard.press('Escape');
+    await dlg.waitFor({ state: 'detached', timeout: 5000 });
+
+    // ── 5. Cached list, refresh on demand ──────────────────────────────────────
     const t0 = Date.now();
     await openDialog();
     check('reopened from the cache, no loading step', Date.now() - t0 < 2000, `${Date.now() - t0} ms`);
@@ -200,9 +243,9 @@ try {
     await page.waitForFunction(() => !document.querySelector('[data-aura-device-refresh]')?.disabled, null, {
         timeout: 20000,
     });
-    eq('refresh: the list is back, all 14', (await listed()).length, 14);
+    eq('refresh: the list is back, all 16', (await listed()).length, 16);
 
-    // ── 5. Unmatched devices: shown greyed out on request, not selectable ─────
+    // ── 6. Unmatched devices: shown greyed out on request, not selectable ─────
     await dlg.locator('[data-aura-device-unmatched]').check();
     const notes = dlg.locator('[data-device-id="javascript.0.notes"]');
     check('unmatched device shown on request', (await notes.count()) === 1);

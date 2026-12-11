@@ -280,11 +280,69 @@ eq(
     ['UNREACH', 'LOWBAT'],
 );
 
+console.log('combined or separate');
+{
+    const BSM = 'hm-rpc.1.000860C9A3A241';
+    const PLUG = 'shelly.0.SHPLG-S#B2';
+    const DUO = 'shelly.0.SHSW-25#2';
+    eq(
+        'default: one tile for a single switch, separate tiles for two relays',
+        [BSM, PLUG, DUO, 'hm-rpc.1.000A95699C7334'].map((id) => M.defaultInsertMode(devices[id], objects)),
+        ['combined', 'combined', 'separate', 'combined'],
+    );
+    const shape = (id, mode) =>
+        M.suggestWidgets(devices[id], objects, mode).map((s) => [s.placement, s.type, tail(s.datapoint)]);
+    const bsm = M.buildDeviceInsert(devices[BSM], M.suggestWidgets(devices[BSM], objects, 'combined'));
+    eq(
+        'HmIP-BSM combined: one switch, actual value read back',
+        [bsm.widget.type, tails(bsm.widget.options).statusDp],
+        ['switch', 'STATE'],
+    );
+    eq(
+        'HmIP-BSM combined: power and energy in the header',
+        bsm.widget.options.headerItems?.map((h) => [tail(h.dp), h.unit, h.icon]),
+        [
+            ['POWER', 'W', 'Zap'],
+            ['ENERGY_COUNTER', 'Wh', 'Gauge'],
+        ],
+    );
+    eq('… two cells wider per header value', bsm.widget.gridPos.w, 12);
+    eq('HmIP-BSM separate: three tiles', shape(BSM, 'separate'), [
+        ['tile', 'switch', 'STATE'],
+        ['tile', 'value', 'POWER'],
+        ['tile', 'value', 'ENERGY_COUNTER'],
+    ]);
+    eq('plug with temperature, combined: the switch hosts, temperature in its header', shape(PLUG, 'combined'), [
+        ['tile', 'switch', 'Switch'],
+        ['header', 'value', 'temperatureC'],
+    ]);
+    const plug = M.buildDeviceInsert(devices[PLUG], M.suggestWidgets(devices[PLUG], objects, 'combined'));
+    eq(
+        '… header item with a thermometer',
+        plug.widget.options.headerItems?.map((h) => h.icon),
+        ['Thermometer'],
+    );
+    eq('two relays combined: the second one toggles from the status row', shape(DUO, 'combined'), [
+        ['tile', 'switch', 'Switch'],
+        ['status', 'switch', 'Switch'],
+    ]);
+    const duo = M.buildDeviceInsert(devices[DUO], M.suggestWidgets(devices[DUO], objects, 'combined'), {
+        titleFor: () => 'Steckdose',
+    });
+    eq(
+        '… as a toggle entry',
+        duo.widget.options.statusItems?.map((s) => [s.dp.split('.').slice(-2).join('.'), s.action, s.icon]),
+        [['Relay1.Switch', 'toggle', 'mdi:power-plug']],
+    );
+    eq('… and no group', [duo.widget.type, Object.keys(duo.groupDefs).length], ['switch', 0]);
+}
+
 console.log('every built insert passes the MCP validator');
 for (const d of Object.values(devices)) {
     const all = M.suggestWidgets(d, objects);
     for (const g of [
         M.buildDeviceInsert(d, all),
+        M.buildDeviceInsert(d, M.suggestWidgets(d, objects, 'combined')),
         M.buildDeviceInsert(
             d,
             all.map((s) => ({ ...s, placement: 'tile' })),
