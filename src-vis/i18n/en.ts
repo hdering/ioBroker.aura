@@ -589,6 +589,8 @@ export const en: Record<TranslationKey, string> = {
     'dashboard.brokenDps.colLocation': 'Location',
     'dashboard.brokenDps.colField': 'Field',
     'dashboard.brokenDps.colDp': 'Datapoint',
+    'dashboard.brokenDps.urlHint':
+        'URL instead of a datapoint — this field only writes or reads ioBroker datapoints, an address is never called.',
     'dashboard.brokenDps.showAll': 'Show all {count}',
     'dashboard.brokenDps.allTitle': 'Widget references to missing DPs ({count})',
     'dashboard.brokenDps.replace': 'Replace …',

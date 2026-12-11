@@ -594,6 +594,8 @@ export const de = {
     'dashboard.brokenDps.colLocation': 'Ort',
     'dashboard.brokenDps.colField': 'Feld',
     'dashboard.brokenDps.colDp': 'Datenpunkt',
+    'dashboard.brokenDps.urlHint':
+        'URL statt Datenpunkt — dieses Feld schreibt bzw. liest nur ioBroker-Datenpunkte, eine Adresse wird nie aufgerufen.',
     'dashboard.brokenDps.showAll': 'Alle {count} anzeigen',
     'dashboard.brokenDps.allTitle': 'Widget-Referenzen auf fehlende DPs ({count})',
     'dashboard.brokenDps.replace': 'Ersetzen …',

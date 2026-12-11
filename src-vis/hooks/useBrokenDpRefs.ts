@@ -24,7 +24,12 @@ export interface BrokenRef {
     routeTo?: string; // optional deep link to the widget's edit UI
     /** Ids actually probed; the ref is broken only when ALL of them are missing. Defaults to [dp]. */
     probe?: string[];
+    /** `url`: the field holds a web address, which no datapoint field can use — reported without probing. */
+    kind?: 'url';
 }
+
+/** `http://…`, `https://…` & co. — a web address typed into a datapoint field. */
+const URL_VALUE = /^[a-z][a-z0-9+.-]*:\/\//i;
 
 /** Every mode slug any climate profile knows — fallback when the widget names no profile. */
 const ALL_MODE_SLUGS = Array.from(new Set(CLIMATE_PROFILES.flatMap((p) => Object.values(p.modeSlugs ?? {}))));
@@ -57,7 +62,12 @@ function collectRefs(widget: WidgetConfig, location: string, routeTo: string | u
         // always show up as "missing" if we checked them.
         if (trimmed.includes('{{') || trimmed.includes('}}')) return;
         let probe: string[] | undefined;
-        if (trimmed.includes(MODE_PLACEHOLDER)) {
+        let kind: BrokenRef['kind'];
+        if (URL_VALUE.test(trimmed)) {
+            // Never an ioBroker id. The field writes/reads a datapoint, so a URL there
+            // does nothing — worth reporting, but as what it is, not as "missing".
+            kind = 'url';
+        } else if (trimmed.includes(MODE_PLACEHOLDER)) {
             const ids = modeProbeIds(widget, trimmed);
             if (!ids) return;
             probe = ids;
@@ -76,6 +86,7 @@ function collectRefs(widget: WidgetConfig, location: string, routeTo: string | u
             dp: trimmed,
             routeTo,
             probe,
+            kind,
         });
     };
 
@@ -121,9 +132,11 @@ export function useBrokenDpRefs(): BrokenDpRefsState {
             const refs = collectAllRefs();
             // Existence is checked per bare state ID; the JSON-path suffix is a display detail.
             const probeOf = (r: BrokenRef) => (r.probe ?? [r.dp]).map(baseDpId);
-            const unique = Array.from(new Set(refs.flatMap(probeOf)));
+            const urls = refs.filter((r) => r.kind === 'url');
+            const dpRefs = refs.filter((r) => r.kind !== 'url');
+            const unique = Array.from(new Set(dpRefs.flatMap(probeOf)));
             if (unique.length === 0) {
-                setBroken([]);
+                setBroken(urls);
                 return;
             }
             const r = await sendToDirect<{ ok: boolean; missing?: string[] }>(NS, 'checkDps', { ids: unique });
@@ -132,7 +145,7 @@ export function useBrokenDpRefs(): BrokenDpRefsState {
                     ? (r as { missing: string[] }).missing
                     : [],
             );
-            setBroken(refs.filter((ref) => probeOf(ref).every((id) => missing.has(id))));
+            setBroken([...dpRefs.filter((ref) => probeOf(ref).every((id) => missing.has(id))), ...urls]);
         } finally {
             setLoading(false);
         }
