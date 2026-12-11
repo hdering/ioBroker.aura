@@ -1,5 +1,9 @@
 # Changelog (older entries)
 
+## 1.10.0 (2026-11-28)
+- 🐛 **Bug fix:** AI/MCP - the datapoint check no longer reports the condition placeholders `{dp}` and `{list:...}` as missing datapoints ([#1045](https://github.com/hdering/ioBroker.aura/issues/1045))
+- 🌟 **New feature:** Slideshow - new layout "Viewer" to browse a folder by hand (e.g. camera recordings): arrows above or below the picture, counter, play/pause, skip 10 s, seek bar and mute for videos, newest first, keyboard arrows and fullscreen ([#1044](https://github.com/hdering/ioBroker.aura/issues/1044))
+
 ## 1.9.2 (2026-11-28)
 Release v1.9.2
 
