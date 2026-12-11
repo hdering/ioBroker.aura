@@ -2838,6 +2838,9 @@ export const en: Record<TranslationKey, string> = {
     'deviceAssist.buttonHint':
         'Pick a device from ioBroker – Aura detects its datapoints and suggests matching widgets',
     'deviceAssist.title': 'Add device',
+    'deviceAssist.beta': 'Beta',
+    'deviceAssist.betaNotice':
+        'Test feature: device detection is still in progress and often gets things wrong. Check the suggestions before inserting. Feedback welcome in issue #1098.',
     'deviceAssist.loading': 'Loading objects from ioBroker…',
     'deviceAssist.loadFailed': 'The objects could not be loaded.',
     'deviceAssist.search': 'Search device…',

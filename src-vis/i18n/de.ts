@@ -2872,6 +2872,9 @@ export const de = {
     'deviceAssist.buttonHint':
         'Gerät aus ioBroker wählen – Aura erkennt die Datenpunkte und schlägt passende Widgets vor',
     'deviceAssist.title': 'Gerät hinzufügen',
+    'deviceAssist.beta': 'Beta',
+    'deviceAssist.betaNotice':
+        'Testfunktion: Die Geräteerkennung ist noch in Arbeit und liegt oft daneben. Vorschläge vor dem Einfügen prüfen. Rückmeldungen gerne in Issue #1098.',
     'deviceAssist.loading': 'Lade Objekte aus ioBroker…',
     'deviceAssist.loadFailed': 'Die Objekte konnten nicht geladen werden.',
     'deviceAssist.search': 'Gerät suchen…',

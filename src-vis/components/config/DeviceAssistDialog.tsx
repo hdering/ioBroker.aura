@@ -4,6 +4,7 @@ import {
     ArrowUp,
     Columns2,
     Cpu,
+    FlaskConical,
     LayoutGrid,
     Loader2,
     RefreshCw,
@@ -188,6 +189,18 @@ export function DeviceAssistDialog({
     return (
         <ConfigModal title={t('deviceAssist.title')} maxWidth={980} storageKey="aura-device-assist" onClose={onClose}>
             <div data-aura-device-assist className="flex flex-col" style={{ minHeight: 0, height: '100%' }}>
+                <div
+                    data-aura-device-beta-notice
+                    className="flex items-start gap-2 px-4 py-2 text-xs shrink-0"
+                    style={{
+                        background: 'color-mix(in srgb, var(--accent-yellow) 12%, transparent)',
+                        borderBottom: '1px solid var(--app-border)',
+                        color: 'var(--text-primary)',
+                    }}
+                >
+                    <FlaskConical size={14} className="shrink-0 mt-px" style={{ color: 'var(--accent-yellow)' }} />
+                    <span>{t('deviceAssist.betaNotice')}</span>
+                </div>
                 {!objects && !failed && (
                     <div
                         className="flex items-center gap-2 p-6 text-sm"

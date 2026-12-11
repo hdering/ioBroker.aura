@@ -104,6 +104,9 @@ try {
 
     // ── 1. List and filters ───────────────────────────────────────────────────
     await openDialog();
+    check('button carries the beta chip', (await page.locator('[data-aura-device-assist-beta]').count()) === 1);
+    check('beta notice shown in the dialog', /#1098/.test(await dlg.locator('[data-aura-device-beta-notice]').innerText()));
+    await page.screenshot({ path: process.env.AURA_SHOT_OUT ?? 'tools/tests/out/device-assist-beta.png' });
     const all = await listed();
     eq('all 16 fixture devices listed', all.length, 16);
     check('the text-only channel is hidden by default', !all.includes('javascript.0.notes'));

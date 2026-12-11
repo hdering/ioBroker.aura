@@ -2099,6 +2099,16 @@ export function AdminEditor() {
                     }}
                 >
                     <Cpu size={15} /> {t('deviceAssist.button')}
+                    <span
+                        data-aura-device-assist-beta
+                        className="px-1.5 rounded text-[10px] font-semibold uppercase leading-4"
+                        style={{
+                            background: 'color-mix(in srgb, var(--accent-yellow) 22%, transparent)',
+                            color: 'var(--text-primary)',
+                        }}
+                    >
+                        {t('deviceAssist.beta')}
+                    </span>
                 </button>
                 <button
                     onClick={() => setShowImport(true)}
