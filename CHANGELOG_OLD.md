@@ -1,5 +1,8 @@
 # Changelog (older entries)
 
+## 1.14.1 (2026-12-03)
+- 🐛 **Bug fix:** Status overview - the published `count` now matches the widget's chip: snoozed ("Later") and excluded entries no longer count, a snooze running out counts again, closed entries are reset to `active: false`, and entries every widget excludes are dropped from the list
+
 ## 1.14.0 (2026-12-03)
 - 🌟 **New feature:** Icon picker - upload your own icons (SVG, PNG, GIF, WebP) under "Own icons", sorted into folders, and use them in any icon field; they are kept in the instance storage and included in the downloaded backup ([#1064](https://github.com/hdering/ioBroker.aura/issues/1064))
 - 🌟 **New feature:** Conditions - new effects "Glow" (steady halo, no blinking), "Spin" (clockwise or counter-clockwise, e.g. for a fan icon), "Flip" and "Shake", plus a speed setting (slow / normal / fast, or taken from a datapoint - e.g. the fan level sets how fast its icon turns, 0 stops it) for every moving effect; available on widgets, their title / icon / value, list rows and grid cells ([#1065](https://github.com/hdering/ioBroker.aura/issues/1065))
