@@ -1,5 +1,17 @@
 # Changelog (older entries)
 
+## 1.13.0 (2026-12-02)
+- 🌟 **New feature:** Waste collection, waste schedule and calendar now match the static list (bold title, divider line under the header, list-sized row text); the header divider of these widgets and both lists can be switched off in the header dialog
+- 🐛 **Bug fix:** Appearance - a newly added widget no longer shows "Reset" right away, and resetting keeps the widget type's default icon instead of switching to a different one
+- 🌟 **New feature:** Waste schedule - the compact layout can now place its entries at the top, middle or bottom of the widget (Appearance > Vertical position)
+- 🌟 **New feature:** Typography - the font size now also scales icons and controls (shutter up/stop/down buttons, toggles, checkboxes, +/− and player buttons, circle menus, custom-layout cells, list rows, status symbols, chips, tables, slider thumbs, countdown, timer, alarm and waste bins), not just the text; a separate "Icons & controls" size lets buttons and icons be scaled independently of the text (empty = follows the font size)
+- 🐛 **Bug fix:** Binary sensor - the icon of the card and minimal layouts is no longer squeezed flat when the tile is too short for a larger font size
+- 🌟 **New feature:** Web component - new option "Fit height to content": the tile grows and shrinks with components that support it (manifest size.autoHeight), e.g. when a section of the component is expanded ([#1061](https://github.com/hdering/ioBroker.aura/issues/1061))
+- 🐛 **Bug fix:** Thermostat / Climate - the + and − of the step buttons sit in the middle of the button again instead of near its bottom edge, also in the dial and custom layouts
+- 🐛 **Bug fix:** Weather - the compact and minimal layouts fill their tile again instead of shrinking to a tiny size (they were sized as if they drew the title row and the forecast)
+- 🌟 **New feature:** Design - each layout or section can now have its own light/dark switching (Design > Theme); set a layout to "Fixed" to keep it dark while the other layouts follow the datapoint or the browser ([#1063](https://github.com/hdering/ioBroker.aura/issues/1063))
+- 🌟 **New feature:** Appearance - new switch "Fit to content on phone/tablet" for lists and other content widgets: on the desktop they keep the height drawn to match their neighbours, in the stacked phone/tablet view they shrink to their content instead of leaving empty space ([#1053](https://github.com/hdering/ioBroker.aura/issues/1053))
+
 ## 1.12.1 (2026-12-01)
 - 🌟 **New feature:** Theme - CSS variables tuned for a layout or section can be saved as an own theme ("Save as own theme" in the CSS variables card) ([#1048](https://github.com/hdering/ioBroker.aura/issues/1048))
 
