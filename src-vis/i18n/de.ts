@@ -2964,6 +2964,12 @@ export const de = {
     'deviceAssist.part.vacuumCleaner': 'Saugroboter',
     'deviceAssist.part.pump': 'Pumpe',
     'deviceAssist.part.valve': 'Ventil',
+    'deviceAssist.mark': 'Zum Einfügen auswählen',
+    'deviceAssist.pickBatch':
+        '{n} Geräte ausgewählt. Jedes kommt mit seinen vorgeschlagenen Widgets; ein Gerät links anklicken, um seine Auswahl anzupassen.',
+    'deviceAssist.markAll': 'Alle angezeigten auswählen',
+    'deviceAssist.batchResult': 'Ergebnis: {n} Geräte, je mit ihren Widgets',
+    'deviceAssist.batchInsert': '{n} Geräte einfügen',
     'deviceAssist.optional': 'Zusatzsensor, evtl. nicht angeschlossen',
     'deviceAssist.optionalOn': 'Zusatzsensor, liefert Werte',
     'deviceAssist.optionalOff': 'Zusatzsensor, kein Wert',

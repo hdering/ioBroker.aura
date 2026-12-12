@@ -2930,6 +2930,12 @@ export const en: Record<TranslationKey, string> = {
     'deviceAssist.part.vacuumCleaner': 'Robot vacuum',
     'deviceAssist.part.pump': 'Pump',
     'deviceAssist.part.valve': 'Valve',
+    'deviceAssist.mark': 'Select for insert',
+    'deviceAssist.pickBatch':
+        '{n} devices selected. Each comes with its suggested widgets; click a device on the left to adjust its choice.',
+    'deviceAssist.markAll': 'Select all shown',
+    'deviceAssist.batchResult': 'Result: {n} devices, each with its widgets',
+    'deviceAssist.batchInsert': 'Insert {n} devices',
     'deviceAssist.optional': 'add-on sensor, may not be connected',
     'deviceAssist.optionalOn': 'add-on sensor, reports values',
     'deviceAssist.optionalOff': 'add-on sensor, no value',

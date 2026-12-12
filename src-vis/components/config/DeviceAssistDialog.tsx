@@ -33,7 +33,7 @@ import {
 } from '../../utils/deviceWidgetMap';
 import { instantiatePreset, commitPresetGroupDefs } from '../../utils/widgetExportImport';
 import { ConfigModal } from './ConfigModal';
-import { getStateDirect } from '../../hooks/useIoBroker';
+import { getStateChecked, getStateDirect } from '../../hooks/useIoBroker';
 import { addonConnected } from '../../utils/deviceProfiles';
 
 /**
@@ -105,6 +105,9 @@ export function DeviceAssistDialog({
     const [func, setFunc] = useState('');
     const [showUnmatched, setShowUnmatched] = useState(false);
     const [selectedId, setSelectedId] = useState<string | null>(null);
+    // Devices ticked in the list, to insert several at once.
+    const [marked, setMarked] = useState<Set<string>>(() => new Set());
+    const [busy, setBusy] = useState(false);
 
     const rooms = useMemo(() => [...new Set(allDevices.flatMap((d) => d.rooms))].sort(), [allDevices]);
     const funcs = useMemo(() => [...new Set(allDevices.flatMap((d) => d.funcs))].sort(), [allDevices]);
@@ -190,19 +193,128 @@ export function DeviceAssistDialog({
         }));
     };
 
-    const handleInsert = () => {
-        if (!selected || !chosen.length) return;
-        const built = buildDeviceInsert(selected, chosen, {
+    /** A device's mode and suggestions as the dialog shows them (the selected one: as on screen). */
+    const planFor = (d: DetectedDevice, objs: NonNullable<typeof objects>) => {
+        if (d.id === selectedId) return { mode, list: suggestions };
+        const m = modeByDevice[d.id] ?? defaultInsertMode(d, objs);
+        return { mode: m, list: suggestWidgets(d, objs, m) };
+    };
+
+    /** The widget for one device: the user's choices where they made some, else the defaults. */
+    const widgetFor = (d: DetectedDevice, addonOn: Record<string, boolean>, title: string): WidgetConfig | null => {
+        if (!objects) return null;
+        const { list } = planFor(d, objects);
+        const ck = (s: WidgetSuggestion) => `${d.id}|${s.key}`;
+        const on = (s: WidgetSuggestion) => choices[ck(s)]?.on ?? (s.primary || addonOn[ck(s)] === true);
+        const ord = (s: WidgetSuggestion) => choices[ck(s)]?.order ?? list.indexOf(s);
+        const pick = [...list].sort((a, b) => ord(a) - ord(b)).filter(on);
+        if (!pick.length) return null;
+        const built = buildDeviceInsert(d, pick, {
             orientation,
-            title: groupTitle.trim() || selected.name,
+            title,
             titleFor: (s) => s.title ?? partLabel(s.labelKey),
         });
-        const { widget, groupDefs } = instantiatePreset({ id: 'device-assist', name: selected.name, ...built });
+        const { widget, groupDefs } = instantiatePreset({ id: 'device-assist', name: d.name, ...built });
         widget.gridPos = { ...widget.gridPos, x: 0, y: 9999 };
         commitPresetGroupDefs(groupDefs);
-        onInsert(widget);
+        return widget;
+    };
+
+    const handleInsert = () => {
+        if (!selected || !chosen.length) return;
+        const widget = widgetFor(selected, addon, groupTitle.trim() || selected.name);
+        if (widget) onInsert(widget);
         onClose();
     };
+
+    // All ticked devices, in the list's order. Add-on sensors of devices not opened yet are
+    // read now (a few seconds at most), so they are ticked as they would be on screen.
+    const markedDevices = allDevices
+        .filter((d) => marked.has(d.id) && d.parts.length > 0)
+        .sort((a, b) => a.name.localeCompare(b.name, lang));
+    const handleInsertMarked = async () => {
+        if (!objects || !markedDevices.length) return;
+        setBusy(true);
+        const reads: Record<string, boolean> = { ...addon };
+        await Promise.all(
+            markedDevices.flatMap((d) =>
+                planFor(d, objects)
+                    .list.filter((s) => s.optional && s.datapoint && !(`${d.id}|${s.key}` in reads))
+                    .map(async (s) => {
+                        const r = await getStateChecked(s.datapoint, 3000);
+                        reads[`${d.id}|${s.key}`] = r.ok && addonConnected(r.state, objects[s.datapoint]);
+                    }),
+            ),
+        );
+        for (const d of markedDevices) {
+            const widget = widgetFor(d, reads, d.id === selectedId ? groupTitle.trim() || d.name : d.name);
+            if (widget) onInsert(widget);
+        }
+        setBusy(false);
+        onClose();
+    };
+    const selectable = filtered.filter((d) => d.parts.length > 0);
+    const allShownMarked = selectable.length > 0 && selectable.every((d) => marked.has(d.id));
+    const toggleMark = (id: string, on: boolean) =>
+        setMarked((prev) => {
+            const next = new Set(prev);
+            if (on) next.add(id);
+            else next.delete(id);
+            return next;
+        });
+
+    const footer = (
+        <div
+            className="flex items-center justify-end gap-2 px-4 py-3"
+            style={{ borderTop: '1px solid var(--app-border)' }}
+        >
+            <span
+                className="text-xs mr-auto"
+                data-aura-device-result={markedDevices.length ? 'batch' : shape}
+                style={{ color: 'var(--text-secondary)' }}
+            >
+                {markedDevices.length
+                    ? t('deviceAssist.batchResult', { n: markedDevices.length })
+                    : shape === 'none'
+                      ? t('deviceAssist.noneChosen')
+                      : shape === 'single'
+                        ? t('deviceAssist.result.single')
+                        : t('deviceAssist.result.group', { n: tileCount })}
+            </span>
+            <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2 text-sm rounded-lg hover:opacity-80"
+                style={{ ...inputStyle, color: 'var(--text-secondary)' }}
+            >
+                {t('common.cancel')}
+            </button>
+            {markedDevices.length ? (
+                <button
+                    type="button"
+                    data-aura-device-insert
+                    onClick={() => void handleInsertMarked()}
+                    disabled={busy}
+                    className="flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white rounded-lg whitespace-nowrap hover:opacity-80 disabled:opacity-40 disabled:cursor-not-allowed"
+                    style={{ background: 'var(--accent)' }}
+                >
+                    {busy && <Loader2 size={14} className="animate-spin" />}
+                    {t('deviceAssist.batchInsert', { n: markedDevices.length })}
+                </button>
+            ) : (
+                <button
+                    type="button"
+                    data-aura-device-insert
+                    onClick={handleInsert}
+                    disabled={!chosen.length}
+                    className="px-4 py-2 text-sm font-medium text-white rounded-lg hover:opacity-80 disabled:opacity-40 disabled:cursor-not-allowed"
+                    style={{ background: 'var(--accent)' }}
+                >
+                    {shape === 'group' ? t('deviceAssist.insert') : t('deviceAssist.insertSingle')}
+                </button>
+            )}
+        </div>
+    );
 
     const suggestionLabel = (s: WidgetSuggestion) => s.title ?? partLabel(s.labelKey);
 
@@ -305,6 +417,28 @@ export function DeviceAssistDialog({
                                     />
                                     {t('deviceAssist.showUnmatched')}
                                 </label>
+                                <label
+                                    className="flex items-center gap-2 text-xs cursor-pointer"
+                                    style={{ color: 'var(--text-secondary)' }}
+                                >
+                                    <input
+                                        type="checkbox"
+                                        data-aura-device-mark-all
+                                        checked={allShownMarked}
+                                        disabled={!selectable.length}
+                                        onChange={(e) =>
+                                            setMarked((prev) => {
+                                                const next = new Set(prev);
+                                                for (const d of selectable) {
+                                                    if (e.target.checked) next.add(d.id);
+                                                    else next.delete(d.id);
+                                                }
+                                                return next;
+                                            })
+                                        }
+                                    />
+                                    {t('deviceAssist.markAll')}
+                                </label>
                                 <div
                                     className="flex items-center gap-2 text-[11px]"
                                     style={{ color: 'var(--text-secondary)' }}
@@ -338,66 +472,83 @@ export function DeviceAssistDialog({
                                     const active = d.id === selectedId;
                                     const unmatched = d.parts.length === 0;
                                     return (
-                                        <button
+                                        <div
                                             key={d.id}
-                                            type="button"
-                                            data-device-id={d.id}
-                                            onClick={() => !unmatched && setSelectedId(d.id)}
-                                            disabled={unmatched}
-                                            title={unmatched ? t('deviceAssist.unmatched') : d.id}
-                                            className="w-full text-left px-3 py-2 disabled:cursor-not-allowed"
+                                            className="flex items-start"
                                             style={{
                                                 background: active ? 'var(--app-bg)' : 'transparent',
                                                 borderLeft: `3px solid ${active ? 'var(--accent)' : 'transparent'}`,
                                                 opacity: unmatched ? 0.45 : 1,
                                             }}
                                         >
-                                            <div className="text-sm truncate" style={{ color: 'var(--text-primary)' }}>
-                                                {d.name}
-                                            </div>
-                                            <div
-                                                className="text-[11px] truncate font-mono"
-                                                style={{ color: 'var(--text-secondary)' }}
+                                            <input
+                                                type="checkbox"
+                                                data-aura-device-mark={d.id}
+                                                className="mt-2.5 ml-2 shrink-0"
+                                                title={t('deviceAssist.mark')}
+                                                aria-label={t('deviceAssist.mark')}
+                                                disabled={unmatched}
+                                                checked={marked.has(d.id)}
+                                                onChange={(e) => toggleMark(d.id, e.target.checked)}
+                                            />
+                                            <button
+                                                type="button"
+                                                data-device-id={d.id}
+                                                onClick={() => !unmatched && setSelectedId(d.id)}
+                                                disabled={unmatched}
+                                                title={unmatched ? t('deviceAssist.unmatched') : d.id}
+                                                className="flex-1 min-w-0 text-left px-2 py-2 disabled:cursor-not-allowed"
                                             >
-                                                {d.id}
-                                            </div>
-                                            <div className="flex flex-wrap gap-1 mt-1">
-                                                {unmatched ? (
-                                                    <span
-                                                        className="text-[10px]"
-                                                        style={{ color: 'var(--text-secondary)' }}
-                                                    >
-                                                        {t('deviceAssist.unmatched')}
-                                                    </span>
-                                                ) : (
-                                                    [...new Set(d.parts.map((p) => partLabel(p.type)))].map((l) => (
+                                                <div
+                                                    className="text-sm truncate"
+                                                    style={{ color: 'var(--text-primary)' }}
+                                                >
+                                                    {d.name}
+                                                </div>
+                                                <div
+                                                    className="text-[11px] truncate font-mono"
+                                                    style={{ color: 'var(--text-secondary)' }}
+                                                >
+                                                    {d.id}
+                                                </div>
+                                                <div className="flex flex-wrap gap-1 mt-1">
+                                                    {unmatched ? (
                                                         <span
-                                                            key={l}
+                                                            className="text-[10px]"
+                                                            style={{ color: 'var(--text-secondary)' }}
+                                                        >
+                                                            {t('deviceAssist.unmatched')}
+                                                        </span>
+                                                    ) : (
+                                                        [...new Set(d.parts.map((p) => partLabel(p.type)))].map((l) => (
+                                                            <span
+                                                                key={l}
+                                                                className="text-[10px] px-1.5 rounded"
+                                                                style={{
+                                                                    background:
+                                                                        'color-mix(in srgb, var(--accent) 15%, transparent)',
+                                                                    color: 'var(--accent)',
+                                                                }}
+                                                            >
+                                                                {l}
+                                                            </span>
+                                                        ))
+                                                    )}
+                                                    {d.rooms.map((r) => (
+                                                        <span
+                                                            key={`r-${r}`}
                                                             className="text-[10px] px-1.5 rounded"
                                                             style={{
-                                                                background:
-                                                                    'color-mix(in srgb, var(--accent) 15%, transparent)',
-                                                                color: 'var(--accent)',
+                                                                background: 'var(--app-bg)',
+                                                                color: 'var(--text-secondary)',
                                                             }}
                                                         >
-                                                            {l}
+                                                            {r}
                                                         </span>
-                                                    ))
-                                                )}
-                                                {d.rooms.map((r) => (
-                                                    <span
-                                                        key={`r-${r}`}
-                                                        className="text-[10px] px-1.5 rounded"
-                                                        style={{
-                                                            background: 'var(--app-bg)',
-                                                            color: 'var(--text-secondary)',
-                                                        }}
-                                                    >
-                                                        {r}
-                                                    </span>
-                                                ))}
-                                            </div>
-                                        </button>
+                                                    ))}
+                                                </div>
+                                            </button>
+                                        </div>
                                     );
                                 })}
                             </div>
@@ -406,9 +557,14 @@ export function DeviceAssistDialog({
                         {/* ── Suggestions for the selected device ─────────────────── */}
                         <div className="flex-1 min-w-0 flex flex-col min-h-0">
                             {!selected ? (
-                                <p className="p-6 text-sm" style={{ color: 'var(--text-secondary)' }}>
-                                    {t('deviceAssist.pick')}
-                                </p>
+                                <>
+                                    <p className="flex-1 p-6 text-sm" style={{ color: 'var(--text-secondary)' }}>
+                                        {markedDevices.length
+                                            ? t('deviceAssist.pickBatch', { n: markedDevices.length })
+                                            : t('deviceAssist.pick')}
+                                    </p>
+                                    {markedDevices.length > 0 && footer}
+                                </>
                             ) : (
                                 <>
                                     <div className="flex-1 overflow-y-auto aura-scroll p-4 space-y-4">
@@ -631,42 +787,7 @@ export function DeviceAssistDialog({
                                         </p>
                                     </div>
 
-                                    <div
-                                        className="flex items-center justify-end gap-2 px-4 py-3"
-                                        style={{ borderTop: '1px solid var(--app-border)' }}
-                                    >
-                                        <span
-                                            className="text-xs mr-auto"
-                                            data-aura-device-result={shape}
-                                            style={{ color: 'var(--text-secondary)' }}
-                                        >
-                                            {shape === 'none'
-                                                ? t('deviceAssist.noneChosen')
-                                                : shape === 'single'
-                                                  ? t('deviceAssist.result.single')
-                                                  : t('deviceAssist.result.group', { n: tileCount })}
-                                        </span>
-                                        <button
-                                            type="button"
-                                            onClick={onClose}
-                                            className="px-4 py-2 text-sm rounded-lg hover:opacity-80"
-                                            style={{ ...inputStyle, color: 'var(--text-secondary)' }}
-                                        >
-                                            {t('common.cancel')}
-                                        </button>
-                                        <button
-                                            type="button"
-                                            data-aura-device-insert
-                                            onClick={handleInsert}
-                                            disabled={!chosen.length}
-                                            className="px-4 py-2 text-sm font-medium text-white rounded-lg hover:opacity-80 disabled:opacity-40 disabled:cursor-not-allowed"
-                                            style={{ background: 'var(--accent)' }}
-                                        >
-                                            {shape === 'group'
-                                                ? t('deviceAssist.insert')
-                                                : t('deviceAssist.insertSingle')}
-                                        </button>
-                                    </div>
+                                    {footer}
                                 </>
                             )}
                         </div>

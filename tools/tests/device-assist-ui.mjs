@@ -277,7 +277,67 @@ try {
     await page.screenshot({ path: process.env.AURA_SHOT_OUT_ADDON ?? 'tools/tests/out/device-assist-addon.png' });
     await page.keyboard.press('Escape');
     await dlg.waitFor({ state: 'detached', timeout: 5000 });
+
+    // ── 4c. Several devices at once ───────────────────────────────────────────
+    // The G3's add-on is read at insert time (it was not opened): temperature reports.
+    const PLUG = 'shelly.0.SHPLG-S#B2';
+    await openDialog();
+    const mark = (id) => dlg.locator(`[data-aura-device-mark="${id}"]`);
+    await dlg.locator('[data-aura-device-search]').fill('Aussen');
+    await mark(G3).check();
+    await dlg.locator('[data-aura-device-search]').fill('Kühl');
+    await mark(PLUG).check();
+    await dlg.locator('[data-aura-device-search]').fill('');
+    eq(
+        'batch: two ticked, no device opened',
+        [
+            await dlg.locator('[data-aura-device-result]').getAttribute('data-aura-device-result'),
+            await dlg.locator('[data-aura-device-insert]').innerText(),
+        ],
+        ['batch', '2 Geräte einfügen'],
+    );
+    await page.screenshot({ path: process.env.AURA_SHOT_OUT_BATCH ?? 'tools/tests/out/device-assist-batch.png' });
+    await dlg.locator('[data-aura-device-insert]').click();
+    await dlg.waitFor({ state: 'detached', timeout: 10000 });
+    await page
+        .waitForFunction(
+            () =>
+                ['Aussensteckdose', 'Kühlschrank'].every((title) =>
+                    [...document.querySelectorAll('[data-aura-widget]')].some(
+                        (el) => window.__auraShot.widgetConfig(el.dataset.auraWidget)?.title === title,
+                    ),
+                ),
+            null,
+            { timeout: 5000 },
+        )
+        .catch(() => {});
+    const byTitle = async (title) => (await tabWidgets()).find((w) => w.title === title);
+    const g3w = await byTitle('Aussensteckdose');
+    eq(
+        'batch: the G3 as a switch, the reporting add-on in its header',
+        [g3w?.type, g3w?.options.headerItems?.map((h) => h.dp.split('.').pop())],
+        ['switch', ['temperature100C']],
+    );
+    eq('batch: the plug as a switch', (await byTitle('Kühlschrank'))?.type, 'switch');
     await page.evaluate(() => window.__auraShot.mockServerState(false));
+
+    await openDialog();
+    await dlg.locator('[data-aura-device-search]').fill('shelly.0.SH');
+    await dlg.locator('[data-aura-device-mark-all]').check();
+    const shown = await dlg.locator('[data-aura-device-mark]:not([disabled])').count();
+    eq(
+        'select all shown: every listed device ticked, counted in the button',
+        [
+            await dlg.locator('[data-aura-device-mark]:checked').count(),
+            await dlg.locator('[data-aura-device-insert]').innerText(),
+        ],
+        [shown, `${shown} Geräte einfügen`],
+    );
+    check('select all shown: more than one', shown > 1, String(shown));
+    await dlg.locator('[data-aura-device-mark-all]').uncheck();
+    eq('select all shown: unticked again', await dlg.locator('[data-aura-device-mark]:checked').count(), 0);
+    await page.keyboard.press('Escape');
+    await dlg.waitFor({ state: 'detached', timeout: 5000 });
 
     // ── 5. Cached list, refresh on demand ──────────────────────────────────────
     const t0 = Date.now();
