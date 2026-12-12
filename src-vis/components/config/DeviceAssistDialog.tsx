@@ -188,7 +188,7 @@ export function DeviceAssistDialog({
     // Device kinds by their label: rgb, hue and cie are all "Farblicht" to the user.
     const kinds = useMemo(
         () =>
-            [...new Set(allDevices.flatMap((d) => d.parts.map((p) => partLabel(p.type))))].sort((a, b) =>
+            [...new Set(allDevices.flatMap((d) => d.parts.map((p) => partLabel(p.kind ?? p.type))))].sort((a, b) =>
                 a.localeCompare(b, lang),
             ),
         [allDevices, partLabel, lang],
@@ -212,7 +212,7 @@ export function DeviceAssistDialog({
         return allDevices
             .filter((d) => showUnmatched || d.parts.length > 0)
             .filter((d) => !adapter || deviceInstance(d.id) === adapter)
-            .filter((d) => !kind || d.parts.some((p) => partLabel(p.type) === kind))
+            .filter((d) => !kind || d.parts.some((p) => partLabel(p.kind ?? p.type) === kind))
             .filter((d) => !room || d.rooms.includes(room))
             .filter((d) => !func || d.funcs.includes(func))
             .filter((d) => {
@@ -715,7 +715,9 @@ export function DeviceAssistDialog({
                                                             {t('deviceAssist.unmatched')}
                                                         </span>
                                                     ) : (
-                                                        [...new Set(d.parts.map((p) => partLabel(p.type)))].map((l) => (
+                                                        [
+                                                            ...new Set(d.parts.map((p) => partLabel(p.kind ?? p.type))),
+                                                        ].map((l) => (
                                                             <span
                                                                 key={l}
                                                                 className="text-[10px] px-1.5 rounded"

@@ -117,31 +117,55 @@ export function channelLabel(channel: DetectObject | undefined, name: string, de
 
 // ── Stage 2: model profiles (src-vis/data/deviceProfiles.json) ─────────────────
 
+/**
+ * A part the profile names outright, for adapters whose roles say too little (fullybrowser:
+ * every command is `switch`, brightness and battery are bare `value`s). Paths are exact and
+ * relative to the device; the first entry of `states` is the main state — without it the
+ * part is not offered, the others are taken when they exist.
+ */
+export interface ProfilePart {
+    /** Label key: `deviceAssist.part.<kind>` ("Bildschirm" instead of the type's "Steckdose"). */
+    kind: string;
+    /** Part type that picks the widget (`socket` → switch, `slider` → slider …). */
+    type: string;
+    /** Slot name → path, e.g. `{ SET: 'Commands.screenSwitch', ACTUAL: 'Info.screenOn' }`. */
+    states: Record<string, string>;
+    /** Offered but not ticked. */
+    optional?: boolean;
+    /** Options for the part's widget (a 0-255 brightness: `{ min: 0, max: 255 }`). */
+    options?: Record<string, unknown>;
+}
+
 /** A model profile, compiled. Paths are relative to the device (`ext.temperatureC1`). */
 export interface ModelProfile {
     adapter: string;
     name: string;
-    model: RegExp;
+    /** null: every device of the adapter (it has a single kind of device, or no model to tell). */
+    model: RegExp | null;
     /** States left out of the detection. */
     ignore: RegExp[];
     /** Parts whose main state matches are offered but not ticked. */
     optional: RegExp[];
+    /** Parts named outright; their states are left out of the role-based detection. */
+    parts: ProfilePart[];
 }
 
 interface ProfileJson {
     adapter: string;
-    model: string;
+    model?: string;
     name?: string;
     ignore?: string[];
     optional?: string[];
+    parts?: ProfilePart[];
 }
 
 const PROFILES: ModelProfile[] = (profileData.profiles as ProfileJson[]).map((p) => ({
     adapter: p.adapter,
-    name: p.name ?? p.model,
-    model: new RegExp(p.model),
+    name: p.name ?? p.model ?? p.adapter,
+    model: p.model ? new RegExp(p.model) : null,
     ignore: (p.ignore ?? []).map((r) => new RegExp(r)),
     optional: (p.optional ?? []).map((r) => new RegExp(r)),
+    parts: p.parts ?? [],
 }));
 
 /**
@@ -160,8 +184,7 @@ export function modelProfile(obj: DetectObject | undefined): ModelProfile | null
     if (!obj) return null;
     const adapter = obj._id.slice(0, obj._id.indexOf('.'));
     const model = deviceModel(obj);
-    if (!model) return null;
-    return PROFILES.find((p) => p.adapter === adapter && p.model.test(model)) ?? null;
+    return PROFILES.find((p) => p.adapter === adapter && (p.model ? !!model && p.model.test(model) : true)) ?? null;
 }
 
 /** A reading older than this counts as "no sensor": ioBroker keeps the last value of an unplugged one for ever. */

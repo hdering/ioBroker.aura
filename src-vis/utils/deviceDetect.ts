@@ -57,6 +57,10 @@ export interface DetectedPart {
     label?: string;
     /** The model profile marks it optional (an add-on sensor that may not be connected): offered, not ticked. */
     optional?: boolean;
+    /** Label key from a model profile (`screen` → "Bildschirm"); without it the type names the part. */
+    kind?: string;
+    /** Widget options from a model profile (a 0-255 brightness: min/max). */
+    options?: Record<string, unknown>;
 }
 
 export interface DetectedDevice {
@@ -389,6 +393,8 @@ export function detectDevices(
                 if (!profile) continue;
                 const rel = id.slice(p.length + 1);
                 if (profile.ignore.some((r) => r.test(rel))) delete objects[id];
+                // A state a profile part names is that part's; the roles would make it another.
+                else if (profile.parts.some((part) => Object.values(part.states).includes(rel))) delete objects[id];
                 break;
             }
         }
@@ -483,6 +489,8 @@ export function detectDevices(
             }
         }
         sortSameTypeParts(parts);
+        // Parts a profile names come first, in the profile's order: it lists the main function first.
+        if (profile) parts.unshift(...profileParts(allObjects, rootId, profile));
         if (!parts.length && !options.includeUnmatched) continue;
         const root = objects[rootId];
         const rootName = objectName(root, lang, rootId);
@@ -504,6 +512,38 @@ export function detectDevices(
             rooms,
             funcs,
             parts,
+        });
+    }
+    return out;
+}
+
+/** Slots that are a status flag of the device rather than a value of the part. */
+const INDICATOR_SLOTS = new Set(['UNREACH', 'LOWBAT', 'BATTERY', 'MAINTAIN', 'ERROR', 'WORKING']);
+
+/** The parts a profile names outright (see ProfilePart), as far as their main state exists. */
+function profileParts(all: Record<string, DetectObject>, rootId: string, profile: ModelProfile): DetectedPart[] {
+    const out: DetectedPart[] = [];
+    for (const def of profile.parts) {
+        const states: DetectedState[] = [];
+        Object.entries(def.states).forEach(([name, rel], i) => {
+            const id = `${rootId}.${rel}`;
+            if (all[id]?.type !== 'state') return;
+            states.push({
+                name,
+                id,
+                role: all[id].common?.role,
+                required: i === 0,
+                indicator: INDICATOR_SLOTS.has(name),
+            });
+        });
+        if (!states[0]?.required) continue;
+        out.push({
+            type: def.type,
+            mainId: states[0].id,
+            states,
+            kind: def.kind,
+            ...(def.optional ? { optional: true } : {}),
+            ...(def.options ? { options: def.options } : {}),
         });
     }
     return out;

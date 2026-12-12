@@ -495,6 +495,64 @@ eq('partState', D.partState(byId['matter.0.lock1'].parts[0], 'SET')?.id, 'matter
     );
 }
 
+// ── profile parts named outright (fullybrowser: every command is `switch`) ──────
+console.log('\nprofile parts (fullybrowser)');
+{
+    const o = {};
+    const add = (id, type, name, common = {}) => (o[id] = { _id: id, type, common: { name, ...common }, native: {} });
+    const s = (id, role, type, common = {}) =>
+        add(id, 'state', id.split('.').pop(), { role, type, read: true, write: true, ...common });
+    const T = 'fullybrowser.0.TabletFlurEG';
+    add(T, 'device', 'TabletFlurEG');
+    add(`${T}.Commands`, 'channel', 'Commands');
+    add(`${T}.Info`, 'channel', 'Info');
+    for (const n of [
+        'daydreamSwitch',
+        'isInForeground',
+        'lockedModeSwitch',
+        'motionDetectionSwitch',
+        'screenSwitch',
+        'screensaverSwitch',
+    ])
+        s(`${T}.Commands.${n}`, 'switch', 'boolean');
+    s(`${T}.Commands.rebootDevice`, 'button', 'boolean');
+    s(`${T}.Commands.screenBrightness`, 'value', 'number');
+    s(`${T}.Commands.setAudioVolume`, 'value', 'number');
+    for (const n of ['screenOn', 'isInScreensaver', 'motionDetectorStarted', 'kioskLocked'])
+        s(`${T}.Info.${n}`, 'value', 'boolean', { write: false });
+    s(`${T}.Info.batteryLevel`, 'value', 'number', { write: false });
+    s(`${T}.Info.screenBrightness`, 'value', 'number', { write: false });
+    s(`${T}.Info.ramFreeMemory`, 'value', 'number', { write: false });
+    s(`${T}.alive`, 'indicator.reachable', 'boolean', { write: false });
+    const [dev] = D.detectDevices(o);
+    eq(
+        'parts in profile order, kinds instead of types',
+        dev.parts.map((p) => [p.kind, p.type, p.mainId.slice(T.length + 1), !!p.optional]),
+        [
+            ['screen', 'socket', 'Commands.screenSwitch', false],
+            ['brightness', 'slider', 'Commands.screenBrightness', false],
+            ['volume', 'slider', 'Commands.setAudioVolume', true],
+            ['screensaver', 'socket', 'Commands.screensaverSwitch', true],
+            ['motionDetection', 'socket', 'Commands.motionDetectionSwitch', true],
+            ['kioskLock', 'socket', 'Commands.lockedModeSwitch', true],
+        ],
+    );
+    eq(
+        'screen slots: battery and alive as indicators',
+        dev.parts[0].states.map((x) => [x.name, x.id.slice(T.length + 1), x.indicator]),
+        [
+            ['SET', 'Commands.screenSwitch', false],
+            ['ACTUAL', 'Info.screenOn', false],
+            ['BATTERY', 'Info.batteryLevel', true],
+            ['UNREACH', 'alive', true],
+        ],
+    );
+    eq('brightness carries its 0-255 range', dev.parts[1].options, { min: 0, max: 255 });
+    // A tablet without a screen switch: the part is not offered, the rest still is.
+    delete o[`${T}.Commands.screenSwitch`];
+    eq('missing main state: part left out', D.detectDevices(o)[0].parts[0].kind, 'brightness');
+}
+
 // ── add-on value check (addonConnected) ───────────────────────────────────────
 console.log('\nadd-on value check');
 {

@@ -182,11 +182,13 @@ function suggestion(
     const [w, h] = SIZE[type] ?? [8, 4];
     // Drop empty option values, so the config carries only what was found.
     const clean: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(options)) if (v !== undefined && v !== '') clean[k] = v;
+    // A model profile's widget options (min/max of a 0-255 brightness) go on the main widget.
+    const merged = what === 'main' && part.options ? { ...options, ...part.options } : options;
+    for (const [k, v] of Object.entries(merged)) if (v !== undefined && v !== '') clean[k] = v;
     return {
         key: `${index}:${what}`,
         partType: part.type,
-        labelKey: part.type,
+        labelKey: part.kind ?? part.type,
         ...(what === 'main' && part.label ? { title: part.label } : {}),
         primary: !part.optional,
         ...(part.optional ? { optional: true } : {}),
@@ -475,8 +477,17 @@ export function suggestWidgets(device: DetectedDevice, objects: Objects, mode?: 
 export function deviceStatusOptions(device: DetectedDevice): Record<string, unknown> {
     const out: Record<string, unknown> = {};
     for (const part of device.parts) {
-        const unreach = partState(part, 'UNREACH')?.id;
-        if (unreach && !out.unreachDp) out.unreachDp = unreach;
+        const unreach = partState(part, 'UNREACH');
+        if (unreach && !out.unreachDp) {
+            out.unreachDp = unreach.id;
+            // `alive`, `available`, `online` (a profile names them UNREACH): true = reachable.
+            const name = unreach.id.slice(unreach.id.lastIndexOf('.') + 1).toLowerCase();
+            if (
+                /^indicator\.(reachable|available)$/.test(unreach.role ?? '') ||
+                ['alive', 'available', 'online', 'reachable', 'connected'].includes(name)
+            )
+                out.reachMode = 'available';
+        }
         const lowbat = partState(part, 'LOWBAT')?.id;
         if (lowbat && !out.batteryDp) out.batteryDp = lowbat;
     }

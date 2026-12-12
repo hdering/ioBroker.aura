@@ -1,5 +1,5 @@
 {
-    "$comment": "Device profiles for the device assistant (#1098). One entry per adapter and model family; paths are relative to the device and matched as regular expressions. ignore: states left out of the detection. optional: parts offered but not ticked (e.g. add-on sensors that may not be connected). See src-vis/utils/deviceProfiles.ts.",
+    "$comment": "Device profiles for the device assistant (#1098). One entry per adapter and model family (no model: every device of the adapter); paths are relative to the device and matched as regular expressions. ignore: states left out of the detection. optional: parts offered but not ticked (e.g. add-on sensors that may not be connected). parts: parts named outright, slot -> exact path, the first slot is the main state. See src-vis/utils/deviceProfiles.ts.",
     "profiles": [
         {
             "adapter": "shelly",
@@ -16,6 +16,29 @@
             "ignore": ["^(Relay|Switch|PM)\\d+\\.temperature[CF]$", "^Ext\\.(temperature10[1-4][CF]|humidity10[1-4])$"],
             "optional": ["^Ext\\."],
             "note": "Relay0.temperatureC = the device's own temperature; it paired with the add-on's humidity. Ext.* = add-on slots 100-104; the detector took the last slot, so only slot 100 is offered"
+        },
+        {
+            "adapter": "fullybrowser",
+            "name": "Fully Kiosk Browser",
+            "ignore": ["^Commands\\.", "^Info\\."],
+            "parts": [
+                {
+                    "kind": "screen",
+                    "type": "socket",
+                    "states": { "SET": "Commands.screenSwitch", "ACTUAL": "Info.screenOn", "BATTERY": "Info.batteryLevel", "UNREACH": "alive" }
+                },
+                {
+                    "kind": "brightness",
+                    "type": "slider",
+                    "states": { "SET": "Commands.screenBrightness", "ACTUAL": "Info.screenBrightness" },
+                    "options": { "min": 0, "max": 255 }
+                },
+                { "kind": "volume", "type": "slider", "states": { "SET": "Commands.setAudioVolume" }, "optional": true },
+                { "kind": "screensaver", "type": "socket", "states": { "SET": "Commands.screensaverSwitch", "ACTUAL": "Info.isInScreensaver" }, "optional": true },
+                { "kind": "motionDetection", "type": "socket", "states": { "SET": "Commands.motionDetectionSwitch", "ACTUAL": "Info.motionDetectorStarted" }, "optional": true },
+                { "kind": "kioskLock", "type": "socket", "states": { "SET": "Commands.lockedModeSwitch", "ACTUAL": "Info.kioskLocked" }, "optional": true }
+            ],
+            "note": "Every command is role switch and brightness/battery are bare values, so the roles say nothing; the parts are named outright. Commands.* buttons and Info.* diagnostics stay out"
         }
     ]
 }
