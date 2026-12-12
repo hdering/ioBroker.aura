@@ -20,6 +20,7 @@ import {
     modelProfile,
     type ModelProfile,
 } from './deviceProfiles';
+import { CLIMATE_PROFILES, deviceRootRegex, requiredStateIds, type ClimateProfile } from './climateProfiles';
 
 /** The slice of an ioBroker object the detection reads. */
 export interface DetectObject {
@@ -61,6 +62,10 @@ export interface DetectedPart {
     kind?: string;
     /** Widget options from a model profile (a 0-255 brightness: min/max). */
     options?: Record<string, unknown>;
+    /** A model profile picks the widget itself (`weather`, `evcc`); `options` is all it gets. */
+    widget?: string;
+    /** Id of the climate profile (utils/climateProfiles) the device matches: an aircontrol widget. */
+    climateProfile?: string;
 }
 
 export interface DetectedDevice {
@@ -378,6 +383,36 @@ export function detectDevices(
         });
         roots = roots.filter((id) => !deviceWithoutFunction(objects[id]));
     }
+    // Inner devices first (eusec: the cameras are devices inside the base station): the
+    // detector scans everything below a root, and the outer device took a camera's states.
+    // Only devices: a channel inside a channel (energiefluss-erweitert's calculation.battery)
+    // stays with the outer one, as before.
+    const rank = (id: string) => (objects[id]?.type === 'device' ? -id.split('.').length : 0);
+    roots.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+
+    // Air conditioners a climate profile knows (utils/climateProfiles): one aircontrol
+    // widget with every datapoint; the rest of the device stays out of the detection.
+    const climate = new Map<string, ClimateProfile>();
+    for (const id of roots) {
+        const cp = CLIMATE_PROFILES.find(
+            (p) =>
+                deviceRootRegex(p).exec(`${id}.x`)?.[1] === id &&
+                requiredStateIds(p, id).every((s) => allObjects[s]?.type === 'state'),
+        );
+        if (cp) climate.set(id, cp);
+    }
+    if (climate.size) {
+        for (const id of keys) {
+            if (objects[id]?.type !== 'state') continue;
+            for (let p = parentId(id); p; p = parentId(p)) {
+                if (climate.has(p)) {
+                    delete objects[id];
+                    break;
+                }
+            }
+        }
+        keys = keys.filter((id) => objects[id]);
+    }
 
     // Model profiles (deviceProfiles.json): states a profile ignores leave the detection.
     const profiles = new Map<string, ModelProfile>();
@@ -490,7 +525,24 @@ export function detectDevices(
         }
         sortSameTypeParts(parts);
         // Parts a profile names come first, in the profile's order: it lists the main function first.
-        if (profile) parts.unshift(...profileParts(allObjects, rootId, profile));
+        if (profile)
+            parts.unshift(...profileParts(allObjects, rootId, profile, objectName(objects[rootId], lang, rootId)));
+        const cp = climate.get(rootId);
+        if (cp) {
+            const main = requiredStateIds(cp, rootId)[0];
+            parts.unshift({
+                type: 'airCondition',
+                mainId: main,
+                states: requiredStateIds(cp, rootId).map((id, i) => ({
+                    name: i === 0 ? 'POWER' : `F${i}`,
+                    id,
+                    role: allObjects[id]?.common?.role,
+                    required: i === 0,
+                    indicator: false,
+                })),
+                climateProfile: cp.id,
+            });
+        }
         if (!parts.length && !options.includeUnmatched) continue;
         const root = objects[rootId];
         const rootName = objectName(root, lang, rootId);
@@ -514,15 +566,29 @@ export function detectDevices(
             parts,
         });
     }
-    return out;
+    // In id order, whatever order the roots were detected in.
+    return out.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
 }
 
 /** Slots that are a status flag of the device rather than a value of the part. */
 const INDICATOR_SLOTS = new Set(['UNREACH', 'LOWBAT', 'BATTERY', 'MAINTAIN', 'ERROR', 'WORKING']);
 
 /** The parts a profile names outright (see ProfilePart), as far as their main state exists. */
-function profileParts(all: Record<string, DetectObject>, rootId: string, profile: ModelProfile): DetectedPart[] {
+function profileParts(
+    all: Record<string, DetectObject>,
+    rootId: string,
+    profile: ModelProfile,
+    rootName: string,
+): DetectedPart[] {
     const out: DetectedPart[] = [];
+    const instance = rootId.split('.').slice(0, 2).join('.');
+    const fill = (v: unknown): unknown =>
+        typeof v === 'string'
+            ? v
+                  .replace(/\{root\}/g, rootId)
+                  .replace(/\{instance\}/g, instance)
+                  .replace(/\{name\}/g, rootName)
+            : v;
     for (const def of profile.parts) {
         const states: DetectedState[] = [];
         Object.entries(def.states).forEach(([name, rel], i) => {
@@ -541,9 +607,12 @@ function profileParts(all: Record<string, DetectObject>, rootId: string, profile
             type: def.type,
             mainId: states[0].id,
             states,
-            kind: def.kind,
+            ...(def.kind ? { kind: def.kind } : {}),
+            ...(def.widget ? { widget: def.widget } : {}),
             ...(def.optional ? { optional: true } : {}),
-            ...(def.options ? { options: def.options } : {}),
+            ...(def.options
+                ? { options: Object.fromEntries(Object.entries(def.options).map(([k, v]) => [k, fill(v)])) }
+                : {}),
         });
     }
     return out;

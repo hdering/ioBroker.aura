@@ -23,6 +23,7 @@ import type { WidgetConfig, WidgetType } from '../types';
 import type { DetectedDevice, DetectedPart, DetectObject } from './deviceDetect';
 import { partState } from './deviceDetect';
 import { detectLockDps, type LockDpEntry } from './lock';
+import { buildDpMap, getProfile } from './climateProfiles';
 
 export type DevicePlacement = 'tile' | 'header' | 'badge' | 'status';
 
@@ -66,6 +67,10 @@ export interface WidgetSuggestion {
 // module stays free of React components and can be bundled for the adapter.
 const SIZE: Partial<Record<WidgetType, [number, number]>> = {
     switch: [8, 4],
+    enum: [8, 4],
+    aircontrol: [12, 8],
+    evcc: [12, 6],
+    weather: [10, 5],
     dimmer: [10, 5],
     light: [8, 9],
     shutter: [8, 5],
@@ -203,14 +208,61 @@ function suggestion(
     };
 }
 
+/** `common.states` as enum entries (`{ value, label }`), in the object's order. */
+function stateEntries(objects: Objects, id: string | undefined): Array<{ value: string; label: string }> {
+    const states = id ? objects[id]?.common?.states : undefined;
+    if (!states) return [];
+    if (typeof states === 'string')
+        return states
+            .split(';')
+            .map((pair) => pair.split(':'))
+            .filter((kv) => kv.length >= 2 && kv[0] !== '')
+            .map(([value, ...label]) => ({ value, label: label.join(':') }));
+    if (Array.isArray(states)) return states.map((label, i) => ({ value: String(i), label: String(label) }));
+    if (typeof states === 'object')
+        return Object.entries(states as Record<string, unknown>).map(([value, label]) => ({
+            value,
+            label: String(label),
+        }));
+    return [];
+}
+
+/** min/max of a number state, for a slider; nothing where the object names none. */
+function rangeOf(objects: Objects, id: string | undefined): Record<string, number> {
+    const c = id ? objects[id]?.common : undefined;
+    const out: Record<string, number> = {};
+    if (typeof c?.min === 'number') out.min = c.min;
+    if (typeof c?.max === 'number' && c.max < 1e9) out.max = c.max;
+    return out;
+}
+
+/** A state with named values: the enum widget, its entries from common.states; read-only shows only. */
+function enumSuggestion(objects: Objects, part: DetectedPart, index: number, id: string): WidgetSuggestion {
+    const writable = objects[id]?.common?.write !== false;
+    return suggestion(part, index, 'main', 'enum', id, {
+        entries: stateEntries(objects, id),
+        ...(writable ? {} : { showSelect: false }),
+    });
+}
+
 /** Generic widget for a part without a dedicated one: writable boolean → switch, writable number → slider, else value. */
 function fallbackFor(objects: Objects, part: DetectedPart, index: number): WidgetSuggestion {
     const main = objects[part.mainId]?.common;
     const unit = unitOf(objects, part.mainId);
     if (main?.write && main.type === 'boolean')
         return suggestion(part, index, 'main', 'switch', part.mainId, {}, { fallback: true });
+    if (main?.write && main.type === 'number' && stateEntries(objects, part.mainId).length > 1)
+        return { ...enumSuggestion(objects, part, index, part.mainId), fallback: true };
     if (main?.write && main.type === 'number')
-        return suggestion(part, index, 'main', 'slider', part.mainId, { unit }, { fallback: true });
+        return suggestion(
+            part,
+            index,
+            'main',
+            'slider',
+            part.mainId,
+            { unit, ...rangeOf(objects, part.mainId) },
+            { fallback: true },
+        );
     return suggestion(part, index, 'main', 'value', part.mainId, { unit }, { fallback: true });
 }
 
@@ -263,7 +315,25 @@ function partSuggestions(
     const t = part.type;
     const out: WidgetSuggestion[] = [];
 
-    if (t === 'light') {
+    if (part.widget) {
+        // A model profile picks the widget (weather, evcc): it reads its options, no datapoint.
+        out.push(suggestion(part, index, 'main', part.widget as WidgetType, '', {}));
+    } else if (part.climateProfile) {
+        const cp = getProfile(part.climateProfile);
+        const root = device.id;
+        out.push(
+            suggestion(part, index, 'main', 'aircontrol', '', {
+                deviceType: part.climateProfile,
+                deviceName: device.name,
+                ...(cp ? buildDpMap(cp, root) : {}),
+                ...(cp && !cp.tempRangeFromDatapoint
+                    ? { tempMin: cp.tempRange.min, tempMax: cp.tempRange.max, tempStep: cp.tempRange.step }
+                    : {}),
+            }),
+        );
+    } else if (t === 'enum') {
+        out.push(enumSuggestion(objects, part, index, part.mainId));
+    } else if (t === 'light') {
         out.push(suggestion(part, index, 'main', 'switch', id('SET')!, { statusDp: id('ON_ACTUAL') }));
     } else if (t === 'socket') {
         out.push(suggestion(part, index, 'main', 'switch', id('SET')!, { statusDp: id('ACTUAL') }));
@@ -323,7 +393,16 @@ function partSuggestions(
     } else if (t === 'humidity' || t === 'illuminance' || t === 'fillLevel' || t === 'flow' || t === 'pressure') {
         out.push(suggestion(part, index, 'main', 'value', part.mainId, { unit: unitOf(objects, part.mainId) }));
     } else if (t === 'percentage' || t === 'slider' || t === 'volume' || t === 'volumeGroup') {
-        out.push(suggestion(part, index, 'main', 'slider', id('SET')!, { unit: unitOf(objects, id('SET')) }));
+        const set = id('SET')!;
+        // A number with named values (operating mode, input, quick select) is a choice, not a range.
+        if (stateEntries(objects, set).length > 1) out.push(enumSuggestion(objects, part, index, set));
+        else
+            out.push(
+                suggestion(part, index, 'main', 'slider', set, {
+                    unit: unitOf(objects, set),
+                    ...rangeOf(objects, set),
+                }),
+            );
     } else if (t === 'media') {
         out.push(
             suggestion(part, index, 'main', 'mediaplayer', id('STATE')!, {

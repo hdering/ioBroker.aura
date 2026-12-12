@@ -124,10 +124,15 @@ export function channelLabel(channel: DetectObject | undefined, name: string, de
  * part is not offered, the others are taken when they exist.
  */
 export interface ProfilePart {
-    /** Label key: `deviceAssist.part.<kind>` ("Bildschirm" instead of the type's "Steckdose"). */
-    kind: string;
-    /** Part type that picks the widget (`socket` → switch, `slider` → slider …). */
+    /** Label key: `deviceAssist.part.<kind>` ("Bildschirm" instead of the type's "Steckdose"); default: the type's. */
+    kind?: string;
+    /** Part type that picks the widget (`socket` → switch, `slider` → slider, `enum` → enum …). */
     type: string;
+    /**
+     * A widget of its own instead of the one the type picks (`weather`, `evcc`): it gets
+     * `options` only, where `{root}`, `{instance}` and `{name}` stand for the device.
+     */
+    widget?: string;
     /** Slot name → path, e.g. `{ SET: 'Commands.screenSwitch', ACTUAL: 'Info.screenOn' }`. */
     states: Record<string, string>;
     /** Offered but not ticked. */

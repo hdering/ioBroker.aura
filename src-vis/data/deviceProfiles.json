@@ -39,6 +39,95 @@
                 { "kind": "kioskLock", "type": "socket", "states": { "SET": "Commands.lockedModeSwitch", "ACTUAL": "Info.kioskLocked" }, "optional": true }
             ],
             "note": "Every command is role switch and brightness/battery are bare values, so the roles say nothing; the parts are named outright. Commands.* buttons and Info.* diagnostics stay out"
+        },
+        {
+            "adapter": "worx",
+            "name": "Worx Landroid",
+            "ignore": ["."],
+            "parts": [
+                { "kind": "mower", "type": "socket", "states": { "SET": "mower.state", "BATTERY": "mower.batteryState", "UNREACH": "mower.online" } },
+                { "kind": "mowerStatus", "type": "enum", "states": { "ACTUAL": "mower.status" } },
+                { "kind": "mowerError", "type": "enum", "states": { "ACTUAL": "mower.error" }, "optional": true },
+                { "kind": "mowerCommand", "type": "enum", "states": { "SET": "mower.sendCommand" }, "optional": true },
+                { "kind": "partyMode", "type": "socket", "states": { "SET": "mower.partyModus" }, "optional": true }
+            ],
+            "note": "The schedule (calendar.*.borderCut, role switch) made 16 sockets. mower.state: true = mow, false = home"
+        },
+        {
+            "adapter": "open-meteo-weather",
+            "name": "Open-Meteo",
+            "ignore": ["."],
+            "parts": [
+                {
+                    "kind": "weather",
+                    "type": "weather",
+                    "widget": "weather",
+                    "states": { "ACTUAL": "weather.current.temperature_2m" },
+                    "options": { "dataSource": "adapter", "adapterLocationPath": "{root}", "locationName": "{name}" }
+                }
+            ],
+            "note": "Every forecast hour came out as a temperature part (49); the weather widget reads the location itself"
+        },
+        {
+            "adapter": "evcc",
+            "name": "evcc",
+            "ignore": ["."],
+            "parts": [
+                { "kind": "evcc", "type": "evcc", "widget": "evcc", "states": { "ACTUAL": "pvPower" }, "options": { "evccPrefix": "{instance}" } }
+            ],
+            "note": "Offered once, on the status channel: the evcc widget shows the flow and every loadpoint. Loadpoints, vehicles and control offer nothing of their own (plan.active came out as a socket)"
+        },
+        {
+            "adapter": "denon",
+            "name": "Denon/Marantz AVR",
+            "ignore": ["."],
+            "parts": [
+                { "kind": "power", "type": "socket", "states": { "SET": "main.power", "UNREACH": "info.connection" } },
+                { "kind": "volume", "type": "slider", "states": { "SET": "main.volume" } },
+                { "kind": "input", "type": "enum", "states": { "SET": "main.input" } },
+                { "kind": "mute", "type": "socket", "states": { "SET": "main.mute" }, "optional": true },
+                { "kind": "zone2Power", "type": "socket", "states": { "SET": "zone2.power" }, "optional": true },
+                { "kind": "zone2Volume", "type": "slider", "states": { "SET": "zone2.volume" }, "optional": true }
+            ],
+            "note": "Channel levels, tuner presets and the remote keys came out as sliders and a socket"
+        },
+        {
+            "adapter": "eusec",
+            "name": "eufy Security",
+            "ignore": ["."],
+            "parts": [
+                { "kind": "motion", "type": "motion", "states": { "ACTUAL": "motion_detected", "BATTERY": "battery" } },
+                { "kind": "person", "type": "motion", "states": { "ACTUAL": "person_detected" }, "optional": true },
+                { "kind": "cameraEnabled", "type": "socket", "states": { "SET": "enabled" }, "optional": true }
+            ],
+            "note": "The detector took stranger_person_detected and the battery temperature. The base station offers nothing"
+        },
+        {
+            "adapter": "wifilight",
+            "name": "WifiLight",
+            "ignore": ["."],
+            "parts": [
+                { "type": "rgbSingle", "states": { "RGB": "rgb", "ON": "on", "DIMMER": "bri", "UNREACH": "reachable" } }
+            ],
+            "note": "r/g/b and rgb of the same lamp came out as two colour lights"
+        },
+        {
+            "adapter": "alexa2",
+            "name": "Alexa",
+            "ignore": ["^Preferences\\.", "^Commands\\.speak-volume$", "\\.customVolume$"],
+            "note": "Alarm volumes (one slider per alarm), equalizer and notification volume as sliders; the player has its own volume"
+        },
+        {
+            "adapter": "unifi",
+            "name": "UniFi",
+            "ignore": ["."],
+            "note": "PoE power per switch port (21 values) and CPU temperatures: nothing for a dashboard"
+        },
+        {
+            "adapter": "backitup",
+            "name": "BackItUp",
+            "ignore": ["."],
+            "note": "Backup status flags came out as sockets"
         }
     ]
 }

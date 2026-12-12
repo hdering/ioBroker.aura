@@ -486,5 +486,100 @@ console.log('\ndevice report');
     check('asks what is wrong', text.includes('**Was stimmt nicht?**'));
 }
 
+// ── profiles and adapter rules found on a real installation (#1098) ───────────
+console.log('\nadapter rules');
+{
+    const o = {};
+    const add = (id, type, common = {}) =>
+        (o[id] = { _id: id, type, common: { name: id.split('.').pop(), ...common }, native: {} });
+    const s = (id, role, type, common = {}) => add(id, 'state', { role, type, read: true, write: true, ...common });
+    const valid = (name, widget) => {
+        const v = validateWidget(widget, schema, {});
+        eq(name, [...v.errors, ...v.warnings.filter((w) => /liest die Option|unbekannt|unknown/i.test(w))], []);
+    };
+    // Mitsubishi: the climate profile makes it one aircontrol widget.
+    const AC = 'mitsubishi-local-control.0.devices.e8c7';
+    add(AC, 'device');
+    add(`${AC}.control`, 'channel');
+    add(`${AC}.info`, 'channel');
+    s(`${AC}.control.power`, 'switch.power', 'boolean');
+    s(`${AC}.control.targetTemperature`, 'level.temperature', 'number', { unit: '°C' });
+    s(`${AC}.control.operationMode`, 'level.mode.airconditioner', 'number', { states: { 0: 'AUTO', 1: 'HEAT' } });
+    s(`${AC}.control.dehumidifierLevel`, 'level.humidity', 'number', { unit: '%' });
+    s(`${AC}.info.insideTemperature1Fine`, 'value.temperature', 'number', { write: false, unit: '°C' });
+    // eufy: the cameras are devices inside the base station.
+    const HB = 'eusec.0.T8030';
+    add(HB, 'device');
+    add(`${HB}.cameras`, 'channel');
+    add(`${HB}.cameras.T81`, 'device');
+    s(`${HB}.cameras.T81.motion_detected`, 'sensor.motion', 'boolean', { write: false });
+    s(`${HB}.cameras.T81.stranger_person_detected`, 'sensor.motion', 'boolean', { write: false });
+    s(`${HB}.cameras.T81.battery`, 'value.battery', 'number', { write: false, unit: '%' });
+    // Open-Meteo: one weather widget on the location, not 49 temperatures.
+    const W = 'open-meteo-weather.0.Home';
+    add(W, 'device', { name: 'Zuhause' });
+    s(`${W}.weather.current.temperature_2m`, 'value.temperature', 'number', { write: false, unit: '°C' });
+    s(`${W}.weather.forecast.hourly.next_hours.hour0.temperature_2m`, 'value.temperature', 'number', { write: false });
+    // A writable number with named values: a choice, not a slider.
+    add('sehybrid.0.Ctrl', 'channel');
+    s('sehybrid.0.Ctrl.storageControlMode', 'level', 'number', {
+        min: 0,
+        max: 1,
+        states: { 0: 'Disabled', 1: 'Self consumption' },
+    });
+    s('sehybrid.0.Ctrl.limit', 'level.fill', 'number', { min: 5, max: 95, unit: '%' });
+
+    const devs = Object.fromEntries(D.detectDevices(o).map((d) => [d.id, d]));
+    const ac = M.suggestWidgets(devs[AC], o);
+    eq(
+        'Mitsubishi: one aircontrol',
+        ac.map((x) => x.type),
+        ['aircontrol'],
+    );
+    eq(
+        'aircontrol datapoints from the climate profile',
+        [ac[0].options.deviceType, tail(ac[0].options.powerDp), tail(ac[0].options.modeDp)],
+        ['mitsubishi-local-control', 'power', 'operationMode'],
+    );
+    valid('aircontrol valid', M.buildDeviceInsert(devs[AC], ac).widget);
+
+    eq('base station keeps nothing of the camera', devs[HB], undefined);
+    eq(
+        'camera: its own motion part, battery as status',
+        devs[`${HB}.cameras.T81`]?.parts.map((p) => [p.kind ?? p.type, tail(p.mainId)]),
+        [['motion', 'motion_detected']],
+    );
+
+    const w = M.suggestWidgets(devs[W], o);
+    eq(
+        'Open-Meteo: one weather widget',
+        w.map((x) => x.type),
+        ['weather'],
+    );
+    eq(
+        'weather reads the location',
+        [w[0].options.dataSource, w[0].options.adapterLocationPath, w[0].options.locationName],
+        ['adapter', W, 'Zuhause'],
+    );
+    valid('weather valid', M.buildDeviceInsert(devs[W], w).widget);
+
+    const se = M.suggestWidgets(devs['sehybrid.0.Ctrl'], o);
+    const mode = se.find((x) => x.datapoint.endsWith('storageControlMode'));
+    eq(
+        'named values: enum with entries',
+        [mode?.type, mode?.options.entries],
+        [
+            'enum',
+            [
+                { value: '0', label: 'Disabled' },
+                { value: '1', label: 'Self consumption' },
+            ],
+        ],
+    );
+    const lim = se.find((x) => x.datapoint.endsWith('limit'));
+    eq('slider takes min/max of the object', [lim?.type, lim?.options.min, lim?.options.max], ['slider', 5, 95]);
+    valid('enum valid', { ...mode, id: 'x', gridPos: { x: 0, y: 0, w: 8, h: 4 }, title: 'x' });
+}
+
 console.log(failed ? `\n${failed} FAILED` : '\nall passed');
 process.exit(failed ? 1 : 0);
