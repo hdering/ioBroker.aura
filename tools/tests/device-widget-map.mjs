@@ -36,6 +36,7 @@ const load = async (entry, tag) => {
 };
 const D = await load('src-vis/utils/deviceDetect.ts', 'device-detect');
 const M = await load('src-vis/utils/deviceWidgetMap.ts', 'device-widget-map');
+const R = await load('src-vis/utils/deviceReport.ts', 'device-report');
 
 let failed = 0;
 const eq = (name, got, want) => {
@@ -48,6 +49,8 @@ const eq = (name, got, want) => {
         console.log(`  FAIL ${name}\n       got  ${g}\n       want ${w}`);
     }
 };
+
+const check = (name, ok, detail) => eq(name + (ok || detail === undefined ? '' : ' — ' + detail), !!ok, true);
 
 const objects = deviceObjects();
 const devices = Object.fromEntries(D.detectDevices(objects).map((d) => [d.id, d]));
@@ -456,6 +459,31 @@ console.log('\nHmIP-DLD');
         [...v.errors, ...v.warnings.filter((w) => /liest die Option|unbekannt|unknown/i.test(w))],
         [],
     );
+}
+
+// ── "Vorschlag passt nicht": the report for #1098 (deviceReport.ts) ───────────
+console.log('\ndevice report');
+{
+    const FAL = 'hm-rpc.1.000595699CEE37';
+    const list = M.suggestWidgets(devices[FAL], objects, 'separate');
+    const text = R.deviceReport({
+        device: devices[FAL],
+        objects,
+        mode: 'separate',
+        suggestions: list.map((s, i) => ({ s, on: i !== 1 })),
+        version: '9.9.9',
+        askWhat: 'Was stimmt nicht?',
+    });
+    check('names adapter, model and version', text.includes('**Device:** hm-rpc · HmIP-FAL230-C6 · Aura 9.9.9'));
+    check('no serial number in it', !text.includes('000595699CEE37'), text.match(/.*000595699CEE37.*/)?.[0]);
+    check('no device or channel names in it', !/FußbodenheizungEG|Schlafzimmer|BadEG/.test(text));
+    check('parts with their datapoint below the device', text.includes('- valve `.2.STATE`'));
+    check('suggestions with ticks', /- ✓ binarysensor/.test(text) && /- ✗ binarysensor/.test(text));
+    check(
+        'objects table with the channel type',
+        text.includes('| `.3.STATE` | CLIMATECONTROL_FLOOR_TRANSCEIVER | switch | boolean | true |'),
+    );
+    check('asks what is wrong', text.includes('**Was stimmt nicht?**'));
 }
 
 console.log(failed ? `\n${failed} FAILED` : '\nall passed');

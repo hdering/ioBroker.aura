@@ -2930,6 +2930,13 @@ export const en: Record<TranslationKey, string> = {
     'deviceAssist.part.vacuumCleaner': 'Robot vacuum',
     'deviceAssist.part.pump': 'Pump',
     'deviceAssist.part.valve': 'Valve',
+    'deviceAssist.report.open': 'Suggestion wrong? Prepare feedback for issue #1098',
+    'deviceAssist.report.hint':
+        'Copy the text, add below what is wrong, and paste it into the issue. It holds adapter, model, channel types and roles, but no serial number and no names. Nothing is sent.',
+    'deviceAssist.report.ask': 'What is wrong, what would be right?',
+    'deviceAssist.report.copy': 'Copy',
+    'deviceAssist.report.copied': 'Copied',
+    'deviceAssist.report.issue': 'Open issue #1098',
     'deviceAssist.mark': 'Select for insert',
     'deviceAssist.pickBatch':
         '{n} devices selected. Each comes with its suggested widgets; click a device on the left to adjust its choice.',

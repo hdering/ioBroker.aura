@@ -17,3 +17,4 @@
 - fix: Editor - "Add device" assistant: classic Homematic dimmers (HM-LC-Dim1T) come out as one dimmer instead of three, and the HmIP-DLD door lock is recognised as a lock (#1098)
 - fix: A new ioBroker or a re-created Aura instance on the same address no longer shows (and saves) the dashboard of the previous installation that the browser still had cached (#1099)
 - feat: Editor - "Add device" assistant: several devices can be inserted at once - tick them in the list (or "Select all shown" with a room, function or search filter), each comes with its suggested widgets, or with the choice made for it when it was opened (#1098)
+- feat: Editor - "Add device" assistant: "Suggestion wrong?" prepares a feedback text for issue #1098 to copy - adapter, model, channel types, roles and the current choice, without serial numbers or names; nothing is sent (#1098)

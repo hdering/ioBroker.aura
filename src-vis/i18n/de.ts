@@ -2964,6 +2964,13 @@ export const de = {
     'deviceAssist.part.vacuumCleaner': 'Saugroboter',
     'deviceAssist.part.pump': 'Pumpe',
     'deviceAssist.part.valve': 'Ventil',
+    'deviceAssist.report.open': 'Vorschlag passt nicht? Rückmeldung für Issue #1098 vorbereiten',
+    'deviceAssist.report.hint':
+        'Text kopieren, unten ergänzen, was nicht stimmt, und im Issue einfügen. Er enthält Adapter, Modell, Kanaltypen und Rollen, aber keine Seriennummer und keine Namen. Gesendet wird nichts.',
+    'deviceAssist.report.ask': 'Was stimmt nicht, was wäre richtig?',
+    'deviceAssist.report.copy': 'Kopieren',
+    'deviceAssist.report.copied': 'Kopiert',
+    'deviceAssist.report.issue': 'Issue #1098 öffnen',
     'deviceAssist.mark': 'Zum Einfügen auswählen',
     'deviceAssist.pickBatch':
         '{n} Geräte ausgewählt. Jedes kommt mit seinen vorgeschlagenen Widgets; ein Gerät links anklicken, um seine Auswahl anzupassen.',

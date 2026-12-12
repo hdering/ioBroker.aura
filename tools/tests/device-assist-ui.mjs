@@ -339,6 +339,28 @@ try {
     await page.keyboard.press('Escape');
     await dlg.waitFor({ state: 'detached', timeout: 5000 });
 
+    // ── 4d. "Vorschlag passt nicht": a report to copy, nothing sent ───────────
+    await openDialog();
+    await dlg.locator('[data-aura-device-search]').fill('FlurEG');
+    await dlg.locator('[data-device-id="hm-rpc.1.000860C9A3A241"]').click();
+    await rows.first().waitFor({ timeout: 5000 });
+    await dlg.locator('[data-aura-device-report]').click();
+    const reportText = await dlg.locator('[data-aura-device-report-text]').inputValue();
+    check(
+        'report: shown with the device and its suggestions',
+        /\*\*Device:\*\* hm-rpc/.test(reportText) && /- ✓ switch/.test(reportText),
+    );
+    check('report: no serial number', !reportText.includes('000860C9A3A241'));
+    eq(
+        'report: issue link',
+        await dlg.locator('[data-aura-device-report-box] a').getAttribute('href'),
+        'https://github.com/hdering/ioBroker.aura/issues/1098',
+    );
+    await page.screenshot({ path: process.env.AURA_SHOT_OUT_REPORT ?? 'tools/tests/out/device-assist-report.png' });
+    eq('report: nothing written', await page.evaluate(() => window.__auraShot.writes().length), 0);
+    await page.keyboard.press('Escape');
+    await dlg.waitFor({ state: 'detached', timeout: 5000 });
+
     // ── 5. Cached list, refresh on demand ──────────────────────────────────────
     const t0 = Date.now();
     await openDialog();
