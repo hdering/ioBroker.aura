@@ -5012,8 +5012,9 @@ export const de = {
     'cfg.lock.highlight.current': 'Knopf des aktuellen Zustands',
     'cfg.lock.highlight.available': 'Mögliche Aktionen',
     'cfg.lock.highlight.none': 'Nichts',
-    'cfg.lock.openButtonColor': 'Farbe „Öffnen“ (immer)',
-    'cfg.lock.openButtonColorHint': 'Leer = wie die anderen Knöpfe.',
+    'cfg.lock.openButtonColor': 'Öffnen-Knopf immer einfärben',
+    'cfg.lock.openButtonColorHint':
+        'Der Knopf „Öffnen“ zeigt dauerhaft diese Farbe, egal ob das Schloss verriegelt oder entriegelt ist – z. B. Rot als Warnung, weil Öffnen die Falle zieht und die Tür aufspringt. Leer = „Öffnen“ wird wie die anderen Knöpfe nach „Hervorheben“ gefärbt.',
     'statusFields.batteryLow': 'Niedrig',
     'statusFields.reachable': 'Erreichbar',
     'statusFields.windowClosed': 'Fenster zu',

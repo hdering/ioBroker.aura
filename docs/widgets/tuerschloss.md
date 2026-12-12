@@ -70,7 +70,7 @@ Werte kommagetrennt. Bei einer Vorlage stehen ihre Werte ausgegraut im Editor; �
 | `confirmOpen` | `true` | Rückfrage vor Öffnen |
 | `confirmUnlock` · `confirmLock` | `false` | Rückfrage vor Entriegeln / Verriegeln |
 | `actionHighlight` | `current` | hervorgehobene Knöpfe: `current` Knopf des aktuellen Zustands · `available` mögliche Aktionen (verriegelt → Entriegeln + Öffnen) · `none` |
-| `openButtonColor` | leer | feste Farbe für „Öffnen“, immer hervorgehoben (z. B. rot) |
+| `openButtonColor` | leer | Öffnen-Knopf dauerhaft in dieser Farbe, unabhängig vom Zustand (z. B. rot als Warnung); leer = wie die anderen Knöpfe nach `actionHighlight` |
 
 ### Optik
 

@@ -4965,8 +4965,9 @@ export const en: Record<TranslationKey, string> = {
     'cfg.lock.highlight.current': 'Button of the current state',
     'cfg.lock.highlight.available': 'Possible actions',
     'cfg.lock.highlight.none': 'Nothing',
-    'cfg.lock.openButtonColor': '"Open" colour (always)',
-    'cfg.lock.openButtonColorHint': 'Empty = like the other buttons.',
+    'cfg.lock.openButtonColor': 'Always colour the Open button',
+    'cfg.lock.openButtonColorHint':
+        'The "Open" button always shows this colour, whether the lock is locked or unlocked, e.g. red as a warning because opening pulls the latch and the door swings open. Empty = "Open" is coloured like the other buttons, following "Highlight".',
     'statusFields.batteryLow': 'Low',
     'statusFields.reachable': 'Reachable',
     'statusFields.windowClosed': 'Window closed',
