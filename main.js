@@ -5673,6 +5673,7 @@ class Aura extends utils.Adapter {
             if (short !== 'config.dashboard') this.subscribeStates(short);
         }
         await this._initConfigRevision();
+        await this._initInstallId();
         // Also completes the object tree of every known client (navigate.*, popup.*,
         // messages.*) and syncs the per-layout message datapoints.
         await this._syncNavigateTargets();
@@ -6786,6 +6787,30 @@ class Aura extends utils.Adapter {
         }
         this._configRevision = revision;
         await this.setStateAsync('info.configRevision', { val: JSON.stringify(revision), ack: true });
+    }
+
+    /**
+     * info.installId: a random id, written once when the instance is created. Browsers
+     * keep a copy of the config in localStorage per origin (host:port), so a fresh
+     * ioBroker or a re-created instance on the same address used to inherit the old
+     * dashboard — and the admin even pushed it into the empty instance (#1099). The
+     * frontend drops its copy when this id differs from the one it stored.
+     */
+    async _initInstallId() {
+        await this.setObjectNotExistsAsync('info.installId', {
+            type: 'state',
+            common: {
+                name: 'Installation id (browsers drop config copies of another installation)',
+                type: 'string',
+                role: 'text',
+                read: true,
+                write: false,
+            },
+            native: {},
+        });
+        const st = await this.getStateAsync('info.installId').catch(() => null);
+        if (st && typeof st.val === 'string' && st.val) return;
+        await this.setStateAsync('info.installId', { val: require('node:crypto').randomUUID(), ack: true });
     }
 
     /**

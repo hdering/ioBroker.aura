@@ -59,6 +59,7 @@ import { useGroupDefsStore } from '../../store/groupDefsStore';
 import { useConfigStore } from '../../store/configStore';
 import { usePopupConfigStore } from '../../store/popupConfigStore';
 import { loadConfigUntilComplete, applyRaw } from '../../utils/configLoader';
+import { checkInstallation } from '../../utils/installGuard';
 import { useAdminPrefsStore } from '../../store/adminPrefsStore';
 import {
     useIoBroker,
@@ -346,7 +347,12 @@ export function AdminLayout() {
         autoSyncedRef.current = true;
         // Retries while reads fail (adapter still restarting after an update). Group
         // defs / presets count as loaded only once ioBroker actually answered (#800).
-        void loadConfigUntilComplete(true).then((result) => {
+        // A config copy of another ioBroker installation on this address is dropped
+        // first — it would otherwise show, and below even be pushed into an empty
+        // instance (#1099). The page reloads then.
+        void checkInstallation().then(async (reloading) => {
+            if (reloading) return;
+            const result = await loadConfigUntilComplete(true);
             adminConfigLoadedRef.current = true;
             // The loaded config is the base — nothing before it can be undone …
             resetEditHistory();

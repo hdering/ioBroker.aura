@@ -31,6 +31,7 @@ import { useThemeStore } from './store/themeStore';
 import { bumpThemeEpoch } from './store/themeEpoch';
 import { getTheme } from './themes';
 import { loadConfigUntilComplete } from './utils/configLoader';
+import { checkInstallation } from './utils/installGuard';
 import { Dashboard } from './components/layout/Dashboard';
 import { RenderProbe } from './components/layout/RenderProbe';
 import { FocusedWidgetContext } from './contexts/FocusedWidgetContext';
@@ -823,9 +824,14 @@ export default function App() {
         setFrontendReadOnly(true);
         // Retries while reads fail; group defs / presets count as loaded only once
         // ioBroker actually answered (#800).
-        void loadConfigUntilComplete(true, { ignoreDirty: true }).finally(() => {
-            discardPendingRam();
-            setConfigSettled(true);
+        // A config copy of another ioBroker installation on this address is dropped
+        // first and the page reloads (#1099).
+        void checkInstallation().then((reloading) => {
+            if (reloading) return;
+            void loadConfigUntilComplete(true, { ignoreDirty: true }).finally(() => {
+                discardPendingRam();
+                setConfigSettled(true);
+            });
         });
     }, [connected]);
 
