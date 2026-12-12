@@ -199,6 +199,42 @@ try {
     check('group with its title is on the tab', true);
     eq('nothing written to a datapoint', await page.evaluate(() => window.__auraShot.writes().length), 0);
 
+    // ── 3b. Filters: adapter, device kind, already on the dashboard, pinning ──
+    await openDialog();
+    const SH2 = 'shelly.0.SHSW-25#2';
+    const placedOf = (id) =>
+        dlg.locator(`[data-device-id="${id}"] [data-aura-device-placed]`).getAttribute('data-aura-device-placed');
+    eq('thermostat marked as fully on the dashboard', await placedOf(WTH), '2/2');
+    eq('two relays marked as fully on the dashboard', await placedOf(SH2), '2/2');
+    await dlg.locator('[data-aura-device-hide-placed]').check();
+    let inList = await listed();
+    check(
+        'hide placed: thermostat and relays gone, the rest stays',
+        !inList.includes(WTH) && !inList.includes(SH2) && inList.length === 16,
+        JSON.stringify(inList),
+    );
+    await dlg.locator('[data-aura-device-hide-placed]').uncheck();
+    await dlg.locator('[data-aura-device-adapter]').selectOption('shelly.0');
+    inList = await listed();
+    check('adapter filter: only shelly.0', inList.length > 0 && inList.every((id) => id.startsWith('shelly.0.')));
+    await dlg.locator('[data-aura-device-adapter]').selectOption('');
+    await dlg.locator('[data-aura-device-kind]').selectOption('Heizung');
+    inList = await listed();
+    check('kind filter: thermostat in, relays out', inList.includes(WTH) && !inList.includes(SH2), JSON.stringify(inList));
+    await dlg.locator('[data-aura-device-pin]').click();
+    await page.keyboard.press('Escape');
+    await dlg.waitFor({ state: 'detached', timeout: 5000 });
+    await openDialog();
+    eq('pinned kind filter survives reopening', await dlg.locator('[data-aura-device-kind]').inputValue(), 'Heizung');
+    await dlg.locator('[data-aura-device-pin]').click();
+    eq(
+        'unpinning forgets the filters',
+        await page.evaluate(() => localStorage.getItem('aura-device-assist-filters')),
+        null,
+    );
+    await page.keyboard.press('Escape');
+    await dlg.waitFor({ state: 'detached', timeout: 5000 });
+
     // ── 4. One widget or separate widgets (HmIP-BSM: switch + power + energy) ──
     await openDialog();
     const BSM = 'hm-rpc.1.000860C9A3A241';

@@ -11,6 +11,8 @@ import {
     LayoutGrid,
     Loader2,
     MessageSquareWarning,
+    Pin,
+    PinOff,
     RefreshCw,
     Rows2,
     Search,
@@ -18,6 +20,11 @@ import {
 } from 'lucide-react';
 import { useT, type TranslationKey } from '../../i18n';
 import { useConfigStore } from '../../store/configStore';
+import { useDashboardStore } from '../../store/dashboardStore';
+import { useGroupDefsStore } from '../../store/groupDefsStore';
+import { usePopupConfigStore } from '../../store/popupConfigStore';
+import { collectUsedDpIds } from '../../utils/dpReplace';
+import { deviceInstance, devicePlacement, expandAliasTargets, fullyPlaced } from '../../utils/deviceAssistFilters';
 import type { WidgetConfig } from '../../types';
 import { WIDGET_BY_TYPE } from '../../widgetRegistry';
 import {
@@ -56,6 +63,46 @@ const inputStyle: React.CSSProperties = {
 };
 
 type DeviceGroupOrientation = 'row' | 'column';
+
+/** Pinned filter set, as in the datapoint picker (#1005): present = pinned; the dialog opens with it. */
+const PINNED_FILTERS_KEY = 'aura-device-assist-filters';
+
+interface PinnedFilters {
+    adapter: string;
+    kind: string;
+    room: string;
+    func: string;
+    hidePlaced: boolean;
+    unmatched: boolean;
+}
+
+function readPinnedFilters(): PinnedFilters | null {
+    try {
+        const raw = localStorage.getItem(PINNED_FILTERS_KEY);
+        if (!raw) return null;
+        const o = JSON.parse(raw) as Partial<PinnedFilters>;
+        const str = (v: unknown) => (typeof v === 'string' ? v : '');
+        return {
+            adapter: str(o.adapter),
+            kind: str(o.kind),
+            room: str(o.room),
+            func: str(o.func),
+            hidePlaced: o.hidePlaced === true,
+            unmatched: o.unmatched === true,
+        };
+    } catch {
+        return null;
+    }
+}
+
+function writePinnedFilters(f: PinnedFilters | null) {
+    try {
+        if (f) localStorage.setItem(PINNED_FILTERS_KEY, JSON.stringify(f));
+        else localStorage.removeItem(PINNED_FILTERS_KEY);
+    } catch {
+        /* private mode / quota – the filters just aren't remembered */
+    }
+}
 
 interface Choice {
     on: boolean;
@@ -107,9 +154,17 @@ export function DeviceAssistDialog({
         : '';
 
     const [search, setSearch] = useState('');
-    const [room, setRoom] = useState('');
-    const [func, setFunc] = useState('');
-    const [showUnmatched, setShowUnmatched] = useState(false);
+    const [initialPin] = useState(readPinnedFilters);
+    const [pinned, setPinned] = useState(initialPin !== null);
+    const [adapter, setAdapter] = useState(initialPin?.adapter ?? '');
+    const [kind, setKind] = useState(initialPin?.kind ?? '');
+    const [room, setRoom] = useState(initialPin?.room ?? '');
+    const [func, setFunc] = useState(initialPin?.func ?? '');
+    const [hidePlaced, setHidePlaced] = useState(initialPin?.hidePlaced ?? false);
+    const [showUnmatched, setShowUnmatched] = useState(initialPin?.unmatched ?? false);
+    useEffect(() => {
+        writePinnedFilters(pinned ? { adapter, kind, room, func, hidePlaced, unmatched: showUnmatched } : null);
+    }, [pinned, adapter, kind, room, func, hidePlaced, showUnmatched]);
     const [selectedId, setSelectedId] = useState<string | null>(null);
     // Devices ticked in the list, to insert several at once.
     const [marked, setMarked] = useState<Set<string>>(() => new Set());
@@ -117,22 +172,57 @@ export function DeviceAssistDialog({
 
     const rooms = useMemo(() => [...new Set(allDevices.flatMap((d) => d.rooms))].sort(), [allDevices]);
     const funcs = useMemo(() => [...new Set(allDevices.flatMap((d) => d.funcs))].sort(), [allDevices]);
+    const adapters = useMemo(
+        () => [...new Set(allDevices.map((d) => deviceInstance(d.id)))].sort((a, b) => a.localeCompare(b)),
+        [allDevices],
+    );
 
-    const partLabel = (key: string): string => {
-        const k = (key.startsWith('slot.') ? `deviceAssist.${key}` : `deviceAssist.part.${key}`) as TranslationKey;
-        const v = t(k);
-        return v === k ? key : v;
-    };
+    const partLabel = useCallback(
+        (key: string): string => {
+            const k = (key.startsWith('slot.') ? `deviceAssist.${key}` : `deviceAssist.part.${key}`) as TranslationKey;
+            const v = t(k);
+            return v === k ? key : v;
+        },
+        [t],
+    );
+    // Device kinds by their label: rgb, hue and cie are all "Farblicht" to the user.
+    const kinds = useMemo(
+        () =>
+            [...new Set(allDevices.flatMap((d) => d.parts.map((p) => partLabel(p.type))))].sort((a, b) =>
+                a.localeCompare(b, lang),
+            ),
+        [allDevices, partLabel, lang],
+    );
+
+    // What the dashboard (tabs, popups, groups) already shows — read when the dialog
+    // opens and after each insert, not on every keystroke.
+    const layouts = useDashboardStore((s) => s.layouts);
+    const defs = useGroupDefsStore((s) => s.defs);
+    const views = usePopupConfigStore((s) => s.views);
+    const placement = useMemo(() => {
+        const out = new Map<string, { placed: number; total: number }>();
+        if (!objects) return out;
+        const used = expandAliasTargets(collectUsedDpIds({ layouts, defs, views }), objects);
+        for (const d of allDevices) if (d.parts.length) out.set(d.id, devicePlacement(d, used, objects));
+        return out;
+    }, [layouts, defs, views, allDevices, objects]);
 
     const filtered = useMemo(() => {
         const q = search.trim().toLowerCase();
         return allDevices
             .filter((d) => showUnmatched || d.parts.length > 0)
+            .filter((d) => !adapter || deviceInstance(d.id) === adapter)
+            .filter((d) => !kind || d.parts.some((p) => partLabel(p.type) === kind))
             .filter((d) => !room || d.rooms.includes(room))
             .filter((d) => !func || d.funcs.includes(func))
+            .filter((d) => {
+                if (!hidePlaced) return true;
+                const pl = placement.get(d.id);
+                return !pl || !fullyPlaced(pl);
+            })
             .filter((d) => !q || d.name.toLowerCase().includes(q) || d.id.toLowerCase().includes(q))
             .sort((a, b) => a.name.localeCompare(b.name, lang));
-    }, [allDevices, showUnmatched, room, func, search, lang]);
+    }, [allDevices, showUnmatched, adapter, kind, partLabel, room, func, hidePlaced, placement, search, lang]);
 
     const selected: DetectedDevice | null = useMemo(
         () => allDevices.find((d) => d.id === selectedId) ?? null,
@@ -414,6 +504,36 @@ export function DeviceAssistDialog({
                                 </div>
                                 <div className="flex gap-2">
                                     <select
+                                        data-aura-device-adapter
+                                        value={adapter}
+                                        onChange={(e) => setAdapter(e.target.value)}
+                                        className="flex-1 min-w-0 text-xs rounded-lg px-2 py-1.5"
+                                        style={inputStyle}
+                                    >
+                                        <option value="">{t('deviceAssist.allAdapters')}</option>
+                                        {adapters.map((x) => (
+                                            <option key={x} value={x}>
+                                                {x}
+                                            </option>
+                                        ))}
+                                    </select>
+                                    <select
+                                        data-aura-device-kind
+                                        value={kind}
+                                        onChange={(e) => setKind(e.target.value)}
+                                        className="flex-1 min-w-0 text-xs rounded-lg px-2 py-1.5"
+                                        style={inputStyle}
+                                    >
+                                        <option value="">{t('deviceAssist.allKinds')}</option>
+                                        {kinds.map((x) => (
+                                            <option key={x} value={x}>
+                                                {x}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                                <div className="flex gap-2">
+                                    <select
                                         data-aura-device-room
                                         value={room}
                                         onChange={(e) => setRoom(e.target.value)}
@@ -454,6 +574,43 @@ export function DeviceAssistDialog({
                                     />
                                     {t('deviceAssist.showUnmatched')}
                                 </label>
+                                <div className="flex items-center gap-2">
+                                    <label
+                                        className="flex flex-1 min-w-0 items-center gap-2 text-xs cursor-pointer"
+                                        style={{ color: 'var(--text-secondary)' }}
+                                        title={t('deviceAssist.hidePlacedHint')}
+                                    >
+                                        <input
+                                            type="checkbox"
+                                            data-aura-device-hide-placed
+                                            checked={hidePlaced}
+                                            onChange={(e) => setHidePlaced(e.target.checked)}
+                                        />
+                                        {t('deviceAssist.hidePlaced')}
+                                    </label>
+                                    <button
+                                        type="button"
+                                        onClick={() => setPinned((v) => !v)}
+                                        title={
+                                            pinned
+                                                ? t('deviceAssist.unpinFiltersHint')
+                                                : t('deviceAssist.pinFiltersHint')
+                                        }
+                                        aria-pressed={pinned}
+                                        data-aura-device-pin
+                                        className="flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] shrink-0 transition-colors"
+                                        style={{
+                                            background: pinned
+                                                ? 'color-mix(in srgb, var(--accent) 13%, transparent)'
+                                                : 'var(--app-bg)',
+                                            color: pinned ? 'var(--accent)' : 'var(--text-secondary)',
+                                            border: `1px solid ${pinned ? 'var(--accent)' : 'var(--app-border)'}`,
+                                        }}
+                                    >
+                                        {pinned ? <PinOff size={11} /> : <Pin size={11} />}
+                                        {pinned ? t('deviceAssist.unpinFilters') : t('deviceAssist.pinFilters')}
+                                    </button>
+                                </div>
                                 <label
                                     className="flex items-center gap-2 text-xs cursor-pointer"
                                     style={{ color: 'var(--text-secondary)' }}
@@ -508,6 +665,7 @@ export function DeviceAssistDialog({
                                 {filtered.map((d) => {
                                     const active = d.id === selectedId;
                                     const unmatched = d.parts.length === 0;
+                                    const pl = placement.get(d.id);
                                     return (
                                         <div
                                             key={d.id}
@@ -570,6 +728,21 @@ export function DeviceAssistDialog({
                                                                 {l}
                                                             </span>
                                                         ))
+                                                    )}
+                                                    {pl && pl.placed > 0 && (
+                                                        <span
+                                                            data-aura-device-placed={`${pl.placed}/${pl.total}`}
+                                                            className="text-[10px] px-1.5 rounded"
+                                                            style={{
+                                                                background:
+                                                                    'color-mix(in srgb, var(--accent-green) 15%, transparent)',
+                                                                color: 'var(--accent-green)',
+                                                            }}
+                                                        >
+                                                            {fullyPlaced(pl)
+                                                                ? t('deviceAssist.placed')
+                                                                : t('deviceAssist.placedPartly', pl)}
+                                                        </span>
                                                     )}
                                                     {d.rooms.map((r) => (
                                                         <span
