@@ -1,7 +1,7 @@
 {
   "$meta": {
     "name": "AURA widget schema",
-    "auraVersion": "1.22.3",
+    "auraVersion": "1.22.5",
     "generator": "tools/schema/gen-widget-schema.mjs",
     "purpose": "Describes every AURA widget type so a JSON widget/tab config can be generated and pasted into the dashboard editor (\"Widget importieren\").",
     "usage": [
@@ -243,15 +243,16 @@
     },
     "batteryMode": {
       "type": "string",
-      "enum": [
-        "boolean",
-        "percent"
-      ],
+      "ref": "BatteryMode",
       "default": "boolean"
     },
     "batteryLowThreshold": {
       "type": "number",
       "default": 20
+    },
+    "batteryLowVoltage": {
+      "type": "number",
+      "description": "Schwelle in Volt für batteryMode voltage (z. B. HomeMatic OPERATING_VOLTAGE): bei diesem Wert oder darunter gilt die Batterie als schwach. Leer = 2.4 (2 x AA); HmIP-DLD mit 3 x AA: 3.6."
     },
     "reachMode": {
       "type": "string",
@@ -724,6 +725,14 @@
           "description": "Bracket marker. Absent = top level; 'open' starts a bracket, 'in' continues the one the row above opened. A bracket hangs off the outer level with the `join` of its 'open' row -- so `A AND (B OR C)` is [A], [B join AND bracket open], [C join OR bracket in]. 'open' rather than a plain depth flag, because a depth flag cannot put a boundary between two ADJACENT brackets: `(A OR B) AND (C OR D)` needs the third row to say \"a new bracket starts here\", not just \"I am inside one\". Deliberately a marker on a FLAT list instead of a nested tree: every consumer of `clauses` (foreign-ref collection, template resolution, export anonymisation, the schema extractor) keeps working unchanged, and one nesting level covers what a dashboard rule actually needs."
         }
       }
+    },
+    "BatteryMode": {
+      "type": "string",
+      "enum": [
+        "boolean",
+        "percent",
+        "voltage"
+      ]
     },
     "StatusPosition": {
       "type": "string",
@@ -7886,7 +7895,6 @@
         "batteryDp",
         "batteryLowThreshold",
         "batteryLowValues",
-        "batteryMode",
         "bgImage",
         "clickAction",
         "clickActionIcon",
@@ -7944,6 +7952,20 @@
           "type": "string",
           "description": "Farbe des Batterie-Badges bei schwacher Batterie. Leer = var(--badge-warn) (orange).",
           "color": true
+        },
+        "batteryLowVoltage": {
+          "type": "number",
+          "default": 2.4,
+          "description": "Schwelle in Volt für batteryMode voltage (z. B. HomeMatic OPERATING_VOLTAGE): bei diesem Wert oder darunter gilt die Batterie als schwach. Leer = 2.4 (2 x AA); HmIP-DLD mit 3 x AA: 3.6."
+        },
+        "batteryMode": {
+          "type": "string",
+          "enum": [
+            "boolean",
+            "percent",
+            "voltage"
+          ],
+          "default": "boolean"
         },
         "boostDp": {
           "type": "string",
@@ -8116,7 +8138,6 @@
         "batteryDp",
         "batteryLowThreshold",
         "batteryLowValues",
-        "batteryMode",
         "bgImage",
         "clickAction",
         "clickActionIcon",
@@ -8175,6 +8196,20 @@
           "type": "string",
           "description": "Farbe des Batterie-Badges bei schwacher Batterie. Leer = var(--badge-warn) (orange).",
           "color": true
+        },
+        "batteryLowVoltage": {
+          "type": "number",
+          "default": 2.4,
+          "description": "Schwelle in Volt für batteryMode voltage (z. B. HomeMatic OPERATING_VOLTAGE): bei diesem Wert oder darunter gilt die Batterie als schwach. Leer = 2.4 (2 x AA); HmIP-DLD mit 3 x AA: 3.6."
+        },
+        "batteryMode": {
+          "type": "string",
+          "enum": [
+            "boolean",
+            "percent",
+            "voltage"
+          ],
+          "default": "boolean"
         },
         "circuitsDp": {
           "description": "Manuell: Text-Datenpunkt mit offenen Kreisen, wird mit offenen contacts zusammen angezeigt.",
@@ -9589,6 +9624,7 @@
         "batteryColor",
         "batteryDp",
         "batteryLowThreshold",
+        "batteryLowVoltage",
         "batteryMode",
         "bgImage",
         "clickAction",
@@ -9781,7 +9817,6 @@
         "batteryDp",
         "batteryLowThreshold",
         "batteryLowValues",
-        "batteryMode",
         "bgImage",
         "clickAction",
         "clickActionIcon",
@@ -9839,6 +9874,20 @@
           "type": "string",
           "description": "Farbe des Batterie-Badges bei schwacher Batterie. Leer = var(--badge-warn) (orange).",
           "color": true
+        },
+        "batteryLowVoltage": {
+          "type": "number",
+          "default": 2.4,
+          "description": "Schwelle in Volt für batteryMode voltage (z. B. HomeMatic OPERATING_VOLTAGE): bei diesem Wert oder darunter gilt die Batterie als schwach. Leer = 2.4 (2 x AA); HmIP-DLD mit 3 x AA: 3.6."
+        },
+        "batteryMode": {
+          "type": "string",
+          "enum": [
+            "boolean",
+            "percent",
+            "voltage"
+          ],
+          "default": "boolean"
         },
         "buttonColor": {
           "type": "string",
@@ -10146,7 +10195,6 @@
         "batteryDp",
         "batteryLowThreshold",
         "batteryLowValues",
-        "batteryMode",
         "bgImage",
         "clickAction",
         "clickActionIcon",
@@ -10205,6 +10253,20 @@
           "type": "string",
           "description": "Farbe des Batterie-Badges bei schwacher Batterie. Leer = var(--badge-warn) (orange).",
           "color": true
+        },
+        "batteryLowVoltage": {
+          "type": "number",
+          "default": 2.4,
+          "description": "Schwelle in Volt für batteryMode voltage (z. B. HomeMatic OPERATING_VOLTAGE): bei diesem Wert oder darunter gilt die Batterie als schwach. Leer = 2.4 (2 x AA); HmIP-DLD mit 3 x AA: 3.6."
+        },
+        "batteryMode": {
+          "type": "string",
+          "enum": [
+            "boolean",
+            "percent",
+            "voltage"
+          ],
+          "default": "boolean"
         },
         "calFontScale": {
           "type": "number",
@@ -10395,7 +10457,6 @@
         "batteryDp",
         "batteryLowThreshold",
         "batteryLowValues",
-        "batteryMode",
         "bgImage",
         "clickAction",
         "clickActionIcon",
@@ -10451,6 +10512,20 @@
           "type": "string",
           "description": "Farbe des Batterie-Badges bei schwacher Batterie. Leer = var(--badge-warn) (orange).",
           "color": true
+        },
+        "batteryLowVoltage": {
+          "type": "number",
+          "default": 2.4,
+          "description": "Schwelle in Volt für batteryMode voltage (z. B. HomeMatic OPERATING_VOLTAGE): bei diesem Wert oder darunter gilt die Batterie als schwach. Leer = 2.4 (2 x AA); HmIP-DLD mit 3 x AA: 3.6."
+        },
+        "batteryMode": {
+          "type": "string",
+          "enum": [
+            "boolean",
+            "percent",
+            "voltage"
+          ],
+          "default": "boolean"
         },
         "cameraTemplate": {
           "type": "string",
@@ -11319,6 +11394,7 @@
         "batteryColor",
         "batteryDp",
         "batteryLowThreshold",
+        "batteryLowVoltage",
         "batteryMode",
         "bgImage",
         "clickAction",
@@ -12335,6 +12411,7 @@
         "batteryColor",
         "batteryDp",
         "batteryLowThreshold",
+        "batteryLowVoltage",
         "batteryMode",
         "bgImage",
         "clickAction",
@@ -13139,6 +13216,7 @@
         "batteryColor",
         "batteryDp",
         "batteryLowThreshold",
+        "batteryLowVoltage",
         "batteryMode",
         "bgImage",
         "clickAction",
@@ -14771,6 +14849,7 @@
         "batteryColor",
         "batteryDp",
         "batteryLowThreshold",
+        "batteryLowVoltage",
         "batteryMode",
         "bgImage",
         "clickAction",
@@ -15239,7 +15318,6 @@
         "batteryDp",
         "batteryLowThreshold",
         "batteryLowValues",
-        "batteryMode",
         "bgImage",
         "clickAction",
         "clickActionIcon",
@@ -15326,6 +15404,20 @@
           "type": "string",
           "description": "Farbe des Batterie-Badges bei schwacher Batterie. Leer = var(--badge-warn) (orange).",
           "color": true
+        },
+        "batteryLowVoltage": {
+          "type": "number",
+          "default": 2.4,
+          "description": "Schwelle in Volt für batteryMode voltage (z. B. HomeMatic OPERATING_VOLTAGE): bei diesem Wert oder darunter gilt die Batterie als schwach. Leer = 2.4 (2 x AA); HmIP-DLD mit 3 x AA: 3.6."
+        },
+        "batteryMode": {
+          "type": "string",
+          "enum": [
+            "boolean",
+            "percent",
+            "voltage"
+          ],
+          "default": "boolean"
         },
         "batteryPowerDatapoint": {
           "type": "string",
@@ -15636,6 +15728,7 @@
         "batteryColor",
         "batteryDp",
         "batteryLowThreshold",
+        "batteryLowVoltage",
         "batteryMode",
         "bgImage",
         "clickAction",
@@ -15985,7 +16078,6 @@
         "batteryDp",
         "batteryLowThreshold",
         "batteryLowValues",
-        "batteryMode",
         "bgImage",
         "clickAction",
         "clickActionIcon",
@@ -16046,6 +16138,20 @@
           "type": "string",
           "description": "Farbe des Batterie-Badges bei schwacher Batterie. Leer = var(--badge-warn) (orange).",
           "color": true
+        },
+        "batteryLowVoltage": {
+          "type": "number",
+          "default": 2.4,
+          "description": "Schwelle in Volt für batteryMode voltage (z. B. HomeMatic OPERATING_VOLTAGE): bei diesem Wert oder darunter gilt die Batterie als schwach. Leer = 2.4 (2 x AA); HmIP-DLD mit 3 x AA: 3.6."
+        },
+        "batteryMode": {
+          "type": "string",
+          "enum": [
+            "boolean",
+            "percent",
+            "voltage"
+          ],
+          "default": "boolean"
         },
         "colorZones": {
           "type": "boolean",
@@ -16717,7 +16823,6 @@
         "batteryDp",
         "batteryLowThreshold",
         "batteryLowValues",
-        "batteryMode",
         "bgImage",
         "clickAction",
         "clickActionIcon",
@@ -16775,6 +16880,20 @@
           "type": "string",
           "description": "Farbe des Batterie-Badges bei schwacher Batterie. Leer = var(--badge-warn) (orange).",
           "color": true
+        },
+        "batteryLowVoltage": {
+          "type": "number",
+          "default": 2.4,
+          "description": "Schwelle in Volt für batteryMode voltage (z. B. HomeMatic OPERATING_VOLTAGE): bei diesem Wert oder darunter gilt die Batterie als schwach. Leer = 2.4 (2 x AA); HmIP-DLD mit 3 x AA: 3.6."
+        },
+        "batteryMode": {
+          "type": "string",
+          "enum": [
+            "boolean",
+            "percent",
+            "voltage"
+          ],
+          "default": "boolean"
         },
         "fillTab": {
           "type": "boolean",
@@ -18117,6 +18236,7 @@
         "batteryColor",
         "batteryDp",
         "batteryLowThreshold",
+        "batteryLowVoltage",
         "batteryMode",
         "bgImage",
         "clickAction",
@@ -18904,6 +19024,7 @@
         "batteryColor",
         "batteryDp",
         "batteryLowThreshold",
+        "batteryLowVoltage",
         "batteryMode",
         "bgImage",
         "clickAction",
@@ -19737,6 +19858,7 @@
         "batteryColor",
         "batteryDp",
         "batteryLowThreshold",
+        "batteryLowVoltage",
         "batteryMode",
         "bgImage",
         "clickAction",
@@ -20035,7 +20157,6 @@
         "batteryDp",
         "batteryLowThreshold",
         "batteryLowValues",
-        "batteryMode",
         "bgImage",
         "clickAction",
         "clickActionIcon",
@@ -20086,6 +20207,20 @@
           "type": "string",
           "description": "Farbe des Batterie-Badges bei schwacher Batterie. Leer = var(--badge-warn) (orange).",
           "color": true
+        },
+        "batteryLowVoltage": {
+          "type": "number",
+          "default": 2.4,
+          "description": "Schwelle in Volt für batteryMode voltage (z. B. HomeMatic OPERATING_VOLTAGE): bei diesem Wert oder darunter gilt die Batterie als schwach. Leer = 2.4 (2 x AA); HmIP-DLD mit 3 x AA: 3.6."
+        },
+        "batteryMode": {
+          "type": "string",
+          "enum": [
+            "boolean",
+            "percent",
+            "voltage"
+          ],
+          "default": "boolean"
         },
         "center": {
           "type": "array",
@@ -20494,6 +20629,7 @@
         "batteryColor",
         "batteryDp",
         "batteryLowThreshold",
+        "batteryLowVoltage",
         "batteryMode",
         "bgImage",
         "clickAction",
@@ -22039,6 +22175,7 @@
         "batteryColor",
         "batteryDp",
         "batteryLowThreshold",
+        "batteryLowVoltage",
         "batteryMode",
         "bgImage",
         "clickAction",
@@ -22474,6 +22611,7 @@
         "batteryColor",
         "batteryDp",
         "batteryLowThreshold",
+        "batteryLowVoltage",
         "batteryMode",
         "bgImage",
         "clickAction",
@@ -23185,6 +23323,7 @@
         "batteryColor",
         "batteryDp",
         "batteryLowThreshold",
+        "batteryLowVoltage",
         "batteryMode",
         "bgImage",
         "clickAction",
@@ -24479,6 +24618,7 @@
         "batteryColor",
         "batteryDp",
         "batteryLowThreshold",
+        "batteryLowVoltage",
         "batteryMode",
         "bgImage",
         "clickAction",
@@ -25342,6 +25482,7 @@
         "batteryColor",
         "batteryDp",
         "batteryLowThreshold",
+        "batteryLowVoltage",
         "batteryMode",
         "bgImage",
         "clickAction",
@@ -25908,7 +26049,6 @@
         "batteryDp",
         "batteryLowThreshold",
         "batteryLowValues",
-        "batteryMode",
         "bgImage",
         "clickAction",
         "clickActionIcon",
@@ -25964,6 +26104,20 @@
           "type": "string",
           "description": "Farbe des Batterie-Badges bei schwacher Batterie. Leer = var(--badge-warn) (orange).",
           "color": true
+        },
+        "batteryLowVoltage": {
+          "type": "number",
+          "default": 2.4,
+          "description": "Schwelle in Volt für batteryMode voltage (z. B. HomeMatic OPERATING_VOLTAGE): bei diesem Wert oder darunter gilt die Batterie als schwach. Leer = 2.4 (2 x AA); HmIP-DLD mit 3 x AA: 3.6."
+        },
+        "batteryMode": {
+          "type": "string",
+          "enum": [
+            "boolean",
+            "percent",
+            "voltage"
+          ],
+          "default": "boolean"
         },
         "bins": {
           "type": "array",
@@ -26014,7 +26168,6 @@
         "batteryDp",
         "batteryLowThreshold",
         "batteryLowValues",
-        "batteryMode",
         "bgImage",
         "clickAction",
         "clickActionIcon",
@@ -26070,6 +26223,20 @@
           "type": "string",
           "description": "Farbe des Batterie-Badges bei schwacher Batterie. Leer = var(--badge-warn) (orange).",
           "color": true
+        },
+        "batteryLowVoltage": {
+          "type": "number",
+          "default": 2.4,
+          "description": "Schwelle in Volt für batteryMode voltage (z. B. HomeMatic OPERATING_VOLTAGE): bei diesem Wert oder darunter gilt die Batterie als schwach. Leer = 2.4 (2 x AA); HmIP-DLD mit 3 x AA: 3.6."
+        },
+        "batteryMode": {
+          "type": "string",
+          "enum": [
+            "boolean",
+            "percent",
+            "voltage"
+          ],
+          "default": "boolean"
         },
         "binSize": {
           "type": "number",
@@ -26184,7 +26351,6 @@
         "batteryDp",
         "batteryLowThreshold",
         "batteryLowValues",
-        "batteryMode",
         "bgImage",
         "clickAction",
         "clickActionIcon",
@@ -26243,6 +26409,20 @@
           "type": "string",
           "description": "Farbe des Batterie-Badges bei schwacher Batterie. Leer = var(--badge-warn) (orange).",
           "color": true
+        },
+        "batteryLowVoltage": {
+          "type": "number",
+          "default": 2.4,
+          "description": "Schwelle in Volt für batteryMode voltage (z. B. HomeMatic OPERATING_VOLTAGE): bei diesem Wert oder darunter gilt die Batterie als schwach. Leer = 2.4 (2 x AA); HmIP-DLD mit 3 x AA: 3.6."
+        },
+        "batteryMode": {
+          "type": "string",
+          "enum": [
+            "boolean",
+            "percent",
+            "voltage"
+          ],
+          "default": "boolean"
         },
         "reachColor": {
           "type": "string",
@@ -26762,6 +26942,7 @@
         "batteryColor",
         "batteryDp",
         "batteryLowThreshold",
+        "batteryLowVoltage",
         "batteryMode",
         "bgImage",
         "clickAction",
@@ -27634,6 +27815,7 @@
         "batteryColor",
         "batteryDp",
         "batteryLowThreshold",
+        "batteryLowVoltage",
         "batteryMode",
         "bgImage",
         "clickAction",
