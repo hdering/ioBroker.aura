@@ -2969,7 +2969,8 @@ export const en: Record<TranslationKey, string> = {
     'deviceAssist.report.scopeDevice': 'This device',
     'deviceAssist.report.scopeAdapter': 'All devices of {adapter}',
     'deviceAssist.report.values': 'Include current values (numbers and true/false only)',
-    'deviceAssist.report.valuesHint': 'Helps to see e.g. whether a sensor is connected or which way a switch works. Texts (addresses, network names, people) and timestamps never go in, only the note "text".',
+    'deviceAssist.report.valuesHint':
+        'Helps to see e.g. whether a sensor is connected or which way a switch works. Texts (addresses, network names, people) and timestamps never go in, only the note "text".',
     'deviceAssist.report.making': 'Preparing…',
     'deviceAssist.report.askAdapter': 'What is detected wrongly, what would be right?',
     'deviceAssist.report.copy': 'Copy',

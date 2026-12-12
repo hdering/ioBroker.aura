@@ -3003,7 +3003,8 @@ export const de = {
     'deviceAssist.report.scopeDevice': 'Dieses Gerät',
     'deviceAssist.report.scopeAdapter': 'Alle Geräte von {adapter}',
     'deviceAssist.report.values': 'Aktuelle Werte mitsenden (nur Zahlen und Ja/Nein)',
-    'deviceAssist.report.valuesHint': 'Hilft z. B. zu erkennen, ob ein Sensor angeschlossen ist oder in welche Richtung ein Schalter wirkt. Texte (Adressen, Netzwerknamen, Personen) und Zeitstempel kommen nie mit, nur der Vermerk „text“.',
+    'deviceAssist.report.valuesHint':
+        'Hilft z. B. zu erkennen, ob ein Sensor angeschlossen ist oder in welche Richtung ein Schalter wirkt. Texte (Adressen, Netzwerknamen, Personen) und Zeitstempel kommen nie mit, nur der Vermerk „text“.',
     'deviceAssist.report.making': 'Wird erstellt…',
     'deviceAssist.report.askAdapter': 'Was wird falsch erkannt, was wäre richtig?',
     'deviceAssist.report.copy': 'Kopieren',
