@@ -88,6 +88,9 @@ export const KEY_DESCRIPTIONS = {
     batteryLowValues:
         'Kommagetrennte Werte von batteryDp (batteryMode boolean), die „schwache Batterie“ bedeuten. Leer = true,1 ' +
         '(false,0, solange das ältere batteryInvert gesetzt ist).',
+    batteryLowVoltage:
+        'Schwelle in Volt für batteryMode voltage (z. B. HomeMatic OPERATING_VOLTAGE): bei diesem Wert oder ' +
+        'darunter gilt die Batterie als schwach. Leer = 2.4 (2 x AA); HmIP-DLD mit 3 x AA: 3.6.',
     batteryColor: 'Farbe des Batterie-Badges bei schwacher Batterie. Leer = var(--badge-warn) (orange).',
     reachColor: 'Farbe des Erreichbarkeits-Badges bei „nicht erreichbar“. Leer = var(--badge-crit) (rot).',
     windowColor: 'Farbe des Fenster-Badges bei offenem Fenster. Leer = var(--badge-warn) (orange).',
@@ -3018,9 +3021,10 @@ export const STATUS_ROW_FRAME_TYPES = [
 ];
 const STATUS_ROW_OPTIONS = {
     batteryDp: { type: 'string', default: '' },
-    batteryMode: { type: 'string', enum: ['boolean', 'percent'], default: 'boolean' },
+    batteryMode: { type: 'string', enum: ['boolean', 'percent', 'voltage'], default: 'boolean' },
     batteryLowValues: { type: 'string' },
     batteryLowThreshold: { type: 'number', default: 20 },
+    batteryLowVoltage: { type: 'number', default: 2.4 },
     batteryColor: { type: 'string' },
     unreachDp: { type: 'string', default: '' },
     reachMode: { type: 'string', enum: ['unreachable', 'available'], default: 'unreachable' },

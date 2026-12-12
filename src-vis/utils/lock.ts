@@ -238,7 +238,7 @@ export interface LockDpEntry {
  * Options the detection fills — only keys it found something for. `datapoint` is not an
  * option: it replaces the widget's main datapoint (SET picked, ACTUAL is the read-back).
  */
-export type LockDetection = Record<string, string>;
+export type LockDetection = Record<string, string | number> & { datapoint?: string };
 
 const last = (id: string) => id.split('.').pop() ?? '';
 const parentOf = (id: string) => id.split('.').slice(0, -1).join('.');
@@ -327,11 +327,18 @@ export function detectLockDps(mainId: string, entries: LockDpEntry[]): LockDetec
     const battPct = firstMatch(
         (e) => e.role === 'value.battery' || /(^|\.)(BATTERY|percent|level|batteryCharge)$/.test(e.id),
     );
+    // HomeMatic (HmIP-DLD): the voltage of channel 0 says more than LOW_BAT and still warns (#1092).
+    const volt = firstMatch((e) => /(^|\.)OPERATING_VOLTAGE$/.test(e.id));
     const lowBat = firstMatch((e) => !!e.role?.includes('lowbat') || /(^|\.)(LOW_BAT|LOWBAT|critical)$/.test(e.id));
-    const bat = battPct ?? lowBat;
+    const bat = battPct ?? volt ?? lowBat;
     if (bat) out.batteryDp = bat;
     // A percentage read as on/off would never warn (100 is not "true,1").
     if (battPct && entries.find((e) => e.id === battPct)?.type === 'number') out.batteryMode = 'percent';
+    else if (!battPct && volt) {
+        out.batteryMode = 'voltage';
+        // HmIP-DLD runs on 3 x AA: 1.2 V per cell, as the status overview counts (#1009).
+        if (out.lockPreset === 'hmip_dld') out.batteryLowVoltage = 3.6;
+    }
     const unreach = firstMatch((e) => /(^|\.)UNREACH$/.test(e.id) || e.role === 'indicator.unreach');
     if (unreach) out.unreachDp = unreach;
     const door = firstMatch((e) => e.role === 'sensor.door');

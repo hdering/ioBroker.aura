@@ -238,7 +238,8 @@ import {
     autoDetectLightDps,
     WINDOW_NAMES,
 } from '../../utils/dpTemplates';
-import type { STATUS_BADGE_COLORS } from '../widgets/StatusBadges';
+import type { BatteryMode, STATUS_BADGE_COLORS } from '../widgets/StatusBadges';
+import { DEFAULT_BATTERY_VOLT_THRESHOLD } from '../../utils/statusOverview';
 import {
     WINDOW_OPEN_DEFAULT,
     batteryLowValues,
@@ -8320,11 +8321,11 @@ function WidgetFrameInner({
                     {/* Battery config (shown only when batteryDp is set) */}
                     {(o.batteryDp as string) &&
                         (() => {
-                            const battMode = (o.batteryMode as 'boolean' | 'percent') ?? 'boolean';
+                            const battMode = (o.batteryMode as BatteryMode) ?? 'boolean';
                             return (
                                 <div className="space-y-1.5 pl-2" style={{ borderLeft: '2px solid var(--app-border)' }}>
                                     <div className="flex gap-1">
-                                        {(['boolean', 'percent'] as const).map((mode) => (
+                                        {(['boolean', 'percent', 'voltage'] as const).map((mode) => (
                                             <button
                                                 key={mode}
                                                 onClick={() => setO({ batteryMode: mode })}
@@ -8335,7 +8336,11 @@ function WidgetFrameInner({
                                                     border: `1px solid ${battMode === mode ? 'var(--accent)' : 'var(--app-border)'}`,
                                                 }}
                                             >
-                                                {mode === 'boolean' ? 'Boolean' : t('wf.frame.statusBadges.percent')}
+                                                {mode === 'boolean'
+                                                    ? 'Boolean'
+                                                    : mode === 'percent'
+                                                      ? t('wf.frame.statusBadges.percent')
+                                                      : t('wf.frame.statusBadges.voltage')}
                                             </button>
                                         ))}
                                     </div>
@@ -8392,6 +8397,32 @@ function WidgetFrameInner({
                                                 }
                                                 className="w-full h-1"
                                                 style={{ accentColor: 'var(--accent)' }}
+                                            />
+                                        </div>
+                                    )}
+                                    {battMode === 'voltage' && (
+                                        <div>
+                                            <label
+                                                className="text-[11px] block mb-1"
+                                                style={{ color: 'var(--text-secondary)' }}
+                                            >
+                                                {t('wf.frame.statusBadges.batteryLowVoltage')}
+                                            </label>
+                                            <input
+                                                type="number"
+                                                min={0}
+                                                step={0.1}
+                                                value={
+                                                    (o.batteryLowVoltage as number) ?? DEFAULT_BATTERY_VOLT_THRESHOLD
+                                                }
+                                                onChange={(e) =>
+                                                    setO({
+                                                        batteryLowVoltage:
+                                                            e.target.value === '' ? undefined : Number(e.target.value),
+                                                    })
+                                                }
+                                                className={`w-full ${stInputCls}`}
+                                                style={stInputStyle}
                                             />
                                         </div>
                                     )}

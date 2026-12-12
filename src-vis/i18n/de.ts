@@ -4380,6 +4380,7 @@ export const de = {
 
     // ── widget texts (A) ──
     'statusBadges.batteryPercent': 'Batterie: {pct}%',
+    'statusBadges.batteryVoltage': 'Batterie: {v}',
     'statusBadges.batteryLow': 'Batterie schwach',
     'statusBadges.batteryOk': 'Batterie OK',
     'statusBadges.unreachable': 'Gerät nicht erreichbar',
@@ -8017,6 +8018,8 @@ export const de = {
     'wf.frame.statusBadges.batteryLow': 'Schwellwert „Niedrig“',
     'wf.frame.statusBadges.batteryValues': 'Werte für „schwache Batterie“ (kommagetrennt)',
     'wf.frame.statusBadges.percent': 'Prozent (%)',
+    'wf.frame.statusBadges.voltage': 'Spannung (V)',
+    'wf.frame.statusBadges.batteryLowVoltage': 'Schwach ab (V)',
     'wf.frame.statusBadges.batteryDp': 'Batterie-DP (z.B. LOWBAT)',
     'wf.frame.statusBadges.alarmOnly': 'Nur bei Alarm',
     'wf.frame.statusBadges.showFirst': 'Erst „Anzeigen“ einschalten',

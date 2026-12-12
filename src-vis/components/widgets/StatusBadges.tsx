@@ -17,7 +17,7 @@ import {
 } from '../../utils/statusItemValue';
 import { useWidgetWriteLock } from '../../hooks/widgetWriteLock';
 import { splitDpRef } from '../../utils/dpRef';
-import { typedActionValue } from '../../utils/statusOverview';
+import { DEFAULT_BATTERY_VOLT_THRESHOLD, typedActionValue } from '../../utils/statusOverview';
 import { AuraIcon } from '../common/AuraIcon';
 import { ConfirmOverlay } from './ConfirmOverlay';
 import type { StatusItem, StatusPosition, WidgetConfig } from '../../types';
@@ -89,10 +89,11 @@ export function WindowGlyph({ open, size, color }: { open: boolean; size: number
 
 // Options read from config.options:
 //   batteryDp           – DP ID
-//   batteryMode         – 'boolean' (default) | 'percent'
+//   batteryMode         – 'boolean' (default) | 'percent' | 'voltage'
 //   batteryLowValues    – comma-separated values meaning "low" in boolean mode (default BATTERY_LOW_DEFAULT)
 //   batteryInvert       – legacy: true = "false,0" mean low (see batteryLowValues())
 //   batteryLowThreshold – number, percent threshold for 'percent' mode (default 20)
+//   batteryLowVoltage   – number, V threshold for 'voltage' mode (default 2.4), e.g. HomeMatic OPERATING_VOLTAGE
 //   unreachDp           – DP ID
 //   reachMode           – 'unreachable' (default) | 'available'
 //   reachTrueValues     – comma-separated values meaning the "true" state (default 'true,1')
@@ -335,11 +336,16 @@ export interface StatusSymbol {
     node: React.ReactNode;
 }
 
+/** How batteryDp is read: an on/off flag, a percentage or a voltage (HomeMatic OPERATING_VOLTAGE). */
+export type BatteryMode = 'boolean' | 'percent' | 'voltage';
+
 /** What the built-in entries currently report — text callers word it themselves. */
 export interface StatusReadings {
     battDpId: string;
-    battMode: 'boolean' | 'percent';
+    battMode: BatteryMode;
     battPercent: number | null;
+    /** Voltage reading of 'voltage' mode, formatted with its unit ("4.3 V"); null without a number. */
+    battVoltText: string | null;
     isBattLow: boolean;
     reachDpId: string;
     isUnreach: boolean;
@@ -386,12 +392,19 @@ export function useStatusSymbols(config: WidgetConfig): { symbols: StatusSymbol[
     const t = useT();
 
     // ── battery ────────────────────────────────────────────────────────────────
-    const battMode = (opts.batteryMode as 'boolean' | 'percent') ?? 'boolean';
+    const battMode = (opts.batteryMode as BatteryMode) ?? 'boolean';
     const battThreshold = (opts.batteryLowThreshold as number) ?? 20;
     let isBattLow = false;
     let battPercent: number | null = null;
+    let battVoltText: string | null = null;
     if (battDpId) {
-        if (battMode === 'percent') {
+        if (battMode === 'voltage') {
+            const num = typeof battVal === 'number' ? battVal : parseFloat(String(battVal ?? ''));
+            if (!isNaN(num)) {
+                battVoltText = `${formatNum(num, 2, numberFormat)} V`;
+                isBattLow = num <= ((opts.batteryLowVoltage as number) ?? DEFAULT_BATTERY_VOLT_THRESHOLD);
+            }
+        } else if (battMode === 'percent') {
             const num = typeof battVal === 'number' ? battVal : parseFloat(String(battVal ?? ''));
             battPercent = isNaN(num) ? null : num;
             isBattLow = battPercent !== null && battPercent <= battThreshold;
@@ -421,6 +434,7 @@ export function useStatusSymbols(config: WidgetConfig): { symbols: StatusSymbol[
         battDpId,
         battMode,
         battPercent,
+        battVoltText,
         isBattLow,
         reachDpId: unreachDpId,
         isUnreach,
@@ -439,9 +453,11 @@ export function useStatusSymbols(config: WidgetConfig): { symbols: StatusSymbol[
         const title =
             battMode === 'percent' && battPercent !== null
                 ? t('statusBadges.batteryPercent', { pct: Math.round(battPercent) })
-                : isBattLow
-                  ? t('statusBadges.batteryLow')
-                  : t('statusBadges.batteryOk');
+                : battVoltText !== null
+                  ? t('statusBadges.batteryVoltage', { v: battVoltText })
+                  : isBattLow
+                    ? t('statusBadges.batteryLow')
+                    : t('statusBadges.batteryOk');
         nodes.set(
             'battery',
             <StatusDot color={color} title={title}>

@@ -148,7 +148,9 @@ eq('hmip', L.detectLockDps(`${HD}.1.LOCK_STATE`, hmip), {
     movingDp: `${HD}.1.ACTIVITY_STATE`,
     movingValues: '1,2',
     errorDp: `${HD}.0.ERROR_JAMMED`,
-    batteryDp: `${HD}.0.LOW_BAT`,
+    batteryDp: `${HD}.0.OPERATING_VOLTAGE`,
+    batteryMode: 'voltage',
+    batteryLowVoltage: 3.6,
     unreachDp: `${HD}.0.UNREACH`,
 });
 

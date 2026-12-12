@@ -4337,6 +4337,7 @@ export const en: Record<TranslationKey, string> = {
 
     // ── widget texts (A) ──
     'statusBadges.batteryPercent': 'Battery: {pct}%',
+    'statusBadges.batteryVoltage': 'Battery: {v}',
     'statusBadges.batteryLow': 'Battery low',
     'statusBadges.batteryOk': 'Battery OK',
     'statusBadges.unreachable': 'Device unreachable',
@@ -7947,6 +7948,8 @@ export const en: Record<TranslationKey, string> = {
     'wf.frame.statusBadges.batteryLow': 'Threshold “low”',
     'wf.frame.statusBadges.batteryValues': 'Values for “low battery” (comma-separated)',
     'wf.frame.statusBadges.percent': 'Percent (%)',
+    'wf.frame.statusBadges.voltage': 'Voltage (V)',
+    'wf.frame.statusBadges.batteryLowVoltage': 'Weak at or below (V)',
     'wf.frame.statusBadges.batteryDp': 'Battery DP (e.g. LOWBAT)',
     'wf.frame.statusBadges.alarmOnly': 'Only on alarm',
     'wf.frame.statusBadges.showFirst': 'Switch on “Show” first',
