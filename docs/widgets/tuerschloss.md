@@ -50,9 +50,12 @@ Werte kommagetrennt. Bei einer Vorlage stehen ihre Werte ausgegraut im Editor; �
 | Layout | |
 | --- | --- |
 | `default` | Zustand groß, Knopfleiste darunter (schmal: nur Symbole) |
+| `card` (Groß) | Zustandssymbol füllt die Mitte, Zustandstext darunter, Knopfleiste unten; `iconSize` = Untergrenze |
 | `compact` | eine Zeile: Umschalten + Öffnen als Symbol-Knöpfe |
 
-![](./assets/tuerschloss/compact.png)
+| Groß | Kompakt |
+| --- | --- |
+| ![](./assets/tuerschloss/large.png) | ![](./assets/tuerschloss/compact.png) |
 
 ## Einstellungen
 
@@ -66,6 +69,8 @@ Werte kommagetrennt. Bei einer Vorlage stehen ihre Werte ausgegraut im Editor; �
 | `allowLock` · `allowUnlock` · `allowOpen` | `true` | Aktion anbieten |
 | `confirmOpen` | `true` | Rückfrage vor Öffnen |
 | `confirmUnlock` · `confirmLock` | `false` | Rückfrage vor Entriegeln / Verriegeln |
+| `actionHighlight` | `current` | hervorgehobene Knöpfe: `current` Knopf des aktuellen Zustands · `available` mögliche Aktionen (verriegelt → Entriegeln + Öffnen) · `none` |
+| `openButtonColor` | leer | feste Farbe für „Öffnen“, immer hervorgehoben (z. B. rot) |
 
 ### Optik
 

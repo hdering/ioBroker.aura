@@ -361,6 +361,62 @@ export function LockConfig({ config, onConfigChange, mainDpField }: Props) {
                         );
                     })}
                 </SubGroup>
+                <SubGroup title={t('cfg.lock.buttons')}>
+                    <Unavailable
+                        reason={
+                            o.showActions === false
+                                ? t('cfg.lock.buttonsHidden')
+                                : config.layout === 'compact'
+                                  ? t('cfg.lock.highlightCompact')
+                                  : undefined
+                        }
+                    >
+                        <div data-aura-cfg="actionHighlight">
+                            <label className={labelCls} style={labelSty}>
+                                {t('cfg.lock.highlight')}
+                            </label>
+                            <select
+                                value={(o.actionHighlight as string) || 'current'}
+                                onChange={(e) =>
+                                    setO({ actionHighlight: e.target.value === 'current' ? undefined : e.target.value })
+                                }
+                                className={inputCls}
+                                style={fieldSty}
+                            >
+                                <option value="current">{t('cfg.lock.highlight.current')}</option>
+                                <option value="available">{t('cfg.lock.highlight.available')}</option>
+                                <option value="none">{t('cfg.lock.highlight.none')}</option>
+                            </select>
+                        </div>
+                    </Unavailable>
+                    <Unavailable reason={o.showActions === false ? t('cfg.lock.buttonsHidden') : undefined}>
+                        <div data-aura-cfg="openButtonColor" className="flex items-center gap-1.5">
+                            <span className="text-[11px] flex-1 min-w-0" style={labelSty}>
+                                {t('cfg.lock.openButtonColor')}
+                            </span>
+                            <ColorPicker
+                                value={(o.openButtonColor as string) || ''}
+                                onChange={(v) => setO({ openButtonColor: v || undefined })}
+                                title={t('cfg.lock.openButtonColor')}
+                                className="w-8 h-7 rounded cursor-pointer shrink-0 p-0.5"
+                                style={fieldSty}
+                            />
+                            <button
+                                onClick={() => setO({ openButtonColor: undefined })}
+                                disabled={!o.openButtonColor}
+                                title={t('cfg.lock.lookReset')}
+                                aria-label={t('cfg.lock.lookReset')}
+                                className="shrink-0 p-1 rounded hover:opacity-80 disabled:opacity-30"
+                                style={{ color: 'var(--text-secondary)' }}
+                            >
+                                <RotateCcw size={12} />
+                            </button>
+                        </div>
+                        <p className="text-[10px] mt-1" style={{ ...labelSty, opacity: 0.75 }}>
+                            {t('cfg.lock.openButtonColorHint')}
+                        </p>
+                    </Unavailable>
+                </SubGroup>
             </ConfigSection>
 
             <ConfigSection title={t('cfg.section.behavior')} sectionKey="behavior">

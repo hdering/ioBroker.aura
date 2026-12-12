@@ -1,7 +1,7 @@
 {
   "$meta": {
     "name": "AURA widget schema",
-    "auraVersion": "1.22.1",
+    "auraVersion": "1.22.3",
     "generator": "tools/schema/gen-widget-schema.mjs",
     "purpose": "Describes every AURA widget type so a JSON widget/tab config can be generated and pasted into the dashboard editor (\"Widget importieren\").",
     "usage": [
@@ -19724,6 +19724,7 @@
       },
       "layouts": [
         "default",
+        "card",
         "compact"
       ],
       "conditionSlots": [
@@ -19790,6 +19791,16 @@
         "windowOpenValues"
       ],
       "options": {
+        "actionHighlight": {
+          "type": "string",
+          "default": "current",
+          "description": "Welche Aktions-Knöpfe farbig hervorgehoben werden: \"current\" (Standard) = der Knopf des aktuellen Zustands (verriegelt → Verriegeln), \"available\" = die Knöpfe, die den Zustand ändern würden (verriegelt → Entriegeln + Öffnen, entriegelt → Verriegeln + Öffnen), jeweils in der Farbe des Zielzustands; \"none\" = keiner. Nicht im Layout \"compact\".",
+          "enum": [
+            "current",
+            "available",
+            "none"
+          ]
+        },
         "allowLock": {
           "type": "boolean",
           "default": true,
@@ -19858,7 +19869,7 @@
         "iconSize": {
           "type": "number",
           "default": 28,
-          "description": "Icongröße in px."
+          "description": "Größe des Zustandssymbols in px (Standard 28). Im Layout \"card\" („Groß“) füllt das Symbol den freien Platz in der Mitte; iconSize ist dann nur die Untergrenze."
         },
         "jammedColor": {
           "type": "string",
@@ -19929,6 +19940,12 @@
           "type": "string",
           "default": "true,1",
           "description": "Werte von movingDp, die „fährt“ bedeuten, kommagetrennt (Standard \"true,1\")."
+        },
+        "openButtonColor": {
+          "type": "string",
+          "default": "",
+          "description": "Feste Farbe für den Knopf „Öffnen“, unabhängig von actionHighlight immer hervorgehoben (z. B. var(--accent-red) als Warnfarbe). Leer = wie die anderen Knöpfe.",
+          "color": true
         },
         "openColor": {
           "type": "string",

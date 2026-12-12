@@ -1068,7 +1068,10 @@ const MIN_NOTES = {
 const MIN_VARIANTS = {
     // Door lock (#1092): compact is one row (icon, title/state, two icon buttons) —
     // far lower than the default with its button row.
-    lock: [{ layout: 'compact', hard: 'pad' }],
+    lock: [
+        { layout: 'compact', hard: 'pad' },
+        { layout: 'card', hard: 'pad' },
+    ],
     // card and minimal stack icon, title and state in one centred column — taller
     // than the default row. The tile is drawn inside the padding, so content that
     // spills into the padding already looks cut off: `pad` is the hard limit.

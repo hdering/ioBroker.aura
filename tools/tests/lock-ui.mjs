@@ -314,6 +314,52 @@ id = await show(
 check('compact: log button', (await page.$(`.aura-widget-${id} [data-aura-lock-log]`)) !== null);
 await shot(id, 'log-compact');
 
+// ── Forum wishes (#1092): highlight the possible actions, "open" always in a warning
+//    colour, and the "Groß" layout (card) with the symbol filling the middle ─────────
+const highlighted = (wid) =>
+    page.evaluate(
+        (w) =>
+            [...document.querySelectorAll(`.aura-widget-${w} [data-aura-lock-action][data-highlight]`)].map(
+                (b) => b.dataset.auraLockAction,
+            ),
+        wid,
+    );
+const HL = `${R}.hl`;
+const hlOpts = { lockPreset: 'typedetector', lockCommandDp: `${HL}.SET`, cmdOpenDp: `${HL}.OPEN` };
+id = await show({ [`${HL}.ACTUAL`]: false }, `${HL}.ACTUAL`, hlOpts);
+eq('highlight current (default): locked → lock', await highlighted(id), ['lock']);
+id = await show({ [`${HL}.ACTUAL`]: false }, `${HL}.ACTUAL`, { ...hlOpts, actionHighlight: 'available' });
+eq('highlight available: locked → unlock + open', await highlighted(id), ['unlock', 'open']);
+await page.evaluate((dp) => window.__auraShot.mock({ [dp]: true }), `${HL}.ACTUAL`);
+await page.waitForTimeout(300);
+eq('highlight available: unlocked → lock + open', await highlighted(id), ['lock', 'open']);
+id = await show({ [`${HL}.ACTUAL`]: true }, `${HL}.ACTUAL`, {
+    ...hlOpts,
+    actionHighlight: 'none',
+    openButtonColor: 'var(--accent-red)',
+});
+eq('highlight none + openButtonColor: only open', await highlighted(id), ['open']);
+const openBorder = await page.evaluate(
+    (w) => document.querySelector(`.aura-widget-${w} [data-aura-lock-action="open"]`)?.style.border ?? '',
+    id,
+);
+check('open button in its own colour', openBorder.includes('--accent-red'), openBorder);
+id = await show(
+    { [`${HL}.ACTUAL`]: false },
+    `${HL}.ACTUAL`,
+    { ...hlOpts, actionHighlight: 'available', openButtonColor: 'var(--accent-red)' },
+    'card',
+    8,
+);
+const bigPx = await page.evaluate(
+    (w) => document.querySelector(`.aura-widget-${w} .aura-lock-big svg`)?.getBoundingClientRect().height ?? 0,
+    id,
+);
+check('card: big symbol fills the middle', bigPx > 80, `${Math.round(bigPx)} px`);
+check('card: state text', (await text(id)).includes('Verriegelt'), await text(id));
+eq('card: three actions', await buttons(id), ['lock', 'unlock', 'open']);
+await shot(id, 'card-available');
+
 eq('no page errors', pageErrors, []);
 await browser.close();
 const failed = results.filter((r) => !r.ok).length;

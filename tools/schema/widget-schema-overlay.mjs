@@ -2348,6 +2348,24 @@ export const WIDGET_OPTION_NOTES = {
         showLastAction: {
             description: 'Zeile „Letzte Aktion“ anzeigen, sofern lastActionDp/lastUserDp/lastTimeDp gesetzt sind.',
         },
+        actionHighlight: {
+            description:
+                'Welche Aktions-Knöpfe farbig hervorgehoben werden: "current" (Standard) = der Knopf des aktuellen ' +
+                'Zustands (verriegelt → Verriegeln), "available" = die Knöpfe, die den Zustand ändern würden ' +
+                '(verriegelt → Entriegeln + Öffnen, entriegelt → Verriegeln + Öffnen), jeweils in der Farbe des ' +
+                'Zielzustands; "none" = keiner. Nicht im Layout "compact".',
+            enum: ['current', 'available', 'none'],
+        },
+        openButtonColor: {
+            description:
+                'Feste Farbe für den Knopf „Öffnen“, unabhängig von actionHighlight immer hervorgehoben ' +
+                '(z. B. var(--accent-red) als Warnfarbe). Leer = wie die anderen Knöpfe.',
+        },
+        iconSize: {
+            description:
+                'Größe des Zustandssymbols in px (Standard 28). Im Layout "card" („Groß“) füllt das Symbol den ' +
+                'freien Platz in der Mitte; iconSize ist dann nur die Untergrenze.',
+        },
     },
     alarm: {
         sourceMode: {

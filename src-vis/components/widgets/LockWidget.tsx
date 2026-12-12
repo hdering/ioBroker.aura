@@ -5,6 +5,11 @@
  * from utils/lock.ts; battery, reachability and door contact are the shared status
  * datapoints every widget has (StatusBadges).
  *
+ * Layouts: default (state row + buttons), card ("Groß": big centred state symbol that
+ * fills the free space), compact (one row). Button highlight (actionHighlight): the
+ * button of the current state, the actions that change the state, or none; openButtonColor
+ * paints "Öffnen" in a fixed warning colour.
+ *
  * Writes are marked as PIN actions 'lock' / 'unlock' / 'open', so "Bedienung schützen"
  * can guard opening only.
  */
@@ -60,6 +65,31 @@ const ACTION_LOOK: Record<LockAction, { Icon: LucideIcon; label: TranslationKey 
 
 /** The state an action leads to — its button shows as current while the lock is there. */
 const ACTION_TARGET: Record<LockAction, LockState> = { lock: 'locked', unlock: 'unlocked', open: 'open' };
+
+/** Would pressing the action change the lock? (An open lock is unlocked already.) */
+function changesState(a: LockAction, s: LockState): boolean {
+    if (s === 'moving') return false;
+    if (a === 'lock') return s !== 'locked';
+    if (a === 'unlock') return s !== 'unlocked' && s !== 'open';
+    return s !== 'open';
+}
+
+/** Width and height of an element, kept up to date. */
+function useBoxSize() {
+    // Callback ref: the box only exists in the card layout, which can be switched to live.
+    const [el, ref] = useState<HTMLDivElement | null>(null);
+    const [size, setSize] = useState({ w: 0, h: 0 });
+    useEffect(() => {
+        if (!el) return;
+        const ro = new ResizeObserver(([e]) => {
+            const { width, height } = e.contentRect;
+            setSize((p) => (p.w === width && p.h === height ? p : { w: width, h: height }));
+        });
+        ro.observe(el);
+        return () => ro.disconnect();
+    }, [el]);
+    return [ref, size] as const;
+}
 
 function toTime(v: unknown): number | null {
     if (typeof v === 'number' && Number.isFinite(v)) return v < 1e12 ? v * 1000 : v;
@@ -182,6 +212,9 @@ export function LockWidget({ config }: WidgetProps) {
     const titleAlign = (o.titleAlign as string) ?? 'left';
     const iconSize = useScaledPx((o.iconSize as number) || 28);
     const smallIcon = useScaledPx(16);
+    const actionHighlight = (o.actionHighlight as string) || 'current';
+    const openButtonColor = (o.openButtonColor as string) || '';
+    const [bigRef, bigBox] = useBoxSize();
 
     const lastParts: string[] = [];
     const ago = (ms: number) => formatLastChange(t as (k: string, v?: Record<string, string | number>) => string, ms);
@@ -239,7 +272,13 @@ export function LockWidget({ config }: WidgetProps) {
                         height: smallIcon * 2,
                         background: 'var(--app-bg)',
                         border: '1px solid var(--app-border)',
-                        color: a === 'open' ? 'var(--accent)' : 'var(--text-primary)',
+                        color: a === 'open' ? openButtonColor || 'var(--accent)' : 'var(--text-primary)',
+                        ...(a === 'open' && openButtonColor
+                            ? {
+                                  background: `color-mix(in srgb, ${openButtonColor} 20%, var(--app-bg))`,
+                                  border: `1px solid ${openButtonColor}`,
+                              }
+                            : {}),
                     }}
                     title={t(A.label)}
                     aria-label={t(A.label)}
@@ -298,27 +337,122 @@ export function LockWidget({ config }: WidgetProps) {
         );
     }
 
+    // Which buttons are tinted (#1092): the one of the current state (default), the ones
+    // that would change the state, or none. openButtonColor tints "Öffnen" always.
+    const highlightOf = (a: LockAction): string | null => {
+        if (a === 'open' && openButtonColor) return openButtonColor;
+        if (actionHighlight === 'none') return null;
+        const on = actionHighlight === 'available' ? changesState(a, state) : state === ACTION_TARGET[a];
+        return on ? colorOf(ACTION_TARGET[a]) : null;
+    };
+    const actionsRow =
+        showActions && actions.length > 0 ? (
+            <div className="aura-lock-actions flex gap-1.5 mt-auto" data-count={actions.length}>
+                {actions.map((a) => {
+                    const A = ACTION_LOOK[a];
+                    const current = state === ACTION_TARGET[a];
+                    const hl = highlightOf(a);
+                    return (
+                        <button
+                            key={a}
+                            data-aura-lock-action={a}
+                            data-highlight={hl ? '' : undefined}
+                            onClick={() => run(a)}
+                            disabled={state === 'moving'}
+                            aria-pressed={current}
+                            title={t(A.label)}
+                            aria-label={t(A.label)}
+                            className="aura-widget-action nodrag flex-1 min-w-0 flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium hover:opacity-85 disabled:opacity-40 transition-opacity"
+                            style={{
+                                background: hl ? `color-mix(in srgb, ${hl} 20%, var(--app-bg))` : 'var(--app-bg)',
+                                border: `1px solid ${hl ?? 'var(--app-border)'}`,
+                                color: 'var(--text-primary)',
+                            }}
+                        >
+                            <A.Icon size={smallIcon * 0.85} className="shrink-0" />
+                            <span className="aura-lock-action-label truncate">{t(A.label)}</span>
+                        </button>
+                    );
+                })}
+            </div>
+        ) : null;
+
+    const header = (
+        <HeaderGroup>
+            {showTitle && (
+                <TitleRow align={titleAlign} className="flex items-center gap-2">
+                    <p
+                        className="aura-widget-title text-xs truncate flex-1 min-w-0"
+                        style={{
+                            '--aura-title-color': 'var(--text-secondary)',
+                            textAlign: titleAlign as React.CSSProperties['textAlign'],
+                        }}
+                    >
+                        {config.title}
+                    </p>
+                    <HeaderSlotsInline />
+                </TitleRow>
+            )}
+            <HeaderSlotsRow2 />
+        </HeaderGroup>
+    );
+
+    // ── CARD ("Groß"): the state symbol fills the free space in the middle ──
+    if (layout === 'card') {
+        // The symbol takes what the box leaves, never less than the set icon size.
+        const bigSize = Math.max(iconSize, Math.floor(Math.min(bigBox.w, bigBox.h) * 0.85));
+        return (
+            <div className="aura-widget-row flex flex-col h-full gap-2" style={{ position: 'relative' }}>
+                {header}
+                <div ref={bigRef} className="aura-lock-big flex-1 min-h-0 flex items-center justify-center">
+                    {showIcon && bigBox.h > 0 && stateIcon(bigSize)}
+                </div>
+                {(showLabel || lastLine || hasLog) && (
+                    <div className="flex flex-col items-center min-w-0 text-center">
+                        {showLabel && (
+                            <span
+                                className="aura-widget-value text-base font-semibold truncate max-w-full"
+                                style={{ color: look.color }}
+                            >
+                                {stateLabel}
+                            </span>
+                        )}
+                        {lastLine && !hasLog && (
+                            <span
+                                className="aura-lock-last text-[11px] truncate max-w-full"
+                                style={{ color: 'var(--text-secondary)' }}
+                                title={lastLine}
+                            >
+                                {lastLine}
+                            </span>
+                        )}
+                        {hasLog && (
+                            <button
+                                data-aura-lock-log=""
+                                onClick={() => setLogOpen(true)}
+                                className="aura-lock-last nodrag flex items-center gap-1 text-[11px] min-w-0 max-w-full hover:opacity-80"
+                                style={{ color: 'var(--text-secondary)' }}
+                                title={t('lock.log.title')}
+                            >
+                                <History size={11} className="shrink-0" />
+                                <span className="truncate">{lastLine || t('lock.log.title')}</span>
+                            </button>
+                        )}
+                    </div>
+                )}
+                {actionsRow}
+                <StatusBadges config={config} />
+                {confirmOverlay}
+                {logModal}
+            </div>
+        );
+    }
+
     // ── DEFAULT ──
     const posClass = contentPositionClass(o.contentPosition as string | undefined);
     return (
         <div className={`aura-widget-row flex flex-col h-full gap-2 ${posClass}`} style={{ position: 'relative' }}>
-            <HeaderGroup>
-                {showTitle && (
-                    <TitleRow align={titleAlign} className="flex items-center gap-2">
-                        <p
-                            className="aura-widget-title text-xs truncate flex-1 min-w-0"
-                            style={{
-                                '--aura-title-color': 'var(--text-secondary)',
-                                textAlign: titleAlign as React.CSSProperties['textAlign'],
-                            }}
-                        >
-                            {config.title}
-                        </p>
-                        <HeaderSlotsInline />
-                    </TitleRow>
-                )}
-                <HeaderSlotsRow2 />
-            </HeaderGroup>
+            {header}
             {(showIcon || showLabel || lastLine || hasLog) && (
                 <div className="flex items-center gap-3 min-w-0">
                     {showIcon && (
@@ -366,36 +500,7 @@ export function LockWidget({ config }: WidgetProps) {
                     </div>
                 </div>
             )}
-            {showActions && actions.length > 0 && (
-                <div className="aura-lock-actions flex gap-1.5 mt-auto" data-count={actions.length}>
-                    {actions.map((a) => {
-                        const A = ACTION_LOOK[a];
-                        const current = state === ACTION_TARGET[a];
-                        return (
-                            <button
-                                key={a}
-                                data-aura-lock-action={a}
-                                onClick={() => run(a)}
-                                disabled={state === 'moving'}
-                                aria-pressed={current}
-                                title={t(A.label)}
-                                aria-label={t(A.label)}
-                                className="aura-widget-action nodrag flex-1 min-w-0 flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium hover:opacity-85 disabled:opacity-40 transition-opacity"
-                                style={{
-                                    background: current
-                                        ? `color-mix(in srgb, ${colorOf(ACTION_TARGET[a])} 20%, var(--app-bg))`
-                                        : 'var(--app-bg)',
-                                    border: `1px solid ${current ? colorOf(ACTION_TARGET[a]) : 'var(--app-border)'}`,
-                                    color: 'var(--text-primary)',
-                                }}
-                            >
-                                <A.Icon size={smallIcon * 0.85} className="shrink-0" />
-                                <span className="aura-lock-action-label truncate">{t(A.label)}</span>
-                            </button>
-                        );
-                    })}
-                </div>
-            )}
+            {actionsRow}
             <StatusBadges config={config} />
             {confirmOverlay}
             {logModal}
