@@ -220,7 +220,11 @@ try {
     await dlg.locator('[data-aura-device-adapter]').selectOption('');
     await dlg.locator('[data-aura-device-kind]').selectOption('Heizung');
     inList = await listed();
-    check('kind filter: thermostat in, relays out', inList.includes(WTH) && !inList.includes(SH2), JSON.stringify(inList));
+    check(
+        'kind filter: thermostat in, relays out',
+        inList.includes(WTH) && !inList.includes(SH2),
+        JSON.stringify(inList),
+    );
     await dlg.locator('[data-aura-device-pin]').click();
     await page.keyboard.press('Escape');
     await dlg.waitFor({ state: 'detached', timeout: 5000 });
@@ -381,7 +385,15 @@ try {
     await dlg.locator('[data-device-id="hm-rpc.1.000860C9A3A241"]').click();
     await rows.first().waitFor({ timeout: 5000 });
     await dlg.locator('[data-aura-device-report]').click();
-    const reportText = await dlg.locator('[data-aura-device-report-text]').inputValue();
+    const reportBox = dlg.locator('[data-aura-device-report-text]');
+    const reportReady = (re) =>
+        page.waitForFunction(
+            (src) => new RegExp(src).test(document.querySelector('[data-aura-device-report-text]')?.value ?? ''),
+            re.source,
+            { timeout: 10000 },
+        );
+    await reportReady(/\*\*Device:\*\*/);
+    const reportText = await reportBox.inputValue();
     check(
         'report: shown with the device and its suggestions',
         /\*\*Device:\*\* hm-rpc/.test(reportText) && /- ✓ switch/.test(reportText),
@@ -393,7 +405,28 @@ try {
         'https://github.com/hdering/ioBroker.aura/issues/1098',
     );
     await page.screenshot({ path: process.env.AURA_SHOT_OUT_REPORT ?? 'tools/tests/out/device-assist-report.png' });
+    await dlg.locator('[data-aura-device-report-scope="adapter"]').click();
+    await reportReady(/\*\*Adapter:\*\* hm-rpc/);
+    const adapterText = await reportBox.inputValue();
+    check('report: whole adapter, one section per kind', /### Kind 1: /.test(adapterText), adapterText.slice(0, 400));
+    check(
+        'report: whole adapter, no serial numbers',
+        !/hm-rpc\.1\.0/.test(adapterText) && !adapterText.includes('000860C9A3A241'),
+    );
+    await dlg.locator('[data-aura-device-report-values]').check();
+    await reportReady(/\| value \|/);
+    check('report: values column on request', (await reportBox.inputValue()).includes('| value |'));
     eq('report: nothing written', await page.evaluate(() => window.__auraShot.writes().length), 0);
+    await page.keyboard.press('Escape');
+    await dlg.waitFor({ state: 'detached', timeout: 5000 });
+
+    // Without a device: the adapter filter offers the export (unmatched devices cannot be picked).
+    await openDialog();
+    await dlg.locator('[data-aura-device-adapter]').selectOption('shelly.0');
+    await dlg.locator('[data-aura-device-report]').click();
+    await reportReady(/\*\*Adapter:\*\* shelly/);
+    check('adapter filter: export without picking a device', true);
+    await dlg.locator('[data-aura-device-adapter]').selectOption('');
     await page.keyboard.press('Escape');
     await dlg.waitFor({ state: 'detached', timeout: 5000 });
 

@@ -481,9 +481,129 @@ console.log('\ndevice report');
     check('suggestions with ticks', /- ✓ binarysensor/.test(text) && /- ✗ binarysensor/.test(text));
     check(
         'objects table with the channel type',
-        text.includes('| `.3.STATE` | CLIMATECONTROL_FLOOR_TRANSCEIVER | switch | boolean | true |'),
+        text.includes('| `.3.STATE` | CLIMATECONTROL_FLOOR_TRANSCEIVER | switch | boolean | rw |'),
     );
     check('asks what is wrong', text.includes('**Was stimmt nicht?**'));
+}
+
+// ── anonymised export: identifiers, names, values, a whole adapter (#1098) ────
+console.log('\nanonymised export');
+{
+    eq(
+        'identifiers',
+        [
+            'T8123P102203058F',
+            '000A95699C7334',
+            '78:45:58:ef:96:47',
+            '20193019840302729059',
+            '2c4b9eaa-de5e-38e1-8d1c-6b4d724f3a9e',
+        ].map(R.isIdentifier),
+        [true, true, true, true, true],
+    );
+    eq(
+        'function names are no identifiers',
+        ['temperatureC1', 'Relay0', 'hour12', 'insideTemperature1Fine', 'LOCK_TARGET_LEVEL', 'SHSW-25'].map(
+            R.isIdentifier,
+        ),
+        [false, false, false, false, false, false],
+    );
+    eq(
+        'repeated structure: host names are keys, channel numbers and weekdays stay',
+        [
+            ...R.repeatedKeys([
+                'HandyHermann.alive',
+                'HandyHermann.rps',
+                'Tablet.alive',
+                'Tablet.rps',
+                '1.STATE',
+                '1.LEVEL',
+                '2.STATE',
+                '2.LEVEL',
+                'calendar.monday.borderCut',
+                'calendar.monday.startTime',
+                'calendar.friday.borderCut',
+                'calendar.friday.startTime',
+            ]),
+        ].sort(),
+        ['HandyHermann', 'Tablet'],
+    );
+
+    const o = {};
+    const add = (id, type, common = {}) =>
+        (o[id] = { _id: id, type, common: { name: 'Mein Gerät', ...common }, native: {} });
+    const P = 'ping.0.iobroker';
+    add(P, 'channel');
+    for (const h of ['HandyHermann', 'Tablet Luisa']) {
+        add(`${P}.${h}`, 'state', { role: 'indicator.reachable', type: 'boolean', write: false });
+        add(`${P}.${h}.rps`, 'state', { role: 'value', type: 'number', write: false });
+        add(`${P}.${h}.alive`, 'state', { role: 'indicator.reachable', type: 'boolean', write: false });
+    }
+    add(`${P}.info.url`, 'state', { role: 'url', type: 'string', write: false });
+    add(`${P}.info.level`, 'state', { role: 'value', type: 'number', write: false, min: 0, max: 100, unit: '%' });
+    const dev = { id: P, name: 'Mein Gerät', objectType: 'channel', rooms: ['Bad'], funcs: [], parts: [] };
+    const values = {
+        [`${P}.info.url`]: 'rtsp://user:secret@192.168.1.5',
+        [`${P}.info.level`]: 42,
+        [`${P}.HandyHermann.alive`]: true,
+    };
+    const text = R.deviceReport({ device: dev, objects: o, mode: 'combined', suggestions: [], askWhat: 'x', values });
+    check('no host names', !/Hermann|Luisa/.test(text), text.match(/.*(Hermann|Luisa).*/)?.[0]);
+    check('no device or room name', !/Mein Gerät|Bad/.test(text));
+    check(
+        'a text value is only marked',
+        text.includes('| `.info.url` |  | url | string | r |  |  |  | text |') && !text.includes('secret'),
+    );
+    check(
+        'numbers and booleans as they are',
+        text.includes('| 0…100 |  | 42 |') && /\| `\.<name\d>\.alive` .*\| true \|/.test(text),
+    );
+    check('range column', text.includes('| % | 0…100 |'));
+
+    // A whole adapter: one section per model, however many devices share it.
+    const h = {};
+    const hadd = (id, type, common = {}, native = {}) =>
+        (h[id] = { _id: id, type, common: { name: id, ...common }, native });
+    const devs = [];
+    for (const [serial, model] of [
+        ['000A1111111111', 'HmIP-PSM'],
+        ['000A2222222222', 'HmIP-PSM'],
+        ['000A3333333333', 'HmIP-BSM'],
+    ]) {
+        const id = `hm-rpc.1.${serial}`;
+        hadd(id, 'device', {}, { TYPE: model });
+        hadd(`${id}.3.STATE`, 'state', { role: 'switch', type: 'boolean' });
+        devs.push({ id, name: serial, objectType: 'device', rooms: [], funcs: [], parts: [] });
+    }
+    const ar = R.adapterReport({ adapter: 'hm-rpc', devices: devs, objects: h, askWhat: 'x' });
+    check('adapter: devices and kinds counted', ar.includes('**Adapter:** hm-rpc · 3 devices, 2 kinds'));
+    check(
+        'adapter: one section per model',
+        ar.includes('### Kind 1: HmIP-PSM (2×)') && ar.includes('### Kind 2: HmIP-BSM (1×)'),
+    );
+    check('adapter: no serials', !/000A\d/.test(ar));
+    eq(
+        'adapter: state ids to read values for, one device per kind',
+        R.adapterReportStateIds({ adapter: 'hm-rpc', devices: devs, objects: h }).length,
+        2,
+    );
+    // Size: stays below a GitHub comment.
+    const big = {};
+    const bdevs = [];
+    for (let d = 0; d < 25; d++) {
+        const id = `x.0.dev${d}`;
+        big[id] = { _id: id, type: 'device', common: { name: id }, native: { TYPE: `M${d}` } };
+        for (let k = 0; k < 400; k++)
+            big[`${id}.s${k}`] = {
+                _id: `${id}.s${k}`,
+                type: 'state',
+                common: { role: 'value', type: 'number' },
+                native: {},
+            };
+        bdevs.push({ id, name: id, objectType: 'device', rooms: [], funcs: [], parts: [] });
+    }
+    const btext = R.adapterReport({ adapter: 'x', devices: bdevs, objects: big, askWhat: 'x' });
+    check('size: below a GitHub comment', btext.length <= 65536, String(btext.length));
+    check('size: says what was left out', /more kinds left out/.test(btext) && /more \|/.test(btext));
 }
 
 // ── profiles and adapter rules found on a real installation (#1098) ───────────

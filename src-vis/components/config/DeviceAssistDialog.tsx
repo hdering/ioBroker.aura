@@ -46,7 +46,7 @@ import { instantiatePreset, commitPresetGroupDefs } from '../../utils/widgetExpo
 import { ConfigModal } from './ConfigModal';
 import { getStateChecked, getStateDirect } from '../../hooks/useIoBroker';
 import { addonConnected } from '../../utils/deviceProfiles';
-import { deviceReport } from '../../utils/deviceReport';
+import { adapterReport, adapterReportStateIds, deviceAdapter, deviceReport } from '../../utils/deviceReport';
 import { version as appVersion } from '../../../package.json';
 
 /**
@@ -316,27 +316,77 @@ export function DeviceAssistDialog({
         return widget;
     };
 
-    // "Vorschlag passt nicht": a Markdown report for #1098, shown to copy — never sent.
+    // "Vorschlag passt nicht": a Markdown report for #1098, shown to copy — never sent. For the
+    // selected device or every kind of device of its adapter; values only on request.
+    const [reportOpen, setReportOpen] = useState(false);
+    const [reportScope, setReportScope] = useState<'device' | 'adapter'>('device');
+    const [reportValues, setReportValues] = useState(false);
     const [report, setReport] = useState<string | null>(null);
     const [copied, setCopied] = useState(false);
     useEffect(() => {
+        setReportOpen(false);
         setReport(null);
         setCopied(false);
     }, [selectedId]);
-    const openReport = () => {
-        if (!selected || !objects) return;
+    // Without a device: the adapter of the adapter filter.
+    const reportAdapter = selected ? deviceAdapter(selected) : adapter ? adapter.split('.')[0] : '';
+    const scope = selected ? reportScope : 'adapter';
+    useEffect(() => {
+        if (!reportOpen || !objects || !reportAdapter) {
+            setReport(null);
+            return;
+        }
+        let alive = true;
         setCopied(false);
-        setReport(
-            deviceReport({
-                device: selected,
-                objects,
-                mode,
-                suggestions: ordered.map((s) => ({ s, on: isOn(s) })),
-                version: appVersion,
-                askWhat: t('deviceAssist.report.ask'),
-            }),
-        );
-    };
+        const kindInput = { adapter: reportAdapter, devices: allDevices, objects };
+        const ids =
+            scope === 'device' && selected
+                ? Object.keys(objects).filter((id) => objects[id]?.type === 'state' && id.startsWith(`${selected.id}.`))
+                : adapterReportStateIds(kindInput);
+        const readValues = async (): Promise<Record<string, unknown> | undefined> => {
+            if (!reportValues) return undefined;
+            const out: Record<string, unknown> = {};
+            const list = ids.slice(0, 2000);
+            for (let i = 0; i < list.length; i += 50) {
+                const chunk = list.slice(i, i + 50);
+                const states = await Promise.all(
+                    chunk.map((id) =>
+                        getStateChecked(id, 5000)
+                            .then((r) => r.state)
+                            .catch(() => null),
+                    ),
+                );
+                chunk.forEach((id, k) => (out[id] = states[k]?.val));
+            }
+            return out;
+        };
+        void readValues().then((values) => {
+            if (!alive) return;
+            setReport(
+                scope === 'device' && selected
+                    ? deviceReport({
+                          device: selected,
+                          objects,
+                          mode,
+                          suggestions: ordered.map((s) => ({ s, on: isOn(s) })),
+                          version: appVersion,
+                          askWhat: t('deviceAssist.report.ask'),
+                          values,
+                      })
+                    : adapterReport({
+                          ...kindInput,
+                          version: appVersion,
+                          askWhat: t('deviceAssist.report.askAdapter'),
+                          values,
+                      }),
+            );
+        });
+        return () => {
+            alive = false;
+        };
+        // The suggestions are read when the report is made; ticking afterwards does not redo it.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [reportOpen, scope, reportValues, reportAdapter, selected, objects, allDevices]);
     const copyReport = async () => {
         if (!report) return;
         try {
@@ -389,6 +439,103 @@ export function DeviceAssistDialog({
             else next.delete(id);
             return next;
         });
+
+    const reportBox = (
+        <div className="space-y-2" data-aura-device-report-box>
+            <button
+                type="button"
+                data-aura-device-report
+                onClick={() => setReportOpen((v) => !v)}
+                className="flex items-center gap-1.5 text-xs hover:underline text-left"
+                style={{ color: 'var(--accent)' }}
+            >
+                <MessageSquareWarning size={13} className="shrink-0" />
+                {selected
+                    ? t('deviceAssist.report.open')
+                    : t('deviceAssist.report.openAdapter', { adapter: reportAdapter })}
+            </button>
+            {reportOpen && (
+                <>
+                    {selected && (
+                        <div className="flex gap-1">
+                            {(['device', 'adapter'] as const).map((sc) => (
+                                <button
+                                    key={sc}
+                                    type="button"
+                                    data-aura-device-report-scope={sc}
+                                    aria-pressed={reportScope === sc}
+                                    onClick={() => setReportScope(sc)}
+                                    className="text-xs px-2.5 py-1 rounded-lg"
+                                    style={{
+                                        ...inputStyle,
+                                        ...(reportScope === sc
+                                            ? {
+                                                  background: 'var(--accent)',
+                                                  color: '#fff',
+                                                  borderColor: 'var(--accent)',
+                                              }
+                                            : {}),
+                                    }}
+                                >
+                                    {sc === 'device'
+                                        ? t('deviceAssist.report.scopeDevice')
+                                        : t('deviceAssist.report.scopeAdapter', { adapter: reportAdapter })}
+                                </button>
+                            ))}
+                        </div>
+                    )}
+                    <label
+                        className="flex items-center gap-2 text-xs cursor-pointer"
+                        style={{ color: 'var(--text-secondary)' }}
+                        title={t('deviceAssist.report.valuesHint')}
+                    >
+                        <input
+                            type="checkbox"
+                            data-aura-device-report-values
+                            checked={reportValues}
+                            onChange={(e) => setReportValues(e.target.checked)}
+                        />
+                        {t('deviceAssist.report.values')}
+                    </label>
+                    <p className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                        {t('deviceAssist.report.hint')}
+                    </p>
+                    <textarea
+                        data-aura-device-report-text
+                        readOnly
+                        value={report ?? t('deviceAssist.report.making')}
+                        rows={10}
+                        onFocus={(e) => e.currentTarget.select()}
+                        className="w-full text-[11px] font-mono rounded-lg px-2.5 py-1.5 aura-scroll"
+                        style={inputStyle}
+                    />
+                    <div className="flex items-center gap-2">
+                        <button
+                            type="button"
+                            data-aura-device-report-copy
+                            disabled={!report}
+                            onClick={() => void copyReport()}
+                            className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg hover:opacity-80 disabled:opacity-40"
+                            style={inputStyle}
+                        >
+                            {copied ? <Check size={13} /> : <Copy size={13} />}
+                            {copied ? t('deviceAssist.report.copied') : t('deviceAssist.report.copy')}
+                        </button>
+                        <a
+                            href="https://github.com/hdering/ioBroker.aura/issues/1098"
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg hover:opacity-80"
+                            style={{ ...inputStyle, color: 'var(--accent)' }}
+                        >
+                            <ExternalLink size={13} />
+                            {t('deviceAssist.report.issue')}
+                        </a>
+                    </div>
+                </>
+            )}
+        </div>
+    );
 
     const footer = (
         <div
@@ -775,6 +922,7 @@ export function DeviceAssistDialog({
                                             ? t('deviceAssist.pickBatch', { n: markedDevices.length })
                                             : t('deviceAssist.pick')}
                                     </p>
+                                    {!markedDevices.length && adapter && <div className="px-6 pb-6">{reportBox}</div>}
                                     {markedDevices.length > 0 && footer}
                                 </>
                             ) : (
@@ -998,61 +1146,7 @@ export function DeviceAssistDialog({
                                             {t('deviceAssist.note')}
                                         </p>
 
-                                        <div className="space-y-2" data-aura-device-report-box>
-                                            <button
-                                                type="button"
-                                                data-aura-device-report
-                                                onClick={() => (report ? setReport(null) : openReport())}
-                                                className="flex items-center gap-1.5 text-xs hover:underline"
-                                                style={{ color: 'var(--accent)' }}
-                                            >
-                                                <MessageSquareWarning size={13} />
-                                                {t('deviceAssist.report.open')}
-                                            </button>
-                                            {report && (
-                                                <>
-                                                    <p
-                                                        className="text-[11px]"
-                                                        style={{ color: 'var(--text-secondary)' }}
-                                                    >
-                                                        {t('deviceAssist.report.hint')}
-                                                    </p>
-                                                    <textarea
-                                                        data-aura-device-report-text
-                                                        readOnly
-                                                        value={report}
-                                                        rows={10}
-                                                        onFocus={(e) => e.currentTarget.select()}
-                                                        className="w-full text-[11px] font-mono rounded-lg px-2.5 py-1.5 aura-scroll"
-                                                        style={inputStyle}
-                                                    />
-                                                    <div className="flex items-center gap-2">
-                                                        <button
-                                                            type="button"
-                                                            data-aura-device-report-copy
-                                                            onClick={() => void copyReport()}
-                                                            className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg hover:opacity-80"
-                                                            style={inputStyle}
-                                                        >
-                                                            {copied ? <Check size={13} /> : <Copy size={13} />}
-                                                            {copied
-                                                                ? t('deviceAssist.report.copied')
-                                                                : t('deviceAssist.report.copy')}
-                                                        </button>
-                                                        <a
-                                                            href="https://github.com/hdering/ioBroker.aura/issues/1098"
-                                                            target="_blank"
-                                                            rel="noopener noreferrer"
-                                                            className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg hover:opacity-80"
-                                                            style={{ ...inputStyle, color: 'var(--accent)' }}
-                                                        >
-                                                            <ExternalLink size={13} />
-                                                            {t('deviceAssist.report.issue')}
-                                                        </a>
-                                                    </div>
-                                                </>
-                                            )}
-                                        </div>
+                                        {reportBox}
                                     </div>
 
                                     {footer}
