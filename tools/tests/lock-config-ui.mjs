@@ -151,6 +151,16 @@ eq(
 );
 await closeEditor();
 
+// ── Widget that arrives with its datapoint set: detected on opening ─────────
+await openEditor('lc-auto', `${HD}.1.LOCK_STATE`);
+o = await opts('lc-auto');
+eq(
+    'unconfigured widget detected when the editor opens',
+    [o.lockPreset, o.lockCommandDp],
+    ['hmip_dld', `${HD}.1.LOCK_TARGET_LEVEL`],
+);
+await closeEditor();
+
 // ── Detection keeps what the user already set elsewhere ─────────────────────
 await openEditor('lc-keep', `${HD}.1.LOCK_STATE`, { confirmUnlock: true, allowOpen: false });
 await detect();

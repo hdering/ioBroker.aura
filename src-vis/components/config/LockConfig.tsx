@@ -142,8 +142,10 @@ export function LockConfig({ config, onConfigChange, mainDpField }: Props) {
         }
     };
 
-    // A freshly picked state datapoint on an unconfigured widget: detect right away.
-    const lastDetected = useRef(config.datapoint);
+    // A state datapoint on an unconfigured widget: detect right away — also when the widget
+    // arrives with its datapoint already set (picked before the type, copied, written by the
+    // MCP); otherwise an HmIP-DLD stays on the default preset and neither reads nor writes.
+    const lastDetected = useRef<string | undefined>(undefined);
     useEffect(() => {
         const id = config.datapoint;
         if (!id || id === lastDetected.current) return;
