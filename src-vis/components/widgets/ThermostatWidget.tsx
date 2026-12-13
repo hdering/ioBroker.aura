@@ -12,6 +12,7 @@ import { StatusBadges } from './StatusBadges';
 import { CustomGridView } from './CustomGridView';
 import { useStatusFields } from '../../hooks/useStatusFields';
 import { useConfirmGate } from '../../hooks/useConfirmAction';
+import { useSetpointDraft } from '../../hooks/useSetpointDraft';
 import { ConfirmOverlay } from './ConfirmOverlay';
 import { useGlobalSettingsStore } from '../../store/globalSettingsStore';
 import { formatNum, type NumberFormat } from '../../utils/formatValue';
@@ -180,7 +181,11 @@ export function ThermostatWidget({ config }: WidgetProps) {
     const decimals = (o.decimals as number) ?? defaultDecimals;
     const numFmt = (o.numberFormat as NumberFormat | undefined) ?? globalNumFmt;
 
-    const setpoint = toTemp(rawTarget);
+    // Quick taps count on from a local draft and are written once the taps stop, so the
+    // round-trip to the device neither swallows taps nor lets the value jump back.
+    const writeTempRef = useRef<(v: number) => void>(() => undefined);
+    const setpointDraft = useSetpointDraft(toTemp(rawTarget), (v) => writeTempRef.current(v));
+    const setpoint = setpointDraft.value;
     // Base for +/- and the dial while the setpoint is unreadable; never displayed.
     const target = setpoint ?? 20;
     const actual = toTemp(rawActual);
@@ -229,11 +234,13 @@ export function ThermostatWidget({ config }: WidgetProps) {
     const confirmAction = !!(o.confirmAction as boolean);
     const confirmText = (o.confirmText as string) ?? '';
     // A cancelled dial drag must not keep showing the rejected value.
-    const gate = useConfirmGate(confirmAction, () => setDialDrag(null));
-    const setTemp = (v: number) => {
-        const next = clamp(v, minTemp, maxTemp, step);
+    const gate = useConfirmGate(confirmAction, () => {
+        setDialDrag(null);
+        setpointDraft.cancel();
+    });
+    writeTempRef.current = (next: number) =>
         gate.guard(() => setState(config.datapoint, next), `${formatNum(next, decimals, numFmt)} °C`);
-    };
+    const setTemp = (v: number) => setpointDraft.set(clamp(v, minTemp, maxTemp, step));
     const confirmOverlay = gate.pending ? (
         <ConfirmOverlay
             text={confirmText || t('widget.confirm.defaultAction')}
