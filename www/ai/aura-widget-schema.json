@@ -1,7 +1,7 @@
 {
   "$meta": {
     "name": "AURA widget schema",
-    "auraVersion": "1.22.7",
+    "auraVersion": "1.22.8",
     "generator": "tools/schema/gen-widget-schema.mjs",
     "purpose": "Describes every AURA widget type so a JSON widget/tab config can be generated and pasted into the dashboard editor (\"Widget importieren\").",
     "usage": [
@@ -20023,7 +20023,7 @@
         "lockBlockDp": {
           "type": "string",
           "default": "",
-          "description": "Sperre fürs Verriegeln (#1092): meist der Türkontakt. Solange er „offen“ meldet (lockBlockValues), ist „Verriegeln“ gesperrt bzw. fragt nach (lockBlockMode), und die zweite Zeile zeigt „Tür offen“. Unabhängig von windowDp, das nur das Status-Symbol zeigt.",
+          "description": "Sperre fürs Verriegeln (#1092): meist der Türkontakt. Solange er „offen“ meldet (lockBlockValues), ist „Verriegeln“ gesperrt bzw. fragt nach (lockBlockMode), und die zweite Zeile (compact: die Zustandszeile) zeigt „Tür offen“. Unabhängig von windowDp, das nur das Status-Symbol zeigt.",
           "datapoint": true
         },
         "lockBlockMode": {
