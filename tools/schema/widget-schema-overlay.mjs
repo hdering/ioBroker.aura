@@ -2297,6 +2297,20 @@ export const WIDGET_OPTION_NOTES = {
         confirmOpen: { description: 'Rückfrage vor „Öffnen“ (Standard true — die Tür springt auf).' },
         confirmUnlock: { description: 'Rückfrage vor „Entriegeln“ (Standard false).' },
         confirmLock: { description: 'Rückfrage vor „Verriegeln“ (Standard false).' },
+        lockBlockDp: {
+            description:
+                'Sperre fürs Verriegeln (#1092): meist der Türkontakt. Solange er „offen“ meldet (lockBlockValues), ' +
+                'ist „Verriegeln“ gesperrt bzw. fragt nach (lockBlockMode), und die zweite Zeile zeigt „Tür offen“. ' +
+                'Unabhängig von windowDp, das nur das Status-Symbol zeigt.',
+        },
+        lockBlockValues: {
+            description: 'Kommagetrennte Werte von lockBlockDp, die „offen“ bedeuten. Leer = true,1,2,open,tilted.',
+        },
+        lockBlockMode: {
+            description:
+                'block (Standard) = Verriegeln-Knopf ausgegraut, ein Druck zeigt nur den Hinweis; ' +
+                'warn = Rückfrage „Tür ist offen – trotzdem verriegeln?“.',
+        },
         showLabel: { description: 'Zustandstext (Verriegelt / Entriegelt / Geöffnet / Fährt / Blockiert) anzeigen.' },
         showIcon: { description: 'Großes Zustandssymbol anzeigen (folgt dem Zustand, nicht wählbar).' },
         showActions: { description: 'Aktions-Knöpfe anzeigen (compact: Umschalten + Öffnen als Symbol-Knöpfe).' },

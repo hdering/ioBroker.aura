@@ -360,6 +360,52 @@ check('card: state text', (await text(id)).includes('Verriegelt'), await text(id
 eq('card: three actions', await buttons(id), ['lock', 'unlock', 'open']);
 await shot(id, 'card-available');
 
+// ── Interlock: an open door blocks locking or asks first (#1092) ─────────────
+const IL = `${R}.interlock`;
+const ilOpts = { lockPreset: 'typedetector', lockCommandDp: `${IL}.SET`, lockBlockDp: `${IL}.DOOR` };
+id = await show({ [`${IL}.ACTUAL`]: true, [`${IL}.DOOR`]: true }, `${IL}.ACTUAL`, ilOpts);
+check('interlock: "Tür offen" shown', (await text(id)).includes('Tür offen'), await text(id));
+// aria-disabled: Playwright waits for "enabled"; a person can still press it and gets the notice.
+await page.click(`.aura-widget-${id} [data-aura-lock-action="lock"]`, { force: true });
+await page.waitForTimeout(250);
+eq('interlock block: no write', await take(), []);
+check(
+    'interlock block: notice shown',
+    (await page.locator(`.aura-widget-${id} [data-aura-lock-notice]`).count()) === 1,
+);
+await shot(id, 'interlock-blocked');
+await page.click(`.aura-widget-${id} [data-aura-lock-notice] button`);
+await press(id, 'unlock');
+eq(
+    'interlock: unlock still works',
+    (await take()).map((w) => [w.id, w.val]),
+    [[`${IL}.SET`, true]],
+);
+await page.evaluate((dp) => window.__auraShot.mock({ [dp]: false }), `${IL}.DOOR`);
+await page.waitForTimeout(300);
+check('interlock: door closed → no hint', !(await text(id)).includes('Tür offen'), await text(id));
+await press(id, 'lock');
+eq(
+    'interlock: door closed → lock writes',
+    (await take()).map((w) => [w.id, w.val]),
+    [[`${IL}.SET`, false]],
+);
+
+id = await show({ [`${IL}.ACTUAL`]: true, [`${IL}.DOOR`]: 'open' }, `${IL}.ACTUAL`, {
+    ...ilOpts,
+    lockBlockMode: 'warn',
+    confirmLock: true,
+});
+await press(id, 'lock');
+eq('interlock warn: nothing before the answer', await take(), []);
+check('interlock warn: asks', (await text(id)).includes('trotzdem verriegeln'), await text(id));
+await confirmYes(id);
+eq(
+    'interlock warn: yes writes, no second question',
+    (await take()).map((w) => [w.id, w.val]),
+    [[`${IL}.SET`, false]],
+);
+
 eq('no page errors', pageErrors, []);
 await browser.close();
 const failed = results.filter((r) => !r.ok).length;

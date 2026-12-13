@@ -18,6 +18,7 @@ import { ConfigSection, SubGroup } from './ConfigSection';
 import { StatusDpField } from './StatusDpField';
 import { ToggleRow } from './VisibleFieldsSection';
 import { Unavailable } from './Unavailable';
+import { WINDOW_OPEN_DEFAULT } from '../widgets/StatusBadges';
 import { IconButton } from './ConditionEditor';
 import { ColorPicker } from '../common/ColorPicker';
 import { getObjectDirect, getObjectViewDirect, getStateDirect } from '../../hooks/useIoBroker';
@@ -422,6 +423,48 @@ export function LockConfig({ config, onConfigChange, mainDpField }: Props) {
             </ConfigSection>
 
             <ConfigSection title={t('cfg.section.behavior')} sectionKey="behavior">
+                <SubGroup title={t('cfg.lock.block')}>
+                    {dp('lockBlockDp', t('cfg.lock.blockDp'), t('cfg.lock.blockDpHint'))}
+                    {!o.lockBlockDp && o.windowDp ? (
+                        <button
+                            data-aura-cfg="lockBlockFromWindow"
+                            onClick={() =>
+                                setO({
+                                    lockBlockDp: o.windowDp,
+                                    ...(o.windowOpenValues ? { lockBlockValues: o.windowOpenValues } : {}),
+                                })
+                            }
+                            className="text-[11px] rounded-lg px-2.5 py-1.5 hover:opacity-80"
+                            style={{ ...fieldSty, color: 'var(--text-primary)' }}
+                        >
+                            {t('cfg.lock.blockFromWindow')}
+                        </button>
+                    ) : null}
+                    <Unavailable reason={o.lockBlockDp ? undefined : t('cfg.lock.blockNeedsDp')}>
+                        {valuesField(
+                            'lockBlockValues',
+                            t('cfg.lock.blockValues'),
+                            (o.lockBlockValues as string) ?? '',
+                            WINDOW_OPEN_DEFAULT,
+                        )}
+                        <div data-aura-cfg="lockBlockMode">
+                            <label className={labelCls} style={labelSty}>
+                                {t('cfg.lock.blockMode')}
+                            </label>
+                            <select
+                                value={o.lockBlockMode === 'warn' ? 'warn' : 'block'}
+                                onChange={(e) =>
+                                    setO({ lockBlockMode: e.target.value === 'block' ? undefined : e.target.value })
+                                }
+                                className={inputCls}
+                                style={fieldSty}
+                            >
+                                <option value="block">{t('cfg.lock.blockMode.block')}</option>
+                                <option value="warn">{t('cfg.lock.blockMode.warn')}</option>
+                            </select>
+                        </div>
+                    </Unavailable>
+                </SubGroup>
                 <SubGroup title={t('cfg.lock.confirm')}>
                     <ToggleRow
                         label={t('lock.action.open')}

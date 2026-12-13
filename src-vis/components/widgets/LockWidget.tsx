@@ -39,7 +39,7 @@ import {
     type LockAction,
     type LockState,
 } from '../../utils/lock';
-import { StatusBadges } from './StatusBadges';
+import { StatusBadges, WINDOW_OPEN_DEFAULT } from './StatusBadges';
 import { ConfirmOverlay } from './ConfirmOverlay';
 import { LOG_ACTION_LOOK, LockLogModal, logWho } from './LockLogModal';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
@@ -113,6 +113,14 @@ export function LockWidget({ config }: WidgetProps) {
     const { value: lastUser } = useDatapoint((o.lastUserDp as string) ?? '');
     const { value: lastTime } = useDatapoint((o.lastTimeDp as string) ?? '');
     const { value: logRaw } = useDatapoint((o.logDp as string) ?? '');
+    // Interlock (#1092): a door contact that is open blocks locking, or asks first.
+    const lockBlockDp = (o.lockBlockDp as string) ?? '';
+    const { value: lockBlockRaw } = useDatapoint(lockBlockDp);
+    const doorOpen = !!lockBlockDp && matchesList(lockBlockRaw, (o.lockBlockValues as string) || WINDOW_OPEN_DEFAULT);
+    const blockMode = o.lockBlockMode === 'warn' ? 'warn' : 'block';
+    const lockBlocked = doorOpen && blockMode === 'block';
+    const [notice, setNotice] = useState(false);
+    const [doorWarn, setDoorWarn] = useState<(() => void) | null>(null);
     const log = useMemo(() => (o.logDp ? parseLockLog(logRaw) : []), [o.logDp, logRaw]);
     const [logOpen, setLogOpen] = useState(false);
     // Value texts of the "last action" datapoint — a number (nuki-extended) reads as its name.
@@ -180,13 +188,19 @@ export function LockWidget({ config }: WidgetProps) {
     const run = (a: LockAction) => {
         const w = writeOf(a);
         if (!w) return;
+        if (a === 'lock' && doorOpen && blockMode === 'block') {
+            setNotice(true);
+            return;
+        }
         const go = () =>
             asPinAction(a, () => {
                 // Already there (lock pressed on a locked lock): nothing will change.
                 if (resting !== ACTION_TARGET[a]) setPending({ from: value, until: Date.now() + PENDING_MS });
                 setState(w.dp, w.value);
             });
-        if (needsConfirm(a)) gate.guard(go, t(ACTION_LOOK[a].label));
+        // The door warning is the confirmation — a second "really?" would only repeat it.
+        if (a === 'lock' && doorOpen) setDoorWarn(() => go);
+        else if (needsConfirm(a)) gate.guard(go, t(ACTION_LOOK[a].label));
         else go();
     };
 
@@ -232,9 +246,47 @@ export function LockWidget({ config }: WidgetProps) {
         const lastMs = toTime(lastTime);
         if (lastMs !== null) lastParts.push(ago(lastMs));
     }
-    const lastLine = showLastAction && lastParts.length ? lastParts.join(' · ') : '';
+    // An open door (interlock datapoint) goes first in the second line, in the warning colour.
+    if (doorOpen) lastParts.unshift(t('lock.doorOpen'));
+    const lastLine =
+        (showLastAction || doorOpen) && lastParts.length
+            ? (showLastAction ? lastParts : lastParts.slice(0, 1)).join(' · ')
+            : '';
+    const lastColor = doorOpen ? 'var(--badge-warn, #f59e0b)' : 'var(--text-secondary)';
 
-    const confirmOverlay = gate.pending ? (
+    const confirmOverlay = notice ? (
+        <div
+            data-aura-lock-notice=""
+            className="absolute inset-0 flex flex-col items-center justify-center gap-2 rounded-widget z-10"
+            style={{ background: 'color-mix(in srgb, var(--app-card) 92%, transparent)', backdropFilter: 'blur(4px)' }}
+            onClick={(e) => e.stopPropagation()}
+        >
+            <p className="text-sm text-center px-3 font-bold" style={{ color: 'var(--text-primary)' }}>
+                {t('lock.doorOpen')}
+            </p>
+            <p className="text-xs text-center px-3" style={{ color: 'var(--text-secondary)', marginTop: -4 }}>
+                {t('lock.doorOpenBlocked')}
+            </p>
+            <button
+                onClick={() => setNotice(false)}
+                className="px-3 py-1 rounded-lg text-xs font-medium transition-opacity hover:opacity-80"
+                style={{ background: 'var(--accent)', color: '#fff', border: 'none' }}
+            >
+                {t('common.ok')}
+            </button>
+        </div>
+    ) : doorWarn ? (
+        <ConfirmOverlay
+            text={t('lock.doorOpenWarn')}
+            detail={t(ACTION_LOOK.lock.label)}
+            onConfirm={() => {
+                const go = doorWarn;
+                setDoorWarn(null);
+                go();
+            }}
+            onCancel={() => setDoorWarn(null)}
+        />
+    ) : gate.pending ? (
         <ConfirmOverlay text={t('lock.confirm')} detail={gate.detail} onConfirm={gate.confirm} onCancel={gate.cancel} />
     ) : null;
     const logModal =
@@ -266,8 +318,10 @@ export function LockWidget({ config }: WidgetProps) {
                     data-aura-lock-action={a}
                     onClick={() => run(a)}
                     disabled={state === 'moving'}
+                    aria-disabled={a === 'lock' && lockBlocked ? true : undefined}
                     className="aura-widget-action nodrag shrink-0 flex items-center justify-center rounded-lg hover:opacity-80 disabled:opacity-40"
                     style={{
+                        ...(a === 'lock' && lockBlocked ? { opacity: 0.4 } : {}),
                         width: smallIcon * 2,
                         height: smallIcon * 2,
                         background: 'var(--app-bg)',
@@ -280,7 +334,7 @@ export function LockWidget({ config }: WidgetProps) {
                               }
                             : {}),
                     }}
-                    title={t(A.label)}
+                    title={a === 'lock' && lockBlocked ? t('lock.doorOpenBlocked') : t(A.label)}
                     aria-label={t(A.label)}
                 >
                     <A.Icon size={smallIcon} />
@@ -360,13 +414,15 @@ export function LockWidget({ config }: WidgetProps) {
                             onClick={() => run(a)}
                             disabled={state === 'moving'}
                             aria-pressed={current}
-                            title={t(A.label)}
+                            aria-disabled={a === 'lock' && lockBlocked ? true : undefined}
+                            title={a === 'lock' && lockBlocked ? t('lock.doorOpenBlocked') : t(A.label)}
                             aria-label={t(A.label)}
                             className="aura-widget-action nodrag flex-1 min-w-0 flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium hover:opacity-85 disabled:opacity-40 transition-opacity"
                             style={{
                                 background: hl ? `color-mix(in srgb, ${hl} 20%, var(--app-bg))` : 'var(--app-bg)',
                                 border: `1px solid ${hl ?? 'var(--app-border)'}`,
                                 color: 'var(--text-primary)',
+                                ...(a === 'lock' && lockBlocked ? { opacity: 0.4 } : {}),
                             }}
                         >
                             <A.Icon size={smallIcon * 0.85} className="shrink-0" />
@@ -420,7 +476,7 @@ export function LockWidget({ config }: WidgetProps) {
                         {lastLine && !hasLog && (
                             <span
                                 className="aura-lock-last text-[11px] truncate max-w-full"
-                                style={{ color: 'var(--text-secondary)' }}
+                                style={{ color: lastColor }}
                                 title={lastLine}
                             >
                                 {lastLine}
@@ -431,7 +487,7 @@ export function LockWidget({ config }: WidgetProps) {
                                 data-aura-lock-log=""
                                 onClick={() => setLogOpen(true)}
                                 className="aura-lock-last nodrag flex items-center gap-1 text-[11px] min-w-0 max-w-full hover:opacity-80"
-                                style={{ color: 'var(--text-secondary)' }}
+                                style={{ color: lastColor }}
                                 title={t('lock.log.title')}
                             >
                                 <History size={11} className="shrink-0" />
@@ -479,7 +535,7 @@ export function LockWidget({ config }: WidgetProps) {
                         {lastLine && !hasLog && (
                             <span
                                 className="aura-lock-last text-[11px] truncate"
-                                style={{ color: 'var(--text-secondary)' }}
+                                style={{ color: lastColor }}
                                 title={lastLine}
                             >
                                 {lastLine}
@@ -490,7 +546,7 @@ export function LockWidget({ config }: WidgetProps) {
                                 data-aura-lock-log=""
                                 onClick={() => setLogOpen(true)}
                                 className="aura-lock-last nodrag flex items-center gap-1 text-[11px] min-w-0 text-left hover:opacity-80"
-                                style={{ color: 'var(--text-secondary)' }}
+                                style={{ color: lastColor }}
                                 title={t('lock.log.title')}
                             >
                                 <History size={11} className="shrink-0" />
