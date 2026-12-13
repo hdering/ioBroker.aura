@@ -54,6 +54,7 @@ import { unitSpanMs, type RangeUnit } from '../../utils/rangeChips';
 import { scalePx, useFontScale, useScaledPx, useUiScale } from '../../contexts/UiScaleContext';
 import { t as tr, useT } from '../../i18n';
 import { useConfigStore } from '../../store/configStore';
+import { useSetpointDraft } from '../../hooks/useSetpointDraft';
 
 const PRESET_RANGES: ChartTimeRange[] = ['1h', '6h', '24h', '7d', '30d'];
 
@@ -183,10 +184,14 @@ export function ClimateWidget({ config }: WidgetProps) {
     const presets = o.showPresets !== false ? ((o.presets as number[] | undefined) ?? DEFAULT_SETPOINT_PRESETS) : [];
     const { value: rawTarget } = useDatapoint(targetControl ? targetDpId : '');
     const targetNum = typeof rawTarget === 'number' ? rawTarget : rawTarget != null ? Number(rawTarget) : NaN;
-    const setpoint = Number.isFinite(targetNum) ? targetNum : null;
+    // Quick taps count on from a local draft and are written once the taps stop (see useSetpointDraft).
+    const setpointDraft = useSetpointDraft(Number.isFinite(targetNum) ? targetNum : null, (v) =>
+        setState(targetDpId, v),
+    );
+    const setpoint = setpointDraft.value;
     // Ausgangswert für +/−, solange der Sollwert nicht lesbar ist; wird nie angezeigt.
     const target = setpoint ?? 20;
-    const setTemp = (v: number) => setState(targetDpId, clampSetpoint(v, minTemp, maxTemp, step));
+    const setTemp = (v: number) => setpointDraft.set(clampSetpoint(v, minTemp, maxTemp, step));
 
     // ── Werte ────────────────────────────────────────────────────────────────
     // Soll, Feuchte und Luftdruck haben eigene Optionen, alles Weitere steht in
@@ -245,11 +250,13 @@ export function ClimateWidget({ config }: WidgetProps) {
     const ctx: ClimateContext = { temperature: actualTemp, humidity };
 
     const formatted = useMemo(() => {
+        // The setpoint shows the draft of quick +/- taps before the device confirms it.
+        const values = targetControl && setpoint !== null ? { ...dpValues, [targetDpId]: setpoint } : dpValues;
         const map: Record<string, FormattedMetric> = {};
-        for (const m of metrics) map[m.id] = formatMetric(m, dpValues, ctx, { decimals, numberFormat: numFmt, t });
+        for (const m of metrics) map[m.id] = formatMetric(m, values, ctx, { decimals, numberFormat: numFmt, t });
         return map;
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [metrics, dpValues, actualTemp, humidity, decimals, numFmt, t]);
+    }, [metrics, dpValues, actualTemp, humidity, decimals, numFmt, t, targetControl, targetDpId, setpoint]);
 
     const primaryMetrics = metricsInSlot(metrics, 'primary');
     const secondaryMetrics = metricsInSlot(metrics, 'secondary');
