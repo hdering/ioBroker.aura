@@ -1,7 +1,7 @@
 {
   "$meta": {
     "name": "AURA widget schema",
-    "auraVersion": "1.22.5",
+    "auraVersion": "1.22.7",
     "generator": "tools/schema/gen-widget-schema.mjs",
     "purpose": "Describes every AURA widget type so a JSON widget/tab config can be generated and pasted into the dashboard editor (\"Widget importieren\").",
     "usage": [
@@ -20019,6 +20019,19 @@
           "default": "",
           "description": "Wer zuletzt bedient hat (nuki-local activity.lastUser).",
           "datapoint": true
+        },
+        "lockBlockDp": {
+          "type": "string",
+          "default": "",
+          "description": "Sperre fürs Verriegeln (#1092): meist der Türkontakt. Solange er „offen“ meldet (lockBlockValues), ist „Verriegeln“ gesperrt bzw. fragt nach (lockBlockMode), und die zweite Zeile zeigt „Tür offen“. Unabhängig von windowDp, das nur das Status-Symbol zeigt.",
+          "datapoint": true
+        },
+        "lockBlockMode": {
+          "description": "block (Standard) = Verriegeln-Knopf ausgegraut, ein Druck zeigt nur den Hinweis; warn = Rückfrage „Tür ist offen – trotzdem verriegeln?“."
+        },
+        "lockBlockValues": {
+          "type": "string",
+          "description": "Kommagetrennte Werte von lockBlockDp, die „offen“ bedeuten. Leer = true,1,2,open,tilted."
         },
         "lockCommandDp": {
           "description": "Datenpunkt, in den alle Befehle geschrieben werden (HmIP LOCK_TARGET_LEVEL, Matter SET, NukiHub lock/action). Leer = in datapoint schreiben (Keymatic STATE).",
