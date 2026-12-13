@@ -171,6 +171,13 @@ So the path of any release is: `-nextN` test build → **Latest** (published, on
 
 _Older releases: see [CHANGELOG_OLD.md](CHANGELOG_OLD.md)._
 
+### 1.22.9 (2026-12-13)
+- 🌟 **New feature:** Add device - each suggested part can be placed by hand: as its own tile, in the header, in the status row, as a badge on the corner or as the window badge of the first tile; a reading can now also go into the status row or onto a corner badge as a value ([#1098](https://github.com/hdering/ioBroker.aura/issues/1098))
+- 🌟 **New feature:** Add device - live preview of the widget or group that will be inserted, with the device's current values; the dialog is wider for it ([#1098](https://github.com/hdering/ioBroker.aura/issues/1098))
+- 🌟 **New feature:** Status symbols - two new click actions: "Enter a number" opens a number field with minus/plus (min, max and step from the entry or the datapoint), "Choice" opens the list of values (common.states or own); with display "value" a choice shows its text ([#1098](https://github.com/hdering/ioBroker.aura/issues/1098))
+- 🌟 **New feature:** Add device - settings of a device that have no function of their own (a run time such as the zigbee `countdown`, values with fixed choices such as `power_outage_memory`) are offered unticked and go into the status row as number field or choice ([#1098](https://github.com/hdering/ioBroker.aura/issues/1098))
+
+
 ### 1.22.8 (2026-12-13)
 - 🌟 **New feature:** Lock - an optional door contact can block locking while the door is open, or ask before locking; the widget shows "Door open" ([#1092](https://github.com/hdering/ioBroker.aura/issues/1092))
 - 🐛 **Bug fix:** Add device - zigbee plugs with a countdown (e.g. BlitzWolf BW-SHP15 / TS011F_plug_3) are offered as a socket with power, current, voltage and energy again, instead of a slider on the countdown; a run time in seconds or minutes is no longer offered as a slider, and a slider no longer takes an unrelated number as its actual value ([#1098](https://github.com/hdering/ioBroker.aura/issues/1098))
@@ -285,10 +292,6 @@ Release v1.18.3
 - 🌟 **New feature:** Status overview - new category "Firmware updates" (off by default): lists devices with a pending firmware update (HomeMatic UPDATE_PENDING, zigbee2mqtt, Shelly, UniFi and similarly named datapoints, plus own patterns) ([#1070](https://github.com/hdering/ioBroker.aura/issues/1070))
 
 
-### 1.16.0 (2026-12-03)
-- 🐛 **Bug fix:** Editor - saving while another admin session saved changes in the meantime no longer overwrites them; both sessions' edits are merged (a value changed in both keeps the one being saved); a banner in the admin now tells you when another session saved
-
-
 ## License
 
 MIT License
@@ -300,6 +303,7 @@ Permission is hereby granted, free of charge, to any person obtaining a copy of 
 The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
 
 
 
