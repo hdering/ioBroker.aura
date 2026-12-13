@@ -8447,6 +8447,18 @@ export const en: Record<TranslationKey, string> = {
     'wreg.feed.label': 'News (RSS)',
     'wreg.feed.shortLabel': 'News',
     'wreg.feed.hint': 'Show RSS/Atom feeds or the rssfeed adapter – as a list, cards, ticker or rotating headline',
+    'wf.periodValue.label': 'Show',
+    'wf.periodValue.hint':
+        'Instead of the value: what the meter counted in the period, from its history (needs a history adapter on the datapoint)',
+    'wf.periodValue.none': 'Current value',
+    'wf.periodValue.today': 'Consumption today',
+    'wf.periodValue.yesterday': 'Consumption yesterday',
+    'wf.periodValue.week': 'Consumption this week',
+    'wf.periodValue.lastWeek': 'Consumption last week',
+    'wf.periodValue.month': 'Consumption this month',
+    'wf.periodValue.lastMonth': 'Consumption last month',
+    'wf.periodValue.year': 'Consumption this year',
+    'wf.periodValue.lastYear': 'Consumption last year',
     // ── Page assistant (dashboard recipes, #1089) ─────────────────────────────────
     'recipeAssist.button': 'Page assistant',
     'recipeAssist.buttonHint': 'Finished pages from templates: home, energy, one per room – filled with your devices',

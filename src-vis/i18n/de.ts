@@ -8517,6 +8517,18 @@ export const de = {
     'wreg.feed.shortLabel': 'News',
     'wreg.feed.hint':
         'RSS-/Atom-Feeds oder den rssfeed-Adapter anzeigen – als Liste, Karten, Laufschrift oder wechselnde Schlagzeile',
+    'wf.periodValue.label': 'Anzeige',
+    'wf.periodValue.hint':
+        'Statt des Werts: was der Zähler im Zeitraum gezählt hat, aus seiner History (History-Adapter am Datenpunkt nötig)',
+    'wf.periodValue.none': 'Aktueller Wert',
+    'wf.periodValue.today': 'Verbrauch heute',
+    'wf.periodValue.yesterday': 'Verbrauch gestern',
+    'wf.periodValue.week': 'Verbrauch diese Woche',
+    'wf.periodValue.lastWeek': 'Verbrauch letzte Woche',
+    'wf.periodValue.month': 'Verbrauch diesen Monat',
+    'wf.periodValue.lastMonth': 'Verbrauch letzten Monat',
+    'wf.periodValue.year': 'Verbrauch dieses Jahr',
+    'wf.periodValue.lastYear': 'Verbrauch letztes Jahr',
     // ── Page assistant (dashboard recipes, #1089) ─────────────────────────────────
     'recipeAssist.button': 'Seiten-Assistent',
     'recipeAssist.buttonHint': 'Fertige Seiten aus Vorlagen: Start, Energie, je Raum – gefüllt mit deinen Geräten',

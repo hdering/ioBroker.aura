@@ -22,10 +22,16 @@ import { useTemplateSpecials } from '../../hooks/useTemplateSpecials';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
 import { AccentBar } from './AccentBar';
 import { useScaledPx } from '../../contexts/UiScaleContext';
+import { isPeriodValue, usePeriodConsumption } from '../../hooks/usePeriodConsumption';
 
 export function ValueWidget({ config }: WidgetProps) {
     const t = useT();
-    const { value } = useDatapoint(config.datapoint);
+    const { value: dpValue } = useDatapoint(config.datapoint);
+    // "Verbrauch aus Zählerstand" (#1089): instead of the datapoint's value, what the counter
+    // counted today / this week / this month / … — computed from its history.
+    const period = isPeriodValue(config.options?.periodValue) ? config.options.periodValue : undefined;
+    const counted = usePeriodConsumption(config.datapoint, period);
+    const value = period ? counted.value : dpValue;
     // A popup's `{{dpunit}}` stays a literal until the datapoint's object is loaded.
     const rawUnit = config.options?.unit as string | undefined;
     const configUnit = rawUnit?.includes('{{') ? undefined : rawUnit;
@@ -54,7 +60,8 @@ export function ValueWidget({ config }: WidgetProps) {
     const numFmt = (o.numberFormat as NumberFormat | undefined) ?? globalNumFmt;
 
     // Display-only transform: rawValue * factor + offset. Datapoint itself is untouched.
-    const tValue = applyValueTransform(value, Number(o.valueFactor ?? 1), Number(o.valueOffset ?? 0));
+    // A counted amount gets the factor only: the offset belongs to a reading, a difference has none.
+    const tValue = applyValueTransform(value, Number(o.valueFactor ?? 1), period ? 0 : Number(o.valueOffset ?? 0));
 
     // Time datapoints (epoch s/ms, ISO string, HH:mm) are rendered as time/date when
     // configured; unreadable values show the placeholder instead of "Invalid Date".

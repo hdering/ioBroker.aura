@@ -148,6 +148,28 @@ const POWER_ICON: Record<string, string> = {
     battery: 'mdi:home-battery-outline',
 };
 
+/** Calendar period a value tile counts, by the slot's `derive`. */
+const DERIVE_PERIOD: Record<string, string> = {
+    'delta:today': 'today',
+    'delta:week': 'week',
+    'delta:month': 'month',
+    'delta:year': 'year',
+};
+
+/** Periods short enough that water is read in litres. */
+const SHORT_PERIODS = new Set(['today', 'yesterday', 'week', 'lastWeek']);
+
+const PERIOD_ICON: Record<string, string> = {
+    today: 'mdi:calendar-today',
+    yesterday: 'mdi:calendar-arrow-left',
+    week: 'mdi:calendar-week',
+    lastWeek: 'mdi:calendar-week',
+    month: 'mdi:calendar-month',
+    lastMonth: 'mdi:calendar-month',
+    year: 'mdi:calendar-blank-multiple',
+    lastYear: 'mdi:calendar-blank-multiple',
+};
+
 const RATE_ICON: Record<string, string> = { gas: 'mdi:fire', water: 'mdi:water-pump', heat: 'mdi:radiator' };
 
 const FLOW_GROUP: Record<string, { id: string; de: string; en: string; color: string }> = {
@@ -712,6 +734,32 @@ function sectionPieces(
                 }
                 const u = unitOf(ctx, cand.rateId) ?? '';
                 const p = valueTile(title, cand.rateId, u, 1, slot.icon ?? RATE_ICON[meter.medium] ?? 'mdi:gauge');
+                p.link = slot.link;
+                pieces.push(p);
+                continue;
+            }
+            if (slot.widget === 'value') {
+                // What the counter counted in a calendar period, as a tile (periodValue).
+                const period = slot.period ?? DERIVE_PERIOD[slot.derive] ?? 'today';
+                const raw = cand?.unit ?? unitOf(ctx, res.chosen[0]);
+                // Water today in litres, as people read it; Wh in kWh.
+                const litres = meter.medium === 'water' && raw === 'm³' && SHORT_PERIODS.has(period);
+                const unit = litres ? 'l' : displayUnit(raw);
+                const decimals = litres ? 0 : unit === 'm³' ? (SHORT_PERIODS.has(period) ? 2 : 1) : 1;
+                const p = valueTile(
+                    title,
+                    res.chosen[0],
+                    unit,
+                    decimals,
+                    slot.icon ?? PERIOD_ICON[period] ?? 'mdi:calendar-today',
+                );
+                const opts = p.widget.options as Record<string, unknown>;
+                opts.periodValue = period;
+                if (litres) opts.valueFactor = 1000;
+                else if (raw === 'Wh') {
+                    opts.valueFactor = 0.001;
+                    opts.valueTransform = 'wh-kwh';
+                }
                 p.link = slot.link;
                 pieces.push(p);
                 continue;

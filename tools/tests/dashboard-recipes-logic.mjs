@@ -27,6 +27,8 @@ await build({
         contents: [
             "export * from './src-vis/utils/dashboardRecipes.ts';",
             "export { findMeters, findSitePower } from './src-vis/utils/meterDetect.ts';",
+            "export { periodWindow } from './src-vis/utils/periodWindow.ts';",
+            "export { buildRecipePage } from './src-vis/utils/recipeWidgets.ts';",
             "export { default as recipes } from './src-vis/data/dashboardRecipes.json';",
         ].join('\n'),
         resolveDir: process.cwd(),
@@ -511,6 +513,124 @@ eq(
     ['Wohnzimmer'],
 );
 eq('room recipe: devices of the room', slot(rooms[0], 'lights').chosen, ['hm-rpc.0.C.1.LEVEL']);
+
+console.log('period windows');
+{
+    // A Wednesday, 10 Dec 2025, 15:30 local time.
+    const now = new Date(2025, 11, 10, 15, 30);
+    const d = (ms) => {
+        const x = new Date(ms);
+        return `${x.getFullYear()}-${x.getMonth() + 1}-${x.getDate()}`;
+    };
+    const w = (p) => {
+        const r = R.periodWindow(p, now);
+        return [d(r.start), d(r.end)];
+    };
+    eq('today', w('today'), ['2025-12-10', '2025-12-11']);
+    eq('yesterday', w('yesterday'), ['2025-12-9', '2025-12-10']);
+    eq('week starts on Monday', w('week'), ['2025-12-8', '2025-12-15']);
+    eq('last week', w('lastWeek'), ['2025-12-1', '2025-12-8']);
+    eq('month', w('month'), ['2025-12-1', '2026-1-1']);
+    eq('last month', w('lastMonth'), ['2025-11-1', '2025-12-1']);
+    eq('year', w('year'), ['2025-1-1', '2026-1-1']);
+    eq('last year', w('lastYear'), ['2024-1-1', '2025-1-1']);
+    eq(
+        'a Sunday belongs to the week before it',
+        R.periodWindow('week', new Date(2025, 11, 14, 9)).start,
+        new Date(2025, 11, 8).getTime(),
+    );
+}
+
+console.log('generated tiles');
+{
+    const tileRecipe = {
+        id: 'tiles',
+        kind: 'topic',
+        title: 'T',
+        sections: [
+            {
+                id: 's',
+                title: 'S',
+                slots: [
+                    {
+                        id: 'gt',
+                        label: 'Gas heute',
+                        need: { kind: 'meter', medium: 'gas' },
+                        derive: 'delta:today',
+                        widget: 'value',
+                    },
+                    {
+                        id: 'wt',
+                        label: 'Wasser heute',
+                        need: { kind: 'meter', medium: 'water' },
+                        derive: 'delta:today',
+                        widget: 'value',
+                    },
+                    {
+                        id: 'wm',
+                        label: 'Wasser Monat',
+                        need: { kind: 'meter', medium: 'water' },
+                        derive: 'delta:month',
+                        widget: 'value',
+                    },
+                    {
+                        id: 'gy',
+                        label: 'Gas gestern',
+                        need: { kind: 'meter', medium: 'gas' },
+                        derive: 'delta:today',
+                        period: 'yesterday',
+                        widget: 'value',
+                    },
+                    {
+                        id: 'ei',
+                        label: 'Bezug heute',
+                        need: { kind: 'meter', medium: 'electricity', flow: 'import' },
+                        derive: 'delta:today',
+                        widget: 'value',
+                    },
+                ],
+            },
+        ],
+    };
+    const page = R.buildRecipePage(tileRecipe, R.resolveRecipe(tileRecipe, ctx), ctx, {
+        cols: 90,
+        rows: 40,
+        rowHeight: 20,
+        gap: 8,
+    });
+    const tile = (title) => page.widgets.find((w) => w.title === title);
+    const pick = (w) => [w.type, w.datapoint, w.options.periodValue, w.options.unit, w.options.valueFactor ?? 1];
+    eq('gas today: the counter, today, m³', pick(tile('Gas heute')), [
+        'value',
+        '0_userdata.0.Gas.Zaehlerstand',
+        'today',
+        ' m³',
+        1,
+    ]);
+    eq('water today in litres', pick(tile('Wasser heute')), [
+        'value',
+        '0_userdata.0.Wasser.Zaehlerstand',
+        'today',
+        ' l',
+        1000,
+    ]);
+    eq('water month stays m³', pick(tile('Wasser Monat')), [
+        'value',
+        '0_userdata.0.Wasser.Zaehlerstand',
+        'month',
+        ' m³',
+        1,
+    ]);
+    eq('yesterday from the slot', tile('Gas gestern').options.periodValue, 'yesterday');
+    eq('Wh counter in kWh', pick(tile('Bezug heute')), [
+        'value',
+        'sehybrid.0.meter.1.mImportedWh',
+        'today',
+        ' kWh',
+        0.001,
+    ]);
+    eq('five tiles in one row up to the right edge', page.widgets.map((w) => w.gridPos.x + w.gridPos.w).at(-1), 90);
+}
 
 console.log('shipped recipes');
 for (const rec of R.recipes) {

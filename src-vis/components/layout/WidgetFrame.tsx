@@ -13,7 +13,8 @@ import { elementFxStyle, speedFactor, isMotionEffect, CARD_EFFECT_CLASS } from '
 import { recordWidgetRender, recordWidgetReady, isWidgetTrackingEnabled } from '../../utils/perfBreakdown';
 import { createPortal } from 'react-dom';
 import { usePortalTarget } from '../../contexts/PortalTargetContext';
-import { useT, t, keyLabel } from '../../i18n';
+import { useT, t, keyLabel, type TranslationKey } from '../../i18n';
+import { PERIOD_VALUES } from '../../hooks/usePeriodConsumption';
 import { RangeChipsEditor } from '../config/RangeChipsEditor';
 import { RANGE_UNITS, rangeKey, type RangeUnit } from '../../utils/rangeChips';
 import { isCopyDragModifier } from '../../utils/platformKeys';
@@ -8072,6 +8073,36 @@ function WidgetFrameInner({
                     />
                 )}
             </div>
+            {config.type === 'value' && (
+                <div className="mt-2 flex items-center gap-2" data-aura-period-value>
+                    <label className="text-xs shrink-0" style={{ color: 'var(--text-secondary)' }}>
+                        {t('wf.periodValue.label')}
+                    </label>
+                    <select
+                        value={(config.options?.periodValue as string | undefined) ?? ''}
+                        onChange={(e) =>
+                            onConfigChange({
+                                ...config,
+                                options: { ...config.options, periodValue: e.target.value || undefined },
+                            })
+                        }
+                        title={t('wf.periodValue.hint')}
+                        className="flex-1 text-xs rounded-lg px-2 py-1.5 min-w-0"
+                        style={{
+                            background: 'var(--app-bg)',
+                            color: 'var(--text-primary)',
+                            border: '1px solid var(--app-border)',
+                        }}
+                    >
+                        <option value="">{t('wf.periodValue.none')}</option>
+                        {PERIOD_VALUES.map((pv) => (
+                            <option key={pv} value={pv}>
+                                {t(`wf.periodValue.${pv}` as TranslationKey)}
+                            </option>
+                        ))}
+                    </select>
+                </div>
+            )}
         </div>
     );
 

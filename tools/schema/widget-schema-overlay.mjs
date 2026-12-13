@@ -570,6 +570,15 @@ export const WIDGET_OPTION_NOTES = {
                 'HTML-Vorlage für die Wertanzeige. {dp} = der formatierte Wert des eigenen Datenpunkts ({dp}#feld bei JSON), {unit} und {color} wie im Widget, {adapter.0.id;round(1)} = Wert eines anderen Datenpunkts, {{ a + b }} = Ausdruck. Ein {value} gibt es nicht.',
         },
         valueTimeFormat: { description: 'Zeitstempel statt Zahl darstellen.' },
+        periodValue: {
+            type: 'string',
+            enum: ['today', 'yesterday', 'week', 'lastWeek', 'month', 'lastMonth', 'year', 'lastYear'],
+            description:
+                'Verbrauch aus Zählerstand (#1089): statt des Werts zeigt die Kachel, was der Zähler (datapoint) im Kalenderzeitraum ' +
+                'gezählt hat — heute, gestern, diese/letzte Woche (ab Montag), diesen/letzten Monat, dieses/letztes Jahr. Gerechnet ' +
+                'wie in Energiebilanz und Diagramm (consumption: Summe der Anstiege, ein Rücksprung auf 0 zählt nicht) aus der History; ' +
+                'der Datenpunkt braucht einen History-Adapter. valueFactor gilt (Wh → kWh: 0.001), valueOffset nicht. Leer = aktueller Wert.',
+        },
     },
     image: {
         imageUrl: {

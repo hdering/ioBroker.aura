@@ -133,29 +133,29 @@
                         "widget": "value"
                     },
                     {
-                        "id": "gas-now",
+                        "id": "gas-today",
                         "label": {
-                            "de": "Gas jetzt",
-                            "en": "Gas now"
+                            "de": "Gas heute",
+                            "en": "Gas today"
                         },
                         "need": {
                             "kind": "meter",
                             "medium": "gas"
                         },
-                        "derive": "rate",
+                        "derive": "delta:today",
                         "widget": "value"
                     },
                     {
-                        "id": "water-now",
+                        "id": "water-today",
                         "label": {
-                            "de": "Wasser jetzt",
-                            "en": "Water now"
+                            "de": "Wasser heute",
+                            "en": "Water today"
                         },
                         "need": {
                             "kind": "meter",
                             "medium": "water"
                         },
-                        "derive": "rate",
+                        "derive": "delta:today",
                         "widget": "value"
                     },
                     {
@@ -356,34 +356,6 @@
                         },
                         "widget": "value",
                         "link": "electricity"
-                    },
-                    {
-                        "id": "gas-now",
-                        "label": {
-                            "de": "Gas jetzt",
-                            "en": "Gas now"
-                        },
-                        "need": {
-                            "kind": "meter",
-                            "medium": "gas"
-                        },
-                        "derive": "rate",
-                        "widget": "value",
-                        "link": "gas"
-                    },
-                    {
-                        "id": "water-now",
-                        "label": {
-                            "de": "Wasser jetzt",
-                            "en": "Water now"
-                        },
-                        "need": {
-                            "kind": "meter",
-                            "medium": "water"
-                        },
-                        "derive": "rate",
-                        "widget": "value",
-                        "link": "water"
                     }
                 ]
             },
@@ -499,6 +471,90 @@
                 },
                 "icon": "Flame",
                 "slots": [
+                    {
+                        "id": "gas-today",
+                        "label": {
+                            "de": "Gas heute",
+                            "en": "Gas today"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "gas"
+                        },
+                        "derive": "delta:today",
+                        "widget": "value",
+                        "link": "gas"
+                    },
+                    {
+                        "id": "gas-now",
+                        "label": {
+                            "de": "Gas jetzt",
+                            "en": "Gas now"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "gas"
+                        },
+                        "derive": "rate",
+                        "widget": "value",
+                        "link": "gas"
+                    },
+                    {
+                        "id": "gas-month",
+                        "label": {
+                            "de": "Gas diesen Monat",
+                            "en": "Gas this month"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "gas"
+                        },
+                        "derive": "delta:month",
+                        "widget": "value",
+                        "link": "gas"
+                    },
+                    {
+                        "id": "water-today",
+                        "label": {
+                            "de": "Wasser heute",
+                            "en": "Water today"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "water"
+                        },
+                        "derive": "delta:today",
+                        "widget": "value",
+                        "link": "water"
+                    },
+                    {
+                        "id": "water-now",
+                        "label": {
+                            "de": "Wasser jetzt",
+                            "en": "Water now"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "water"
+                        },
+                        "derive": "rate",
+                        "widget": "value",
+                        "link": "water"
+                    },
+                    {
+                        "id": "water-month",
+                        "label": {
+                            "de": "Wasser diesen Monat",
+                            "en": "Water this month"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "water"
+                        },
+                        "derive": "delta:month",
+                        "widget": "value",
+                        "link": "water"
+                    },
                     {
                         "id": "gas-days",
                         "label": {
@@ -960,6 +1016,59 @@
                         },
                         "derive": "rate",
                         "widget": "value"
+                    },
+                    {
+                        "id": "gas-today",
+                        "label": {
+                            "de": "Heute",
+                            "en": "Today"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "gas"
+                        },
+                        "derive": "delta:today",
+                        "widget": "value"
+                    },
+                    {
+                        "id": "gas-yesterday",
+                        "label": {
+                            "de": "Gestern",
+                            "en": "Yesterday"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "gas"
+                        },
+                        "derive": "delta:today",
+                        "period": "yesterday",
+                        "widget": "value"
+                    },
+                    {
+                        "id": "gas-month",
+                        "label": {
+                            "de": "Dieser Monat",
+                            "en": "This month"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "gas"
+                        },
+                        "derive": "delta:month",
+                        "widget": "value"
+                    },
+                    {
+                        "id": "gas-year",
+                        "label": {
+                            "de": "Dieses Jahr",
+                            "en": "This year"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "gas"
+                        },
+                        "derive": "delta:year",
+                        "widget": "value"
                     }
                 ]
             },
@@ -1088,6 +1197,59 @@
                             "medium": "water"
                         },
                         "derive": "rate",
+                        "widget": "value"
+                    },
+                    {
+                        "id": "water-today",
+                        "label": {
+                            "de": "Heute",
+                            "en": "Today"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "water"
+                        },
+                        "derive": "delta:today",
+                        "widget": "value"
+                    },
+                    {
+                        "id": "water-yesterday",
+                        "label": {
+                            "de": "Gestern",
+                            "en": "Yesterday"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "water"
+                        },
+                        "derive": "delta:today",
+                        "period": "yesterday",
+                        "widget": "value"
+                    },
+                    {
+                        "id": "water-month",
+                        "label": {
+                            "de": "Dieser Monat",
+                            "en": "This month"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "water"
+                        },
+                        "derive": "delta:month",
+                        "widget": "value"
+                    },
+                    {
+                        "id": "water-year",
+                        "label": {
+                            "de": "Dieses Jahr",
+                            "en": "This year"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "water"
+                        },
+                        "derive": "delta:year",
                         "widget": "value"
                     }
                 ]

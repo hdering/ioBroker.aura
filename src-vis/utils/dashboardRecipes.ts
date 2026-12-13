@@ -67,6 +67,12 @@ export interface RecipeSlot {
     bucket?: 'hour' | 'day' | 'week' | 'month' | 'year';
     /** Charts: the same counter shifted back a day or a year as a grey second series. */
     compare?: 'day' | 'year';
+    /**
+     * A value tile of a counter with a `derive` period: which calendar period it counts
+     * (`today`, `yesterday`, `week`, `lastWeek`, `month`, `lastMonth`, `year`, `lastYear`).
+     * Default from `derive`. Computed by the tile from the counter's history (periodValue).
+     */
+    period?: string;
     /** Id of a recipe of the same group: a click on the widget opens that tab. */
     link?: string;
     /** Widgets that find their own datapoints (status overview): layout and options as they are. */

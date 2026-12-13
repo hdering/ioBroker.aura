@@ -17,3 +17,4 @@
 - fix: Thermostat, Climate - quick +/- taps now add up and the setpoint is written once after the last tap; the new value stays shown until the device confirms it instead of jumping back
 - fix: Faster refresh after a wake-up - a dead connection after a long absence is replaced after 1.5 s instead of 3 s
 - feat: Page assistant (beta) - new tabs from templates filled with your own devices: a start page, an Energy section (overview, electricity, gas, water), a Security section (batteries) and one tab per room; shows what was found per slot, lets you pick where several match and previews each page at the size of the guidelines (#1089)
+- feat: Value - new "Show" setting: consumption today, yesterday, this/last week, this/last month or this/last year, counted from the meter's history (needs a history adapter on the datapoint); the page assistant uses it for gas/water today and this month (#1089)
