@@ -314,6 +314,11 @@ eq('partState', D.partState(byId['matter.0.lock1'].parts[0], 'SET')?.id, 'matter
         ],
     );
     {
+        eq(
+            'plug: two choice settings do not make it start as separate widgets',
+            M.defaultInsertMode(dev, o),
+            'combined',
+        );
         const list = M.suggestWidgets(dev, o, 'combined');
         eq(
             'plug combined: settings go into the status row as number field and choices',

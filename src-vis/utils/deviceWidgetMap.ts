@@ -568,7 +568,9 @@ function placeOnHost(list: WidgetSuggestion[], mode: DeviceInsertMode): WidgetSu
  * is; everything else is combined into one tile.
  */
 export function defaultInsertMode(device: DetectedDevice, objects: Objects): DeviceInsertMode {
-    const all = suggestWidgets(device, objects, 'separate');
+    // Settings (countdown, choices) are no control of their own: two Shelly timers made every
+    // plug a group.
+    const all = suggestWidgets(device, objects, 'separate').filter((s) => s.partType !== 'setting');
     const controls = all.filter((s) => s.type !== 'value' && s.type !== 'binarysensor' && s.type !== 'windowcontact');
     // A device of sensors only (six floor heating valves) counts its sensors instead.
     const types = (controls.length ? controls : all.filter((s) => s.type === 'binarysensor')).map((s) => s.type);
