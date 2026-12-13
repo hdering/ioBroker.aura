@@ -544,9 +544,12 @@ console.log('\nHmIP-DLD');
     add(`${L}.2.ACCESS_AUTHORIZATION`, 'state', '', { role: '', type: 'number', read: true, write: true });
     const [dld] = D.detectDevices(o);
     eq(
-        'one lock part on LOCK_STATE',
+        'one lock part on LOCK_STATE (its target level a setting the lock widget takes, see below)',
         dld?.parts.map((p) => [p.type, tail(p.mainId)]),
-        [['lock', 'LOCK_STATE']],
+        [
+            ['lock', 'LOCK_STATE'],
+            ['setting', 'LOCK_TARGET_LEVEL'],
+        ],
     );
     const ls = M.suggestWidgets(dld, o);
     eq(

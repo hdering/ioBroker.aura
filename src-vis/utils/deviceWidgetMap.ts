@@ -444,6 +444,25 @@ function partSuggestions(
                 streamUrlDp: id('URL'),
             }),
         );
+    } else if (t === 'setting') {
+        // A run time or a value with named choices (deviceDetect isSetting): choices → enum,
+        // a number → slider; both generic, so the status row takes them.
+        const id = part.mainId;
+        out.push(
+            stateEntries(objects, id).length > 1
+                ? { ...enumSuggestion(objects, part, index, id), fallback: true }
+                : suggestion(
+                      part,
+                      index,
+                      'main',
+                      'slider',
+                      id,
+                      { unit: unitOf(objects, id), ...rangeOf(objects, id) },
+                      {
+                          fallback: true,
+                      },
+                  ),
+        );
     } else if (t === 'electricity') {
         const power = id('ELECTRIC_POWER') ?? id('CONSUMPTION') ?? part.mainId;
         out.push(suggestion(part, index, 'main', 'value', power, { unit: unitOf(objects, power) }));
@@ -528,7 +547,7 @@ function placeOnHost(list: WidgetSuggestion[], mode: DeviceInsertMode): WidgetSu
                     s.placement = 'badge';
                     badge = true;
                 } else if (s.type === 'value') s.placement = 'header';
-                else if (s.type === 'switch' || s.type === 'binarysensor' || s.type === 'windowcontact')
+                else if (s.type === 'switch' || s.type === 'binarysensor' || s.type === 'windowcontact' || settable(s))
                     s.placement = 'status';
             }
         }
@@ -561,18 +580,36 @@ export function defaultInsertMode(device: DetectedDevice, objects: Objects): Dev
  * Without a mode, the device's default (defaultInsertMode).
  */
 export function suggestWidgets(device: DetectedDevice, objects: Objects, mode?: DeviceInsertMode): WidgetSuggestion[] {
-    const list = device.parts.flatMap((part, i) => partSuggestions(objects, device, part, i));
+    let list = device.parts.flatMap((part, i) => partSuggestions(objects, device, part, i));
+    // A setting another widget writes already (the lock's LOCK_TARGET_LEVEL) is no extra entry.
+    const used = new Set<string>();
+    for (const s of list) {
+        if (s.partType === 'setting') continue;
+        used.add(s.datapoint);
+        for (const v of Object.values(s.options)) if (typeof v === 'string') used.add(v);
+    }
+    list = list.filter((s) => s.partType !== 'setting' || !used.has(s.datapoint));
     return placeOnHost(mergeClimate(list), mode ?? defaultInsertMode(device, objects));
+}
+
+/**
+ * A writable number or choice with no widget of its own (the generic slider or enum): it
+ * fits the status row as an entry that opens a number field or the choices on a click.
+ */
+function settable(s: WidgetSuggestion): boolean {
+    return s.fallback && (s.type === 'slider' || (s.type === 'enum' && s.options.showSelect !== false));
 }
 
 /**
  * Where the user may move a suggestion (#1098): its own tile always; a reading also into
  * the header or the status row of the first tile, a switch or sensor into the status row, a
  * window contact also onto the window badge — when the device has a widget that shows one.
- * A reading can also become a badge on the corner of the first tile (`marker`).
+ * A reading can also become a badge on the corner of the first tile (`marker`); a writable
+ * number or choice without a widget of its own an entry of the status row.
  * Everything else (a dimmer, a slider) can only be a tile.
  */
 export function placementChoices(s: WidgetSuggestion, list: WidgetSuggestion[]): DevicePlacement[] {
+    if (settable(s)) return ['tile', 'status'];
     if (s.type === 'value') return ['tile', 'header', 'status', 'marker'];
     if (s.type === 'switch' || s.type === 'binarysensor') return ['tile', 'status'];
     if (s.type === 'windowcontact')
@@ -700,6 +737,33 @@ export function buildDeviceInsert(
                 };
                 if (typeof s.options.unit === 'string') item.unit = s.options.unit;
                 if (icon) item.icon = icon;
+                return item;
+            }
+            if (settable(s)) {
+                // Shows the value; a click opens a number field (slider) or the choices (enum).
+                const item: Record<string, unknown> = {
+                    id: `dev-st-${i}`,
+                    dp: s.datapoint,
+                    display: 'value',
+                    label,
+                    labelInactive: label,
+                    icon: s.type === 'slider' ? 'mdi:tune-variant' : 'mdi:format-list-bulleted',
+                };
+                if (s.type === 'slider') {
+                    item.action = 'set';
+                    if (typeof s.options.unit === 'string') item.unit = s.options.unit;
+                    if (typeof s.options.min === 'number') item.min = s.options.min;
+                    if (typeof s.options.max === 'number') item.max = s.options.max;
+                } else {
+                    item.action = 'select';
+                    const entries = Array.isArray(s.options.entries)
+                        ? (s.options.entries as Array<{ value: string; label: string }>)
+                        : [];
+                    // From common.states already; a text with ';' or ':' would break the
+                    // short form — then the entry reads common.states itself.
+                    if (entries.length && entries.every((e) => !/[;:]/.test(`${e.value}${e.label}`)))
+                        item.states = entries.map((e) => `${e.value}:${e.label}`).join(';');
+                }
                 return item;
             }
             const look = s.type === 'binarysensor' ? String(s.options.sensorType ?? 'generic') : (s.type as string);

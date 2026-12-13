@@ -20,6 +20,7 @@ import { splitDpRef } from '../../utils/dpRef';
 import { DEFAULT_BATTERY_VOLT_THRESHOLD, typedActionValue } from '../../utils/statusOverview';
 import { AuraIcon } from '../common/AuraIcon';
 import { ConfirmOverlay } from './ConfirmOverlay';
+import { StatusItemInput, selectChoices, useCommonOf } from './StatusItemInput';
 import type { StatusItem, StatusPosition, WidgetConfig } from '../../types';
 
 /** Values of `windowDp` that mean "open" unless `windowOpenValues` says otherwise —
@@ -250,8 +251,16 @@ function StatusItemSymbol({
     const writeLocked = useWidgetWriteLock();
     const anchorRef = useRef<HTMLButtonElement>(null);
     const [pending, setPending] = useState(false);
+    // A condition-only entry has no datapoint to write unless writeDp names one.
+    const writeTarget = item.writeDp || (item.dp ? splitDpRef(item.dp).id : '');
+    const opens = item.action === 'set' || item.action === 'select';
+    // 'select' with a value display: the text of the current value ("Aus" rather than 0).
+    const labelled = item.action === 'select' && valueText !== undefined && !item.text;
+    const common = useCommonOf(writeTarget, labelled && !item.states?.trim());
+    const choiceText = labelled ? selectChoices(item, common)?.[String(current)] : undefined;
+    const shownText = choiceText ?? valueText;
 
-    const inactiveColor = valueText !== undefined ? ITEM_VALUE_COLOR : STATUS_BADGE_OK_COLOR;
+    const inactiveColor = shownText !== undefined ? ITEM_VALUE_COLOR : STATUS_BADGE_OK_COLOR;
     const color = active ? item.color || ITEM_ACTIVE_COLOR : item.colorInactive || inactiveColor;
     const icon = active ? item.icon : item.iconInactive || item.icon;
     const title = (active ? item.label : item.labelInactive) || undefined;
@@ -261,16 +270,14 @@ function StatusItemSymbol({
         <span className="rounded-full" style={{ width: 6, height: 6, background: color }} />
     );
     const dot =
-        valueText !== undefined ? (
-            <StatusValuePill color={color} title={title} icon={icon} text={valueText} />
+        shownText !== undefined ? (
+            <StatusValuePill color={color} title={title} icon={icon} text={shownText} />
         ) : (
             <StatusDot color={color} title={title}>
                 {glyph}
             </StatusDot>
         );
-    // A condition-only entry has no datapoint to write unless writeDp names one.
-    const writeTarget = item.writeDp || (item.dp ? splitDpRef(item.dp).id : '');
-    if (item.action !== 'toggle' || !writeTarget) return dot;
+    if ((item.action !== 'toggle' && !opens) || !writeTarget) return dot;
 
     const write = () => {
         setState(writeTarget, statusItemWriteValue(item, active, current));
@@ -305,7 +312,8 @@ function StatusItemSymbol({
                     e.stopPropagation();
                     e.preventDefault();
                     if (writeLocked) return;
-                    if (confirm) setPending(true);
+                    // Number field and choices are a step of their own: no extra confirm.
+                    if (confirm || opens) setPending(true);
                     else write();
                 }}
             >
@@ -313,7 +321,17 @@ function StatusItemSymbol({
                 <span aria-hidden className="absolute" style={{ inset: -7 }} />
                 {dot}
             </button>
-            {pending && (
+            {pending && opens && (
+                <StatusItemInput
+                    item={item}
+                    writeDp={writeTarget}
+                    current={current}
+                    anchorRef={anchorRef}
+                    onWrite={(val) => setState(writeTarget, val)}
+                    onClose={() => setPending(false)}
+                />
+            )}
+            {pending && !opens && (
                 <ConfirmOverlay
                     popup
                     anchorRef={anchorRef}

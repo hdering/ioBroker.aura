@@ -16,8 +16,8 @@ Eigene Symbole in der Statuszeile eines Geräte-Widgets, neben Batterie, Erreich
 | Farbe aktiv / inaktiv | Farbe je Zustand | Akzentfarbe / Grün |
 | Tooltip | Text beim Überfahren | – |
 | Anzeigen | Immer · Nur wenn aktiv · Nur wenn inaktiv | Immer („Nur bei Alarm“ = nur wenn aktiv) |
-| Klick | Nur anzeigen · Umschalten | Nur anzeigen |
-| Schreib-DP | Ziel beim Umschalten | Datenpunkt oben |
+| Klick | Nur anzeigen · Umschalten · Zahl eingeben · Auswahl | Nur anzeigen |
+| Schreib-DP | Ziel beim Umschalten, Eingeben oder Auswählen | Datenpunkt oben |
 | Wert → aktiv / inaktiv | geschriebener Wert | `true` / `false`, bei Zahlen `1` / `0` |
 
 | Verhalten | |
@@ -26,7 +26,7 @@ Eigene Symbole in der Statuszeile eines Geräte-Widgets, neben Batterie, Erreich
 | Position der Statuszeile | Unten rechts (Standard) · Unten links · Oben rechts · Oben links |
 | Am Kartenrand | schiebt die Zeile in den Innenabstand — verdeckt keine Schalter / Regler |
 | Klick aufs Symbol | schaltet nur das Symbol, nicht die Kachel |
-| Bestätigung | „Bestätigung“ des Widgets fragt auch hier nach |
+| Bestätigung | „Bestätigung“ des Widgets fragt beim Umschalten auch hier nach; Zahlenfeld und Auswahl sind selbst der zweite Schritt |
 | Editor | Klick schreibt nichts |
 | Custom-Layout | Zelle **Aktion / Icon** → „Status-Badges (alle)“ oder „Eigenes Symbol: …“ einzeln |
 | Vorlage | „Vorlage: Bewegungsmelder gesperrt“ legt Icons, Tooltips und Umschalten an |
@@ -43,6 +43,24 @@ Eigene Symbole in der Statuszeile eines Geräte-Widgets, neben Batterie, Erreich
 | Hervorheben bei | Werte oder Vergleiche: `>30`, `<=5`, `!=0`, `Eco` | nie hervorgehoben |
 | Symbol / Farbe / Tooltip | je Zustand „Hervorgehoben“ / „Normal“; Symbol steht vor dem Wert | Akzentfarbe / Textfarbe |
 | Anzeigen | Immer · Nur wenn hervorgehoben · Nur wenn normal | Immer („Nur bei Alarm“ blendet nur Werte mit Regel aus) |
+
+## Zahl eingeben und Auswahl
+
+Für Einstellungen ohne eigenes Widget, z. B. den Countdown oder das Verhalten nach Stromausfall einer Zigbee-Steckdose. Am besten mit **Anzeige: Wert**, dann steht der aktuelle Wert in der Pille.
+
+| Klick | Öffnet | Schreibt |
+|---|---|---|
+| Zahl eingeben | Zahlenfeld mit − / +, Bereich darunter; Enter oder OK | die Zahl, auf Min/Max begrenzt |
+| Auswahl | Liste der Werte, der aktuelle ist markiert | den gewählten Wert, als Zahl, Text oder `true`/`false` je nach Datenpunkt |
+
+| Feld | Bedeutung | Leer = |
+|---|---|---|
+| Min / Max / Schritt | Grenzen und Schrittweite von − / + | `common.min` / `max` / `step` des Datenpunkts, Schritt sonst `1` |
+| Auswahl | `wert:Text;wert:Text`, z. B. `0:Aus;1:An;2:Wie vorher` | `common.states` des Datenpunkts |
+
+Bei **Auswahl** mit Anzeige „Wert“ steht der Text des aktuellen Werts in der Pille („Wie vorher“ statt `2`). Escape oder ein Klick daneben schließt ohne zu schreiben.
+
+Der Assistent **Gerät hinzufügen** legt solche Einträge selbst an: Einstellungen eines Geräts, die keine eigene Funktion sind (Laufzeiten wie `countdown`, Werte mit fester Auswahl), werden nicht angehakt angeboten und landen bei „Ein Widget“ in der Statuszeile.
 
 Widgets: Schalter, Dimmer, Füllstandsanzeige, RGB-Licht, Thermostat, Raumklima, Rollladen, Fensterkontakt, Binärsensor, Zustandsbild, Wert, Schieberegler, Drehknopf, Auswahl, Datumswähler, Mediaplayer, Klimasteuerung, Alarmanlage, Button, Kamera, Gauge, Energiefluss (evcc), Kalender, Müllabfuhr, Müllabfuhr-Zeitplan, Karte, HTML, Universal-Widget.
 

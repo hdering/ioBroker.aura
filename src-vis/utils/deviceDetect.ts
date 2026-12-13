@@ -128,6 +128,33 @@ const IGNORED_STATE_NAME = /offset|^blocked$|^#|inverted$/i;
 /** Units of a run time; a `level` in one of them is a timer setting (see detectable). */
 const TIME_UNITS = new Set(['ms', 's', 'sec', 'min', 'h']);
 
+/** Most settings offered per device: a zigbee device lists a dozen, most of them rarely wanted. */
+const MAX_SETTINGS = 6;
+
+/** Named choices of a state (common.states, either spelling), at least two. */
+function hasChoices(states: unknown): boolean {
+    if (typeof states === 'string') return states.split(';').filter((p) => p.includes(':')).length >= 2;
+    if (states && typeof states === 'object') return Object.keys(states).length >= 2;
+    return false;
+}
+
+/**
+ * A setting of a device that no part takes (#1098): a run time (zigbee `countdown`, role
+ * `level`, unit s — left out of the detection, see detectable) or a writable value with
+ * named choices (zigbee `indicator_mode`, `power_outage_memory`). Offered unticked, as an
+ * entry of the status row that opens a number field or the choices.
+ */
+function isSetting(id: string, obj: DetectObject | undefined): boolean {
+    const c = obj?.common;
+    if (obj?.type !== 'state' || c?.write !== true || c.read === false) return false;
+    if (IGNORED_STATE_NAME.test(id.slice(id.lastIndexOf('.') + 1))) return false;
+    const role = String(c.role ?? '');
+    if (/^(button|switch|indicator|value)(\.|$)/.test(role)) return false;
+    if (c.type === 'number' && /^level(\.timer(\..*)?)?$/.test(role) && TIME_UNITS.has(String(c.unit ?? '')))
+        return true;
+    return (c.type === 'string' || c.type === 'number') && hasChoices(c.states);
+}
+
 /**
  * Readings under a role the type-detector does not match, and the role it matches:
  * - `value.energy` (zigbee `energy`, kWh): its electricity pattern knows only
@@ -482,6 +509,18 @@ export function detectDevices(
             break;
         }
     }
+    // Settings per root (isSetting), collected once like the channels.
+    const settingsOf = new Map<string, string[]>();
+    for (const id of Object.keys(allObjects)) {
+        if (IGNORED_NAMESPACES.some((ns) => id.startsWith(ns)) || !isSetting(id, allObjects[id])) continue;
+        for (let p = parentId(id); p; p = parentId(p)) {
+            if (!rootSet.has(p)) continue;
+            const list = settingsOf.get(p);
+            if (list) list.push(id);
+            else settingsOf.set(p, [id]);
+            break;
+        }
+    }
     const detector = new ChannelDetector();
     const usedIds: string[] = [];
     /** Value states already in a part — across all devices, so no state is offered twice. */
@@ -582,6 +621,27 @@ export function detectDevices(
             if (channel?.type !== 'channel') continue;
             const label = channelLabel(channel, objectName(channel, lang), rootName);
             if (label) part.label = label;
+        }
+        // Settings no part takes, after the device's functions; only next to them — a device
+        // of settings alone is no device to add.
+        if (parts.length) {
+            const taken = new Set(parts.flatMap((p) => p.states.map((st) => st.id)));
+            const settings = (settingsOf.get(rootId) ?? [])
+                .filter((id) => !taken.has(id) && !usedValues.has(id))
+                .filter((id) => !profile?.ignore.some((r) => r.test(id.slice(rootId.length + 1))))
+                .sort()
+                .slice(0, MAX_SETTINGS);
+            for (const id of settings) {
+                usedValues.add(id);
+                const st = allObjects[id];
+                parts.push({
+                    type: 'setting',
+                    mainId: id,
+                    states: [{ name: 'SET', id, role: st?.common?.role, required: true, indicator: false }],
+                    label: objectName(st, lang, id.slice(id.lastIndexOf('.') + 1)),
+                    optional: true,
+                });
+            }
         }
         const { rooms, funcs } = enumsFor(
             enumIndex,

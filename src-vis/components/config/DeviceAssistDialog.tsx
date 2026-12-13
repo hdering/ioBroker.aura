@@ -33,7 +33,7 @@ import {
     type DeviceCatalog,
     type DeviceCatalogStage,
 } from '../../hooks/deviceObjects';
-import type { DetectedDevice } from '../../utils/deviceDetect';
+import type { DetectedDevice, DetectedPart } from '../../utils/deviceDetect';
 import {
     applyPlacements,
     buildDeviceInsert,
@@ -108,6 +108,9 @@ function writePinnedFilters(f: PinnedFilters | null) {
         /* private mode / quota – the filters just aren't remembered */
     }
 }
+
+/** A function of the device; its settings (countdown, choices) are no kind to list or filter by. */
+const isFunction = (p: DetectedPart) => p.type !== 'setting';
 
 interface Choice {
     on: boolean;
@@ -193,9 +196,11 @@ export function DeviceAssistDialog({
     // Device kinds by their label: rgb, hue and cie are all "Farblicht" to the user.
     const kinds = useMemo(
         () =>
-            [...new Set(allDevices.flatMap((d) => d.parts.map((p) => partLabel(p.kind ?? p.type))))].sort((a, b) =>
-                a.localeCompare(b, lang),
-            ),
+            [
+                ...new Set(
+                    allDevices.flatMap((d) => d.parts.filter(isFunction).map((p) => partLabel(p.kind ?? p.type))),
+                ),
+            ].sort((a, b) => a.localeCompare(b, lang)),
         [allDevices, partLabel, lang],
     );
 
@@ -222,7 +227,7 @@ export function DeviceAssistDialog({
         return allDevices
             .filter((d) => showUnmatched || d.parts.length > 0)
             .filter((d) => !adapter || deviceInstance(d.id) === adapter)
-            .filter((d) => !kind || d.parts.some((p) => partLabel(p.kind ?? p.type) === kind))
+            .filter((d) => !kind || d.parts.some((p) => isFunction(p) && partLabel(p.kind ?? p.type) === kind))
             .filter((d) => !room || d.rooms.includes(room))
             .filter((d) => !func || d.funcs.includes(func))
             .filter((d) => {
@@ -901,7 +906,11 @@ export function DeviceAssistDialog({
                                                         </span>
                                                     ) : (
                                                         [
-                                                            ...new Set(d.parts.map((p) => partLabel(p.kind ?? p.type))),
+                                                            ...new Set(
+                                                                d.parts
+                                                                    .filter(isFunction)
+                                                                    .map((p) => partLabel(p.kind ?? p.type)),
+                                                            ),
                                                         ].map((l) => (
                                                             <span
                                                                 key={l}

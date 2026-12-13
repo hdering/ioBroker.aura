@@ -16,3 +16,5 @@
 # admin news and README; the full list goes to the GitHub release notes. Betas ignore it.
 - feat: Add device - each suggested part can be placed by hand: as its own tile, in the header, in the status row, as a badge on the corner or as the window badge of the first tile; a reading can now also go into the status row or onto a corner badge as a value (#1098)
 - feat: Add device - live preview of the widget or group that will be inserted, with the device's current values; the dialog is wider for it (#1098)
+- feat: Status symbols - two new click actions: "Enter a number" opens a number field with minus/plus (min, max and step from the entry or the datapoint), "Choice" opens the list of values (common.states or own); with display "value" a choice shows its text (#1098)
+- feat: Add device - settings of a device that have no function of their own (a run time such as the zigbee `countdown`, values with fixed choices such as `power_outage_memory`) are offered unticked and go into the status row as number field or choice (#1098)

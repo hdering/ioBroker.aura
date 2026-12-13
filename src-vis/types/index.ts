@@ -1215,7 +1215,11 @@ export interface StatusItem {
     label?: string; // tooltip while active
     labelInactive?: string; // tooltip while inactive
     show?: 'always' | 'active' | 'inactive'; // when the symbol shows; empty = always (statusBadgesAlertOnly reads it as 'active')
-    action?: 'none' | 'toggle'; // 'toggle': a click writes offValue while active, else onValue; empty = none
+    action?: 'none' | 'toggle' | 'set' | 'select'; // 'toggle': a click writes offValue while active, else onValue; 'set': a click opens a number field (min/max/step) and writes the number; 'select': a click opens the choices (states) and writes the picked value; empty = none
+    min?: number; // action 'set': lowest value; empty = common.min of the written datapoint
+    max?: number; // action 'set': highest value; empty = common.max of the written datapoint
+    step?: number; // action 'set': step of the minus/plus buttons; empty = common.step, else 1
+    states?: string; // action 'select': choices as 'value:text;value:text'; empty = common.states of the written datapoint. With display 'value' the entry also shows the text of the current value
     writeDp?: string; // datapoint the click writes; empty = dp (without its JSON path)
     onValue?: string; // value written to become active ("true"/"false"/numbers are typed); empty = true, or 1 on a numeric datapoint
     offValue?: string; // value written to become inactive; empty = false, or 0 on a numeric datapoint
