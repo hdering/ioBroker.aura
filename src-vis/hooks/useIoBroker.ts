@@ -551,9 +551,10 @@ const PROBE_TIMEOUT_MS = 15 * 1000;
  * cuts the WebSocket of a home-screen app moments after it goes to the background,
  * while socket.io keeps reporting `connected`. Waiting the full 15 s there left the
  * phone on old or empty values for up to 20 s after opening Aura (#1039). A live
- * socket answers a single getState in milliseconds, so a short wait is enough.
+ * socket answers a single getState in milliseconds - also over a VPN - so a short
+ * wait is enough; every second of it is a second of refresh bar on each wake-up.
  */
-const WAKE_PROBE_TIMEOUT_MS = 3 * 1000;
+const WAKE_PROBE_TIMEOUT_MS = 1500;
 /** Hidden at least this long counts as a wake-up. */
 const LONG_ABSENCE_MS = 2 * 60 * 1000;
 let lastProbeWasWake = false;
