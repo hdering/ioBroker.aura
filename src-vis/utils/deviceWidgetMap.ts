@@ -25,7 +25,8 @@ import { partState } from './deviceDetect';
 import { detectLockDps, type LockDpEntry } from './lock';
 import { buildDpMap, getProfile } from './climateProfiles';
 
-export type DevicePlacement = 'tile' | 'header' | 'badge' | 'status';
+/** `badge`: the window badge (windowDp); `marker`: a value badge on the corner (options.badges). */
+export type DevicePlacement = 'tile' | 'header' | 'badge' | 'status' | 'marker';
 
 /** `combined`: one tile carries what fits; `separate`: one tile per part. */
 export type DeviceInsertMode = 'combined' | 'separate';
@@ -150,6 +151,18 @@ const STATUS_ICON: Record<string, [string, string]> = {
     smoke: ['mdi:smoke-detector-alert', 'mdi:smoke-detector'],
     generic: ['mdi:checkbox-marked-circle', 'mdi:checkbox-blank-circle-outline'],
     windowcontact: ['mdi:window-open-variant', 'mdi:window-closed-variant'],
+};
+
+/** Status-row icon of a reading moved into the status row (Iconify ids; the header takes Lucide names). */
+const STATUS_VALUE_ICON: Record<string, string> = {
+    Droplets: 'mdi:water-percent',
+    Zap: 'mdi:flash',
+    Gauge: 'mdi:gauge',
+    Percent: 'mdi:percent',
+    Wind: 'mdi:weather-windy',
+    Thermometer: 'mdi:thermometer',
+    Sun: 'mdi:white-balance-sunny',
+    Waves: 'mdi:waves',
 };
 
 /** Widgets that show a window contact as their own badge (windowDp). */
@@ -431,6 +444,25 @@ function partSuggestions(
                 streamUrlDp: id('URL'),
             }),
         );
+    } else if (t === 'setting') {
+        // A run time or a value with named choices (deviceDetect isSetting): choices → enum,
+        // a number → slider; both generic, so the status row takes them.
+        const id = part.mainId;
+        out.push(
+            stateEntries(objects, id).length > 1
+                ? { ...enumSuggestion(objects, part, index, id), fallback: true }
+                : suggestion(
+                      part,
+                      index,
+                      'main',
+                      'slider',
+                      id,
+                      { unit: unitOf(objects, id), ...rangeOf(objects, id) },
+                      {
+                          fallback: true,
+                      },
+                  ),
+        );
     } else if (t === 'electricity') {
         const power = id('ELECTRIC_POWER') ?? id('CONSUMPTION') ?? part.mainId;
         out.push(suggestion(part, index, 'main', 'value', power, { unit: unitOf(objects, power) }));
@@ -515,7 +547,7 @@ function placeOnHost(list: WidgetSuggestion[], mode: DeviceInsertMode): WidgetSu
                     s.placement = 'badge';
                     badge = true;
                 } else if (s.type === 'value') s.placement = 'header';
-                else if (s.type === 'switch' || s.type === 'binarysensor' || s.type === 'windowcontact')
+                else if (s.type === 'switch' || s.type === 'binarysensor' || s.type === 'windowcontact' || settable(s))
                     s.placement = 'status';
             }
         }
@@ -536,7 +568,9 @@ function placeOnHost(list: WidgetSuggestion[], mode: DeviceInsertMode): WidgetSu
  * is; everything else is combined into one tile.
  */
 export function defaultInsertMode(device: DetectedDevice, objects: Objects): DeviceInsertMode {
-    const all = suggestWidgets(device, objects, 'separate');
+    // Settings (countdown, choices) are no control of their own: two Shelly timers made every
+    // plug a group.
+    const all = suggestWidgets(device, objects, 'separate').filter((s) => s.partType !== 'setting');
     const controls = all.filter((s) => s.type !== 'value' && s.type !== 'binarysensor' && s.type !== 'windowcontact');
     // A device of sensors only (six floor heating valves) counts its sensors instead.
     const types = (controls.length ? controls : all.filter((s) => s.type === 'binarysensor')).map((s) => s.type);
@@ -548,8 +582,55 @@ export function defaultInsertMode(device: DetectedDevice, objects: Objects): Dev
  * Without a mode, the device's default (defaultInsertMode).
  */
 export function suggestWidgets(device: DetectedDevice, objects: Objects, mode?: DeviceInsertMode): WidgetSuggestion[] {
-    const list = device.parts.flatMap((part, i) => partSuggestions(objects, device, part, i));
+    let list = device.parts.flatMap((part, i) => partSuggestions(objects, device, part, i));
+    // A setting another widget writes already (the lock's LOCK_TARGET_LEVEL) is no extra entry.
+    const used = new Set<string>();
+    for (const s of list) {
+        if (s.partType === 'setting') continue;
+        used.add(s.datapoint);
+        for (const v of Object.values(s.options)) if (typeof v === 'string') used.add(v);
+    }
+    list = list.filter((s) => s.partType !== 'setting' || !used.has(s.datapoint));
     return placeOnHost(mergeClimate(list), mode ?? defaultInsertMode(device, objects));
+}
+
+/**
+ * A writable number or choice with no widget of its own (the generic slider or enum): it
+ * fits the status row as an entry that opens a number field or the choices on a click.
+ */
+function settable(s: WidgetSuggestion): boolean {
+    return s.fallback && (s.type === 'slider' || (s.type === 'enum' && s.options.showSelect !== false));
+}
+
+/**
+ * Where the user may move a suggestion (#1098): its own tile always; a reading also into
+ * the header or the status row of the first tile, a switch or sensor into the status row, a
+ * window contact also onto the window badge — when the device has a widget that shows one.
+ * A reading can also become a badge on the corner of the first tile (`marker`); a writable
+ * number or choice without a widget of its own an entry of the status row.
+ * Everything else (a dimmer, a slider) can only be a tile.
+ */
+export function placementChoices(s: WidgetSuggestion, list: WidgetSuggestion[]): DevicePlacement[] {
+    if (settable(s)) return ['tile', 'status'];
+    if (s.type === 'value') return ['tile', 'header', 'status', 'marker'];
+    if (s.type === 'switch' || s.type === 'binarysensor') return ['tile', 'status'];
+    if (s.type === 'windowcontact')
+        return list.some((o) => o !== s && WINDOW_HOSTS.has(o.type)) ? ['tile', 'status', 'badge'] : ['tile', 'status'];
+    return ['tile'];
+}
+
+/**
+ * The suggestions with the user's placements where they made one; a placement the
+ * suggestion cannot take keeps the assistant's. New objects — the list is not changed.
+ */
+export function applyPlacements(
+    list: WidgetSuggestion[],
+    chosenPlacement: (s: WidgetSuggestion) => DevicePlacement | undefined,
+): WidgetSuggestion[] {
+    return list.map((s) => {
+        const p = chosenPlacement(s);
+        return p && p !== s.placement && placementChoices(s, list).includes(p) ? { ...s, placement: p } : s;
+    });
 }
 
 /** Battery and reachability of a device, as the common badge options every widget reads. */
@@ -637,10 +718,56 @@ export function buildDeviceInsert(
             return item;
         });
     }
-    const status = extras.filter((s) => s.placement === 'status');
+    // One window badge, and only on a widget that shows one; a second contact, or one the
+    // user moved above another first tile, goes into the status row instead.
+    const badge = WINDOW_HOSTS.has(tiles[0].type) ? extras.find((s) => s.placement === 'badge') : undefined;
+    if (badge) hostOptions.windowDp = badge.datapoint;
+    const status = extras.filter((s) => s.placement === 'status' || (s.placement === 'badge' && s !== badge));
     if (status.length) {
         hostOptions.statusItems = status.map((s, i) => {
             const label = s.title || opts.titleFor?.(s) || s.labelKey;
+            if (s.type === 'value') {
+                // A reading: its value as text, with the icon it would have in the header.
+                const slot = s.labelKey.startsWith('slot.') ? s.labelKey.slice(5) : '';
+                const icon = STATUS_VALUE_ICON[SIDE_ICON[slot] ?? PART_ICON[s.partType] ?? ''];
+                const item: Record<string, unknown> = {
+                    id: `dev-st-${i}`,
+                    dp: s.datapoint,
+                    display: 'value',
+                    label,
+                    labelInactive: label,
+                };
+                if (typeof s.options.unit === 'string') item.unit = s.options.unit;
+                if (icon) item.icon = icon;
+                return item;
+            }
+            if (settable(s)) {
+                // Shows the value; a click opens a number field (slider) or the choices (enum).
+                const item: Record<string, unknown> = {
+                    id: `dev-st-${i}`,
+                    dp: s.datapoint,
+                    display: 'value',
+                    label,
+                    labelInactive: label,
+                    icon: s.type === 'slider' ? 'mdi:tune-variant' : 'mdi:format-list-bulleted',
+                };
+                if (s.type === 'slider') {
+                    item.action = 'set';
+                    if (typeof s.options.unit === 'string') item.unit = s.options.unit;
+                    if (typeof s.options.min === 'number') item.min = s.options.min;
+                    if (typeof s.options.max === 'number') item.max = s.options.max;
+                } else {
+                    item.action = 'select';
+                    const entries = Array.isArray(s.options.entries)
+                        ? (s.options.entries as Array<{ value: string; label: string }>)
+                        : [];
+                    // From common.states already; a text with ';' or ':' would break the
+                    // short form — then the entry reads common.states itself.
+                    if (entries.length && entries.every((e) => !/[;:]/.test(`${e.value}${e.label}`)))
+                        item.states = entries.map((e) => `${e.value}:${e.label}`).join(';');
+                }
+                return item;
+            }
             const look = s.type === 'binarysensor' ? String(s.options.sensorType ?? 'generic') : (s.type as string);
             const [icon, iconInactive] = STATUS_ICON[look] ?? STATUS_ICON.generic;
             const item: Record<string, unknown> = {
@@ -665,8 +792,25 @@ export function buildDeviceInsert(
             return item;
         });
     }
-    const badge = extras.find((s) => s.placement === 'badge');
-    if (badge) hostOptions.windowDp = badge.datapoint;
+
+    // Readings as badges on the corner of the first tile: the value with its unit.
+    const markers = extras.filter((s) => s.placement === 'marker');
+    if (markers.length) {
+        hostOptions.badges = markers.map((s, i) => {
+            const slot = s.labelKey.startsWith('slot.') ? s.labelKey.slice(5) : '';
+            const icon = STATUS_VALUE_ICON[SIDE_ICON[slot] ?? PART_ICON[s.partType] ?? ''];
+            const unit = typeof s.options.unit === 'string' && s.options.unit ? ` ${s.options.unit}` : '';
+            const badge: Record<string, unknown> = {
+                id: `dev-bdg-${i}`,
+                style: 'label',
+                corner: 'top-right',
+                label: `{${s.datapoint}}${unit}`,
+                visibility: 'always',
+            };
+            if (icon) badge.icon = icon;
+            return badge;
+        });
+    }
 
     const toWidget = (s: WidgetSuggestion, i: number, gridPos: WidgetConfig['gridPos'], t: string): WidgetConfig => {
         const w: WidgetConfig = {

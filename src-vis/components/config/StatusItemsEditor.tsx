@@ -333,13 +333,76 @@ function ItemFields({ item, onChange }: { item: StatusItem; onChange: (patch: Pa
                 t('statusItems.action'),
                 <select
                     value={item.action ?? 'none'}
-                    onChange={(e) => onChange({ action: e.target.value === 'toggle' ? 'toggle' : undefined })}
+                    onChange={(e) =>
+                        onChange({
+                            action: e.target.value === 'none' ? undefined : (e.target.value as StatusItem['action']),
+                        })
+                    }
                     className={`${cls} flex-1`}
                     style={inputStyle}
                 >
                     <option value="none">{t('statusItems.actionNone')}</option>
                     <option value="toggle">{t('statusItems.actionToggle')}</option>
+                    <option value="set">{t('statusItems.actionSet')}</option>
+                    <option value="select">{t('statusItems.actionSelect')}</option>
                 </select>,
+            )}
+            {item.action === 'set' && (
+                <div
+                    className="space-y-1.5 pl-2"
+                    style={{ borderLeft: '2px solid color-mix(in srgb, var(--accent) 27%, transparent)' }}
+                >
+                    {row(t('statusItems.writeDp'), dpField('writeDp', t('statusItems.writeDpEmpty')))}
+                    <div className="flex gap-2">
+                        {(['min', 'max', 'step'] as const).map((k) => (
+                            <label key={k} className="flex-1 min-w-0 space-y-0.5">
+                                <span className="text-[10px]" style={{ color: 'var(--text-secondary)' }}>
+                                    {t(`statusItems.${k}`)}
+                                </span>
+                                <input
+                                    type="number"
+                                    data-status-item-field={k}
+                                    value={item[k] ?? ''}
+                                    onChange={(e) => {
+                                        const v = e.target.value.trim();
+                                        onChange({
+                                            [k]: v === '' || !Number.isFinite(Number(v)) ? undefined : Number(v),
+                                        });
+                                    }}
+                                    placeholder={t('statusItems.fromObject')}
+                                    className={`${cls} w-full`}
+                                    style={inputStyle}
+                                />
+                            </label>
+                        ))}
+                    </div>
+                    <p className="text-[9px]" style={{ color: 'var(--text-secondary)' }}>
+                        {t('statusItems.setHint')}
+                    </p>
+                </div>
+            )}
+            {item.action === 'select' && (
+                <div
+                    className="space-y-1.5 pl-2"
+                    style={{ borderLeft: '2px solid color-mix(in srgb, var(--accent) 27%, transparent)' }}
+                >
+                    {row(t('statusItems.writeDp'), dpField('writeDp', t('statusItems.writeDpEmpty')))}
+                    {row(
+                        t('statusItems.states'),
+                        <input
+                            type="text"
+                            data-status-item-field="states"
+                            value={item.states ?? ''}
+                            onChange={(e) => text('states')(e.target.value)}
+                            placeholder={t('statusItems.fromObject')}
+                            className={`${cls} flex-1 font-mono min-w-0`}
+                            style={inputStyle}
+                        />,
+                    )}
+                    <p className="text-[9px]" style={{ color: 'var(--text-secondary)' }}>
+                        {t('statusItems.selectHint')}
+                    </p>
+                </div>
             )}
             {item.action === 'toggle' && (
                 <div

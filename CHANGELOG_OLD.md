@@ -1,5 +1,8 @@
 # Changelog (older entries)
 
+## 1.16.0 (2026-12-03)
+- 🐛 **Bug fix:** Editor - saving while another admin session saved changes in the meantime no longer overwrites them; both sessions' edits are merged (a value changed in both keeps the one being saved); a banner in the admin now tells you when another session saved
+
 ## 1.15.0 (2026-12-03)
 - 🌟 **New feature:** Status overview - layout "Two lines" can mark entries put back with "Later" (chip with the date until when, grey dot), new option `markSnoozed`
 - 🌟 **New feature:** Editor - "Copy / move …" in the widget menu opens a target picker: move or copy a widget into any group (in any tab or layout, nested ones included), out of a group or to another tab; a group child sent to another tab through the menu is now moved instead of copied ([#1066](https://github.com/hdering/ioBroker.aura/issues/1066))

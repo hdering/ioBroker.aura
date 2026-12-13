@@ -8,6 +8,8 @@
 //   - order: own symbols first by default, statusOrder overrides it
 //   - toggle: a click writes the opposite value (typed, 1/0 on numbers, writeDp),
 //     never reaches the tile, asks first with confirmAction, and stays put in the editor
+//   - set / select (#1098): number field with limits from the entry or the object, choices
+//     with their text in the entry, typed writes, Escape, no extra confirm
 //   - custom grid: the 'status-badges' cell carries the own symbol in the same order
 //   - editor: the dialog adds the motion-lock template and reorders the row
 /* global window, document */
@@ -287,6 +289,136 @@ await page.locator('button:text-is("Ja")').last().click();
 await page.waitForTimeout(200);
 w = await writes();
 check('confirmAction: "Ja" writes', w.length === 1 && w[0].val === false, JSON.stringify(w));
+
+// ── Number field and choices (#1098) ─────────────────────────────────────────
+const panel = () => page.locator('[data-aura-status-input]');
+await show(
+    () => ({ statusItems: [item({ action: 'set', display: 'value', unit: 's', min: 0, max: 100, step: 10 })] }),
+    { MOT: 95 },
+);
+await resetWrites();
+await sym().click();
+await panel().waitFor({ timeout: 3000 });
+check(
+    'set: a click opens the number field, nothing written yet',
+    (await writes()).length === 0,
+    JSON.stringify(await writes()),
+);
+check(
+    'set: the field starts at the current value',
+    (await page.locator('[data-aura-status-input-value]').inputValue()) === '95',
+);
+await page.locator('[data-aura-status-input-plus]').click();
+check('set: plus stops at max', (await page.locator('[data-aura-status-input-value]').inputValue()) === '100');
+await page.locator('[data-aura-status-input-minus]').click();
+await page.locator('[data-aura-status-input-minus]').click();
+await page.locator('[data-aura-status-input-ok]').click();
+await page.waitForTimeout(200);
+w = await writes();
+check(
+    'set: OK writes the number, not the tile',
+    w.length === 1 && w[0].id === MOT && w[0].val === 80,
+    JSON.stringify(w),
+);
+check('set: the panel closes', (await panel().count()) === 0);
+
+await show(() => ({ statusItems: [item({ action: 'set', display: 'value', max: 50 })] }), { MOT: 10 });
+await resetWrites();
+await sym().click();
+await page.locator('[data-aura-status-input-value]').fill('70');
+await page.keyboard.press('Enter');
+await page.waitForTimeout(200);
+w = await writes();
+check('set: Enter writes, clamped to max', w.length === 1 && w[0].val === 50, JSON.stringify(w));
+
+await show(() => ({ statusItems: [item({ action: 'set', display: 'value' })] }), { MOT: 10 });
+await resetWrites();
+await sym().click();
+await panel().waitFor({ timeout: 3000 });
+await page.keyboard.press('Escape');
+await page.waitForTimeout(200);
+check(
+    'set: Escape closes without writing',
+    (await panel().count()) === 0 && (await writes()).length === 0,
+    JSON.stringify(await writes()),
+);
+
+// Limits from the object of the datapoint when the entry names none.
+await page.evaluate(
+    (id) =>
+        window.__auraShot.mockObject({
+            [id]: { _id: id, type: 'state', common: { type: 'number', min: 5, max: 9, step: 2, unit: 'min' } },
+        }),
+    `demo.si${run + 1}.MOTION_LOCK`,
+);
+await show(() => ({ statusItems: [item({ action: 'set', display: 'value' })] }), { MOT: 7 });
+await resetWrites();
+await sym().click();
+await panel().waitFor({ timeout: 3000 });
+await page.locator('[data-aura-status-input-plus]').click();
+await page.locator('[data-aura-status-input-plus]').click();
+check('set: step and max from the object', (await page.locator('[data-aura-status-input-value]').inputValue()) === '9');
+check(
+    'set: unit and range from the object',
+    /5\s*–\s*9 min/.test(await panel().innerText()),
+    await panel().innerText(),
+);
+await page.keyboard.press('Escape');
+
+await show(() => ({ statusItems: [item({ action: 'select', display: 'value', states: '0:Aus;1:An;2:Merken' })] }), {
+    MOT: 2,
+});
+check(
+    'select: the entry shows the text of the current value',
+    (await page.locator('[data-aura-status-value]').first().innerText()).includes('Merken'),
+    await page.locator('[data-aura-status-value]').first().innerText(),
+);
+await resetWrites();
+await sym().click();
+await panel().waitFor({ timeout: 3000 });
+check(
+    'select: the current choice is marked',
+    (await page.locator('[data-aura-status-input-choice="2"]').getAttribute('aria-pressed')) === 'true',
+);
+await page.locator('[data-aura-status-input-choice="1"]').click();
+await page.waitForTimeout(200);
+w = await writes();
+check(
+    'select: a choice is written typed (number) and closes',
+    w.length === 1 && w[0].val === 1 && (await panel().count()) === 0,
+    JSON.stringify(w),
+);
+
+// A string state: its choices stay strings, typed by the object.
+await page.evaluate(
+    (id) =>
+        window.__auraShot.mockObject({
+            [id]: { _id: id, type: 'state', common: { type: 'string', states: { 0: 'zero', on: 'ein' } } },
+        }),
+    `demo.si${run + 1}.MOTION_LOCK`,
+);
+await show(() => ({ statusItems: [item({ action: 'select', display: 'value' })] }), { MOT: 'on' });
+check(
+    'select: choices and text from common.states',
+    (await page.locator('[data-aura-status-value]').first().innerText()).includes('ein'),
+    await page.locator('[data-aura-status-value]').first().innerText(),
+);
+await resetWrites();
+await sym().click();
+await page.locator('[data-aura-status-input-choice="0"]').click();
+await page.waitForTimeout(200);
+w = await writes();
+check('select: on a string state "0" stays a string', w.length === 1 && w[0].val === '0', JSON.stringify(w));
+
+await show(() => ({ statusItems: [item({ action: 'set', display: 'value' })], confirmAction: true }), { MOT: 1 });
+await resetWrites();
+await sym().click();
+await panel().waitFor({ timeout: 3000 });
+check(
+    'set + confirmAction: the field is the only step, no extra question',
+    (await page.locator('button:text-is("Ja")').count()) === 0,
+);
+await page.keyboard.press('Escape');
 
 await show(() => ({ statusItems: [item()] }), { MOT: true });
 check('a display-only symbol is no button', (await page.locator('[data-aura-status-item]').count()) === 0);

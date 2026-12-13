@@ -13,7 +13,8 @@
 import { build } from 'esbuild';
 import { pathToFileURL } from 'node:url';
 import { join } from 'node:path';
-import { mkdirSync, rmSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { createRequire } from 'node:module';
 
 const cache = join(process.cwd(), 'node_modules', '.cache');
 mkdirSync(cache, { recursive: true });
@@ -39,6 +40,17 @@ await build({
 });
 const P = await import(pathToFileURL(profBundle).href);
 rmSync(profBundle, { force: true });
+const mapBundle = join(cache, `aura-device-widget-map-${process.pid}.mjs`);
+await build({
+    entryPoints: ['src-vis/utils/deviceWidgetMap.ts'],
+    bundle: true,
+    platform: 'node',
+    format: 'esm',
+    outfile: mapBundle,
+    logLevel: 'error',
+});
+const M = await import(pathToFileURL(mapBundle).href);
+rmSync(mapBundle, { force: true });
 
 let failed = 0;
 const eq = (name, got, want) => {
@@ -292,10 +304,65 @@ eq('partState', D.partState(byId['matter.0.lock1'].parts[0], 'SET')?.id, 'matter
     const [dev] = D.detectDevices(o);
     const socket = dev.parts.find((p) => p.type === 'socket');
     eq(
-        'plug: one socket, no slider for the countdown',
-        dev.parts.map((p) => p.type),
-        ['socket'],
+        'plug: one socket, no slider for the countdown; countdown and choices as settings, unticked',
+        dev.parts.map((p) => [p.type, p.mainId.split('.').pop(), !!p.optional]),
+        [
+            ['socket', 'state', false],
+            ['setting', 'countdown', true],
+            ['setting', 'indicator_mode', true],
+            ['setting', 'power_outage_memory', true],
+        ],
     );
+    {
+        eq(
+            'plug: two choice settings do not make it start as separate widgets',
+            M.defaultInsertMode(dev, o),
+            'combined',
+        );
+        const list = M.suggestWidgets(dev, o, 'combined');
+        eq(
+            'plug combined: settings go into the status row as number field and choices',
+            list.map((s) => [s.type, s.placement, s.primary]),
+            [
+                ['switch', 'tile', true],
+                ['value', 'header', true],
+                ['value', 'header', true],
+                ['slider', 'status', false],
+                ['enum', 'status', false],
+                ['enum', 'status', false],
+            ],
+        );
+        const built = M.buildDeviceInsert(
+            dev,
+            list.map((s) => ({ ...s, primary: true })),
+            { titleFor: (s) => s.labelKey },
+        );
+        eq(
+            'plug: status entries open a number field or the choices',
+            built.widget.options.statusItems?.map((i) => [
+                i.dp.split('.').pop(),
+                i.display,
+                i.action,
+                i.min ?? null,
+                i.max ?? null,
+                i.unit ?? null,
+                i.states ?? null,
+            ]),
+            [
+                ['countdown', 'value', 'set', 0, 43200, 's', null],
+                ['indicator_mode', 'value', 'select', null, null, null, 'off:off;on:on'],
+                ['power_outage_memory', 'value', 'select', null, null, null, 'on:on;off:off'],
+            ],
+        );
+        const { validateWidget } = createRequire(import.meta.url)('../../lib/mcp/validate.js');
+        const schema = JSON.parse(readFileSync('public/ai/aura-widget-schema.json', 'utf8'));
+        const res = validateWidget(built.widget, schema, {});
+        eq(
+            'plug: the widget with set/select entries passes the MCP validator',
+            [...res.errors, ...res.warnings.filter((w) => /liest die Option|unbekannt|unknown/i.test(w))],
+            [],
+        );
+    }
     eq('plug: the switch is the socket', socket?.mainId, 'zigbee.0.a4c138.state');
     eq(
         'plug: power, current, read-only level.voltage and value.energy are its readings',
@@ -307,6 +374,27 @@ eq('partState', D.partState(byId['matter.0.lock1'].parts[0], 'SET')?.id, 'matter
         { ELECTRIC_POWER: 'load_power', CURRENT: 'current', VOLTAGE: 'voltage', CONSUMPTION: 'energy' },
     );
     eq('zigbee model from common.type', P.deviceModel(o['zigbee.0.a4c138']), 'TS011F_plug_3');
+    {
+        // Settings of the installation stay out (#1098): Shelly button/input wiring, power-on state.
+        const sh = {};
+        const put = (id, type, common = {}) =>
+            (sh[id] = { _id: id, type, common: { name: id, ...common }, native: {} });
+        const R = 'shelly.0.SHSW-1#1';
+        put(R, 'device');
+        put(`${R}.Relay0`, 'channel');
+        put(`${R}.Relay0.Switch`, 'state', { role: 'switch', type: 'boolean', read: true, write: true });
+        const timer = { role: 'level.timer', type: 'number', unit: 's', read: true, write: true };
+        put(`${R}.Relay0.AutoTimerOff`, 'state', timer);
+        const choice = { role: 'state', type: 'string', read: true, write: true, states: { a: 'A', b: 'B' } };
+        for (const n of ['ButtonType', 'ButtonReverse', 'InputType', 'InputMode', 'InitialState'])
+            put(`${R}.Relay0.${n}`, 'state', choice);
+        const [shelly] = D.detectDevices(sh);
+        eq(
+            'Shelly: the auto-off timer is a setting, button/input wiring and power-on state are not',
+            shelly.parts.filter((p) => p.type === 'setting').map((p) => p.mainId.split('.').pop()),
+            ['AutoTimerOff'],
+        );
+    }
     eq('objects of the caller keep their role', o['zigbee.0.a4c138.voltage'].common.role, 'level.voltage');
 
     // A slider whose ACTUAL is some other number below the device: no feedback of the SET.

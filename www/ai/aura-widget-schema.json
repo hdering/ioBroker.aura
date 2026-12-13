@@ -1,7 +1,7 @@
 {
   "$meta": {
     "name": "AURA widget schema",
-    "auraVersion": "1.22.7",
+    "auraVersion": "1.22.8",
     "generator": "tools/schema/gen-widget-schema.mjs",
     "purpose": "Describes every AURA widget type so a JSON widget/tab config can be generated and pasted into the dashboard editor (\"Widget importieren\").",
     "usage": [
@@ -663,9 +663,27 @@
           "type": "string",
           "enum": [
             "none",
-            "toggle"
+            "toggle",
+            "set",
+            "select"
           ],
-          "description": "'toggle': a click writes offValue while active, else onValue; empty = none"
+          "description": "'toggle': a click writes offValue while active, else onValue; 'set': a click opens a number field (min/max/step) and writes the number; 'select': a click opens the choices (states) and writes the picked value; empty = none"
+        },
+        "min": {
+          "type": "number",
+          "description": "action 'set': lowest value; empty = common.min of the written datapoint"
+        },
+        "max": {
+          "type": "number",
+          "description": "action 'set': highest value; empty = common.max of the written datapoint"
+        },
+        "step": {
+          "type": "number",
+          "description": "action 'set': step of the minus/plus buttons; empty = common.step, else 1"
+        },
+        "states": {
+          "type": "string",
+          "description": "action 'select': choices as 'value:text;value:text'; empty = common.states of the written datapoint. With display 'value' the entry also shows the text of the current value"
         },
         "writeDp": {
           "type": "string",
@@ -20023,7 +20041,7 @@
         "lockBlockDp": {
           "type": "string",
           "default": "",
-          "description": "Sperre fürs Verriegeln (#1092): meist der Türkontakt. Solange er „offen“ meldet (lockBlockValues), ist „Verriegeln“ gesperrt bzw. fragt nach (lockBlockMode), und die zweite Zeile zeigt „Tür offen“. Unabhängig von windowDp, das nur das Status-Symbol zeigt.",
+          "description": "Sperre fürs Verriegeln (#1092): meist der Türkontakt. Solange er „offen“ meldet (lockBlockValues), ist „Verriegeln“ gesperrt bzw. fragt nach (lockBlockMode), und die zweite Zeile (compact: die Zustandszeile) zeigt „Tür offen“. Unabhängig von windowDp, das nur das Status-Symbol zeigt.",
           "datapoint": true
         },
         "lockBlockMode": {

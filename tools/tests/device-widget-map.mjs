@@ -385,6 +385,108 @@ console.log('combined or separate');
     );
 }
 
+console.log('placement chosen by the user (#1098)');
+{
+    const BSM = 'hm-rpc.1.000860C9A3A241';
+    const list = M.suggestWidgets(devices[BSM], objects, 'combined');
+    eq(
+        'choices: a reading header/status/tile, a switch status/tile',
+        list.map((s) => [s.type, M.placementChoices(s, list)]),
+        [
+            ['switch', ['tile', 'status']],
+            ['value', ['tile', 'header', 'status', 'marker']],
+            ['value', ['tile', 'header', 'status', 'marker']],
+        ],
+    );
+    const pick = { '1:ELECTRIC_POWER': 'status', '1:CONSUMPTION': 'tile' };
+    const moved = M.applyPlacements(list, (s) => pick[s.key.replace(/^\d+:/, '1:')]);
+    eq(
+        'the list itself is not changed',
+        list.map((s) => s.placement),
+        ['tile', 'header', 'header'],
+    );
+    eq(
+        'placements applied',
+        moved.map((s) => s.placement),
+        ['tile', 'status', 'tile'],
+    );
+    const built = M.buildDeviceInsert(devices[BSM], moved, { titleFor: (s) => s.labelKey });
+    const host = built.groupDefs['dev-def']?.[0];
+    eq(
+        'power as a value in the status row, with an Iconify icon',
+        host?.options.statusItems?.map((i) => [tail(i.dp), i.display, i.unit, i.icon]),
+        [['POWER', 'value', 'W', 'mdi:flash']],
+    );
+    eq(
+        'energy a tile of its own: a group of two',
+        built.groupDefs['dev-def']?.map((w) => w.type),
+        ['switch', 'value'],
+    );
+    const res = validateWidget(host, schema, {});
+    eq(
+        '… the host passes the MCP validator',
+        [...res.errors, ...res.warnings.filter((w) => /liest die Option|unbekannt|unknown/i.test(w))],
+        [],
+    );
+    eq(
+        'a placement the suggestion cannot take is ignored',
+        M.applyPlacements(list, (s) => (s.type === 'switch' ? 'header' : undefined)).map((s) => s.placement),
+        ['tile', 'header', 'header'],
+    );
+
+    const asBadge = M.buildDeviceInsert(
+        devices[BSM],
+        M.applyPlacements(list, (s) => (s.type === 'value' ? 'marker' : undefined)),
+    );
+    eq(
+        'readings as badges on the corner: label with the value and unit',
+        [
+            asBadge.widget.type,
+            asBadge.widget.options.headerItems ?? null,
+            asBadge.widget.options.badges?.map((b) => [
+                b.style,
+                b.corner,
+                b.label.replace(/\{.*\.(\w+)\}/, '{$1}'),
+                b.icon ?? null,
+            ]),
+        ],
+        [
+            'switch',
+            null,
+            [
+                ['label', 'top-right', '{POWER} W', 'mdi:flash'],
+                ['label', 'top-right', '{ENERGY_COUNTER} Wh', 'mdi:gauge'],
+            ],
+        ],
+    );
+    const bres = validateWidget(asBadge.widget, schema, {});
+    eq(
+        '… passes the MCP validator',
+        [...bres.errors, ...bres.warnings.filter((w) => /liest die Option|unbekannt|unknown/i.test(w))],
+        [],
+    );
+
+    const WTH2 = 'hm-rpc.1.000A95699C7334';
+    const wl = M.suggestWidgets(devices[WTH2], objects, 'combined');
+    eq(
+        'window contact next to a thermostat: badge offered',
+        M.placementChoices(
+            wl.find((s) => s.type === 'windowcontact'),
+            wl,
+        ),
+        ['tile', 'status', 'badge'],
+    );
+    const toStatus = M.buildDeviceInsert(
+        devices[WTH2],
+        M.applyPlacements(wl, (s) => (s.type === 'windowcontact' ? 'status' : undefined)),
+    );
+    eq(
+        'window moved to the status row: no badge, a status entry',
+        [toStatus.widget.options.windowDp ?? null, toStatus.widget.options.statusItems?.map((i) => tail(i.dp))],
+        [null, ['WINDOW_STATE']],
+    );
+}
+
 console.log('every built insert passes the MCP validator');
 for (const d of Object.values(devices)) {
     const all = M.suggestWidgets(d, objects);
@@ -442,9 +544,12 @@ console.log('\nHmIP-DLD');
     add(`${L}.2.ACCESS_AUTHORIZATION`, 'state', '', { role: '', type: 'number', read: true, write: true });
     const [dld] = D.detectDevices(o);
     eq(
-        'one lock part on LOCK_STATE',
+        'one lock part on LOCK_STATE (its target level a setting the lock widget takes, see below)',
         dld?.parts.map((p) => [p.type, tail(p.mainId)]),
-        [['lock', 'LOCK_STATE']],
+        [
+            ['lock', 'LOCK_STATE'],
+            ['setting', 'LOCK_TARGET_LEVEL'],
+        ],
     );
     const ls = M.suggestWidgets(dld, o);
     eq(

@@ -2300,7 +2300,7 @@ export const WIDGET_OPTION_NOTES = {
         lockBlockDp: {
             description:
                 'Sperre fürs Verriegeln (#1092): meist der Türkontakt. Solange er „offen“ meldet (lockBlockValues), ' +
-                'ist „Verriegeln“ gesperrt bzw. fragt nach (lockBlockMode), und die zweite Zeile zeigt „Tür offen“. ' +
+                'ist „Verriegeln“ gesperrt bzw. fragt nach (lockBlockMode), und die zweite Zeile (compact: die Zustandszeile) zeigt „Tür offen“. ' +
                 'Unabhängig von windowDp, das nur das Status-Symbol zeigt.',
         },
         lockBlockValues: {
