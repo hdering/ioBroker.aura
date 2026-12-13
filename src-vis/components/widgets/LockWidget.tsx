@@ -356,9 +356,20 @@ export function LockWidget({ config }: WidgetProps) {
                             {config.title}
                         </p>
                     )}
-                    {showLabel && (
-                        <p className="aura-widget-value text-xs font-semibold truncate" style={{ color: look.color }}>
-                            {stateLabel}
+                    {/* No second line here: an open door joins the state line (#1092). */}
+                    {(showLabel || doorOpen) && (
+                        // The hint keeps its width; a narrow tile shortens the state text instead.
+                        <p
+                            className="aura-widget-value text-xs font-semibold flex min-w-0 whitespace-pre"
+                            style={{ color: look.color }}
+                        >
+                            {showLabel && <span className="truncate min-w-0">{stateLabel}</span>}
+                            {doorOpen && (
+                                <span data-aura-lock-door="" className="shrink-0" style={{ color: lastColor }}>
+                                    {showLabel && stateLabel ? ' · ' : ''}
+                                    {t('lock.doorOpen')}
+                                </span>
+                            )}
                         </p>
                     )}
                 </div>

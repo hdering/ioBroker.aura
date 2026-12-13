@@ -406,6 +406,16 @@ eq(
     [[`${IL}.SET`, false]],
 );
 
+id = await show({ [`${IL}.ACTUAL`]: true, [`${IL}.DOOR`]: true }, `${IL}.ACTUAL`, ilOpts, 'compact', 2);
+const door = await page.evaluate((w) => {
+    const el = document.querySelector(`.aura-widget-${w} [data-aura-lock-door]`);
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return { text: el.textContent.trim(), clipped: el.scrollWidth > Math.ceil(r.width) };
+}, id);
+eq('interlock compact: "Tür offen" in the state line, not cut', door, { text: '· Tür offen', clipped: false });
+await shot(id, 'interlock-compact');
+
 eq('no page errors', pageErrors, []);
 await browser.close();
 const failed = results.filter((r) => !r.ok).length;
