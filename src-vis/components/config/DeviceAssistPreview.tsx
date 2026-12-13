@@ -97,7 +97,7 @@ export function DeviceAssistPreview({
     const scale = avail > 0 ? Math.min(1, avail / width, maxHeight / height) : 1;
 
     return (
-        <div ref={boxRef} data-aura-device-preview style={{ width: '100%' }}>
+        <div ref={boxRef} data-aura-device-preview={config.widget.type} style={{ width: '100%' }}>
             <div style={{ width: width * scale, height: height * scale, overflow: 'hidden' }}>
                 <div
                     ref={inertRef}

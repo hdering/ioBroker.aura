@@ -264,6 +264,15 @@ try {
     await page.waitForTimeout(300);
     eq('preview: the group with its three tiles', await previewTiles(), 3);
     await dlg.locator('[data-aura-device-mode="combined"]').click();
+    await page.waitForTimeout(300);
+    eq(
+        'preview: back to one tile after switching to combined',
+        [await previewTiles(), await preview.getAttribute('data-aura-device-preview')],
+        [0, 'switch'],
+    );
+    if (process.env.AURA_SHOT_DIR) {
+        await dlg.screenshot({ path: `${process.env.AURA_SHOT_DIR}/device-assist-back.png` });
+    }
     // Placement per row: power from the header into the status row, shown there as a value.
     const powerSelect = dlg.locator('[data-suggestion-type="value"] [data-aura-device-placement]').first();
     eq(
