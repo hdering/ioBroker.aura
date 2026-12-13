@@ -374,6 +374,27 @@ eq('partState', D.partState(byId['matter.0.lock1'].parts[0], 'SET')?.id, 'matter
         { ELECTRIC_POWER: 'load_power', CURRENT: 'current', VOLTAGE: 'voltage', CONSUMPTION: 'energy' },
     );
     eq('zigbee model from common.type', P.deviceModel(o['zigbee.0.a4c138']), 'TS011F_plug_3');
+    {
+        // Settings of the installation stay out (#1098): Shelly button/input wiring, power-on state.
+        const sh = {};
+        const put = (id, type, common = {}) =>
+            (sh[id] = { _id: id, type, common: { name: id, ...common }, native: {} });
+        const R = 'shelly.0.SHSW-1#1';
+        put(R, 'device');
+        put(`${R}.Relay0`, 'channel');
+        put(`${R}.Relay0.Switch`, 'state', { role: 'switch', type: 'boolean', read: true, write: true });
+        const timer = { role: 'level.timer', type: 'number', unit: 's', read: true, write: true };
+        put(`${R}.Relay0.AutoTimerOff`, 'state', timer);
+        const choice = { role: 'state', type: 'string', read: true, write: true, states: { a: 'A', b: 'B' } };
+        for (const n of ['ButtonType', 'ButtonReverse', 'InputType', 'InputMode', 'InitialState'])
+            put(`${R}.Relay0.${n}`, 'state', choice);
+        const [shelly] = D.detectDevices(sh);
+        eq(
+            'Shelly: the auto-off timer is a setting, button/input wiring and power-on state are not',
+            shelly.parts.filter((p) => p.type === 'setting').map((p) => p.mainId.split('.').pop()),
+            ['AutoTimerOff'],
+        );
+    }
     eq('objects of the caller keep their role', o['zigbee.0.a4c138.voltage'].common.role, 'level.voltage');
 
     // A slider whose ACTUAL is some other number below the device: no feedback of the SET.

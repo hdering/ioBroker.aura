@@ -131,6 +131,14 @@ const TIME_UNITS = new Set(['ms', 's', 'sec', 'min', 'h']);
 /** Most settings offered per device: a zigbee device lists a dozen, most of them rarely wanted. */
 const MAX_SETTINGS = 6;
 
+/**
+ * Settings made once when the device is installed, not on a dashboard: how a Shelly's
+ * input or button is wired and what the relay does after a power cut, Homematic's
+ * heating/cooling switch (cooling on a heating thermostat) and the door lock's options.
+ * Seen on a real installation (#1098): 15 Shelly relays offered ButtonType and ButtonReverse.
+ */
+const SETUP_SETTING = /^(ButtonType|ButtonReverse|InputType|InputMode|InitialState|HEATING_COOLING|WP_OPTIONS)$/i;
+
 /** Named choices of a state (common.states, either spelling), at least two. */
 function hasChoices(states: unknown): boolean {
     if (typeof states === 'string') return states.split(';').filter((p) => p.includes(':')).length >= 2;
@@ -147,7 +155,8 @@ function hasChoices(states: unknown): boolean {
 function isSetting(id: string, obj: DetectObject | undefined): boolean {
     const c = obj?.common;
     if (obj?.type !== 'state' || c?.write !== true || c.read === false) return false;
-    if (IGNORED_STATE_NAME.test(id.slice(id.lastIndexOf('.') + 1))) return false;
+    const name = id.slice(id.lastIndexOf('.') + 1);
+    if (IGNORED_STATE_NAME.test(name) || SETUP_SETTING.test(name)) return false;
     const role = String(c.role ?? '');
     if (/^(button|switch|indicator|value)(\.|$)/.test(role)) return false;
     if (c.type === 'number' && /^level(\.timer(\..*)?)?$/.test(role) && TIME_UNITS.has(String(c.unit ?? '')))
