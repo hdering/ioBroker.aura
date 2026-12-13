@@ -15,3 +15,5 @@
 # (about 10 bullets, same style). The stable release then puts only the summary into the
 # admin news and README; the full list goes to the GitHub release notes. Betas ignore it.
 - feat: Lock - an optional door contact can block locking while the door is open, or ask before locking; the widget shows "Door open" (#1092)
+- fix: Add device - zigbee plugs with a countdown (e.g. BlitzWolf BW-SHP15 / TS011F_plug_3) are offered as a socket with power, current, voltage and energy again, instead of a slider on the countdown; a run time in seconds or minutes is no longer offered as a slider, and a slider no longer takes an unrelated number as its actual value (#1098)
+- fix: Add device - the feedback names the model of zigbee devices, and "Copy" works over plain HTTP as well (#1098)
