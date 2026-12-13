@@ -152,6 +152,18 @@ const STATUS_ICON: Record<string, [string, string]> = {
     windowcontact: ['mdi:window-open-variant', 'mdi:window-closed-variant'],
 };
 
+/** Status-row icon of a reading moved into the status row (Iconify ids; the header takes Lucide names). */
+const STATUS_VALUE_ICON: Record<string, string> = {
+    Droplets: 'mdi:water-percent',
+    Zap: 'mdi:flash',
+    Gauge: 'mdi:gauge',
+    Percent: 'mdi:percent',
+    Wind: 'mdi:weather-windy',
+    Thermometer: 'mdi:thermometer',
+    Sun: 'mdi:white-balance-sunny',
+    Waves: 'mdi:waves',
+};
+
 /** Widgets that show a window contact as their own badge (windowDp). */
 const WINDOW_HOSTS = new Set<WidgetType>(['thermostat', 'climate', 'shutter']);
 
@@ -552,6 +564,34 @@ export function suggestWidgets(device: DetectedDevice, objects: Objects, mode?: 
     return placeOnHost(mergeClimate(list), mode ?? defaultInsertMode(device, objects));
 }
 
+/**
+ * Where the user may move a suggestion (#1098): its own tile always; a reading also into
+ * the header or the status row of the first tile, a switch or sensor into the status row, a
+ * window contact also onto the window badge — when the device has a widget that shows one.
+ * Everything else (a dimmer, a slider) can only be a tile.
+ */
+export function placementChoices(s: WidgetSuggestion, list: WidgetSuggestion[]): DevicePlacement[] {
+    if (s.type === 'value') return ['tile', 'header', 'status'];
+    if (s.type === 'switch' || s.type === 'binarysensor') return ['tile', 'status'];
+    if (s.type === 'windowcontact')
+        return list.some((o) => o !== s && WINDOW_HOSTS.has(o.type)) ? ['tile', 'status', 'badge'] : ['tile', 'status'];
+    return ['tile'];
+}
+
+/**
+ * The suggestions with the user's placements where they made one; a placement the
+ * suggestion cannot take keeps the assistant's. New objects — the list is not changed.
+ */
+export function applyPlacements(
+    list: WidgetSuggestion[],
+    chosenPlacement: (s: WidgetSuggestion) => DevicePlacement | undefined,
+): WidgetSuggestion[] {
+    return list.map((s) => {
+        const p = chosenPlacement(s);
+        return p && p !== s.placement && placementChoices(s, list).includes(p) ? { ...s, placement: p } : s;
+    });
+}
+
 /** Battery and reachability of a device, as the common badge options every widget reads. */
 export function deviceStatusOptions(device: DetectedDevice): Record<string, unknown> {
     const out: Record<string, unknown> = {};
@@ -637,10 +677,29 @@ export function buildDeviceInsert(
             return item;
         });
     }
-    const status = extras.filter((s) => s.placement === 'status');
+    // One window badge, and only on a widget that shows one; a second contact, or one the
+    // user moved above another first tile, goes into the status row instead.
+    const badge = WINDOW_HOSTS.has(tiles[0].type) ? extras.find((s) => s.placement === 'badge') : undefined;
+    if (badge) hostOptions.windowDp = badge.datapoint;
+    const status = extras.filter((s) => s.placement === 'status' || (s.placement === 'badge' && s !== badge));
     if (status.length) {
         hostOptions.statusItems = status.map((s, i) => {
             const label = s.title || opts.titleFor?.(s) || s.labelKey;
+            if (s.type === 'value') {
+                // A reading: its value as text, with the icon it would have in the header.
+                const slot = s.labelKey.startsWith('slot.') ? s.labelKey.slice(5) : '';
+                const icon = STATUS_VALUE_ICON[SIDE_ICON[slot] ?? PART_ICON[s.partType] ?? ''];
+                const item: Record<string, unknown> = {
+                    id: `dev-st-${i}`,
+                    dp: s.datapoint,
+                    display: 'value',
+                    label,
+                    labelInactive: label,
+                };
+                if (typeof s.options.unit === 'string') item.unit = s.options.unit;
+                if (icon) item.icon = icon;
+                return item;
+            }
             const look = s.type === 'binarysensor' ? String(s.options.sensorType ?? 'generic') : (s.type as string);
             const [icon, iconInactive] = STATUS_ICON[look] ?? STATUS_ICON.generic;
             const item: Record<string, unknown> = {
@@ -665,8 +724,6 @@ export function buildDeviceInsert(
             return item;
         });
     }
-    const badge = extras.find((s) => s.placement === 'badge');
-    if (badge) hostOptions.windowDp = badge.datapoint;
 
     const toWidget = (s: WidgetSuggestion, i: number, gridPos: WidgetConfig['gridPos'], t: string): WidgetConfig => {
         const w: WidgetConfig = {

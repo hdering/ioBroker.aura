@@ -255,9 +255,39 @@ try {
     eq('one switch, not three virtual channels', await types(), ['switch', 'value', 'value']);
     eq('starts combined', await pressed(), ['combined']);
     eq('combined: one tile', await result(), 'single');
+    // Live preview (#1098): the real widget, redrawn with every choice.
+    const preview = dlg.locator('[data-aura-device-preview]');
+    const previewTiles = () => preview.locator('.react-grid-item').count();
+    eq('preview: one tile, no inner grid', await previewTiles(), 0);
     await dlg.locator('[data-aura-device-mode="separate"]').click();
     eq('separate: a group', await result(), 'group');
+    await page.waitForTimeout(300);
+    eq('preview: the group with its three tiles', await previewTiles(), 3);
     await dlg.locator('[data-aura-device-mode="combined"]').click();
+    // Placement per row: power from the header into the status row, shown there as a value.
+    const powerSelect = dlg.locator('[data-suggestion-type="value"] [data-aura-device-placement]').first();
+    eq(
+        'placement: a reading offers tile, header and status row',
+        await powerSelect.locator('option').evaluateAll((os) => os.map((o) => o.value)),
+        ['tile', 'header', 'status'],
+    );
+    eq('placement: starts in the header', await powerSelect.inputValue(), 'header');
+    eq('preview: no value in the status row yet', await preview.locator('[data-aura-status-value]').count(), 0);
+    await powerSelect.selectOption('status');
+    await preview.locator('[data-aura-status-value]').first().waitFor({ timeout: 5000 });
+    eq('preview: power now a value in the status row', await preview.locator('[data-aura-status-value]').count(), 1);
+    eq('still one tile', await result(), 'single');
+    check(
+        'the preview cannot be clicked',
+        await preview
+            .locator('[inert]')
+            .count()
+            .then((n) => n === 1),
+    );
+    if (process.env.AURA_SHOT_DIR) {
+        await dlg.screenshot({ path: `${process.env.AURA_SHOT_DIR}/device-assist-preview.png` });
+    }
+    await powerSelect.selectOption('header');
     await dlg.locator('[data-aura-device-insert]').click();
     await dlg.waitFor({ state: 'detached', timeout: 5000 });
     // The inserted widget renders a tick after the dialog closes.
