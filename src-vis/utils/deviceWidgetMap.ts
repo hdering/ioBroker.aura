@@ -25,7 +25,8 @@ import { partState } from './deviceDetect';
 import { detectLockDps, type LockDpEntry } from './lock';
 import { buildDpMap, getProfile } from './climateProfiles';
 
-export type DevicePlacement = 'tile' | 'header' | 'badge' | 'status';
+/** `badge`: the window badge (windowDp); `marker`: a value badge on the corner (options.badges). */
+export type DevicePlacement = 'tile' | 'header' | 'badge' | 'status' | 'marker';
 
 /** `combined`: one tile carries what fits; `separate`: one tile per part. */
 export type DeviceInsertMode = 'combined' | 'separate';
@@ -568,10 +569,11 @@ export function suggestWidgets(device: DetectedDevice, objects: Objects, mode?: 
  * Where the user may move a suggestion (#1098): its own tile always; a reading also into
  * the header or the status row of the first tile, a switch or sensor into the status row, a
  * window contact also onto the window badge — when the device has a widget that shows one.
+ * A reading can also become a badge on the corner of the first tile (`marker`).
  * Everything else (a dimmer, a slider) can only be a tile.
  */
 export function placementChoices(s: WidgetSuggestion, list: WidgetSuggestion[]): DevicePlacement[] {
-    if (s.type === 'value') return ['tile', 'header', 'status'];
+    if (s.type === 'value') return ['tile', 'header', 'status', 'marker'];
     if (s.type === 'switch' || s.type === 'binarysensor') return ['tile', 'status'];
     if (s.type === 'windowcontact')
         return list.some((o) => o !== s && WINDOW_HOSTS.has(o.type)) ? ['tile', 'status', 'badge'] : ['tile', 'status'];
@@ -722,6 +724,25 @@ export function buildDeviceInsert(
             // HmIP window states: 0 closed, 1 tilted, 2 open.
             if (s.type === 'windowcontact' && s.options.statePreset === 'hmip') item.activeValues = '1,2';
             return item;
+        });
+    }
+
+    // Readings as badges on the corner of the first tile: the value with its unit.
+    const markers = extras.filter((s) => s.placement === 'marker');
+    if (markers.length) {
+        hostOptions.badges = markers.map((s, i) => {
+            const slot = s.labelKey.startsWith('slot.') ? s.labelKey.slice(5) : '';
+            const icon = STATUS_VALUE_ICON[SIDE_ICON[slot] ?? PART_ICON[s.partType] ?? ''];
+            const unit = typeof s.options.unit === 'string' && s.options.unit ? ` ${s.options.unit}` : '';
+            const badge: Record<string, unknown> = {
+                id: `dev-bdg-${i}`,
+                style: 'label',
+                corner: 'top-right',
+                label: `{${s.datapoint}}${unit}`,
+                visibility: 'always',
+            };
+            if (icon) badge.icon = icon;
+            return badge;
         });
     }
 

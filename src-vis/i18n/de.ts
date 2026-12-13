@@ -2910,8 +2910,9 @@ export const de = {
     'deviceAssist.placeOpt.status': 'Statuszeile',
     'deviceAssist.placeOpt.statusToggle': 'Statuszeile (schaltbar)',
     'deviceAssist.placeOpt.badge': 'Fenster-Badge',
+    'deviceAssist.placeOpt.marker': 'Badge',
     'deviceAssist.placeHint':
-        'Wohin dieser Teil kommt: eine eigene Kachel, oder in die Kopfzeile, die Statuszeile oder als Fenster-Badge der ersten Kachel.',
+        'Wohin dieser Teil kommt: eine eigene Kachel, oder in die Kopfzeile, die Statuszeile, als Badge an der Ecke oder als Fenster-Badge der ersten Kachel.',
     'deviceAssist.preview': 'Vorschau',
     'deviceAssist.previewHint':
         'So wird das Gerät eingefügt, mit den aktuellen Werten. In der Vorschau lässt sich nichts schalten.',

@@ -276,9 +276,9 @@ try {
     // Placement per row: power from the header into the status row, shown there as a value.
     const powerSelect = dlg.locator('[data-suggestion-type="value"] [data-aura-device-placement]').first();
     eq(
-        'placement: a reading offers tile, header and status row',
+        'placement: a reading offers tile, header, status row and badge',
         await powerSelect.locator('option').evaluateAll((os) => os.map((o) => o.value)),
-        ['tile', 'header', 'status'],
+        ['tile', 'header', 'status', 'marker'],
     );
     eq('placement: starts in the header', await powerSelect.inputValue(), 'header');
     eq('preview: no value in the status row yet', await preview.locator('[data-aura-status-value]').count(), 0);
@@ -295,6 +295,20 @@ try {
     );
     if (process.env.AURA_SHOT_DIR) {
         await dlg.screenshot({ path: `${process.env.AURA_SHOT_DIR}/device-assist-preview.png` });
+    }
+    // As a badge on the corner: drawn in the preview, not clipped by its frame.
+    await powerSelect.selectOption('marker');
+    const badge = preview.locator('.aura-badge-corner').first();
+    await badge.waitFor({ timeout: 5000 });
+    check('preview: power as a corner badge', /W/.test(await badge.innerText()));
+    const inside = await badge.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const f = el.closest('[data-aura-device-preview]').firstElementChild.getBoundingClientRect();
+        return r.top >= f.top && r.right <= f.right;
+    });
+    check('… not cut off by the preview frame', inside);
+    if (process.env.AURA_SHOT_DIR) {
+        await dlg.screenshot({ path: `${process.env.AURA_SHOT_DIR}/device-assist-badge.png` });
     }
     await powerSelect.selectOption('header');
     await dlg.locator('[data-aura-device-insert]').click();

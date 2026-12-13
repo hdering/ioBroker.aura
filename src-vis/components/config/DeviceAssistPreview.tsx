@@ -18,6 +18,8 @@ import { WidgetFrame } from '../layout/WidgetFrame';
  */
 
 const DEFAULT_GAP = 10;
+/** Room around the widget: corner badges stick out over its edge. */
+const PAD = 12;
 const NOOP = () => {};
 const PREFIX = 'device-assist-preview-';
 let previewSeq = 0;
@@ -92,8 +94,8 @@ export function DeviceAssistPreview({
 
     if (!config) return <div ref={boxRef} />;
     const { w, h } = config.widget.gridPos;
-    const width = w * colW + (w - 1) * gap;
-    const height = h * rowH + (h - 1) * gap;
+    const width = w * colW + (w - 1) * gap + 2 * PAD;
+    const height = h * rowH + (h - 1) * gap + 2 * PAD;
     const scale = avail > 0 ? Math.min(1, avail / width, maxHeight / height) : 1;
 
     return (
@@ -105,6 +107,8 @@ export function DeviceAssistPreview({
                     style={{
                         width,
                         height,
+                        padding: PAD,
+                        boxSizing: 'border-box',
                         transform: scale < 1 ? `scale(${scale})` : undefined,
                         transformOrigin: 'top left',
                         pointerEvents: 'none',

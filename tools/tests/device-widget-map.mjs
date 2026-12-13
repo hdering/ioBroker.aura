@@ -394,8 +394,8 @@ console.log('placement chosen by the user (#1098)');
         list.map((s) => [s.type, M.placementChoices(s, list)]),
         [
             ['switch', ['tile', 'status']],
-            ['value', ['tile', 'header', 'status']],
-            ['value', ['tile', 'header', 'status']],
+            ['value', ['tile', 'header', 'status', 'marker']],
+            ['value', ['tile', 'header', 'status', 'marker']],
         ],
     );
     const pick = { '1:ELECTRIC_POWER': 'status', '1:CONSUMPTION': 'tile' };
@@ -432,6 +432,38 @@ console.log('placement chosen by the user (#1098)');
         'a placement the suggestion cannot take is ignored',
         M.applyPlacements(list, (s) => (s.type === 'switch' ? 'header' : undefined)).map((s) => s.placement),
         ['tile', 'header', 'header'],
+    );
+
+    const asBadge = M.buildDeviceInsert(
+        devices[BSM],
+        M.applyPlacements(list, (s) => (s.type === 'value' ? 'marker' : undefined)),
+    );
+    eq(
+        'readings as badges on the corner: label with the value and unit',
+        [
+            asBadge.widget.type,
+            asBadge.widget.options.headerItems ?? null,
+            asBadge.widget.options.badges?.map((b) => [
+                b.style,
+                b.corner,
+                b.label.replace(/\{.*\.(\w+)\}/, '{$1}'),
+                b.icon ?? null,
+            ]),
+        ],
+        [
+            'switch',
+            null,
+            [
+                ['label', 'top-right', '{POWER} W', 'mdi:flash'],
+                ['label', 'top-right', '{ENERGY_COUNTER} Wh', 'mdi:gauge'],
+            ],
+        ],
+    );
+    const bres = validateWidget(asBadge.widget, schema, {});
+    eq(
+        '… passes the MCP validator',
+        [...bres.errors, ...bres.warnings.filter((w) => /liest die Option|unbekannt|unknown/i.test(w))],
+        [],
     );
 
     const WTH2 = 'hm-rpc.1.000A95699C7334';

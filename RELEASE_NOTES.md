@@ -14,5 +14,5 @@
 # Long list before a stable release: put a '## Summary' block above an '## All changes' heading
 # (about 10 bullets, same style). The stable release then puts only the summary into the
 # admin news and README; the full list goes to the GitHub release notes. Betas ignore it.
-- feat: Add device - each suggested part can be placed by hand: as its own tile, in the header, in the status row or as the window badge of the first tile; a reading can now also go into the status row as a value (#1098)
+- feat: Add device - each suggested part can be placed by hand: as its own tile, in the header, in the status row, as a badge on the corner or as the window badge of the first tile; a reading can now also go into the status row or onto a corner badge as a value (#1098)
 - feat: Add device - live preview of the widget or group that will be inserted, with the device's current values; the dialog is wider for it (#1098)

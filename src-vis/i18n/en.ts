@@ -2876,8 +2876,9 @@ export const en: Record<TranslationKey, string> = {
     'deviceAssist.placeOpt.status': 'Status row',
     'deviceAssist.placeOpt.statusToggle': 'Status row (switchable)',
     'deviceAssist.placeOpt.badge': 'Window badge',
+    'deviceAssist.placeOpt.marker': 'Badge',
     'deviceAssist.placeHint':
-        'Where this part goes: a tile of its own, or into the header, the status row or the window badge of the first tile.',
+        'Where this part goes: a tile of its own, or into the header, the status row, a badge on the corner or the window badge of the first tile.',
     'deviceAssist.preview': 'Preview',
     'deviceAssist.previewHint':
         'This is how the device will be inserted, with its current values. Nothing can be switched in the preview.',
