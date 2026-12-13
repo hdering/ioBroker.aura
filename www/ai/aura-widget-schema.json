@@ -663,9 +663,27 @@
           "type": "string",
           "enum": [
             "none",
-            "toggle"
+            "toggle",
+            "set",
+            "select"
           ],
-          "description": "'toggle': a click writes offValue while active, else onValue; empty = none"
+          "description": "'toggle': a click writes offValue while active, else onValue; 'set': a click opens a number field (min/max/step) and writes the number; 'select': a click opens the choices (states) and writes the picked value; empty = none"
+        },
+        "min": {
+          "type": "number",
+          "description": "action 'set': lowest value; empty = common.min of the written datapoint"
+        },
+        "max": {
+          "type": "number",
+          "description": "action 'set': highest value; empty = common.max of the written datapoint"
+        },
+        "step": {
+          "type": "number",
+          "description": "action 'set': step of the minus/plus buttons; empty = common.step, else 1"
+        },
+        "states": {
+          "type": "string",
+          "description": "action 'select': choices as 'value:text;value:text'; empty = common.states of the written datapoint. With display 'value' the entry also shows the text of the current value"
         },
         "writeDp": {
           "type": "string",
