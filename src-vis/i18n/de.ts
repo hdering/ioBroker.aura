@@ -8517,6 +8517,9 @@ export const de = {
     'wreg.feed.shortLabel': 'News',
     'wreg.feed.hint':
         'RSS-/Atom-Feeds oder den rssfeed-Adapter anzeigen – als Liste, Karten, Laufschrift oder wechselnde Schlagzeile',
+    'value.noHistory': 'Keine History',
+    'value.noHistoryHint':
+        'Für den Verbrauch im Zeitraum braucht der Datenpunkt einen History-Adapter (history, influxdb oder sql).',
     'wf.periodValue.label': 'Anzeige',
     'wf.periodValue.hint':
         'Statt des Werts: was der Zähler im Zeitraum gezählt hat, aus seiner History (History-Adapter am Datenpunkt nötig)',
@@ -8547,6 +8550,7 @@ export const de = {
     'recipeAssist.onlyNew': 'Es werden nur neue Tabs und Bereiche angelegt, Bestehendes bleibt unverändert.',
     'recipeAssist.roomsSection': 'Räume',
     'recipeAssist.groupSection': 'Neuer Bereich „{name}“',
+    'recipeAssist.pageAmbiguous': 'Auf dieser Seite passen bei einigen Plätzen mehrere Datenpunkte – bitte prüfen',
     'recipeAssist.create': '{n} Tabs anlegen',
 } as const;
 

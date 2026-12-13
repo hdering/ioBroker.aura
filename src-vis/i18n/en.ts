@@ -8447,6 +8447,9 @@ export const en: Record<TranslationKey, string> = {
     'wreg.feed.label': 'News (RSS)',
     'wreg.feed.shortLabel': 'News',
     'wreg.feed.hint': 'Show RSS/Atom feeds or the rssfeed adapter – as a list, cards, ticker or rotating headline',
+    'value.noHistory': 'No history',
+    'value.noHistoryHint':
+        'The consumption in a period needs a history adapter on the datapoint (history, influxdb or sql).',
     'wf.periodValue.label': 'Show',
     'wf.periodValue.hint':
         'Instead of the value: what the meter counted in the period, from its history (needs a history adapter on the datapoint)',
@@ -8477,5 +8480,6 @@ export const en: Record<TranslationKey, string> = {
     'recipeAssist.onlyNew': 'Only new tabs and sections are created, nothing existing is changed.',
     'recipeAssist.roomsSection': 'Rooms',
     'recipeAssist.groupSection': 'New section "{name}"',
+    'recipeAssist.pageAmbiguous': 'Several datapoints match some slots on this page – please check',
     'recipeAssist.create': 'Create {n} tabs',
 };

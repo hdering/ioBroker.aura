@@ -134,6 +134,27 @@ try {
         Math.abs(litres.value - expect.today * 1000) <= RISE * 1000 + 1,
         `${litres.value} vs ${(expect.today * 1000).toFixed(0)}`,
     );
+
+    // A counter without a history adapter: no number, a note instead.
+    await page.evaluate(() => {
+        const dp = 'demo.0.Wasser.OhneHistory';
+        window.__auraShot.mockObject({ [dp]: { _id: dp, type: 'state', common: { type: 'number', unit: 'm³' } } });
+        const v = { [dp]: { val: 123.4, unit: 'm³' } };
+        window.__auraShot.mock(v);
+        window.__auraShot.mockServerState(v);
+    });
+    const bare = { ...tile('w-bare', 'Ohne History', { periodValue: 'today' }), datapoint: 'demo.0.Wasser.OhneHistory' };
+    const nb = await shown(bare);
+    check('no history: no number', !/123/.test(nb.text), nb.text.replace(/\s+/g, ' '));
+    check(
+        'no history: the note is shown',
+        (await page.locator('[data-aura-widget="w-bare"] [data-aura-no-history]').count()) === 1,
+    );
+    await shown(tile('w-today-again', 'Gas', { periodValue: 'today' }));
+    check(
+        'with history: no note',
+        (await page.locator('[data-aura-widget="w-today-again"] [data-aura-no-history]').count()) === 0,
+    );
 } finally {
     await browser.close();
 }

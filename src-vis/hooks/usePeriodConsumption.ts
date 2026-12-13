@@ -8,7 +8,8 @@
  * follows the clock: at midnight "today" moves on by itself.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { useIoBroker } from './useIoBroker';
+import { getObjectDirect, useIoBroker } from './useIoBroker';
+import { detectHistoryAdapters } from './useChartHistory';
 import { useEnergyBalanceValues, type EnergyEntry } from './useEnergyBalanceValues';
 
 import { periodWindow, type PeriodValue } from '../utils/periodWindow';
@@ -22,8 +23,25 @@ export { PERIOD_VALUES, isPeriodValue, periodWindow, type PeriodValue } from '..
 export function usePeriodConsumption(
     dp: string | undefined,
     period: PeriodValue | undefined,
-): { value: number | null; loading: boolean } {
+): { value: number | null; loading: boolean; noHistory: boolean } {
     const { connected, subscribe } = useIoBroker();
+    // Without a history adapter nothing can be counted — the energy balance would quietly show
+    // the reading instead, which on a tile titled "heute" reads as a wrong number.
+    const [noHistory, setNoHistory] = useState(false);
+    useEffect(() => {
+        setNoHistory(false);
+        if (!period || !dp || dp.includes('{{') || !connected) return;
+        let alive = true;
+        getObjectDirect(dp)
+            .then((obj) => {
+                const custom = obj?.common?.custom as Record<string, { enabled?: boolean }> | undefined;
+                if (alive) setNoHistory(!custom || detectHistoryAdapters(custom).length === 0);
+            })
+            .catch(() => alive && setNoHistory(false));
+        return () => {
+            alive = false;
+        };
+    }, [dp, period, connected]);
     // The window is recomputed once a minute, so "today" turns over at midnight.
     const [minute, setMinute] = useState(() => Math.floor(Date.now() / 60_000));
     useEffect(() => {
@@ -44,5 +62,5 @@ export function usePeriodConsumption(
     );
     const results = useEnergyBalanceValues(entries, '24h', connected, subscribe, undefined, undefined, win);
     const r = results.get('period');
-    return { value: r?.value ?? null, loading: r?.loading ?? false };
+    return { value: noHistory ? null : (r?.value ?? null), loading: r?.loading ?? false, noHistory };
 }

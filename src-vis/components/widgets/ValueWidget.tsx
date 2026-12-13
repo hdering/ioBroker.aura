@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Activity, TrendingUp, Hash } from 'lucide-react';
+import { Activity, AlertTriangle, TrendingUp, Hash } from 'lucide-react';
 import { useDatapoint } from '../../hooks/useDatapoint';
 import { useT } from '../../i18n';
 import type { WidgetProps } from '../../types';
@@ -32,6 +32,23 @@ export function ValueWidget({ config }: WidgetProps) {
     const period = isPeriodValue(config.options?.periodValue) ? config.options.periodValue : undefined;
     const counted = usePeriodConsumption(config.datapoint, period);
     const value = period ? counted.value : dpValue;
+    // No history adapter on the counter: say so instead of showing a number.
+    const noHistoryBadge =
+        period && counted.noHistory ? (
+            <div
+                data-aura-no-history
+                className="absolute bottom-1 left-1 z-10 flex items-center gap-1 max-w-[90%] px-1.5 py-0.5 rounded text-[10px]"
+                style={{
+                    background: 'var(--app-bg)',
+                    color: 'var(--accent-yellow)',
+                    border: '1px solid var(--app-border)',
+                }}
+                title={t('value.noHistoryHint')}
+            >
+                <AlertTriangle size={11} className="shrink-0" />
+                <span className="truncate">{t('value.noHistory')}</span>
+            </div>
+        ) : null;
     // A popup's `{{dpunit}}` stays a literal until the datapoint's object is loaded.
     const rawUnit = config.options?.unit as string | undefined;
     const configUnit = rawUnit?.includes('{{') ? undefined : rawUnit;
@@ -183,6 +200,7 @@ export function ValueWidget({ config }: WidgetProps) {
     if (layout === 'card') {
         return (
             <div className="aura-widget-row flex h-full gap-3" style={{ position: 'relative' }}>
+                {noHistoryBadge}
                 <AccentBar color={accentColor} />
                 <div className="flex flex-col justify-between flex-1">
                     <HeaderGroup>
@@ -239,6 +257,7 @@ export function ValueWidget({ config }: WidgetProps) {
                 className="aura-widget-row flex items-center justify-between h-full gap-2"
                 style={{ position: 'relative' }}
             >
+                {noHistoryBadge}
                 {(showTitle || showIcon) && (
                     <TitleRow align={titleAlign} className="flex items-center gap-2 min-w-0">
                         {showIcon && (
@@ -302,6 +321,7 @@ export function ValueWidget({ config }: WidgetProps) {
                 className="aura-widget-row aura-fit-box flex flex-col items-center justify-center h-full"
                 style={{ position: 'relative' }}
             >
+                {noHistoryBadge}
                 {showValue &&
                     (htmlValueNode ?? (
                         <div className="aura-widget-value flex items-baseline gap-1 leading-none">
@@ -344,6 +364,7 @@ export function ValueWidget({ config }: WidgetProps) {
 
     return (
         <div className={`aura-widget-row flex flex-col h-full gap-2 ${posClass}`} style={{ position: 'relative' }}>
+            {noHistoryBadge}
             <HeaderGroup>
                 {(showTitle || showIcon) && (
                     <TitleRow align={titleAlign} className="flex items-center gap-2" style={titleStyle}>

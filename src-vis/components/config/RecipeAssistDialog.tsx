@@ -382,7 +382,16 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
                                             }}
                                         >
                                             {page?.name ?? p.key}
-                                            {p.resolved.summary.ambiguous > 0 && ' ?'}
+                                            {p.resolved.summary.ambiguous > 0 && (
+                                                <CircleHelp
+                                                    size={12}
+                                                    className="inline ml-1 -mt-0.5"
+                                                    style={{ color: on ? '#fff' : 'var(--accent-yellow)' }}
+                                                    aria-label={t('recipeAssist.pageAmbiguous')}
+                                                >
+                                                    <title>{t('recipeAssist.pageAmbiguous')}</title>
+                                                </CircleHelp>
+                                            )}
                                         </button>
                                     );
                                 })}
