@@ -1,5 +1,9 @@
 # Changelog (older entries)
 
+## 1.15.0 (2026-12-03)
+- 🌟 **New feature:** Status overview - layout "Two lines" can mark entries put back with "Later" (chip with the date until when, grey dot), new option `markSnoozed`
+- 🌟 **New feature:** Editor - "Copy / move …" in the widget menu opens a target picker: move or copy a widget into any group (in any tab or layout, nested ones included), out of a group or to another tab; a group child sent to another tab through the menu is now moved instead of copied ([#1066](https://github.com/hdering/ioBroker.aura/issues/1066))
+
 ## 1.14.1 (2026-12-03)
 - 🐛 **Bug fix:** Status overview - the published `count` now matches the widget's chip: snoozed ("Later") and excluded entries no longer count, a snooze running out counts again, closed entries are reset to `active: false`, and entries every widget excludes are dropped from the list
 
