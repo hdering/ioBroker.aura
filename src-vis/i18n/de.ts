@@ -5047,7 +5047,8 @@ export const de = {
     'cfg.lock.pinHint': 'Eine PIN (z. B. nur für Öffnen) gibt es im Kontextmenü unter „Zugriffsschutz“.',
     'cfg.lock.block': 'Verriegeln bei offener Tür',
     'cfg.lock.blockDp': 'Türkontakt',
-    'cfg.lock.blockDpHint': 'Solange er „offen“ meldet, wird „Verriegeln“ gesperrt oder fragt nach. Unabhängig vom Türkontakt unter Status-Datenpunkte.',
+    'cfg.lock.blockDpHint':
+        'Solange er „offen“ meldet, wird „Verriegeln“ gesperrt oder fragt nach. Unabhängig vom Türkontakt unter Status-Datenpunkte.',
     'cfg.lock.blockValues': 'Offen bei Werten',
     'cfg.lock.blockMode': 'Bei offener Tür',
     'cfg.lock.blockMode.block': 'Verriegeln sperren',

@@ -5000,7 +5000,8 @@ export const en: Record<TranslationKey, string> = {
     'cfg.lock.pinHint': 'A PIN (e.g. for opening only) is set in the context menu under “Access protection”.',
     'cfg.lock.block': 'Locking with the door open',
     'cfg.lock.blockDp': 'Door contact',
-    'cfg.lock.blockDpHint': 'While it reports “open”, “Lock” is blocked or asks first. Independent of the door contact under status datapoints.',
+    'cfg.lock.blockDpHint':
+        'While it reports “open”, “Lock” is blocked or asks first. Independent of the door contact under status datapoints.',
     'cfg.lock.blockValues': 'Open at values',
     'cfg.lock.blockMode': 'With the door open',
     'cfg.lock.blockMode.block': 'Block locking',
