@@ -125,6 +125,25 @@ const CONTROL_ROLE = /^(switch|level)(\.|$)/;
  */
 const IGNORED_STATE_NAME = /offset|^blocked$|^#|inverted$/i;
 
+/** Units of a run time; a `level` in one of them is a timer setting (see detectable). */
+const TIME_UNITS = new Set(['ms', 's', 'sec', 'min', 'h']);
+
+/**
+ * Readings under a role the type-detector does not match, and the role it matches:
+ * - `value.energy` (zigbee `energy`, kWh): its electricity pattern knows only
+ *   `value.energy.consumed` and `value.power.consumption`, so the meter reading was lost.
+ * - an electrical measurement under a `level` role (zigbee `voltage`: `level.voltage`, read
+ *   only): it is no control, and only `value.voltage` & co. land in the electricity slots.
+ *   Mapped only when read-only; a writable `level.voltage` stays what it is.
+ */
+const READING_ROLE: Record<string, string> = {
+    'value.energy': 'value.energy.consumed',
+    'level.voltage': 'value.voltage',
+    'level.current': 'value.current',
+    'level.power': 'value.power',
+    'level.frequency': 'value.frequency',
+};
+
 /**
  * Leaves out what must not reach the detector (see above), controls on a read-only state
  * and writable flags without a role:
@@ -135,14 +154,25 @@ const IGNORED_STATE_NAME = /offset|^blocked$|^#|inverted$/i;
 function detectable(objects: Record<string, DetectObject>): Record<string, DetectObject> {
     const out: Record<string, DetectObject> = {};
     for (const id in objects) {
-        const obj = objects[id];
+        let obj = objects[id];
         if (IGNORED_NAMESPACES.some((ns) => id.startsWith(ns))) continue;
         if (obj?.type === 'state') {
             // The main state of a channel the adapter profile names a reading (floor heating
             // valves): detectDevices adds it as that part; the detector would make it a socket.
             const profile = channelProfile(objects[parentId(id)]);
             if (profile?.kind === 'reading' && id.endsWith(`.${profile.state}`)) continue;
-            const role = obj.common?.role ?? '';
+            let role = obj.common?.role ?? '';
+            const asRole = READING_ROLE[role];
+            if (asRole && (!role.startsWith('level.') || obj.common?.write === false)) {
+                // A reading under a role the detector does not know (see READING_ROLE): handed
+                // to it under the one it does. A copy — the objects are the caller's.
+                obj = { ...obj, common: { ...obj.common, role: asRole } };
+                role = asRole;
+            }
+            // A run time in seconds or minutes (zigbee `countdown`, role `level`, 0…43200 s)
+            // is a setting of the switch, no slider: as one it took the switch as its ON slot,
+            // and the plug was no socket any more (#1098, BlitzWolf BW-SHP15).
+            if (/^level(\.timer(\..*)?)?$/.test(role) && TIME_UNITS.has(String(obj.common?.unit ?? ''))) continue;
             if (CONTROL_ROLE.test(role)) {
                 if (obj.common?.write === false) continue;
                 if (IGNORED_STATE_NAME.test(id.slice(id.lastIndexOf('.') + 1))) continue;
@@ -500,6 +530,7 @@ export function detectDevices(
             const main = states.find((s) => s.required) ?? states[0];
             // A channel without a device function (service data, keys, week programs).
             if (channelProfile(objects[parentId(main.id)])?.kind === 'skip') continue;
+            dropForeignActual(objects, states);
             parts.push({ type: control.type, mainId: main.id, states });
         }
         for (const id of channelsOf.get(rootId) ?? []) {
@@ -568,6 +599,26 @@ export function detectDevices(
     }
     // In id order, whatever order the roots were detected in.
     return out.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}
+
+/**
+ * A numeric ACTUAL is matched on the bare role `value`: any number below the device will do
+ * (zigbee `link_quality`, 0…255, became the actual value of a 0…43200 s countdown). When
+ * both states name their range and the ranges differ, the ACTUAL is no feedback of the SET
+ * and leaves the part.
+ */
+function dropForeignActual(objects: Record<string, DetectObject>, states: DetectedState[]): void {
+    const set = states.find((s) => s.name === 'SET');
+    const actual = states.find((s) => s.name === 'ACTUAL');
+    if (!set || !actual) return;
+    const a = objects[set.id]?.common;
+    const b = objects[actual.id]?.common;
+    if (a?.type !== 'number' || b?.type !== 'number') return;
+    const range = (c: typeof a) =>
+        typeof c?.min === 'number' && typeof c?.max === 'number' ? `${c.min}…${c.max}` : null;
+    const ra = range(a);
+    const rb = range(b);
+    if (ra && rb && ra !== rb) states.splice(states.indexOf(actual), 1);
 }
 
 /** Slots that are a status flag of the device rather than a value of the part. */

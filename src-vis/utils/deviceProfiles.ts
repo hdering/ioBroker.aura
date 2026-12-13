@@ -175,12 +175,14 @@ const PROFILES: ModelProfile[] = (profileData.profiles as ProfileJson[]).map((p)
 
 /**
  * The model of a device as its adapter names it: hm-rpc keeps it in `native.TYPE`, the
- * shelly adapter in the device id (`shelly.0.SHSW-1#98CDAC2DDB9B#1` → `SHSW-1`).
+ * shelly adapter in the device id (`shelly.0.SHSW-1#98CDAC2DDB9B#1` → `SHSW-1`), the zigbee
+ * adapter in the device's `common.type` (the zigbee-herdsman-converters model, `TS011F_plug_3`).
  */
 export function deviceModel(obj: DetectObject | undefined): string {
     if (!obj) return '';
     const parts = obj._id.split('.');
     if (parts[0] === 'shelly' && parts.length >= 3) return parts[2].split('#')[0];
+    if (parts[0] === 'zigbee' && obj.type === 'device' && typeof obj.common?.type === 'string') return obj.common.type;
     return nativeType(obj);
 }
 

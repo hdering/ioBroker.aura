@@ -46,6 +46,7 @@ import { instantiatePreset, commitPresetGroupDefs } from '../../utils/widgetExpo
 import { ConfigModal } from './ConfigModal';
 import { getStateChecked, getStateDirect } from '../../hooks/useIoBroker';
 import { addonConnected } from '../../utils/deviceProfiles';
+import { copyToClipboard } from '../../utils/clipboard';
 import { adapterReport, adapterReportStateIds, deviceAdapter, deviceReport } from '../../utils/deviceReport';
 import { version as appVersion } from '../../../package.json';
 
@@ -387,10 +388,12 @@ export function DeviceAssistDialog({
         // The suggestions are read when the report is made; ticking afterwards does not redo it.
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [reportOpen, scope, reportValues, reportAdapter, selected, objects, allDevices]);
-    const copyReport = async () => {
+    // copyToClipboard falls back to execCommand: over plain HTTP there is no navigator.clipboard,
+    // and the button did nothing (#1098).
+    const copyReport = () => {
         if (!report) return;
         try {
-            await navigator.clipboard.writeText(report);
+            copyToClipboard(report);
             setCopied(true);
         } catch {
             setCopied(false);
@@ -514,7 +517,7 @@ export function DeviceAssistDialog({
                             type="button"
                             data-aura-device-report-copy
                             disabled={!report}
-                            onClick={() => void copyReport()}
+                            onClick={copyReport}
                             className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg hover:opacity-80 disabled:opacity-40"
                             style={inputStyle}
                         >

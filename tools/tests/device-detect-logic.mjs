@@ -264,6 +264,65 @@ eq('partState', D.partState(byId['matter.0.lock1'].parts[0], 'SET')?.id, 'matter
     eq("Aura's own clients are no devices", found['aura.0.clients.a286'], undefined);
 }
 
+// ── zigbee plug with countdown (#1098, BlitzWolf BW-SHP15 = TS011F_plug_3) ──────
+{
+    const o = {};
+    const add = (id, type, name, common = {}) => (o[id] = { _id: id, type, common: { name, ...common }, native: {} });
+    const s = (name, role, type, common = {}) =>
+        add(`zigbee.0.a4c138${name ? `.${name}` : ''}`, 'state', name, {
+            role,
+            type,
+            read: true,
+            write: false,
+            ...common,
+        });
+    add('zigbee.0.a4c138', 'device', 'Steckdose Büro', { type: 'TS011F_plug_3' });
+    s('available', 'indicator.reachable', 'boolean');
+    s('child_lock', 'state', 'boolean', { write: true });
+    s('countdown', 'level', 'number', { write: true, unit: 's', min: 0, max: 43200 });
+    s('current', 'value.current', 'number', { unit: 'A', min: 0 });
+    s('device_query', 'button', 'boolean', { read: false, write: true });
+    s('energy', 'value.energy', 'number', { unit: 'kWh', min: 0 });
+    s('indicator_mode', 'state', 'string', { write: true, states: { off: 'off', on: 'on' } });
+    s('link_quality', 'value', 'number', { min: 0, max: 255 });
+    s('load_power', 'value.power', 'number', { unit: 'W' });
+    s('power_outage_memory', 'state', 'string', { write: true, states: { on: 'on', off: 'off' } });
+    s('state', 'switch', 'boolean', { write: true });
+    s('voltage', 'level.voltage', 'number', { unit: 'V', min: 0 });
+    const [dev] = D.detectDevices(o);
+    const socket = dev.parts.find((p) => p.type === 'socket');
+    eq(
+        'plug: one socket, no slider for the countdown',
+        dev.parts.map((p) => p.type),
+        ['socket'],
+    );
+    eq('plug: the switch is the socket', socket?.mainId, 'zigbee.0.a4c138.state');
+    eq(
+        'plug: power, current, read-only level.voltage and value.energy are its readings',
+        Object.fromEntries(
+            (socket?.states ?? [])
+                .filter((st) => ['ELECTRIC_POWER', 'CURRENT', 'VOLTAGE', 'CONSUMPTION'].includes(st.name))
+                .map((st) => [st.name, st.id.split('.').pop()]),
+        ),
+        { ELECTRIC_POWER: 'load_power', CURRENT: 'current', VOLTAGE: 'voltage', CONSUMPTION: 'energy' },
+    );
+    eq('zigbee model from common.type', P.deviceModel(o['zigbee.0.a4c138']), 'TS011F_plug_3');
+    eq('objects of the caller keep their role', o['zigbee.0.a4c138.voltage'].common.role, 'level.voltage');
+
+    // A slider whose ACTUAL is some other number below the device: no feedback of the SET.
+    const q = {};
+    const qa = (id, type, name, common = {}) => (q[id] = { _id: id, type, common: { name, ...common }, native: {} });
+    qa('x.0.fan', 'device', 'Lüfter');
+    qa('x.0.fan.speed', 'state', 'speed', { role: 'level', type: 'number', read: true, write: true, min: 0, max: 100 });
+    qa('x.0.fan.rssi', 'state', 'rssi', { role: 'value', type: 'number', read: true, write: false, min: 0, max: 255 });
+    const [fan] = D.detectDevices(q);
+    eq(
+        'slider: an ACTUAL with another range is dropped',
+        fan?.parts[0]?.states.map((st) => st.name),
+        ['SET'],
+    );
+}
+
 // ── HmIP: one relay = transmitter channel + three virtual channels ───────────
 {
     const o = {};
