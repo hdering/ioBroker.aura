@@ -53,11 +53,40 @@ export interface RecipeSlot {
     required?: boolean;
     /** Widget type the slot becomes (`clock`, `value`, `chart`, `windowcontact` …). */
     widget: string;
+    /** Share of a band's width (a value tile is 1, six of them fill the width). Default per widget type. */
+    span?: number;
+    /**
+     * Slots of a section with the same key become ONE widget: meters with a period one
+     * energiebilanz (a bar per group) or one chart (a series each), status slots one overview.
+     * The first slot's label is the widget's title, the others name their bar or series.
+     */
+    merge?: string;
+    /** Icon of the widget (mdi:… or a Lucide name). */
+    icon?: string;
+    /** Charts of a counter: one bar per hour, day, week, month or year (default from `derive`). */
+    bucket?: 'hour' | 'day' | 'week' | 'month' | 'year';
+    /** Charts: the same counter shifted back a day or a year as a grey second series. */
+    compare?: 'day' | 'year';
+    /** Id of a recipe of the same group: a click on the widget opens that tab. */
+    link?: string;
+    /** Widgets that find their own datapoints (status overview): layout and options as they are. */
+    layout?: string;
+    options?: Record<string, unknown>;
+    /** Height the widget should get, px (a long overview); default per widget type. */
+    height?: number;
 }
 
 export interface RecipeSection {
     id: string;
     title: RecipeText;
+    /** `band`: side by side, full width, one height (default). `columns`: two columns, stacked. */
+    layout?: 'band' | 'columns';
+    /** Draw a header above the section (default true when the page has several sections). */
+    header?: boolean;
+    /** Lucide icon of the header. */
+    icon?: string;
+    /** Second line of the header; default: the titles of what is in the section. */
+    subtitle?: RecipeText;
     slots: RecipeSlot[];
 }
 
@@ -67,6 +96,11 @@ export interface DashboardRecipe {
     description?: RecipeText;
     /** overview: one start page; topic: one page per subject; room: one page per room. */
     kind: 'overview' | 'topic' | 'room';
+    /**
+     * Recipes of one group become the tabs of a NEW section (Energie: Übersicht, Strom, Gas,
+     * Wasser). A room recipe always gets a section of its own, one tab per room.
+     */
+    group?: { id: string; title: RecipeText; icon?: string };
     sections: RecipeSection[];
 }
 

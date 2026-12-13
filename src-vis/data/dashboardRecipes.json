@@ -2,27 +2,46 @@
     {
         "id": "start",
         "kind": "overview",
-        "title": { "de": "Start", "en": "Home" },
+        "title": {
+            "de": "Start",
+            "en": "Home"
+        },
         "description": {
-            "de": "Uhrzeit, Wetter, Termine, offene Fenster und der Verbrauch von heute auf einen Blick.",
-            "en": "Time, weather, appointments, open windows and today's consumption at a glance."
+            "de": "Uhrzeit, Wetter, was Aufmerksamkeit braucht, Energie jetzt und heute, Haustür, Termine und Müll.",
+            "en": "Time, weather, what needs attention, energy now and today, front door, appointments and waste."
         },
         "sections": [
             {
                 "id": "today",
-                "title": { "de": "Heute", "en": "Today" },
+                "title": {
+                    "de": "Heute",
+                    "en": "Today"
+                },
+                "header": false,
                 "slots": [
                     {
                         "id": "clock",
-                        "label": { "de": "Uhrzeit", "en": "Time" },
-                        "need": { "kind": "none" },
-                        "widget": "clock"
+                        "label": {
+                            "de": "Uhrzeit",
+                            "en": "Time"
+                        },
+                        "need": {
+                            "kind": "none"
+                        },
+                        "widget": "clock",
+                        "span": 1.5
                     },
                     {
                         "id": "weather",
-                        "label": { "de": "Wetter", "en": "Weather" },
+                        "label": {
+                            "de": "Wetter",
+                            "en": "Weather"
+                        },
                         "need": [
-                            { "kind": "device", "types": ["weather"] },
+                            {
+                                "kind": "device",
+                                "types": ["weather"]
+                            },
                             {
                                 "kind": "adapter",
                                 "adapters": [
@@ -35,88 +54,224 @@
                                 ]
                             }
                         ],
-                        "widget": "weather"
+                        "widget": "weather",
+                        "span": 2.25
                     },
-                    {
-                        "id": "calendar",
-                        "label": { "de": "Termine", "en": "Appointments" },
-                        "need": { "kind": "adapter", "adapters": ["ical"] },
-                        "many": true,
-                        "widget": "calendar"
-                    },
-                    {
-                        "id": "trash",
-                        "label": { "de": "Müllabfuhr", "en": "Waste collection" },
-                        "need": { "kind": "adapter", "adapters": ["trashschedule"] },
-                        "widget": "trashSchedule"
-                    }
-                ]
-            },
-            {
-                "id": "house",
-                "title": { "de": "Haus", "en": "House" },
-                "slots": [
                     {
                         "id": "windows",
-                        "label": { "de": "Offene Fenster und Türen", "en": "Open windows and doors" },
-                        "need": { "kind": "device", "types": ["window", "windowTilt", "door"] },
+                        "label": {
+                            "de": "Was Aufmerksamkeit braucht",
+                            "en": "What needs attention"
+                        },
+                        "need": {
+                            "kind": "device",
+                            "types": ["window", "windowTilt", "door"]
+                        },
                         "many": true,
-                        "widget": "statusoverview"
-                    },
-                    {
-                        "id": "lock",
-                        "label": { "de": "Haustür", "en": "Front door" },
-                        "need": { "kind": "device", "types": ["lock"] },
-                        "widget": "lock"
+                        "widget": "statusoverview",
+                        "merge": "attention",
+                        "span": 2.25
                     },
                     {
                         "id": "alarms",
-                        "label": { "de": "Rauch- und Wassermelder", "en": "Smoke and water alarms" },
-                        "need": { "kind": "device", "types": ["fireAlarm", "floodAlarm"] },
+                        "label": {
+                            "de": "Rauch- und Wassermelder",
+                            "en": "Smoke and water alarms"
+                        },
+                        "need": {
+                            "kind": "device",
+                            "types": ["fireAlarm", "floodAlarm"]
+                        },
                         "many": true,
-                        "widget": "statusoverview"
+                        "widget": "statusoverview",
+                        "merge": "attention"
                     }
                 ]
             },
             {
                 "id": "energy",
-                "title": { "de": "Energie heute", "en": "Energy today" },
+                "title": {
+                    "de": "Energie",
+                    "en": "Energy"
+                },
+                "icon": "Zap",
                 "slots": [
                     {
                         "id": "pv-now",
-                        "label": { "de": "PV jetzt", "en": "PV now" },
-                        "need": { "kind": "power", "source": "pv" },
+                        "label": {
+                            "de": "PV jetzt",
+                            "en": "PV now"
+                        },
+                        "need": {
+                            "kind": "power",
+                            "source": "pv"
+                        },
                         "widget": "value"
                     },
                     {
-                        "id": "power-today",
-                        "label": { "de": "Strom heute", "en": "Electricity today" },
-                        "need": { "kind": "meter", "medium": "electricity", "flow": "import" },
-                        "derive": "delta:today",
+                        "id": "home-now",
+                        "label": {
+                            "de": "Haus jetzt",
+                            "en": "House now"
+                        },
+                        "need": {
+                            "kind": "power",
+                            "source": "home"
+                        },
                         "widget": "value"
                     },
                     {
-                        "id": "gas-today",
-                        "label": { "de": "Gas heute", "en": "Gas today" },
-                        "need": { "kind": "meter", "medium": "gas" },
-                        "derive": "delta:today",
+                        "id": "grid-now",
+                        "label": {
+                            "de": "Netz jetzt",
+                            "en": "Grid now"
+                        },
+                        "need": {
+                            "kind": "power",
+                            "source": "grid"
+                        },
                         "widget": "value"
                     },
                     {
-                        "id": "water-today",
-                        "label": { "de": "Wasser heute", "en": "Water today" },
-                        "need": { "kind": "meter", "medium": "water" },
-                        "derive": "delta:today",
+                        "id": "gas-now",
+                        "label": {
+                            "de": "Gas jetzt",
+                            "en": "Gas now"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "gas"
+                        },
+                        "derive": "rate",
+                        "widget": "value"
+                    },
+                    {
+                        "id": "water-now",
+                        "label": {
+                            "de": "Wasser jetzt",
+                            "en": "Water now"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "water"
+                        },
+                        "derive": "rate",
                         "widget": "value"
                     },
                     {
                         "id": "car",
-                        "label": { "de": "E-Auto", "en": "Electric car" },
+                        "label": {
+                            "de": "Erzeugung und Verbrauch",
+                            "en": "Generation and consumption"
+                        },
                         "need": [
-                            { "kind": "device", "types": ["evcc"] },
-                            { "kind": "adapter", "adapters": ["evcc"] }
+                            {
+                                "kind": "device",
+                                "types": ["evcc"]
+                            },
+                            {
+                                "kind": "adapter",
+                                "adapters": ["evcc"]
+                            }
                         ],
-                        "widget": "evcc"
+                        "widget": "evcc",
+                        "span": 3
+                    },
+                    {
+                        "id": "pv-today",
+                        "label": {
+                            "de": "Strom heute",
+                            "en": "Electricity today"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "electricity",
+                            "flow": "pv"
+                        },
+                        "derive": "delta:today",
+                        "widget": "value",
+                        "merge": "power-today",
+                        "span": 3
+                    },
+                    {
+                        "id": "import-today",
+                        "label": {
+                            "de": "Bezug",
+                            "en": "Import"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "electricity",
+                            "flow": "import"
+                        },
+                        "derive": "delta:today",
+                        "widget": "value",
+                        "merge": "power-today"
+                    },
+                    {
+                        "id": "export-today",
+                        "label": {
+                            "de": "Einspeisung",
+                            "en": "Feed-in"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "electricity",
+                            "flow": "export"
+                        },
+                        "derive": "delta:today",
+                        "widget": "value",
+                        "merge": "power-today"
+                    }
+                ]
+            },
+            {
+                "id": "home",
+                "title": {
+                    "de": "Zuhause",
+                    "en": "Home"
+                },
+                "icon": "House",
+                "slots": [
+                    {
+                        "id": "lock",
+                        "label": {
+                            "de": "Haustür",
+                            "en": "Front door"
+                        },
+                        "need": {
+                            "kind": "device",
+                            "types": ["lock"]
+                        },
+                        "widget": "lock",
+                        "span": 2
+                    },
+                    {
+                        "id": "calendar",
+                        "label": {
+                            "de": "Nächste Termine",
+                            "en": "Next appointments"
+                        },
+                        "need": {
+                            "kind": "adapter",
+                            "adapters": ["ical"]
+                        },
+                        "many": true,
+                        "widget": "calendar",
+                        "span": 2
+                    },
+                    {
+                        "id": "trash",
+                        "label": {
+                            "de": "Müllabfuhr",
+                            "en": "Waste collection"
+                        },
+                        "need": {
+                            "kind": "adapter",
+                            "adapters": ["trashschedule"]
+                        },
+                        "widget": "trashSchedule",
+                        "span": 2
                     }
                 ]
             }
@@ -125,143 +280,1028 @@
     {
         "id": "energy",
         "kind": "topic",
-        "title": { "de": "Energie", "en": "Energy" },
+        "group": {
+            "id": "energy",
+            "title": {
+                "de": "Energie",
+                "en": "Energy"
+            },
+            "icon": "Zap"
+        },
+        "title": {
+            "de": "Übersicht",
+            "en": "Overview"
+        },
         "description": {
-            "de": "Strom, PV, Gas, Wasser und E-Auto: jetzt, heute und diesen Monat.",
-            "en": "Electricity, PV, gas, water and electric car: now, today and this month."
+            "de": "Das Wichtigste aus Strom, Gas und Wasser; ein Klick öffnet den Detail-Tab.",
+            "en": "The key figures of electricity, gas and water; a click opens the detail tab."
         },
         "sections": [
             {
-                "id": "electricity",
-                "title": { "de": "Strom", "en": "Electricity" },
+                "id": "now",
+                "title": {
+                    "de": "Jetzt",
+                    "en": "Now"
+                },
+                "icon": "Activity",
                 "slots": [
                     {
                         "id": "pv-now",
-                        "label": { "de": "PV-Erzeugung", "en": "PV generation" },
-                        "need": { "kind": "power", "source": "pv" },
-                        "widget": "gauge"
+                        "label": {
+                            "de": "PV jetzt",
+                            "en": "PV now"
+                        },
+                        "need": {
+                            "kind": "power",
+                            "source": "pv"
+                        },
+                        "widget": "value",
+                        "link": "electricity"
                     },
                     {
                         "id": "home-now",
-                        "label": { "de": "Hausverbrauch", "en": "House consumption" },
-                        "need": { "kind": "power", "source": "home" },
-                        "widget": "value"
+                        "label": {
+                            "de": "Haus",
+                            "en": "House"
+                        },
+                        "need": {
+                            "kind": "power",
+                            "source": "home"
+                        },
+                        "widget": "value",
+                        "link": "electricity"
                     },
                     {
                         "id": "grid-now",
-                        "label": { "de": "Netz", "en": "Grid" },
-                        "need": { "kind": "power", "source": "grid" },
-                        "widget": "value"
+                        "label": {
+                            "de": "Netz",
+                            "en": "Grid"
+                        },
+                        "need": {
+                            "kind": "power",
+                            "source": "grid"
+                        },
+                        "widget": "value",
+                        "link": "electricity"
                     },
                     {
                         "id": "battery-now",
-                        "label": { "de": "Batterie", "en": "Battery" },
-                        "need": { "kind": "power", "source": "battery" },
-                        "widget": "value"
+                        "label": {
+                            "de": "Batterie",
+                            "en": "Battery"
+                        },
+                        "need": {
+                            "kind": "power",
+                            "source": "battery"
+                        },
+                        "widget": "value",
+                        "link": "electricity"
+                    },
+                    {
+                        "id": "gas-now",
+                        "label": {
+                            "de": "Gas jetzt",
+                            "en": "Gas now"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "gas"
+                        },
+                        "derive": "rate",
+                        "widget": "value",
+                        "link": "gas"
+                    },
+                    {
+                        "id": "water-now",
+                        "label": {
+                            "de": "Wasser jetzt",
+                            "en": "Water now"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "water"
+                        },
+                        "derive": "rate",
+                        "widget": "value",
+                        "link": "water"
+                    }
+                ]
+            },
+            {
+                "id": "electricity",
+                "title": {
+                    "de": "Strom",
+                    "en": "Electricity"
+                },
+                "icon": "Zap",
+                "slots": [
+                    {
+                        "id": "pv-today",
+                        "label": {
+                            "de": "Strom heute",
+                            "en": "Electricity today"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "electricity",
+                            "flow": "pv"
+                        },
+                        "derive": "delta:today",
+                        "widget": "value",
+                        "merge": "today",
+                        "span": 3,
+                        "link": "electricity"
                     },
                     {
                         "id": "import-today",
-                        "label": { "de": "Bezug heute", "en": "Import today" },
-                        "need": { "kind": "meter", "medium": "electricity", "flow": "import" },
+                        "label": {
+                            "de": "Bezug",
+                            "en": "Import"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "electricity",
+                            "flow": "import"
+                        },
                         "derive": "delta:today",
-                        "widget": "value"
-                    },
-                    {
-                        "id": "import-month",
-                        "label": { "de": "Bezug diesen Monat", "en": "Import this month" },
-                        "need": { "kind": "meter", "medium": "electricity", "flow": "import" },
-                        "derive": "delta:month",
-                        "widget": "chart"
-                    },
-                    {
-                        "id": "pv-today",
-                        "label": { "de": "PV heute", "en": "PV today" },
-                        "need": { "kind": "meter", "medium": "electricity", "flow": "pv" },
-                        "derive": "delta:today",
-                        "widget": "value"
-                    },
-                    {
-                        "id": "pv-month",
-                        "label": { "de": "PV diesen Monat", "en": "PV this month" },
-                        "need": { "kind": "meter", "medium": "electricity", "flow": "pv" },
-                        "derive": "delta:month",
-                        "widget": "chart"
+                        "widget": "value",
+                        "merge": "today"
                     },
                     {
                         "id": "export-today",
-                        "label": { "de": "Einspeisung heute", "en": "Feed-in today" },
-                        "need": { "kind": "meter", "medium": "electricity", "flow": "export" },
+                        "label": {
+                            "de": "Einspeisung",
+                            "en": "Feed-in"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "electricity",
+                            "flow": "export"
+                        },
                         "derive": "delta:today",
-                        "widget": "value"
+                        "widget": "value",
+                        "merge": "today"
+                    },
+                    {
+                        "id": "pv-month",
+                        "label": {
+                            "de": "Strom diesen Monat",
+                            "en": "Electricity this month"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "electricity",
+                            "flow": "pv"
+                        },
+                        "derive": "delta:month",
+                        "widget": "value",
+                        "merge": "month",
+                        "span": 3,
+                        "link": "electricity"
+                    },
+                    {
+                        "id": "import-month",
+                        "label": {
+                            "de": "Bezug",
+                            "en": "Import"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "electricity",
+                            "flow": "import"
+                        },
+                        "derive": "delta:month",
+                        "widget": "value",
+                        "merge": "month"
+                    },
+                    {
+                        "id": "export-month",
+                        "label": {
+                            "de": "Einspeisung",
+                            "en": "Feed-in"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "electricity",
+                            "flow": "export"
+                        },
+                        "derive": "delta:month",
+                        "widget": "value",
+                        "merge": "month"
                     }
                 ]
             },
             {
-                "id": "gas",
-                "title": { "de": "Gas", "en": "Gas" },
+                "id": "gaswater",
+                "title": {
+                    "de": "Gas und Wasser",
+                    "en": "Gas and water"
+                },
+                "icon": "Flame",
                 "slots": [
                     {
-                        "id": "gas-now",
-                        "label": { "de": "Gas jetzt", "en": "Gas now" },
-                        "need": { "kind": "meter", "medium": "gas" },
-                        "derive": "rate",
-                        "widget": "value"
-                    },
-                    {
-                        "id": "gas-today",
-                        "label": { "de": "Gas heute", "en": "Gas today" },
-                        "need": { "kind": "meter", "medium": "gas" },
-                        "derive": "delta:today",
-                        "widget": "value"
-                    },
-                    {
-                        "id": "gas-month",
-                        "label": { "de": "Gas diesen Monat", "en": "Gas this month" },
-                        "need": { "kind": "meter", "medium": "gas" },
+                        "id": "gas-days",
+                        "label": {
+                            "de": "Gas pro Tag",
+                            "en": "Gas per day"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "gas"
+                        },
                         "derive": "delta:month",
-                        "widget": "chart"
-                    }
-                ]
-            },
-            {
-                "id": "water",
-                "title": { "de": "Wasser", "en": "Water" },
-                "slots": [
-                    {
-                        "id": "water-now",
-                        "label": { "de": "Wasser jetzt", "en": "Water now" },
-                        "need": { "kind": "meter", "medium": "water" },
-                        "derive": "rate",
-                        "widget": "value"
+                        "widget": "chart",
+                        "span": 3,
+                        "link": "gas"
                     },
                     {
-                        "id": "water-today",
-                        "label": { "de": "Wasser heute", "en": "Water today" },
-                        "need": { "kind": "meter", "medium": "water" },
-                        "derive": "delta:today",
-                        "widget": "value"
-                    },
-                    {
-                        "id": "water-month",
-                        "label": { "de": "Wasser diesen Monat", "en": "Water this month" },
-                        "need": { "kind": "meter", "medium": "water" },
+                        "id": "water-days",
+                        "label": {
+                            "de": "Wasser pro Tag",
+                            "en": "Water per day"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "water"
+                        },
                         "derive": "delta:month",
-                        "widget": "chart"
+                        "widget": "chart",
+                        "span": 3,
+                        "link": "water"
                     }
                 ]
             },
             {
                 "id": "car",
-                "title": { "de": "E-Auto", "en": "Electric car" },
+                "title": {
+                    "de": "E-Auto",
+                    "en": "Electric car"
+                },
+                "icon": "CarFront",
                 "slots": [
                     {
                         "id": "evcc",
-                        "label": { "de": "Wallbox", "en": "Wallbox" },
+                        "label": {
+                            "de": "Erzeugung und Verbrauch",
+                            "en": "Generation and consumption"
+                        },
                         "need": [
-                            { "kind": "device", "types": ["evcc"] },
-                            { "kind": "adapter", "adapters": ["evcc"] }
+                            {
+                                "kind": "device",
+                                "types": ["evcc"]
+                            },
+                            {
+                                "kind": "adapter",
+                                "adapters": ["evcc"]
+                            }
                         ],
-                        "widget": "evcc"
+                        "widget": "evcc",
+                        "span": 6
+                    }
+                ]
+            }
+        ]
+    },
+    {
+        "id": "electricity",
+        "kind": "topic",
+        "group": {
+            "id": "energy",
+            "title": {
+                "de": "Energie",
+                "en": "Energy"
+            },
+            "icon": "Zap"
+        },
+        "title": {
+            "de": "Strom",
+            "en": "Electricity"
+        },
+        "description": {
+            "de": "Leistung jetzt, Verlauf, heute und diesen Monat, pro Tag und Monat.",
+            "en": "Power now, curve, today and this month, per day and month."
+        },
+        "sections": [
+            {
+                "id": "now",
+                "title": {
+                    "de": "Strom",
+                    "en": "Electricity"
+                },
+                "icon": "Zap",
+                "slots": [
+                    {
+                        "id": "pv-now",
+                        "label": {
+                            "de": "PV jetzt",
+                            "en": "PV now"
+                        },
+                        "need": {
+                            "kind": "power",
+                            "source": "pv"
+                        },
+                        "widget": "value"
+                    },
+                    {
+                        "id": "home-now",
+                        "label": {
+                            "de": "Haus",
+                            "en": "House"
+                        },
+                        "need": {
+                            "kind": "power",
+                            "source": "home"
+                        },
+                        "widget": "value"
+                    },
+                    {
+                        "id": "grid-now",
+                        "label": {
+                            "de": "Netz",
+                            "en": "Grid"
+                        },
+                        "need": {
+                            "kind": "power",
+                            "source": "grid"
+                        },
+                        "widget": "value"
+                    },
+                    {
+                        "id": "battery-now",
+                        "label": {
+                            "de": "Batterie",
+                            "en": "Battery"
+                        },
+                        "need": {
+                            "kind": "power",
+                            "source": "battery"
+                        },
+                        "widget": "value"
+                    }
+                ]
+            },
+            {
+                "id": "curve",
+                "title": {
+                    "de": "Verlauf",
+                    "en": "Curve"
+                },
+                "icon": "TrendingUp",
+                "slots": [
+                    {
+                        "id": "pv-curve",
+                        "label": {
+                            "de": "Erzeugung und Verbrauch",
+                            "en": "Generation and consumption"
+                        },
+                        "need": {
+                            "kind": "power",
+                            "source": "pv"
+                        },
+                        "widget": "chart",
+                        "merge": "curve"
+                    },
+                    {
+                        "id": "home-curve",
+                        "label": {
+                            "de": "Haus",
+                            "en": "House"
+                        },
+                        "need": {
+                            "kind": "power",
+                            "source": "home"
+                        },
+                        "widget": "chart",
+                        "merge": "curve"
+                    },
+                    {
+                        "id": "grid-curve",
+                        "label": {
+                            "de": "Netz",
+                            "en": "Grid"
+                        },
+                        "need": {
+                            "kind": "power",
+                            "source": "grid"
+                        },
+                        "widget": "chart",
+                        "merge": "curve"
+                    },
+                    {
+                        "id": "battery-curve",
+                        "label": {
+                            "de": "Batterie",
+                            "en": "Battery"
+                        },
+                        "need": {
+                            "kind": "power",
+                            "source": "battery"
+                        },
+                        "widget": "chart",
+                        "merge": "curve"
+                    }
+                ]
+            },
+            {
+                "id": "balance",
+                "title": {
+                    "de": "Bilanz",
+                    "en": "Balance"
+                },
+                "icon": "Sun",
+                "slots": [
+                    {
+                        "id": "pv-today",
+                        "label": {
+                            "de": "Heute",
+                            "en": "Today"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "electricity",
+                            "flow": "pv"
+                        },
+                        "derive": "delta:today",
+                        "widget": "value",
+                        "merge": "today",
+                        "span": 3
+                    },
+                    {
+                        "id": "import-today",
+                        "label": {
+                            "de": "Bezug",
+                            "en": "Import"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "electricity",
+                            "flow": "import"
+                        },
+                        "derive": "delta:today",
+                        "widget": "value",
+                        "merge": "today"
+                    },
+                    {
+                        "id": "export-today",
+                        "label": {
+                            "de": "Einspeisung",
+                            "en": "Feed-in"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "electricity",
+                            "flow": "export"
+                        },
+                        "derive": "delta:today",
+                        "widget": "value",
+                        "merge": "today"
+                    },
+                    {
+                        "id": "pv-month",
+                        "label": {
+                            "de": "Diesen Monat",
+                            "en": "This month"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "electricity",
+                            "flow": "pv"
+                        },
+                        "derive": "delta:month",
+                        "widget": "value",
+                        "merge": "month",
+                        "span": 3
+                    },
+                    {
+                        "id": "import-month",
+                        "label": {
+                            "de": "Bezug",
+                            "en": "Import"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "electricity",
+                            "flow": "import"
+                        },
+                        "derive": "delta:month",
+                        "widget": "value",
+                        "merge": "month"
+                    },
+                    {
+                        "id": "export-month",
+                        "label": {
+                            "de": "Einspeisung",
+                            "en": "Feed-in"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "electricity",
+                            "flow": "export"
+                        },
+                        "derive": "delta:month",
+                        "widget": "value",
+                        "merge": "month"
+                    }
+                ]
+            },
+            {
+                "id": "history",
+                "title": {
+                    "de": "Pro Tag und Monat",
+                    "en": "Per day and month"
+                },
+                "icon": "BarChart3",
+                "slots": [
+                    {
+                        "id": "pv-days",
+                        "label": {
+                            "de": "Energie pro Tag",
+                            "en": "Energy per day"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "electricity",
+                            "flow": "pv"
+                        },
+                        "derive": "delta:month",
+                        "widget": "chart",
+                        "merge": "days",
+                        "span": 3
+                    },
+                    {
+                        "id": "import-days",
+                        "label": {
+                            "de": "Bezug",
+                            "en": "Import"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "electricity",
+                            "flow": "import"
+                        },
+                        "derive": "delta:month",
+                        "widget": "chart",
+                        "merge": "days"
+                    },
+                    {
+                        "id": "export-days",
+                        "label": {
+                            "de": "Einspeisung",
+                            "en": "Feed-in"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "electricity",
+                            "flow": "export"
+                        },
+                        "derive": "delta:month",
+                        "widget": "chart",
+                        "merge": "days"
+                    },
+                    {
+                        "id": "pv-months",
+                        "label": {
+                            "de": "Energie pro Monat",
+                            "en": "Energy per month"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "electricity",
+                            "flow": "pv"
+                        },
+                        "derive": "delta:year",
+                        "widget": "chart",
+                        "merge": "months",
+                        "span": 3
+                    },
+                    {
+                        "id": "import-months",
+                        "label": {
+                            "de": "Bezug",
+                            "en": "Import"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "electricity",
+                            "flow": "import"
+                        },
+                        "derive": "delta:year",
+                        "widget": "chart",
+                        "merge": "months"
+                    },
+                    {
+                        "id": "export-months",
+                        "label": {
+                            "de": "Einspeisung",
+                            "en": "Feed-in"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "electricity",
+                            "flow": "export"
+                        },
+                        "derive": "delta:year",
+                        "widget": "chart",
+                        "merge": "months"
+                    }
+                ]
+            }
+        ]
+    },
+    {
+        "id": "gas",
+        "kind": "topic",
+        "group": {
+            "id": "energy",
+            "title": {
+                "de": "Energie",
+                "en": "Energy"
+            },
+            "icon": "Zap"
+        },
+        "title": {
+            "de": "Gas",
+            "en": "Gas"
+        },
+        "description": {
+            "de": "Zählerstand, jetzt, pro Stunde, Tag, Woche, Monat und Jahr mit Vergleich.",
+            "en": "Meter reading, now, per hour, day, week, month and year with comparison."
+        },
+        "sections": [
+            {
+                "id": "now",
+                "title": {
+                    "de": "Gas",
+                    "en": "Gas"
+                },
+                "icon": "Flame",
+                "slots": [
+                    {
+                        "id": "gas-counter",
+                        "label": {
+                            "de": "Zählerstand",
+                            "en": "Meter reading"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "gas"
+                        },
+                        "widget": "value"
+                    },
+                    {
+                        "id": "gas-now",
+                        "label": {
+                            "de": "Jetzt",
+                            "en": "Now"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "gas"
+                        },
+                        "derive": "rate",
+                        "widget": "value"
+                    }
+                ]
+            },
+            {
+                "id": "history",
+                "title": {
+                    "de": "Verlauf",
+                    "en": "History"
+                },
+                "icon": "BarChart3",
+                "slots": [
+                    {
+                        "id": "gas-hours",
+                        "label": {
+                            "de": "Heute pro Stunde",
+                            "en": "Today per hour"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "gas"
+                        },
+                        "derive": "delta:today",
+                        "widget": "chart",
+                        "bucket": "hour",
+                        "compare": "day",
+                        "span": 3
+                    },
+                    {
+                        "id": "gas-days",
+                        "label": {
+                            "de": "Pro Tag",
+                            "en": "Per day"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "gas"
+                        },
+                        "derive": "delta:month",
+                        "widget": "chart",
+                        "bucket": "day",
+                        "span": 3
+                    },
+                    {
+                        "id": "gas-months",
+                        "label": {
+                            "de": "Pro Monat · Vorjahresvergleich",
+                            "en": "Per month · previous year"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "gas"
+                        },
+                        "derive": "delta:year",
+                        "widget": "chart",
+                        "bucket": "month",
+                        "compare": "year",
+                        "span": 3
+                    },
+                    {
+                        "id": "gas-years",
+                        "label": {
+                            "de": "Pro Jahr",
+                            "en": "Per year"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "gas"
+                        },
+                        "derive": "delta:year",
+                        "widget": "chart",
+                        "bucket": "year",
+                        "span": 3
+                    }
+                ]
+            }
+        ]
+    },
+    {
+        "id": "water",
+        "kind": "topic",
+        "group": {
+            "id": "energy",
+            "title": {
+                "de": "Energie",
+                "en": "Energy"
+            },
+            "icon": "Zap"
+        },
+        "title": {
+            "de": "Wasser",
+            "en": "Water"
+        },
+        "description": {
+            "de": "Zählerstand, jetzt, pro Stunde, Tag, Woche, Monat und Jahr mit Vergleich.",
+            "en": "Meter reading, now, per hour, day, week, month and year with comparison."
+        },
+        "sections": [
+            {
+                "id": "now",
+                "title": {
+                    "de": "Wasser",
+                    "en": "Water"
+                },
+                "icon": "Droplets",
+                "slots": [
+                    {
+                        "id": "water-counter",
+                        "label": {
+                            "de": "Zählerstand",
+                            "en": "Meter reading"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "water"
+                        },
+                        "widget": "value"
+                    },
+                    {
+                        "id": "water-now",
+                        "label": {
+                            "de": "Jetzt",
+                            "en": "Now"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "water"
+                        },
+                        "derive": "rate",
+                        "widget": "value"
+                    }
+                ]
+            },
+            {
+                "id": "history",
+                "title": {
+                    "de": "Verlauf",
+                    "en": "History"
+                },
+                "icon": "BarChart3",
+                "slots": [
+                    {
+                        "id": "water-hours",
+                        "label": {
+                            "de": "Heute pro Stunde",
+                            "en": "Today per hour"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "water"
+                        },
+                        "derive": "delta:today",
+                        "widget": "chart",
+                        "bucket": "hour",
+                        "compare": "day",
+                        "span": 3
+                    },
+                    {
+                        "id": "water-days",
+                        "label": {
+                            "de": "Pro Tag",
+                            "en": "Per day"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "water"
+                        },
+                        "derive": "delta:month",
+                        "widget": "chart",
+                        "bucket": "day",
+                        "span": 3
+                    },
+                    {
+                        "id": "water-months",
+                        "label": {
+                            "de": "Pro Monat · Vorjahresvergleich",
+                            "en": "Per month · previous year"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "water"
+                        },
+                        "derive": "delta:year",
+                        "widget": "chart",
+                        "bucket": "month",
+                        "compare": "year",
+                        "span": 3
+                    },
+                    {
+                        "id": "water-years",
+                        "label": {
+                            "de": "Pro Jahr",
+                            "en": "Per year"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "water"
+                        },
+                        "derive": "delta:year",
+                        "widget": "chart",
+                        "bucket": "year",
+                        "span": 3
+                    }
+                ]
+            }
+        ]
+    },
+    {
+        "id": "batteries",
+        "kind": "topic",
+        "group": {
+            "id": "security",
+            "title": {
+                "de": "Sicherheit",
+                "en": "Security"
+            },
+            "icon": "Shield"
+        },
+        "title": {
+            "de": "Batterien",
+            "en": "Batteries"
+        },
+        "description": {
+            "de": "Schwache Batterien merken, bis sie gewechselt sind, und wann zuletzt gewechselt wurde.",
+            "en": "Low batteries kept until they are replaced, and when they were last replaced."
+        },
+        "sections": [
+            {
+                "id": "batteries",
+                "title": {
+                    "de": "Batterien",
+                    "en": "Batteries"
+                },
+                "icon": "BatteryWarning",
+                "header": true,
+                "subtitle": {
+                    "de": "Einmal gemeldet, bleibt gemerkt – bis „Gewechselt“ bestätigt ist oder eine neue Batterie an der Spannung erkannt wird. „Später“ stellt 2 Tage zurück.",
+                    "en": "Once reported, kept – until “Replaced” is confirmed or a new battery shows in the voltage. “Later” snoozes for 2 days."
+                },
+                "slots": [
+                    {
+                        "id": "to-change",
+                        "label": {
+                            "de": "Zu wechseln",
+                            "en": "To replace"
+                        },
+                        "need": {
+                            "kind": "none"
+                        },
+                        "widget": "statusoverview",
+                        "layout": "twoline",
+                        "span": 3.67,
+                        "height": 608,
+                        "options": {
+                            "catBattery": true,
+                            "catWindow": false,
+                            "catUnreach": false,
+                            "catLight": false,
+                            "catAlarm": false,
+                            "showTitle": true,
+                            "showRoom": true,
+                            "namePattern": "<Gerät>",
+                            "nameFilters": [
+                                {
+                                    "id": "nf-1",
+                                    "field": "Gerät",
+                                    "op": "regexReplace",
+                                    "value": ":\\d+$",
+                                    "value2": ""
+                                },
+                                {
+                                    "id": "nf-2",
+                                    "field": "Gerät",
+                                    "op": "regexReplace",
+                                    "value": "\\.",
+                                    "value2": " "
+                                }
+                            ],
+                            "showCount": true,
+                            "valueFilter": "alerts",
+                            "latchBattery": true,
+                            "latchAutoClose": true,
+                            "latchConfirm": true,
+                            "latchSnoozeDays": 2,
+                            "latchRecheckDays": 7,
+                            "latchIgnore": true,
+                            "latchActionColors": {
+                                "snooze": "var(--accent-yellow)",
+                                "ignore": "var(--accent-red)"
+                            },
+                            "showIgnored": true,
+                            "markSnoozed": true,
+                            "sinceCategories": ["battery"],
+                            "sortBy": "severity",
+                            "showAllClear": true,
+                            "allClearText": "Alle Batterien in Ordnung",
+                            "batteryKinds": ["bool", "percent", "volt", "millivolt"]
+                        }
+                    },
+                    {
+                        "id": "replaced",
+                        "label": {
+                            "de": "Zuletzt gewechselt",
+                            "en": "Last replaced"
+                        },
+                        "need": {
+                            "kind": "none"
+                        },
+                        "widget": "statusoverview",
+                        "layout": "history",
+                        "span": 2.33,
+                        "height": 608,
+                        "options": {
+                            "catBattery": true,
+                            "catWindow": false,
+                            "catUnreach": false,
+                            "catLight": false,
+                            "catAlarm": false,
+                            "showTitle": true,
+                            "showRoom": true,
+                            "namePattern": "<Gerät>",
+                            "nameFilters": [
+                                {
+                                    "id": "nf-1",
+                                    "field": "Gerät",
+                                    "op": "regexReplace",
+                                    "value": ":\\d+$",
+                                    "value2": ""
+                                },
+                                {
+                                    "id": "nf-2",
+                                    "field": "Gerät",
+                                    "op": "regexReplace",
+                                    "value": "\\.",
+                                    "value2": " "
+                                }
+                            ],
+                            "showCount": false,
+                            "showReason": true,
+                            "showDuration": true,
+                            "showLifetime": true,
+                            "maxRows": 20
+                        }
                     }
                 ]
             }
@@ -270,97 +1310,170 @@
     {
         "id": "room",
         "kind": "room",
-        "title": { "de": "Raum", "en": "Room" },
+        "title": {
+            "de": "Räume",
+            "en": "Rooms"
+        },
         "description": {
-            "de": "Eine Seite je Raum: Klima, Licht, Rollläden, Fenster, Steckdosen und Medien.",
-            "en": "One page per room: climate, lights, shutters, windows, sockets and media."
+            "de": "Eine Seite je Raum mit den Widgets der Geräte: Heizung, Licht, Rollläden, Fenster, Steckdosen, Medien.",
+            "en": "One page per room with the devices' own widgets: heating, lights, shutters, windows, sockets, media."
         },
         "sections": [
             {
                 "id": "climate",
-                "title": { "de": "Klima", "en": "Climate" },
+                "title": {
+                    "de": "Klima",
+                    "en": "Climate"
+                },
+                "icon": "Thermometer",
                 "slots": [
                     {
                         "id": "thermostat",
-                        "label": { "de": "Heizung", "en": "Heating" },
-                        "need": { "kind": "device", "types": ["thermostat", "airCondition"] },
+                        "label": {
+                            "de": "Heizung",
+                            "en": "Heating"
+                        },
+                        "need": {
+                            "kind": "device",
+                            "types": ["thermostat", "airCondition"]
+                        },
                         "many": true,
-                        "widget": "thermostat"
+                        "widget": "device",
+                        "icon": "Thermometer"
                     },
                     {
                         "id": "sensors",
-                        "label": { "de": "Raumklima", "en": "Room climate" },
-                        "need": { "kind": "device", "types": ["temperature", "humidity"] },
+                        "label": {
+                            "de": "Raumklima",
+                            "en": "Room climate"
+                        },
+                        "need": {
+                            "kind": "device",
+                            "types": ["temperature", "humidity"]
+                        },
                         "many": true,
-                        "widget": "list"
+                        "widget": "device",
+                        "icon": "Thermometer"
                     }
                 ]
             },
             {
                 "id": "light",
-                "title": { "de": "Licht", "en": "Lights" },
+                "title": {
+                    "de": "Licht",
+                    "en": "Lights"
+                },
+                "icon": "Lightbulb",
                 "slots": [
                     {
                         "id": "lights",
-                        "label": { "de": "Licht", "en": "Lights" },
+                        "label": {
+                            "de": "Licht",
+                            "en": "Lights"
+                        },
                         "need": {
                             "kind": "device",
                             "types": ["light", "dimmer", "ct", "hue", "rgb", "rgbSingle", "rgbwSingle", "cie"]
                         },
                         "many": true,
-                        "widget": "list"
+                        "widget": "device",
+                        "icon": "Lightbulb"
                     }
                 ]
             },
             {
                 "id": "shading",
-                "title": { "de": "Rollläden", "en": "Shutters" },
+                "title": {
+                    "de": "Rollläden",
+                    "en": "Shutters"
+                },
+                "icon": "Blinds",
                 "slots": [
                     {
                         "id": "blinds",
-                        "label": { "de": "Rollläden", "en": "Shutters" },
-                        "need": { "kind": "device", "types": ["blind"] },
+                        "label": {
+                            "de": "Rollläden",
+                            "en": "Shutters"
+                        },
+                        "need": {
+                            "kind": "device",
+                            "types": ["blind"]
+                        },
                         "many": true,
-                        "widget": "list"
+                        "widget": "device",
+                        "icon": "Blinds"
                     }
                 ]
             },
             {
                 "id": "openings",
-                "title": { "de": "Fenster und Türen", "en": "Windows and doors" },
+                "title": {
+                    "de": "Fenster und Türen",
+                    "en": "Windows and doors"
+                },
+                "icon": "AppWindow",
                 "slots": [
                     {
                         "id": "windows",
-                        "label": { "de": "Fenster und Türen", "en": "Windows and doors" },
-                        "need": { "kind": "device", "types": ["window", "windowTilt", "door"] },
+                        "label": {
+                            "de": "Fenster und Türen",
+                            "en": "Windows and doors"
+                        },
+                        "need": {
+                            "kind": "device",
+                            "types": ["window", "windowTilt", "door"]
+                        },
                         "many": true,
-                        "widget": "list"
+                        "widget": "device",
+                        "icon": "AppWindow"
                     }
                 ]
             },
             {
                 "id": "power",
-                "title": { "de": "Steckdosen", "en": "Sockets" },
+                "title": {
+                    "de": "Steckdosen",
+                    "en": "Sockets"
+                },
+                "icon": "Plug",
                 "slots": [
                     {
                         "id": "sockets",
-                        "label": { "de": "Steckdosen", "en": "Sockets" },
-                        "need": { "kind": "device", "types": ["socket"] },
+                        "label": {
+                            "de": "Steckdosen",
+                            "en": "Sockets"
+                        },
+                        "need": {
+                            "kind": "device",
+                            "types": ["socket"]
+                        },
                         "many": true,
-                        "widget": "list"
+                        "widget": "device",
+                        "icon": "Plug"
                     }
                 ]
             },
             {
                 "id": "media",
-                "title": { "de": "Medien", "en": "Media" },
+                "title": {
+                    "de": "Medien",
+                    "en": "Media"
+                },
+                "icon": "Music",
                 "slots": [
                     {
                         "id": "players",
-                        "label": { "de": "Medien", "en": "Media" },
-                        "need": { "kind": "device", "types": ["media"] },
+                        "label": {
+                            "de": "Medien",
+                            "en": "Media"
+                        },
+                        "need": {
+                            "kind": "device",
+                            "types": ["media"]
+                        },
                         "many": true,
-                        "widget": "mediaplayer"
+                        "widget": "device",
+                        "icon": "Music"
                     }
                 ]
             }

@@ -6,6 +6,7 @@ import { useStoreWithEqualityFn } from 'zustand/traditional';
 import {
     Plus,
     Cpu,
+    LayoutTemplate,
     Trash2,
     Edit3,
     Check,
@@ -36,6 +37,7 @@ import { ImportWidgetDialog } from '../../components/config/ImportWidgetDialog';
 import { DpReplaceDialog } from '../../components/config/DpReplaceDialog';
 import { ManualWidgetDialog } from '../../components/config/ManualWidgetDialog';
 import { DeviceAssistDialog } from '../../components/config/DeviceAssistDialog';
+import { RecipeAssistDialog } from '../../components/config/RecipeAssistDialog';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { flowOrderField, normalizeFlowFill, sortForFlow, tabletBandActive, type FlowMode } from '../../utils/flowOrder';
 import { FlowSettingsLink, TabletOrderPanel } from './editor/TabletOrderPanel';
@@ -2007,6 +2009,7 @@ export function AdminEditor() {
     useCustomCss(activeLayoutId, activeSectionForEditor.id, true);
     const [showManual, setShowManual] = useState(false);
     const [showDeviceAssist, setShowDeviceAssist] = useState(false);
+    const [showRecipeAssist, setShowRecipeAssist] = useState(false);
     const [showImport, setShowImport] = useState(false);
     // Which flow-order panel is open (phone or tablet) — at most one at a time.
     const [orderPanel, setOrderPanel] = useState<FlowMode | null>(null);
@@ -2101,6 +2104,29 @@ export function AdminEditor() {
                     <Cpu size={15} /> {t('deviceAssist.button')}
                     <span
                         data-aura-device-assist-beta
+                        className="px-1.5 rounded text-[10px] font-semibold uppercase leading-4"
+                        style={{
+                            background: 'color-mix(in srgb, var(--accent-yellow) 22%, transparent)',
+                            color: 'var(--text-primary)',
+                        }}
+                    >
+                        {t('deviceAssist.beta')}
+                    </span>
+                </button>
+                <button
+                    data-aura-recipe-assist-open
+                    onClick={() => setShowRecipeAssist(true)}
+                    disabled={!!activeLink}
+                    title={t('recipeAssist.buttonHint')}
+                    className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium hover:opacity-80 disabled:opacity-40 disabled:cursor-not-allowed"
+                    style={{
+                        background: 'var(--app-bg)',
+                        color: 'var(--text-primary)',
+                        border: '1px solid var(--app-border)',
+                    }}
+                >
+                    <LayoutTemplate size={15} /> {t('recipeAssist.button')}
+                    <span
                         className="px-1.5 rounded text-[10px] font-semibold uppercase leading-4"
                         style={{
                             background: 'color-mix(in srgb, var(--accent-yellow) 22%, transparent)',
@@ -2370,6 +2396,7 @@ export function AdminEditor() {
 
             {showManual && <ManualWidgetDialog onAdd={addWidget} onClose={() => setShowManual(false)} />}
             {showDeviceAssist && <DeviceAssistDialog onInsert={addWidget} onClose={() => setShowDeviceAssist(false)} />}
+            {showRecipeAssist && <RecipeAssistDialog onClose={() => setShowRecipeAssist(false)} />}
             {showImport && (
                 <ImportWidgetDialog
                     tabs={tabs}

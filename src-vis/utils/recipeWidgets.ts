@@ -1,0 +1,1089 @@
+/**
+ * Turns a resolved dashboard recipe (utils/dashboardRecipes) into the widgets of one new tab.
+ *
+ * The look follows dashboards users call tidy (the maintainer's own, see #1089):
+ *  - every row ends at the right edge: a section is a BAND of widgets whose widths are
+ *    shares of the full width (six value tiles, three thirds, two halves …) and which all
+ *    get the band's height;
+ *  - a section with lists is laid out in two COLUMNS, each list stacked under the shorter one;
+ *  - sections get a framed header with an icon and a subtitle naming what is in them;
+ *  - few rich widgets instead of many plain ones: today's electricity is one energiebilanz
+ *    with a bar for generation and one for the grid, open windows and alarms one overview,
+ *    a room's lights one list with short names, icons and an "unreachable" marker per row.
+ *
+ * Only widgets AURA already has; nothing new is computed at runtime. A counter's "today"
+ * is an energiebilanz on the current day, its month a bar chart from the counter's history
+ * (delta aggregation), its "now" the rate state found next to it.
+ *
+ * Pure: ids are placeholders (`recipe-w-<n>`, group defs `recipe-d-<n>`) — the caller gives
+ * them fresh ids when it inserts the tab.
+ */
+
+import type { WidgetConfig, WidgetType } from '../types';
+import type {
+    DashboardRecipe,
+    RecipeContext,
+    RecipeSection,
+    RecipeSlot,
+    ResolvedRecipe,
+    SlotCandidate,
+    SlotResult,
+} from './dashboardRecipes';
+import { recipeText } from './dashboardRecipes';
+import { buildDeviceInsert, suggestWidgets } from './deviceWidgetMap';
+import type { DetectedDevice, DetectedPart } from './deviceDetect';
+import { hostsGroupDef } from './groupTypes';
+
+export interface RecipeGrid {
+    /** Columns of the full width the page is designed for. */
+    cols: number;
+    /** Rows that fit on one screen (the guidelines' height); 0 = no limit. */
+    rows: number;
+    /** Cell height and gap in px: heights are planned in px and turned into rows. */
+    rowHeight: number;
+    gap: number;
+    /** The dashboard's font scale (1.3 makes list rows taller). Default 1. */
+    fontScale?: number;
+}
+
+/** Why a chosen slot produced no widget. */
+export type SlotSkip =
+    /** "Now" of a counter without a rate state next to it: needs AURA's own calculation (later). */
+    | 'needs-calculation'
+    /** The source state the widget reads does not exist (an ical instance without its table). */
+    | 'no-source'
+    /** The detected device is gone or brings nothing to insert. */
+    | 'no-widget';
+
+export interface RecipePage {
+    /** Tab name: the recipe's title, or the room for a room recipe. */
+    name: string;
+    widgets: WidgetConfig[];
+    groupDefs: Record<string, WidgetConfig[]>;
+    /** Bottom row of the page. */
+    rowsUsed: number;
+    /** Taller than one screen of the guidelines. */
+    overflow: boolean;
+    /** Slots that were found but give no widget, and why. */
+    skipped: { slotId: string; reason: SlotSkip }[];
+    /** Widget id → id of the recipe whose tab a click on it should open (resolved on insert). */
+    links: Record<string, string>;
+}
+
+export interface BuildPageOptions {
+    lang?: string;
+    /** Slots the user switched off, by id. */
+    off?: ReadonlySet<string>;
+}
+
+/** One widget before placement: its share of a band and the height it needs in px. */
+interface Piece {
+    widget: Omit<WidgetConfig, 'id' | 'gridPos'>;
+    span: number;
+    /** Height the content needs, px. A band stretches every piece to its tallest one. */
+    px: number;
+    defs?: Record<string, WidgetConfig[]>;
+    /** Recipe id whose tab a click opens. */
+    link?: string;
+}
+
+/** Natural height in px per widget type, as on real dashboards (rows of 20 px + 8 px gap). */
+const PX: Partial<Record<string, number>> = {
+    value: 132,
+    clock: 216,
+    weather: 216,
+    statusoverview: 216,
+    calendar: 216,
+    trashSchedule: 216,
+    lock: 216,
+    evcc: 216,
+    thermostat: 216,
+    climate: 216,
+    aircontrol: 272,
+    switch: 132,
+    dimmer: 160,
+    light: 216,
+    shutter: 160,
+    windowcontact: 132,
+    binarysensor: 132,
+    group: 160,
+    energiebilanz: 300,
+    echart: 272,
+    mediaplayer: 216,
+};
+
+/** Default share of a band's width (6 = the full width). */
+const SPAN: Partial<Record<string, number>> = {
+    value: 1,
+    clock: 1.5,
+    weather: 2,
+    statusoverview: 2,
+    calendar: 2,
+    trashSchedule: 2,
+    lock: 2,
+    evcc: 3,
+    energiebilanz: 3,
+    echart: 3,
+    list: 3,
+    thermostat: 2,
+    climate: 2,
+    aircontrol: 3,
+    switch: 1.5,
+    dimmer: 1.5,
+    light: 1.5,
+    shutter: 1.5,
+    windowcontact: 1.5,
+    binarysensor: 1.5,
+    group: 2,
+    mediaplayer: 3,
+};
+
+/** A band holds at most this many shares; more pieces wrap into a second full-width row. */
+const BAND_SHARES = 6;
+
+const POWER_ICON: Record<string, string> = {
+    pv: 'mdi:solar-power',
+    home: 'mdi:home-lightning-bolt-outline',
+    grid: 'mdi:transmission-tower',
+    battery: 'mdi:home-battery-outline',
+};
+
+const RATE_ICON: Record<string, string> = { gas: 'mdi:fire', water: 'mdi:water-pump', heat: 'mdi:radiator' };
+
+const FLOW_GROUP: Record<string, { id: string; de: string; en: string; color: string }> = {
+    pv: { id: 'pv', de: 'Erzeugung', en: 'Generation', color: 'var(--accent-yellow)' },
+    import: { id: 'grid', de: 'Netz', en: 'Grid', color: 'var(--accent-red)' },
+    export: { id: 'grid', de: 'Netz', en: 'Grid', color: 'var(--accent-green)' },
+    battery: { id: 'battery', de: 'Batterie', en: 'Battery', color: 'var(--accent)' },
+    consumption: { id: 'use', de: 'Verbrauch', en: 'Consumption', color: 'var(--accent)' },
+};
+
+/** Row label of a counter inside a merged energiebilanz. */
+const FLOW_LABEL: Record<string, { de: string; en: string }> = {
+    pv: { de: 'PV', en: 'PV' },
+    import: { de: 'Bezug', en: 'Import' },
+    export: { de: 'Einspeisung', en: 'Feed-in' },
+    battery: { de: 'Batterie', en: 'Battery' },
+};
+
+const MEDIUM_COLOR: Record<string, string> = {
+    gas: 'var(--accent)',
+    water: 'var(--accent)',
+    heat: 'var(--accent-red)',
+    electricity: 'var(--accent-green)',
+};
+
+/** Icon per detected part type, for list rows. */
+const PART_ICON: Record<string, string> = {
+    light: 'mdi:lightbulb',
+    dimmer: 'mdi:lightbulb',
+    ct: 'mdi:lightbulb',
+    hue: 'mdi:lightbulb',
+    rgb: 'mdi:led-strip-variant',
+    rgbSingle: 'mdi:led-strip-variant',
+    rgbwSingle: 'mdi:led-strip-variant',
+    cie: 'mdi:lightbulb',
+    socket: 'mdi:power-socket-de',
+    blind: 'mdi:window-shutter',
+    window: 'mdi:window-closed-variant',
+    windowTilt: 'mdi:window-closed-variant',
+    door: 'mdi:door',
+    temperature: 'mdi:thermometer',
+    humidity: 'mdi:water-percent',
+    motion: 'mdi:motion-sensor',
+    media: 'mdi:speaker',
+};
+
+const WINDOW_TYPES = new Set(['window', 'windowTilt', 'door']);
+
+const LIGHT_TYPES = new Set(['light', 'dimmer', 'ct', 'hue', 'rgb', 'rgbSingle', 'rgbwSingle', 'cie']);
+
+const GENERIC_WORDS =
+    /(^|\s)(Licht|Schalter|Fensterkontakt|Drehgriffkontakt|Kontakt|Rollladen|Rolladen|Steckdose)(?=\s|$)/gi;
+
+function needsOf(slot: RecipeSlot) {
+    return Array.isArray(slot.need) ? slot.need : [slot.need];
+}
+
+function rowsFor(px: number, grid: RecipeGrid): number {
+    return Math.max(1, Math.ceil((px + grid.gap) / (grid.rowHeight + grid.gap)));
+}
+
+function deviceOf(ctx: RecipeContext, deviceId: string | undefined): DetectedDevice | undefined {
+    return deviceId ? ctx.devices.find((d) => d.id === deviceId) : undefined;
+}
+
+function unitOf(ctx: RecipeContext, id: string): string | undefined {
+    const u = ctx.objects[id]?.common?.unit;
+    return typeof u === 'string' && u.trim() ? u.trim() : undefined;
+}
+
+function escapeRe(s: string): string {
+    return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
+ * A short row label from a device name as installations carry it: "Wohnzimmer.Licht.Decke"
+ * in the room Wohnzimmer becomes "Decke", "Keller.Flur.Heizkoerperthermostat" in Keller
+ * "Flur Heizkoerperthermostat". Separators become spaces; the room, a channel number and
+ * words that only repeat the kind ("Licht", "Schalter", "Fensterkontakt") go.
+ */
+export function shortName(name: string, room?: string): string {
+    let n = name.replace(/:\d+$/, '').replace(/[._]+/g, ' ');
+    if (room) {
+        for (const w of room.split(/\s+/).filter(Boolean))
+            n = n.replace(new RegExp(`(^|\\s)${escapeRe(w)}(?=\\s|$)`, 'gi'), ' ');
+    }
+    const kept = n.replace(GENERIC_WORDS, ' ').replace(/\s+/g, ' ').trim();
+    const out = kept || n.replace(/\s+/g, ' ').trim() || name;
+    return out.charAt(0).toUpperCase() + out.slice(1);
+}
+
+/** The part a candidate stands for. */
+function partOf(ctx: RecipeContext, c: SlotCandidate): DetectedPart | undefined {
+    return deviceOf(ctx, c.deviceId)?.parts.find((p) => p.mainId === c.id);
+}
+
+/** A list row for a detected part: label, icon, the control its type wants, unreachable in red. */
+function listEntry(ctx: RecipeContext, c: SlotCandidate, room: string | undefined): Record<string, unknown> {
+    const part = partOf(ctx, c);
+    const type = part?.type ?? c.partType ?? '';
+    const entry: Record<string, unknown> = { id: c.id, label: shortName(c.name, room), displayType: 'auto' };
+    const icon = PART_ICON[type];
+    if (icon) entry.icon = icon;
+    if (LIGHT_TYPES.has(type) || type === 'socket') {
+        const level = /\.LEVEL$|brightness/i.test(c.id);
+        if (level) {
+            entry.displayType = 'slider';
+            entry.sliderMin = 0;
+            entry.sliderMax = 100;
+            entry.sliderShowValue = true;
+            entry.sliderCommitOnRelease = true;
+            entry.unit = '%';
+        } else {
+            entry.displayType = 'switch';
+            entry.switchStyle = 'slide';
+        }
+        if (LIGHT_TYPES.has(type)) {
+            entry.activeColor = 'var(--light-on, var(--accent-yellow))';
+            entry.inactiveColor = 'var(--light-off, var(--text-secondary))';
+        }
+    }
+    const unreach = part?.states.find((s) => s.name === 'UNREACH')?.id;
+    if (unreach) {
+        entry.conditions = [
+            {
+                id: 'c-unreach',
+                logic: 'AND',
+                clauses: [{ datapoint: unreach, operator: 'true', value: 'true' }],
+                target: 'row',
+                color: 'var(--accent-red)',
+                icon: 'mdi:wifi-off',
+                iconColor: 'var(--accent-red)',
+            },
+        ];
+    }
+    return entry;
+}
+
+/** Estimated px of a list with `rows` rows, at the dashboard's font scale. */
+function listPx(rows: number, grid: RecipeGrid): number {
+    const s = grid.fontScale ?? 1;
+    return Math.round(36 * s + Math.max(1, rows) * 27 * s + 12);
+}
+
+/** The device as the assistant would insert it, limited to the part the slot found. */
+/** `ignore`: the part is no thing of its own here (a thermostat's window detection) — no message. */
+function devicePiece(ctx: RecipeContext, c: SlotCandidate, title: string, span: number): Piece | null | 'ignore' {
+    const device = deviceOf(ctx, c.deviceId);
+    if (!device) return null;
+    const list = suggestWidgets(device, ctx.objects);
+    const partIndex = device.parts.findIndex((p) => p.mainId === c.id);
+    const part = device.parts[partIndex];
+    // A thermostat's "window open" detection is no window of its own.
+    if (part && WINDOW_TYPES.has(part.type) && device.parts.some((p) => p.type === 'thermostat')) return 'ignore';
+    const ofPart = list.filter((s) => s.key.startsWith(`${partIndex}:`) && (s.primary || s.placement !== 'tile'));
+    let pick = ofPart.some((s) => s.placement === 'tile') ? ofPart : [];
+    // The part rides on another tile of its device (a window badge): it gets its own here.
+    if (!pick.length) pick = ofPart.map((s) => ({ ...s, placement: 'tile' as const }));
+    if (!pick.length) return null;
+    const built = buildDeviceInsert(device, pick, { title });
+    const type = built.widget.type;
+    return {
+        widget: built.widget,
+        span: SPAN[type] ?? span,
+        px: PX[type] ?? built.widget.gridPos.h * 28,
+        defs: built.groupDefs,
+    };
+}
+
+function valueTile(title: string, dp: string, unit: string, decimals: number, icon: string): Piece {
+    return {
+        widget: {
+            type: 'value',
+            title,
+            datapoint: dp,
+            layout: 'default',
+            options: {
+                icon,
+                unit: unit ? ` ${unit}` : '',
+                decimals,
+                showUnit: true,
+                titleAlign: 'left',
+                colorThresholds: [[99999999, 'var(--text-primary)']],
+            },
+        },
+        span: 1,
+        px: PX.value as number,
+    };
+}
+
+/** Wh counters are shown in kWh, as people read them. */
+function kwhTransform(unit: string | undefined): Record<string, unknown> {
+    return unit === 'Wh' ? { valueTransform: 'wh-kwh', valueFactor: 0.001 } : {};
+}
+
+function displayUnit(unit: string | undefined): string {
+    return unit === 'Wh' ? 'kWh' : (unit ?? '');
+}
+
+interface MeterSlot {
+    slot: RecipeSlot;
+    res: SlotResult;
+    medium: string;
+    flow?: string;
+}
+
+function rawUnit(ctx: RecipeContext, g: MeterSlot): string | undefined {
+    const id = g.res.chosen[0];
+    return g.res.candidates.find((c) => c.id === id)?.unit ?? unitOf(ctx, id);
+}
+
+/** Today / this month of one or more counters as one energiebilanz: a bar per group. */
+function balancePiece(group: MeterSlot[], ctx: RecipeContext, lang: string): Piece {
+    const first = group[0];
+    const month = first.slot.derive === 'delta:month';
+    const unit = displayUnit(rawUnit(ctx, first));
+    const bars: { id: string; title: string; showRest: boolean; entries: Record<string, unknown>[] }[] = [];
+    group.forEach((g, i) => {
+        const raw = rawUnit(ctx, g);
+        const key = g.medium === 'electricity' ? (g.flow ?? 'consumption') : g.medium;
+        const fg = FLOW_GROUP[key];
+        const barId = fg?.id ?? g.medium;
+        const barTitle = fg ? (lang === 'de' ? fg.de : fg.en) : recipeText(g.slot.label, lang);
+        let bar = bars.find((b) => b.id === barId);
+        if (!bar) bars.push((bar = { id: barId, title: barTitle, showRest: false, entries: [] }));
+        bar.entries.push({
+            id: `e-${i + 1}`,
+            datapointId: g.res.chosen[0],
+            label: FLOW_LABEL[key] ? (lang === 'de' ? FLOW_LABEL[key].de : FLOW_LABEL[key].en) : barTitle,
+            color: fg?.color ?? MEDIUM_COLOR[g.medium] ?? 'var(--accent)',
+            aggregate: 'consumption',
+            unit: displayUnit(raw),
+            decimals: displayUnit(raw) === 'm³' ? 2 : 1,
+            ...kwhTransform(raw),
+        });
+    });
+    const options: Record<string, unknown> = {
+        icon: month ? 'CalendarDays' : 'Sun',
+        chartStyle: 'bars',
+        unit,
+        decimals: month ? 0 : unit === 'm³' ? 2 : 1,
+        range: month ? 'custom' : '24h',
+        lockRange: true,
+        dayNav: false,
+        dayNavDefault: true,
+        showLegend: true,
+        showPercent: false,
+        showTotals: true,
+        showBarTitles: bars.length > 1,
+        totalFontSize: 20,
+        legendSide: 'right',
+        legendFormat: 'label-value',
+        legendAlign: 'center',
+        bars,
+    };
+    if (month) {
+        options.rangeCustomValue = 1;
+        options.rangeCustomUnit = 'M';
+    }
+    return {
+        widget: {
+            type: 'energiebilanz',
+            title: recipeText(first.slot.label, lang),
+            datapoint: '',
+            layout: 'default',
+            options,
+        },
+        span: SPAN.energiebilanz as number,
+        px: PX.energiebilanz as number,
+    };
+}
+
+/** Range and chips per bar size, as on dashboards that read well. */
+const BUCKET_RANGE: Record<string, Record<string, unknown>> = {
+    hour: { echartRange: '24h', echartDayNav: true, echartDayNavDefault: true },
+    day: { echartRange: '30d', rangeChips: ['7d', '30d', '3M=Quartal'] },
+    week: { echartRange: 'custom', rangeChips: ['3M', '6M', '12M'] },
+    month: { echartRange: '1y', echartShowValues: true },
+    year: { echartRange: 'total', echartShowValues: true },
+};
+
+const BUCKET_ICON: Record<string, string> = {
+    hour: 'Clock',
+    day: 'BarChart3',
+    week: 'CalendarDays',
+    month: 'CalendarRange',
+    year: 'BarChart3',
+};
+
+/** Consumption of one or more counters as one bar chart: a bar per hour/day/week/month/year. */
+function chartPiece(group: MeterSlot[], ctx: RecipeContext, lang: string): Piece {
+    const first = group[0];
+    const bucket =
+        first.slot.bucket ??
+        (first.slot.derive === 'delta:year' ? 'month' : first.slot.derive === 'delta:today' ? 'hour' : 'day');
+    const unit = displayUnit(rawUnit(ctx, first));
+    const decimals = bucket === 'month' || bucket === 'year' ? 0 : 1;
+    const series: Record<string, unknown>[] = group.map((g, i) => {
+        const key = g.medium === 'electricity' ? (g.flow ?? 'consumption') : g.medium;
+        return {
+            id: `s-${i + 1}`,
+            name:
+                group.length > 1
+                    ? (FLOW_LABEL[key]?.[lang === 'de' ? 'de' : 'en'] ?? recipeText(g.slot.label, lang))
+                    : recipeText(g.slot.label, lang),
+            datapointId: g.res.chosen[0],
+            chartType: 'bar',
+            color: FLOW_GROUP[key]?.color ?? MEDIUM_COLOR[g.medium] ?? 'var(--accent)',
+            aggregate: 'delta',
+            deltaBucket: bucket,
+            yAxisIndex: 0,
+            decimals,
+            periodValue: 'consumption',
+            ...kwhTransform(rawUnit(ctx, g)),
+        };
+    });
+    const compare = first.slot.compare;
+    if (compare && series.length === 1) {
+        series[0].name =
+            lang === 'de' ? (compare === 'day' ? 'Heute' : 'Dieses Jahr') : compare === 'day' ? 'Today' : 'This year';
+        series.push({
+            ...series[0],
+            id: 's-compare',
+            name:
+                lang === 'de'
+                    ? compare === 'day'
+                        ? 'Vortag'
+                        : 'Vorjahr'
+                    : compare === 'day'
+                      ? 'Day before'
+                      : 'Last year',
+            color: 'var(--text-secondary)',
+            timeShift: 1,
+            timeShiftUnit: compare,
+        });
+    }
+    return {
+        widget: {
+            type: 'echart',
+            title: recipeText(first.slot.label, lang),
+            datapoint: first.res.chosen[0],
+            layout: 'default',
+            options: {
+                icon: BUCKET_ICON[bucket],
+                echartMode: 'timeseries',
+                ...BUCKET_RANGE[bucket],
+                autoHistoryInstance: true,
+                echartShowLegend: series.length > 1,
+                echartShowGridLines: true,
+                echartShowCurrent: false,
+                echartLeftUnit: unit,
+                echartLeftMin: 0,
+                decimals,
+                echartSeries: series,
+            },
+        },
+        span: SPAN.echart as number,
+        px: PX.echart as number,
+    };
+}
+
+const POWER_LABEL: Record<string, { de: string; en: string }> = {
+    pv: { de: 'PV', en: 'PV' },
+    home: { de: 'Haus', en: 'House' },
+    grid: { de: 'Netz', en: 'Grid' },
+    battery: { de: 'Batterie', en: 'Battery' },
+};
+
+const POWER_COLOR: Record<string, string> = {
+    pv: 'var(--accent-green)',
+    home: 'var(--accent)',
+    grid: 'var(--accent-yellow)',
+    battery: 'var(--accent-red)',
+};
+
+/** Live power of the site over the last hours as one area chart. */
+function powerChartPiece(
+    items: { slot: RecipeSlot; res: SlotResult; source: string }[],
+    ctx: RecipeContext,
+    lang: string,
+): Piece {
+    const unit = unitOf(ctx, items[0].res.chosen[0]) ?? 'W';
+    const series = items.map(({ slot, res, source }, i) => ({
+        id: `s-${i + 1}`,
+        name: POWER_LABEL[source]?.[lang === 'de' ? 'de' : 'en'] ?? recipeText(slot.label, lang),
+        datapointId: res.chosen[0],
+        chartType: 'area',
+        color: POWER_COLOR[source] ?? 'var(--accent)',
+        smooth: true,
+        lineWidth: source === 'pv' ? 2 : 1,
+        yAxisIndex: 0,
+        decimals: 0,
+    }));
+    return {
+        widget: {
+            type: 'echart',
+            title: recipeText(items[0].slot.label, lang),
+            datapoint: items[0].res.chosen[0],
+            layout: 'default',
+            options: {
+                icon: 'TrendingUp',
+                echartMode: 'timeseries',
+                echartRange: '24h',
+                echartVisibleRanges: ['6h', '24h', '7d'],
+                echartDayNav: true,
+                echartDayNavDefault: true,
+                autoHistoryInstance: true,
+                echartShowLegend: true,
+                echartShowGridLines: true,
+                echartShowCurrent: true,
+                echartLeftUnit: unit,
+                echartSeries: series,
+            },
+        },
+        span: 6,
+        px: PX.echart as number,
+    };
+}
+
+function statusPiece(items: { slot: RecipeSlot; res: SlotResult }[], room: string | undefined, lang: string): Piece {
+    const types = new Set(
+        items.flatMap(({ slot }) => needsOf(slot).flatMap((n) => (n.kind === 'device' ? n.types : []))),
+    );
+    const options: Record<string, unknown> = {
+        showTitle: true,
+        catWindow: ['window', 'windowTilt', 'door'].some((t) => types.has(t)),
+        catAlarm: ['fireAlarm', 'floodAlarm'].some((t) => types.has(t)),
+        catBattery: false,
+        catUnreach: false,
+        catLight: false,
+        valueFilter: 'alerts',
+        showAllClear: true,
+        allClearText: lang === 'de' ? 'Alles in Ordnung' : 'All clear',
+        showRoom: !room,
+        showCount: true,
+        showSince: true,
+        sortBy: 'severity',
+        contentAlign: 'center',
+        namePattern: '<Gerät>',
+        nameFilters: [
+            { id: 'nf-1', field: 'Gerät', op: 'regexReplace', value: ':\\d+$', value2: '' },
+            {
+                id: 'nf-2',
+                field: 'Gerät',
+                op: 'regexReplace',
+                value: '(Fensterkontakt|Drehgriffkontakt)\\.?',
+                value2: '',
+            },
+            { id: 'nf-3', field: 'Gerät', op: 'regexReplace', value: '\\.', value2: ' ' },
+        ],
+    };
+    if (room) options.filterRooms = room;
+    return {
+        widget: {
+            type: 'statusoverview',
+            title: recipeText(items[0].slot.label, lang),
+            datapoint: '',
+            layout: 'card',
+            options,
+        },
+        span: items[0].slot.span ?? (SPAN.statusoverview as number),
+        px: PX.statusoverview as number,
+    };
+}
+
+/** The pieces of one section, in recipe order; slots with the same `merge` key become one. */
+function sectionPieces(
+    section: RecipeSection,
+    result: { slots: SlotResult[] },
+    ctx: RecipeContext,
+    grid: RecipeGrid,
+    room: string | undefined,
+    lang: string,
+    off: ReadonlySet<string> | undefined,
+    skip: (slotId: string, r: SlotSkip) => void,
+): Piece[] {
+    const pieces: (Piece | null)[] = [];
+    const merged = new Map<
+        string,
+        {
+            at: number;
+            meters: MeterSlot[];
+            status: { slot: RecipeSlot; res: SlotResult }[];
+            power: { slot: RecipeSlot; res: SlotResult; source: string }[];
+        }
+    >();
+
+    for (const slot of section.slots) {
+        if (off?.has(slot.id)) continue;
+        const res = result.slots.find((s) => s.slotId === slot.id);
+        if (!res || res.status === 'missing') continue;
+        const title = recipeText(slot.label, lang);
+        const needs = needsOf(slot);
+        const meter = needs.find((n) => n.kind === 'meter');
+        const powerNeed = needs.find((n) => n.kind === 'power');
+
+        // Merged widgets: collected here, built where their first slot stands.
+        const mergeable =
+            (meter && slot.derive && slot.derive !== 'rate') ||
+            slot.widget === 'statusoverview' ||
+            (powerNeed && slot.widget === 'chart');
+        if (slot.merge && mergeable) {
+            let m = merged.get(slot.merge);
+            if (!m) {
+                m = { at: pieces.length, meters: [], status: [], power: [] };
+                merged.set(slot.merge, m);
+                pieces.push(null);
+            }
+            if (meter && meter.kind === 'meter') m.meters.push({ slot, res, medium: meter.medium, flow: meter.flow });
+            else if (powerNeed && powerNeed.kind === 'power') m.power.push({ slot, res, source: powerNeed.source });
+            else m.status.push({ slot, res });
+            continue;
+        }
+
+        if (needs.every((n) => n.kind === 'none')) {
+            const options: Record<string, unknown> =
+                slot.widget === 'clock'
+                    ? {
+                          showTitle: false,
+                          showIcon: false,
+                          display: 'both',
+                          dateLength: 'long',
+                          showWeek: true,
+                          showSunrise: true,
+                          showSunset: true,
+                      }
+                    : {};
+            pieces.push({
+                widget: {
+                    type: slot.widget as WidgetType,
+                    title,
+                    datapoint: '',
+                    layout: (slot.layout ?? 'default') as WidgetConfig['layout'],
+                    options: { ...options, ...slot.options },
+                },
+                span: slot.span ?? SPAN[slot.widget] ?? 2,
+                px: slot.height ?? PX[slot.widget] ?? 216,
+            });
+            continue;
+        }
+
+        if (meter && meter.kind === 'meter') {
+            const cand = res.candidates.find((c) => c.id === res.chosen[0]);
+            if (!slot.derive) {
+                // The counter itself (Zählerstand).
+                const u = displayUnit(cand?.unit ?? unitOf(ctx, cand?.id ?? ''));
+                const p = valueTile(
+                    title,
+                    res.chosen[0],
+                    cand?.unit ?? '',
+                    u === 'm³' ? 3 : 1,
+                    slot.icon ?? 'mdi:counter',
+                );
+                p.link = slot.link;
+                pieces.push(p);
+                continue;
+            }
+            if (slot.derive === 'rate') {
+                if (!cand?.rateId) {
+                    skip(slot.id, 'needs-calculation');
+                    continue;
+                }
+                const u = unitOf(ctx, cand.rateId) ?? '';
+                const p = valueTile(title, cand.rateId, u, 1, slot.icon ?? RATE_ICON[meter.medium] ?? 'mdi:gauge');
+                p.link = slot.link;
+                pieces.push(p);
+                continue;
+            }
+            const one = [{ slot, res, medium: meter.medium, flow: meter.flow }];
+            const p = slot.widget === 'chart' ? chartPiece(one, ctx, lang) : balancePiece(one, ctx, lang);
+            if (slot.span) p.span = slot.span;
+            p.link = slot.link;
+            pieces.push(p);
+            continue;
+        }
+
+        const power = needs.find((n) => n.kind === 'power');
+        if (power && power.kind === 'power') {
+            const id = res.chosen[0];
+            const p = valueTile(
+                title,
+                id,
+                unitOf(ctx, id) ?? 'W',
+                0,
+                slot.icon ?? POWER_ICON[power.source] ?? 'mdi:flash',
+            );
+            (p.widget.options as Record<string, unknown>).colorThresholds = [
+                [50, 'var(--text-secondary)'],
+                [99999999, 'var(--text-primary)'],
+            ];
+            p.link = slot.link;
+            pieces.push(p);
+            continue;
+        }
+
+        if (slot.widget === 'statusoverview') {
+            pieces.push(statusPiece([{ slot, res }], room, lang));
+            continue;
+        }
+
+        if (slot.widget === 'list') {
+            const rows = res.chosen
+                .map((id) => res.candidates.find((c) => c.id === id))
+                .filter((c): c is SlotCandidate => !!c)
+                .map((c) => listEntry(ctx, c, room));
+            const types = new Set(res.candidates.map((c) => c.partType));
+            const options: Record<string, unknown> = {
+                icon: slot.icon ?? 'List',
+                entries: rows,
+                showDividers: true,
+                showCount: false,
+                hideFilterButton: true,
+                autoHeight: true,
+            };
+            if ([...types].every((t) => !!t && LIGHT_TYPES.has(t))) {
+                options.groupSwitch = true;
+                options.groupActionType = 'switch';
+                options.groupDimmerOnValue = 100;
+            }
+            pieces.push({
+                widget: { type: 'list', title, datapoint: '', layout: 'default', options },
+                span: slot.span ?? (SPAN.list as number),
+                px: listPx(rows.length, grid),
+            });
+            continue;
+        }
+
+        if (slot.widget === 'calendar') {
+            const colors = ['var(--accent)', 'var(--accent-green)', 'var(--accent-yellow)', 'var(--accent-red)'];
+            const calendars = res.chosen
+                .filter((inst) => ctx.objects[`${inst}.data.table`])
+                .map((inst, i) => ({
+                    id: `cal-${i + 1}`,
+                    url: '',
+                    name: inst,
+                    color: colors[i % colors.length],
+                    showName: false,
+                    type: 'adapter',
+                    datapoint: `${inst}.data.table`,
+                }));
+            if (!calendars.length) {
+                skip(slot.id, 'no-source');
+                continue;
+            }
+            pieces.push({
+                widget: {
+                    type: 'calendar',
+                    title,
+                    datapoint: '',
+                    layout: 'agenda',
+                    options: {
+                        icon: 'CalendarDays',
+                        calendars,
+                        daysAhead: 14,
+                        maxEvents: 3,
+                        showMore: true,
+                        showDate: true,
+                        showSummary: true,
+                        showLocation: false,
+                        showCalName: false,
+                    },
+                },
+                span: slot.span ?? (SPAN.calendar as number),
+                px: PX.calendar as number,
+            });
+            continue;
+        }
+
+        if (slot.widget === 'trashSchedule') {
+            const dp = `${res.chosen[0]}.type.json`;
+            if (!ctx.objects[dp]) {
+                skip(slot.id, 'no-source');
+                continue;
+            }
+            pieces.push({
+                widget: {
+                    type: 'trashSchedule',
+                    title,
+                    datapoint: dp,
+                    layout: 'compact',
+                    options: {
+                        icon: 'Truck',
+                        showNames: true,
+                        showDays: true,
+                        showDate: true,
+                        dateFormat: 'EE dd.MM.',
+                    },
+                },
+                span: slot.span ?? (SPAN.trashSchedule as number),
+                px: PX.trashSchedule as number,
+            });
+            continue;
+        }
+
+        // A detected device (lock, thermostat, evcc, weather …): the device assistant's widget,
+        // one per chosen part. An adapter instance found instead: the widget on that instance.
+        for (const id of res.chosen) {
+            const c = res.candidates.find((x) => x.id === id);
+            if (c?.deviceId) {
+                // On a room page the device's own (short) name tells them apart; elsewhere the slot names it.
+                const own = room || res.chosen.length > 1 ? shortName(c.name, room) : title;
+                const p = devicePiece(ctx, c, own, slot.span ?? 2);
+                if (p === 'ignore') continue;
+                if (p) {
+                    if (slot.span) p.span = slot.span;
+                    pieces.push(p);
+                } else skip(slot.id, 'no-widget');
+                continue;
+            }
+            if (slot.widget === 'weather') {
+                pieces.push({
+                    widget: {
+                        type: 'weather',
+                        title,
+                        datapoint: '',
+                        layout: 'default',
+                        options: { showTitle: false, showIcon: false, forecastDays: 4 },
+                    },
+                    span: slot.span ?? (SPAN.weather as number),
+                    px: PX.weather as number,
+                });
+            } else if (slot.widget === 'evcc') {
+                pieces.push({
+                    widget: {
+                        type: 'evcc',
+                        title,
+                        datapoint: '',
+                        layout: 'bar',
+                        options: { evccPrefix: id, showTitle: false, showIcon: false },
+                    },
+                    span: slot.span ?? (SPAN.evcc as number),
+                    px: PX.evcc as number,
+                });
+            } else {
+                skip(slot.id, 'no-widget');
+            }
+        }
+    }
+
+    for (const m of merged.values()) {
+        let p: Piece | null = null;
+        if (m.status.length) p = statusPiece(m.status, room, lang);
+        else if (m.power.length) {
+            p = powerChartPiece(m.power, ctx, lang);
+            if (m.power[0].slot.span) p.span = m.power[0].slot.span;
+            p.link = m.power[0].slot.link;
+        } else if (m.meters.length) {
+            p =
+                m.meters[0].slot.widget === 'chart'
+                    ? chartPiece(m.meters, ctx, lang)
+                    : balancePiece(m.meters, ctx, lang);
+            if (m.meters[0].slot.span) p.span = m.meters[0].slot.span;
+            p.link = m.meters[0].slot.link;
+        }
+        pieces[m.at] = p;
+    }
+    return pieces.filter((p): p is Piece => !!p);
+}
+
+/**
+ * Widths in columns for `spans` (shares of BAND_SHARES). A row that is nearly full is
+ * stretched to end exactly at the right edge; a short one (a single thermostat) is
+ * stretched by at most half again and stays left — a lone widget at full width looks
+ * blown up.
+ */
+function widths(spans: number[], cols: number): number[] {
+    const total = spans.reduce((a, b) => a + b, 0);
+    const scale = Math.min(BAND_SHARES / total, 1.5);
+    const fills = total * scale >= BAND_SHARES - 1e-6;
+    let used = 0;
+    return spans.map((s, i) => {
+        if (fills && i === spans.length - 1) return cols - used;
+        const w = Math.max(2, Math.round(((s * scale) / BAND_SHARES) * cols));
+        used += w;
+        return w;
+    });
+}
+
+/** The group defs a widget needs, its own and those of groups inside them. */
+export function defsOfWidget(
+    widget: WidgetConfig,
+    all: Record<string, WidgetConfig[]>,
+): Record<string, WidgetConfig[]> {
+    const out: Record<string, WidgetConfig[]> = {};
+    const visit = (w: WidgetConfig) => {
+        if (!hostsGroupDef(w)) return;
+        const id = w.options?.defId as string | undefined;
+        if (!id || out[id] || !all[id]) return;
+        out[id] = all[id];
+        all[id].forEach(visit);
+    };
+    visit(widget);
+    return out;
+}
+
+/** One tab for `resolved`, laid out in `grid`. */
+export function buildRecipePage(
+    recipe: DashboardRecipe,
+    resolved: ResolvedRecipe,
+    ctx: RecipeContext,
+    grid: RecipeGrid,
+    options: BuildPageOptions = {},
+): RecipePage {
+    const lang = options.lang ?? ctx.lang;
+    const cols = Math.max(6, grid.cols);
+    const widgets: WidgetConfig[] = [];
+    const groupDefs: Record<string, WidgetConfig[]> = {};
+    const skipped: RecipePage['skipped'] = [];
+    const links: Record<string, string> = {};
+    let seq = 0;
+    let defSeq = 0;
+    let y = 0;
+
+    const place = (p: Piece, x: number, py: number, w: number, h: number) => {
+        const widget = { ...p.widget, id: `recipe-w-${++seq}`, gridPos: { x, y: py, w, h } } as WidgetConfig;
+        if (p.link) links[widget.id] = p.link;
+        // A value tile in a band of taller widgets: a card with a large value, not a small
+        // number lost in an empty box.
+        if (widget.type === 'value' && h > rowsFor((PX.value as number) * 1.5, grid))
+            widget.options = { ...widget.options, valueFontSize: 40 } as WidgetConfig['options'];
+        if (widget.type === 'value' && h > rowsFor((PX.value as number) * 1.5, grid)) widget.layout = 'card';
+        if (!p.defs) {
+            widgets.push(widget);
+            return;
+        }
+        // Placeholder ids of buildDeviceInsert repeat between devices: own ones per page.
+        const map: Record<string, string> = {};
+        for (const old of Object.keys(p.defs)) map[old] = `recipe-d-${++defSeq}`;
+        const remap = (w: WidgetConfig): WidgetConfig =>
+            hostsGroupDef(w) && map[w.options.defId as string]
+                ? { ...w, options: { ...w.options, defId: map[w.options.defId as string] } }
+                : w;
+        for (const [old, children] of Object.entries(p.defs)) groupDefs[map[old]] = children.map(remap);
+        widgets.push(remap(widget));
+    };
+
+    const built = recipe.sections
+        .map((section) => {
+            const result = resolved.sections.find((s) => s.sectionId === section.id);
+            if (!result) return null;
+            const pieces = sectionPieces(
+                section,
+                result,
+                ctx,
+                grid,
+                resolved.room,
+                lang,
+                options.off,
+                (slotId, reason) => skipped.push({ slotId, reason }),
+            );
+            return pieces.length ? { section, pieces } : null;
+        })
+        .filter((s): s is { section: RecipeSection; pieces: Piece[] } => !!s);
+
+    // A room page: sections with one or two widgets share a band without their own header —
+    // a header line per lone thermostat or window makes a small room look torn apart.
+    if (resolved.room) {
+        const merged: typeof built = [];
+        for (const item of built) {
+            const small = item.pieces.length <= 2 && item.section.layout !== 'columns';
+            const last = merged[merged.length - 1];
+            if (small && last && last.section.id.startsWith('small:')) last.pieces.push(...item.pieces);
+            else if (small)
+                merged.push({
+                    section: { ...item.section, id: `small:${item.section.id}`, header: false },
+                    pieces: [...item.pieces],
+                });
+            else merged.push(item);
+        }
+        built.splice(0, built.length, ...merged);
+    }
+
+    const headerRows = rowsFor(76, grid);
+    for (const { section, pieces } of built) {
+        const header = section.header ?? built.length > 1;
+        if (header && recipeText(section.title, lang)) {
+            const names = [...new Set(pieces.map((p) => p.widget.title).filter(Boolean))];
+            widgets.push({
+                id: `recipe-w-${++seq}`,
+                type: 'header',
+                title: recipeText(section.title, lang),
+                datapoint: '',
+                layout: 'framed',
+                gridPos: { x: 0, y, w: cols, h: headerRows },
+                options: {
+                    icon: section.icon ?? 'LayoutGrid',
+                    showSubtitle: !!section.subtitle || names.length > 0,
+                    subtitle: section.subtitle ? recipeText(section.subtitle, lang) : names.join(' · '),
+                },
+            });
+            y += headerRows;
+        }
+
+        if (section.layout === 'columns' && cols >= 40) {
+            // Two columns, each piece under the shorter one: lists of different lengths end level.
+            const half = Math.floor(cols / 2);
+            const colX = [0, half];
+            const colW = [half, cols - half];
+            const bottom = [y, y];
+            for (const p of pieces) {
+                const c = bottom[0] <= bottom[1] ? 0 : 1;
+                const h = rowsFor(p.px, grid);
+                place(p, colX[c], bottom[c], colW[c], h);
+                bottom[c] += h;
+            }
+            y = Math.max(...bottom);
+            continue;
+        }
+
+        // Band: rows of at most BAND_SHARES shares, each row filling the full width at one height.
+        let row: Piece[] = [];
+        let shares = 0;
+        const flush = () => {
+            if (!row.length) return;
+            const ws = widths(
+                row.map((p) => p.span),
+                cols,
+            );
+            const h = Math.max(...row.map((p) => rowsFor(p.px, grid)));
+            let x = 0;
+            row.forEach((p, i) => {
+                place(p, x, y, ws[i], h);
+                x += ws[i];
+            });
+            y += h;
+            row = [];
+            shares = 0;
+        };
+        for (const p of pieces) {
+            if (row.length && shares + p.span > BAND_SHARES) flush();
+            row.push(p);
+            shares += p.span;
+        }
+        flush();
+    }
+
+    const name = resolved.room ?? recipeText(recipe.title, lang);
+    return { name, widgets, groupDefs, rowsUsed: y, overflow: grid.rows > 0 && y > grid.rows, skipped, links };
+}

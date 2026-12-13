@@ -8517,6 +8517,25 @@ export const de = {
     'wreg.feed.shortLabel': 'News',
     'wreg.feed.hint':
         'RSS-/Atom-Feeds oder den rssfeed-Adapter anzeigen – als Liste, Karten, Laufschrift oder wechselnde Schlagzeile',
+    // ── Page assistant (dashboard recipes, #1089) ─────────────────────────────────
+    'recipeAssist.button': 'Seiten-Assistent',
+    'recipeAssist.buttonHint': 'Fertige Seiten aus Vorlagen: Start, Energie, je Raum – gefüllt mit deinen Geräten',
+    'recipeAssist.title': 'Seiten-Assistent',
+    'recipeAssist.intro': 'Wähle Vorlagen. Aura sucht in ioBroker, was hineingehört, und legt daraus neue Tabs an.',
+    'recipeAssist.failed': 'Die Objekte aus ioBroker konnten nicht geladen werden.',
+    'recipeAssist.missing': 'nicht gefunden',
+    'recipeAssist.count': '{n} gefunden',
+    'recipeAssist.ambiguous': 'Mehrere passen – bitte prüfen, welcher gemeint ist.',
+    'recipeAssist.notLogged': 'Wird nicht aufgezeichnet: ohne History bleibt der Verlauf leer.',
+    'recipeAssist.skip.needs-calculation': 'Kein Momentanwert neben dem Zähler gefunden – kommt später.',
+    'recipeAssist.skip.no-source': 'Die Datenquelle der Instanz fehlt.',
+    'recipeAssist.skip.no-widget': 'Für dieses Gerät gibt es kein passendes Widget.',
+    'recipeAssist.preview': 'Vorschau für {cols} Spalten × {rows} Zeilen (Hilfslinien)',
+    'recipeAssist.overflow': 'Länger als ein Bildschirm ({rows} Zeilen) – scrollt',
+    'recipeAssist.onlyNew': 'Es werden nur neue Tabs und Bereiche angelegt, Bestehendes bleibt unverändert.',
+    'recipeAssist.roomsSection': 'Räume',
+    'recipeAssist.groupSection': 'Neuer Bereich „{name}“',
+    'recipeAssist.create': '{n} Tabs anlegen',
 } as const;
 
 export type TranslationKey = keyof typeof de;

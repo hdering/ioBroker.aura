@@ -2,7 +2,8 @@ import { getObjectViewDirect } from './useIoBroker';
 import { detectDevices, type DetectObject, type DetectedDevice } from '../utils/deviceDetect';
 
 /**
- * Every object the device detection reads: devices, channels, states and enums.
+ * Every object the device detection reads: devices, channels, states and enums, plus the
+ * adapter instances the dashboard recipes ask for.
  * ioBroker's plain object view leaves out the `alias.*` namespace, so a second range
  * query per type fills it in (as in useDatapointList / useIoBrokerDevices, #524).
  * Loaded when the assistant opens, never at start-up — on a large installation this
@@ -14,6 +15,8 @@ export async function loadDeviceObjects(): Promise<Record<string, DetectObject>>
         ...types.map((t) => getObjectViewDirect(t)),
         ...types.map((t) => getObjectViewDirect(t, 'alias.', 'alias.香')),
         getObjectViewDirect('enum', 'enum.', 'enum.香'),
+        // Adapter instances: which adapters run (dashboard recipes: calendar, waste, evcc).
+        getObjectViewDirect('instance', 'system.adapter.', 'system.adapter.香'),
     ]);
     const out: Record<string, DetectObject> = {};
     for (const res of results) {
