@@ -35,7 +35,7 @@ export interface PowerMeter {
  * evcc): those already fill PV, grid, battery and house, they are no consumers.
  * Shelly and Modbus stay in — they meter single devices just as often.
  */
-const SITE_ADAPTERS = new Set([
+export const SITE_ADAPTERS = new Set([
     'evcc',
     'sma-em',
     'sma',
@@ -44,6 +44,7 @@ const SITE_ADAPTERS = new Set([
     'e3dc',
     'e3dc-rscp',
     'solaredge',
+    'sehybrid',
     'kostal',
     'kostalpiko',
     'senec',

@@ -1,0 +1,354 @@
+/**
+ * Dashboard recipes for the start templates (#1089): what belongs on a dashboard, as
+ * slots that look for their datapoints. A recipe says "the start page has a clock, the
+ * weather, the calendar, open windows, gas today …"; this module finds, for one
+ * installation, what fills each slot — from the device detection (utils/deviceDetect),
+ * the meters and site power (utils/meterDetect) and the adapter instances.
+ *
+ * Every slot ends up found, ambiguous (several candidates, none clearly ahead: the user
+ * picks) or missing (an optional slot is dropped, a required one asks for a datapoint).
+ * "Today", "this month" and "now" are not looked for: a slot names the counter and a
+ * `derive`, AURA computes the period from the counter's history.
+ *
+ * Pure: no UI, no widgets yet. Takes the object map, returns the resolution.
+ */
+
+import { detectDevices, objectName, type DetectedDevice, type DetectObject } from './deviceDetect';
+import {
+    findMeters,
+    findSitePower,
+    type EnergyFlow,
+    type Medium,
+    type MeterCandidate,
+    type PowerCandidate,
+    type SitePower,
+} from './meterDetect';
+
+export type RecipeText = string | Record<string, string>;
+
+export type RecipeNeed =
+    /** Nothing to find (a clock). */
+    | { kind: 'none' }
+    /** A running instance of one of these adapters (ical, trashschedule). */
+    | { kind: 'adapter'; adapters: string[] }
+    /** Device parts of these detected types (window, thermostat, light). */
+    | { kind: 'device'; types: string[] }
+    /** The counter of a meter. `flow` only for electricity. */
+    | { kind: 'meter'; medium: Medium; flow?: EnergyFlow }
+    /** Live power of the site. */
+    | { kind: 'power'; source: SitePower };
+
+/** What AURA computes from a counter: the difference over a period, or the current rate. */
+export type RecipeDerive = 'delta:today' | 'delta:week' | 'delta:month' | 'delta:year' | 'rate';
+
+export interface RecipeSlot {
+    id: string;
+    label: RecipeText;
+    /** One need, or alternatives whose candidates are pooled (weather: a weather device or the adapter). */
+    need: RecipeNeed | RecipeNeed[];
+    derive?: RecipeDerive;
+    /** Takes every match (all window contacts of a room), not the best one. */
+    many?: boolean;
+    /** Missing → ask for a datapoint instead of dropping the slot. */
+    required?: boolean;
+    /** Widget type the slot becomes (`clock`, `value`, `chart`, `windowcontact` …). */
+    widget: string;
+}
+
+export interface RecipeSection {
+    id: string;
+    title: RecipeText;
+    slots: RecipeSlot[];
+}
+
+export interface DashboardRecipe {
+    id: string;
+    title: RecipeText;
+    description?: RecipeText;
+    /** overview: one start page; topic: one page per subject; room: one page per room. */
+    kind: 'overview' | 'topic' | 'room';
+    sections: RecipeSection[];
+}
+
+export interface SlotCandidate {
+    /** State id, or the instance (`ical.0`) for an adapter need. */
+    id: string;
+    name: string;
+    score: number;
+    reasons: string[];
+    /** A history adapter records it (for `derive`). */
+    logged?: boolean;
+    unit?: string;
+    /** Device needs: the detected part type and the device. */
+    partType?: string;
+    deviceId?: string;
+    rooms?: string[];
+    /** Meter needs: a state next to the counter with the current rate. */
+    rateId?: string;
+}
+
+export type SlotStatus = 'found' | 'ambiguous' | 'missing';
+
+export type SlotWarning =
+    /** `derive` needs history, and the chosen state is not recorded. */
+    | 'not-logged'
+    /** A required slot found nothing. */
+    | 'required-missing';
+
+export interface SlotResult {
+    slotId: string;
+    status: SlotStatus;
+    /** What the slot uses: the best candidate, every candidate for `many`, or the user's pick. */
+    chosen: string[];
+    candidates: SlotCandidate[];
+    warnings: SlotWarning[];
+}
+
+export interface SectionResult {
+    sectionId: string;
+    slots: SlotResult[];
+}
+
+export interface ResolvedRecipe {
+    recipeId: string;
+    /** Room recipes: the room label the page is for. */
+    room?: string;
+    sections: SectionResult[];
+    summary: Record<SlotStatus, number>;
+}
+
+export interface RecipeContext {
+    objects: Record<string, DetectObject>;
+    lang: string;
+    devices: DetectedDevice[];
+    meters: MeterCandidate[];
+    power: PowerCandidate[];
+    /** adapter name → its enabled instances (`ical` → [`ical.0`, `ical.1`]). */
+    instances: Map<string, string[]>;
+    /** Room labels in enum order. */
+    rooms: string[];
+}
+
+/** A candidate this far ahead of the next one is taken without asking. */
+export const CLEAR_LEAD = 3;
+
+export function recipeText(text: RecipeText | undefined, lang = 'de'): string {
+    if (!text) return '';
+    if (typeof text === 'string') return text;
+    return text[lang] ?? text.en ?? text.de ?? Object.values(text)[0] ?? '';
+}
+
+/** Everything the resolver reads, built once per installation. */
+export function buildRecipeContext(
+    objects: Record<string, DetectObject>,
+    options: { lang?: string; devices?: DetectedDevice[] } = {},
+): RecipeContext {
+    const lang = options.lang ?? 'de';
+    const instances = new Map<string, string[]>();
+    const rooms: string[] = [];
+    for (const [id, obj] of Object.entries(objects)) {
+        const m = /^system\.adapter\.([^.]+)\.(\d+)$/.exec(id);
+        if (m && obj.type === 'instance' && obj.common?.enabled !== false) {
+            const list = instances.get(m[1]) ?? [];
+            list.push(`${m[1]}.${m[2]}`);
+            instances.set(m[1], list);
+        }
+        // Same label as the device detection gives its devices' rooms.
+        if (obj.type === 'enum' && id.startsWith('enum.rooms.')) {
+            const label = objectName(obj, lang);
+            if (label && !rooms.includes(label)) rooms.push(label);
+        }
+    }
+    for (const list of instances.values()) list.sort();
+    return {
+        objects,
+        lang,
+        devices: options.devices ?? detectDevices(objects, { lang }),
+        meters: findMeters(objects, lang),
+        power: findSitePower(objects, lang),
+        instances,
+        rooms,
+    };
+}
+
+function needCandidates(need: RecipeNeed, ctx: RecipeContext, room: string | undefined): SlotCandidate[] {
+    switch (need.kind) {
+        case 'none':
+            return [];
+        case 'adapter':
+            return need.adapters.flatMap((a) =>
+                (ctx.instances.get(a) ?? []).map((inst) => ({
+                    id: inst,
+                    name: inst,
+                    score: 10,
+                    reasons: [`Adapter ${a} läuft`],
+                })),
+            );
+        case 'device': {
+            const out: SlotCandidate[] = [];
+            for (const d of ctx.devices) {
+                if (room && !d.rooms.includes(room)) continue;
+                for (const p of d.parts) {
+                    if (!need.types.includes(p.type)) continue;
+                    out.push({
+                        id: p.mainId,
+                        name: p.label ? `${d.name} ${p.label}` : d.name,
+                        score: 10,
+                        reasons: [`erkannt als ${p.type}`],
+                        partType: p.type,
+                        deviceId: d.id,
+                        rooms: d.rooms,
+                    });
+                }
+            }
+            return out;
+        }
+        case 'meter':
+            return ctx.meters
+                .filter((m) => m.medium === need.medium && (!need.flow || m.flow === need.flow))
+                .map((m) => ({
+                    id: m.id,
+                    name: m.name,
+                    score: m.score,
+                    reasons: m.reasons,
+                    logged: m.logged,
+                    unit: m.unit,
+                    rateId: m.rateId,
+                }));
+        case 'power':
+            return ctx.power
+                .filter((p) => p.source === need.source)
+                .map((p) => ({
+                    id: p.id,
+                    name: p.name,
+                    score: p.score,
+                    reasons: p.reasons,
+                    logged: p.logged,
+                    unit: p.unit,
+                }));
+    }
+}
+
+function resolveSlot(
+    slot: RecipeSlot,
+    ctx: RecipeContext,
+    room: string | undefined,
+    picked: string[] | undefined,
+): SlotResult {
+    const needs = Array.isArray(slot.need) ? slot.need : [slot.need];
+    const warnings: SlotWarning[] = [];
+
+    if (needs.every((n) => n.kind === 'none')) {
+        return { slotId: slot.id, status: 'found', chosen: [], candidates: [], warnings };
+    }
+
+    const byId = new Map<string, SlotCandidate>();
+    for (const n of needs) {
+        for (const c of needCandidates(n, ctx, room)) {
+            const prev = byId.get(c.id);
+            if (!prev || c.score > prev.score) byId.set(c.id, c);
+        }
+    }
+    // An instance and a device found inside it are one source: the device is the more precise answer.
+    for (const id of [...byId.keys()]) {
+        if (!/^[^.]+\.\d+$/.test(id)) continue;
+        const prefix = `${id}.`;
+        if ([...byId.keys()].some((other) => other.startsWith(prefix))) byId.delete(id);
+    }
+    const candidates = [...byId.values()].sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
+
+    let status: SlotStatus;
+    let chosen: string[];
+    const pick = picked?.filter((id) => byId.has(id) || ctx.objects[id]);
+    if (pick?.length) {
+        status = 'found';
+        chosen = slot.many ? pick : pick.slice(0, 1);
+    } else if (!candidates.length) {
+        status = 'missing';
+        chosen = [];
+        if (slot.required) warnings.push('required-missing');
+    } else if (slot.many) {
+        status = 'found';
+        chosen = candidates.map((c) => c.id);
+    } else {
+        const [first, second] = candidates;
+        status = !second || first.score - second.score >= CLEAR_LEAD ? 'found' : 'ambiguous';
+        // Ambiguous still has a default: the preview shows it, the user may change it.
+        chosen = [first.id];
+    }
+
+    if (slot.derive && chosen.length) {
+        const rateCovered = slot.derive === 'rate' && chosen.every((id) => byId.get(id)?.rateId);
+        const unlogged = chosen.some((id) => {
+            const c = byId.get(id);
+            return c ? !c.logged : true;
+        });
+        if (unlogged && !rateCovered) warnings.push('not-logged');
+    }
+
+    return { slotId: slot.id, status, chosen, candidates, warnings };
+}
+
+/**
+ * Resolves `recipe` for the installation in `ctx`. `room` limits device needs to one
+ * room (room recipes); `picks` holds the user's choices by slot id and wins over the
+ * ranking.
+ */
+export function resolveRecipe(
+    recipe: DashboardRecipe,
+    ctx: RecipeContext,
+    options: { room?: string; picks?: Record<string, string[]> } = {},
+): ResolvedRecipe {
+    const summary: Record<SlotStatus, number> = { found: 0, ambiguous: 0, missing: 0 };
+    const sections = recipe.sections.map((sec) => ({
+        sectionId: sec.id,
+        slots: sec.slots.map((slot) => {
+            const r = resolveSlot(slot, ctx, options.room, options.picks?.[slot.id]);
+            summary[r.status]++;
+            return r;
+        }),
+    }));
+    return { recipeId: recipe.id, room: options.room, sections, summary };
+}
+
+/**
+ * A room recipe once per room that has at least one detected device the recipe asks
+ * for; rooms without one get no page.
+ */
+export function resolveRoomRecipe(recipe: DashboardRecipe, ctx: RecipeContext): ResolvedRecipe[] {
+    const out: ResolvedRecipe[] = [];
+    for (const room of ctx.rooms) {
+        const r = resolveRecipe(recipe, ctx, { room });
+        if (r.summary.found + r.summary.ambiguous > 0) out.push(r);
+    }
+    return out;
+}
+
+/** Recipe errors a JSON file can have: unknown need kinds, duplicate ids, missing widget. */
+export function checkRecipe(recipe: DashboardRecipe): string[] {
+    const errors: string[] = [];
+    const ids = new Set<string>();
+    const kinds = new Set(['none', 'adapter', 'device', 'meter', 'power']);
+    const media = new Set(['gas', 'water', 'electricity', 'heat']);
+    const sources = new Set(['pv', 'home', 'grid', 'battery']);
+    const derives = new Set(['delta:today', 'delta:week', 'delta:month', 'delta:year', 'rate']);
+    if (!['overview', 'topic', 'room'].includes(recipe.kind)) errors.push(`${recipe.id}: kind ${recipe.kind}`);
+    for (const sec of recipe.sections) {
+        for (const slot of sec.slots) {
+            const where = `${recipe.id}/${sec.id}/${slot.id}`;
+            if (ids.has(slot.id)) errors.push(`${where}: Slot-Id doppelt`);
+            ids.add(slot.id);
+            if (!slot.widget) errors.push(`${where}: widget fehlt`);
+            if (slot.derive && !derives.has(slot.derive)) errors.push(`${where}: derive ${slot.derive}`);
+            for (const n of Array.isArray(slot.need) ? slot.need : [slot.need]) {
+                if (!kinds.has(n.kind)) errors.push(`${where}: need.kind ${(n as { kind: string }).kind}`);
+                if (n.kind === 'meter' && !media.has(n.medium)) errors.push(`${where}: medium ${n.medium}`);
+                if (n.kind === 'power' && !sources.has(n.source)) errors.push(`${where}: source ${n.source}`);
+                if (n.kind === 'device' && !n.types?.length) errors.push(`${where}: types leer`);
+                if (n.kind === 'adapter' && !n.adapters?.length) errors.push(`${where}: adapters leer`);
+                if (slot.derive && n.kind !== 'meter') errors.push(`${where}: derive nur bei meter`);
+            }
+        }
+    }
+    return errors;
+}
