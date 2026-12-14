@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, CircleHelp, Loader2, RefreshCw } from 'lucide-react';
+import { AlertTriangle, ChevronDown, ChevronRight, CircleHelp, Loader2, RefreshCw, Search } from 'lucide-react';
 import { useT, type TranslationKey } from '../../i18n';
 import { useConfigStore } from '../../store/configStore';
 import { useDashboardStore } from '../../store/dashboardStore';
@@ -174,6 +174,245 @@ function SlotRow({
     );
 }
 
+/** A checkbox that can show "some" (indeterminate). */
+function TriCheck({
+    on,
+    some,
+    onChange,
+    ...rest
+}: {
+    on: boolean;
+    some: boolean;
+    onChange: () => void;
+    [k: string]: unknown;
+}) {
+    const ref = useRef<HTMLInputElement>(null);
+    useEffect(() => {
+        if (ref.current) ref.current.indeterminate = some && !on;
+    }, [on, some]);
+    return <input ref={ref} type="checkbox" checked={on} onChange={onChange} className="shrink-0" {...rest} />;
+}
+
+interface PickerGroup {
+    key: string;
+    title: string;
+    /** Where the pages go: the open section, or a new one. */
+    note: string;
+    items: {
+        id: string;
+        title: string;
+        hint?: string;
+        on: boolean;
+        toggle: () => void;
+        attrs: Record<string, string>;
+    }[];
+    /** The group's own switch: all on / all off. */
+    toggleAll: () => void;
+    attrs: Record<string, string>;
+}
+
+/**
+ * The recipes, one line each, in collapsible groups by the section the pages land in
+ * (single pages, „Energie“, „Sicherheit“, the rooms). Descriptions are tooltips, a search
+ * narrows the list: it stays short however many recipes there will be.
+ */
+function RecipePicker({
+    lang,
+    chosen,
+    setChosen,
+    rooms,
+    roomsOff,
+    setRoomsOff,
+    loading,
+    reload,
+}: {
+    lang: string;
+    chosen: Set<string>;
+    setChosen: (fn: (s: Set<string>) => Set<string>) => void;
+    rooms: string[];
+    roomsOff: Set<string>;
+    setRoomsOff: (fn: (s: Set<string>) => Set<string>) => void;
+    loading: boolean;
+    reload: () => void;
+}) {
+    const t = useT();
+    const [query, setQuery] = useState('');
+    const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set(['rooms']));
+
+    const groups: PickerGroup[] = useMemo(() => {
+        const setRecipe = (id: string, on: boolean) =>
+            setChosen((s) => {
+                const n = new Set(s);
+                if (on) n.add(id);
+                else n.delete(id);
+                return n;
+            });
+        const out: PickerGroup[] = [];
+        const byKey = new Map<string, PickerGroup>();
+        for (const r of RECIPES) {
+            if (r.kind === 'room') {
+                const roomOn = (room: string) => chosen.has(r.id) && !roomsOff.has(room);
+                const anyOn = rooms.some(roomOn);
+                out.push({
+                    key: 'rooms',
+                    title: recipeText(r.title, lang),
+                    note: t('recipeAssist.noteRooms'),
+                    attrs: { 'data-aura-recipe': r.id },
+                    toggleAll: () => {
+                        setRoomsOff(() => new Set());
+                        setRecipe(r.id, !anyOn);
+                    },
+                    items: rooms.map((room) => ({
+                        id: room,
+                        title: room,
+                        on: roomOn(room),
+                        attrs: { 'data-aura-recipe-room': room },
+                        toggle: () => {
+                            if (!chosen.has(r.id)) {
+                                // First room picked while the rooms are off: just this one.
+                                setRoomsOff(() => new Set(rooms.filter((x) => x !== room)));
+                                setRecipe(r.id, true);
+                                return;
+                            }
+                            setRoomsOff((s) => {
+                                const n = new Set(s);
+                                if (n.has(room)) n.delete(room);
+                                else n.add(room);
+                                return n;
+                            });
+                        },
+                    })),
+                });
+                continue;
+            }
+            const key = r.group ? `group:${r.group.id}` : 'single';
+            let g = byKey.get(key);
+            if (!g) {
+                g = {
+                    key,
+                    title: r.group ? recipeText(r.group.title, lang) : t('recipeAssist.singlePages'),
+                    note: r.group ? t('recipeAssist.noteNewSection') : t('recipeAssist.noteOpenSection'),
+                    attrs: r.group ? { 'data-aura-recipe-group': r.group.id } : {},
+                    items: [],
+                    toggleAll: () => {
+                        const items = byKey.get(key)?.items ?? [];
+                        const all = items.every((x) => x.on);
+                        for (const x of items) if (x.on === all) x.toggle();
+                    },
+                };
+                byKey.set(key, g);
+                out.push(g);
+            }
+            g.items.push({
+                id: r.id,
+                title: recipeText(r.title, lang),
+                hint: recipeText(r.description, lang),
+                on: chosen.has(r.id),
+                attrs: { 'data-aura-recipe': r.id },
+                toggle: () => setRecipe(r.id, !chosen.has(r.id)),
+            });
+        }
+        return out;
+    }, [chosen, rooms, roomsOff, lang, t, setChosen, setRoomsOff]);
+
+    const q = query.trim().toLowerCase();
+    const match = (x: { title: string; hint?: string }) =>
+        !q || x.title.toLowerCase().includes(q) || (x.hint ?? '').toLowerCase().includes(q);
+
+    return (
+        <div className="flex flex-col gap-2 overflow-y-auto" style={{ width: 230, flexShrink: 0 }}>
+            <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+                {t('recipeAssist.intro')}
+            </div>
+            <label className="flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs" style={inputStyle}>
+                <Search size={12} style={{ color: 'var(--text-secondary)' }} />
+                <input
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder={t('recipeAssist.search')}
+                    className="flex-1 min-w-0 bg-transparent outline-none"
+                    data-aura-recipe-search
+                />
+            </label>
+            {groups.map((g) => {
+                const groupHit = match({ title: g.title });
+                const items = groupHit ? g.items : g.items.filter(match);
+                if (!items.length && !groupHit) return null;
+                const open = !!q || !collapsed.has(g.key);
+                const n = g.items.filter((i) => i.on).length;
+                return (
+                    <div key={g.key} className="rounded-lg" style={inputStyle}>
+                        <div className="flex items-center gap-1.5 px-2 py-1.5">
+                            <TriCheck
+                                on={n > 0 && n === g.items.length}
+                                some={n > 0}
+                                onChange={g.toggleAll}
+                                {...g.attrs}
+                            />
+                            <button
+                                className="flex-1 min-w-0 flex items-center gap-1 text-left"
+                                onClick={() =>
+                                    setCollapsed((s) => {
+                                        const c = new Set(s);
+                                        if (c.has(g.key)) c.delete(g.key);
+                                        else c.add(g.key);
+                                        return c;
+                                    })
+                                }
+                            >
+                                <span className="min-w-0 flex-1">
+                                    <span className="block text-sm font-medium truncate">{g.title}</span>
+                                    <span className="block text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                                        {g.note}
+                                    </span>
+                                </span>
+                                <span className="text-[11px] tabular-nums" style={{ color: 'var(--text-secondary)' }}>
+                                    {n}/{g.items.length}
+                                </span>
+                                {open ? (
+                                    <ChevronDown size={14} style={{ color: 'var(--text-secondary)' }} />
+                                ) : (
+                                    <ChevronRight size={14} style={{ color: 'var(--text-secondary)' }} />
+                                )}
+                            </button>
+                        </div>
+                        {open && items.length > 0 && (
+                            <div
+                                className="flex flex-col pb-1"
+                                style={{
+                                    borderTop: '1px solid var(--app-border)',
+                                    maxHeight: g.key === 'rooms' ? 260 : undefined,
+                                    overflowY: 'auto',
+                                }}
+                            >
+                                {items.map((i) => (
+                                    <label
+                                        key={i.id}
+                                        className="flex items-center gap-2 pl-7 pr-2 py-1 text-xs cursor-pointer"
+                                        title={i.hint}
+                                    >
+                                        <input type="checkbox" checked={i.on} onChange={i.toggle} {...i.attrs} />
+                                        <span className="truncate">{i.title}</span>
+                                    </label>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                );
+            })}
+            <button
+                onClick={reload}
+                disabled={loading}
+                className="flex items-center gap-1 text-xs mt-1 self-start"
+                style={{ color: 'var(--text-secondary)' }}
+                title={t('deviceAssist.refreshHint')}
+            >
+                <RefreshCw size={12} className={loading ? 'animate-spin' : ''} /> {t('deviceAssist.refresh')}
+            </button>
+        </div>
+    );
+}
+
 export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
     const t = useT();
     const lang = useConfigStore((s) => s.frontend.language ?? 'de');
@@ -273,20 +512,6 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
     const active = pages.find((p) => p.key === activeKey) ?? pages[0];
     const activePage = active ? built[active.key] : undefined;
 
-    const toggleRecipe = (id: string) =>
-        setChosenRecipes((s) => {
-            const n = new Set(s);
-            if (n.has(id)) n.delete(id);
-            else n.add(id);
-            return n;
-        });
-    const toggleRoom = (room: string) =>
-        setRoomsOff((s) => {
-            const n = new Set(s);
-            if (n.has(room)) n.delete(room);
-            else n.add(room);
-            return n;
-        });
     const toggleSlot = (key: string, slotId: string) =>
         setSlotsOff((all) => {
             const n = new Set(all[key] ?? []);
@@ -411,75 +636,17 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
                     </div>
                 ) : (
                     <div className="flex gap-3 p-3" style={{ minHeight: 0, flex: 1 }}>
-                        {/* ── recipes and pages ── */}
-                        <div className="flex flex-col gap-2 overflow-y-auto" style={{ width: 220, flexShrink: 0 }}>
-                            <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                                {t('recipeAssist.intro')}
-                            </div>
-                            {RECIPES.map((r, ri) => (
-                                <div
-                                    key={r.id}
-                                    className="rounded-lg p-2"
-                                    style={{ ...inputStyle, marginLeft: r.group ? 12 : 0 }}
-                                >
-                                    {r.group && RECIPES[ri - 1]?.group?.id !== r.group.id && (
-                                        <div
-                                            className="text-[11px] font-semibold uppercase mb-1"
-                                            style={{ color: 'var(--text-secondary)' }}
-                                            data-aura-recipe-group={r.group.id}
-                                        >
-                                            {t('recipeAssist.groupSection', { name: recipeText(r.group.title, lang) })}
-                                        </div>
-                                    )}
-                                    <label className="flex items-start gap-2 cursor-pointer text-sm font-medium">
-                                        <input
-                                            type="checkbox"
-                                            data-aura-recipe={r.id}
-                                            checked={chosenRecipes.has(r.id)}
-                                            onChange={() => toggleRecipe(r.id)}
-                                            className="mt-0.5"
-                                        />
-                                        <span>
-                                            {recipeText(r.title, lang)}
-                                            {r.kind === 'room' && ` (${roomPages.length})`}
-                                            <span
-                                                className="block text-xs font-normal"
-                                                style={{ color: 'var(--text-secondary)' }}
-                                            >
-                                                {recipeText(r.description, lang)}
-                                            </span>
-                                        </span>
-                                    </label>
-                                    {r.kind === 'room' && chosenRecipes.has(r.id) && (
-                                        <div className="mt-1 ml-5 flex flex-col gap-0.5">
-                                            {roomPages.map((room) => (
-                                                <label
-                                                    key={room}
-                                                    className="flex items-center gap-2 text-xs cursor-pointer"
-                                                >
-                                                    <input
-                                                        type="checkbox"
-                                                        checked={!roomsOff.has(room)}
-                                                        onChange={() => toggleRoom(room)}
-                                                    />
-                                                    {room}
-                                                </label>
-                                            ))}
-                                        </div>
-                                    )}
-                                </div>
-                            ))}
-                            <button
-                                onClick={reload}
-                                disabled={loading}
-                                className="flex items-center gap-1 text-xs mt-1 self-start"
-                                style={{ color: 'var(--text-secondary)' }}
-                                title={t('deviceAssist.refreshHint')}
-                            >
-                                <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />{' '}
-                                {t('deviceAssist.refresh')}
-                            </button>
-                        </div>
+                        {/* ── recipes, grouped by the section they go to ── */}
+                        <RecipePicker
+                            lang={lang}
+                            chosen={chosenRecipes}
+                            setChosen={setChosenRecipes}
+                            rooms={roomPages}
+                            roomsOff={roomsOff}
+                            setRoomsOff={setRoomsOff}
+                            loading={loading}
+                            reload={reload}
+                        />
 
                         {/* ── slots of the active page ── */}
                         <div className="flex flex-col gap-2 overflow-y-auto" style={{ width: 340, flexShrink: 0 }}>
