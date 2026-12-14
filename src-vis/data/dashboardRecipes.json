@@ -7,8 +7,8 @@
             "en": "Home"
         },
         "description": {
-            "de": "Uhrzeit, Wetter, was Aufmerksamkeit braucht, Energie jetzt und heute, Haustür, Termine und Müll.",
-            "en": "Time, weather, what needs attention, energy now and today, front door, appointments and waste."
+            "de": "Uhrzeit, Wetter, was Aufmerksamkeit braucht (offene Fenster, Lichter an), Energie jetzt und heute, Außenklima, wer zu Hause ist, Haustür, Termine und Müll.",
+            "en": "Time, weather, what needs attention (open windows, lights on), energy now and today, outside climate, who is home, front door, appointments and waste collection."
         },
         "sections": [
             {
@@ -71,6 +71,20 @@
                         "widget": "statusoverview",
                         "merge": "attention",
                         "span": 2.25
+                    },
+                    {
+                        "id": "lights",
+                        "label": {
+                            "de": "Eingeschaltete Lichter",
+                            "en": "Lights on"
+                        },
+                        "need": {
+                            "kind": "device",
+                            "types": ["light", "dimmer", "ct", "rgb", "rgbSingle", "rgbwSingle", "hue", "cie"]
+                        },
+                        "many": true,
+                        "widget": "statusoverview",
+                        "merge": "attention"
                     },
                     {
                         "id": "alarms",
@@ -244,6 +258,39 @@
                             "types": ["lock"]
                         },
                         "widget": "lock",
+                        "layout": "compact",
+                        "height": 132,
+                        "span": 2
+                    },
+                    {
+                        "id": "outdoor",
+                        "label": {
+                            "de": "Außen",
+                            "en": "Outside"
+                        },
+                        "need": {
+                            "kind": "device",
+                            "types": ["temperature"],
+                            "where": "outdoor"
+                        },
+                        "widget": "device",
+                        "span": 2,
+                        "height": 132,
+                        "options": {
+                            "decimals": 1
+                        }
+                    },
+                    {
+                        "id": "presence",
+                        "label": {
+                            "de": "Wer ist zu Hause",
+                            "en": "Who is home"
+                        },
+                        "need": {
+                            "kind": "presence"
+                        },
+                        "many": true,
+                        "widget": "list",
                         "span": 2
                     },
                     {
@@ -258,7 +305,7 @@
                         },
                         "many": true,
                         "widget": "calendar",
-                        "span": 2
+                        "span": 3
                     },
                     {
                         "id": "trash",
@@ -271,7 +318,7 @@
                             "adapters": ["trashschedule"]
                         },
                         "widget": "trashSchedule",
-                        "span": 2
+                        "span": 3
                     }
                 ]
             }

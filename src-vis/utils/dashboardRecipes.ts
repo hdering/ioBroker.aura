@@ -14,6 +14,7 @@
  */
 
 import { detectDevices, objectName, type DetectedDevice, type DetectObject } from './deviceDetect';
+import { findPresence, type PresenceCandidate } from './presenceDetect';
 import {
     findMeters,
     findSitePower,
@@ -31,8 +32,10 @@ export type RecipeNeed =
     | { kind: 'none' }
     /** A running instance of one of these adapters (ical, trashschedule). */
     | { kind: 'adapter'; adapters: string[] }
-    /** Device parts of these detected types (window, thermostat, light). */
-    | { kind: 'device'; types: string[] }
+    /** Device parts of these detected types (window, thermostat, light); `where: 'outdoor'` only outside. */
+    | { kind: 'device'; types: string[]; where?: 'outdoor' }
+    /** Whether each person is at home (utils/presenceDetect). */
+    | { kind: 'presence' }
     /** The counter of a meter. `flow` only for electricity. */
     | { kind: 'meter'; medium: Medium; flow?: EnergyFlow }
     /** Live power of the site. */
@@ -85,8 +88,10 @@ export interface RecipeSlot {
 export interface RecipeSection {
     id: string;
     title: RecipeText;
-    /** `band`: side by side, full width, one height (default). `columns`: two columns, stacked. */
+    /** `band`: side by side, full width, one height (default). `columns`: columns, stacked. */
     layout?: 'band' | 'columns';
+    /** `columns`: how many (2–4, default 2). */
+    columns?: number;
     /** Draw a header above the section (default true when the page has several sections). */
     header?: boolean;
     /** Lucide icon of the header. */
@@ -167,6 +172,8 @@ export interface RecipeContext {
     instances: Map<string, string[]>;
     /** Room labels in enum order. */
     rooms: string[];
+    /** Per-person presence states. */
+    presence: PresenceCandidate[];
 }
 
 /** A candidate this far ahead of the next one is taken without asking. */
@@ -208,6 +215,7 @@ export function buildRecipeContext(
         power: findSitePower(objects, lang),
         instances,
         rooms,
+        presence: findPresence(objects, lang),
     };
 }
 
@@ -221,6 +229,10 @@ function instanceTitle(ctx: RecipeContext, inst: string, numbered: boolean): str
         inst.split('.')[0];
     return numbered ? `${title} ${inst.split('.')[1]}` : title;
 }
+
+/** Rooms and names that are outside the house. */
+const OUTDOOR = /au(ß|ss)en|outdoor|outside|drau(ß|ss)en/i;
+const OUTDOOR_NEAR = /garten|terrass|balkon|hof\b|garden|terrace|balcony|patio|yard/i;
 
 function needCandidates(need: RecipeNeed, ctx: RecipeContext, room: string | undefined): SlotCandidate[] {
     switch (need.kind) {
@@ -239,12 +251,23 @@ function needCandidates(need: RecipeNeed, ctx: RecipeContext, room: string | und
             const out: SlotCandidate[] = [];
             for (const d of ctx.devices) {
                 if (room && !d.rooms.includes(room)) continue;
+                // Outside: by its room or its name. A plain "Außen" beats the garden, a sensor
+                // with humidity one without, the device itself its alias.
+                let bonus = 0;
+                if (need.where === 'outdoor') {
+                    const text = `${d.rooms.join(' ')} ${d.name}`;
+                    if (OUTDOOR.test(text)) bonus = 5;
+                    else if (OUTDOOR_NEAR.test(text)) bonus = 2;
+                    else continue;
+                    if (d.id.startsWith('alias.')) bonus -= 1;
+                }
                 for (const p of d.parts) {
                     if (!need.types.includes(p.type)) continue;
+                    const humid = need.where === 'outdoor' && p.states.some((s) => s.name === 'SECOND') ? 3 : 0;
                     out.push({
                         id: p.mainId,
                         name: p.label ? `${d.name} ${p.label}` : d.name,
-                        score: 10,
+                        score: 10 + bonus + humid,
                         reasons: [`erkannt als ${p.type}`],
                         partType: p.type,
                         deviceId: d.id,
@@ -254,6 +277,8 @@ function needCandidates(need: RecipeNeed, ctx: RecipeContext, room: string | und
             }
             return out;
         }
+        case 'presence':
+            return ctx.presence.map((p) => ({ id: p.id, name: p.name, score: p.score, reasons: ['Anwesenheit'] }));
         case 'meter':
             return ctx.meters
                 .filter((m) => m.medium === need.medium && (!need.flow || m.flow === need.flow))
@@ -379,7 +404,7 @@ export function resolveRoomRecipe(recipe: DashboardRecipe, ctx: RecipeContext): 
 export function checkRecipe(recipe: DashboardRecipe): string[] {
     const errors: string[] = [];
     const ids = new Set<string>();
-    const kinds = new Set(['none', 'adapter', 'device', 'meter', 'power']);
+    const kinds = new Set(['none', 'adapter', 'device', 'meter', 'power', 'presence']);
     const media = new Set(['gas', 'water', 'electricity', 'heat']);
     const sources = new Set(['pv', 'home', 'grid', 'battery']);
     const derives = new Set(['delta:today', 'delta:week', 'delta:month', 'delta:year', 'rate']);

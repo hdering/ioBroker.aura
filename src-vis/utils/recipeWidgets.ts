@@ -633,6 +633,45 @@ function powerChartPiece(
     };
 }
 
+/** Who is at home: one row per person, „zu Hause“ / „unterwegs“. */
+function presencePiece(
+    ids: string[],
+    ctx: RecipeContext,
+    title: string,
+    lang: string,
+    grid: RecipeGrid,
+    span?: number,
+): Piece {
+    const de = lang === 'de';
+    const entries = ids.map((id) => ({
+        id,
+        label: ctx.presence.find((p) => p.id === id)?.name ?? id,
+        displayType: 'states',
+        icon: 'mdi:account',
+        writable: false,
+        states: [
+            {
+                value: 'true',
+                label: de ? 'zu Hause' : 'at home',
+                color: 'var(--accent-green)',
+                icon: 'mdi:home-account',
+            },
+            { value: 'false', label: de ? 'unterwegs' : 'away', color: 'var(--text-secondary)', icon: 'mdi:walk' },
+        ],
+    }));
+    return {
+        widget: {
+            type: 'list',
+            title,
+            datapoint: '',
+            layout: 'default',
+            options: { icon: 'UsersRound', showDividers: true, showCount: false, hideFilterButton: true, entries },
+        },
+        span: span ?? 2,
+        px: listPx(entries.length, grid),
+    };
+}
+
 function statusPiece(items: { slot: RecipeSlot; res: SlotResult }[], room: string | undefined, lang: string): Piece {
     const types = new Set(
         items.flatMap(({ slot }) => needsOf(slot).flatMap((n) => (n.kind === 'device' ? n.types : []))),
@@ -643,7 +682,7 @@ function statusPiece(items: { slot: RecipeSlot; res: SlotResult }[], room: strin
         catAlarm: ['fireAlarm', 'floodAlarm'].some((t) => types.has(t)),
         catBattery: false,
         catUnreach: false,
-        catLight: false,
+        catLight: [...LIGHT_TYPES].some((t) => types.has(t)),
         valueFilter: 'alerts',
         showAllClear: true,
         allClearText: lang === 'de' ? 'Alles in Ordnung' : 'All clear',
@@ -666,6 +705,7 @@ function statusPiece(items: { slot: RecipeSlot; res: SlotResult }[], room: strin
         ],
     };
     if (room) options.filterRooms = room;
+    if (options.catLight) options.categoryColors = { window: 'var(--accent-red)', light: '#facc15' };
     return {
         widget: {
             type: 'statusoverview',
@@ -869,6 +909,11 @@ function sectionPieces(
             continue;
         }
 
+        if (needs.some((n) => n.kind === 'presence')) {
+            pieces.push(presencePiece(res.chosen, ctx, title, lang, grid, slot.span));
+            continue;
+        }
+
         if (slot.widget === 'list') {
             const rows = res.chosen
                 .map((id) => res.candidates.find((c) => c.id === id))
@@ -974,6 +1019,10 @@ function sectionPieces(
                 if (p === 'ignore') continue;
                 if (p) {
                     if (slot.span) p.span = slot.span;
+                    // The recipe may ask for a smaller look (a lock as a compact bar).
+                    if (slot.layout) p.widget.layout = slot.layout as WidgetConfig['layout'];
+                    if (slot.height) p.px = slot.height;
+                    if (slot.options) p.widget.options = { ...p.widget.options, ...slot.options };
                     pieces.push(p);
                 } else skip(slot.id, 'no-widget');
                 continue;
@@ -1163,13 +1212,14 @@ export function buildRecipePage(
         }
 
         if (section.layout === 'columns' && cols >= 40) {
-            // Two columns, each piece under the shorter one: lists of different lengths end level.
-            const half = Math.floor(cols / 2);
-            const colX = [0, half];
-            const colW = [half, cols - half];
-            const bottom = [y, y];
+            // Columns (two unless the section says more), each piece under the shortest one:
+            // widgets of different heights keep their own height instead of a band's.
+            const n = Math.max(2, Math.min(4, section.columns ?? 2));
+            const colX = Array.from({ length: n }, (_, i) => Math.round((cols * i) / n));
+            const colW = colX.map((x, i) => (i === n - 1 ? cols : colX[i + 1]) - x);
+            const bottom = colX.map(() => y);
             for (const p of pieces) {
-                const c = bottom[0] <= bottom[1] ? 0 : 1;
+                const c = bottom.indexOf(Math.min(...bottom));
                 const h = rowsFor(p.px, grid);
                 place(p, colX[c], bottom[c], colW[c], h);
                 bottom[c] += h;

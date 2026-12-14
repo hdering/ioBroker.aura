@@ -28,6 +28,7 @@ await build({
             "export * from './src-vis/utils/dashboardRecipes.ts';",
             "export { findMeters, findSitePower } from './src-vis/utils/meterDetect.ts';",
             "export { periodWindow } from './src-vis/utils/periodWindow.ts';",
+            "export { findPresence } from './src-vis/utils/presenceDetect.ts';",
             "export { buildRecipePage } from './src-vis/utils/recipeWidgets.ts';",
             "export { default as recipes } from './src-vis/data/dashboardRecipes.json';",
         ].join('\n'),
@@ -692,6 +693,112 @@ console.log('computed rate ("Jetzt" without a rate state)');
         ' l/min',
         1000 / 60,
     ]);
+}
+
+console.log('presence');
+{
+    const pst = (id, name, role = 'indicator', write = false) => st(id, { name, type: 'boolean', role, write });
+    const objs = Object.fromEntries(
+        [
+            pst('0_userdata.0.Anwesenheit.Hermann.anwesend', 'Hermann zu Hause'),
+            pst('0_userdata.0.Anwesenheit.Margarete.anwesend', 'Margarete zu Hause'),
+            pst('0_userdata.0.Anwesenheit.Jemand', 'Hermann oder Margarete zu Hause'),
+            pst('0_userdata.0.Anwesenheit.Parameter.TuerPflicht', 'Gehen nur nach Tür', 'switch', true),
+            pst('hm-rega.0.4711', 'Lisa anwesend', 'state', true),
+            pst('hm-rpc.1.ABC.1.PRESENCE_DETECTION_STATE', 'Flur Präsenz', 'sensor.motion'),
+            pst('javascript.0.Anwesenheitserkennung.Kueche.Anwesenheit_erkannt', 'Küche', 'state', true),
+            pst('javascript.0.scriptEnabled.Basis.Anwesenheit.Kueche', 'Skript', 'switch.active', true),
+        ].map((o) => [o._id, o]),
+    );
+    eq(
+        'persons: by leaf or by name; no summary, setting, motion detector or room',
+        R.findPresence(objs).map((p) => [p.name, p.id]),
+        [
+            ['Hermann', '0_userdata.0.Anwesenheit.Hermann.anwesend'],
+            ['Lisa', 'hm-rega.0.4711'],
+            ['Margarete', '0_userdata.0.Anwesenheit.Margarete.anwesend'],
+        ],
+    );
+    const rec = {
+        id: 'p',
+        kind: 'overview',
+        title: 'P',
+        sections: [
+            {
+                id: 's',
+                title: 'S',
+                slots: [{ id: 'who', label: 'Wer', need: { kind: 'presence' }, many: true, widget: 'list' }],
+            },
+        ],
+    };
+    const pctx = R.buildRecipeContext(objs, { devices: [] });
+    const w = R.buildRecipePage(rec, R.resolveRecipe(rec, pctx), pctx, { cols: 90, rows: 40, rowHeight: 20, gap: 8 })
+        .widgets[0];
+    eq(
+        'presence list: one states row per person (found by id before found by name)',
+        [w.type, w.options.entries.map((e) => [e.label, e.displayType, e.states.map((x) => x.label).join('/')])],
+        [
+            'list',
+            [
+                ['Hermann', 'states', 'zu Hause/unterwegs'],
+                ['Margarete', 'states', 'zu Hause/unterwegs'],
+                ['Lisa', 'states', 'zu Hause/unterwegs'],
+            ],
+        ],
+    );
+}
+
+console.log('outdoor');
+{
+    const dev = (id, name, rooms, humid) => ({
+        id,
+        name,
+        rooms,
+        parts: [
+            {
+                type: 'temperature',
+                mainId: `${id}.TEMP`,
+                states: [{ name: 'ACTUAL', id: `${id}.TEMP` }, ...(humid ? [{ name: 'SECOND', id: `${id}.HUM` }] : [])],
+            },
+        ],
+    });
+    const octx = R.buildRecipeContext(
+        {},
+        {
+            devices: [
+                dev('hm.1', 'Wohnzimmer Thermometer', ['Wohnzimmer'], true),
+                dev('hm.2', 'Garten Bodensensor', ['Garten'], false),
+                dev('hm.3', 'Temperaturfühler', ['Außen'], true),
+                dev('alias.0.T', 'Temperaturfühler', ['Außen'], true),
+            ],
+        },
+    );
+    const rec = {
+        id: 'o',
+        kind: 'overview',
+        title: 'O',
+        sections: [
+            {
+                id: 's',
+                title: 'S',
+                slots: [
+                    {
+                        id: 'out',
+                        label: 'Außen',
+                        need: { kind: 'device', types: ['temperature'], where: 'outdoor' },
+                        widget: 'device',
+                    },
+                ],
+            },
+        ],
+    };
+    const r = slot(R.resolveRecipe(rec, octx), 'out');
+    eq(
+        'outdoor: not inside; Außen with humidity first, its alias after it, the garden last',
+        r.candidates.map((c) => c.id),
+        ['hm.3.TEMP', 'alias.0.T.TEMP', 'hm.2.TEMP'],
+    );
+    eq('outdoor: the plain Außen sensor is chosen', r.chosen, ['hm.3.TEMP']);
 }
 
 console.log('shipped recipes');
