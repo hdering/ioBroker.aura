@@ -83,6 +83,25 @@ interface Piece {
     defs?: Record<string, WidgetConfig[]>;
     /** Recipe id whose tab a click opens. */
     link?: string;
+    /** Slot's `stack` key: pieces with the same key stand in one column of the band. */
+    stack?: string;
+    /** A stack: these pieces one under the other, in the band's place of this piece. */
+    children?: Piece[];
+}
+
+/** Neighbouring pieces with the same `stack` key become one piece: a column in the band. */
+function stackPieces(pieces: Piece[], grid: RecipeGrid): Piece[] {
+    const out: Piece[] = [];
+    for (const p of pieces) {
+        const last = out[out.length - 1];
+        if (p.stack && last?.children && last.stack === p.stack) {
+            last.children.push(p);
+            last.span = Math.max(last.span, p.span);
+            last.px += p.px + grid.gap;
+        } else if (p.stack) out.push({ widget: p.widget, span: p.span, px: p.px, stack: p.stack, children: [p] });
+        else out.push(p);
+    }
+    return out.map((p) => (p.children?.length === 1 ? p.children[0] : p));
 }
 
 /** Natural height in px per widget type, as on real dashboards (rows of 20 px + 8 px gap). */
@@ -668,7 +687,8 @@ function presencePiece(
             options: { icon: 'UsersRound', showDividers: true, showCount: false, hideFilterButton: true, entries },
         },
         span: span ?? 2,
-        px: listPx(entries.length, grid),
+        // State chips make a row taller than a plain value row.
+        px: Math.round((36 + entries.length * 36) * (grid.fontScale ?? 1) + 12),
     };
 }
 
@@ -742,318 +762,329 @@ function sectionPieces(
     >();
 
     for (const slot of section.slots) {
-        if (off?.has(slot.id)) continue;
-        const res = result.slots.find((s) => s.slotId === slot.id);
-        if (!res || res.status === 'missing') continue;
-        const title = recipeText(slot.label, lang);
-        const needs = needsOf(slot);
-        const meter = needs.find((n) => n.kind === 'meter');
-        const powerNeed = needs.find((n) => n.kind === 'power');
+        // Every piece this slot makes carries its stack key (`continue` passes through finally).
+        const from = pieces.length;
+        try {
+            if (off?.has(slot.id)) continue;
+            const res = result.slots.find((s) => s.slotId === slot.id);
+            if (!res || res.status === 'missing') continue;
+            const title = recipeText(slot.label, lang);
+            const needs = needsOf(slot);
+            const meter = needs.find((n) => n.kind === 'meter');
+            const powerNeed = needs.find((n) => n.kind === 'power');
 
-        // Merged widgets: collected here, built where their first slot stands.
-        const mergeable =
-            (meter && slot.derive && slot.derive !== 'rate') ||
-            slot.widget === 'statusoverview' ||
-            (powerNeed && slot.widget === 'chart');
-        if (slot.merge && mergeable) {
-            let m = merged.get(slot.merge);
-            if (!m) {
-                m = { at: pieces.length, meters: [], status: [], power: [] };
-                merged.set(slot.merge, m);
-                pieces.push(null);
-            }
-            if (meter && meter.kind === 'meter') m.meters.push({ slot, res, medium: meter.medium, flow: meter.flow });
-            else if (powerNeed && powerNeed.kind === 'power') m.power.push({ slot, res, source: powerNeed.source });
-            else m.status.push({ slot, res });
-            continue;
-        }
-
-        if (needs.every((n) => n.kind === 'none')) {
-            const options: Record<string, unknown> =
-                slot.widget === 'clock'
-                    ? {
-                          showTitle: false,
-                          showIcon: false,
-                          display: 'both',
-                          dateLength: 'long',
-                          showWeek: true,
-                          showSunrise: true,
-                          showSunset: true,
-                      }
-                    : {};
-            pieces.push({
-                widget: {
-                    type: slot.widget as WidgetType,
-                    title,
-                    datapoint: '',
-                    layout: (slot.layout ?? 'default') as WidgetConfig['layout'],
-                    options: { ...options, ...slot.options },
-                },
-                span: slot.span ?? SPAN[slot.widget] ?? 2,
-                px: slot.height ?? PX[slot.widget] ?? 216,
-            });
-            continue;
-        }
-
-        if (meter && meter.kind === 'meter') {
-            const cand = res.candidates.find((c) => c.id === res.chosen[0]);
-            if (!slot.derive) {
-                // The counter itself (Zählerstand).
-                const u = displayUnit(cand?.unit ?? unitOf(ctx, cand?.id ?? ''));
-                const p = valueTile(
-                    title,
-                    res.chosen[0],
-                    cand?.unit ?? '',
-                    u === 'm³' ? 3 : 1,
-                    slot.icon ?? 'mdi:counter',
-                    meterColor(meter.medium, meter.flow),
-                );
-                // Wh counters read in kWh, like their period tiles.
-                if ((cand?.unit ?? unitOf(ctx, res.chosen[0])) === 'Wh') {
-                    const opts = p.widget.options as Record<string, unknown>;
-                    opts.unit = ' kWh';
-                    opts.valueFactor = 0.001;
-                    opts.valueTransform = 'wh-kwh';
+            // Merged widgets: collected here, built where their first slot stands.
+            const mergeable =
+                (meter && slot.derive && slot.derive !== 'rate') ||
+                slot.widget === 'statusoverview' ||
+                (powerNeed && slot.widget === 'chart');
+            if (slot.merge && mergeable) {
+                let m = merged.get(slot.merge);
+                if (!m) {
+                    m = { at: pieces.length, meters: [], status: [], power: [] };
+                    merged.set(slot.merge, m);
+                    pieces.push(null);
                 }
-                p.link = slot.link;
-                pieces.push(p);
+                if (meter && meter.kind === 'meter')
+                    m.meters.push({ slot, res, medium: meter.medium, flow: meter.flow });
+                else if (powerNeed && powerNeed.kind === 'power') m.power.push({ slot, res, source: powerNeed.source });
+                else m.status.push({ slot, res });
                 continue;
             }
-            if (slot.derive === 'rate') {
-                if (!cand?.rateId) {
-                    // No current value next to the counter: AURA computes it from the counter's
-                    // last minutes (periodValue "rate", per hour).
-                    const p = rateFromCounter(
+
+            if (needs.every((n) => n.kind === 'none')) {
+                const options: Record<string, unknown> =
+                    slot.widget === 'clock'
+                        ? {
+                              showTitle: false,
+                              showIcon: false,
+                              display: 'both',
+                              dateLength: 'long',
+                              showWeek: true,
+                              showSunrise: true,
+                              showSunset: true,
+                          }
+                        : {};
+                pieces.push({
+                    widget: {
+                        type: slot.widget as WidgetType,
+                        title,
+                        datapoint: '',
+                        layout: (slot.layout ?? 'default') as WidgetConfig['layout'],
+                        options: { ...options, ...slot.options },
+                    },
+                    span: slot.span ?? SPAN[slot.widget] ?? 2,
+                    px: slot.height ?? PX[slot.widget] ?? 216,
+                });
+                continue;
+            }
+
+            if (meter && meter.kind === 'meter') {
+                const cand = res.candidates.find((c) => c.id === res.chosen[0]);
+                if (!slot.derive) {
+                    // The counter itself (Zählerstand).
+                    const u = displayUnit(cand?.unit ?? unitOf(ctx, cand?.id ?? ''));
+                    const p = valueTile(
                         title,
                         res.chosen[0],
-                        meter.medium,
-                        cand?.unit ?? unitOf(ctx, res.chosen[0]),
+                        cand?.unit ?? '',
+                        u === 'm³' ? 3 : 1,
+                        slot.icon ?? 'mdi:counter',
+                        meterColor(meter.medium, meter.flow),
                     );
-                    (p.widget.options as Record<string, unknown>).icon =
-                        slot.icon ?? RATE_ICON[meter.medium] ?? 'mdi:gauge';
-                    (p.widget.options as Record<string, unknown>).iconColor = meterColor(meter.medium, meter.flow);
+                    // Wh counters read in kWh, like their period tiles.
+                    if ((cand?.unit ?? unitOf(ctx, res.chosen[0])) === 'Wh') {
+                        const opts = p.widget.options as Record<string, unknown>;
+                        opts.unit = ' kWh';
+                        opts.valueFactor = 0.001;
+                        opts.valueTransform = 'wh-kwh';
+                    }
                     p.link = slot.link;
                     pieces.push(p);
                     continue;
                 }
-                const u = unitOf(ctx, cand.rateId) ?? '';
-                const p = valueTile(
-                    title,
-                    cand.rateId,
-                    u,
-                    1,
-                    slot.icon ?? RATE_ICON[meter.medium] ?? 'mdi:gauge',
-                    meterColor(meter.medium, meter.flow),
-                );
-                p.link = slot.link;
-                pieces.push(p);
-                continue;
-            }
-            if (slot.widget === 'value') {
-                // What the counter counted in a calendar period, as a tile (periodValue).
-                const period = slot.period ?? DERIVE_PERIOD[slot.derive] ?? 'today';
-                const raw = cand?.unit ?? unitOf(ctx, res.chosen[0]);
-                // Water today in litres, as people read it; Wh in kWh.
-                const litres = meter.medium === 'water' && raw === 'm³' && SHORT_PERIODS.has(period);
-                const unit = litres ? 'l' : displayUnit(raw);
-                const decimals = litres ? 0 : unit === 'm³' ? (SHORT_PERIODS.has(period) ? 2 : 1) : 1;
-                const p = valueTile(
-                    title,
-                    res.chosen[0],
-                    unit,
-                    decimals,
-                    slot.icon ?? PERIOD_ICON[period] ?? 'mdi:calendar-today',
-                    meterColor(meter.medium, meter.flow),
-                );
-                const opts = p.widget.options as Record<string, unknown>;
-                opts.periodValue = period;
-                if (litres) opts.valueFactor = 1000;
-                else if (raw === 'Wh') {
-                    opts.valueFactor = 0.001;
-                    opts.valueTransform = 'wh-kwh';
-                }
-                p.link = slot.link;
-                pieces.push(p);
-                continue;
-            }
-            const one = [{ slot, res, medium: meter.medium, flow: meter.flow }];
-            const p = slot.widget === 'chart' ? chartPiece(one, ctx, lang) : balancePiece(one, ctx, lang);
-            if (slot.span) p.span = slot.span;
-            p.link = slot.link;
-            pieces.push(p);
-            continue;
-        }
-
-        const power = needs.find((n) => n.kind === 'power');
-        if (power && power.kind === 'power') {
-            const id = res.chosen[0];
-            const p = valueTile(
-                title,
-                id,
-                unitOf(ctx, id) ?? 'W',
-                0,
-                slot.icon ?? POWER_ICON[power.source] ?? 'mdi:flash',
-                POWER_COLOR[power.source],
-            );
-            (p.widget.options as Record<string, unknown>).colorThresholds = [
-                [50, 'var(--text-secondary)'],
-                [99999999, 'var(--text-primary)'],
-            ];
-            p.link = slot.link;
-            pieces.push(p);
-            continue;
-        }
-
-        if (slot.widget === 'statusoverview') {
-            pieces.push(statusPiece([{ slot, res }], room, lang));
-            continue;
-        }
-
-        if (needs.some((n) => n.kind === 'presence')) {
-            pieces.push(presencePiece(res.chosen, ctx, title, lang, grid, slot.span));
-            continue;
-        }
-
-        if (slot.widget === 'list') {
-            const rows = res.chosen
-                .map((id) => res.candidates.find((c) => c.id === id))
-                .filter((c): c is SlotCandidate => !!c)
-                .map((c) => listEntry(ctx, c, room));
-            const types = new Set(res.candidates.map((c) => c.partType));
-            const options: Record<string, unknown> = {
-                icon: slot.icon ?? 'List',
-                entries: rows,
-                showDividers: true,
-                showCount: false,
-                hideFilterButton: true,
-                autoHeight: true,
-            };
-            if ([...types].every((t) => !!t && LIGHT_TYPES.has(t))) {
-                options.groupSwitch = true;
-                options.groupActionType = 'switch';
-                options.groupDimmerOnValue = 100;
-            }
-            pieces.push({
-                widget: { type: 'list', title, datapoint: '', layout: 'default', options },
-                span: slot.span ?? (SPAN.list as number),
-                px: listPx(rows.length, grid),
-            });
-            continue;
-        }
-
-        if (slot.widget === 'calendar') {
-            const colors = ['var(--accent)', 'var(--accent-green)', 'var(--accent-yellow)', 'var(--accent-red)'];
-            const calendars = res.chosen
-                .filter((inst) => ctx.objects[`${inst}.data.table`])
-                .map((inst, i) => ({
-                    id: `cal-${i + 1}`,
-                    url: '',
-                    name: inst,
-                    color: colors[i % colors.length],
-                    showName: false,
-                    type: 'adapter',
-                    datapoint: `${inst}.data.table`,
-                }));
-            if (!calendars.length) {
-                skip(slot.id, 'no-source');
-                continue;
-            }
-            pieces.push({
-                widget: {
-                    type: 'calendar',
-                    title,
-                    datapoint: '',
-                    layout: 'agenda',
-                    options: {
-                        icon: 'CalendarDays',
-                        calendars,
-                        daysAhead: 14,
-                        maxEvents: 3,
-                        showMore: true,
-                        showDate: true,
-                        showSummary: true,
-                        showLocation: false,
-                        showCalName: false,
-                    },
-                },
-                span: slot.span ?? (SPAN.calendar as number),
-                px: PX.calendar as number,
-            });
-            continue;
-        }
-
-        if (slot.widget === 'trashSchedule') {
-            const dp = `${res.chosen[0]}.type.json`;
-            if (!ctx.objects[dp]) {
-                skip(slot.id, 'no-source');
-                continue;
-            }
-            pieces.push({
-                widget: {
-                    type: 'trashSchedule',
-                    title,
-                    datapoint: dp,
-                    layout: 'compact',
-                    options: {
-                        icon: 'Truck',
-                        showNames: true,
-                        showDays: true,
-                        showDate: true,
-                        dateFormat: 'EE dd.MM.',
-                    },
-                },
-                span: slot.span ?? (SPAN.trashSchedule as number),
-                px: PX.trashSchedule as number,
-            });
-            continue;
-        }
-
-        // A detected device (lock, thermostat, evcc, weather …): the device assistant's widget,
-        // one per chosen part. An adapter instance found instead: the widget on that instance.
-        for (const id of res.chosen) {
-            const c = res.candidates.find((x) => x.id === id);
-            if (c?.deviceId) {
-                // On a room page the device's own (short) name tells them apart; elsewhere the slot names it.
-                const own = room || res.chosen.length > 1 ? shortName(c.name, room) : title;
-                const p = devicePiece(ctx, c, own, slot.span ?? 2);
-                if (p === 'ignore') continue;
-                if (p) {
-                    if (slot.span) p.span = slot.span;
-                    // The recipe may ask for a smaller look (a lock as a compact bar).
-                    if (slot.layout) p.widget.layout = slot.layout as WidgetConfig['layout'];
-                    if (slot.height) p.px = slot.height;
-                    if (slot.options) p.widget.options = { ...p.widget.options, ...slot.options };
+                if (slot.derive === 'rate') {
+                    if (!cand?.rateId) {
+                        // No current value next to the counter: AURA computes it from the counter's
+                        // last minutes (periodValue "rate", per hour).
+                        const p = rateFromCounter(
+                            title,
+                            res.chosen[0],
+                            meter.medium,
+                            cand?.unit ?? unitOf(ctx, res.chosen[0]),
+                        );
+                        (p.widget.options as Record<string, unknown>).icon =
+                            slot.icon ?? RATE_ICON[meter.medium] ?? 'mdi:gauge';
+                        (p.widget.options as Record<string, unknown>).iconColor = meterColor(meter.medium, meter.flow);
+                        p.link = slot.link;
+                        pieces.push(p);
+                        continue;
+                    }
+                    const u = unitOf(ctx, cand.rateId) ?? '';
+                    const p = valueTile(
+                        title,
+                        cand.rateId,
+                        u,
+                        1,
+                        slot.icon ?? RATE_ICON[meter.medium] ?? 'mdi:gauge',
+                        meterColor(meter.medium, meter.flow),
+                    );
+                    p.link = slot.link;
                     pieces.push(p);
-                } else skip(slot.id, 'no-widget');
+                    continue;
+                }
+                if (slot.widget === 'value') {
+                    // What the counter counted in a calendar period, as a tile (periodValue).
+                    const period = slot.period ?? DERIVE_PERIOD[slot.derive] ?? 'today';
+                    const raw = cand?.unit ?? unitOf(ctx, res.chosen[0]);
+                    // Water today in litres, as people read it; Wh in kWh.
+                    const litres = meter.medium === 'water' && raw === 'm³' && SHORT_PERIODS.has(period);
+                    const unit = litres ? 'l' : displayUnit(raw);
+                    const decimals = litres ? 0 : unit === 'm³' ? (SHORT_PERIODS.has(period) ? 2 : 1) : 1;
+                    const p = valueTile(
+                        title,
+                        res.chosen[0],
+                        unit,
+                        decimals,
+                        slot.icon ?? PERIOD_ICON[period] ?? 'mdi:calendar-today',
+                        meterColor(meter.medium, meter.flow),
+                    );
+                    const opts = p.widget.options as Record<string, unknown>;
+                    opts.periodValue = period;
+                    if (litres) opts.valueFactor = 1000;
+                    else if (raw === 'Wh') {
+                        opts.valueFactor = 0.001;
+                        opts.valueTransform = 'wh-kwh';
+                    }
+                    p.link = slot.link;
+                    pieces.push(p);
+                    continue;
+                }
+                const one = [{ slot, res, medium: meter.medium, flow: meter.flow }];
+                const p = slot.widget === 'chart' ? chartPiece(one, ctx, lang) : balancePiece(one, ctx, lang);
+                if (slot.span) p.span = slot.span;
+                p.link = slot.link;
+                pieces.push(p);
                 continue;
             }
-            if (slot.widget === 'weather') {
-                pieces.push({
-                    widget: {
-                        type: 'weather',
-                        title,
-                        datapoint: '',
-                        layout: 'default',
-                        options: { showTitle: false, showIcon: false, forecastDays: 4 },
-                    },
-                    span: slot.span ?? (SPAN.weather as number),
-                    px: PX.weather as number,
-                });
-            } else if (slot.widget === 'evcc') {
-                pieces.push({
-                    widget: {
-                        type: 'evcc',
-                        title,
-                        datapoint: '',
-                        layout: 'bar',
-                        options: { evccPrefix: id, showTitle: false, showIcon: false },
-                    },
-                    span: slot.span ?? (SPAN.evcc as number),
-                    px: PX.evcc as number,
-                });
-            } else {
-                skip(slot.id, 'no-widget');
+
+            const power = needs.find((n) => n.kind === 'power');
+            if (power && power.kind === 'power') {
+                const id = res.chosen[0];
+                const p = valueTile(
+                    title,
+                    id,
+                    unitOf(ctx, id) ?? 'W',
+                    0,
+                    slot.icon ?? POWER_ICON[power.source] ?? 'mdi:flash',
+                    POWER_COLOR[power.source],
+                );
+                (p.widget.options as Record<string, unknown>).colorThresholds = [
+                    [50, 'var(--text-secondary)'],
+                    [99999999, 'var(--text-primary)'],
+                ];
+                p.link = slot.link;
+                pieces.push(p);
+                continue;
             }
+
+            if (slot.widget === 'statusoverview') {
+                pieces.push(statusPiece([{ slot, res }], room, lang));
+                continue;
+            }
+
+            if (needs.some((n) => n.kind === 'presence')) {
+                pieces.push(presencePiece(res.chosen, ctx, title, lang, grid, slot.span));
+                continue;
+            }
+
+            if (slot.widget === 'list') {
+                const rows = res.chosen
+                    .map((id) => res.candidates.find((c) => c.id === id))
+                    .filter((c): c is SlotCandidate => !!c)
+                    .map((c) => listEntry(ctx, c, room));
+                const types = new Set(res.candidates.map((c) => c.partType));
+                const options: Record<string, unknown> = {
+                    icon: slot.icon ?? 'List',
+                    entries: rows,
+                    showDividers: true,
+                    showCount: false,
+                    hideFilterButton: true,
+                    autoHeight: true,
+                };
+                if ([...types].every((t) => !!t && LIGHT_TYPES.has(t))) {
+                    options.groupSwitch = true;
+                    options.groupActionType = 'switch';
+                    options.groupDimmerOnValue = 100;
+                }
+                pieces.push({
+                    widget: { type: 'list', title, datapoint: '', layout: 'default', options },
+                    span: slot.span ?? (SPAN.list as number),
+                    px: listPx(rows.length, grid),
+                });
+                continue;
+            }
+
+            if (slot.widget === 'calendar') {
+                const colors = ['var(--accent)', 'var(--accent-green)', 'var(--accent-yellow)', 'var(--accent-red)'];
+                const calendars = res.chosen
+                    .filter((inst) => ctx.objects[`${inst}.data.table`])
+                    .map((inst, i) => ({
+                        id: `cal-${i + 1}`,
+                        url: '',
+                        name: inst,
+                        color: colors[i % colors.length],
+                        showName: false,
+                        type: 'adapter',
+                        datapoint: `${inst}.data.table`,
+                    }));
+                if (!calendars.length) {
+                    skip(slot.id, 'no-source');
+                    continue;
+                }
+                pieces.push({
+                    widget: {
+                        type: 'calendar',
+                        title,
+                        datapoint: '',
+                        layout: 'agenda',
+                        options: {
+                            icon: 'CalendarDays',
+                            calendars,
+                            daysAhead: 14,
+                            maxEvents: 3,
+                            showMore: true,
+                            showDate: true,
+                            showSummary: true,
+                            showLocation: false,
+                            showCalName: false,
+                        },
+                    },
+                    span: slot.span ?? (SPAN.calendar as number),
+                    px: PX.calendar as number,
+                });
+                continue;
+            }
+
+            if (slot.widget === 'trashSchedule') {
+                const dp = `${res.chosen[0]}.type.json`;
+                if (!ctx.objects[dp]) {
+                    skip(slot.id, 'no-source');
+                    continue;
+                }
+                pieces.push({
+                    widget: {
+                        type: 'trashSchedule',
+                        title,
+                        datapoint: dp,
+                        layout: 'compact',
+                        options: {
+                            icon: 'Truck',
+                            showNames: true,
+                            showDays: true,
+                            showDate: true,
+                            dateFormat: 'EE dd.MM.',
+                        },
+                    },
+                    span: slot.span ?? (SPAN.trashSchedule as number),
+                    px: PX.trashSchedule as number,
+                });
+                continue;
+            }
+
+            // A detected device (lock, thermostat, evcc, weather …): the device assistant's widget,
+            // one per chosen part. An adapter instance found instead: the widget on that instance.
+            for (const id of res.chosen) {
+                const c = res.candidates.find((x) => x.id === id);
+                if (c?.deviceId) {
+                    // On a room page the device's own (short) name tells them apart; elsewhere the slot names it.
+                    const own = room || res.chosen.length > 1 ? shortName(c.name, room) : title;
+                    const p = devicePiece(ctx, c, own, slot.span ?? 2);
+                    if (p === 'ignore') continue;
+                    if (p) {
+                        if (slot.span) p.span = slot.span;
+                        // The recipe may ask for a smaller look (a lock as a compact bar).
+                        if (slot.layout) p.widget.layout = slot.layout as WidgetConfig['layout'];
+                        if (slot.height) p.px = slot.height;
+                        if (slot.options) p.widget.options = { ...p.widget.options, ...slot.options };
+                        pieces.push(p);
+                    } else skip(slot.id, 'no-widget');
+                    continue;
+                }
+                if (slot.widget === 'weather') {
+                    pieces.push({
+                        widget: {
+                            type: 'weather',
+                            title,
+                            datapoint: '',
+                            layout: 'default',
+                            options: { showTitle: false, showIcon: false, forecastDays: 4 },
+                        },
+                        span: slot.span ?? (SPAN.weather as number),
+                        px: PX.weather as number,
+                    });
+                } else if (slot.widget === 'evcc') {
+                    pieces.push({
+                        widget: {
+                            type: 'evcc',
+                            title,
+                            datapoint: '',
+                            layout: 'bar',
+                            options: { evccPrefix: id, showTitle: false, showIcon: false },
+                        },
+                        span: slot.span ?? (SPAN.evcc as number),
+                        px: PX.evcc as number,
+                    });
+                } else {
+                    skip(slot.id, 'no-widget');
+                }
+            }
+        } finally {
+            if (slot.stack)
+                for (let i = from; i < pieces.length; i++) {
+                    const piece = pieces[i];
+                    if (piece) piece.stack = slot.stack;
+                }
         }
     }
 
@@ -1131,7 +1162,18 @@ export function buildRecipePage(
     let defSeq = 0;
     let y = 0;
 
-    const place = (p: Piece, x: number, py: number, w: number, h: number) => {
+    const place = (p: Piece, x: number, py: number, w: number, h: number): void => {
+        if (p.children) {
+            // A stack: each at its own height, the last one takes what the band has left.
+            let cy = py;
+            p.children.forEach((c, i) => {
+                const last = i === p.children!.length - 1;
+                const ch = last ? Math.max(1, py + h - cy) : rowsFor(c.px, grid);
+                place(c, x, cy, w, ch);
+                cy += ch;
+            });
+            return;
+        }
         const widget = { ...p.widget, id: `recipe-w-${++seq}`, gridPos: { x, y: py, w, h } } as WidgetConfig;
         if (p.link) links[widget.id] = p.link;
         // A value tile in a band of taller widgets: a card with a large value, not a small
@@ -1168,7 +1210,7 @@ export function buildRecipePage(
                 options.off,
                 (slotId, reason) => skipped.push({ slotId, reason }),
             );
-            return pieces.length ? { section, pieces } : null;
+            return pieces.length ? { section, pieces: stackPieces(pieces, grid) } : null;
         })
         .filter((s): s is { section: RecipeSection; pieces: Piece[] } => !!s);
 
@@ -1194,7 +1236,14 @@ export function buildRecipePage(
     for (const { section, pieces } of built) {
         const header = section.header ?? built.length > 1;
         if (header && recipeText(section.title, lang)) {
-            const names = [...new Set(pieces.map((p) => p.widget.title).filter(Boolean))];
+            const names = [
+                ...new Set(
+                    pieces
+                        .flatMap((p) => p.children ?? [p])
+                        .map((p) => p.widget.title)
+                        .filter(Boolean),
+                ),
+            ];
             widgets.push({
                 id: `recipe-w-${++seq}`,
                 type: 'header',

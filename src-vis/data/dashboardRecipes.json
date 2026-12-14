@@ -29,7 +29,7 @@
                             "kind": "none"
                         },
                         "widget": "clock",
-                        "span": 1.5
+                        "span": 1.4
                     },
                     {
                         "id": "weather",
@@ -55,7 +55,7 @@
                             }
                         ],
                         "widget": "weather",
-                        "span": 2.25
+                        "span": 1.85
                     },
                     {
                         "id": "windows",
@@ -70,7 +70,7 @@
                         "many": true,
                         "widget": "statusoverview",
                         "merge": "attention",
-                        "span": 2.25
+                        "span": 1.85
                     },
                     {
                         "id": "lights",
@@ -99,6 +99,37 @@
                         "many": true,
                         "widget": "statusoverview",
                         "merge": "attention"
+                    },
+                    {
+                        "id": "battery",
+                        "label": {
+                            "de": "Schwache Batterien",
+                            "en": "Low batteries"
+                        },
+                        "need": {
+                            "kind": "none"
+                        },
+                        "widget": "statusoverview",
+                        "layout": "count",
+                        "span": 0.9,
+                        "options": {
+                            "showTitle": true,
+                            "catBattery": true,
+                            "catWindow": false,
+                            "catLight": false,
+                            "catAlarm": false,
+                            "catUnreach": false,
+                            "valueFilter": "alerts",
+                            "latchBattery": true,
+                            "latchAutoClose": true,
+                            "showAllClear": true,
+                            "allClearText": "Alle Batterien ok",
+                            "showOkCategories": false,
+                            "categoryColors": {
+                                "battery": "var(--accent-red)"
+                            },
+                            "batteryKinds": ["bool", "percent", "volt", "millivolt"]
+                        }
                     }
                 ]
             },
@@ -259,8 +290,12 @@
                         },
                         "widget": "lock",
                         "layout": "compact",
-                        "height": 132,
-                        "span": 2
+                        "height": 76,
+                        "span": 2,
+                        "stack": "quick",
+                        "options": {
+                            "statusOnEdge": true
+                        }
                     },
                     {
                         "id": "outdoor",
@@ -275,10 +310,13 @@
                         },
                         "widget": "device",
                         "span": 2,
-                        "height": 132,
+                        "height": 76,
                         "options": {
-                            "decimals": 1
-                        }
+                            "decimals": 1,
+                            "statusOnEdge": true,
+                            "statusPosition": "top-right"
+                        },
+                        "stack": "quick"
                     },
                     {
                         "id": "presence",
@@ -291,7 +329,8 @@
                         },
                         "many": true,
                         "widget": "list",
-                        "span": 2
+                        "span": 2,
+                        "stack": "quick"
                     },
                     {
                         "id": "calendar",
@@ -305,7 +344,7 @@
                         },
                         "many": true,
                         "widget": "calendar",
-                        "span": 3
+                        "span": 2
                     },
                     {
                         "id": "trash",
@@ -318,7 +357,7 @@
                             "adapters": ["trashschedule"]
                         },
                         "widget": "trashSchedule",
-                        "span": 3
+                        "span": 2
                     }
                 ]
             }

@@ -52,6 +52,8 @@ export interface RecipeSlot {
     derive?: RecipeDerive;
     /** Takes every match (all window contacts of a room), not the best one. */
     many?: boolean;
+    /** Neighbouring slots with the same key stand one under the other, as one column of the band. */
+    stack?: string;
     /** Missing → ask for a datapoint instead of dropping the slot. */
     required?: boolean;
     /** Widget type the slot becomes (`clock`, `value`, `chart`, `windowcontact` …). */
