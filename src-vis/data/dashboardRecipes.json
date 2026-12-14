@@ -699,8 +699,8 @@
             {
                 "id": "curve",
                 "title": {
-                    "de": "Verlauf",
-                    "en": "Curve"
+                    "de": "Leistung",
+                    "en": "Power"
                 },
                 "icon": "TrendingUp",
                 "slots": [
@@ -863,16 +863,65 @@
             {
                 "id": "history",
                 "title": {
-                    "de": "Pro Tag und Monat",
-                    "en": "Per day and month"
+                    "de": "Verlauf",
+                    "en": "History"
                 },
                 "icon": "BarChart3",
                 "slots": [
                     {
+                        "id": "pv-hours",
+                        "label": {
+                            "de": "Heute pro Stunde",
+                            "en": "Today per hour"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "electricity",
+                            "flow": "pv"
+                        },
+                        "derive": "delta:today",
+                        "widget": "chart",
+                        "merge": "hours",
+                        "bucket": "hour",
+                        "span": 3
+                    },
+                    {
+                        "id": "import-hours",
+                        "label": {
+                            "de": "Bezug",
+                            "en": "Import"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "electricity",
+                            "flow": "import"
+                        },
+                        "derive": "delta:today",
+                        "widget": "chart",
+                        "merge": "hours",
+                        "bucket": "hour"
+                    },
+                    {
+                        "id": "export-hours",
+                        "label": {
+                            "de": "Einspeisung",
+                            "en": "Feed-in"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "electricity",
+                            "flow": "export"
+                        },
+                        "derive": "delta:today",
+                        "widget": "chart",
+                        "merge": "hours",
+                        "bucket": "hour"
+                    },
+                    {
                         "id": "pv-days",
                         "label": {
-                            "de": "Energie pro Tag",
-                            "en": "Energy per day"
+                            "de": "Pro Tag",
+                            "en": "Per day"
                         },
                         "need": {
                             "kind": "meter",
@@ -882,6 +931,7 @@
                         "derive": "delta:month",
                         "widget": "chart",
                         "merge": "days",
+                        "bucket": "day",
                         "span": 3
                     },
                     {
@@ -897,7 +947,8 @@
                         },
                         "derive": "delta:month",
                         "widget": "chart",
-                        "merge": "days"
+                        "merge": "days",
+                        "bucket": "day"
                     },
                     {
                         "id": "export-days",
@@ -912,13 +963,14 @@
                         },
                         "derive": "delta:month",
                         "widget": "chart",
-                        "merge": "days"
+                        "merge": "days",
+                        "bucket": "day"
                     },
                     {
                         "id": "pv-months",
                         "label": {
-                            "de": "Energie pro Monat",
-                            "en": "Energy per month"
+                            "de": "Pro Monat",
+                            "en": "Per month"
                         },
                         "need": {
                             "kind": "meter",
@@ -928,6 +980,7 @@
                         "derive": "delta:year",
                         "widget": "chart",
                         "merge": "months",
+                        "bucket": "month",
                         "span": 3
                     },
                     {
@@ -943,7 +996,8 @@
                         },
                         "derive": "delta:year",
                         "widget": "chart",
-                        "merge": "months"
+                        "merge": "months",
+                        "bucket": "month"
                     },
                     {
                         "id": "export-months",
@@ -958,7 +1012,57 @@
                         },
                         "derive": "delta:year",
                         "widget": "chart",
-                        "merge": "months"
+                        "merge": "months",
+                        "bucket": "month"
+                    },
+                    {
+                        "id": "pv-years",
+                        "label": {
+                            "de": "Pro Jahr",
+                            "en": "Per year"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "electricity",
+                            "flow": "pv"
+                        },
+                        "derive": "delta:year",
+                        "widget": "chart",
+                        "merge": "years",
+                        "bucket": "year",
+                        "span": 3
+                    },
+                    {
+                        "id": "import-years",
+                        "label": {
+                            "de": "Bezug",
+                            "en": "Import"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "electricity",
+                            "flow": "import"
+                        },
+                        "derive": "delta:year",
+                        "widget": "chart",
+                        "merge": "years",
+                        "bucket": "year"
+                    },
+                    {
+                        "id": "export-years",
+                        "label": {
+                            "de": "Einspeisung",
+                            "en": "Feed-in"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "electricity",
+                            "flow": "export"
+                        },
+                        "derive": "delta:year",
+                        "widget": "chart",
+                        "merge": "years",
+                        "bucket": "year"
                     }
                 ]
             }
