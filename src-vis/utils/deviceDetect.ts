@@ -212,7 +212,15 @@ function detectable(objects: Record<string, DetectObject>): Record<string, Detec
             if (CONTROL_ROLE.test(role)) {
                 if (obj.common?.write === false) continue;
                 if (IGNORED_STATE_NAME.test(id.slice(id.lastIndexOf('.') + 1))) continue;
+                // A write-only level is a command, no setting with a value to show: zigbee
+                // `colortemp_move` / `brightness_move` (role level, read false, -50…50) came out
+                // as sliders, and moving one switched the light out of its white mode (#1098).
+                if (role.startsWith('level') && obj.common?.read === false) continue;
             }
+            // A voltage in millivolts is the supply of a battery device (zigbee `voltage`,
+            // 3000 mV on an Aqara button), not a mains reading: as one it became "electricity".
+            if (/^(value|level)\.voltage$/.test(role) && obj.common?.unit === 'mV' && obj.common?.write !== true)
+                continue;
             // A writable boolean with the bare role `state` is the detector's fallback for a
             // socket: settings and flags (Shelly `Sys.eco`, PoE per switch port, ping's
             // `browse.running`) — 119 of 246 sockets on that installation. Real relays carry
@@ -495,7 +503,15 @@ export function detectDevices(
                 const rel = id.slice(p.length + 1);
                 if (profile.ignore.some((r) => r.test(rel))) delete objects[id];
                 // A state a profile part names is that part's; the roles would make it another.
-                else if (profile.parts.some((part) => Object.values(part.states).includes(rel))) delete objects[id];
+                // Only where the part exists (its main state does): the zigbee remote's part
+                // names the battery too, which a plug without `action` keeps for its own parts.
+                else if (
+                    profile.parts.some((part) => {
+                        const states = Object.values(part.states);
+                        return states.includes(rel) && objects[`${p}.${states[0]}`]?.type === 'state';
+                    })
+                )
+                    delete objects[id];
                 break;
             }
         }
@@ -595,6 +611,8 @@ export function detectDevices(
         }
 
         mergeVirtualChannels(allObjects, rootId, parts);
+        dropColourTwins(parts);
+        nameElectricity(parts);
         const profile = profiles.get(rootId);
         if (profile) {
             for (const part of parts) {
@@ -688,6 +706,36 @@ function dropForeignActual(objects: Record<string, DetectObject>, states: Detect
     const ra = range(a);
     const rb = range(b);
     if (ra && rb && ra !== rb) states.splice(states.indexOf(actual), 1);
+}
+
+/** Light parts that carry a colour. */
+const COLOUR_TYPES = new Set(['rgb', 'rgbSingle', 'rgbwSingle', 'hue', 'cie']);
+
+/**
+ * The same lamp's colour in a second format (zigbee `hex_color` next to `color_rgb.r/g/b`):
+ * the first colour part took switch, brightness and colour temperature, the second has the
+ * colour alone — a second colour light that only switched the lamp out of its white mode
+ * (#1098, ZB-RGBCW). A colour part with nothing but its colour (and status flags) goes when
+ * another colour part of the device has more.
+ */
+function dropColourTwins(parts: DetectedPart[]): void {
+    const values = (p: DetectedPart) => p.states.filter((s) => !s.indicator).length;
+    const colour = parts.filter((p) => COLOUR_TYPES.has(p.type));
+    if (!colour.some((p) => values(p) > 1)) return;
+    const drop = new Set(colour.filter((p) => values(p) <= 1));
+    if (drop.size) parts.splice(0, parts.length, ...parts.filter((p) => !drop.has(p)));
+}
+
+/**
+ * An electricity part that measures the voltage alone is named so ("Spannung"), not after
+ * electricity in general — "Strom" read as current (#1098).
+ */
+function nameElectricity(parts: DetectedPart[]): void {
+    for (const p of parts) {
+        if (p.type !== 'electricity' || p.kind) continue;
+        const values = p.states.filter((s) => !s.indicator);
+        if (values.length && values.every((s) => s.name === 'VOLTAGE')) p.kind = 'voltage';
+    }
 }
 
 /** Slots that are a status flag of the device rather than a value of the part. */

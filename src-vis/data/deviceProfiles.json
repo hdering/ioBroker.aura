@@ -18,6 +18,16 @@
             "note": "Relay0.temperatureC = the device's own temperature; it paired with the add-on's humidity. Ext.* = add-on slots 100-104; the detector took the last slot, so only slot 100 is offered"
         },
         {
+            "adapter": "zigbee",
+            "name": "Zigbee",
+            "ignore": ["^color_xy\\.", "_(move|step)$"],
+            "optional": ["^device_temperature$"],
+            "parts": [
+                { "kind": "buttonAction", "type": "enum", "states": { "ACTUAL": "action", "BATTERY": "battery", "UNREACH": "available" } }
+            ],
+            "note": "Every zigbee device; a profile for one model goes above it. action = what a remote or wireless button did last (single/double/hold ...), the single/double/... flags are role button and stay out; device_temperature = the chip's own temperature (diagnostics); color_xy.x/y = the colour in CIE coordinates next to color_rgb, *_move/*_step = relative commands (#1098: WXKG11LM, ZB-RGBCW)"
+        },
+        {
             "adapter": "fullybrowser",
             "name": "Fully Kiosk Browser",
             "ignore": ["^Commands\\.", "^Info\\."],

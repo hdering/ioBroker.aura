@@ -719,5 +719,130 @@ console.log('\nadd-on value check');
     ok('common.min/max win', { val: 5, ts: now }, { ...tC, common: { unit: '°C', min: 10, max: 40 } }, false);
 }
 
+// ── zigbee wireless button (#1098, Aqara WXKG11LM) and colour strip (ZB-RGBCW) ──
+{
+    const zb = (root, model) => {
+        const o = {};
+        o[root] = { _id: root, type: 'device', common: { name: model, type: model }, native: {} };
+        const s = (name, role, type, common = {}) =>
+            (o[`${root}.${name}`] = {
+                _id: `${root}.${name}`,
+                type: 'state',
+                common: { name, role, type, read: true, write: false, ...common },
+                native: {},
+            });
+        return [o, s];
+    };
+    {
+        const [o, s] = zb('zigbee.0.00158d0002', 'WXKG11LM');
+        const acts = ['single', 'double', 'triple', 'quadruple', 'hold', 'release'];
+        s('action', 'state', 'string', { states: Object.fromEntries(acts.map((a) => [a, a])) });
+        s('available', 'indicator.reachable', 'boolean');
+        s('battery', 'value.battery', 'number', { unit: '%', min: 0, max: 100 });
+        s('device_query', 'button', 'boolean', { read: false, write: true });
+        s('device_temperature', 'value.temperature', 'number', { unit: '°C', min: 0 });
+        for (const b of ['single', 'double', 'triple', 'quadruple', 'hold']) s(b, 'button', 'boolean');
+        s('link_quality', 'value', 'number', { min: 0, max: 255 });
+        s('msg_from_zigbee', 'state', 'string');
+        s('power_outage_count', 'value', 'number', { min: 0 });
+        s('send_payload', 'state', 'string', { write: true });
+        s('voltage', 'level.voltage', 'number', { unit: 'mV', min: 0 });
+        const [dev] = D.detectDevices(o);
+        eq(
+            'WXKG11LM: the last button press first, the chip temperature unticked, no battery voltage',
+            dev.parts.map((p) => [p.type, p.kind ?? null, p.mainId.split('.').pop(), !!p.optional]),
+            [
+                ['enum', 'buttonAction', 'action', false],
+                ['temperature', null, 'device_temperature', true],
+            ],
+        );
+        eq(
+            'WXKG11LM: battery and reachability go with the button',
+            dev.parts[0].states.map((st) => [st.name, st.id.split('.').pop()]),
+            [
+                ['ACTUAL', 'action'],
+                ['BATTERY', 'battery'],
+                ['UNREACH', 'available'],
+            ],
+        );
+        const main = M.suggestWidgets(dev, o, 'separate').find((w) => w.datapoint.endsWith('.action'));
+        eq(
+            'WXKG11LM: read-only enum with the six actions',
+            [main?.type, main?.options.showSelect, main?.options.entries?.length],
+            ['enum', false, 6],
+        );
+    }
+    {
+        const [o, s] = zb('zigbee.0.0x84fd27', 'ZB-RGBCW');
+        o['zigbee.0.0x84fd27.color_rgb'] = {
+            _id: 'zigbee.0.0x84fd27.color_rgb',
+            type: 'channel',
+            common: { name: 'color_rgb' },
+            native: {},
+        };
+        o['zigbee.0.0x84fd27.color_xy'] = {
+            _id: 'zigbee.0.0x84fd27.color_xy',
+            type: 'channel',
+            common: { name: 'color_xy' },
+            native: {},
+        };
+        const rw = { write: true };
+        s('available', 'indicator.reachable', 'boolean');
+        s('brightness', 'level.dimmer', 'number', { ...rw, min: 0, max: 100 });
+        s('brightness_move', 'level', 'number', { read: false, write: true, min: -50, max: 50 });
+        s('color', 'state', 'string', rw);
+        s('color_rgb.b', 'level.color.blue', 'number', { ...rw, min: 0, max: 255 });
+        s('color_rgb.g', 'level.color.green', 'number', { ...rw, min: 0, max: 255 });
+        s('color_rgb.r', 'level.color.red', 'number', { ...rw, min: 0, max: 255 });
+        s('color_xy.x', 'level.color', 'number', { ...rw, min: 0, max: 1 });
+        s('color_xy.y', 'level.color', 'number', { ...rw, min: 0, max: 1 });
+        s('colortemp', 'level.color.temperature', 'number', rw);
+        s('colortemp_move', 'level', 'number', { read: false, write: true, min: -50, max: 50 });
+        s('device_query', 'button', 'boolean', { read: false, write: true });
+        s('hex_color', 'level.color.rgb', 'string', rw);
+        s('link_quality', 'value', 'number', { min: 0, max: 255 });
+        s('msg_from_zigbee', 'state', 'string');
+        s('send_payload', 'state', 'string', rw);
+        s('state', 'switch.light', 'boolean', rw);
+        s('transition_time', 'state', 'number', { read: false, write: true, unit: 'sec' });
+        const [dev] = D.detectDevices(o);
+        eq(
+            'ZB-RGBCW: one colour light; no slider for color_xy.y or colortemp_move, no second light on hex_color',
+            dev.parts.map((p) => [p.type, p.mainId.split('.').slice(3).join('.')]),
+            [['rgb', 'color_rgb.r']],
+        );
+    }
+    {
+        // A write-only level is a command elsewhere too, no slider.
+        const [o, s] = zb('zigbee.0.0xabc', 'X');
+        s('state', 'switch', 'boolean', { write: true });
+        s('step', 'level', 'number', { read: false, write: true, min: -50, max: 50 });
+        const [dev] = D.detectDevices(o);
+        eq(
+            'write-only level is no slider',
+            dev.parts.map((p) => p.type),
+            ['socket'],
+        );
+    }
+    {
+        // A mains voltage on its own is named a voltage, not electricity.
+        const o = {
+            'mqtt.0.meter': { _id: 'mqtt.0.meter', type: 'channel', common: { name: 'meter' }, native: {} },
+            'mqtt.0.meter.voltage': {
+                _id: 'mqtt.0.meter.voltage',
+                type: 'state',
+                common: { name: 'v', role: 'value.voltage', type: 'number', unit: 'V', read: true, write: false },
+                native: {},
+            },
+        };
+        const [dev] = D.detectDevices(o);
+        eq(
+            'voltage alone: kind voltage',
+            dev?.parts.map((p) => [p.type, p.kind ?? null]),
+            [['electricity', 'voltage']],
+        );
+    }
+}
+
 console.log(failed ? `\n${failed} FAILED` : '\nall passed');
 process.exit(failed ? 1 : 0);
