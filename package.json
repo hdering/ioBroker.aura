@@ -116,6 +116,7 @@
     "shared:check": "node tools/build/build-shared.mjs --check",
     "ai:sync": "npm run schema && npm run recipes && npm run theme-tokens",
     "ai:check": "npm run schema:check && npm run recipes:check && npm run theme-tokens:check",
+    "dashboard-recipes:publish": "node tools/schema/publish-dashboard-recipes.mjs",
     "test:schema": "node test/widget-schema.test.js",
     "test:action-pin-logic": "node tools/tests/action-pin-logic.mjs",
     "test:mcp": "node tools/tests/mcp.mjs",

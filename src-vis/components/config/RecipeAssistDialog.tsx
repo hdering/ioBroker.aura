@@ -24,6 +24,7 @@ import { hostsGroupDef } from '../../utils/groupTypes';
 import { instantiatePreset, commitPresetGroupDefs } from '../../utils/widgetExportImport';
 import type { WidgetConfig } from '../../types';
 import recipesJson from '../../data/dashboardRecipes.json';
+import { loadRecipes, type RecipeSourceResult } from '../../utils/recipeSource';
 import { ConfigModal } from './ConfigModal';
 import { WidgetFrame } from '../layout/WidgetFrame';
 
@@ -34,7 +35,8 @@ import { WidgetFrame } from '../layout/WidgetFrame';
  * guidelines set. Only new tabs are created; nothing existing is touched.
  */
 
-const RECIPES = recipesJson as unknown as DashboardRecipe[];
+/** The recipes shipped with this build: the fallback, and what shows until the published copy is in. */
+const BUNDLED = recipesJson as unknown as DashboardRecipe[];
 
 /** Room around the screen the scroller and the header take (estimate, as in the editor's guidelines). */
 const SCREEN_CHROME_PX = 140;
@@ -217,6 +219,7 @@ interface PickerGroup {
  * narrows the list: it stays short however many recipes there will be.
  */
 function RecipePicker({
+    recipes,
     lang,
     chosen,
     setChosen,
@@ -226,6 +229,7 @@ function RecipePicker({
     loading,
     reload,
 }: {
+    recipes: DashboardRecipe[];
     lang: string;
     chosen: Set<string>;
     setChosen: (fn: (s: Set<string>) => Set<string>) => void;
@@ -249,7 +253,7 @@ function RecipePicker({
             });
         const out: PickerGroup[] = [];
         const byKey = new Map<string, PickerGroup>();
-        for (const r of RECIPES) {
+        for (const r of recipes) {
             if (r.kind === 'room') {
                 const roomOn = (room: string) => chosen.has(r.id) && !roomsOff.has(room);
                 const anyOn = rooms.some(roomOn);
@@ -313,7 +317,7 @@ function RecipePicker({
             });
         }
         return out;
-    }, [chosen, rooms, roomsOff, lang, t, setChosen, setRoomsOff]);
+    }, [recipes, chosen, rooms, roomsOff, lang, t, setChosen, setRoomsOff]);
 
     const q = query.trim().toLowerCase();
     const match = (x: { title: string; hint?: string }) =>
@@ -557,6 +561,31 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
         return { cols, rows, rowHeight, gap, fontScale: settings.fontScale ?? 1 };
     }, [settings, sectionCols]);
 
+    // ── recipes: the published copy, fetched on opening (utils/recipeSource) ────
+    const [source, setSource] = useState<RecipeSourceResult>(() => ({
+        recipes: BUNDLED,
+        source: 'bundled',
+        rejected: [],
+    }));
+    const [sourceLoading, setSourceLoading] = useState(true);
+    useEffect(() => {
+        let live = true;
+        loadRecipes(BUNDLED)
+            .then((r) => live && setSource(r))
+            .finally(() => live && setSourceLoading(false));
+        return () => {
+            live = false;
+        };
+    }, []);
+    const RECIPES = source.recipes;
+    const sourceDate = source.updated
+        ? new Date(`${source.updated}T12:00:00`).toLocaleDateString(lang, {
+              day: '2-digit',
+              month: '2-digit',
+              year: 'numeric',
+          })
+        : '';
+
     // ── recipes, rooms, choices ─────────────────────────────────────────────────
     const [chosenRecipes, setChosenRecipes] = useState<Set<string>>(() => new Set(['start']));
     const [roomsOff, setRoomsOff] = useState<Set<string>>(() => new Set());
@@ -568,7 +597,7 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
         const rec = RECIPES.find((r) => r.kind === 'room');
         if (!ctx || !rec) return [];
         return resolveRoomRecipe(rec, ctx).map((r) => r.room as string);
-    }, [ctx]);
+    }, [ctx, RECIPES]);
 
     const pages: PageDef[] = useMemo(() => {
         if (!ctx) return [];
@@ -586,7 +615,7 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
             }
         }
         return out;
-    }, [ctx, chosenRecipes, roomPages, roomsOff, picks]);
+    }, [ctx, RECIPES, chosenRecipes, roomPages, roomsOff, picks]);
 
     const built: Record<string, RecipePage> = useMemo(() => {
         if (!ctx) return {};
@@ -725,6 +754,7 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
                     <div className="flex gap-3 p-3" style={{ minHeight: 0, flex: 1 }}>
                         {/* ── recipes, grouped by the section they go to ── */}
                         <RecipePicker
+                            recipes={RECIPES}
                             lang={lang}
                             chosen={chosenRecipes}
                             setChosen={setChosenRecipes}
@@ -830,6 +860,23 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
                 <div className="flex items-center gap-2 px-3 py-2" style={{ borderTop: '1px solid var(--app-border)' }}>
                     <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>
                         {t('recipeAssist.onlyNew')}
+                    </span>
+                    <span
+                        className="text-xs flex items-center gap-1"
+                        style={{ color: 'var(--text-secondary)' }}
+                        data-aura-recipe-source={source.source}
+                    >
+                        {sourceLoading ? (
+                            <Loader2 size={12} className="animate-spin" />
+                        ) : (
+                            `· ${
+                                source.source === 'remote'
+                                    ? t('recipeAssist.sourceRemote', { date: sourceDate })
+                                    : source.source === 'cache'
+                                      ? t('recipeAssist.sourceCache', { date: sourceDate })
+                                      : t('recipeAssist.sourceBundled')
+                            }`
+                        )}
                     </span>
                     <div className="flex-1" />
                     <button onClick={onClose} className="px-3 py-1.5 rounded-lg text-sm" style={inputStyle}>

@@ -29,6 +29,7 @@ await build({
             "export { findMeters, findSitePower } from './src-vis/utils/meterDetect.ts';",
             "export { periodWindow } from './src-vis/utils/periodWindow.ts';",
             "export { findPresence } from './src-vis/utils/presenceDetect.ts';",
+            "export { mergeRemoteRecipes, loadRecipes, RECIPE_FORMAT } from './src-vis/utils/recipeSource.ts';",
             "export { buildRecipePage } from './src-vis/utils/recipeWidgets.ts';",
             "export { default as recipes } from './src-vis/data/dashboardRecipes.json';",
         ].join('\n'),
@@ -799,6 +800,81 @@ console.log('outdoor');
         ['hm.3.TEMP', 'alias.0.T.TEMP', 'hm.2.TEMP'],
     );
     eq('outdoor: the plain Außen sensor is chosen', r.chosen, ['hm.3.TEMP']);
+}
+
+console.log('published recipes (fetched from GitHub)');
+{
+    const bundled = R.recipes;
+    const ids = (list) => list.map((r) => r.id);
+    const published = JSON.parse(readFileSync(join(process.cwd(), 'dashboard-recipes', 'recipes.json'), 'utf8'));
+    const m0 = R.mergeRemoteRecipes(published, bundled);
+    eq('the published file passes completely', m0.rejected, []);
+    eq('the published file is not newer than this build', published.format <= R.RECIPE_FORMAT, true);
+    const slotOf = (rec, id) => rec.sections.flatMap((x) => x.slots).find((x) => x.id === id);
+    const start = JSON.parse(JSON.stringify(bundled.find((r) => r.id === 'start')));
+    start.title = { de: 'Start neu' };
+    slotOf(start, 'outdoor').options = { decimals: 1, htmlTemplate: '<img src=x>', clickAction: { kind: 'url' } };
+    const garden = {
+        id: 'garden',
+        kind: 'topic',
+        title: 'Garten',
+        sections: [
+            { id: 's', title: 'S', slots: [{ id: 'c', label: 'Uhr', need: { kind: 'none' }, widget: 'clock' }] },
+        ],
+    };
+    const future = { ...garden, id: 'future', format: R.RECIPE_FORMAT + 1 };
+    const html = {
+        ...garden,
+        id: 'html',
+        sections: [{ id: 's', title: 'S', slots: [{ id: 'h', label: 'H', need: { kind: 'none' }, widget: 'html' }] }],
+    };
+    const broken = {
+        ...garden,
+        id: 'broken',
+        sections: [
+            { id: 's', title: 'S', slots: [{ id: 'x', label: 'X', need: { kind: 'spaceship' }, widget: 'value' }] },
+        ],
+    };
+    const m = R.mergeRemoteRecipes(
+        { format: 1, updated: '2026-12-14', recipes: [start, garden, future, html, broken] },
+        bundled,
+    );
+    eq('a remote recipe replaces the shipped one with its id, a new one is added', ids(m.recipes), [
+        ...ids(bundled),
+        'garden',
+    ]);
+    eq('replaced in place', m.recipes.find((r) => r.id === 'start').title, { de: 'Start neu' });
+    eq(
+        'options that load or run something are stripped',
+        slotOf(
+            m.recipes.find((r) => r.id === 'start'),
+            'outdoor',
+        ).options,
+        {
+            decimals: 1,
+        },
+    );
+    eq(
+        'too new, foreign widget, unknown need: left out, the rest stays',
+        m.rejected.map((r) => r.id),
+        ['future', 'html', 'broken'],
+    );
+    eq('the date of the published file', m.updated, '2026-12-14');
+    eq('garbage: the shipped recipes', ids(R.mergeRemoteRecipes('nonsense', bundled).recipes), ids(bundled));
+
+    const ok = async () => ({ ok: true, json: async () => ({ updated: '2026-12-15', recipes: [garden] }) });
+    const r1 = await R.loadRecipes(bundled, ok);
+    eq(
+        'fetched: remote, with its date',
+        [r1.source, r1.updated, r1.recipes.length],
+        ['remote', '2026-12-15', bundled.length + 1],
+    );
+    const r2 = await R.loadRecipes(bundled, async () => {
+        throw new Error('offline');
+    });
+    eq('offline without a cache: the shipped recipes', [r2.source, ids(r2.recipes)], ['bundled', ids(bundled)]);
+    const r3 = await R.loadRecipes(bundled, async () => ({ ok: false, status: 404, json: async () => ({}) }));
+    eq('HTTP error: the shipped recipes', r3.source, 'bundled');
 }
 
 console.log('shipped recipes');
