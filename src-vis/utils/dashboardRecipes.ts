@@ -211,15 +211,26 @@ export function buildRecipeContext(
     };
 }
 
+/** An instance as people know it: the adapter's title (`Abfallkalender`), with its number if there are several. */
+function instanceTitle(ctx: RecipeContext, inst: string, numbered: boolean): string {
+    const common = ctx.objects[`system.adapter.${inst}`]?.common ?? {};
+    const titles = common.titleLang as Record<string, string> | undefined;
+    const title =
+        (titles && (titles[ctx.lang] || titles.en)) ||
+        (typeof common.title === 'string' && common.title) ||
+        inst.split('.')[0];
+    return numbered ? `${title} ${inst.split('.')[1]}` : title;
+}
+
 function needCandidates(need: RecipeNeed, ctx: RecipeContext, room: string | undefined): SlotCandidate[] {
     switch (need.kind) {
         case 'none':
             return [];
         case 'adapter':
             return need.adapters.flatMap((a) =>
-                (ctx.instances.get(a) ?? []).map((inst) => ({
+                (ctx.instances.get(a) ?? []).map((inst, _i, all) => ({
                     id: inst,
-                    name: inst,
+                    name: instanceTitle(ctx, inst, all.length > 1),
                     score: 10,
                     reasons: [`Adapter ${a} läuft`],
                 })),

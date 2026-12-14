@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Check, CircleHelp, Loader2, Minus, RefreshCw } from 'lucide-react';
+import { AlertTriangle, CircleHelp, Loader2, RefreshCw } from 'lucide-react';
 import { useT, type TranslationKey } from '../../i18n';
 import { useConfigStore } from '../../store/configStore';
 import { useDashboardStore } from '../../store/dashboardStore';
@@ -52,10 +52,126 @@ const inputStyle: React.CSSProperties = {
     border: '1px solid var(--app-border)',
 };
 
-function StatusIcon({ status }: { status: SlotResult['status'] }) {
-    if (status === 'found') return <Check size={14} style={{ color: 'var(--accent-green)' }} />;
-    if (status === 'ambiguous') return <CircleHelp size={14} style={{ color: 'var(--accent-yellow)' }} />;
-    return <Minus size={14} style={{ color: 'var(--text-secondary)' }} />;
+/** Where a state comes from, in short (`evcc.0`): tells apart candidates with the same name. */
+const sourceOf = (id: string) => id.split('.').slice(0, 2).join('.');
+
+/** Option text for a candidate: its name, and its source only where the name alone is ambiguous. */
+function candidateLabels(cands: SlotResult['candidates']): Record<string, string> {
+    const count = new Map<string, number>();
+    for (const c of cands) count.set(c.name, (count.get(c.name) ?? 0) + 1);
+    const out: Record<string, string> = {};
+    for (const c of cands) {
+        const unit = c.unit ? ` (${c.unit})` : '';
+        out[c.id] = (count.get(c.name) ?? 0) > 1 ? `${c.name}${unit} · ${sourceOf(c.id)}` : `${c.name}${unit}`;
+    }
+    return out;
+}
+
+/**
+ * One place of the page, on one line: switch, label, and on the right what fills it — the
+ * device's name, a choice where several match, or how many for a list. Hints sit behind
+ * small icons; datapoint ids only in tooltips.
+ */
+function SlotRow({
+    slotId,
+    label,
+    many,
+    result: r,
+    off,
+    skip,
+    first,
+    onToggle,
+    onPick,
+}: {
+    slotId: string;
+    label: string;
+    many: boolean;
+    result: SlotResult;
+    off: boolean;
+    skip?: string;
+    first: boolean;
+    onToggle: () => void;
+    onPick: (id: string) => void;
+}) {
+    const t = useT();
+    const choose = !many && r.candidates.length > 1;
+    const labels = useMemo(() => candidateLabels(r.candidates), [r.candidates]);
+    const chosen = r.candidates.find((c) => c.id === r.chosen[0]);
+    const dim = off || !!skip;
+    const hint = (text: string) => (
+        <AlertTriangle size={13} className="shrink-0" style={{ color: 'var(--accent-yellow)' }} aria-label={text}>
+            <title>{text}</title>
+        </AlertTriangle>
+    );
+    return (
+        <div
+            data-aura-recipe-slot={slotId}
+            className="flex items-center gap-2 px-2 text-xs"
+            style={{ minHeight: 30, borderTop: first ? undefined : '1px solid var(--app-border)' }}
+        >
+            <input type="checkbox" checked={!off} onChange={onToggle} className="shrink-0" />
+            <span
+                className="font-medium truncate"
+                style={{
+                    opacity: dim ? 0.5 : 1,
+                    flex: choose ? '0 0 auto' : '1 1 auto',
+                    maxWidth: choose ? '45%' : undefined,
+                }}
+                onClick={onToggle}
+            >
+                {label}
+            </span>
+            {!off && skip && (
+                <span
+                    className="ml-auto shrink-0"
+                    style={{ color: 'var(--text-secondary)' }}
+                    title={t(`recipeAssist.skip.${skip}` as TranslationKey)}
+                >
+                    {t('recipeAssist.skipped')}
+                </span>
+            )}
+            {!off && !skip && choose && (
+                <>
+                    <select
+                        value={r.chosen[0] ?? ''}
+                        onChange={(e) => onPick(e.target.value)}
+                        className="ml-auto min-w-0 flex-1 rounded px-1 py-0.5 text-xs"
+                        style={{
+                            ...inputStyle,
+                            borderColor: r.status === 'ambiguous' ? 'var(--accent-yellow)' : 'var(--app-border)',
+                        }}
+                        title={r.chosen[0]}
+                    >
+                        {r.candidates.map((c) => (
+                            <option key={c.id} value={c.id} title={c.id}>
+                                {labels[c.id]}
+                            </option>
+                        ))}
+                    </select>
+                    {r.status === 'ambiguous' && (
+                        <CircleHelp
+                            size={13}
+                            className="shrink-0"
+                            style={{ color: 'var(--accent-yellow)' }}
+                            aria-label={t('recipeAssist.ambiguous')}
+                        >
+                            <title>{t('recipeAssist.ambiguous')}</title>
+                        </CircleHelp>
+                    )}
+                </>
+            )}
+            {!off && !skip && !choose && (
+                <span
+                    className="ml-auto truncate text-right"
+                    style={{ color: 'var(--text-secondary)', minWidth: 0, maxWidth: '55%' }}
+                    title={many ? r.chosen.join('\n') : r.chosen[0]}
+                >
+                    {many ? t('recipeAssist.count', { n: r.chosen.length }) : (chosen?.name ?? '')}
+                </span>
+            )}
+            {!off && !skip && r.warnings.includes('not-logged') && hint(t('recipeAssist.notLogged'))}
+        </div>
+    );
 }
 
 export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
@@ -264,10 +380,13 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
         onClose();
     };
 
-    const skipText = (reason: string) => t(`recipeAssist.skip.${reason}` as TranslationKey);
-
     return (
-        <ConfigModal title={t('recipeAssist.title')} maxWidth={1400} storageKey="aura-recipe-assist" onClose={onClose}>
+        <ConfigModal
+            title={t('recipeAssist.title')}
+            maxWidth={2400}
+            storageKey="aura-recipe-assist-v2"
+            onClose={onClose}
+        >
             <div data-aura-recipe-assist className="flex flex-col" style={{ minHeight: 0, height: '100%' }}>
                 {!ctx ? (
                     <div
@@ -293,7 +412,7 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
                 ) : (
                     <div className="flex gap-3 p-3" style={{ minHeight: 0, flex: 1 }}>
                         {/* ── recipes and pages ── */}
-                        <div className="flex flex-col gap-2 overflow-y-auto" style={{ width: 230, flexShrink: 0 }}>
+                        <div className="flex flex-col gap-2 overflow-y-auto" style={{ width: 220, flexShrink: 0 }}>
                             <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
                                 {t('recipeAssist.intro')}
                             </div>
@@ -363,7 +482,7 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
                         </div>
 
                         {/* ── slots of the active page ── */}
-                        <div className="flex flex-col gap-2 overflow-y-auto" style={{ width: 360, flexShrink: 0 }}>
+                        <div className="flex flex-col gap-2 overflow-y-auto" style={{ width: 340, flexShrink: 0 }}>
                             <div className="flex flex-wrap gap-1">
                                 {pages.map((p) => {
                                     const page = built[p.key];
@@ -399,104 +518,62 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
                             {active &&
                                 active.recipe.sections.map((sec) => {
                                     const res = active.resolved.sections.find((s) => s.sectionId === sec.id);
-                                    const visible = sec.slots.filter((slot) => {
-                                        const r = res?.slots.find((s) => s.slotId === slot.id);
-                                        return active.recipe.kind !== 'room' || (r && r.status !== 'missing');
-                                    });
-                                    if (!visible.length) return null;
+                                    const rows = sec.slots
+                                        .map((slot) => ({ slot, r: res?.slots.find((s) => s.slotId === slot.id) }))
+                                        .filter((x): x is { slot: typeof x.slot; r: SlotResult } => !!x.r);
+                                    const shown = rows.filter((x) => x.r.status !== 'missing');
+                                    // Rooms list only what the room has; the other pages name what is missing
+                                    // in one quiet line instead of a row each.
+                                    const missing =
+                                        active.recipe.kind === 'room'
+                                            ? []
+                                            : rows.filter((x) => x.r.status === 'missing');
+                                    if (!shown.length && !missing.length) return null;
                                     return (
-                                        <div key={sec.id} className="rounded-lg p-2" style={inputStyle}>
-                                            <div className="text-xs font-semibold mb-1">
+                                        <div key={sec.id} className="flex flex-col">
+                                            <div
+                                                className="text-[11px] font-semibold uppercase tracking-wide px-1 mb-1"
+                                                style={{ color: 'var(--text-secondary)' }}
+                                            >
                                                 {recipeText(sec.title, lang)}
                                             </div>
-                                            {visible.map((slot) => {
-                                                const r = res?.slots.find((s) => s.slotId === slot.id);
-                                                if (!r) return null;
-                                                const off = slotsOff[active.key]?.has(slot.id) ?? false;
-                                                const skip = activePage?.skipped.find((s) => s.slotId === slot.id);
-                                                const single = !slot.many && r.candidates.length > 1;
-                                                return (
-                                                    <div
+                                            <div className="rounded-lg flex flex-col" style={inputStyle}>
+                                                {shown.map(({ slot, r }, i) => (
+                                                    <SlotRow
                                                         key={slot.id}
-                                                        data-aura-recipe-slot={slot.id}
-                                                        className="py-1 text-xs"
-                                                        style={{ borderTop: '1px solid var(--app-border)' }}
+                                                        slotId={slot.id}
+                                                        label={recipeText(slot.label, lang)}
+                                                        many={!!slot.many}
+                                                        result={r}
+                                                        off={slotsOff[active.key]?.has(slot.id) ?? false}
+                                                        skip={
+                                                            activePage?.skipped.find((s) => s.slotId === slot.id)
+                                                                ?.reason
+                                                        }
+                                                        first={i === 0}
+                                                        onToggle={() => toggleSlot(active.key, slot.id)}
+                                                        onPick={(id) => pick(active.key, slot.id, id)}
+                                                    />
+                                                ))}
+                                                {missing.length > 0 && (
+                                                    <div
+                                                        className="px-2 py-1.5 text-xs"
+                                                        style={{
+                                                            color: 'var(--text-secondary)',
+                                                            borderTop: shown.length
+                                                                ? '1px solid var(--app-border)'
+                                                                : undefined,
+                                                        }}
+                                                        data-aura-recipe-missing
                                                     >
-                                                        <label className="flex items-center gap-2 cursor-pointer">
-                                                            <input
-                                                                type="checkbox"
-                                                                checked={!off && r.status !== 'missing'}
-                                                                disabled={r.status === 'missing'}
-                                                                onChange={() => toggleSlot(active.key, slot.id)}
-                                                            />
-                                                            <StatusIcon status={r.status} />
-                                                            <span className="font-medium">
-                                                                {recipeText(slot.label, lang)}
-                                                            </span>
-                                                            <span
-                                                                className="ml-auto"
-                                                                style={{ color: 'var(--text-secondary)' }}
-                                                            >
-                                                                {r.status === 'missing'
-                                                                    ? t('recipeAssist.missing')
-                                                                    : slot.many
-                                                                      ? t('recipeAssist.count', { n: r.chosen.length })
-                                                                      : ''}
-                                                            </span>
-                                                        </label>
-                                                        {single && !off && (
-                                                            <select
-                                                                value={r.chosen[0] ?? ''}
-                                                                onChange={(e) =>
-                                                                    pick(active.key, slot.id, e.target.value)
-                                                                }
-                                                                className="mt-1 w-full rounded px-1 py-0.5 text-xs"
-                                                                style={inputStyle}
-                                                                title={r.chosen[0]}
-                                                            >
-                                                                {r.candidates.map((c) => (
-                                                                    <option key={c.id} value={c.id}>
-                                                                        {c.name} — {c.id}
-                                                                    </option>
-                                                                ))}
-                                                            </select>
-                                                        )}
-                                                        {!slot.many && r.candidates.length === 1 && !off && (
-                                                            <div
-                                                                className="mt-0.5 ml-6 truncate"
-                                                                style={{ color: 'var(--text-secondary)' }}
-                                                                title={r.chosen[0]}
-                                                            >
-                                                                {r.candidates[0].name}
-                                                            </div>
-                                                        )}
-                                                        {r.status === 'ambiguous' && !off && (
-                                                            <div
-                                                                className="mt-0.5"
-                                                                style={{ color: 'var(--accent-yellow)' }}
-                                                            >
-                                                                {t('recipeAssist.ambiguous')}
-                                                            </div>
-                                                        )}
-                                                        {r.warnings.includes('not-logged') && !off && (
-                                                            <div
-                                                                className="mt-0.5"
-                                                                style={{ color: 'var(--accent-yellow)' }}
-                                                            >
-                                                                {t('recipeAssist.notLogged')}
-                                                            </div>
-                                                        )}
-                                                        {skip && !off && (
-                                                            <div
-                                                                className="mt-0.5"
-                                                                style={{ color: 'var(--text-secondary)' }}
-                                                            >
-                                                                {skipText(skip.reason)}
-                                                            </div>
-                                                        )}
+                                                        {t('recipeAssist.missingList', {
+                                                            names: missing
+                                                                .map((x) => recipeText(x.slot.label, lang))
+                                                                .join(', '),
+                                                        })}
                                                     </div>
-                                                );
-                                            })}
+                                                )}
+                                            </div>
                                         </div>
                                     );
                                 })}

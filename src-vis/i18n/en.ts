@@ -8473,6 +8473,8 @@ export const en: Record<TranslationKey, string> = {
     'recipeAssist.intro': 'Pick templates. Aura looks up in ioBroker what belongs on them and creates new tabs.',
     'recipeAssist.failed': 'The objects could not be loaded from ioBroker.',
     'recipeAssist.missing': 'not found',
+    'recipeAssist.missingList': 'Not found: {names}',
+    'recipeAssist.skipped': 'left out',
     'recipeAssist.count': '{n} found',
     'recipeAssist.ambiguous': 'Several match – please check which one is meant.',
     'recipeAssist.notLogged': 'Not recorded: without history the chart stays empty.',

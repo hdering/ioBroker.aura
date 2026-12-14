@@ -8543,6 +8543,8 @@ export const de = {
     'recipeAssist.intro': 'Wähle Vorlagen. Aura sucht in ioBroker, was hineingehört, und legt daraus neue Tabs an.',
     'recipeAssist.failed': 'Die Objekte aus ioBroker konnten nicht geladen werden.',
     'recipeAssist.missing': 'nicht gefunden',
+    'recipeAssist.missingList': 'Nicht gefunden: {names}',
+    'recipeAssist.skipped': 'entfällt',
     'recipeAssist.count': '{n} gefunden',
     'recipeAssist.ambiguous': 'Mehrere passen – bitte prüfen, welcher gemeint ist.',
     'recipeAssist.notLogged': 'Wird nicht aufgezeichnet: ohne History bleibt der Verlauf leer.',
