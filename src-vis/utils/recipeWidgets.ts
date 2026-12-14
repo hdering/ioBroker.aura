@@ -210,6 +210,12 @@ const MEDIUM_COLOR: Record<string, string> = {
     electricity: TONE.use,
 };
 
+/** The colour of a meter's medium (electricity: of its flow), for its charts and tile icons. */
+function meterColor(medium: string, flow?: string): string {
+    if (medium === 'electricity') return FLOW_GROUP[flow ?? 'consumption']?.color ?? TONE.use;
+    return MEDIUM_COLOR[medium] ?? 'var(--accent)';
+}
+
 /** Icon per detected part type, for list rows. */
 const PART_ICON: Record<string, string> = {
     light: 'mdi:lightbulb',
@@ -354,7 +360,7 @@ function devicePiece(ctx: RecipeContext, c: SlotCandidate, title: string, span: 
     };
 }
 
-function valueTile(title: string, dp: string, unit: string, decimals: number, icon: string): Piece {
+function valueTile(title: string, dp: string, unit: string, decimals: number, icon: string, iconColor?: string): Piece {
     return {
         widget: {
             type: 'value',
@@ -363,6 +369,7 @@ function valueTile(title: string, dp: string, unit: string, decimals: number, ic
             layout: 'default',
             options: {
                 icon,
+                ...(iconColor ? { iconColor } : {}),
                 unit: unit ? ` ${unit}` : '',
                 decimals,
                 showUnit: true,
@@ -492,7 +499,7 @@ function chartPiece(group: MeterSlot[], ctx: RecipeContext, lang: string): Piece
                     : recipeText(g.slot.label, lang),
             datapointId: g.res.chosen[0],
             chartType: 'bar',
-            color: FLOW_GROUP[key]?.color ?? MEDIUM_COLOR[g.medium] ?? 'var(--accent)',
+            color: meterColor(g.medium, g.flow),
             aggregate: 'delta',
             deltaBucket: bucket,
             yAxisIndex: 0,
@@ -737,6 +744,7 @@ function sectionPieces(
                     cand?.unit ?? '',
                     u === 'm³' ? 3 : 1,
                     slot.icon ?? 'mdi:counter',
+                    meterColor(meter.medium, meter.flow),
                 );
                 p.link = slot.link;
                 pieces.push(p);
@@ -748,7 +756,14 @@ function sectionPieces(
                     continue;
                 }
                 const u = unitOf(ctx, cand.rateId) ?? '';
-                const p = valueTile(title, cand.rateId, u, 1, slot.icon ?? RATE_ICON[meter.medium] ?? 'mdi:gauge');
+                const p = valueTile(
+                    title,
+                    cand.rateId,
+                    u,
+                    1,
+                    slot.icon ?? RATE_ICON[meter.medium] ?? 'mdi:gauge',
+                    meterColor(meter.medium, meter.flow),
+                );
                 p.link = slot.link;
                 pieces.push(p);
                 continue;
@@ -767,6 +782,7 @@ function sectionPieces(
                     unit,
                     decimals,
                     slot.icon ?? PERIOD_ICON[period] ?? 'mdi:calendar-today',
+                    meterColor(meter.medium, meter.flow),
                 );
                 const opts = p.widget.options as Record<string, unknown>;
                 opts.periodValue = period;
@@ -796,6 +812,7 @@ function sectionPieces(
                 unitOf(ctx, id) ?? 'W',
                 0,
                 slot.icon ?? POWER_ICON[power.source] ?? 'mdi:flash',
+                POWER_COLOR[power.source],
             );
             (p.widget.options as Record<string, unknown>).colorThresholds = [
                 [50, 'var(--text-secondary)'],
