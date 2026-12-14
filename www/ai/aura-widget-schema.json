@@ -1,7 +1,7 @@
 {
   "$meta": {
     "name": "AURA widget schema",
-    "auraVersion": "1.22.8",
+    "auraVersion": "1.22.9",
     "generator": "tools/schema/gen-widget-schema.mjs",
     "purpose": "Describes every AURA widget type so a JSON widget/tab config can be generated and pasted into the dashboard editor (\"Widget importieren\").",
     "usage": [
@@ -27042,6 +27042,21 @@
         "htmlTemplate": {
           "type": "string",
           "description": "HTML-Vorlage für die Wertanzeige. {dp} = der formatierte Wert des eigenen Datenpunkts ({dp}#feld bei JSON), {unit} und {color} wie im Widget, {adapter.0.id;round(1)} = Wert eines anderen Datenpunkts, {{ a + b }} = Ausdruck. Ein {value} gibt es nicht."
+        },
+        "periodValue": {
+          "type": "string",
+          "enum": [
+            "rate",
+            "today",
+            "yesterday",
+            "week",
+            "lastWeek",
+            "month",
+            "lastMonth",
+            "year",
+            "lastYear"
+          ],
+          "description": "Verbrauch aus Zählerstand (#1089): statt des Werts zeigt die Kachel, was der Zähler (datapoint) im Kalenderzeitraum gezählt hat — heute, gestern, diese/letzte Woche (ab Montag), diesen/letzten Monat, dieses/letztes Jahr; \"rate\" = Jetzt: was er in den letzten 15 Minuten gezählt hat, je Stunde (m³ → m³/h, kWh → kW, Wh → W). Gerechnet wie in Energiebilanz und Diagramm (consumption: Summe der Anstiege, ein Rücksprung auf 0 zählt nicht) aus der History; der Datenpunkt braucht einen History-Adapter. valueFactor gilt (Wh → kWh: 0.001), valueOffset nicht. Leer = aktueller Wert."
         },
         "showUnit": {
           "type": "boolean",
