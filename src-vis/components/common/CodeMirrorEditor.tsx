@@ -1,5 +1,6 @@
 /**
- * CodeMirror 6 editor for the custom CSS / JS tabs (#1084): syntax highlighting,
+ * CodeMirror 6 editor for the custom CSS / JS tabs (#1084) and the HTML widget's
+ * static HTML (#1103): syntax highlighting,
  * bracket matching, auto-indent, search & replace (Ctrl+F), and completion of
  * Aura's own CSS classes, theme variables and the window.aura API.
  *
@@ -32,8 +33,9 @@ import { highlightSelectionMatches, searchKeymap } from '@codemirror/search';
 import { linter, lintGutter, setDiagnostics, type Diagnostic } from '@codemirror/lint';
 import { css, cssLanguage } from '@codemirror/lang-css';
 import { javascript, javascriptLanguage } from '@codemirror/lang-javascript';
+import { html } from '@codemirror/lang-html';
 import { tags } from '@lezer/highlight';
-import { auraCssCompletions, auraJsCompletions } from './codeCompletionSources';
+import { auraCssCompletions, auraHtmlApiCompletions, auraJsCompletions } from './codeCompletionSources';
 import { formatCode, type CodeLanguage } from '../../utils/formatCode';
 import type { CodeEditorHandle, CodeEditorProps } from './codeEditorTypes';
 
@@ -198,7 +200,11 @@ export const CodeMirrorEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(fu
         const lang =
             language === 'css'
                 ? [css(), cssLanguage.data.of({ autocomplete: auraCssCompletions })]
-                : [javascript(), javascriptLanguage.data.of({ autocomplete: auraJsCompletions })];
+                : language === 'html'
+                  ? // Tags, attributes, embedded <style>/<script> and on* handlers; inside the
+                    // script parts the frame's own window.aura (utils/htmlBridge), not the dashboard's.
+                    [html(), javascriptLanguage.data.of({ autocomplete: auraHtmlApiCompletions })]
+                  : [javascript(), javascriptLanguage.data.of({ autocomplete: auraJsCompletions })];
         const view = new EditorView({
             parent: host.current!,
             state: EditorState.create({

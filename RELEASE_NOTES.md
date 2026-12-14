@@ -14,6 +14,8 @@
 # Long list before a stable release: put a '## Summary' block above an '## All changes' heading
 # (about 10 bullets, same style). The stable release then puts only the summary into the
 # admin news and README; the full list goes to the GitHub release notes. Betas ignore it.
+- feat: HTML - the static HTML field is now the code editor of the CSS & JS tab: syntax highlighting, a Format button (placeholders like `{dp}` stay intact), a live syntax check and suggestions for `aura.` inside `<script>` and `onclick` (#1103)
+- fix: Code editor - Escape closes the suggestion list or search panel instead of the whole edit dialog
 - fix: Thermostat, Climate - quick +/- taps now add up and the setpoint is written once after the last tap; the new value stays shown until the device confirms it instead of jumping back
 - fix: Faster refresh after a wake-up - a dead connection after a long absence is replaced after 1.5 s instead of 3 s
 - feat: Page assistant (beta) - new tabs from templates filled with your own devices: a start page, an Energy section (overview, electricity, gas, water), a Security section (batteries) and one tab per room; shows what was found per slot, lets you pick where several match and previews each page at the size of the guidelines; the templates are fetched from GitHub when the assistant opens, so new pages arrive without an update (offline: the last fetched or the built-in ones) (#1089)

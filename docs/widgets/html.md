@@ -33,6 +33,17 @@ Alle Optionen werden im Editor unter **Widget bearbeiten** gesetzt.
 | `mobileHeightPx` | `300` | feste Höhe in px bei `mobileHeight: px` |
 | `autoHeight` | `false` | Höhe folgt dem HTML, auch auf dem Handy (statt `mobileHeight`) — siehe [Höhe an Inhalt anpassen](../einstellungen/editor#hohe-an-inhalt-anpassen) |
 
+### Code-Editor
+
+Das Feld für statisches HTML ist derselbe Editor wie unter [CSS & JS](../einstellungen/css-js.md).
+
+| Funktion | |
+| --- | --- |
+| **Formatieren** / `Umschalt+Alt+F` | rückt HTML ein, inklusive `<style>`, `<script>` und `onclick`; Platzhalter bleiben unverändert |
+| Syntaxprüfung | z. B. ein falsch geschlossenes Tag wird rot markiert, die Meldung nennt die Zeile |
+| `aura.` in `<script>` / `on…` | Vorschläge `setState`, `toggle`, `getState`, `subscribe`, `sendTo` |
+| `Strg+F` · `Esc`, dann `Tab` | Suchen und Ersetzen · Feld verlassen (`Esc` schließt den Dialog nicht) |
+
 ### Platzhalter
 
 Im HTML werden Platzhalter live durch Datenpunkt-Werte ersetzt — im statischen HTML

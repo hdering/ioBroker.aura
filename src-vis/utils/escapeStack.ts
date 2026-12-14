@@ -12,6 +12,10 @@
  * in mount order. Escape is delivered to the topmost layer only, and stopped
  * there, so nothing below reacts. A layer that is mounted but currently inactive
  * passes `enabled: false` and is skipped.
+ *
+ * An element marked `data-aura-escape-own` keeps Escape for itself: the code
+ * editor closes its completion list and search panel with it, and Escape-then-Tab
+ * is how one leaves the field (#1103). Escape typed in there never closes a layer.
  */
 import { useEffect, useRef } from 'react';
 
@@ -26,6 +30,7 @@ function onKeyDown(e: KeyboardEvent) {
     if (e.key !== 'Escape') return;
     const top = stack[stack.length - 1];
     if (!top) return;
+    if ((e.target as Element | null)?.closest?.('[data-aura-escape-own]')) return;
     // Capture phase: the event is swallowed before it reaches any element
     // handler below, so only the topmost layer acts on it.
     e.stopPropagation();

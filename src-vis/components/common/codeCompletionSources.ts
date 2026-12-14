@@ -149,6 +149,31 @@ function isInsideBlock(context: CompletionContext): boolean {
     return false;
 }
 
+/**
+ * The HTML widget's frame has its own, smaller `window.aura` (utils/htmlBridge):
+ * it talks to the host by postMessage and knows only these five calls.
+ */
+const HTML_FRAME_API: { label: string; signature: string }[] = [
+    { label: 'setState', signature: 'setState(id, val, ack?)' },
+    { label: 'toggle', signature: 'toggle(id)' },
+    { label: 'getState', signature: 'getState(id) → Promise' },
+    { label: 'subscribe', signature: 'subscribe(id, cb(val, state)) → unsubscribe' },
+    { label: 'sendTo', signature: 'sendTo(instance, command, message)' },
+];
+
+/** `aura.` in a `<script>` or `on…` handler of the HTML widget. */
+export function auraHtmlApiCompletions(context: CompletionContext): CompletionResult | null {
+    const m = context.matchBefore(/\baura\.[\w$]*/);
+    if (!m) return null;
+    const options: Completion[] = HTML_FRAME_API.map((e) => ({
+        label: e.label,
+        type: 'method',
+        detail: e.signature,
+        apply: `${e.label}(`,
+    }));
+    return { from: m.from + 'aura.'.length, options, validFor: /^[\w$]*$/ };
+}
+
 /** `aura.` / `window.aura.` → the documented API with its signature. */
 export function auraJsCompletions(context: CompletionContext): CompletionResult | null {
     const m = context.matchBefore(/\baura\.[\w$]*/);

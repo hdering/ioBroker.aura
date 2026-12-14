@@ -1,12 +1,13 @@
 /**
- * Pretty-print user CSS / JS from the admin's custom-code tabs (#1084).
+ * Pretty-print user CSS / JS from the admin's custom-code tabs (#1084) and the
+ * HTML widget's static HTML (#1103).
  *
  * Prettier is loaded on demand: it is only needed when the user presses
  * "Format", so it stays out of the admin's initial bundle and never reaches
  * the frontend.
  */
 
-export type CodeLanguage = 'css' | 'js';
+export type CodeLanguage = 'css' | 'js' | 'html';
 
 export type FormatResult = { ok: true; code: string } | { ok: false; error: string; line?: number; column?: number };
 
@@ -43,6 +44,41 @@ function splitJsImports(code: string): { header: string[]; body: string; bodyLin
     return { header, body: lines.slice(lastImport + 1).join('\n'), bodyLineOffset: lastImport + 1 };
 }
 
+/**
+ * The HTML widget fills `{dp}`, `{a:dp1;b:dp2;a + b}` and `{{ expr }}` tokens at
+ * runtime (utils/htmlTemplate). Prettier sees them as plain text and may wrap a
+ * long paragraph inside one, so every token in markup is swapped for a word
+ * without spaces before formatting and put back afterwards. Tokens spanning
+ * lines stay as they are (masking them would shift the error line numbers), and
+ * so do `<script>` / `<style>` bodies, where braces are code, not tokens.
+ */
+const TOKEN_RE = /\{\{[^\n]*?\}\}|\{[^{}\n]+\}/g;
+const RAW_BLOCK_RE = /<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi;
+
+export function maskTemplateTokens(code: string): { masked: string; restore: (text: string) => string } {
+    const tokens: string[] = [];
+    // A marker that cannot already occur in the document.
+    let tag = 'AURATPL';
+    while (code.includes(tag)) tag += 'X';
+    const mask = (part: string) =>
+        part.replace(TOKEN_RE, (m) => {
+            tokens.push(m);
+            return `${tag}${tokens.length - 1}${tag}`;
+        });
+    let masked = '';
+    let last = 0;
+    for (const m of code.matchAll(RAW_BLOCK_RE)) {
+        masked += mask(code.slice(last, m.index)) + m[0];
+        last = m.index + m[0].length;
+    }
+    masked += mask(code.slice(last));
+    const back = new RegExp(`${tag}(\\d+)${tag}`, 'g');
+    return {
+        masked,
+        restore: (text) => (tokens.length ? text.replace(back, (_, i: string) => tokens[Number(i)] ?? _) : text),
+    };
+}
+
 interface PrettierSyntaxError {
     message?: string;
     loc?: { start?: { line?: number; column?: number } };
@@ -61,6 +97,28 @@ function toError(err: unknown, lineOffset: number): FormatResult {
 
 export async function formatCode(code: string, language: CodeLanguage): Promise<FormatResult> {
     const prettier = await import('prettier/standalone');
+    if (language === 'html') {
+        // postcss/babel format embedded <style>/<script> and on* handlers; where
+        // those do not parse (e.g. a token in a CSS value), Prettier keeps them as written.
+        const [html, postcss, babel, estree] = await Promise.all([
+            import('prettier/plugins/html'),
+            import('prettier/plugins/postcss'),
+            import('prettier/plugins/babel'),
+            import('prettier/plugins/estree'),
+        ]);
+        const { masked, restore } = maskTemplateTokens(code);
+        try {
+            const out = await prettier.format(masked, {
+                ...BASE_OPTIONS,
+                parser: 'html',
+                plugins: [html, postcss, babel, estree],
+            });
+            return { ok: true, code: restore(out) };
+        } catch (err) {
+            const res = toError(err, 0);
+            return res.ok ? res : { ...res, error: restore(res.error) };
+        }
+    }
     if (language === 'css') {
         const postcss = await import('prettier/plugins/postcss');
         try {

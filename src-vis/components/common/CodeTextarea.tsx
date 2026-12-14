@@ -40,6 +40,11 @@ interface CodeTextareaProps {
     minRows?: number;
     /** Extra content shown left of the format button (e.g. line count). */
     footer?: React.ReactNode;
+    /**
+     * Keep the toolbar pinned while long code scrolls (default). Off inside a dialog
+     * section: there it would need an opaque band over the section's own tint.
+     */
+    stickyToolbar?: boolean;
 }
 
 export function CodeTextarea({
@@ -50,6 +55,7 @@ export function CodeTextarea({
     placeholder,
     minRows = 12,
     footer,
+    stickyToolbar = true,
 }: CodeTextareaProps) {
     const t = useT();
     const editor = useRef<CodeEditorHandle>(null);
@@ -142,12 +148,13 @@ export function CodeTextarea({
     );
 
     return (
-        <div data-code-editor={Editor ? 'codemirror' : 'plain'}>
+        // Escape belongs to the editor (completion, search, leaving the field), not to the dialog around it.
+        <div data-code-editor={Editor ? 'codemirror' : 'plain'} data-aura-escape-own="">
             {/* Toolbar above the editor, sticky so "Format" stays reachable in long code. */}
             <div
                 data-testid="code-toolbar"
-                className="sticky top-0 z-10 flex items-center justify-between gap-3 flex-wrap py-2 mb-1"
-                style={{ background: 'var(--app-surface)' }}
+                className={`${stickyToolbar ? 'sticky top-0 z-10 ' : ''}flex items-center justify-between gap-3 flex-wrap py-2 mb-1`}
+                style={stickyToolbar ? { background: 'var(--app-surface)' } : undefined}
             >
                 <span className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
                     {t(Editor ? 'code.editor.hint' : 'code.format.hint')}
