@@ -105,6 +105,11 @@ export interface RecipeSection {
 
 export interface DashboardRecipe {
     id: string;
+    /**
+     * Not offered. In the source it keeps a recipe back; in the published file
+     * `{ "id": "room", "hidden": true }` withdraws it, the shipped copy included.
+     */
+    hidden?: boolean;
     title: RecipeText;
     description?: RecipeText;
     /** overview: one start page; topic: one page per subject; room: one page per room. */

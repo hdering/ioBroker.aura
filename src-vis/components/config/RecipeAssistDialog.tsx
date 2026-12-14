@@ -36,7 +36,7 @@ import { WidgetFrame } from '../layout/WidgetFrame';
  */
 
 /** The recipes shipped with this build: the fallback, and what shows until the published copy is in. */
-const BUNDLED = recipesJson as unknown as DashboardRecipe[];
+const BUNDLED = (recipesJson as unknown as DashboardRecipe[]).filter((r) => !r.hidden);
 
 /** Room around the screen the scroller and the header take (estimate, as in the editor's guidelines). */
 const SCREEN_CHROME_PX = 140;
@@ -570,6 +570,14 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
     const [sourceLoading, setSourceLoading] = useState(true);
     useEffect(() => {
         let live = true;
+        // The dev server shows the source file as it is, unpublished changes included; the
+        // published copy would replace them. localStorage aura-recipes-remote=1 tries the
+        // GitHub path in dev too.
+        if (import.meta.env.DEV && localStorage.getItem('aura-recipes-remote') !== '1') {
+            setSource({ recipes: BUNDLED, source: 'local', rejected: [] });
+            setSourceLoading(false);
+            return;
+        }
         loadRecipes(BUNDLED)
             .then((r) => live && setSource(r))
             .finally(() => live && setSourceLoading(false));
@@ -874,7 +882,9 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
                                     ? t('recipeAssist.sourceRemote', { date: sourceDate })
                                     : source.source === 'cache'
                                       ? t('recipeAssist.sourceCache', { date: sourceDate })
-                                      : t('recipeAssist.sourceBundled')
+                                      : source.source === 'local'
+                                        ? t('recipeAssist.sourceLocal')
+                                        : t('recipeAssist.sourceBundled')
                             }`
                         )}
                     </span>

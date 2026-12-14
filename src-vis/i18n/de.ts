@@ -8565,6 +8565,7 @@ export const de = {
     'recipeAssist.overflow': 'Länger als ein Bildschirm ({rows} Zeilen) – scrollt',
     'recipeAssist.sourceRemote': 'Vorlagen online, Stand {date}',
     'recipeAssist.sourceCache': 'Vorlagen vom {date} (offline)',
+    'recipeAssist.sourceLocal': 'Vorlagen aus dem Quellcode (Dev-Server, unveröffentlicht)',
     'recipeAssist.sourceBundled': 'mitgelieferte Vorlagen',
     'recipeAssist.onlyNew': 'Es werden nur neue Tabs und Bereiche angelegt, Bestehendes bleibt unverändert.',
     'recipeAssist.roomsSection': 'Räume',

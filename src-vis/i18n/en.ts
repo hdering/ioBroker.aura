@@ -8495,6 +8495,7 @@ export const en: Record<TranslationKey, string> = {
     'recipeAssist.overflow': 'Taller than one screen ({rows} rows) – scrolls',
     'recipeAssist.sourceRemote': 'Templates online, as of {date}',
     'recipeAssist.sourceCache': 'Templates from {date} (offline)',
+    'recipeAssist.sourceLocal': 'templates from the source (dev server, unpublished)',
     'recipeAssist.sourceBundled': 'built-in templates',
     'recipeAssist.onlyNew': 'Only new tabs and sections are created, nothing existing is changed.',
     'recipeAssist.roomsSection': 'Rooms',

@@ -45,6 +45,18 @@ das ist harmlos.
 Nicht nötig ist das bei reinen Datenänderungen mit bekannten Bausteinen, also anderen
 Plätzen, Texten, Reihenfolgen, Spans oder Höhen, oder wenn ein Rezept vorhandene need-Arten neu kombiniert.
 
+## Vorlage ausblenden oder zurückziehen
+
+`"hidden": true` am Rezept, nicht eine höhere Format-Nummer. Bei einer höheren Nummer würde
+AURA auf die mitgelieferte Fassung zurückfallen und sie trotzdem zeigen.
+- In der Quelle: Das Rezept bleibt erhalten, wird aber nicht angeboten (gerade: `room`).
+- In der veröffentlichten Datei zieht `{ "id": "…", "hidden": true }` auch die mitgelieferte
+  Fassung bei allen Installationen zurück, z. B. bei einer fehlerhaften Vorlage.
+
+Im Dev-Server (`npm run dev`) zeigt der Assistent immer die lokale Quelle, auch Unveröffentlichtes.
+Unten steht dann „Vorlagen aus dem Quellcode“. Den GitHub-Weg im Dev testen:
+`localStorage.setItem('aura-recipes-remote', '1')`.
+
 ## Sicherheit
 
 Ferne Rezepte gehen durch `mergeRemoteRecipes`:

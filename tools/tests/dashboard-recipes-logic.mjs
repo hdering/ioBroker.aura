@@ -839,8 +839,9 @@ console.log('published recipes (fetched from GitHub)');
         { format: 1, updated: '2026-12-14', recipes: [start, garden, future, html, broken] },
         bundled,
     );
+    const shown = ids(bundled.filter((r) => !r.hidden));
     eq('a remote recipe replaces the shipped one with its id, a new one is added', ids(m.recipes), [
-        ...ids(bundled),
+        ...shown,
         'garden',
     ]);
     eq('replaced in place', m.recipes.find((r) => r.id === 'start').title, { de: 'Start neu' });
@@ -860,19 +861,28 @@ console.log('published recipes (fetched from GitHub)');
         ['future', 'html', 'broken'],
     );
     eq('the date of the published file', m.updated, '2026-12-14');
-    eq('garbage: the shipped recipes', ids(R.mergeRemoteRecipes('nonsense', bundled).recipes), ids(bundled));
+    eq(
+        'garbage: the shipped recipes, hidden ones left out',
+        ids(R.mergeRemoteRecipes('nonsense', bundled).recipes),
+        shown,
+    );
+    eq(
+        'a published { id, hidden: true } withdraws a shipped recipe',
+        ids(R.mergeRemoteRecipes({ recipes: [{ id: 'gas', hidden: true }] }, bundled).recipes),
+        shown.filter((id) => id !== 'gas'),
+    );
 
     const ok = async () => ({ ok: true, json: async () => ({ updated: '2026-12-15', recipes: [garden] }) });
     const r1 = await R.loadRecipes(bundled, ok);
     eq(
         'fetched: remote, with its date',
         [r1.source, r1.updated, r1.recipes.length],
-        ['remote', '2026-12-15', bundled.length + 1],
+        ['remote', '2026-12-15', shown.length + 1],
     );
     const r2 = await R.loadRecipes(bundled, async () => {
         throw new Error('offline');
     });
-    eq('offline without a cache: the shipped recipes', [r2.source, ids(r2.recipes)], ['bundled', ids(bundled)]);
+    eq('offline without a cache: the shipped recipes', [r2.source, ids(r2.recipes)], ['bundled', shown]);
     const r3 = await R.loadRecipes(bundled, async () => ({ ok: false, status: 404, json: async () => ({}) }));
     eq('HTTP error: the shipped recipes', r3.source, 'bundled');
 }

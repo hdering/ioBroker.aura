@@ -5,7 +5,9 @@
  * with this build are the fallback and the base: offline, on a timeout or a broken file the
  * assistant works as before.
  *
- * A remote recipe replaces the shipped one with the same id, a new id is added. Each one is
+ * A remote recipe replaces the shipped one with the same id, a new id is added, one with
+ * `"hidden": true` takes the shipped one away (raising `format` would not: the shipped copy
+ * would stand in for it). Each one is
  * checked on its own and dropped alone when it
  *   - needs a newer format than this build understands (`format` > RECIPE_FORMAT: it uses a
  *     need kind, derive or option the code here does not have yet),
@@ -48,7 +50,8 @@ const ALLOWED_WIDGETS = new Set([
 /** Option keys a remote recipe may not set: anything that loads, links or runs. */
 const UNSAFE_OPTION = /html|url|script|template|css|clickaction|iframe|^src$|href|code/i;
 
-export type RecipeSourceKind = 'remote' | 'cache' | 'bundled';
+/** `local`: the dev server's own source file, so an unpublished change can be looked at first. */
+export type RecipeSourceKind = 'remote' | 'cache' | 'bundled' | 'local';
 
 export interface RecipeSourceResult {
     recipes: DashboardRecipe[];
@@ -85,11 +88,17 @@ export function mergeRemoteRecipes(
     const updatedRaw = raw && !Array.isArray(raw) ? (raw as { updated?: unknown }).updated : undefined;
     const updated = typeof updatedRaw === 'string' ? updatedRaw : undefined;
     const rejected: { id: string; reason: string }[] = [];
-    const out = [...bundled];
+    const out = bundled.filter((r) => !r.hidden);
     for (const item of list) {
         if (!item || typeof item !== 'object') continue;
         const rec = item as DashboardRecipe & { format?: number };
         const id = typeof rec.id === 'string' ? rec.id : '?';
+        // Withdrawn: gone, the shipped copy too (needs nothing else, so any build understands it).
+        if (rec.hidden === true) {
+            const at = out.findIndex((r) => r.id === id);
+            if (at >= 0) out.splice(at, 1);
+            continue;
+        }
         if ((rec.format ?? 1) > RECIPE_FORMAT) {
             rejected.push({ id, reason: `format ${rec.format}` });
             continue;
@@ -162,6 +171,6 @@ export async function loadRecipes(
             const merged = mergeRemoteRecipes(cached.raw, bundled);
             return { ...merged, source: 'cache' };
         }
-        return { recipes: bundled, source: 'bundled', rejected: [] };
+        return { recipes: bundled.filter((r) => !r.hidden), source: 'bundled', rejected: [] };
     }
 }
