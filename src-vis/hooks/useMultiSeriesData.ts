@@ -157,7 +157,9 @@ export interface EChartSeriesConfig {
      * Calendar bucket the `delta` aggregation differences over (default `hour`; also `quarter`). `auto`
      * derives it from the active window instead — up to 1 day hourly, 45 days daily, 180 days weekly,
      * 3 years monthly, 10 years quarterly, beyond that yearly. A range chip with `/…` or the widget's
-     * `intervalChips` override it in the frontend.
+     * `intervalChips` override it in the frontend. With `aggregate` `max` or `min` it makes the
+     * extremes calendar ones: one point per bucket (the day's high and low of a temperature), drawn
+     * in the middle of it — unset there = equal steps over the window, as before.
      */
     deltaBucket?: DeltaBucketSetting;
     /**
@@ -526,6 +528,31 @@ function getStepForMs(rangeMs: number): number | undefined {
 // consumption per hour/day/week/month.
 
 /** Start of the local calendar bucket `ts` falls into. */
+/** Fetch step for calendar extremes: fine enough that each bucket holds several readings. */
+export function calendarExtremeStep(bucket: DeltaBucket): number {
+    return bucket === 'hour' ? 300_000 : bucket === 'day' ? 3_600_000 : 86_400_000;
+}
+
+/**
+ * One point per calendar bucket: the highest (or lowest) value in it, at the bucket's middle —
+ * a day's high and low at noon, next to a forecast's daily values. Pure.
+ */
+export function calendarExtremes(
+    data: [number, number][],
+    bucket: DeltaBucket,
+    kind: 'max' | 'min',
+): [number, number][] {
+    const by = new Map<number, number>();
+    for (const [ts, v] of data) {
+        const b = bucketStart(ts, bucket);
+        const cur = by.get(b);
+        if (cur === undefined || (kind === 'max' ? v > cur : v < cur)) by.set(b, v);
+    }
+    return [...by.entries()]
+        .sort((a, b) => a[0] - b[0])
+        .map(([b, v]): [number, number] => [b + Math.round((nextBucketStart(b, bucket) - b) / 2), v]);
+}
+
 export function bucketStart(ts: number, bucket: DeltaBucket): number {
     const d = new Date(ts);
     d.setMinutes(0, 0, 0);
@@ -1699,6 +1726,7 @@ export function useMultiSeriesData(
             // The RESOLVED bucket, so an `auto` series refetches when the window change moves it
             // into a different bucket.
             s.aggregate === 'delta' ? resolveDeltaBucket(s.deltaBucket, windowMs(s)) : undefined,
+            s.aggregate === 'max' || s.aggregate === 'min' ? s.deltaBucket : undefined,
             s.source,
             s.source === 'formula' ? s.formula : undefined,
             s.source === 'formula' ? s.formulaInputs : undefined,
@@ -2023,12 +2051,16 @@ export function useMultiSeriesData(
                 const wantRaw = s.aggregate === 'none';
                 const isDelta = s.aggregate === 'delta';
                 const bucket = resolveDeltaBucket(s.deltaBucket, rangeMs);
-                const step = isDelta
-                    ? deltaFetchStep(bucket, rangeMs)
-                    : wantRaw
-                      ? undefined
-                      : (capStep ??
-                        (hasAbsWindow || isTotal || range === 'custom' ? getStepForMs(rangeMs) : RANGE_STEP[range]));
+                // Calendar extremes: fetched finer, then one max/min per calendar bucket.
+                const calBucket = (s.aggregate === 'max' || s.aggregate === 'min') && s.deltaBucket ? bucket : null;
+                const step = calBucket
+                    ? calendarExtremeStep(calBucket)
+                    : isDelta
+                      ? deltaFetchStep(bucket, rangeMs)
+                      : wantRaw
+                        ? undefined
+                        : (capStep ??
+                          (hasAbsWindow || isTotal || range === 'custom' ? getStepForMs(rangeMs) : RANGE_STEP[range]));
                 // Delta needs one bucket of run-up before the window: the first visible bar is the
                 // difference against the reading the counter had when the window opened. A `total`
                 // window has nothing before it — bucketDeltas then differences the first bucket
@@ -2067,7 +2099,11 @@ export function useMultiSeriesData(
                                 // instead: "was it on at all" (issue #718).
                                 (s.aggregate ?? (isBool ? 'max' : 'average'))
                               : 'none',
-                    count: isDelta ? deltaFetchCount(step as number, rangeMs) : RAW_FETCH_COUNT,
+                    count: isDelta
+                        ? deltaFetchCount(step as number, rangeMs)
+                        : calBucket
+                          ? Math.ceil(rangeMs / (step as number)) + 48
+                          : RAW_FETCH_COUNT,
                     throwOnError: true,
                 })
                     .then((entries: HistoryEntry[]) => {
@@ -2095,6 +2131,23 @@ export function useMultiSeriesData(
                                 isDelta ? deltaMagnitude(s, e.num) : seriesValue(s, e.num),
                             ])
                             .sort((a, b) => a[0] - b[0]);
+
+                        if (calBucket) {
+                            let ext = calendarExtremes(data, calBucket, s.aggregate as 'max' | 'min');
+                            if (hasAbsWindow)
+                                ext = ext.filter(
+                                    (p) => p[0] >= (s.historyStart as number) && p[0] < (s.historyEnd as number),
+                                );
+                            else ext = ext.filter((p) => p[0] >= start);
+                            setResultsMap((prev) =>
+                                new Map(prev).set(s.id, {
+                                    data: ext,
+                                    current: ext.length > 0 ? ext[ext.length - 1][1] : null,
+                                    loading: false,
+                                }),
+                            );
+                            return;
+                        }
 
                         if (isDelta) {
                             const { sign } = deltaTransform(s);

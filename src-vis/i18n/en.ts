@@ -2572,6 +2572,10 @@ export const en: Record<TranslationKey, string> = {
     'echart.aggTotal': 'Total',
     'echart.aggDelta': 'Consumption/yield (increase — for meters)',
     'echart.aggNone': 'None (raw data, no smoothing)',
+    'echart.extremeBucket': 'Per calendar period',
+    'echart.extremeSteps': 'equal steps over the range',
+    'echart.extremeBucketHint':
+        "Per day = the day's high or low, as one point at midday (matches the daily values of a weather series).",
     'echart.deltaBucket': 'Time unit',
     'echart.bucketAuto': 'Automatic (from time range)',
     'echart.bucketHour': 'Per hour',

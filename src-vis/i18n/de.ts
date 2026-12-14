@@ -2602,6 +2602,10 @@ export const de = {
     'echart.aggTotal': 'Summe',
     'echart.aggDelta': 'Verbrauch/Ertrag (Zuwachs — für Zähler)',
     'echart.aggNone': 'Keine (Rohdaten, kein Glätten)',
+    'echart.extremeBucket': 'Je Kalender-Abschnitt',
+    'echart.extremeSteps': 'gleiche Abschnitte über den Zeitraum',
+    'echart.extremeBucketHint':
+        'Pro Tag = Tageshöchst- bzw. Tagestiefstwert, als ein Punkt in der Tagesmitte (passt zu den Tageswerten einer Wetter-Reihe).',
     'echart.deltaBucket': 'Zeiteinheit',
     'echart.bucketAuto': 'Automatisch (aus Zeitraum)',
     'echart.bucketHour': 'Pro Stunde',

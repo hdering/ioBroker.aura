@@ -161,6 +161,34 @@ export function ChartSeriesHistoryPanel({
                     </select>
                 </div>
             )}
+            {hasDp && s.historyInstance && (s.aggregate === 'max' || s.aggregate === 'min') && (
+                <div className="mt-1.5">
+                    <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
+                        {t('echart.extremeBucket')}
+                    </label>
+                    <select
+                        value={s.deltaBucket ?? ''}
+                        onChange={(e) =>
+                            update({
+                                deltaBucket: (e.target.value || undefined) as EChartSeriesConfig['deltaBucket'],
+                            })
+                        }
+                        className={inputCls}
+                        style={inputStyle}
+                        data-aura-extreme-bucket
+                    >
+                        <option value="">{t('echart.extremeSteps')}</option>
+                        <option value="hour">{t('echart.bucketHour')}</option>
+                        <option value="day">{t('echart.bucketDay')}</option>
+                        <option value="week">{t('echart.bucketWeek')}</option>
+                        <option value="month">{t('echart.bucketMonth')}</option>
+                        <option value="year">{t('echart.bucketYear')}</option>
+                    </select>
+                    <p className="text-[10px] mt-1" style={{ color: 'var(--text-secondary)' }}>
+                        {t('echart.extremeBucketHint')}
+                    </p>
+                </div>
+            )}
             {hasDp && s.historyInstance && s.aggregate === 'delta' && (
                 <div className="mt-1.5">
                     <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>

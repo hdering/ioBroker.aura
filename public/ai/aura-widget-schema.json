@@ -2972,7 +2972,7 @@
         "deltaBucket": {
           "type": "string",
           "ref": "DeltaBucketSetting",
-          "description": "Calendar bucket the `delta` aggregation differences over (default `hour`; also `quarter`). `auto` derives it from the active window instead — up to 1 day hourly, 45 days daily, 180 days weekly, 3 years monthly, 10 years quarterly, beyond that yearly. A range chip with `/…` or the widget's `intervalChips` override it in the frontend."
+          "description": "Calendar bucket the `delta` aggregation differences over (default `hour`; also `quarter`). `auto` derives it from the active window instead — up to 1 day hourly, 45 days daily, 180 days weekly, 3 years monthly, 10 years quarterly, beyond that yearly. A range chip with `/…` or the widget's `intervalChips` override it in the frontend. With `aggregate` `max` or `min` it makes the extremes calendar ones: one point per bucket (the day's high and low of a temperature), drawn in the middle of it — unset there = equal steps over the window, as before."
         },
         "source": {
           "type": "string",
