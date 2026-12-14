@@ -14,7 +14,8 @@ mkdirSync(dir, { recursive: true });
 const out = join(dir, 'bundle.mjs');
 await build({
     stdin: {
-        contents: "export * from './src-vis/utils/weatherForecast.ts';",
+        contents:
+            "export * from './src-vis/utils/weatherForecast.ts'; export * from './src-vis/utils/weatherOutlook.ts';",
         resolveDir: process.cwd(),
         loader: 'ts',
     },
@@ -125,6 +126,84 @@ eq(
     true,
 );
 eq('previous url asks *_previous_day1', W.previousUrl(49.4, 7.9).includes('temperature_2m_previous_day1'), true);
+
+console.log('outlook (replaces the weather script)');
+{
+    // "now" 14 Dec 10:00. Next 24 h: warmest 15:00 (12 °C), coldest 5:00 next day (-2 °C);
+    // rain likely from 18:00; gusts 45 km/h at 21:00; pressure 1012 now, 1016 twelve hours ago.
+    const now2 = day(14, 10);
+    const hrs = Array.from({ length: 72 }, (_, i) => day(13) + i * H);
+    const at = (t) => new Date(t);
+    const json = {
+        hourly: {
+            time: hrs.map(sec),
+            temperature_2m: hrs.map((t) =>
+                at(t).getDate() === 14 && at(t).getHours() === 15
+                    ? 12
+                    : at(t).getDate() === 15 && at(t).getHours() === 5
+                      ? -2
+                      : 4,
+            ),
+            precipitation_probability: hrs.map((t) => (t >= day(14, 18) && t < day(14, 21) ? 80 : 10)),
+            precipitation: hrs.map((t) => (t >= day(14, 18) && t < day(14, 21) ? 1 : 0)),
+            wind_gusts_10m: hrs.map((t) => (t === day(14, 21) ? 45 : 20)),
+            pressure_msl: hrs.map((t) => (t === day(13, 22) ? 1016 : t === day(14, 10) ? 1012 : 1014)),
+            weather_code: hrs.map(() => 3),
+        },
+        daily: {
+            time: Array.from({ length: 8 }, (_, i) => day(14 + i)).map(sec),
+            temperature_2m_max: [12, 9, 15, 8, 7, 6, 5, 30],
+            precipitation_probability_max: [80, 10, 60, 0, 0, 0, 0, 90],
+            precipitation_sum: [3, 0, 0.5, 0, 0, 0, 0, 9],
+        },
+    };
+    const d2 = W.parseForecast(json);
+    const st = W.weatherStats(d2, now2);
+    eq(
+        'max and min of the next 24 h with their hour',
+        [st.max24, at(st.max24At).getHours(), st.min24, at(st.min24At).getHours()],
+        [12, 15, -2, 5],
+    );
+    eq('next rain: the first likely hour', at(st.rainAt).getHours(), 18);
+    eq('rain in 48 h: highest chance and sum', [st.rainProb48, st.rainSum48], [80, 3]);
+    eq('frost in 48 h', [st.frost48, st.min48], [true, -2]);
+    eq('gusts', [st.gust24, at(st.gust24At).getHours()], [45, 21]);
+    eq('pressure trend over 12 h', st.pressureTrend12, -4);
+    const wk = W.weekOutlook(d2, now2);
+    eq(
+        'week: 7 days from today, rain days and warmest (day 8 is outside)',
+        [wk.rainDays, at(wk.warmestDay).getDate(), wk.warmestMax],
+        [2, 16, 15],
+    );
+    const tt = (k, v = {}) =>
+        `${k}${
+            Object.keys(v).length
+                ? ':' +
+                  Object.entries(v)
+                      .map(([a, b]) => `${a}=${b}`)
+                      .join(',')
+                : ''
+        }`;
+    const lines = W.outlookLines(d2, now2, 'de', tt, () => 'bewölkt');
+    eq(
+        'six lines in order',
+        lines.map((l) => l.id),
+        ['now', 'temp', 'rain', 'wind', 'pressure', 'week'],
+    );
+    eq('temperature line names the warmest hour', lines[1].text, 'wx.tempText:min=-2,max=12,when=wx.today 15 Uhr');
+    eq('rain line', lines[2].text, 'wx.rainText:when=wx.today 18 Uhr,prob=80,sum=3,0');
+    eq('falling pressure', lines[4].text, 'wx.pressureFalling:d=4,0,p=1012');
+    eq(
+        'english hour format',
+        W.whenText(day(15, 6), now2, 'en', { today: 'today', tomorrow: 'tomorrow' }),
+        'tomorrow 06:00',
+    );
+    const dry = W.parseForecast({
+        ...json,
+        hourly: { ...json.hourly, precipitation_probability: hrs.map(() => 5), precipitation: hrs.map(() => 0) },
+    });
+    eq('no rain: said so', W.outlookLines(dry, now2, 'de', tt, () => 'x')[2].text, 'wx.rainNone');
+}
 
 console.log(failed ? `\n${failed} failed` : '\nall ok');
 process.exit(failed ? 1 : 0);

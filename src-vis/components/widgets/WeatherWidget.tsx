@@ -10,6 +10,8 @@ import { CustomGridView } from './CustomGridView';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
 import { useScaledPx } from '../../contexts/UiScaleContext';
+import { systemLocation } from '../../hooks/systemLocation';
+import { WeatherForecastLayout } from './WeatherForecastLayouts';
 
 // ── Default 3×3 grid used when layout='custom' has no overrides ──────────────
 export const DEFAULT_WEATHER_GRID: CustomGrid = [
@@ -216,8 +218,21 @@ export function WeatherWidget({ config }: WidgetProps) {
     const t = useT();
     const lang = useConfigStore((s) => (s.frontend.language ?? 'de') as Language);
     const opts = config.options ?? {};
-    const lat = (opts.latitude as number) ?? 48.1;
-    const lon = (opts.longitude as number) ?? 11.6;
+    // No place set: the one in ioBroker's system settings (a widget the page assistant made has
+    // none), Munich only when that is empty too.
+    const ownPlace = typeof opts.latitude === 'number' && typeof opts.longitude === 'number';
+    const [sysPlace, setSysPlace] = useState<{ lat: number; lon: number } | null | undefined>(undefined);
+    useEffect(() => {
+        if (ownPlace) return;
+        let alive = true;
+        systemLocation().then((p) => alive && setSysPlace(p));
+        return () => {
+            alive = false;
+        };
+    }, [ownPlace]);
+    const placeReady = ownPlace || sysPlace !== undefined;
+    const lat = ownPlace ? (opts.latitude as number) : (sysPlace?.lat ?? 48.1);
+    const lon = ownPlace ? (opts.longitude as number) : (sysPlace?.lon ?? 11.6);
     const locationName = (opts.locationName as string) ?? '';
     const refreshMin = (opts.refreshMinutes as number) ?? 30;
     const showForecast = (opts.showForecast as boolean) ?? true;
@@ -318,11 +333,14 @@ export function WeatherWidget({ config }: WidgetProps) {
     const [onlineLoading, setOnlineLoading] = useState(true);
     const [onlineError, setOnlineError] = useState(false);
 
+    // The outlook layouts fetch the hourly forecast themselves (WeatherForecastLayouts).
+    const ownForecast = layout === 'outlook' || layout === 'stats';
     useEffect(() => {
-        if (!showWeather || useAdapter) {
+        if (!showWeather || useAdapter || ownForecast) {
             setOnlineLoading(false);
             return;
         }
+        if (!placeReady) return;
         let cancelled = false;
         let timer: ReturnType<typeof setTimeout> | null = null;
         let hasData = false;
@@ -383,7 +401,7 @@ export function WeatherWidget({ config }: WidgetProps) {
             if (timer) clearTimeout(timer);
             window.removeEventListener('online', refetchNow);
         };
-    }, [lat, lon, refreshMin, forecastDays, showWeather, useAdapter]);
+    }, [lat, lon, refreshMin, forecastDays, showWeather, useAdapter, ownForecast, placeReady]);
 
     // ── Adapter weather (ioBroker open-meteo-weather.*) ──────────────────────
     const adapter = useAdapterWeather(useAdapter ? adapterPath : '');
@@ -458,6 +476,32 @@ export function WeatherWidget({ config }: WidgetProps) {
                     </div>
                 )}
                 <WarningsPanel warnings={warnings} loading={warningsLoading} t={t} scale={warnScale} />
+            </div>
+        );
+    }
+
+    // ── Prognose-Text / Kennzahlen: their own hourly forecast ─────────────────
+    if (layout === 'outlook' || layout === 'stats') {
+        return (
+            <div ref={containerRef} className="aura-widget-row flex flex-col h-full gap-1.5">
+                {showTitle && config.title && (
+                    <p
+                        className="aura-widget-title truncate shrink-0"
+                        style={{ '--aura-title-color': 'var(--text-secondary)', fontSize: '0.75rem' }}
+                    >
+                        {config.title}
+                    </p>
+                )}
+                <div className="flex-1 min-h-0">
+                    <WeatherForecastLayout
+                        layout={layout}
+                        place={placeReady ? { lat, lon } : null}
+                        lang={lang}
+                        describe={(code) => getWeatherInfo(code, t).desc}
+                        emoji={(code) => getWeatherInfo(code, t).emoji}
+                        fontScale={fontScale}
+                    />
+                </div>
             </div>
         );
     }

@@ -1638,3 +1638,10 @@ input[type='range']::-moz-range-thumb {
     border-radius: 0 !important;
     box-shadow: none !important;
 }
+
+/* Weather widget, layout Kennzahlen (#1089): six figures as 3 × 2, narrow as 2 × 3. */
+@container (max-width: 320px) {
+    .aura-weather-stats {
+        --wx-cols: 2;
+    }
+}

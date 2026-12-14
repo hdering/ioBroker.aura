@@ -161,7 +161,11 @@ export type WidgetLayout =
     /** News: one article at a time, rotating. */
     | 'single'
     /** Slideshow: browse the folder by hand - arrows, counter, video controls, no timer (#1044). */
-    | 'viewer';
+    | 'viewer'
+    /** Weather: the forecast in six lines — now, 24 h, 48 h rain, wind, pressure, week (#1089). */
+    | 'outlook'
+    /** Weather: six figures — next rain, frost, high, low, gusts, pressure trend (#1089). */
+    | 'stats';
 
 // ── News widget (#854) ────────────────────────────────────────────────────────
 

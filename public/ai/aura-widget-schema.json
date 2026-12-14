@@ -27128,6 +27128,8 @@
         "default",
         "compact",
         "minimal",
+        "outlook",
+        "stats",
         "custom"
       ],
       "customFromLayout": {
@@ -27319,7 +27321,6 @@
         },
         "latitude": {
           "type": "number",
-          "default": 48.1,
           "description": "Breitengrad. Leer = Ort aus der ioBroker-Systemkonfiguration."
         },
         "localTempDatapoint": {
@@ -27335,7 +27336,6 @@
         },
         "longitude": {
           "type": "number",
-          "default": 11.6,
           "description": "Längengrad. Leer = Ort aus der ioBroker-Systemkonfiguration."
         },
         "refreshMinutes": {

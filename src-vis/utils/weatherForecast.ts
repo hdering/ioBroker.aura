@@ -86,8 +86,9 @@ export interface WeatherData {
     previous?: WeatherTable;
 }
 
-const HOURLY = WEATHER_FIELDS.filter((f) => !f.daily).map((f) => f.api);
-const DAILY = WEATHER_FIELDS.filter((f) => f.daily).map((f) => f.api);
+// weather_code rides along for the outlook texts (weather widget layouts), it is no chart field.
+const HOURLY = [...WEATHER_FIELDS.filter((f) => !f.daily).map((f) => f.api), 'weather_code'];
+const DAILY = [...WEATHER_FIELDS.filter((f) => f.daily).map((f) => f.api), 'weather_code'];
 const PREVIOUS = WEATHER_FIELDS.filter((f) => !f.daily && f.previous).map((f) => f.api);
 const PAST_DAYS = 14;
 const FORECAST_DAYS = 16;
