@@ -2825,6 +2825,7 @@ export const de = {
         'Für die Vergangenheit: das Modell (was war) oder die Prognose vom Vortag (was vorhergesagt war). Die Zukunft ist immer die aktuelle Prognose.',
     'echart.weatherRunCurrent': 'Modell (aktuelle Prognose)',
     'echart.weatherRunPrevious': 'Prognose vom Vortag',
+    'echart.weatherRunAnalysis': 'Nur Vergangenheit (was war, z. B. Regen gefallen)',
     'echart.weatherPlace': 'Ort',
     'echart.weatherLat': 'Breite',
     'echart.weatherLon': 'Länge',

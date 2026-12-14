@@ -1740,6 +1740,143 @@
         ]
     },
     {
+        "id": "weather",
+        "kind": "topic",
+        "title": {
+            "de": "Wetter",
+            "en": "Weather"
+        },
+        "description": {
+            "de": "Wetter jetzt, Prognose als Text und Kennzahlen, stündlich und täglich: Prognose neben dem, was dein Außenfühler gemessen hat. Daten von Open-Meteo, ohne Skript.",
+            "en": "Weather now, the outlook as text and figures, hourly and daily: the forecast next to what your outside sensor measured. Data from Open-Meteo, no script."
+        },
+        "sections": [
+            {
+                "id": "weather",
+                "title": {
+                    "de": "Wetter",
+                    "en": "Weather"
+                },
+                "icon": "CloudSun",
+                "header": false,
+                "slots": [
+                    {
+                        "id": "weather-now",
+                        "label": {
+                            "de": "Wetter jetzt",
+                            "en": "Weather now"
+                        },
+                        "need": [
+                            {
+                                "kind": "device",
+                                "types": ["temperature"],
+                                "where": "outdoor"
+                            },
+                            {
+                                "kind": "none"
+                            }
+                        ],
+                        "widget": "weather",
+                        "span": 1.8,
+                        "height": 244,
+                        "options": {
+                            "showForecast": false,
+                            "showToday": true,
+                            "showCondition": true,
+                            "showHumidityLabel": true,
+                            "showCloudCover": true,
+                            "showRainProb": true,
+                            "showRainAmount": true,
+                            "showWarnings": true,
+                            "feelsLikeStyle": "text",
+                            "tempFontSize": 1.8
+                        }
+                    },
+                    {
+                        "id": "outlook",
+                        "label": {
+                            "de": "Prognose",
+                            "en": "Outlook"
+                        },
+                        "need": {
+                            "kind": "none"
+                        },
+                        "widget": "weather",
+                        "layout": "outlook",
+                        "span": 2.6,
+                        "options": {
+                            "showTitle": false,
+                            "showIcon": false
+                        }
+                    },
+                    {
+                        "id": "figures",
+                        "label": {
+                            "de": "Kennzahlen",
+                            "en": "Key figures"
+                        },
+                        "need": {
+                            "kind": "none"
+                        },
+                        "widget": "weather",
+                        "layout": "stats",
+                        "span": 1.6,
+                        "options": {
+                            "showTitle": false,
+                            "showIcon": false
+                        }
+                    },
+                    {
+                        "id": "hourly",
+                        "label": {
+                            "de": "Stündlich · Prognose und gemessen",
+                            "en": "Hourly · forecast and measured"
+                        },
+                        "need": [
+                            {
+                                "kind": "device",
+                                "types": ["temperature"],
+                                "where": "outdoor"
+                            },
+                            {
+                                "kind": "none"
+                            }
+                        ],
+                        "widget": "weatherChart",
+                        "span": 6,
+                        "height": 440,
+                        "options": {
+                            "chart": "hourly"
+                        }
+                    },
+                    {
+                        "id": "daily",
+                        "label": {
+                            "de": "Täglich · Prognose und gemessen",
+                            "en": "Daily · forecast and measured"
+                        },
+                        "need": [
+                            {
+                                "kind": "device",
+                                "types": ["temperature"],
+                                "where": "outdoor"
+                            },
+                            {
+                                "kind": "none"
+                            }
+                        ],
+                        "widget": "weatherChart",
+                        "span": 6,
+                        "height": 440,
+                        "options": {
+                            "chart": "daily"
+                        }
+                    }
+                ]
+            }
+        ]
+    },
+    {
         "id": "room",
         "hidden": true,
         "kind": "room",

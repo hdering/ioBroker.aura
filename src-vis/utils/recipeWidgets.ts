@@ -652,6 +652,183 @@ function powerChartPiece(
     };
 }
 
+/**
+ * The weather page's charts (#1089), as on a hand-built one: the forecast of the place
+ * (series source `weather`) next to what the outside sensor measured. `hourly`: temperature
+ * forecast (the day before's for the past) and measured, rain risk, precipitation forecast and
+ * fallen, a frost line. `daily`: highs and lows forecast and measured (calendar max/min), rain
+ * risk. Both page into the future and move together (nav group). No sensor: forecast only.
+ */
+function weatherChartPiece(slot: RecipeSlot, measuredDp: string | undefined, lang: string): Piece {
+    const de = lang === 'de';
+    const daily = (slot.options as { chart?: string } | undefined)?.chart === 'daily';
+    const w = (id: string, name: string, field: string, extra: Record<string, unknown>) => ({
+        id,
+        name,
+        source: 'weather',
+        weatherField: field,
+        datapointId: '',
+        yAxisIndex: 0,
+        ...extra,
+    });
+    const measured = (id: string, name: string, extra: Record<string, unknown>) =>
+        measuredDp ? [{ id, name, datapointId: measuredDp, yAxisIndex: 0, ...extra }] : [];
+    const tempAxis = {
+        type: 'value',
+        scale: true,
+        axisLabel: { formatter: '{value} °C', color: '#9ca3af' },
+        splitLine: { lineStyle: { color: 'rgba(156,163,175,0.15)' } },
+    };
+    const series = daily
+        ? [
+              w('s-maxp', de ? 'Höchst Prognose' : 'High forecast', 'dayTemperatureMax', {
+                  weatherRun: 'previous',
+                  chartType: 'line',
+                  color: '#f97316',
+                  smooth: true,
+                  lineWidth: 3,
+                  decimals: 0,
+                  showValues: true,
+              }),
+              w('s-minp', de ? 'Tiefst Prognose' : 'Low forecast', 'dayTemperatureMin', {
+                  weatherRun: 'previous',
+                  chartType: 'line',
+                  color: '#3b82f6',
+                  smooth: true,
+                  lineWidth: 3,
+                  decimals: 0,
+                  showValues: true,
+              }),
+              ...measured('s-maxi', de ? 'Höchst gemessen' : 'High measured', {
+                  aggregate: 'max',
+                  deltaBucket: 'day',
+                  chartType: 'scatter',
+                  color: '#b45309',
+                  decimals: 1,
+              }),
+              ...measured('s-mini', de ? 'Tiefst gemessen' : 'Low measured', {
+                  aggregate: 'min',
+                  deltaBucket: 'day',
+                  chartType: 'scatter',
+                  color: '#1e3a8a',
+                  decimals: 1,
+              }),
+              w('s-prob', de ? 'Regenrisiko' : 'Chance of rain', 'dayPrecipitationProbability', {
+                  chartType: 'bar',
+                  color: '#bfdbfe',
+                  yAxisIndex: 1,
+                  decimals: 0,
+              }),
+          ]
+        : [
+              w('s-prog', de ? 'Temperatur Prognose' : 'Temperature forecast', 'temperature', {
+                  weatherRun: 'previous',
+                  chartType: 'line',
+                  color: '#eab308',
+                  smooth: true,
+                  lineWidth: 2,
+                  decimals: 1,
+              }),
+              ...measured('s-ist', de ? 'Temperatur gemessen' : 'Temperature measured', {
+                  chartType: 'line',
+                  color: '#16a34a',
+                  smooth: true,
+                  lineWidth: 3,
+                  decimals: 1,
+              }),
+              w('s-prob', de ? 'Regenrisiko' : 'Chance of rain', 'precipitationProbability', {
+                  chartType: 'area',
+                  color: '#3b82f6',
+                  yAxisIndex: 1,
+                  smooth: true,
+                  lineWidth: 1,
+                  areaOpacity: 20,
+                  decimals: 0,
+              }),
+              w('s-pp', de ? 'Niederschlag Prognose' : 'Precipitation forecast', 'precipitation', {
+                  weatherRun: 'previous',
+                  chartType: 'bar',
+                  color: '#93c5fd',
+                  yAxisIndex: 2,
+                  decimals: 1,
+              }),
+              w('s-pi', de ? 'Niederschlag gefallen' : 'Precipitation fallen', 'precipitation', {
+                  weatherRun: 'analysis',
+                  chartType: 'bar',
+                  color: '#1d4ed8',
+                  yAxisIndex: 2,
+                  decimals: 1,
+              }),
+          ];
+    const yAxis = daily
+        ? [tempAxis, { type: 'value', min: 0, max: 250, show: false }]
+        : [
+              tempAxis,
+              {
+                  type: 'value',
+                  min: 0,
+                  max: 100,
+                  axisLabel: { formatter: '{value} %', color: '#9ca3af' },
+                  splitLine: { show: false },
+              },
+              { type: 'value', min: 0, max: 4, show: false },
+          ];
+    return {
+        widget: {
+            type: 'echart',
+            title: recipeText(slot.label, lang),
+            datapoint: '',
+            layout: 'default',
+            options: {
+                icon: daily ? 'mdi:calendar-week' : 'mdi:clock-outline',
+                echartMode: 'timeseries',
+                echartRange: '7d',
+                rangeChips: de
+                    ? ['2d+36h=2 Tage', '7d+5d=Woche', '14d+12d=2 Wochen']
+                    : ['2d+36h=2 days', '7d+5d=Week', '14d+12d=2 weeks'],
+                autoHistoryInstance: true,
+                echartJsonExtra: JSON.stringify({ yAxis }),
+                echartSeries: series,
+                echartDayNav: true,
+                echartDayNavDefault: false,
+                echartNavAnchor: 'start',
+                echartNavFuture: 'data',
+                echartNavCurrent: 'starts-today',
+                echartNavGroup: 'wetter',
+                echartShowLegend: true,
+                echartShowXAxis: true,
+                echartShowYAxis: true,
+                echartShowYAxisRight: !daily,
+                echartShowGridLines: true,
+                echartShowCurrent: false,
+                echartAnimation: false,
+                echartNowLine: true,
+                echartNowLineLabel: de ? 'jetzt' : 'now',
+                echartNowLinePosition: 'top',
+                echartLeftUnit: '°C',
+                echartRightUnit: '%',
+                fullscreenWidget: true,
+                ...(daily
+                    ? {}
+                    : {
+                          echartRefLines: [
+                              {
+                                  id: 'rl-frost',
+                                  value: 0,
+                                  axis: 0,
+                                  color: '#38bdf8',
+                                  lineType: 'dashed',
+                                  label: 'Frost 0 °C',
+                              },
+                          ],
+                      }),
+            },
+        },
+        span: slot.span ?? 6,
+        px: slot.height ?? 440,
+    };
+}
+
 /** Who is at home: one row per person, „zu Hause“ / „unterwegs“. */
 function presencePiece(
     ids: string[],
@@ -789,6 +966,31 @@ function sectionPieces(
                     m.meters.push({ slot, res, medium: meter.medium, flow: meter.flow });
                 else if (powerNeed && powerNeed.kind === 'power') m.power.push({ slot, res, source: powerNeed.source });
                 else m.status.push({ slot, res });
+                continue;
+            }
+
+            if (slot.widget === 'weatherChart') {
+                pieces.push(weatherChartPiece(slot, res.chosen[0], lang));
+                continue;
+            }
+            // The weather widget with the outside sensor as its local temperature (none found: without).
+            if (slot.widget === 'weather' && needs.some((n) => n.kind === 'none')) {
+                pieces.push({
+                    widget: {
+                        type: 'weather',
+                        title,
+                        datapoint: '',
+                        layout: (slot.layout ?? 'default') as WidgetConfig['layout'],
+                        options: {
+                            showTitle: false,
+                            showIcon: false,
+                            ...slot.options,
+                            ...(res.chosen[0] ? { localTempDatapoint: res.chosen[0] } : {}),
+                        },
+                    },
+                    span: slot.span ?? (SPAN.weather as number),
+                    px: slot.height ?? (PX.weather as number),
+                });
                 continue;
             }
 

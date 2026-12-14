@@ -11,7 +11,8 @@
  * Daily fields sit at noon of their day. One fetch per place and API serves every chart, kept
  * for 30 minutes. The pure parts (points, daily reduction) are exported for the tests.
  */
-export type WeatherRun = 'current' | 'previous';
+/** `analysis`: the current model up to now only — what fell, next to a forecast series. */
+export type WeatherRun = 'current' | 'previous' | 'analysis';
 
 export interface WeatherFieldDef {
     id: string;
@@ -246,6 +247,7 @@ export function weatherPoints(
         }
         pts = [...current.entries()].sort((a, b) => a[0] - b[0]);
     }
+    if (run === 'analysis') pts = pts.filter(([ts]) => (f.daily ? ts - NOON < now : ts <= now));
     return pts.filter(([ts]) => ts >= start && ts <= end).sort((a, b) => a[0] - b[0]);
 }
 

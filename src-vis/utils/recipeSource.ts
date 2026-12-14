@@ -45,6 +45,7 @@ const ALLOWED_WIDGETS = new Set([
     'trashSchedule',
     'list',
     'device',
+    'weatherChart',
 ]);
 
 /** Option keys a remote recipe may not set: anything that loads, links or runs. */

@@ -2991,7 +2991,7 @@
         "weatherRun": {
           "type": "string",
           "ref": "WeatherRun",
-          "description": "`weather` series: `current` forecast (default) or `previous` = what was forecast the day before."
+          "description": "`weather` series: `current` forecast (default), `previous` = for the past what was forecast the day before, `analysis` = the model up to now only (rain that fell)."
         },
         "weatherLatitude": {
           "type": "number",
@@ -3096,7 +3096,8 @@
       "type": "string",
       "enum": [
         "current",
-        "previous"
+        "previous",
+        "analysis"
       ]
     },
     "FormulaInput": {

@@ -175,7 +175,10 @@ export interface EChartSeriesConfig {
     source?: 'history' | 'json' | 'formula' | 'weather';
     /** `weather` series: what to draw (utils/weatherForecast WEATHER_FIELDS: temperature, dayTemperatureMax …). */
     weatherField?: string;
-    /** `weather` series: `current` forecast (default) or `previous` = what was forecast the day before. */
+    /**
+     * `weather` series: `current` forecast (default), `previous` = for the past what was forecast
+     * the day before, `analysis` = the model up to now only (rain that fell).
+     */
     weatherRun?: WeatherRun;
     /** `weather` series: the place; unset = ioBroker's system settings. */
     weatherLatitude?: number;

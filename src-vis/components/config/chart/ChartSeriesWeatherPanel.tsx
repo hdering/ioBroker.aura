@@ -54,7 +54,14 @@ export function ChartSeriesWeatherPanel({
                 {label('echart.weatherRun')}
                 <select
                     value={s.weatherRun ?? 'current'}
-                    onChange={(e) => update({ weatherRun: e.target.value === 'previous' ? 'previous' : undefined })}
+                    onChange={(e) =>
+                        update({
+                            weatherRun:
+                                e.target.value === 'previous' || e.target.value === 'analysis'
+                                    ? e.target.value
+                                    : undefined,
+                        })
+                    }
                     className={`${inputCls} w-full`}
                     style={inputStyle}
                     title={t('echart.weatherRunHint')}
@@ -63,6 +70,7 @@ export function ChartSeriesWeatherPanel({
                     <option value="previous" disabled={!field.previous && !field.fromHourly}>
                         {t('echart.weatherRunPrevious')}
                     </option>
+                    <option value="analysis">{t('echart.weatherRunAnalysis')}</option>
                 </select>
             </div>
             <div>

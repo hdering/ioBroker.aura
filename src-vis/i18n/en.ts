@@ -2792,6 +2792,7 @@ export const en: Record<TranslationKey, string> = {
         'For the past: the model (what happened) or the forecast of the day before (what was predicted). The future is always the current forecast.',
     'echart.weatherRunCurrent': 'Model (current forecast)',
     'echart.weatherRunPrevious': 'Forecast of the day before',
+    'echart.weatherRunAnalysis': 'Past only (what happened, e.g. rain that fell)',
     'echart.weatherPlace': 'Place',
     'echart.weatherLat': 'Latitude',
     'echart.weatherLon': 'Longitude',

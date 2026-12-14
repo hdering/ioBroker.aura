@@ -346,6 +346,11 @@ function resolveSlot(
     if (pick?.length) {
         status = 'found';
         chosen = slot.many ? pick : pick.slice(0, 1);
+    } else if (!candidates.length && needs.some((n) => n.kind === 'none')) {
+        // `none` among the alternatives: the slot works without a find too (a weather chart
+        // without the outside sensor's measured line).
+        status = 'found';
+        chosen = [];
     } else if (!candidates.length) {
         status = 'missing';
         chosen = [];
