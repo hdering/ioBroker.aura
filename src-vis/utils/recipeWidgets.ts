@@ -172,12 +172,27 @@ const PERIOD_ICON: Record<string, string> = {
 
 const RATE_ICON: Record<string, string> = { gas: 'mdi:fire', water: 'mdi:water-pump', heat: 'mdi:radiator' };
 
+/**
+ * Chart colours by medium, so a page reads at a glance: electricity in reds, gas yellow,
+ * water blue. Electricity has several series side by side, so it gets distinct shades of
+ * the one family. Fixed values: a chart canvas cannot resolve color-mix() from tokens.
+ */
+const TONE = {
+    pv: '#f97316',
+    import: '#dc2626',
+    export: '#fb7185',
+    battery: '#9f1239',
+    use: '#ef4444',
+    gas: '#eab308',
+    water: '#3b82f6',
+};
+
 const FLOW_GROUP: Record<string, { id: string; de: string; en: string; color: string }> = {
-    pv: { id: 'pv', de: 'Erzeugung', en: 'Generation', color: 'var(--accent-yellow)' },
-    import: { id: 'grid', de: 'Netz', en: 'Grid', color: 'var(--accent-red)' },
-    export: { id: 'grid', de: 'Netz', en: 'Grid', color: 'var(--accent-green)' },
-    battery: { id: 'battery', de: 'Batterie', en: 'Battery', color: 'var(--accent)' },
-    consumption: { id: 'use', de: 'Verbrauch', en: 'Consumption', color: 'var(--accent)' },
+    pv: { id: 'pv', de: 'Erzeugung', en: 'Generation', color: TONE.pv },
+    import: { id: 'grid', de: 'Netz', en: 'Grid', color: TONE.import },
+    export: { id: 'grid', de: 'Netz', en: 'Grid', color: TONE.export },
+    battery: { id: 'battery', de: 'Batterie', en: 'Battery', color: TONE.battery },
+    consumption: { id: 'use', de: 'Verbrauch', en: 'Consumption', color: TONE.use },
 };
 
 /** Row label of a counter inside a merged energiebilanz. */
@@ -189,10 +204,10 @@ const FLOW_LABEL: Record<string, { de: string; en: string }> = {
 };
 
 const MEDIUM_COLOR: Record<string, string> = {
-    gas: 'var(--accent)',
-    water: 'var(--accent)',
+    gas: TONE.gas,
+    water: TONE.water,
     heat: 'var(--accent-red)',
-    electricity: 'var(--accent-green)',
+    electricity: TONE.use,
 };
 
 /** Icon per detected part type, for list rows. */
@@ -539,10 +554,10 @@ const POWER_LABEL: Record<string, { de: string; en: string }> = {
 };
 
 const POWER_COLOR: Record<string, string> = {
-    pv: 'var(--accent-green)',
-    home: 'var(--accent)',
-    grid: 'var(--accent-yellow)',
-    battery: 'var(--accent-red)',
+    pv: TONE.pv,
+    home: TONE.import,
+    grid: TONE.export,
+    battery: TONE.battery,
 };
 
 /** Live power of the site over the last hours as one area chart. */
