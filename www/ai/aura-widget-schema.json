@@ -2972,16 +2972,33 @@
         "deltaBucket": {
           "type": "string",
           "ref": "DeltaBucketSetting",
-          "description": "Calendar bucket the `delta` aggregation differences over (default `hour`; also `quarter`). `auto` derives it from the active window instead — up to 1 day hourly, 45 days daily, 180 days weekly, 3 years monthly, 10 years quarterly, beyond that yearly. A range chip with `/…` or the widget's `intervalChips` override it in the frontend."
+          "description": "Calendar bucket the `delta` aggregation differences over (default `hour`; also `quarter`). `auto` derives it from the active window instead — up to 1 day hourly, 45 days daily, 180 days weekly, 3 years monthly, 10 years quarterly, beyond that yearly. A range chip with `/…` or the widget's `intervalChips` override it in the frontend. With `aggregate` `max` or `min` it makes the extremes calendar ones: one point per bucket (the day's high and low of a temperature), drawn in the middle of it — unset there = equal steps over the window, as before."
         },
         "source": {
           "type": "string",
           "enum": [
             "history",
             "json",
-            "formula"
+            "formula",
+            "weather"
           ],
-          "description": "Where the series gets its points from. `history` (default) queries a history adapter; `json` reads a JSON array straight out of the datapoint's value — for datapoints that already hold pre-aggregated label/value pairs (issue #509). `formula` computes the series from several datapoints (`formulaInputs` + `formula`, issue #930) — `datapointId` stays empty."
+          "description": "Where the series gets its points from. `history` (default) queries a history adapter; `json` reads a JSON array straight out of the datapoint's value — for datapoints that already hold pre-aggregated label/value pairs (issue #509). `formula` computes the series from several datapoints (`formulaInputs` + `formula`, issue #930) — `datapointId` stays empty. `weather` draws the Open-Meteo forecast of a place (`weatherField`, `weatherRun`, optional `weatherLatitude`/`weatherLongitude`, default the ioBroker system settings): 14 days back, 16 days ahead, no datapoint and no history adapter. Daily fields sit at noon. Set `echartNavFuture: \"data\"` and a lead (range chip `2d+36h`) to see the future."
+        },
+        "weatherField": {
+          "type": "string",
+          "description": "`weather` series: what to draw (utils/weatherForecast WEATHER_FIELDS: temperature, dayTemperatureMax …)."
+        },
+        "weatherRun": {
+          "type": "string",
+          "ref": "WeatherRun",
+          "description": "`weather` series: `current` forecast (default), `previous` = for the past what was forecast the day before, `analysis` = the model up to now only (rain that fell)."
+        },
+        "weatherLatitude": {
+          "type": "number",
+          "description": "`weather` series: the place; unset = ioBroker's system settings."
+        },
+        "weatherLongitude": {
+          "type": "number"
         },
         "formulaInputs": {
           "type": "array",
@@ -3073,6 +3090,14 @@
         "quarter",
         "year",
         "auto"
+      ]
+    },
+    "WeatherRun": {
+      "type": "string",
+      "enum": [
+        "current",
+        "previous",
+        "analysis"
       ]
     },
     "FormulaInput": {
@@ -27104,6 +27129,8 @@
         "default",
         "compact",
         "minimal",
+        "outlook",
+        "stats",
         "custom"
       ],
       "customFromLayout": {
@@ -27295,7 +27322,6 @@
         },
         "latitude": {
           "type": "number",
-          "default": 48.1,
           "description": "Breitengrad. Leer = Ort aus der ioBroker-Systemkonfiguration."
         },
         "localTempDatapoint": {
@@ -27311,7 +27337,6 @@
         },
         "longitude": {
           "type": "number",
-          "default": 11.6,
           "description": "Längengrad. Leer = Ort aus der ioBroker-Systemkonfiguration."
         },
         "refreshMinutes": {
