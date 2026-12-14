@@ -8566,6 +8566,7 @@ export const de = {
     'recipeAssist.onlyNew': 'Es werden nur neue Tabs und Bereiche angelegt, Bestehendes bleibt unverändert.',
     'recipeAssist.roomsSection': 'Räume',
     'recipeAssist.pageAmbiguous': 'Auf dieser Seite passen bei einigen Plätzen mehrere Datenpunkte – bitte prüfen',
+    'recipeAssist.pageEmpty': 'Auf dieser Seite wurde nichts gefunden – sie wird nicht angelegt',
     'recipeAssist.create': '{n} Tabs anlegen',
 } as const;
 

@@ -8496,5 +8496,6 @@ export const en: Record<TranslationKey, string> = {
     'recipeAssist.onlyNew': 'Only new tabs and sections are created, nothing existing is changed.',
     'recipeAssist.roomsSection': 'Rooms',
     'recipeAssist.pageAmbiguous': 'Several datapoints match some slots on this page – please check',
+    'recipeAssist.pageEmpty': 'Nothing was found for this page – it will not be created',
     'recipeAssist.create': 'Create {n} tabs',
 };
