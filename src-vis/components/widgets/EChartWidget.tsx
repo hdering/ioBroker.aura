@@ -692,7 +692,7 @@ function EChartBody({ config, editMode }: WidgetProps) {
      * stored source instead of rewriting it: switching the mode has to be lossless, or a chart
      * that once passed through another mode comes back with its sources flattened.
      */
-    const sourceOf = (s: EChartSeriesConfig): 'history' | 'json' | 'formula' =>
+    const sourceOf = (s: EChartSeriesConfig): 'history' | 'json' | 'formula' | 'weather' =>
         echartMode === 'json' ? 'json' : (s.source ?? 'history');
 
     // All series share the single widget-level range; auto-resolved instances fill in where none
@@ -702,7 +702,10 @@ function EChartBody({ config, editMode }: WidgetProps) {
         source: sourceOf(s),
         // JSON series never carry a history instance — auto-detection must not graft one on,
         // or the range selector would appear for data that has no time window.
-        historyInstance: sourceOf(s) === 'json' ? undefined : (s.historyInstance ?? resolved[s.id]?.instance),
+        historyInstance:
+            sourceOf(s) === 'json' || sourceOf(s) === 'weather'
+                ? undefined
+                : (s.historyInstance ?? resolved[s.id]?.instance),
         // A shifted comparison bar is the last reading at the shifted "now" (issue #730) — raw rows,
         // not the average of the window's last bucket. An explicit aggregate stays.
         aggregate: echartMode === 'comparison' && !s.aggregate && seriesTimeShift(s) ? ('none' as const) : s.aggregate,
@@ -718,8 +721,12 @@ function EChartBody({ config, editMode }: WidgetProps) {
     }));
 
     // A formula series may read every input from its own instance (#930).
+    // A weather series has a time window like history (its forecast pages and zooms the same way).
     const hasHistory = effectiveSeries.some(
-        (s) => !!s.historyInstance || (s.source === 'formula' && !!s.formulaInputs?.some((i) => !!i.historyInstance)),
+        (s) =>
+            !!s.historyInstance ||
+            s.source === 'weather' ||
+            (s.source === 'formula' && !!s.formulaInputs?.some((i) => !!i.historyInstance)),
     );
 
     // Series whose resolved DP has several history adapters → render a selection field each.

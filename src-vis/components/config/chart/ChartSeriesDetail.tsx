@@ -11,6 +11,7 @@ import { JsonShapeHint } from '../JsonChartHints';
 import { Unavailable } from '../Unavailable';
 import { ChartSeriesJsonPanel, JsonMultiSeriesToggle } from './ChartSeriesJsonPanel';
 import { ChartSeriesHistoryPanel } from './ChartSeriesHistoryPanel';
+import { ChartSeriesWeatherPanel } from './ChartSeriesWeatherPanel';
 import { ChartSeriesFormulaPanel } from './ChartSeriesFormulaPanel';
 import {
     CHART_TYPES,
@@ -97,6 +98,8 @@ export function ChartSeriesDetail({
     const seriesIsJson = isJson || s.source === 'json';
     // A computed series reads its inputs instead of the one datapoint (issue #930).
     const seriesIsFormula = !isJson && !isComparison && s.source === 'formula';
+    // The forecast of a place (Open-Meteo), no datapoint (#1089).
+    const seriesIsWeather = !isJson && !isComparison && s.source === 'weather';
     // A JSON series on a timeseries chart's shared axis needs timestamp labels — a category label
     // has no x coordinate there and its point is dropped. Only judged once the payload was read.
     const mixedProbe = !isComparison && !isJson && seriesIsJson && probe?.done && !probe.invalid ? probe : null;
@@ -137,7 +140,15 @@ export function ChartSeriesDetail({
             </Unavailable>
 
             {/* Datapoint — a formula series takes its datapoints from the inputs below. */}
-            <Unavailable reason={seriesIsFormula ? t('echart.unavailDatapointFormula') : undefined}>
+            <Unavailable
+                reason={
+                    seriesIsFormula
+                        ? t('echart.unavailDatapointFormula')
+                        : seriesIsWeather
+                          ? t('echart.unavailDatapointWeather')
+                          : undefined
+                }
+            >
                 <div>
                     <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
                         {t('echart.datapoint')}
@@ -192,7 +203,7 @@ export function ChartSeriesDetail({
                         {t('echart.seriesSource')}
                     </label>
                     <div className="aura-series-source flex gap-1">
-                        {(['history', 'json', 'formula'] as const).map((src) => {
+                        {(['history', 'json', 'formula', 'weather'] as const).map((src) => {
                             // Shown as what the mode reads: JSON forces the payload, comparison the live value.
                             const active = isComparison ? false : (isJson ? 'json' : (s.source ?? 'history')) === src;
                             return (
@@ -210,7 +221,9 @@ export function ChartSeriesDetail({
                                         ? t('echart.sourceHistory')
                                         : src === 'json'
                                           ? t('echart.sourceJson')
-                                          : t('echart.sourceFormula')}
+                                          : src === 'formula'
+                                            ? t('echart.sourceFormula')
+                                            : t('echart.sourceWeather')}
                                 </button>
                             );
                         })}
@@ -219,6 +232,8 @@ export function ChartSeriesDetail({
             </Unavailable>
 
             {seriesIsFormula && <ChartSeriesFormulaPanel s={s} update={update} />}
+
+            {seriesIsWeather && <ChartSeriesWeatherPanel s={s} update={update} />}
 
             {!isComparison && seriesIsJson && <JsonMultiSeriesToggle s={s} probe={probe} update={update} />}
 
@@ -689,7 +704,7 @@ export function ChartSeriesDetail({
                         />
                     )}
 
-                    {!seriesIsJson && (
+                    {!seriesIsJson && !seriesIsWeather && (
                         <ChartSeriesHistoryPanel
                             s={s}
                             adState={adState}

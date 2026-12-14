@@ -6,6 +6,8 @@ import { parseCommonStates } from '../utils/chartAxis';
 import type { NumberFormat } from '../utils/formatValue';
 import type { ioBrokerState } from '../types';
 import { unitSpanMs, type RangeUnit } from '../utils/rangeChips';
+import { loadWeather, weatherNewest, weatherPoints, type WeatherRun } from '../utils/weatherForecast';
+import { systemLocation } from './systemLocation';
 import {
     bucketFormula,
     combineBuckets,
@@ -163,8 +165,19 @@ export interface EChartSeriesConfig {
      * `json` reads a JSON array straight out of the datapoint's value — for datapoints that
      * already hold pre-aggregated label/value pairs (issue #509). `formula` computes the series
      * from several datapoints (`formulaInputs` + `formula`, issue #930) — `datapointId` stays empty.
+     * `weather` draws the Open-Meteo forecast of a place (`weatherField`, `weatherRun`, optional
+     * `weatherLatitude`/`weatherLongitude`, default the ioBroker system settings): 14 days back,
+     * 16 days ahead, no datapoint and no history adapter. Daily fields sit at noon. Set
+     * `echartNavFuture: "data"` and a lead (range chip `2d+36h`) to see the future.
      */
-    source?: 'history' | 'json' | 'formula';
+    source?: 'history' | 'json' | 'formula' | 'weather';
+    /** `weather` series: what to draw (utils/weatherForecast WEATHER_FIELDS: temperature, dayTemperatureMax …). */
+    weatherField?: string;
+    /** `weather` series: `current` forecast (default) or `previous` = what was forecast the day before. */
+    weatherRun?: WeatherRun;
+    /** `weather` series: the place; unset = ioBroker's system settings. */
+    weatherLatitude?: number;
+    weatherLongitude?: number;
     /**
      * Inputs of a `formula` series: variable name → datapoint, optionally with its own history
      * instance. Inputs logged on change only hold their last value until the next one.
@@ -727,7 +740,12 @@ export function useHistoryNewest(
 ): number | null | undefined {
     const [newest, setNewest] = useState<number | null | undefined>(undefined);
     const targets = enabled ? series.filter((s) => !!s.datapointId && !!s.historyInstance && s.source !== 'json') : [];
-    const key = JSON.stringify(targets.map((s) => [s.datapointId, s.historyInstance]));
+    // A weather series reaches as far as the forecast does.
+    const weather = enabled ? series.filter((s) => s.source === 'weather') : [];
+    const key = JSON.stringify([
+        targets.map((s) => [s.datapointId, s.historyInstance]),
+        weather.map((s) => [s.weatherField, s.weatherLatitude, s.weatherLongitude]),
+    ]);
     const [tick, setTick] = useState(0);
     useEffect(() => {
         if (!enabled || !connected) return;
@@ -735,19 +753,28 @@ export function useHistoryNewest(
         return () => clearInterval(id);
     }, [enabled, connected]);
     useEffect(() => {
-        if (!enabled || !connected || targets.length === 0) {
+        if (!enabled || !connected || targets.length + weather.length === 0) {
             setNewest(undefined);
             return;
         }
         let alive = true;
         const now = Date.now();
-        Promise.all(targets.map((s) => probeHistoryNewest(s.datapointId, s.historyInstance as string, now))).then(
-            (all) => {
-                if (!alive) return;
-                const found = all.filter((v): v is number => v !== null);
-                setNewest(found.length > 0 ? Math.max(...found) : null);
-            },
-        );
+        const weatherNewestOf = (s: EChartSeriesConfig): Promise<number | null> =>
+            (typeof s.weatherLatitude === 'number' && typeof s.weatherLongitude === 'number'
+                ? Promise.resolve({ lat: s.weatherLatitude, lon: s.weatherLongitude })
+                : systemLocation()
+            )
+                .then((p) => (p ? loadWeather(p.lat, p.lon, 'current') : null))
+                .then((w) => (w ? weatherNewest(w, s.weatherField ?? 'temperature') : null))
+                .catch(() => null);
+        Promise.all([
+            ...targets.map((s) => probeHistoryNewest(s.datapointId, s.historyInstance as string, now)),
+            ...weather.map(weatherNewestOf),
+        ]).then((all) => {
+            if (!alive) return;
+            const found = all.filter((v): v is number => v !== null);
+            setNewest(found.length > 0 ? Math.max(...found) : null);
+        });
         return () => {
             alive = false;
         };
@@ -1685,6 +1712,7 @@ export function useMultiSeriesData(
             seriesTimeShift(s)?.amount,
             seriesTimeShift(s)?.unit,
             s.periodValue,
+            s.source === 'weather' ? [s.weatherField, s.weatherRun, s.weatherLatitude, s.weatherLongitude] : undefined,
         ]),
     );
 
@@ -1812,6 +1840,47 @@ export function useMultiSeriesData(
                         );
                     }
                 });
+                return;
+            }
+            if (s.source === 'weather') {
+                // The forecast of the place, fetched by the browser (utils/weatherForecast) — no
+                // datapoint, no history. It reaches into the future by nature.
+                const abs = typeof s.historyStart === 'number' && typeof s.historyEnd === 'number';
+                const nowW = Date.now();
+                const rangeMs = abs ? (s.historyEnd as number) - (s.historyStart as number) : getRangeMs(s);
+                const end = abs ? (s.historyEnd as number) : nowW + (s.historyLead ?? 0);
+                const start = abs ? (s.historyStart as number) : rollingWindowStart(series, rangeMs, end);
+                const run = s.weatherRun ?? 'current';
+                const place =
+                    typeof s.weatherLatitude === 'number' && typeof s.weatherLongitude === 'number'
+                        ? Promise.resolve({ lat: s.weatherLatitude, lon: s.weatherLongitude })
+                        : systemLocation();
+                place
+                    .then((p) => {
+                        if (!p) throw new Error('no location (ioBroker system settings or the series)');
+                        return loadWeather(p.lat, p.lon, run);
+                    })
+                    .then((w) => {
+                        if (stale()) return;
+                        const data = weatherPoints(w, s.weatherField ?? 'temperature', run, start, end, nowW).map(
+                            ([ts, v]): [number, number] => [ts, seriesValue(s, v)],
+                        );
+                        const past = data.filter((pt) => pt[0] <= nowW);
+                        const current = past.length ? past[past.length - 1][1] : (data[0]?.[1] ?? null);
+                        setResultsMap((prev) => new Map(prev).set(s.id, { data, current, loading: false }));
+                    })
+                    .catch((err: unknown) => {
+                        if (stale()) return;
+                        setResultsMap((prev) => {
+                            const existing = prev.get(s.id);
+                            return new Map(prev).set(s.id, {
+                                data: existing?.data ?? [],
+                                current: existing?.current ?? null,
+                                loading: false,
+                                error: `Open-Meteo: ${err instanceof Error ? err.message : String(err)}`,
+                            });
+                        });
+                    });
                 return;
             }
             if (!s.datapointId) {
