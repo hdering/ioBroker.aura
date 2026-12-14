@@ -41,6 +41,8 @@ export interface WidgetSuggestion {
      * (`dimmer`, `temperature` …) or `slot.<NAME>` for a side measurement (`slot.HUMIDITY`).
      */
     labelKey: string;
+    /** Values for placeholders in the label (a phase number: "Leistung L{phase}"). */
+    labelVars?: Record<string, string | number>;
     /** Title the user gave the part's channel (Homematic `Kind3`); wins over the labelKey lookup. */
     title?: string;
     /** The model profile marks the part optional (an add-on sensor that may not be connected). */
@@ -242,6 +244,7 @@ function suggestion(
         key: `${index}:${what}`,
         partType: part.type,
         labelKey: part.kind ?? part.type,
+        ...(part.labelVars ? { labelVars: part.labelVars } : {}),
         ...(what === 'main' && part.label ? { title: part.label } : {}),
         primary: !part.optional,
         ...(part.optional ? { optional: true } : {}),

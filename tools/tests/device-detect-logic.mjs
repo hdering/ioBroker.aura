@@ -957,5 +957,92 @@ console.log('\nadd-on value check');
     }
 }
 
+// ── #1098: Shelly 3EM — consumption, not the energy fed back; relay optional; phases ──
+{
+    const R = 'shelly.0.SHEM-3#C45BBE6A1234#1';
+    const o = { [R]: { _id: R, type: 'device', common: { name: '3EM' }, native: {} } };
+    const s = (name, role, type, common = {}) =>
+        (o[`${R}.${name}`] = {
+            _id: `${R}.${name}`,
+            type: 'state',
+            common: { name, role, type, read: true, write: false, ...common },
+            native: {},
+        });
+    s('online', 'indicator.reachable', 'boolean');
+    s('Relay0.Switch', 'switch', 'boolean', { write: true });
+    s('Relay0.AutoTimerOff', 'level.timer', 'number', { write: true, unit: 's' });
+    s('Relay0.AutoTimerOn', 'level.timer', 'number', { write: true, unit: 's' });
+    for (const e of [0, 1, 2]) {
+        o[`${R}.Emeter${e}`] = { _id: `${R}.Emeter${e}`, type: 'channel', common: { name: `Phase ${e}` }, native: {} };
+        s(`Emeter${e}.Current`, 'value.current', 'number', { unit: 'A' });
+        s(`Emeter${e}.Power`, 'value.power', 'number', { unit: 'W' });
+        s(`Emeter${e}.PowerFactor`, 'value', 'number');
+        s(`Emeter${e}.Total`, 'value.energy.consumed', 'number', { unit: 'Wh' });
+        s(`Emeter${e}.Total_Returned`, 'value.energy.consumed', 'number', { unit: 'Wh' });
+        s(`Emeter${e}.Voltage`, 'value.voltage', 'number', { unit: 'V' });
+    }
+    s('Total.ConsumedPower', 'value.energy.consumed', 'number', { unit: 'Wh' });
+    s('Total.Current', 'value.current', 'number', { unit: 'A' });
+    s('Total.InstantPower', 'value.power', 'number', { unit: 'W' });
+    s('Total.Total_Returned', 'value.energy.consumed', 'number', { unit: 'Wh' });
+    s('Total.Voltage', 'value.voltage', 'number', { unit: 'V' });
+    s('Total.VoltageMean', 'value.voltage', 'number', { unit: 'V' });
+    const [dev] = D.detectDevices(o);
+    const rel = (id) => id.slice(R.length + 1);
+    const list = M.suggestWidgets(dev, o, 'separate');
+    eq(
+        'SHEM-3: ticked = total power and consumption',
+        list.filter((x) => x.primary).map((x) => [x.labelKey, rel(x.datapoint)]),
+        [
+            ['activePower', 'Total.InstantPower'],
+            ['slot.CONSUMPTION', 'Total.ConsumedPower'],
+        ],
+    );
+    eq(
+        'SHEM-3: no Total_Returned except the optional feed-in',
+        list.filter((x) => /_Returned$/.test(x.datapoint)).map((x) => [x.labelKey, !!x.optional]),
+        [['feedIn', true]],
+    );
+    eq(
+        'SHEM-3: phases offered with power and current, not ticked',
+        list
+            .filter((x) => /^phase/.test(x.labelKey))
+            .map((x) => [x.labelKey, x.labelVars?.phase, rel(x.datapoint), x.primary]),
+        [
+            ['phasePower', 1, 'Emeter0.Power', false],
+            ['phasePower', 2, 'Emeter1.Power', false],
+            ['phasePower', 3, 'Emeter2.Power', false],
+            ['phaseCurrent', 1, 'Emeter0.Current', false],
+            ['phaseCurrent', 2, 'Emeter1.Current', false],
+            ['phaseCurrent', 3, 'Emeter2.Current', false],
+        ],
+    );
+    eq(
+        'SHEM-3: relay and its timers offered, not ticked',
+        list.filter((x) => /Relay0/.test(x.datapoint)).map((x) => [rel(x.datapoint), x.primary]),
+        [
+            ['Relay0.Switch', false],
+            ['Relay0.AutoTimerOff', false],
+            ['Relay0.AutoTimerOn', false],
+        ],
+    );
+}
+{
+    // Any metering part showing the power is "Leistung", not "Energie"
+    const R = 'zigbee.0.plug';
+    const o = { [R]: { _id: R, type: 'device', common: { name: 'Plug', type: 'X' }, native: {} } };
+    const s = (name, role, type, common = {}) =>
+        (o[`${R}.${name}`] = {
+            _id: `${R}.${name}`,
+            type: 'state',
+            common: { name, role, type, read: true, write: false, ...common },
+            native: {},
+        });
+    s('load_power', 'value.power', 'number', { unit: 'W' });
+    s('voltage', 'value.voltage', 'number', { unit: 'V' });
+    const [dev] = D.detectDevices(o);
+    eq('power meter part is named activePower', dev?.parts.find((p) => p.type === 'electricity')?.kind, 'activePower');
+}
+
 console.log(failed ? `\n${failed} FAILED` : '\nall passed');
 process.exit(failed ? 1 : 0);

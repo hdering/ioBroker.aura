@@ -202,9 +202,9 @@ export function DeviceAssistDialog({
     );
 
     const partLabel = useCallback(
-        (key: string): string => {
+        (key: string, vars?: Record<string, string | number>): string => {
             const k = (key.startsWith('slot.') ? `deviceAssist.${key}` : `deviceAssist.part.${key}`) as TranslationKey;
-            const v = t(k);
+            const v = t(k, vars);
             return v === k ? key : v;
         },
         [t],
@@ -353,7 +353,7 @@ export function DeviceAssistDialog({
         const built = buildDeviceInsert(d, pick, {
             orientation,
             title,
-            titleFor: (s) => s.title ?? partLabel(s.labelKey),
+            titleFor: (s) => s.title ?? partLabel(s.labelKey, s.labelVars),
             grid,
         });
         const { widget, groupDefs } = instantiatePreset({ id: 'device-assist', name: d.name, ...built });
@@ -638,7 +638,7 @@ export function DeviceAssistDialog({
         </div>
     );
 
-    const suggestionLabel = (s: WidgetSuggestion) => s.title ?? partLabel(s.labelKey);
+    const suggestionLabel = (s: WidgetSuggestion) => s.title ?? partLabel(s.labelKey, s.labelVars);
     const placeLabel = (p: DevicePlacement, s: WidgetSuggestion): TranslationKey =>
         p === 'status' && s.type === 'switch' ? 'deviceAssist.placeOpt.statusToggle' : `deviceAssist.placeOpt.${p}`;
 
@@ -648,7 +648,7 @@ export function DeviceAssistDialog({
             ? buildDeviceInsert(selected, chosen, {
                   orientation,
                   title: groupTitle.trim() || selected.name,
-                  titleFor: (s) => s.title ?? partLabel(s.labelKey),
+                  titleFor: (s) => s.title ?? partLabel(s.labelKey, s.labelVars),
                   grid,
               })
             : null;

@@ -60,6 +60,8 @@ export interface DetectedPart {
     optional?: boolean;
     /** Label key from a model profile (`screen` → "Bildschirm"); without it the type names the part. */
     kind?: string;
+    /** Values for placeholders in the kind's label (a phase number: "Leistung L1"). */
+    labelVars?: Record<string, string | number>;
     /** Widget options from a model profile (a 0-255 brightness: min/max). */
     options?: Record<string, unknown>;
     /** A model profile picks the widget itself (`weather`, `evcc`); `options` is all it gets. */
@@ -774,14 +776,18 @@ function dropColourTwins(parts: DetectedPart[]): void {
 }
 
 /**
- * An electricity part that measures the voltage alone is named so ("Spannung"), not after
- * electricity in general — "Strom" read as current (#1098).
+ * An electricity part is named after what its widget shows: "Leistung" for the power (W),
+ * "Spannung" or "Strom" for a voltage or a current alone; only a meter reading stays
+ * "Energie" — "Strom" for a power in W read as current (#1098).
  */
 function nameElectricity(parts: DetectedPart[]): void {
     for (const p of parts) {
         if (p.type !== 'electricity' || p.kind) continue;
         const values = p.states.filter((s) => !s.indicator);
-        if (values.length && values.every((s) => s.name === 'VOLTAGE')) p.kind = 'voltage';
+        if (!values.length) continue;
+        if (values.some((s) => s.name === 'ELECTRIC_POWER')) p.kind = 'activePower';
+        else if (values.every((s) => s.name === 'VOLTAGE')) p.kind = 'voltage';
+        else if (values.every((s) => s.name === 'CURRENT')) p.kind = 'current';
     }
 }
 
@@ -823,6 +829,7 @@ function profileParts(
             mainId: states[0].id,
             states,
             ...(def.kind ? { kind: def.kind } : {}),
+            ...(def.labelVars ? { labelVars: def.labelVars } : {}),
             ...(def.widget ? { widget: def.widget } : {}),
             ...(def.optional ? { optional: true } : {}),
             ...(def.options

@@ -3,6 +3,29 @@
     "profiles": [
         {
             "adapter": "shelly",
+            "model": "^SHEM-3$",
+            "name": "Shelly 3EM",
+            "ignore": ["^Emeter\\d\\.Total(_Returned)?$", "^Total\\.Voltage$"],
+            "optional": ["^Relay0\\."],
+            "parts": [
+                {
+                    "kind": "activePower",
+                    "type": "electricity",
+                    "states": { "ELECTRIC_POWER": "Total.InstantPower", "CONSUMPTION": "Total.ConsumedPower", "VOLTAGE": "Total.VoltageMean", "UNREACH": "online" }
+                },
+                { "kind": "current", "type": "electricity", "states": { "CURRENT": "Total.Current" }, "optional": true },
+                { "kind": "phasePower", "labelVars": { "phase": 1 }, "type": "electricity", "states": { "ELECTRIC_POWER": "Emeter0.Power", "VOLTAGE": "Emeter0.Voltage" }, "optional": true },
+                { "kind": "phasePower", "labelVars": { "phase": 2 }, "type": "electricity", "states": { "ELECTRIC_POWER": "Emeter1.Power", "VOLTAGE": "Emeter1.Voltage" }, "optional": true },
+                { "kind": "phasePower", "labelVars": { "phase": 3 }, "type": "electricity", "states": { "ELECTRIC_POWER": "Emeter2.Power", "VOLTAGE": "Emeter2.Voltage" }, "optional": true },
+                { "kind": "phaseCurrent", "labelVars": { "phase": 1 }, "type": "electricity", "states": { "CURRENT": "Emeter0.Current" }, "optional": true },
+                { "kind": "phaseCurrent", "labelVars": { "phase": 2 }, "type": "electricity", "states": { "CURRENT": "Emeter1.Current" }, "optional": true },
+                { "kind": "phaseCurrent", "labelVars": { "phase": 3 }, "type": "electricity", "states": { "CURRENT": "Emeter2.Current" }, "optional": true },
+                { "kind": "feedIn", "type": "electricity", "states": { "CONSUMPTION": "Total.Total_Returned" }, "optional": true }
+            ],
+            "note": "3-phase energy meter. Total_Returned is the energy fed back (role value.energy.consumed like the consumption; the detector took it as CONSUMPTION) - only the total, offered for PV, not ticked; the phases (Emeter0-2) are offered, not ticked; Relay0 = the contactor output, mostly not wired (#1098)"
+        },
+        {
+            "adapter": "shelly",
             "model": "^SH",
             "name": "Shelly Gen1",
             "ignore": ["^temperature[CF]$", "^ext\\.(temperature[CF]|humidity)[23]$"],

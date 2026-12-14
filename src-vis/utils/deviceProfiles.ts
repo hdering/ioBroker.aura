@@ -128,6 +128,8 @@ export function channelLabel(channel: DetectObject | undefined, name: string, de
 export interface ProfilePart {
     /** Label key: `deviceAssist.part.<kind>` ("Bildschirm" instead of the type's "Steckdose"); default: the type's. */
     kind?: string;
+    /** Values for placeholders in the kind's label ("Leistung L{phase}" → `{ phase: 1 }`). */
+    labelVars?: Record<string, string | number>;
     /** Part type that picks the widget (`socket` → switch, `slider` → slider, `enum` → enum …). */
     type: string;
     /**
