@@ -8533,6 +8533,7 @@ export const de = {
     'wf.periodValue.hint':
         'Statt des Werts: was der Zähler im Zeitraum gezählt hat, aus seiner History (History-Adapter am Datenpunkt nötig)',
     'wf.periodValue.none': 'Aktueller Wert',
+    'wf.periodValue.rate': 'Jetzt (je Stunde, aus den letzten 15 min)',
     'wf.periodValue.today': 'Verbrauch heute',
     'wf.periodValue.yesterday': 'Verbrauch gestern',
     'wf.periodValue.week': 'Verbrauch diese Woche',
@@ -8558,7 +8559,6 @@ export const de = {
     'recipeAssist.count': '{n} gefunden',
     'recipeAssist.ambiguous': 'Mehrere passen – bitte prüfen, welcher gemeint ist.',
     'recipeAssist.notLogged': 'Wird nicht aufgezeichnet: ohne History bleibt der Verlauf leer.',
-    'recipeAssist.skip.needs-calculation': 'Kein Momentanwert neben dem Zähler gefunden – kommt später.',
     'recipeAssist.skip.no-source': 'Die Datenquelle der Instanz fehlt.',
     'recipeAssist.skip.no-widget': 'Für dieses Gerät gibt es kein passendes Widget.',
     'recipeAssist.preview': 'Vorschau für {cols} Spalten × {rows} Zeilen (Hilfslinien)',

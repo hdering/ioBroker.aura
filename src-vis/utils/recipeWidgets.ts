@@ -48,8 +48,6 @@ export interface RecipeGrid {
 
 /** Why a chosen slot produced no widget. */
 export type SlotSkip =
-    /** "Now" of a counter without a rate state next to it: needs AURA's own calculation (later). */
-    | 'needs-calculation'
     /** The source state the widget reads does not exist (an ical instance without its table). */
     | 'no-source'
     /** The detected device is gone or brings nothing to insert. */
@@ -380,6 +378,30 @@ function valueTile(title: string, dp: string, unit: string, decimals: number, ic
         span: 1,
         px: PX.value as number,
     };
+}
+
+/**
+ * "Jetzt" computed from a counter (periodValue "rate": counted in the last minutes, per hour),
+ * in the unit people read: gas m³/h, water l/min, kWh → kW, Wh → W.
+ */
+function rateFromCounter(title: string, dp: string, medium: string, raw: string | undefined): Piece {
+    let unit = raw ? `${raw}/h` : '';
+    let decimals = 2;
+    let factor: number | undefined;
+    if (raw === 'm³' && medium === 'water') {
+        unit = 'l/min';
+        factor = 1000 / 60;
+        decimals = 1;
+    } else if (raw === 'kWh') unit = 'kW';
+    else if (raw === 'Wh') {
+        unit = 'W';
+        decimals = 0;
+    }
+    const p = valueTile(title, dp, unit, decimals, 'mdi:gauge');
+    const opts = p.widget.options as Record<string, unknown>;
+    opts.periodValue = 'rate';
+    if (factor) opts.valueFactor = factor;
+    return p;
 }
 
 /** Wh counters are shown in kWh, as people read them. */
@@ -752,7 +774,19 @@ function sectionPieces(
             }
             if (slot.derive === 'rate') {
                 if (!cand?.rateId) {
-                    skip(slot.id, 'needs-calculation');
+                    // No current value next to the counter: AURA computes it from the counter's
+                    // last minutes (periodValue "rate", per hour).
+                    const p = rateFromCounter(
+                        title,
+                        res.chosen[0],
+                        meter.medium,
+                        cand?.unit ?? unitOf(ctx, res.chosen[0]),
+                    );
+                    (p.widget.options as Record<string, unknown>).icon =
+                        slot.icon ?? RATE_ICON[meter.medium] ?? 'mdi:gauge';
+                    (p.widget.options as Record<string, unknown>).iconColor = meterColor(meter.medium, meter.flow);
+                    p.link = slot.link;
+                    pieces.push(p);
                     continue;
                 }
                 const u = unitOf(ctx, cand.rateId) ?? '';

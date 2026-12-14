@@ -4,6 +4,7 @@
 //
 // Needs a dev server (offline is fine). A gas meter logged every 15 minutes rises by 0.01 m³ per
 // step. Checked: today, yesterday and this month count the rises in their calendar window;
+// "rate" (Jetzt) is the last 15 minutes per hour;
 // valueFactor turns m³ into litres; without periodValue the tile shows the reading.
 // Tolerance one log step: like the energy balance, the count starts at the reading the
 // adapter hands back from BEFORE the window (borderValues), so the step across midnight is
@@ -135,6 +136,14 @@ try {
         `${litres.value} vs ${(expect.today * 1000).toFixed(0)}`,
     );
 
+    // "Jetzt" from the counter: one rise of RISE per 15 minutes is RISE * 4 per hour.
+    const rate = await shown(tile('w-rate', 'Gas jetzt', { periodValue: 'rate', unit: ' m³/h', decimals: 3 }));
+    check(
+        'rate: the last 15 minutes, per hour',
+        Math.abs(rate.value - RISE * 4) < 0.001,
+        `${rate.value} vs ${RISE * 4}`,
+    );
+
     // A counter without a history adapter: no number, a note instead.
     await page.evaluate(() => {
         const dp = 'demo.0.Wasser.OhneHistory';
@@ -143,7 +152,10 @@ try {
         window.__auraShot.mock(v);
         window.__auraShot.mockServerState(v);
     });
-    const bare = { ...tile('w-bare', 'Ohne History', { periodValue: 'today' }), datapoint: 'demo.0.Wasser.OhneHistory' };
+    const bare = {
+        ...tile('w-bare', 'Ohne History', { periodValue: 'today' }),
+        datapoint: 'demo.0.Wasser.OhneHistory',
+    };
     const nb = await shown(bare);
     check('no history: no number', !/123/.test(nb.text), nb.text.replace(/\s+/g, ' '));
     check(

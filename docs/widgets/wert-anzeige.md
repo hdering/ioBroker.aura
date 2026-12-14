@@ -14,6 +14,7 @@ Zeigt einen Datenpunktwert als Zahl oder Text an (read-only). Mit Einheit, optio
 
 Zeigt die Kachel einen Zähler (Strom in kWh, Gas oder Wasser in m³), kann sie statt des Zählerstands anzeigen, was er in einem Zeitraum gezählt hat. Unter dem Datenpunkt steht dafür **Anzeige**:
 
+- **Jetzt (je Stunde)**: was der Zähler in den letzten 15 Minuten gezählt hat, hochgerechnet auf eine Stunde, also aus m³ wird m³/h und aus kWh wird kW. Das ist für Zähler gedacht, die keinen eigenen Datenpunkt für die aktuelle Leistung oder den Durchfluss haben. Für l/min statt m³/h den Faktor auf 16,67 stellen (1000 / 60).
 - **Verbrauch heute** / **gestern**
 - **diese Woche** / **letzte Woche** (ab Montag)
 - **diesen Monat** / **letzten Monat**

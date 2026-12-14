@@ -12,13 +12,14 @@ import { getObjectDirect, useIoBroker } from './useIoBroker';
 import { detectHistoryAdapters } from './useChartHistory';
 import { useEnergyBalanceValues, type EnergyEntry } from './useEnergyBalanceValues';
 
-import { periodWindow, type PeriodValue } from '../utils/periodWindow';
+import { periodWindow, RATE_MINUTES, type PeriodValue } from '../utils/periodWindow';
 
 export { PERIOD_VALUES, isPeriodValue, periodWindow, type PeriodValue } from '../utils/periodWindow';
 
 /**
  * The counter `dp` counted in `period`, in the datapoint's own unit (the caller applies its
- * display factor). `period` undefined or no datapoint: nothing is fetched, the result is null.
+ * display factor). `rate`: what it counted in the last minutes, per hour (m³ → m³/h,
+ * kWh → kW, Wh → W). `period` undefined or no datapoint: nothing is fetched, the result is null.
  */
 export function usePeriodConsumption(
     dp: string | undefined,
@@ -62,5 +63,7 @@ export function usePeriodConsumption(
     );
     const results = useEnergyBalanceValues(entries, '24h', connected, subscribe, undefined, undefined, win);
     const r = results.get('period');
-    return { value: noHistory ? null : (r?.value ?? null), loading: r?.loading ?? false, noHistory };
+    const counted = r?.value ?? null;
+    const value = counted === null ? null : period === 'rate' ? (counted * 60) / RATE_MINUTES : counted;
+    return { value: noHistory ? null : value, loading: r?.loading ?? false, noHistory };
 }

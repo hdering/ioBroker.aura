@@ -1,9 +1,11 @@
 /**
- * Calendar periods of the value tile's "Verbrauch aus Zählerstand" (#1089): today, this
- * week (from Monday), this month, this year and the one before each. Pure, local time.
+ * Periods of the value tile's "Verbrauch aus Zählerstand" (#1089): the current rate ("Jetzt",
+ * from the last minutes), today, this week (from Monday), this month, this year and the one
+ * before each. Pure, local time.
  */
 
 export const PERIOD_VALUES = [
+    'rate',
     'today',
     'yesterday',
     'week',
@@ -19,12 +21,20 @@ export function isPeriodValue(v: unknown): v is PeriodValue {
     return typeof v === 'string' && (PERIOD_VALUES as readonly string[]).includes(v);
 }
 
-/** Start and end (ms) of `period` around `now`, in local time; weeks start on Monday. */
+/** Minutes the current rate ("Jetzt") is averaged over: long enough for a pulse meter to move. */
+export const RATE_MINUTES = 15;
+
+/**
+ * Start and end (ms) of `period` around `now`, in local time; weeks start on Monday.
+ * `rate` is the last RATE_MINUTES up to `now`: what the counter counted there, per hour, is "Jetzt".
+ */
 export function periodWindow(period: PeriodValue, now: Date = new Date()): { start: number; end: number } {
     const y = now.getFullYear();
     const m = now.getMonth();
     const d = now.getDate();
     switch (period) {
+        case 'rate':
+            return { start: now.getTime() - RATE_MINUTES * 60_000, end: now.getTime() };
         case 'today':
             return { start: new Date(y, m, d).getTime(), end: new Date(y, m, d + 1).getTime() };
         case 'yesterday':

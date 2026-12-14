@@ -534,6 +534,8 @@ console.log('period windows');
     eq('last month', w('lastMonth'), ['2025-11-1', '2025-12-1']);
     eq('year', w('year'), ['2025-1-1', '2026-1-1']);
     eq('last year', w('lastYear'), ['2024-1-1', '2025-1-1']);
+    const r = R.periodWindow('rate', now);
+    eq('rate: the last 15 minutes up to now', [r.end - r.start, r.end], [15 * 60_000, now.getTime()]);
     eq(
         'a Sunday belongs to the week before it',
         R.periodWindow('week', new Date(2025, 11, 14, 9)).start,
@@ -630,6 +632,66 @@ console.log('generated tiles');
         0.001,
     ]);
     eq('five tiles in one row up to the right edge', page.widgets.map((w) => w.gridPos.x + w.gridPos.w).at(-1), 90);
+}
+
+console.log('computed rate ("Jetzt" without a rate state)');
+{
+    const rateSlot = (id, label, need) => ({ id, label, need, derive: 'rate', widget: 'value' });
+    const rateRecipe = {
+        id: 'rate',
+        kind: 'topic',
+        title: 'R',
+        sections: [
+            {
+                id: 's',
+                title: 'S',
+                slots: [
+                    rateSlot('gn', 'Gas jetzt', { kind: 'meter', medium: 'gas' }),
+                    rateSlot('in', 'Bezug jetzt', { kind: 'meter', medium: 'electricity', flow: 'import' }),
+                ],
+            },
+        ],
+    };
+    const res = R.resolveRecipe(rateRecipe, ctx);
+    const page = R.buildRecipePage(rateRecipe, res, ctx, { cols: 90, rows: 40, rowHeight: 20, gap: 8 });
+    const tile = (title) => page.widgets.find((w) => w.title === title);
+    const pick = (w) => [w.datapoint, w.options.periodValue, w.options.unit, w.options.valueFactor ?? 1];
+    eq('a rate state next to the counter is used as is', pick(tile('Gas jetzt')), [
+        meters.find((x) => x.id === '0_userdata.0.Gas.Zaehlerstand').rateId,
+        undefined,
+        tile('Gas jetzt').options.unit,
+        1,
+    ]);
+    eq('no rate state: computed from the Wh counter, in W', pick(tile('Bezug jetzt')), [
+        'sehybrid.0.meter.1.mImportedWh',
+        'rate',
+        ' W',
+        1,
+    ]);
+    eq('nothing skipped', page.skipped, []);
+
+    // A water counter without its flow state: computed, m³ per hour shown as l/min.
+    const noFlow = { ...objects };
+    delete noFlow['0_userdata.0.Wasser.Durchfluss_l_min'];
+    const ctx2 = R.buildRecipeContext(noFlow);
+    const waterRecipe = {
+        ...rateRecipe,
+        sections: [
+            { id: 's', title: 'S', slots: [rateSlot('wn', 'Wasser jetzt', { kind: 'meter', medium: 'water' })] },
+        ],
+    };
+    const w = R.buildRecipePage(waterRecipe, R.resolveRecipe(waterRecipe, ctx2), ctx2, {
+        cols: 90,
+        rows: 40,
+        rowHeight: 20,
+        gap: 8,
+    }).widgets[0];
+    eq('no flow state: water computed in l/min', pick(w), [
+        '0_userdata.0.Wasser.Zaehlerstand',
+        'rate',
+        ' l/min',
+        1000 / 60,
+    ]);
 }
 
 console.log('shipped recipes');

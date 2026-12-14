@@ -8463,6 +8463,7 @@ export const en: Record<TranslationKey, string> = {
     'wf.periodValue.hint':
         'Instead of the value: what the meter counted in the period, from its history (needs a history adapter on the datapoint)',
     'wf.periodValue.none': 'Current value',
+    'wf.periodValue.rate': 'Now (per hour, from the last 15 min)',
     'wf.periodValue.today': 'Consumption today',
     'wf.periodValue.yesterday': 'Consumption yesterday',
     'wf.periodValue.week': 'Consumption this week',
@@ -8488,7 +8489,6 @@ export const en: Record<TranslationKey, string> = {
     'recipeAssist.count': '{n} found',
     'recipeAssist.ambiguous': 'Several match – please check which one is meant.',
     'recipeAssist.notLogged': 'Not recorded: without history the chart stays empty.',
-    'recipeAssist.skip.needs-calculation': 'No current value next to the meter – coming later.',
     'recipeAssist.skip.no-source': "The instance's data source is missing.",
     'recipeAssist.skip.no-widget': 'There is no matching widget for this device.',
     'recipeAssist.preview': 'Preview for {cols} columns × {rows} rows (guidelines)',

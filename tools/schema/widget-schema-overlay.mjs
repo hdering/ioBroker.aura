@@ -572,10 +572,11 @@ export const WIDGET_OPTION_NOTES = {
         valueTimeFormat: { description: 'Zeitstempel statt Zahl darstellen.' },
         periodValue: {
             type: 'string',
-            enum: ['today', 'yesterday', 'week', 'lastWeek', 'month', 'lastMonth', 'year', 'lastYear'],
+            enum: ['rate', 'today', 'yesterday', 'week', 'lastWeek', 'month', 'lastMonth', 'year', 'lastYear'],
             description:
                 'Verbrauch aus Zählerstand (#1089): statt des Werts zeigt die Kachel, was der Zähler (datapoint) im Kalenderzeitraum ' +
-                'gezählt hat — heute, gestern, diese/letzte Woche (ab Montag), diesen/letzten Monat, dieses/letztes Jahr. Gerechnet ' +
+                'gezählt hat — heute, gestern, diese/letzte Woche (ab Montag), diesen/letzten Monat, dieses/letztes Jahr; "rate" = ' +
+                'Jetzt: was er in den letzten 15 Minuten gezählt hat, je Stunde (m³ → m³/h, kWh → kW, Wh → W). Gerechnet ' +
                 'wie in Energiebilanz und Diagramm (consumption: Summe der Anstiege, ein Rücksprung auf 0 zählt nicht) aus der History; ' +
                 'der Datenpunkt braucht einen History-Adapter. valueFactor gilt (Wh → kWh: 0.001), valueOffset nicht. Leer = aktueller Wert.',
         },
