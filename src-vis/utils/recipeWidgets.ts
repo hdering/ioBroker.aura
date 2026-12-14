@@ -768,6 +768,13 @@ function sectionPieces(
                     slot.icon ?? 'mdi:counter',
                     meterColor(meter.medium, meter.flow),
                 );
+                // Wh counters read in kWh, like their period tiles.
+                if ((cand?.unit ?? unitOf(ctx, res.chosen[0])) === 'Wh') {
+                    const opts = p.widget.options as Record<string, unknown>;
+                    opts.unit = ' kWh';
+                    opts.valueFactor = 0.001;
+                    opts.valueTransform = 'wh-kwh';
+                }
                 p.link = slot.link;
                 pieces.push(p);
                 continue;

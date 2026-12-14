@@ -697,6 +697,86 @@
                 ]
             },
             {
+                "id": "import",
+                "title": {
+                    "de": "Bezug",
+                    "en": "Import"
+                },
+                "icon": "PlugZap",
+                "slots": [
+                    {
+                        "id": "bezug-counter",
+                        "label": {
+                            "de": "Zählerstand",
+                            "en": "Meter reading"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "electricity",
+                            "flow": "import"
+                        },
+                        "widget": "value"
+                    },
+                    {
+                        "id": "bezug-today",
+                        "label": {
+                            "de": "Heute",
+                            "en": "Today"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "electricity",
+                            "flow": "import"
+                        },
+                        "derive": "delta:today",
+                        "widget": "value"
+                    },
+                    {
+                        "id": "bezug-yesterday",
+                        "label": {
+                            "de": "Gestern",
+                            "en": "Yesterday"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "electricity",
+                            "flow": "import"
+                        },
+                        "derive": "delta:today",
+                        "period": "yesterday",
+                        "widget": "value"
+                    },
+                    {
+                        "id": "bezug-month",
+                        "label": {
+                            "de": "Dieser Monat",
+                            "en": "This month"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "electricity",
+                            "flow": "import"
+                        },
+                        "derive": "delta:month",
+                        "widget": "value"
+                    },
+                    {
+                        "id": "bezug-year",
+                        "label": {
+                            "de": "Dieses Jahr",
+                            "en": "This year"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "electricity",
+                            "flow": "import"
+                        },
+                        "derive": "delta:year",
+                        "widget": "value"
+                    }
+                ]
+            },
+            {
                 "id": "curve",
                 "title": {
                     "de": "Leistung",
