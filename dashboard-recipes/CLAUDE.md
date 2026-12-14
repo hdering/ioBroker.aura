@@ -1,0 +1,87 @@
+# Dashboard-Rezepte (Seiten-Assistent, #1089) — worauf achten
+
+Die Vorlagen des Seiten-Assistenten sind Daten (JSON), keine Widgets. Ein Rezept beschreibt
+Abschnitte mit **Plätzen** (Slots). Jeder Platz sagt, wonach gesucht wird (`need`) und welches
+Widget daraus wird. Der Auflöser (`src-vis/utils/dashboardRecipes.ts`) sucht passende Datenpunkte,
+der Seitenbauer (`src-vis/utils/recipeWidgets.ts`) macht die Widgets.
+
+Nicht verwechseln: `aura_recipes` / `public/ai/aura-recipes.json` (`npm run recipes`) sind
+die **Widget-Rezepte** des MCP. Mit diesen hier haben sie nichts zu tun.
+
+## Zwei Dateien, ein Weg
+
+| Datei | Rolle |
+|---|---|
+| `src-vis/data/dashboardRecipes.json` | **Quelle.** Nur hier bearbeiten. Wird in den Build eingebaut (Fallback). |
+| `dashboard-recipes/recipes.json` | **Veröffentlicht.** Jede AURA holt sie beim Öffnen des Assistenten von GitHub (main). Nie von Hand bearbeiten. |
+
+Veröffentlichen: `npm run dashboard-recipes:publish`, dann committen und pushen.
+`-- --check` sagt nur, ob Quelle und veröffentlichte Datei auseinanderliegen.
+
+**Veröffentlichen geht sofort an alle Installationen.** Deshalb nur auf ausdrückliche
+Freigabe des Nutzers. Vorher zeigen, was sich ändert. Zwischenstände bleiben in der Quelle.
+Eine Code-Änderung auf main ohne Veröffentlichung erreicht niemanden vor dem nächsten Release.
+
+## Format-Nummer — die wichtigste Regel
+
+Ältere AURA-Versionen holen dieselbe Datei. Nutzt ein Rezept etwas, das erst neuer Code kann,
+bekommen sie sonst halb funktionierende Seiten. Unbekannte Felder werden dort stillschweigend
+ignoriert, zum Beispiel `where: "outdoor"`: Die alte Version nimmt dann irgendeinen Temperaturfühler.
+
+`RECIPE_FORMAT` in `src-vis/utils/recipeSource.ts` erhöhen und das Rezept mit
+`"format": <neue Zahl>` markieren, wenn das Rezept etwas braucht, das es vorher nicht gab:
+
+- eine neue `need.kind` (wie `presence`) oder ein neues Feld in einem need (`where`, `flow` …)
+- ein neuer `derive`-Wert oder `period`-Wert
+- ein neues Feld an Slot oder Abschnitt (`columns`, `height`, `options` bei Gerätewidgets …)
+- ein neuer `merge`-Schlüssel oder `bucket`-Wert, den der Seitenbauer erst neu kann
+- ein Widget-Typ, der neu in `ALLOWED_WIDGETS` (recipeSource.ts) kommt
+- eine Widget-Option, die erst die neue Widget-Version kennt (z. B. `periodValue: "rate"`)
+
+Nur das Rezept markieren, das es braucht. Die anderen bleiben ohne `format` und erreichen
+weiter alle. Im Zweifel erhöhen: Ältere Versionen behalten dann ihre mitgelieferte Fassung,
+das ist harmlos.
+
+Nicht nötig ist das bei reinen Datenänderungen mit bekannten Bausteinen, also anderen
+Plätzen, Texten, Reihenfolgen, Spans oder Höhen, oder wenn ein Rezept vorhandene need-Arten neu kombiniert.
+
+## Sicherheit
+
+Ferne Rezepte gehen durch `mergeRemoteRecipes`:
+- `checkRecipe` muss sauber sein.
+- Nur Widget-Typen aus `ALLOWED_WIDGETS` sind erlaubt.
+- Optionen, die etwas laden oder ausführen (html, url, script, template, css, clickAction, href, code …), werden entfernt.
+
+Keine Rezepte mit HTML-, iframe- oder URL-Inhalten bauen. `ALLOWED_WIDGETS` nicht um Typen
+erweitern, die fremde Inhalte laden. Klick-Verknüpfungen zwischen Tabs (Übersicht → Detail)
+gehen über `link` am Slot, nicht über Optionen.
+
+## Regeln für Rezepte
+
+- **Slot-IDs eindeutig im ganzen Rezept**, nicht nur im Abschnitt. Die Auswahl des Nutzers
+  (`picks`) und das Abschalten hängen an der ID. Neue IDs nie umbenennen, wenn es sie schon gibt.
+- **Texte immer `de` und `en`** (`label`, `title`, `description`, `subtitle`).
+- **Section-Icons: Lucide-Namen** (`Zap`, `Flame`, `PlugZap`), wie die übrigen Abschnitte.
+- Gleiche Seitenart, gleicher Aufbau: Strom, Gas und Wasser haben dieselben Kacheln
+  (Zählerstand, Heute, Gestern, Monat, Jahr) und dieselben vier Verlaufs-Diagramme.
+  Eine neue Medium-Seite daran ausrichten.
+- Stil wie das Prod-Dashboard des Nutzers:
+  - Bänder über die volle Breite, Breite in Anteilen von 6 (`span`).
+  - Alle Widgets eines Bandes gleich hoch. Ein kleines Widget neben einem großen wird gestreckt, also gleich große zusammenlegen oder `height` setzen.
+  - Gerahmte Abschnittsköpfe, Wert-Kacheln `span` 1.
+- Listen dürfen nicht scrollen. Die Höhe rechnet der Seitenbauer (`listPx`).
+- Farben pro Medium kommen aus dem Code (`TONE` in recipeWidgets.ts: Strom rot, Gas gelb,
+  Wasser blau), nicht aus dem Rezept.
+
+## Prüfen, bevor veröffentlicht wird
+
+1. `node tools/tests/dashboard-recipes-logic.mjs`: Der Test prüft alle Rezepte der Quelle mit
+   `checkRecipe` und dass die veröffentlichte Datei vollständig durchgeht.
+2. Gegen echte Objekte:
+   `node tools/tests/dashboard-recipes-logic.mjs --objects <objects.jsonl>`.
+   Prod-Objekte liegen in CT 102, nicht CT 101.
+3. Die Seite ansehen: Dev-Server, Seiten-Assistent öffnen, Vorschau prüfen (Größe der
+   Hilfslinien, nichts abgeschnitten, Bänder gleich hoch).
+4. Neue need-Arten oder Felder bekommen Testfälle im selben Testskript.
+5. Für Nutzer sichtbare Änderung: englischer Bullet in `RELEASE_NOTES.md` (feat:/fix:, `(#1089)`).
+   Ein nur veröffentlichtes Rezept ohne Code-Änderung braucht keinen. Es kommt ohne Release.

@@ -137,6 +137,14 @@ diese Faustregel anwenden und das Ergebnis samt Begründung nennen, bevor etwas 
 - Beispiel: Kreismenü (#815) → `CircleMenu`-Komponente + `layout: 'circle'` in Rollladen,
   danach Thermostat und Enum.
 
+## Dashboard-Rezepte (Seiten-Assistent)
+
+Wer `src-vis/data/dashboardRecipes.json`, `src-vis/utils/dashboardRecipes.ts`,
+`recipeWidgets.ts`, `recipeSource.ts` oder `dashboard-recipes/` anfasst, liest vorher
+`dashboard-recipes/CLAUDE.md`. Die veröffentlichte Datei geht sofort an alle Installationen
+(Veröffentlichen nur auf Freigabe), und Rezepte, die neuen Code brauchen, brauchen ein
+höheres `format`.
+
 ## Pläne
 
 Implementierungs-, Doku- und Recherche-Pläne als Markdown (deutsch) unter
