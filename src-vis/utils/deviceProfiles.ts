@@ -44,6 +44,8 @@ const HM_READINGS: Record<string, { type: string; state: string }> = {
     // HmIP-DLD door lock: no roles at all; LOCK_STATE (1 locked / 2 unlocked) is the lock, the
     // lock widget finds LOCK_TARGET_LEVEL and ACTIVITY_STATE next to it (preset hmip_dld).
     DOOR_LOCK_STATE_TRANSMITTER: { type: 'lock', state: 'LOCK_STATE' },
+    // HmIP-SLO light sensor: CURRENT/AVERAGE/HIGHEST/LOWEST_ILLUMINATION carry no role (#1098).
+    BRIGHTNESS_TRANSMITTER: { type: 'illuminance', state: 'CURRENT_ILLUMINATION' },
 };
 
 /** hm-rpc models that are no device of their own: the CCU's virtual remote and radio module. */

@@ -86,6 +86,41 @@ const SIZE: Partial<Record<WidgetType, [number, number]>> = {
     slider: [8, 4],
 };
 
+/**
+ * Share of a widget's height that grows with the font: measured on the assistant's inserts
+ * at font scale 1.3 (tools/tests/device-assist-sizes.mjs), the colour light needed 16 % more,
+ * the media player 12 %, the thermostat 3 % — 0.6 × the scale's growth covers all of them.
+ */
+const FONT_SHARE = 0.6;
+
+/** The grid SIZE is drawn for: 20 px rows and columns, 10 px gap, font scale 1. */
+const BASE_GRID = { rowHeight: 20, snapX: 20, gap: 10 };
+
+/** The grid an insert lands on (the layout's settings). */
+export interface InsertGrid {
+    rowHeight: number;
+    gap: number;
+    /** Column width; default the row height. */
+    snapX?: number;
+    fontScale?: number;
+}
+
+const basePx = (cells: number, cell: number) => cells * cell + (cells - 1) * BASE_GRID.gap;
+const cellsFor = (px: number, cell: number, gap: number) => Math.max(1, Math.ceil((px + gap) / (cell + gap)));
+
+/**
+ * A size in SIZE cells, for another grid (#1098): the widgets came out too small on a finer
+ * grid (10 px rows: a light got half its height and width) and with a larger font. The size
+ * goes to px on the base grid, grows with the font scale and goes back to cells of `grid`.
+ */
+export function sizeOnGrid(w: number, h: number, grid?: InsertGrid): [number, number] {
+    if (!grid) return [w, h];
+    const f = grid.fontScale ?? 1;
+    const hPx = basePx(h, BASE_GRID.rowHeight) * (1 + Math.max(0, f - 1) * FONT_SHARE);
+    const wPx = basePx(w, BASE_GRID.snapX);
+    return [cellsFor(wPx, grid.snapX ?? grid.rowHeight, grid.gap), cellsFor(hPx, grid.rowHeight, grid.gap)];
+}
+
 /** Side measurements of a part, shown in the header of its main widget. */
 const SIDE_SLOTS = ['HUMIDITY', 'ELECTRIC_POWER', 'CONSUMPTION', 'VALVE', 'CO2', 'PM25'] as const;
 
@@ -671,6 +706,8 @@ export interface BuildDeviceInsertOptions {
     title?: string;
     /** Title of a tile inside a group, e.g. a translated `labelKey`. Default: the labelKey; repeated titles get numbered. */
     titleFor?: (s: WidgetSuggestion) => string;
+    /** The grid of the target layout: sizes are converted to it (sizeOnGrid). Default: the base grid. */
+    grid?: InsertGrid;
 }
 
 /** What the chosen suggestions turn into: one widget, or a group of several. */
@@ -812,6 +849,14 @@ export function buildDeviceInsert(
         });
     }
 
+    // Sizes in cells of the target grid.
+    if (opts.grid) {
+        tiles = tiles.map((s) => {
+            const [w, h] = sizeOnGrid(s.w, s.h, opts.grid);
+            return { ...s, w, h };
+        });
+    }
+
     const toWidget = (s: WidgetSuggestion, i: number, gridPos: WidgetConfig['gridPos'], t: string): WidgetConfig => {
         const w: WidgetConfig = {
             id: `dev-child-${i}`,
@@ -859,14 +904,16 @@ export function buildDeviceInsert(
         return toWidget(s, i, gridPos, childTitles[i]);
     });
     const defId = 'dev-def';
+    // One cell of inset on the right, two rows for the title bar (on the base grid).
+    const [insetW, titleH] = sizeOnGrid(1, 2, opts.grid);
     return {
         widget: {
             id: 'dev-group',
             type: 'group',
             title,
             datapoint: '',
-            // One cell of inset on the right, two rows for the title bar; the group hugs its children anyway.
-            gridPos: { x: 0, y: 0, w: maxW + 1, h: maxH + 2 },
+            // The group hugs its children anyway.
+            gridPos: { x: 0, y: 0, w: maxW + insetW, h: maxH + titleH },
             options: { defId },
         },
         groupDefs: { [defId]: children },

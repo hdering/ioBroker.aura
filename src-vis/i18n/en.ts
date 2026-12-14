@@ -2977,6 +2977,8 @@ export const en: Record<TranslationKey, string> = {
     'deviceAssist.part.enum': 'Choice',
     'deviceAssist.part.electricity': 'Energy',
     'deviceAssist.part.voltage': 'Voltage',
+    'deviceAssist.part.presence': 'Presence',
+    'deviceAssist.part.motionState': 'Motion type',
     'deviceAssist.part.buttonAction': 'Button press',
     'deviceAssist.part.fan': 'Fan',
     'deviceAssist.part.airPurifier': 'Air purifier',

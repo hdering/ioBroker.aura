@@ -43,8 +43,11 @@ import {
     suggestWidgets,
     type DeviceInsertMode,
     type DevicePlacement,
+    type InsertGrid,
     type WidgetSuggestion,
 } from '../../utils/deviceWidgetMap';
+import { useEffectiveSettings } from '../../hooks/useEffectiveSettings';
+import { useActiveLayoutId } from '../../contexts/ActiveLayoutContext';
 import { DeviceAssistPreview, isPreviewDefId } from './DeviceAssistPreview';
 import { instantiatePreset, commitPresetGroupDefs } from '../../utils/widgetExportImport';
 import { ConfigModal } from './ConfigModal';
@@ -183,6 +186,19 @@ export function DeviceAssistDialog({
     const adapters = useMemo(
         () => [...new Set(allDevices.map((d) => deviceInstance(d.id)))].sort((a, b) => a.localeCompare(b)),
         [allDevices],
+    );
+
+    // The layout's grid: the widgets are sized for it (#1098 — on a finer grid or with a larger
+    // font the base sizes came out too small).
+    const settings = useEffectiveSettings(useActiveLayoutId());
+    const grid: InsertGrid = useMemo(
+        () => ({
+            rowHeight: settings.gridRowHeight ?? 20,
+            snapX: settings.gridSnapX ?? settings.gridRowHeight ?? 20,
+            gap: settings.gridGap ?? 10,
+            fontScale: settings.fontScale ?? 1,
+        }),
+        [settings.gridRowHeight, settings.gridSnapX, settings.gridGap, settings.fontScale],
     );
 
     const partLabel = useCallback(
@@ -338,6 +354,7 @@ export function DeviceAssistDialog({
             orientation,
             title,
             titleFor: (s) => s.title ?? partLabel(s.labelKey),
+            grid,
         });
         const { widget, groupDefs } = instantiatePreset({ id: 'device-assist', name: d.name, ...built });
         widget.gridPos = { ...widget.gridPos, x: 0, y: 9999 };
@@ -632,6 +649,7 @@ export function DeviceAssistDialog({
                   orientation,
                   title: groupTitle.trim() || selected.name,
                   titleFor: (s) => s.title ?? partLabel(s.labelKey),
+                  grid,
               })
             : null;
 

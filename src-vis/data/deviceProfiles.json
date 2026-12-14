@@ -23,9 +23,11 @@
             "ignore": ["^color_xy\\.", "_(move|step)$"],
             "optional": ["^device_temperature$"],
             "parts": [
-                { "kind": "buttonAction", "type": "enum", "states": { "ACTUAL": "action", "BATTERY": "battery", "UNREACH": "available" } }
+                { "kind": "buttonAction", "type": "enum", "states": { "ACTUAL": "action", "BATTERY": "battery", "UNREACH": "available" } },
+                { "kind": "presence", "type": "motion", "states": { "ACTUAL": "presence", "BATTERY": "battery", "UNREACH": "available" } },
+                { "kind": "motionState", "type": "enum", "states": { "ACTUAL": "motion_state" }, "optional": true }
             ],
-            "note": "Every zigbee device; a profile for one model goes above it. action = what a remote or wireless button did last (single/double/hold ...), the single/double/... flags are role button and stay out; device_temperature = the chip's own temperature (diagnostics); color_xy.x/y = the colour in CIE coordinates next to color_rgb, *_move/*_step = relative commands (#1098: WXKG11LM, ZB-RGBCW)"
+            "note": "Every zigbee device; a profile for one model goes above it. action = what a remote or wireless button did last (single/double/hold ...), the single/double/... flags are role button and stay out; presence/motion_state = presence sensors (ZG-204ZM: role state only, the detector found nothing); device_temperature = the chip's own temperature (diagnostics); color_xy.x/y = the colour in CIE coordinates next to color_rgb, *_move/*_step = relative commands (#1098: WXKG11LM, ZB-RGBCW, ZG-204ZM)"
         },
         {
             "adapter": "fullybrowser",

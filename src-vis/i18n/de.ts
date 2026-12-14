@@ -3011,6 +3011,8 @@ export const de = {
     'deviceAssist.part.enum': 'Auswahl',
     'deviceAssist.part.electricity': 'Energie',
     'deviceAssist.part.voltage': 'Spannung',
+    'deviceAssist.part.presence': 'Anwesenheit',
+    'deviceAssist.part.motionState': 'Bewegungsart',
     'deviceAssist.part.buttonAction': 'Tastendruck',
     'deviceAssist.part.fan': 'Ventilator',
     'deviceAssist.part.airPurifier': 'Luftreiniger',

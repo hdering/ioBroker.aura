@@ -139,6 +139,13 @@ const MAX_SETTINGS = 6;
  */
 const SETUP_SETTING = /^(ButtonType|ButtonReverse|InputType|InputMode|InitialState|HEATING_COOLING|WP_OPTIONS)$/i;
 
+/**
+ * Tuning of a sensor, set once and left (zigbee presence sensors: `static_detection_sensitivity`
+ * 0…10, `static_detection_distance` 0…6 m, role `level`): a setting, no slider — as one it was
+ * the main function of a ZG-204ZM presence sensor (#1098).
+ */
+const TUNING_SETTING = /sensitivity|_distance$/i;
+
 /** Named choices of a state (common.states, either spelling), at least two. */
 function hasChoices(states: unknown): boolean {
     if (typeof states === 'string') return states.split(';').filter((p) => p.includes(':')).length >= 2;
@@ -161,6 +168,7 @@ function isSetting(id: string, obj: DetectObject | undefined): boolean {
     if (/^(button|switch|indicator|value)(\.|$)/.test(role)) return false;
     if (c.type === 'number' && /^level(\.timer(\..*)?)?$/.test(role) && TIME_UNITS.has(String(c.unit ?? '')))
         return true;
+    if (c.type === 'number' && /^level$/.test(role) && TUNING_SETTING.test(name)) return true;
     return (c.type === 'string' || c.type === 'number') && hasChoices(c.states);
 }
 
@@ -209,6 +217,7 @@ function detectable(objects: Record<string, DetectObject>): Record<string, Detec
             // is a setting of the switch, no slider: as one it took the switch as its ON slot,
             // and the plug was no socket any more (#1098, BlitzWolf BW-SHP15).
             if (/^level(\.timer(\..*)?)?$/.test(role) && TIME_UNITS.has(String(obj.common?.unit ?? ''))) continue;
+            if (role === 'level' && TUNING_SETTING.test(id.slice(id.lastIndexOf('.') + 1))) continue;
             if (CONTROL_ROLE.test(role)) {
                 if (obj.common?.write === false) continue;
                 if (IGNORED_STATE_NAME.test(id.slice(id.lastIndexOf('.') + 1))) continue;
@@ -606,11 +615,15 @@ export function detectDevices(
             parts.push({
                 type: profile.type,
                 mainId: stateId,
-                states: [{ name: 'ACTUAL', id: stateId, role: st.common?.role, required: true, indicator: false }],
+                states: [
+                    { name: 'ACTUAL', id: stateId, role: st.common?.role, required: true, indicator: false },
+                    ...maintenanceFlags(allObjects, rootId),
+                ],
             });
         }
 
         mergeVirtualChannels(allObjects, rootId, parts);
+        addThermostatHumidity(allObjects, parts);
         dropColourTwins(parts);
         nameElectricity(parts);
         const profile = profiles.get(rootId);
@@ -692,12 +705,13 @@ export function detectDevices(
  * A numeric ACTUAL is matched on the bare role `value`: any number below the device will do
  * (zigbee `link_quality`, 0…255, became the actual value of a 0…43200 s countdown). When
  * both states name their range and the ranges differ, the ACTUAL is no feedback of the SET
- * and leaves the part.
+ * and leaves the part. Only for the bare role: a thermostat's `value.temperature` (-10…50)
+ * is its room temperature whatever the setpoint's range (4.5…30) — it was dropped (#1098).
  */
 function dropForeignActual(objects: Record<string, DetectObject>, states: DetectedState[]): void {
     const set = states.find((s) => s.name === 'SET');
     const actual = states.find((s) => s.name === 'ACTUAL');
-    if (!set || !actual) return;
+    if (!set || !actual || actual.role !== 'value') return;
     const a = objects[set.id]?.common;
     const b = objects[actual.id]?.common;
     if (a?.type !== 'number' || b?.type !== 'number') return;
@@ -706,6 +720,39 @@ function dropForeignActual(objects: Record<string, DetectObject>, states: Detect
     const ra = range(a);
     const rb = range(b);
     if (ra && rb && ra !== rb) states.splice(states.indexOf(actual), 1);
+}
+
+/**
+ * Status flags of a Homematic device from its maintenance channel (`0.LOW_BAT`, `0.UNREACH`),
+ * for a part the channel type adds (a reading the detector never saw has none of its own).
+ */
+function maintenanceFlags(all: Record<string, DetectObject>, rootId: string): DetectedState[] {
+    const out: DetectedState[] = [];
+    for (const [slot, names] of [
+        ['LOWBAT', ['LOW_BAT', 'LOWBAT']],
+        ['UNREACH', ['UNREACH']],
+    ] as const) {
+        const id = names.map((n) => `${rootId}.0.${n}`).find((k) => all[k]?.type === 'state');
+        if (id) out.push({ name: slot, id, role: all[id].common?.role, required: false, indicator: true });
+    }
+    return out;
+}
+
+/**
+ * The humidity next to a thermostat's room temperature that carries no role (Homematic
+ * HM-CC-VG-1 and HM-CC-RT-DN groups: `1.ACTUAL_HUMIDITY`, %) — the detector's HUMIDITY slot
+ * wants one (#1098).
+ */
+function addThermostatHumidity(all: Record<string, DetectObject>, parts: DetectedPart[]): void {
+    for (const part of parts) {
+        if (part.type !== 'thermostat' || partState(part, 'HUMIDITY')) continue;
+        const set = partState(part, 'SET') ?? partState(part, 'SET_HEATING');
+        if (!set) continue;
+        const id = `${parentId(set.id)}.ACTUAL_HUMIDITY`;
+        const c = all[id]?.common;
+        if (all[id]?.type !== 'state' || c?.type !== 'number' || c.unit !== '%') continue;
+        part.states.push({ name: 'HUMIDITY', id, role: c.role, required: false, indicator: false });
+    }
 }
 
 /** Light parts that carry a colour. */

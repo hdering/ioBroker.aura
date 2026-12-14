@@ -806,5 +806,15 @@ console.log('\nadapter rules');
     valid('enum valid', { ...mode, id: 'x', gridPos: { x: 0, y: 0, w: 8, h: 4 }, title: 'x' });
 }
 
+// ── sizes on the target grid (#1098) ──
+eq('size: the base grid keeps the cells', M.sizeOnGrid(8, 9, { rowHeight: 20, gap: 10 }), [8, 9]);
+eq('size: no grid keeps the cells', M.sizeOnGrid(8, 9), [8, 9]);
+eq('size: a 10/5 grid needs more cells for the same px', M.sizeOnGrid(8, 9, { rowHeight: 10, gap: 5 }), [16, 18]);
+eq(
+    'size: font scale 1.3 adds rows, not columns',
+    M.sizeOnGrid(8, 9, { rowHeight: 20, gap: 10, fontScale: 1.3 }),
+    [8, 11],
+);
+
 console.log(failed ? `\n${failed} FAILED` : '\nall passed');
 process.exit(failed ? 1 : 0);

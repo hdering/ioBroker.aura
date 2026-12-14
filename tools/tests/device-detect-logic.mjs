@@ -844,5 +844,118 @@ console.log('\nadd-on value check');
     }
 }
 
+// ── #1098: HmIP-SLO light sensor, ZG-204ZM presence sensor, HM-CC-VG-1 thermostat group ──
+{
+    const tree = (root, rootCommon = {}, rootNative = {}) => {
+        const o = { [root]: { _id: root, type: 'device', common: { name: 'dev', ...rootCommon }, native: rootNative } };
+        const ch = (n, type) =>
+            (o[`${root}.${n}`] = {
+                _id: `${root}.${n}`,
+                type: 'channel',
+                common: { name: `c${n}` },
+                native: { TYPE: type },
+            });
+        const s = (name, role, type, common = {}) =>
+            (o[`${root}.${name}`] = {
+                _id: `${root}.${name}`,
+                type: 'state',
+                common: { name, ...(role ? { role } : {}), type, read: true, write: false, ...common },
+                native: {},
+            });
+        return { o, ch, s };
+    };
+    {
+        const { o, ch, s } = tree('hm-rpc.1.0012ABC', {}, { TYPE: 'HmIP-SLO' });
+        ch(0, 'MAINTENANCE');
+        ch(1, 'BRIGHTNESS_TRANSMITTER');
+        ch(2, 'COND_SWITCH_TRANSMITTER');
+        s('0.LOW_BAT', 'indicator.lowbat', 'boolean');
+        s('0.UNREACH', 'indicator.unreach', 'boolean');
+        s('0.OPERATING_VOLTAGE', 'value.voltage', 'number', { unit: 'V' });
+        for (const n of ['AVERAGE', 'CURRENT', 'HIGHEST', 'LOWEST']) {
+            s(`1.${n}_ILLUMINATION`, '', 'number', { unit: 'Lux', min: 0, max: 163830 });
+            s(`1.${n}_ILLUMINATION_STATUS`, '', 'number', { min: 0, max: 2 });
+        }
+        const [dev] = D.detectDevices(o);
+        eq(
+            'HmIP-SLO: the current illuminance, with battery and reachability',
+            dev?.parts.map((p) => [p.type, p.states.map((x) => `${x.name}=${x.id.split('.').slice(3).join('.')}`)]),
+            [['illuminance', ['ACTUAL=1.CURRENT_ILLUMINATION', 'LOWBAT=0.LOW_BAT', 'UNREACH=0.UNREACH']]],
+        );
+    }
+    {
+        const { o, s } = tree('zigbee.0.a4c1380', { type: 'ZG-204ZM' });
+        s('available', 'indicator.reachable', 'boolean');
+        s('battery', 'value.battery', 'number', { unit: '%', min: 0, max: 100 });
+        s('device_query', 'button', 'boolean', { read: false, write: true });
+        s('fading_time', 'level', 'number', { write: true, unit: 's', min: 0, max: 28800 });
+        s('illuminance_raw', 'value.brightness', 'number', { unit: 'lx' });
+        s('indicator', 'state', 'boolean', { write: true });
+        s('link_quality', 'value', 'number', { min: 0, max: 255 });
+        s('motion_detection_mode', 'state', 'string', {
+            write: true,
+            states: { only_pir: 'only_pir', pir_and_radar: 'pir_and_radar', only_radar: 'only_radar' },
+        });
+        s('motion_detection_sensitivity', 'level', 'number', { write: true, unit: 'x', min: 0, max: 10 });
+        s('motion_state', 'state', 'string', {
+            states: { none: 'none', large: 'large', small: 'small', static: 'static' },
+        });
+        s('msg_from_zigbee', 'state', 'string');
+        s('presence', 'state', 'boolean');
+        s('send_payload', 'state', 'string', { write: true });
+        s('static_detection_distance', 'level', 'number', { write: true, unit: 'm', min: 0, max: 6 });
+        s('static_detection_sensitivity', 'level', 'number', { write: true, unit: 'x', min: 0, max: 10 });
+        const [dev] = D.detectDevices(o);
+        eq(
+            'ZG-204ZM: presence first, motion type unticked, illuminance; tuning only as settings',
+            dev.parts.map((p) => [p.type, p.kind ?? null, p.mainId.split('.').pop(), !!p.optional]),
+            [
+                ['motion', 'presence', 'presence', false],
+                ['enum', 'motionState', 'motion_state', true],
+                ['illuminance', null, 'illuminance_raw', false],
+                ['setting', null, 'fading_time', true],
+                ['setting', null, 'motion_detection_mode', true],
+                ['setting', null, 'motion_detection_sensitivity', true],
+                ['setting', null, 'static_detection_distance', true],
+                ['setting', null, 'static_detection_sensitivity', true],
+            ],
+        );
+        const main = M.suggestWidgets(dev, o, 'combined').find((w) => w.datapoint.endsWith('.presence'));
+        eq(
+            'ZG-204ZM: presence as a motion sensor tile',
+            [main?.type, main?.options.sensorType],
+            ['binarysensor', 'motion'],
+        );
+    }
+    {
+        const { o, ch, s } = tree('hm-rpc.0.INT0000001', {}, { TYPE: 'HM-CC-VG-1' });
+        ch(0, 'MAINTENANCE');
+        ch(1, 'CLIMATECONTROL_RT_TRANSCEIVER');
+        ch(2, 'SHUTTER_CONTACT');
+        s('0.LOWBAT', 'indicator.lowbat', 'boolean');
+        s('0.UNREACH', 'indicator.unreach', 'boolean');
+        s('1.ACTUAL_HUMIDITY', '', 'number', { unit: '%', min: 0, max: 99 });
+        s('1.ACTUAL_TEMPERATURE', 'value.temperature', 'number', { unit: '°C', min: -10, max: 50 });
+        s('1.BOOST_MODE', 'switch.mode.boost', 'boolean', { read: false, write: true });
+        s('1.CONTROL_MODE', 'indicator', 'number', { min: 0, max: 3 });
+        s('1.MANU_MODE', 'level.temperature', 'number', { read: false, write: true, unit: '°C' });
+        s('1.SET_TEMPERATURE', 'level.temperature', 'number', { write: true, unit: '°C', min: 4.5, max: 30 });
+        s('2.STATE', 'sensor.window', 'boolean');
+        const [dev] = D.detectDevices(o);
+        const th = dev.parts.find((p) => p.type === 'thermostat');
+        eq(
+            'HM-CC-VG-1: room temperature and humidity stay with the thermostat despite other ranges',
+            ['ACTUAL', 'HUMIDITY'].map((n) =>
+                th?.states
+                    .find((x) => x.name === n)
+                    ?.id.split('.')
+                    .slice(3)
+                    .join('.'),
+            ),
+            ['1.ACTUAL_TEMPERATURE', '1.ACTUAL_HUMIDITY'],
+        );
+    }
+}
+
 console.log(failed ? `\n${failed} FAILED` : '\nall passed');
 process.exit(failed ? 1 : 0);
