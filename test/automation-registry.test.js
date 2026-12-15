@@ -174,6 +174,67 @@ test('multi-section layout names the section', () => {
     assert.strictEqual(items[0].location.sectionSlug, 'unten');
 });
 
+test('free items (Admin › Schaltzentrale) get location free', () => {
+    const w = W('free-1', 'timer', { stateBaseId: 'aura.0.timers.fr', targetDp: 'x.0.a' }, { title: 'Ohne Widget' });
+    const { items } = collectAutomations({ ...trees([]), free: [w] }, live({ fr: { targetDp: 'x.0.a' } }));
+    assert.strictEqual(items.length, 1);
+    assert.deepStrictEqual(items[0].location, { free: true, widgetId: 'free-1' });
+    assert.strictEqual(items[0].title, 'Ohne Widget');
+});
+
+test('released scripts: name, missing script unpublished', () => {
+    const { items } = collectAutomations(
+        trees([]),
+        live(
+            {},
+            {},
+            {
+                scripts: [
+                    { id: 'script.js.common.Rollo' },
+                    { id: 'script.js.Heizung', name: 'Heizung aus' },
+                    { id: 'script.js.gone' },
+                ],
+                scriptNames: new Map([
+                    ['script.js.common.Rollo', 'Rollläden nach Sonne'],
+                    ['script.js.Heizung', 'Heizung'],
+                ]),
+            },
+        ),
+    );
+    assert.strictEqual(items.length, 3);
+    assert.ok(items.every((i) => i.kind === 'script'));
+    assert.strictEqual(items[0].title, 'Rollläden nach Sonne');
+    assert.strictEqual(items[1].title, 'Heizung aus', 'own name wins');
+    assert.strictEqual(items[2].published, false);
+    assert.strictEqual(items[2].title, 'gone');
+});
+
+test('parseAutomationConfig drops junk', () => {
+    const { parseAutomationConfig } = require('../lib/automationConfig');
+    const c = parseAutomationConfig(
+        JSON.stringify({
+            scripts: [
+                { id: 'script.js.a' },
+                { id: 'script.js.a' },
+                { id: 'hm.0.x' },
+                { id: 'script.js.b', name: ' B ' },
+            ],
+            items: [
+                { id: 'f1', type: 'timer' },
+                { id: 'f1', type: 'timer' },
+                { id: 'f2', type: 'value' },
+                { type: 'countdown' },
+            ],
+        }),
+    );
+    assert.deepStrictEqual(c.scripts, [{ id: 'script.js.a' }, { id: 'script.js.b', name: 'B' }]);
+    assert.deepStrictEqual(
+        c.items.map((i) => i.id),
+        ['f1'],
+    );
+    assert.deepStrictEqual(parseAutomationConfig('{broken'), { scripts: [], items: [] });
+});
+
 test('builder writes once per change', async () => {
     const writes = [];
     const pending = [];

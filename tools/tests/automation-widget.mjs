@@ -81,6 +81,10 @@ const registry = {
 const nextRun = JSON.stringify({ ts: now + 3600_000, eventId: 'e1', label: 'Abends', value: true, source: 'event' });
 const serverState = {
     [`${NS}.automations.registry`]: JSON.stringify(registry),
+    // Fixed here: against a connected dev server the live pause of the instance would leak in.
+    [`${NS}.automations.pauseAll`]: false,
+    [`${NS}.automations.pauseUntil`]: 0,
+    [`${NS}.automations.pauseSnapshot`]: '[]',
     [`${NS}.timers.k1.enabled`]: false,
     [`${NS}.timers.k1.nextRun`]: nextRun,
     [`${NS}.timers.s1.enabled`]: true,
@@ -364,6 +368,86 @@ check(
     'allowPause false: no ⋯, no "Alle pausieren"',
     (await page.locator('[data-testid="automation-more"]').count()) === 0 &&
         (await page.locator('[data-testid="automation-pause-all"]').count()) === 0,
+);
+
+// ── Released scripts and items without a widget (#1096 phase 3) ─────────────
+const registry3 = {
+    v: 1,
+    items: [
+        {
+            kind: 'script',
+            key: 'script.js.Rollo',
+            title: 'Rollos',
+            targets: ['script.js.Rollo'],
+            room: '',
+            location: { free: true },
+            published: true,
+        },
+        {
+            kind: 'script',
+            key: 'script.js.gone',
+            title: 'gone',
+            targets: ['script.js.gone'],
+            room: '',
+            location: { free: true },
+            published: false,
+        },
+        {
+            kind: 'timer',
+            key: 'f1',
+            title: 'Terrasse',
+            targets: ['demo.t'],
+            room: '',
+            location: { free: true, widgetId: 'free-1' },
+            published: true,
+            events: 1,
+        },
+    ],
+};
+await page.evaluate(() => window.__auraShot.mockSendTo({ setScriptEnabled: { ok: true } }));
+await show([automation()], {
+    [`${NS}.automations.registry`]: JSON.stringify(registry3),
+    'script.js.Rollo': true,
+    [`${NS}.timers.f1.enabled`]: true,
+    [`${NS}.automations.pauseAll`]: false,
+});
+const scriptHead = await page.locator('[data-testid="automation-group"] > div:first-child').allTextContents();
+check('scripts get their own group', scriptHead.includes('Skripte'), scriptHead.join('|'));
+const rolloRow = rows.filter({ hasText: 'Rollos' });
+check(
+    'running script row',
+    (await rolloRow.textContent()).includes('Läuft') &&
+        (await rolloRow.locator('[role="switch"]').getAttribute('aria-checked')) === 'true',
+);
+check(
+    'free entries say "ohne Widget"',
+    (await rows.filter({ hasText: 'Terrasse' }).textContent()).includes('ohne Widget'),
+);
+check(
+    'missing script greyed out',
+    (await rows.filter({ hasText: 'gone' }).textContent()).includes('Skript nicht gefunden'),
+);
+await rolloRow.locator('[role="switch"]').click();
+await page.waitForTimeout(300);
+const calls = await page.evaluate(() => window.__auraShot.sendToCalls());
+const call = (Array.isArray(calls) ? calls : []).find((c) => c.command === 'setScriptEnabled');
+check(
+    'script switch goes through setScriptEnabled',
+    call?.payload?.id === 'script.js.Rollo' && call?.payload?.enabled === false,
+    JSON.stringify(calls),
+);
+await page.evaluate(({ a, u, sn }) => window.__auraShot.mock({ [a]: true, [u]: 0, [sn]: '["script.js.Rollo"]' }), {
+    a: `${NS}.automations.pauseAll`,
+    u: `${NS}.automations.pauseUntil`,
+    sn: `${NS}.automations.pauseSnapshot`,
+});
+await page
+    .waitForFunction(() => document.body.textContent.includes('Pausiert bis auf Weiteres'), null, { timeout: 5000 })
+    .catch(() => {});
+check(
+    'script stopped by "pause all" says so',
+    (await rolloRow.textContent()).includes('Pausiert bis auf Weiteres'),
+    await rolloRow.textContent(),
 );
 
 check('no page errors', pageErrors.length === 0, pageErrors.join(' | '));

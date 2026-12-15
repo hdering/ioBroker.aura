@@ -79,6 +79,7 @@ const { speechBaseFor } = require('./lib/speechBase');
 const { createStatusDiscovery } = require('./lib/statusDiscovery');
 const { createStateUsages } = require('./lib/stateUsages');
 const { createAutomationRegistry } = require('./lib/automationRegistry');
+const { parseAutomationConfig } = require('./lib/automationConfig');
 const {
     globalPauseExpired,
     nextWithPause,
@@ -1212,6 +1213,8 @@ class Aura extends utils.Adapter {
         this._stateUsages = undefined;
         /** @type {ReturnType<typeof createAutomationRegistry> | undefined} Schaltzentrale registry, see _initAutomationRegistry */
         this._automationRegistry = undefined;
+        /** @type {import('./lib/automationConfig').AutomationConfig | undefined} config.automations (#1096 phase 3) */
+        this._automationConfig = undefined;
         /** @type {{ active: boolean, until: number }} pause of all timers (#1096), see _setAutomationPause */
         this._automationPause = { active: false, until: 0 };
         /** @type {ReturnType<typeof createAutoListSync> | undefined} dynamic list sync, see _initAutoListSync */
@@ -1258,6 +1261,13 @@ class Aura extends utils.Adapter {
                 await this._announcements.load(state.val);
                 return;
             }
+        }
+
+        // Admin › Schaltzentrale (#1096 phase 3): released scripts, timers/countdowns without a widget
+        if (state && id === `${this.namespace}.config.automations`) {
+            this._automationConfig = parseAutomationConfig(state.val);
+            this._automationRegistry?.schedule();
+            return;
         }
 
         // Schaltzentrale (#1096): pause every timer, optionally until a time
@@ -5146,6 +5156,18 @@ class Aura extends utils.Adapter {
             },
             native: {},
         });
+        await this.setObjectNotExistsAsync('config.automations', {
+            type: 'state',
+            common: {
+                name: 'Released scripts and timers/countdowns without a widget (JSON, edited in Admin → Schaltzentrale)',
+                type: 'string',
+                role: 'json',
+                read: true,
+                write: true,
+                def: '',
+            },
+            native: {},
+        });
         await this.setObjectNotExistsAsync('config.announcements', {
             type: 'state',
             common: {
@@ -6069,6 +6091,19 @@ class Aura extends utils.Adapter {
             },
             native: {},
         });
+        await this.extendObjectAsync('automations.pauseSnapshot', {
+            type: 'state',
+            common: {
+                name: 'Scripts stopped by "pause all"',
+                desc: 'JSON list of the released scripts that were running when the pause began; started again when it ends',
+                type: 'string',
+                role: 'json',
+                read: true,
+                write: false,
+                def: '[]',
+            },
+            native: {},
+        });
         const pauseAll = await this.getStateAsync('automations.pauseAll').catch(() => null);
         const pauseUntil = await this.getStateAsync('automations.pauseUntil').catch(() => null);
         this._automationPause = {
@@ -6077,15 +6112,36 @@ class Aura extends utils.Adapter {
         };
         this.subscribeStates('automations.pauseAll');
         this.subscribeStates('automations.pauseUntil');
+        this.subscribeStates('config.automations');
+        try {
+            const st = await this.getStateAsync('config.automations');
+            this._automationConfig = parseAutomationConfig(st ? st.val : '');
+        } catch {
+            this._automationConfig = parseAutomationConfig('');
+        }
         this._automationRegistry = createAutomationRegistry({
             readConfig: async () => {
-                const [dashboard, groupDefs, popupConfig] = await Promise.all(
-                    ['config.dashboard', 'config.group-defs', 'config.popup-config'].map(async (id) => {
-                        const st = await this.getStateAsync(id);
-                        return st ? st.val : null;
-                    }),
+                const [dashboard, groupDefs, popupConfig, automations] = await Promise.all(
+                    ['config.dashboard', 'config.group-defs', 'config.popup-config', 'config.automations'].map(
+                        async (id) => {
+                            const st = await this.getStateAsync(id);
+                            return st ? st.val : null;
+                        },
+                    ),
                 );
-                return { dashboard, groupDefs, popupConfig };
+                return { dashboard, groupDefs, popupConfig, automations };
+            },
+            scriptNames: async (ids) => {
+                const names = new Map();
+                for (const id of ids) {
+                    /** @type {any} */
+                    const obj = await this.getForeignObjectAsync(id).catch(() => null);
+                    if (!obj || obj.type !== 'script') continue;
+                    const n = obj.common && obj.common.name;
+                    const label = typeof n === 'string' ? n : n && (n.de || n.en || Object.values(n)[0]);
+                    names.set(id, label || id.split('.').pop());
+                }
+                return names;
             },
             live: () => {
                 const timers = new Map();
@@ -6682,11 +6738,56 @@ class Aura extends utils.Adapter {
 
     /** Stores and acknowledges the global pause, then moves every nextRun. */
     async _writeAutomationPause(active, until) {
+        const was = !!this._automationPause?.active;
         this._automationPause = { active, until };
+        if (was !== active) await this._pauseReleasedScripts(active);
         if (active) for (const widgetId of this._timerState.keys()) this._staggerWriter?.cancel(`timer:${widgetId}`);
         await this.setStateAsync('automations.pauseAll', active, true).catch(() => {});
         await this.setStateAsync('automations.pauseUntil', until, true).catch(() => {});
         for (const widgetId of this._timerState.keys()) this._timerScheduleNextRefresh(widgetId);
+    }
+
+    /**
+     * "Pause all" also stops the scripts released in Admin › Schaltzentrale (#1096 phase 3)
+     * and starts again exactly those that were running — remembered in
+     * automations.pauseSnapshot, so a restart in between loses nothing.
+     *
+     * @param {boolean} pause true = the pause starts, false = it ends
+     */
+    async _pauseReleasedScripts(pause) {
+        try {
+            if (pause) {
+                const stopped = [];
+                for (const sc of this._automationConfig?.scripts || []) {
+                    /** @type {any} */
+                    const obj = await this.getForeignObjectAsync(sc.id).catch(() => null);
+                    if (!obj || obj.type !== 'script' || obj.common?.enabled !== true) continue;
+                    await this.extendForeignObjectAsync(sc.id, { common: { enabled: false } });
+                    stopped.push(sc.id);
+                }
+                await this.setStateAsync('automations.pauseSnapshot', JSON.stringify(stopped), true);
+                if (stopped.length) this.log.info(`[automations] paused scripts: ${stopped.join(', ')}`);
+                return;
+            }
+            const st = await this.getStateAsync('automations.pauseSnapshot');
+            let ids = [];
+            try {
+                ids = st && st.val ? JSON.parse(String(st.val)) : [];
+            } catch {
+                ids = [];
+            }
+            for (const id of Array.isArray(ids) ? ids : []) {
+                if (typeof id !== 'string' || !id.startsWith('script.js.')) continue;
+                /** @type {any} */
+                const obj = await this.getForeignObjectAsync(id).catch(() => null);
+                if (!obj || obj.type !== 'script') continue;
+                await this.extendForeignObjectAsync(id, { common: { enabled: true } });
+            }
+            await this.setStateAsync('automations.pauseSnapshot', '[]', true);
+            if (ids.length) this.log.info(`[automations] started scripts again: ${ids.join(', ')}`);
+        } catch (e) {
+            this.log.warn(`[automations] scripts not ${pause ? 'paused' : 'started again'}: ${e.message}`);
+        }
     }
 
     async _timerTickWidget(widgetId, entry, now, dayKey, winStart) {

@@ -4,7 +4,7 @@
  * of the dashboard with the place its widget sits. Pure helpers, no React.
  */
 
-export type AutomationKind = 'timer' | 'countdown';
+export type AutomationKind = 'timer' | 'countdown' | 'script';
 
 /** Where the widget of an entry sits. Tab fields for a tab, popup fields for a popup view. */
 export interface AutomationLocation {
@@ -20,6 +20,8 @@ export interface AutomationLocation {
     tabSlug?: string;
     popupId?: string;
     popup?: string;
+    /** Admin › Schaltzentrale (#1096 phase 3): a timer/countdown without a widget, or a released script. */
+    free?: boolean;
     /** Title of the device card the widget is a child of. */
     card?: string;
     widgetId?: string;
@@ -46,7 +48,7 @@ export type AutomationGroupBy = 'kind' | 'room' | 'location' | 'none';
 /** Which rows the list starts with: all, or only switched-on timers and running/paused countdowns. */
 export type AutomationFilter = 'all' | 'active';
 
-export const AUTOMATION_KINDS: readonly AutomationKind[] = ['timer', 'countdown'];
+export const AUTOMATION_KINDS: readonly AutomationKind[] = ['timer', 'countdown', 'script'];
 
 const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 
@@ -67,9 +69,9 @@ export function parseRegistry(raw: unknown): AutomationItem[] {
     for (const it of items) {
         if (!it || typeof it !== 'object') continue;
         const r = it as Record<string, unknown>;
-        if ((r.kind !== 'timer' && r.kind !== 'countdown') || !str(r.key)) continue;
+        if (!AUTOMATION_KINDS.includes(r.kind as AutomationKind) || !str(r.key)) continue;
         out.push({
-            kind: r.kind,
+            kind: r.kind as AutomationKind,
             key: str(r.key),
             title: str(r.title),
             targets: Array.isArray(r.targets) ? r.targets.filter((x): x is string => typeof x === 'string') : [],
@@ -91,8 +93,9 @@ export function tabRoute(loc: AutomationLocation | null): string | null {
 }
 
 /** "Wohnen · Lampe 1", "Erdgeschoss › Wohnen", "Popup Licht" — coarse to fine, empty parts left out. */
-export function locationText(loc: AutomationLocation | null, popupLabel: string): string {
+export function locationText(loc: AutomationLocation | null, popupLabel: string, freeLabel = ''): string {
     if (!loc) return '';
+    if (loc.free) return freeLabel;
     const parts: string[] = [];
     if (loc.popup !== undefined || loc.popupId) parts.push(`${popupLabel} ${loc.popup || loc.popupId || ''}`.trim());
     else {
@@ -121,7 +124,7 @@ export interface AutomationGroup {
 export function groupItems(
     items: AutomationItem[],
     groupBy: AutomationGroupBy,
-    labels: { kind: Record<AutomationKind, string>; none: string; popup: string; untitled: string },
+    labels: { kind: Record<AutomationKind, string>; none: string; popup: string; untitled: string; free?: string },
 ): AutomationGroup[] {
     const sortItems = (list: AutomationItem[]) =>
         [...list].sort(
@@ -134,7 +137,7 @@ export function groupItems(
     const keyOf = (it: AutomationItem): string => {
         if (groupBy === 'kind') return it.kind;
         if (groupBy === 'room') return it.room;
-        return locationText(it.location ? { ...it.location, card: undefined } : null, labels.popup);
+        return locationText(it.location ? { ...it.location, card: undefined } : null, labels.popup, labels.free);
     };
     for (const it of items) {
         const k = keyOf(it);
@@ -158,6 +161,8 @@ export function groupItems(
 /** State ids an entry's row shows live. */
 export function liveIds(ns: string, item: AutomationItem): string[] {
     if (!item.published) return [];
+    // A script's own state mirrors common.enabled (javascript adapter).
+    if (item.kind === 'script') return [item.key];
     if (item.kind === 'timer')
         return ['enabled', 'nextRun', 'pausedUntil', 'skipNext'].map((s) => `${ns}.timers.${item.key}.${s}`);
     return ['state', 'endTs', 'remainingMs', 'durationMs'].map((s) => `${ns}.countdowns.${item.key}.${s}`);

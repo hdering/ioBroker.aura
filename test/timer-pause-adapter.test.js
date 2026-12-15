@@ -162,6 +162,28 @@ async function runUntil(a, h, m) {
         assert.strictEqual(await next(), null, 'paused without end: nothing planned');
     });
 
+    await test('pause all stops running released scripts and starts exactly those again', async () => {
+        const { a, states } = makeAdapter();
+        const objects = {
+            'script.js.on': { type: 'script', common: { enabled: true } },
+            'script.js.off': { type: 'script', common: { enabled: false } },
+        };
+        a._automationConfig = {
+            scripts: [{ id: 'script.js.on' }, { id: 'script.js.off' }, { id: 'script.js.gone' }],
+            items: [],
+        };
+        a.getForeignObjectAsync = async (id) => objects[id] ?? null;
+        a.extendForeignObjectAsync = async (id, o) => void (objects[id].common.enabled = o.common.enabled);
+        a.getStateAsync = async (id) => ({ val: states[id] });
+        await a._setAutomationPause('all', true);
+        assert.strictEqual(objects['script.js.on'].common.enabled, false);
+        assert.strictEqual(states['automations.pauseSnapshot'], '["script.js.on"]');
+        await a._setAutomationPause('all', false);
+        assert.strictEqual(objects['script.js.on'].common.enabled, true);
+        assert.strictEqual(objects['script.js.off'].common.enabled, false, 'was off before, stays off');
+        assert.strictEqual(states['automations.pauseSnapshot'], '[]');
+    });
+
     console.log(`timer-pause-adapter: ${n} tests passed`);
     process.exit(0);
 })().catch((e) => {

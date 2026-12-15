@@ -24,6 +24,7 @@ import {
     AppWindow,
     BellRing,
     Megaphone,
+    Workflow,
     BookOpen,
     Code2,
     AlertTriangle,
@@ -474,6 +475,7 @@ export function AdminLayout() {
         { to: '/admin/popups', label: t('admin.nav.popups'), icon: AppWindow },
         { to: '/admin/messages', label: t('admin.nav.messages'), icon: BellRing },
         { to: '/admin/announcements', label: t('admin.nav.announcements'), icon: Megaphone },
+        { to: '/admin/automations', label: t('admin.nav.automations'), icon: Workflow },
         ...(FEATURES.widgetDesigner
             ? [{ to: '/admin/widget-designer', label: t('admin.nav.widgetDesigner'), icon: Shapes }]
             : []),

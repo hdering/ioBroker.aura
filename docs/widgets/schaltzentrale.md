@@ -1,6 +1,6 @@
 # Schaltzentrale
 
-Alle Zeitschaltuhren und Countdowns des Dashboards in einer Liste, egal auf welchem Tab, in welchem Popup oder in welcher Gerätekarte ihr Widget liegt. Die Liste baut der Adapter, im Widget ist nichts einzurichten. Die Widgets Zeitschaltuhr und Countdown bleiben, wie sie sind.
+Alle Zeitschaltuhren und Countdowns des Dashboards in einer Liste, egal auf welchem Tab, in welchem Popup oder in welcher Gerätekarte ihr Widget liegt, dazu freigegebene Skripte. Die Liste baut der Adapter, im Widget ist nichts einzurichten. Die Widgets Zeitschaltuhr und Countdown bleiben, wie sie sind.
 
 | Nach Art | Nach Raum (`groupBy: room`) |
 | --- | --- |
@@ -12,6 +12,7 @@ Alle Zeitschaltuhren und Countdowns des Dashboards in einer Liste, egal auf welc
 | --- | --- | --- |
 | Zeitschaltuhr | nächste Schaltung, „Aus“ oder „Pausiert bis …“ | Schalter = Hauptschalter der Zeitschaltuhr; **⋯** = überspringen / pausieren |
 | Countdown | Zustand und Restzeit | Start / Pause / Weiter, **+** (5 Minuten länger), Stopp |
+| Skript | läuft / gestoppt | Schalter startet bzw. stoppt das Skript |
 | Ort (z. B. „Wohnen“) | Tab, Popup, Gerätekarte | antippen springt zum Tab |
 | Gerätekarte / Popup | eine Zeile je Gerät | |
 | **Geschützter Bereich** | liegt in einem Bereich oder Tab mit PIN | keine Bedienung, kein Name |
@@ -30,17 +31,28 @@ Alle Zeitschaltuhren und Countdowns des Dashboards in einer Liste, egal auf welc
 | --- | --- |
 | ![](./assets/schaltzentrale/dialog.png) | ![](./assets/schaltzentrale/alle-pausiert.png) |
 
-Countdowns laufen bei „Alle pausieren“ weiter.
+Countdowns laufen bei „Alle pausieren“ weiter. Freigegebene Skripte, die gerade laufen, werden gestoppt und am Ende der Pause wieder gestartet.
 
 Der Schalter wirkt wie der Hauptschalter im Widget selbst: Das Zeitschaltuhr-Widget übernimmt den Zustand beim nächsten Anzeigen.
 
 Bedienung schützen: Aktions-PIN des Widgets oder PIN von Bereich/Tab.
 
+## Admin › Schaltzentrale
+
+![](./assets/schaltzentrale/admin.png)
+
+| Bereich | |
+| --- | --- |
+| **Zeitschaltuhren und Countdowns ohne Widget** | **+ Zeitschaltuhr** / **+ Countdown**; Editor = Einstellungen des Widgets + das Widget selbst (Ereignisse dort anlegen). In der Schaltzentrale mit Ort „ohne Widget“ |
+| **Freigegebene Skripte** | Haken = in der Schaltzentrale schaltbar; optional eigener Name |
+
+Änderungen werden sofort gespeichert. Gespeichert in `aura.0.config.automations` (nicht in der Konfigurationssicherung).
+
 ## Einstellungen
 
 | Option | Standard | |
 | --- | --- | --- |
-| `kinds` | alle | `timer`, `countdown` |
+| `kinds` | alle | `timer`, `countdown`, `script` |
 | `groupBy` | `kind` | `kind` = Art, `room` = Raum des geschalteten Datenpunkts, `location` = Tab/Popup, `none` = eine Liste |
 | `filterMode` | `all` | Filter beim Öffnen: `all` oder `active` |
 | `showFilter` | `true` | Chips „Alle“ / „Aktiv“ |
@@ -49,7 +61,7 @@ Bedienung schützen: Aktions-PIN des Widgets oder PIN von Bereich/Tab.
 | `allowPause` | `true` | ⋯ je Zeitschaltuhr und „Alle pausieren“ |
 | `autoHeight` | `false` | Höhe folgt der Zahl der Einträge — siehe [Höhe an Inhalt anpassen](../einstellungen/editor#hohe-an-inhalt-anpassen) |
 
-„Aktiv“ = eingeschaltete, nicht pausierte Zeitschaltuhren und laufende oder angehaltene Countdowns.
+„Aktiv“ = eingeschaltete, nicht pausierte Zeitschaltuhren, laufende oder angehaltene Countdowns und laufende Skripte.
 
 ## Datenpunkte
 
@@ -57,6 +69,8 @@ Bedienung schützen: Aktions-PIN des Widgets oder PIN von Bereich/Tab.
 | --- | --- |
 | `aura.0.automations.registry` | alle Einträge mit Ort als JSON; schreibt der Adapter |
 | `aura.0.automations.pauseAll` | `true` = alle Zeitschaltuhren pausiert |
+| `aura.0.automations.pauseSnapshot` | von „Alle pausieren“ gestoppte Skripte (JSON) |
+| `aura.0.config.automations` | freigegebene Skripte, Einträge ohne Widget (JSON) |
 | `aura.0.automations.pauseUntil` | Ende der Pause (ms); Zeitpunkt in der Zukunft schreiben = pausieren bis dahin; `0` = ohne Ende |
 | `aura.0.timers.<key>.pausedUntil` | Pause einer Zeitschaltuhr bis (ms); `0` = keine |
 | `aura.0.timers.<key>.skipNext` | ausgelassene Schaltung `{ eventId, ts, source }` wie in `nextRun`; leer = keine |

@@ -1781,7 +1781,7 @@ export const WIDGET_OPTION_NOTES = {
     automation: {
         kinds: {
             description:
-                'Welche Arten die Schaltzentrale listet: Teilmenge von ["timer", "countdown"]. Leer/fehlt = alle — auch Arten, die später dazukommen.',
+                'Welche Arten die Schaltzentrale listet: Teilmenge von ["timer", "countdown", "script"]. "script" = in Admin › Schaltzentrale freigegebene Skripte. Leer/fehlt = alle — auch Arten, die später dazukommen.',
         },
         groupBy: {
             description:

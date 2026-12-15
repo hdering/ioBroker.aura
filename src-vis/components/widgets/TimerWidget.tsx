@@ -52,6 +52,7 @@ import { summarizeSpecialDays, type SpecialDaysSummary } from '../../utils/speci
 import { useDatapoint } from '../../hooks/useDatapoint';
 import { useTemplateStates } from '../../hooks/useTemplateValues';
 import { getStateDirect, subscribeStateDirect, useIoBroker } from '../../hooks/useIoBroker';
+import { useWidgetFlush } from '../../contexts/WidgetFlushContext';
 import { useTimerTargetMeta } from '../../hooks/useTimerTargetMeta';
 import { withTimerStatusItems } from '../../utils/headerItems';
 import {
@@ -418,6 +419,8 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
     // Changing the schedule or the master switch in the dashboard sits behind the
     // widget's PIN (options.actionPin) — it reaches the adapter's timer like a write.
     const pinGate = useWidgetPinGate();
+    // Admin › Schaltzentrale saves timers without a tab itself (#1096 phase 3).
+    const flush = useWidgetFlush() ?? flushDashboard;
     const writeTimerState = (patch: Partial<TimerInstanceState>) => {
         if (pinGate && !editMode) {
             void pinGate.guard(targetDp || 'sendTo:timerConfig', () => writeTimerStateNow(patch));
@@ -613,7 +616,7 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
         if (remoteEnabled !== null && remoteEnabled !== masterEnabled && remoteEnabled !== lastEnabledRef.current) {
             lastEnabledRef.current = remoteEnabled;
             writeTimerStateNow({ enabled: remoteEnabled });
-            if (!editMode) setTimeout(flushDashboard, 0);
+            if (!editMode) setTimeout(flush, 0);
             return;
         }
         if (lastEnabledRef.current !== masterEnabled) {
@@ -686,13 +689,13 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
 
     const toggleMaster = () => {
         writeTimerState({ enabled: !masterEnabled });
-        if (!editMode) setTimeout(flushDashboard, 0);
+        if (!editMode) setTimeout(flush, 0);
     };
 
     const toggleEvent = (eventId: string) => {
         const next = events.map((e) => (e.id === eventId ? { ...e, enabled: !e.enabled } : e));
         writeTimerState({ events: next });
-        if (!editMode) setTimeout(flushDashboard, 0);
+        if (!editMode) setTimeout(flush, 0);
     };
 
     // ── Modal state ─────────────────────────────────────────────────────────────
@@ -707,7 +710,7 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
             writeTimerState({ events: events.map((x) => (x.id === ev.id ? ev : x)) });
         }
         setEditing(null);
-        if (!editMode) setTimeout(flushDashboard, 0);
+        if (!editMode) setTimeout(flush, 0);
     };
 
     const deleteFromModal = () => {
@@ -715,7 +718,7 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
             writeTimerState({ events: events.filter((x) => x.id !== editing.id) });
         }
         setEditing(null);
-        if (!editMode) setTimeout(flushDashboard, 0);
+        if (!editMode) setTimeout(flush, 0);
     };
 
     const layout = config.layout ?? 'default';

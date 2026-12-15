@@ -23,12 +23,19 @@ import {
     PauseCircle,
     Play,
     Plus,
+    ScrollText,
     Square,
     Workflow,
     type LucideIcon,
 } from 'lucide-react';
 import { runGuarded, useWidgetPinGate } from '../../hooks/widgetPinGate';
-import { getStateDirect, setStateDirect, subscribeStateDirect, useIoBroker } from '../../hooks/useIoBroker';
+import {
+    getStateDirect,
+    sendToDirect,
+    setStateDirect,
+    subscribeStateDirect,
+    useIoBroker,
+} from '../../hooks/useIoBroker';
 import { useTemplateStates } from '../../hooks/useTemplateValues';
 import { useContentAutoHeight } from '../../hooks/useContentAutoHeight';
 import { useWidgetWriteLock } from '../../hooks/widgetWriteLock';
@@ -67,7 +74,9 @@ const REGISTRY_ID = `${NS}.automations.registry`;
 /** Pause of all timers (#1096 phase 2), main.js _setAutomationPause. */
 const PAUSE_ALL_ID = `${NS}.automations.pauseAll`;
 const PAUSE_UNTIL_ID = `${NS}.automations.pauseUntil`;
-const KIND_ICON: Record<AutomationKind, LucideIcon> = { timer: Clock, countdown: Hourglass };
+/** Released scripts "pause all" stopped (#1096 phase 3). */
+const PAUSE_SNAPSHOT_ID = `${NS}.automations.pauseSnapshot`;
+const KIND_ICON: Record<AutomationKind, LucideIcon> = { timer: Clock, countdown: Hourglass, script: ScrollText };
 /** Added by the +5 min button of a countdown, in seconds. */
 const EXTEND_SECONDS = 300;
 
@@ -138,7 +147,10 @@ export function AutomationWidget({ config, editMode }: WidgetProps) {
         () => (registry ?? []).filter((it) => kinds.includes(it.kind) && (showUnpublished || it.published)),
         [registry, kinds, showUnpublished],
     );
-    const ids = useMemo(() => [PAUSE_ALL_ID, PAUSE_UNTIL_ID, ...all.flatMap((it) => liveIds(NS, it))], [all]);
+    const ids = useMemo(
+        () => [PAUSE_ALL_ID, PAUSE_UNTIL_ID, PAUSE_SNAPSHOT_ID, ...all.flatMap((it) => liveIds(NS, it))],
+        [all],
+    );
     const live = useTemplateStates(ids);
 
     // A running countdown counts down once a second; nothing else needs a clock.
@@ -155,6 +167,14 @@ export function AutomationWidget({ config, editMode }: WidgetProps) {
     // Pause (#1096 phase 2): all timers until pauseUntil (0 = until resumed), or one timer.
     const globalPaused = live[PAUSE_ALL_ID]?.val === true;
     const globalUntil = globalPaused ? pauseTs(live[PAUSE_UNTIL_ID]?.val, now) : 0;
+    const pausedScripts = useMemo(() => {
+        try {
+            const v = JSON.parse(String(live[PAUSE_SNAPSHOT_ID]?.val ?? '[]')) as unknown;
+            return new Set(Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+        } catch {
+            return new Set<string>();
+        }
+    }, [live]);
     const timerIds = (key: string) => ({
         enabled: `${NS}.timers.${key}.enabled`,
         nextRun: `${NS}.timers.${key}.nextRun`,
@@ -171,12 +191,18 @@ export function AutomationWidget({ config, editMode }: WidgetProps) {
         // A protected entry counts too: only its name and controls are hidden.
         if (!it.published) return false;
         if (it.kind === 'timer') return enabledValue(live[timerIds(it.key).enabled]?.val) && !pausedEnd(it.key);
+        if (it.kind === 'script') return live[it.key]?.val === true;
         const phase = countdownView(live, it.key, now).phase;
         return phase === 'running' || phase === 'paused';
     };
     const shown = filter === 'active' ? all.filter(isActive) : all;
     const groups = groupItems(shown, groupBy, {
-        kind: { timer: t('automation.kind.timer'), countdown: t('automation.kind.countdown') },
+        kind: {
+            timer: t('automation.kind.timer'),
+            countdown: t('automation.kind.countdown'),
+            script: t('automation.kind.script'),
+        },
+        free: t('automation.free'),
         none: groupBy === 'room' ? t('automation.noRoom') : t('automation.noPlace'),
         popup: t('automation.popup'),
         untitled: t('automation.untitled'),
@@ -185,6 +211,11 @@ export function AutomationWidget({ config, editMode }: WidgetProps) {
     const interactive = !editMode && !writeLocked;
     const toggleTimer = (it: AutomationItem, next: boolean) => {
         if (!interactive) return;
+        if (it.kind === 'script') {
+            // Through the backend like the Skript-Status widget: it checks the id is a script.
+            runGuarded(pinGate, it.key, () => void sendToDirect(NS, 'setScriptEnabled', { id: it.key, enabled: next }));
+            return;
+        }
         const id = `${NS}.timers.${it.key}.enabled`;
         runGuarded(pinGate, id, () => setStateDirect(id, next, false));
     };
@@ -213,7 +244,7 @@ export function AutomationWidget({ config, editMode }: WidgetProps) {
         end === Infinity
             ? t('automation.pausedIndefinite')
             : t('automation.pausedUntil', { time: formatRunTime(end, Date.now(), t) });
-    const hasTimers = all.some((it) => it.kind === 'timer' && it.published && !it.protected);
+    const hasTimers = all.some((it) => it.kind !== 'countdown' && it.published && !it.protected);
 
     const goTo = (it: AutomationItem) => {
         const route = tabRoute(it.location);
@@ -316,13 +347,23 @@ export function AutomationWidget({ config, editMode }: WidgetProps) {
 
     const row = (it: AutomationItem) => {
         const KindIcon = it.protected ? Lock : KIND_ICON[it.kind];
-        const place = showLocation ? locationText(it.location, t('automation.popup')) : '';
+        const place = showLocation ? locationText(it.location, t('automation.popup'), t('automation.free')) : '';
         const route = tabRoute(it.location);
         let sub = '';
         let control: React.ReactNode = null;
         let on = false;
         if (!it.published) {
-            sub = t('automation.unpublished');
+            sub = it.kind === 'script' ? t('automation.scriptMissing') : t('automation.unpublished');
+        } else if (it.kind === 'script') {
+            const running = live[it.key]?.val === true;
+            on = running;
+            sub =
+                globalPaused && pausedScripts.has(it.key)
+                    ? untilText(globalUntil || Infinity)
+                    : running
+                      ? t('automation.scriptRunning')
+                      : t('automation.scriptStopped');
+            if (!it.protected) control = switchButton(it, running);
         } else if (it.kind === 'timer') {
             const tid = timerIds(it.key);
             const enabled = enabledValue(live[tid.enabled]?.val);
