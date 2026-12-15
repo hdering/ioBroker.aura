@@ -9412,6 +9412,11 @@
         "transparent"
       ],
       "options": {
+        "allowPause": {
+          "type": "boolean",
+          "default": true,
+          "description": "⋯ je Zeitschaltuhr (nächste Schaltung überspringen, pausieren bis …) und „Alle pausieren“ (bis Zeitpunkt oder bis auf Weiteres). Schreibt timers.<key>.skipNext / .pausedUntil bzw. automations.pauseUntil / .pauseAll; Countdowns laufen weiter. Aus = nur Ein/Aus."
+        },
         "filterMode": {
           "type": "string",
           "ref": "AutomationFilter",
@@ -26135,6 +26140,27 @@
           "type": "boolean",
           "default": false,
           "description": "Je Schaltzeit einen eigenen Wert erlauben."
+        },
+        "announceNoDevices": {
+          "type": "boolean",
+          "default": false,
+          "description": "Nur mit announceOutputs: die Ansage geht nur an die Datenpunkte, kein Aura-Gerät spricht (announceTarget wirkt dann nicht)."
+        },
+        "announceOutputs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "fields": {
+              "dp": {
+                "type": "string",
+                "required": true
+              },
+              "volume": {
+                "type": "number"
+              }
+            }
+          },
+          "description": "Nur mit allowEventAnnounce: Ausgabe an Datenpunkte wie in Admin → Ansagen — der fertige Ansagetext wird zusätzlich ohne ack in jeden Datenpunkt geschrieben, z. B. Alexa \"alexa2.0.Echo-Devices.<Seriennummer>.Commands.speak\", SayIt \"sayit.0.tts.text\", Sonos \"sonos.0.root.<IP>.tts\" (bekommt die URL einer MP3 der Online-Stimme). Je Eintrag {dp, volume?}; volume 0–100 steht als \"80;Text\" davor. Höchstens 20."
         },
         "announceTarget": {
           "description": "Wo die Ansagen sprechen: \"device\" (Standard) = auf dem Gerät, auf dem das Ereignis gespeichert wurde (events[].announceClients); \"all\" = alle Geräte."
