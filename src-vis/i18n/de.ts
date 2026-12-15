@@ -8610,6 +8610,9 @@ export const de = {
     // ── Page assistant (dashboard recipes, #1089) ─────────────────────────────────
     'recipeAssist.button': 'Seiten-Assistent',
     'recipeAssist.buttonHint': 'Fertige Seiten aus Vorlagen: Start, Energie, je Raum – gefüllt mit deinen Geräten',
+    'recipeAssist.newsHint': 'Neue oder geänderte Vorlagen: {n}',
+    'recipeAssist.freshNew': 'Neu',
+    'recipeAssist.freshChanged': 'Geändert',
     'recipeAssist.title': 'Seiten-Assistent',
     'recipeAssist.intro': 'Wähle Vorlagen. Aura sucht in ioBroker, was hineingehört, und legt daraus neue Tabs an.',
     'recipeAssist.failed': 'Die Objekte aus ioBroker konnten nicht geladen werden.',

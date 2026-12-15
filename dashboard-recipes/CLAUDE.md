@@ -22,6 +22,10 @@ Veröffentlichen: `npm run dashboard-recipes:publish`, dann committen und pushen
 Freigabe des Nutzers. Vorher zeigen, was sich ändert. Zwischenstände bleiben in der Quelle.
 Eine Code-Änderung auf main ohne Veröffentlichung erreicht niemanden vor dem nächsten Release.
 
+Jede veröffentlichte Änderung an einem Rezept (auch nur ein Text) zeigt allen Nutzern einen
+Punkt am Button „Seiten-Assistent“ und „Neu“/„Geändert“ im Dialog (`recipeNews`,
+`store/recipeNewsStore.ts`). Kleinkram also sammeln und gebündelt veröffentlichen.
+
 ## Format-Nummer — die wichtigste Regel
 
 Ältere AURA-Versionen holen dieselbe Datei. Nutzt ein Rezept etwas, das erst neuer Code kann,

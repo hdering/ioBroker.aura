@@ -175,3 +175,65 @@ export async function loadRecipes(
         return { recipes: bundled.filter((r) => !r.hidden), source: 'bundled', rejected: [] };
     }
 }
+
+// ── what is new since the user last looked (the hint on the assistant's button) ──────────
+
+const SEEN_KEY = 'aura-dashboard-recipes-seen';
+
+/** A recipe that differs from what the user last saw in the assistant. */
+export interface RecipeNews {
+    id: string;
+    kind: 'new' | 'changed';
+}
+
+/** FNV-1a over the recipe's JSON: enough to tell „same“ from „changed“. */
+function hashText(s: string): string {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < s.length; i++) {
+        h ^= s.charCodeAt(i);
+        h = Math.imul(h, 0x01000193);
+    }
+    return (h >>> 0).toString(36);
+}
+
+/** One fingerprint per recipe id. Pure. */
+export function recipeSignatures(recipes: DashboardRecipe[]): Record<string, string> {
+    const out: Record<string, string> = {};
+    for (const r of recipes) out[r.id] = hashText(JSON.stringify(r));
+    return out;
+}
+
+/** The recipes added or changed against `seen` (id → fingerprint). Withdrawn ones are no news. Pure. */
+export function recipeNews(recipes: DashboardRecipe[], seen: Record<string, string>): RecipeNews[] {
+    const now = recipeSignatures(recipes);
+    const out: RecipeNews[] = [];
+    for (const r of recipes) {
+        if (!(r.id in seen)) out.push({ id: r.id, kind: 'new' });
+        else if (seen[r.id] !== now[r.id]) out.push({ id: r.id, kind: 'changed' });
+    }
+    return out;
+}
+
+/**
+ * What the user saw last. Before the first look that is the shipped set, cleaned the same
+ * way a published copy is: a fresh installation gets no hint for what it already brings,
+ * only for what was published after its build.
+ */
+export function readSeenRecipes(bundled: DashboardRecipe[]): Record<string, string> {
+    try {
+        const s = localStorage.getItem(SEEN_KEY);
+        if (s) return JSON.parse(s) as Record<string, string>;
+    } catch {
+        // unreadable: start from the shipped set
+    }
+    return recipeSignatures(mergeRemoteRecipes({ recipes: bundled }, []).recipes);
+}
+
+/** The user has looked at these: no hint for them any more. */
+export function markRecipesSeen(recipes: DashboardRecipe[]): void {
+    try {
+        localStorage.setItem(SEEN_KEY, JSON.stringify(recipeSignatures(recipes)));
+    } catch {
+        // storage blocked: the hint comes back next time, nothing worse
+    }
+}

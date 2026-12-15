@@ -24,7 +24,8 @@ import { hostsGroupDef } from '../../utils/groupTypes';
 import { instantiatePreset, commitPresetGroupDefs } from '../../utils/widgetExportImport';
 import type { WidgetConfig } from '../../types';
 import recipesJson from '../../data/dashboardRecipes.json';
-import { loadRecipes, type RecipeSourceResult } from '../../utils/recipeSource';
+import { loadRecipes, readSeenRecipes, recipeNews, type RecipeSourceResult } from '../../utils/recipeSource';
+import { useRecipeNewsStore } from '../../store/recipeNewsStore';
 import { ConfigModal } from './ConfigModal';
 import { WidgetFrame } from '../layout/WidgetFrame';
 
@@ -195,6 +196,28 @@ function TriCheck({
     return <input ref={ref} type="checkbox" checked={on} onChange={onChange} className="shrink-0" {...rest} />;
 }
 
+/** „Neu“ / „Geändert“ beside a recipe published since the assistant was last opened. */
+function FreshTag({ kind }: { kind: 'new' | 'changed' }) {
+    const t = useT();
+    return (
+        <span
+            data-aura-recipe-fresh={kind}
+            className="shrink-0 px-1 rounded text-[10px] font-semibold leading-4"
+            style={{
+                background: 'color-mix(in srgb, var(--accent) 18%, transparent)',
+                color: 'var(--accent)',
+            }}
+        >
+            {t(kind === 'new' ? 'recipeAssist.freshNew' : 'recipeAssist.freshChanged')}
+        </span>
+    );
+}
+
+/** A small accent dot: something in here is new (seen also while the group is collapsed). */
+function FreshDot() {
+    return <span className="shrink-0 w-1.5 h-1.5 rounded-full" style={{ background: 'var(--accent)' }} />;
+}
+
 interface PickerGroup {
     key: string;
     title: string;
@@ -204,10 +227,13 @@ interface PickerGroup {
         id: string;
         title: string;
         hint?: string;
+        fresh?: 'new' | 'changed';
         on: boolean;
         toggle: () => void;
         attrs: Record<string, string>;
     }[];
+    /** Set when the group stands for one recipe (the rooms) and that one is new or changed. */
+    fresh?: 'new' | 'changed';
     /** The group's own switch: all on / all off. */
     toggleAll: () => void;
     attrs: Record<string, string>;
@@ -228,7 +254,9 @@ function RecipePicker({
     setRoomsOff,
     loading,
     reload,
+    fresh,
 }: {
+    fresh: Map<string, 'new' | 'changed'>;
     recipes: DashboardRecipe[];
     lang: string;
     chosen: Set<string>;
@@ -261,6 +289,7 @@ function RecipePicker({
                     key: 'rooms',
                     title: recipeText(r.title, lang),
                     note: t('recipeAssist.noteRooms'),
+                    fresh: fresh.get(r.id),
                     attrs: { 'data-aura-recipe': r.id },
                     toggleAll: () => {
                         setRoomsOff(() => new Set());
@@ -311,13 +340,14 @@ function RecipePicker({
                 id: r.id,
                 title: recipeText(r.title, lang),
                 hint: recipeText(r.description, lang),
+                fresh: fresh.get(r.id),
                 on: chosen.has(r.id),
                 attrs: { 'data-aura-recipe': r.id },
                 toggle: () => setRecipe(r.id, !chosen.has(r.id)),
             });
         }
         return out;
-    }, [recipes, chosen, rooms, roomsOff, lang, t, setChosen, setRoomsOff]);
+    }, [recipes, chosen, rooms, roomsOff, lang, t, setChosen, setRoomsOff, fresh]);
 
     const q = query.trim().toLowerCase();
     const match = (x: { title: string; hint?: string }) =>
@@ -365,7 +395,11 @@ function RecipePicker({
                                 }
                             >
                                 <span className="min-w-0 flex-1">
-                                    <span className="block text-sm font-medium truncate">{g.title}</span>
+                                    <span className="flex items-center gap-1 text-sm font-medium">
+                                        <span className="truncate">{g.title}</span>
+                                        {!g.fresh && g.items.some((i) => i.fresh) && <FreshDot />}
+                                        {g.fresh && <FreshTag kind={g.fresh} />}
+                                    </span>
                                     <span className="block text-[11px]" style={{ color: 'var(--text-secondary)' }}>
                                         {g.note}
                                     </span>
@@ -397,6 +431,7 @@ function RecipePicker({
                                     >
                                         <input type="checkbox" checked={i.on} onChange={i.toggle} {...i.attrs} />
                                         <span className="truncate">{i.title}</span>
+                                        {i.fresh && <FreshTag kind={i.fresh} />}
                                     </label>
                                 ))}
                             </div>
@@ -568,6 +603,8 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
         rejected: [],
     }));
     const [sourceLoading, setSourceLoading] = useState(true);
+    /** Recipes published since the assistant was last opened: marked „new“ / „changed“. */
+    const [fresh, setFresh] = useState<Map<string, 'new' | 'changed'>>(() => new Map());
     useEffect(() => {
         let live = true;
         // The dev server shows the source file as it is, unpublished changes included; the
@@ -579,7 +616,15 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
             return;
         }
         loadRecipes(BUNDLED)
-            .then((r) => live && setSource(r))
+            .then((r) => {
+                if (!live) return;
+                setSource(r);
+                if (r.source !== 'remote' && r.source !== 'cache') return;
+                // Marked in the list while the dialog is open; the button's hint goes now.
+                const news = recipeNews(r.recipes, readSeenRecipes(BUNDLED));
+                setFresh(new Map(news.map((n) => [n.id, n.kind])));
+                useRecipeNewsStore.getState().markSeen(r.recipes);
+            })
             .finally(() => live && setSourceLoading(false));
         return () => {
             live = false;
@@ -771,6 +816,7 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
                             setRoomsOff={setRoomsOff}
                             loading={loading}
                             reload={reload}
+                            fresh={fresh}
                         />
 
                         {/* ── slots of the active page ── */}

@@ -29,7 +29,7 @@ await build({
             "export { findMeters, findSitePower } from './src-vis/utils/meterDetect.ts';",
             "export { periodWindow } from './src-vis/utils/periodWindow.ts';",
             "export { findPresence } from './src-vis/utils/presenceDetect.ts';",
-            "export { mergeRemoteRecipes, loadRecipes, RECIPE_FORMAT } from './src-vis/utils/recipeSource.ts';",
+            "export { mergeRemoteRecipes, loadRecipes, RECIPE_FORMAT, recipeNews, readSeenRecipes, markRecipesSeen } from './src-vis/utils/recipeSource.ts';",
             "export { buildRecipePage } from './src-vis/utils/recipeWidgets.ts';",
             "export { default as recipes } from './src-vis/data/dashboardRecipes.json';",
         ].join('\n'),
@@ -885,6 +885,48 @@ console.log('published recipes (fetched from GitHub)');
     eq('offline without a cache: the shipped recipes', [r2.source, ids(r2.recipes)], ['bundled', shown]);
     const r3 = await R.loadRecipes(bundled, async () => ({ ok: false, status: 404, json: async () => ({}) }));
     eq('HTTP error: the shipped recipes', r3.source, 'bundled');
+
+    // The hint on the assistant's button: what was published since the last look.
+    const store = new Map();
+    const hadStorage = globalThis.localStorage;
+    globalThis.localStorage = {
+        getItem: (k) => (store.has(k) ? store.get(k) : null),
+        setItem: (k, v) => store.set(k, String(v)),
+        removeItem: (k) => store.delete(k),
+    };
+    try {
+        const first = await R.loadRecipes(bundled, async () => ({
+            ok: true,
+            json: async () => ({ recipes: bundled }),
+        }));
+        eq(
+            'first look, published = shipped: no hint',
+            R.recipeNews(first.recipes, R.readSeenRecipes(bundled)),
+            [],
+        );
+        const gas = bundled.find((r) => r.id === 'gas');
+        const changedGas = { ...gas, description: { de: 'Anders', en: 'Other' } };
+        const later = R.mergeRemoteRecipes({ recipes: [garden, changedGas, { id: 'water', hidden: true }] }, bundled);
+        eq(
+            'a new and a changed recipe; a withdrawn one is no news',
+            R.recipeNews(later.recipes, R.readSeenRecipes(bundled)),
+            [
+                { id: 'gas', kind: 'changed' },
+                { id: 'garden', kind: 'new' },
+            ],
+        );
+        R.markRecipesSeen(later.recipes);
+        eq('after opening the assistant: no hint', R.recipeNews(later.recipes, R.readSeenRecipes(bundled)), []);
+        const again = R.mergeRemoteRecipes({ recipes: [garden, gas] }, bundled);
+        eq(
+            'gas changed back, water back again: both news against what was seen',
+            R.recipeNews(again.recipes, R.readSeenRecipes(bundled)).map((n) => `${n.id}:${n.kind}`).sort(),
+            ['gas:changed', 'water:new'],
+        );
+    } finally {
+        if (hadStorage) globalThis.localStorage = hadStorage;
+        else delete globalThis.localStorage;
+    }
 }
 
 console.log('shipped recipes');

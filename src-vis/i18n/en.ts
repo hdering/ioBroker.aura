@@ -8540,6 +8540,9 @@ export const en: Record<TranslationKey, string> = {
     // ── Page assistant (dashboard recipes, #1089) ─────────────────────────────────
     'recipeAssist.button': 'Page assistant',
     'recipeAssist.buttonHint': 'Finished pages from templates: home, energy, one per room – filled with your devices',
+    'recipeAssist.newsHint': 'New or changed templates: {n}',
+    'recipeAssist.freshNew': 'New',
+    'recipeAssist.freshChanged': 'Changed',
     'recipeAssist.title': 'Page assistant',
     'recipeAssist.intro': 'Pick templates. Aura looks up in ioBroker what belongs on them and creates new tabs.',
     'recipeAssist.failed': 'The objects could not be loaded from ioBroker.',
