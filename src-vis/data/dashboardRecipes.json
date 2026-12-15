@@ -1599,6 +1599,427 @@
         ]
     },
     {
+        "id": "openings",
+        "kind": "topic",
+        "format": 2,
+        "group": {
+            "id": "security",
+            "title": {
+                "de": "Sicherheit",
+                "en": "Security"
+            },
+            "icon": "Shield"
+        },
+        "title": {
+            "de": "Fenster & Türen",
+            "en": "Windows & doors"
+        },
+        "description": {
+            "de": "Jedes Fenster und jede Tür einzeln, nach Raum: offen, gekippt, schwache Batterie.",
+            "en": "Every window and door on its own, by room: open, tilted, low battery."
+        },
+        "sections": [
+            {
+                "id": "now",
+                "title": {
+                    "de": "Jetzt",
+                    "en": "Now"
+                },
+                "icon": "ShieldCheck",
+                "header": false,
+                "slots": [
+                    {
+                        "id": "open",
+                        "label": {
+                            "de": "Offen",
+                            "en": "Open"
+                        },
+                        "need": {
+                            "kind": "device",
+                            "types": ["window", "windowTilt", "door"]
+                        },
+                        "widget": "statusoverview",
+                        "span": 4,
+                        "many": true
+                    },
+                    {
+                        "id": "lock",
+                        "label": {
+                            "de": "Haustür",
+                            "en": "Front door"
+                        },
+                        "need": {
+                            "kind": "device",
+                            "types": ["lock"]
+                        },
+                        "widget": "lock",
+                        "span": 2,
+                        "options": {
+                            "statusOnEdge": true
+                        }
+                    }
+                ]
+            },
+            {
+                "id": "contacts",
+                "title": {
+                    "de": "Kontakte",
+                    "en": "Contacts"
+                },
+                "icon": "DoorOpen",
+                "layout": "columns",
+                "columns": 2,
+                "subtitle": {
+                    "de": "Rot: offen · Gelb: schwache Batterie",
+                    "en": "Red: open · yellow: low battery"
+                },
+                "slots": [
+                    {
+                        "id": "windows",
+                        "label": {
+                            "de": "Fenster",
+                            "en": "Windows"
+                        },
+                        "need": {
+                            "kind": "device",
+                            "types": ["window", "windowTilt"]
+                        },
+                        "many": true,
+                        "groupBy": "room",
+                        "widget": "list",
+                        "icon": "AppWindow"
+                    },
+                    {
+                        "id": "doors",
+                        "label": {
+                            "de": "Türen",
+                            "en": "Doors"
+                        },
+                        "need": {
+                            "kind": "device",
+                            "types": ["door"]
+                        },
+                        "many": true,
+                        "groupBy": "room",
+                        "widget": "list",
+                        "icon": "DoorOpen"
+                    }
+                ]
+            }
+        ]
+    },
+    {
+        "id": "alarms",
+        "kind": "topic",
+        "format": 2,
+        "group": {
+            "id": "security",
+            "title": {
+                "de": "Sicherheit",
+                "en": "Security"
+            },
+            "icon": "Shield"
+        },
+        "title": {
+            "de": "Rauch- und Wassermelder",
+            "en": "Smoke and water detectors"
+        },
+        "description": {
+            "de": "Jeder Melder einzeln, nach Raum: Alarm und schwache Batterie.",
+            "en": "Every detector on its own, by room: alarm and low battery."
+        },
+        "sections": [
+            {
+                "id": "detectors",
+                "title": {
+                    "de": "Melder",
+                    "en": "Detectors"
+                },
+                "icon": "Flame",
+                "layout": "columns",
+                "columns": 2,
+                "subtitle": {
+                    "de": "Rot: Alarm · Gelb: schwache Batterie",
+                    "en": "Red: alarm · yellow: low battery"
+                },
+                "slots": [
+                    {
+                        "id": "smoke",
+                        "label": {
+                            "de": "Rauchmelder",
+                            "en": "Smoke detectors"
+                        },
+                        "need": {
+                            "kind": "device",
+                            "types": ["fireAlarm"]
+                        },
+                        "many": true,
+                        "groupBy": "room",
+                        "widget": "list",
+                        "icon": "Flame"
+                    },
+                    {
+                        "id": "water",
+                        "label": {
+                            "de": "Wassermelder",
+                            "en": "Water detectors"
+                        },
+                        "need": {
+                            "kind": "device",
+                            "types": ["floodAlarm"]
+                        },
+                        "many": true,
+                        "groupBy": "room",
+                        "widget": "list",
+                        "icon": "Droplets"
+                    }
+                ]
+            }
+        ]
+    },
+    {
+        "id": "cameras",
+        "kind": "topic",
+        "format": 2,
+        "group": {
+            "id": "security",
+            "title": {
+                "de": "Sicherheit",
+                "en": "Security"
+            },
+            "icon": "Shield"
+        },
+        "title": {
+            "de": "Kameras",
+            "en": "Cameras"
+        },
+        "description": {
+            "de": "Alle erkannten Kameras mit Livebild.",
+            "en": "Every detected camera with its live picture."
+        },
+        "sections": [
+            {
+                "id": "cameras",
+                "title": {
+                    "de": "Kameras",
+                    "en": "Cameras"
+                },
+                "icon": "Camera",
+                "layout": "columns",
+                "columns": 2,
+                "header": false,
+                "slots": [
+                    {
+                        "id": "camera",
+                        "label": {
+                            "de": "Kamera",
+                            "en": "Camera"
+                        },
+                        "need": {
+                            "kind": "device",
+                            "types": ["camera"]
+                        },
+                        "many": true,
+                        "widget": "camera",
+                        "height": 420
+                    }
+                ]
+            }
+        ]
+    },
+    {
+        "id": "adapters",
+        "kind": "topic",
+        "format": 2,
+        "group": {
+            "id": "system",
+            "title": {
+                "de": "System",
+                "en": "System"
+            },
+            "icon": "Wrench"
+        },
+        "title": {
+            "de": "Adapter & Instanzen",
+            "en": "Adapters & instances"
+        },
+        "description": {
+            "de": "Alle Instanzen mit Status, Version und verfügbaren Updates.",
+            "en": "Every instance with its state, version and available updates."
+        },
+        "sections": [
+            {
+                "id": "adapters",
+                "title": {
+                    "de": "Adapter & Instanzen",
+                    "en": "Adapters & instances"
+                },
+                "icon": "ServerCog",
+                "header": false,
+                "slots": [
+                    {
+                        "id": "adapters",
+                        "label": {
+                            "de": "Adapter & Instanzen",
+                            "en": "Adapters & instances"
+                        },
+                        "need": {
+                            "kind": "none"
+                        },
+                        "widget": "adapterstatus",
+                        "span": 6,
+                        "height": 1100,
+                        "options": {
+                            "sortBy": "status"
+                        }
+                    }
+                ]
+            }
+        ]
+    },
+    {
+        "id": "scripts",
+        "kind": "topic",
+        "format": 2,
+        "group": {
+            "id": "system",
+            "title": {
+                "de": "System",
+                "en": "System"
+            },
+            "icon": "Wrench"
+        },
+        "title": {
+            "de": "Skripte",
+            "en": "Scripts"
+        },
+        "description": {
+            "de": "Alle JavaScript-Skripte: welche laufen, welche gestoppt sind.",
+            "en": "Every JavaScript script: which run, which are stopped."
+        },
+        "sections": [
+            {
+                "id": "scripts",
+                "title": {
+                    "de": "Skripte",
+                    "en": "Scripts"
+                },
+                "icon": "FileCode",
+                "header": false,
+                "slots": [
+                    {
+                        "id": "scripts",
+                        "label": {
+                            "de": "Skripte",
+                            "en": "Scripts"
+                        },
+                        "need": {
+                            "kind": "adapter",
+                            "adapters": ["javascript"]
+                        },
+                        "widget": "scriptstatus",
+                        "span": 6,
+                        "height": 1100
+                    }
+                ]
+            }
+        ]
+    },
+    {
+        "id": "logs",
+        "kind": "topic",
+        "format": 2,
+        "group": {
+            "id": "system",
+            "title": {
+                "de": "System",
+                "en": "System"
+            },
+            "icon": "Wrench"
+        },
+        "title": {
+            "de": "Logs",
+            "en": "Logs"
+        },
+        "description": {
+            "de": "Das ioBroker-Log live, filterbar nach Adapter und Schwere.",
+            "en": "The ioBroker log live, filtered by adapter and severity."
+        },
+        "sections": [
+            {
+                "id": "logs",
+                "title": {
+                    "de": "Logs",
+                    "en": "Logs"
+                },
+                "icon": "ScrollText",
+                "header": false,
+                "slots": [
+                    {
+                        "id": "logs",
+                        "label": {
+                            "de": "Logs",
+                            "en": "Logs"
+                        },
+                        "need": {
+                            "kind": "none"
+                        },
+                        "widget": "adapterlogs",
+                        "span": 6,
+                        "height": 1100
+                    }
+                ]
+            }
+        ]
+    },
+    {
+        "id": "messages",
+        "kind": "topic",
+        "format": 2,
+        "group": {
+            "id": "system",
+            "title": {
+                "de": "System",
+                "en": "System"
+            },
+            "icon": "Wrench"
+        },
+        "title": {
+            "de": "Meldungen",
+            "en": "Messages"
+        },
+        "description": {
+            "de": "Eingegangene Infos, Warnungen und Fehler zum Bestätigen.",
+            "en": "Incoming info, warnings and errors to acknowledge."
+        },
+        "sections": [
+            {
+                "id": "messages",
+                "title": {
+                    "de": "Meldungen",
+                    "en": "Messages"
+                },
+                "icon": "Bell",
+                "header": false,
+                "slots": [
+                    {
+                        "id": "messages",
+                        "label": {
+                            "de": "Meldungen",
+                            "en": "Messages"
+                        },
+                        "need": {
+                            "kind": "none"
+                        },
+                        "widget": "messages",
+                        "span": 6,
+                        "height": 1100
+                    }
+                ]
+            }
+        ]
+    },
+    {
         "id": "batteries",
         "kind": "topic",
         "group": {
@@ -1733,6 +2154,370 @@
                             "showDuration": true,
                             "showLifetime": true,
                             "maxRows": 20
+                        }
+                    }
+                ]
+            }
+        ]
+    },
+    {
+        "id": "network",
+        "kind": "topic",
+        "format": 2,
+        "group": {
+            "id": "system",
+            "title": {
+                "de": "System",
+                "en": "System"
+            },
+            "icon": "Wrench"
+        },
+        "title": {
+            "de": "Netzwerk",
+            "en": "Network"
+        },
+        "description": {
+            "de": "UniFi: Clients, Internet-Durchsatz, Latenz und Speedtest.",
+            "en": "UniFi: clients, internet throughput, latency and speed test."
+        },
+        "sections": [
+            {
+                "id": "now",
+                "title": {
+                    "de": "Jetzt",
+                    "en": "Now"
+                },
+                "icon": "Network",
+                "header": false,
+                "slots": [
+                    {
+                        "id": "wlan-clients",
+                        "label": {
+                            "de": "WLAN-Clients",
+                            "en": "Wi-Fi clients"
+                        },
+                        "need": {
+                            "kind": "adapter",
+                            "adapters": ["unifi"]
+                        },
+                        "state": "*.health.wlan.num_user",
+                        "widget": "value",
+                        "icon": "mdi:wifi",
+                        "options": {
+                            "decimals": 0
+                        }
+                    },
+                    {
+                        "id": "lan-clients",
+                        "label": {
+                            "de": "LAN-Clients",
+                            "en": "LAN clients"
+                        },
+                        "need": {
+                            "kind": "adapter",
+                            "adapters": ["unifi"]
+                        },
+                        "state": "*.health.lan.num_user",
+                        "widget": "value",
+                        "icon": "mdi:ethernet",
+                        "options": {
+                            "decimals": 0
+                        }
+                    },
+                    {
+                        "id": "guests",
+                        "label": {
+                            "de": "Gäste",
+                            "en": "Guests"
+                        },
+                        "need": {
+                            "kind": "adapter",
+                            "adapters": ["unifi"]
+                        },
+                        "state": "*.health.wlan.num_guest",
+                        "widget": "value",
+                        "icon": "mdi:account-multiple-outline",
+                        "options": {
+                            "decimals": 0
+                        }
+                    },
+                    {
+                        "id": "wan-down",
+                        "label": {
+                            "de": "Internet ↓",
+                            "en": "Internet ↓"
+                        },
+                        "need": {
+                            "kind": "adapter",
+                            "adapters": ["unifi"]
+                        },
+                        "state": "*.health.wan.rx_bytes-r",
+                        "widget": "value",
+                        "icon": "mdi:download-network",
+                        "options": {
+                            "unit": "Mbit/s",
+                            "valueFactor": 8e-6,
+                            "decimals": 2
+                        }
+                    },
+                    {
+                        "id": "wan-up",
+                        "label": {
+                            "de": "Internet ↑",
+                            "en": "Internet ↑"
+                        },
+                        "need": {
+                            "kind": "adapter",
+                            "adapters": ["unifi"]
+                        },
+                        "state": "*.health.wan.tx_bytes-r",
+                        "widget": "value",
+                        "icon": "mdi:upload-network",
+                        "options": {
+                            "unit": "Mbit/s",
+                            "valueFactor": 8e-6,
+                            "decimals": 2
+                        }
+                    },
+                    {
+                        "id": "latency",
+                        "label": {
+                            "de": "Latenz",
+                            "en": "Latency"
+                        },
+                        "need": {
+                            "kind": "adapter",
+                            "adapters": ["unifi"]
+                        },
+                        "state": "*.health.www.latency",
+                        "widget": "value",
+                        "icon": "mdi:timer-outline",
+                        "options": {
+                            "unit": "ms",
+                            "decimals": 0,
+                            "colorThresholds": [
+                                [30, "var(--accent-green)"],
+                                [80, "var(--accent-yellow)"],
+                                [99999, "var(--accent-red)"]
+                            ]
+                        }
+                    }
+                ]
+            },
+            {
+                "id": "line",
+                "title": {
+                    "de": "Anschluss",
+                    "en": "Connection"
+                },
+                "icon": "Globe",
+                "header": false,
+                "slots": [
+                    {
+                        "id": "speed-down",
+                        "label": {
+                            "de": "Speedtest ↓",
+                            "en": "Speed test ↓"
+                        },
+                        "need": {
+                            "kind": "adapter",
+                            "adapters": ["unifi"]
+                        },
+                        "state": "*.health.www.xput_down",
+                        "widget": "value",
+                        "icon": "mdi:speedometer",
+                        "options": {
+                            "unit": "Mbit/s",
+                            "decimals": 0
+                        }
+                    },
+                    {
+                        "id": "speed-up",
+                        "label": {
+                            "de": "Speedtest ↑",
+                            "en": "Speed test ↑"
+                        },
+                        "need": {
+                            "kind": "adapter",
+                            "adapters": ["unifi"]
+                        },
+                        "state": "*.health.www.xput_up",
+                        "widget": "value",
+                        "icon": "mdi:speedometer-medium",
+                        "options": {
+                            "unit": "Mbit/s",
+                            "decimals": 0
+                        }
+                    },
+                    {
+                        "id": "ping",
+                        "label": {
+                            "de": "Ping",
+                            "en": "Ping"
+                        },
+                        "need": {
+                            "kind": "adapter",
+                            "adapters": ["unifi"]
+                        },
+                        "state": "*.health.www.speedtest.ping",
+                        "widget": "value",
+                        "icon": "mdi:pulse",
+                        "options": {
+                            "unit": "ms",
+                            "decimals": 0
+                        }
+                    },
+                    {
+                        "id": "wan-ip",
+                        "label": {
+                            "de": "WAN-IP",
+                            "en": "WAN IP"
+                        },
+                        "need": {
+                            "kind": "adapter",
+                            "adapters": ["unifi"]
+                        },
+                        "state": "*.health.wan.wan_ip",
+                        "widget": "value",
+                        "icon": "mdi:ip-network"
+                    },
+                    {
+                        "id": "www-status",
+                        "label": {
+                            "de": "Internet",
+                            "en": "Internet"
+                        },
+                        "need": {
+                            "kind": "adapter",
+                            "adapters": ["unifi"]
+                        },
+                        "state": "*.health.www.status",
+                        "widget": "value",
+                        "icon": "mdi:web-check"
+                    },
+                    {
+                        "id": "wlan-status",
+                        "label": {
+                            "de": "WLAN",
+                            "en": "Wi-Fi"
+                        },
+                        "need": {
+                            "kind": "adapter",
+                            "adapters": ["unifi"]
+                        },
+                        "state": "*.health.wlan.status",
+                        "widget": "value",
+                        "icon": "mdi:wifi-check"
+                    }
+                ]
+            },
+            {
+                "id": "history",
+                "title": {
+                    "de": "Verlauf",
+                    "en": "History"
+                },
+                "icon": "TrendingUp",
+                "slots": [
+                    {
+                        "id": "chart-down",
+                        "label": {
+                            "de": "Download",
+                            "en": "Download"
+                        },
+                        "need": {
+                            "kind": "adapter",
+                            "adapters": ["unifi"]
+                        },
+                        "state": "*.health.wan.rx_bytes-r",
+                        "widget": "chart",
+                        "merge": "wan",
+                        "span": 2,
+                        "icon": "mdi:chart-areaspline",
+                        "options": {
+                            "chartTitle": "Internet",
+                            "unit": "Mbit/s",
+                            "valueFactor": 8e-6
+                        }
+                    },
+                    {
+                        "id": "chart-up",
+                        "label": {
+                            "de": "Upload",
+                            "en": "Upload"
+                        },
+                        "need": {
+                            "kind": "adapter",
+                            "adapters": ["unifi"]
+                        },
+                        "state": "*.health.wan.tx_bytes-r",
+                        "widget": "chart",
+                        "merge": "wan",
+                        "options": {
+                            "valueFactor": 8e-6,
+                            "color": "#22c55e"
+                        }
+                    },
+                    {
+                        "id": "chart-wlan",
+                        "label": {
+                            "de": "WLAN",
+                            "en": "Wi-Fi"
+                        },
+                        "need": {
+                            "kind": "adapter",
+                            "adapters": ["unifi"]
+                        },
+                        "state": "*.health.wlan.num_user",
+                        "widget": "chart",
+                        "merge": "clients",
+                        "span": 2,
+                        "icon": "mdi:chart-line",
+                        "options": {
+                            "chartTitle": "Clients",
+                            "unit": "",
+                            "decimals": 0,
+                            "step": true,
+                            "color": "#eab308"
+                        }
+                    },
+                    {
+                        "id": "chart-lan",
+                        "label": {
+                            "de": "LAN",
+                            "en": "LAN"
+                        },
+                        "need": {
+                            "kind": "adapter",
+                            "adapters": ["unifi"]
+                        },
+                        "state": "*.health.lan.num_user",
+                        "widget": "chart",
+                        "merge": "clients",
+                        "options": {
+                            "decimals": 0,
+                            "step": true,
+                            "color": "#3b82f6"
+                        }
+                    },
+                    {
+                        "id": "chart-latency",
+                        "label": {
+                            "de": "Latenz",
+                            "en": "Latency"
+                        },
+                        "need": {
+                            "kind": "adapter",
+                            "adapters": ["unifi"]
+                        },
+                        "state": "*.health.www.latency",
+                        "widget": "chart",
+                        "span": 2,
+                        "icon": "mdi:timer-outline",
+                        "options": {
+                            "unit": "ms",
+                            "decimals": 0,
+                            "color": "#ef4444"
                         }
                     }
                 ]

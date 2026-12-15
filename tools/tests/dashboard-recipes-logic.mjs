@@ -802,6 +802,174 @@ console.log('outdoor');
     eq('outdoor: the plain Außen sensor is chosen', r.chosen, ['hm.3.TEMP']);
 }
 
+console.log('security, system and network pages');
+{
+    const st = (type, extra = {}) => ({ type: 'state', common: { type, ...extra } });
+    const objs = {
+        'system.adapter.unifi.0': inst('unifi.0'),
+        'system.adapter.javascript.0': inst('javascript.0'),
+        'unifi.0.default.health.www.latency': st('number', { unit: 'ms' }),
+        'unifi.0.default.health.wan.rx_bytes-r': st('number', {
+            custom: { 'influxdb.0': { enabled: true } },
+        }),
+        'unifi.0.default.health.wan.tx_bytes-r': st('number', {
+            custom: { 'influxdb.0': { enabled: true } },
+        }),
+        'unifi.0.default.health.wlan.num_user': st('number'),
+        'hm.W1.1.STATE': st('boolean'),
+        'hm.W2.1.STATE': st('number'),
+        'hm.S1.1.STATE': st('boolean'),
+        'hm.F1.1.STATE': st('number'),
+    };
+    const part = (type, id, lowbat) => ({
+        type,
+        mainId: id,
+        states: lowbat ? [{ name: 'LOWBAT', id: lowbat }] : [],
+    });
+    const devs = [
+        {
+            id: 'hm.W1',
+            name: 'Küche Fenster',
+            rooms: ['Küche'],
+            parts: [part('window', 'hm.W1.1.STATE', 'hm.W1.0.LOWBAT')],
+        },
+        { id: 'hm.W2', name: 'Bad Fenster', rooms: ['Bad'], parts: [part('windowTilt', 'hm.W2.1.STATE')] },
+        { id: 'hm.W3', name: 'Keller Fenster', rooms: [], parts: [part('window', 'hm.W3.1.STATE')] },
+        { id: 'hm.S1', name: 'Flur Rauchmelder', rooms: ['Bad'], parts: [part('fireAlarm', 'hm.S1.1.STATE')] },
+        { id: 'hm.F1', name: 'Keller Wassermelder', rooms: [], parts: [part('floodAlarm', 'hm.F1.1.STATE')] },
+        {
+            id: 'hm.T1',
+            name: 'Bad Wandthermostat',
+            rooms: ['Bad'],
+            parts: [part('thermostat', 'hm.T1.1.SET'), part('windowTilt', 'hm.T1.1.WINDOW_STATE')],
+        },
+    ];
+    const sctx = R.buildRecipeContext(objs, { devices: devs });
+    sctx.rooms.push('Bad', 'Küche');
+    const grid = { cols: 90, rows: 40, rowHeight: 20, gap: 8 };
+    eq(
+        'adapterState: * matches the site',
+        R.adapterState(sctx, 'unifi.0', '*.health.www.latency'),
+        'unifi.0.default.health.www.latency',
+    );
+    eq('adapterState: missing', R.adapterState(sctx, 'unifi.0', '*.health.www.xput_down'), undefined);
+
+    const rec = (slots) => ({ id: 'x', kind: 'topic', title: 'X', sections: [{ id: 's', title: 'S', slots }] });
+    const U = { kind: 'adapter', adapters: ['unifi'] };
+    const net = rec([
+        {
+            id: 'lat',
+            label: 'Latenz',
+            need: U,
+            state: '*.health.www.latency',
+            widget: 'value',
+            options: { decimals: 0 },
+        },
+        { id: 'gone', label: 'Speed', need: U, state: '*.health.www.xput_down', widget: 'value' },
+        {
+            id: 'd',
+            label: 'Down',
+            need: U,
+            state: '*.health.wan.rx_bytes-r',
+            widget: 'chart',
+            merge: 'w',
+            options: { valueFactor: 0.000008, unit: 'Mbit/s' },
+        },
+        { id: 'u', label: 'Up', need: U, state: '*.health.wan.tx_bytes-r', widget: 'chart', merge: 'w' },
+        { id: 'c', label: 'Clients', need: U, state: '*.health.wlan.num_user', widget: 'chart' },
+    ]);
+    const nres = R.resolveRecipe(net, sctx);
+    eq('state slot: an instance without the state is no candidate', slot(nres, 'gone').status, 'missing');
+    const npage = R.buildRecipePage(net, nres, sctx, grid);
+    eq(
+        'state slots: a tile, one chart of two recorded series, the unrecorded chart skipped',
+        [
+            npage.widgets.map((w) => [w.type, w.datapoint]),
+            npage.widgets[1].options.echartSeries.map((x) => [x.datapointId, x.valueFactor ?? 1]),
+            npage.skipped,
+        ],
+        [
+            [
+                ['value', 'unifi.0.default.health.www.latency'],
+                ['echart', 'unifi.0.default.health.wan.rx_bytes-r'],
+            ],
+            [
+                ['unifi.0.default.health.wan.rx_bytes-r', 0.000008],
+                ['unifi.0.default.health.wan.tx_bytes-r', 1],
+            ],
+            [{ slotId: 'c', reason: 'no-history' }],
+        ],
+    );
+
+    const lists = rec([
+        {
+            id: 'win',
+            label: 'Fenster',
+            need: { kind: 'device', types: ['window', 'windowTilt'] },
+            many: true,
+            groupBy: 'room',
+            widget: 'list',
+        },
+        {
+            id: 'al',
+            label: 'Melder',
+            need: { kind: 'device', types: ['fireAlarm', 'floodAlarm'] },
+            many: true,
+            widget: 'list',
+        },
+    ]);
+    const lpage = R.buildRecipePage(lists, R.resolveRecipe(lists, sctx), sctx, grid);
+    const [win, al] = lpage.widgets;
+    eq(
+        'windows grouped by room in enum order, no room last, no thermostat; one contact mapping',
+        win.options.entries.map((e) =>
+            e.divider
+                ? `# ${e.dividerLabel}`
+                : `${e.label} ${e.displayType}/${e.contactPreset}/${e.contactValuesOpen ?? ''}`,
+        ),
+        [
+            '# Bad',
+            'Fenster contact/custom/true,2,3,4,5,6,7',
+            '# Küche',
+            'Fenster contact/custom/true,2,3,4,5,6,7',
+            '# Ohne Raum',
+            'Keller Fenster contact/custom/true,2,3,4,5,6,7',
+        ],
+    );
+    eq(
+        'conditions: low battery yellow, open red',
+        win.options.entries.find((e) => e.id === 'hm.W1.1.STATE').conditions.map((c) => [c.id, c.color]),
+        [
+            ['c-lowbat', 'var(--accent-yellow)'],
+            ['c-open', 'var(--accent-red)'],
+        ],
+    );
+    eq(
+        'alarm rows: states ALARM / quiet, numeric water from 1 up',
+        al.options.entries.map((e) => [e.displayType, e.states[0].label, e.states[0].op ?? '=']),
+        [
+            ['states', 'Wasser erkannt', '>='],
+            ['states', 'ALARM', '='],
+        ],
+    );
+
+    const scripts = R.recipes.find((r) => r.id === 'scripts');
+    const spage = R.buildRecipePage(scripts, R.resolveRecipe(scripts, sctx), sctx, grid);
+    eq(
+        'scripts page: the script list, found through the javascript adapter',
+        spage.widgets.map((w) => w.type),
+        ['scriptstatus'],
+    );
+    const noJs = R.buildRecipeContext({}, { devices: [] });
+    eq('scripts page: without javascript nothing found', R.resolveRecipe(scripts, noJs).summary.missing, 1);
+    eq(
+        'new recipes need format 2',
+        ['openings', 'alarms', 'cameras', 'adapters', 'network'].map((id) => R.recipes.find((r) => r.id === id).format),
+        [2, 2, 2, 2, 2],
+    );
+    eq('RECIPE_FORMAT understands them', R.RECIPE_FORMAT, 2);
+}
+
 console.log('published recipes (fetched from GitHub)');
 {
     const bundled = R.recipes;
@@ -899,11 +1067,7 @@ console.log('published recipes (fetched from GitHub)');
             ok: true,
             json: async () => ({ recipes: bundled }),
         }));
-        eq(
-            'first look, published = shipped: no hint',
-            R.recipeNews(first.recipes, R.readSeenRecipes(bundled)),
-            [],
-        );
+        eq('first look, published = shipped: no hint', R.recipeNews(first.recipes, R.readSeenRecipes(bundled)), []);
         const gas = bundled.find((r) => r.id === 'gas');
         const changedGas = { ...gas, description: { de: 'Anders', en: 'Other' } };
         const later = R.mergeRemoteRecipes({ recipes: [garden, changedGas, { id: 'water', hidden: true }] }, bundled);
@@ -920,7 +1084,9 @@ console.log('published recipes (fetched from GitHub)');
         const again = R.mergeRemoteRecipes({ recipes: [garden, gas] }, bundled);
         eq(
             'gas changed back, water back again: both news against what was seen',
-            R.recipeNews(again.recipes, R.readSeenRecipes(bundled)).map((n) => `${n.id}:${n.kind}`).sort(),
+            R.recipeNews(again.recipes, R.readSeenRecipes(bundled))
+                .map((n) => `${n.id}:${n.kind}`)
+                .sort(),
             ['gas:changed', 'water:new'],
         );
     } finally {

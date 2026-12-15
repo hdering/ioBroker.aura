@@ -85,7 +85,18 @@ gehen über `link` am Slot, nicht über Optionen.
   - Bänder über die volle Breite, Breite in Anteilen von 6 (`span`).
   - Alle Widgets eines Bandes gleich hoch. Ein kleines Widget neben einem großen wird gestreckt, also gleich große zusammenlegen oder `height` setzen.
   - Gerahmte Abschnittsköpfe, Wert-Kacheln `span` 1.
-- Listen dürfen nicht scrollen. Die Höhe rechnet der Seitenbauer (`listPx`).
+- Listen dürfen nicht scrollen. Die Höhe rechnet der Seitenbauer (`listPx`, nach Raum
+  gruppiert `groupedListPx`). Neue Zeilenarten im Browser nachmessen.
+- Werte eines Adapters ohne Geräteerkennung (UniFi …): `need` `adapter` plus `state`, ein
+  Datenpunkt unter der Instanz, `*` für eine Ebene beliebigen Namens (`*.health.www.latency`).
+  `widget` `value` gibt eine Kachel, `chart` einen Verlauf (fällt weg, wenn nicht
+  aufgezeichnet; mehrere mit gleichem `merge` werden ein Diagramm). Einheit, Faktor und
+  Farbe stehen in `options` (`unit`, `valueFactor`, `decimals`, `color`). Seit Format 2.
+- Listen mit `many` und `groupBy: "room"`: eine Trennlinie je Raum. Fenster/Türen werden
+  Kontaktzeilen, Rauch/Wasser Alarmzeilen, beide mit Batterie-Warnung. Seit Format 2.
+- Widgets, die ioBroker selbst lesen (`adapterstatus`, `scriptstatus`, `adapterlogs`,
+  `messages`): ein ganzer Tab, `span` 6, `height` 1100. Ein `adapter`-need entscheidet nur,
+  ob die Seite angeboten wird (Skripte nur mit javascript).
 - Farben pro Medium kommen aus dem Code (`TONE` in recipeWidgets.ts: Strom rot, Gas gelb,
   Wasser blau), nicht aus dem Rezept.
 

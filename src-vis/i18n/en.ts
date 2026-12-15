@@ -8559,6 +8559,7 @@ export const en: Record<TranslationKey, string> = {
     'recipeAssist.notLogged': 'Not recorded: without history the chart stays empty.',
     'recipeAssist.skip.no-source': "The instance's data source is missing.",
     'recipeAssist.skip.no-widget': 'There is no matching widget for this device.',
+    'recipeAssist.skip.no-history': 'The datapoint is not recorded, the chart would stay empty.',
     'recipeAssist.preview': 'Preview for {cols} columns × {rows} rows (guidelines)',
     'recipeAssist.overflow': 'Taller than one screen ({rows} rows) – scrolls',
     'recipeAssist.sourceRemote': 'Templates online, as of {date}',

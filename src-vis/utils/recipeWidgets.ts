@@ -29,7 +29,7 @@ import type {
     SlotCandidate,
     SlotResult,
 } from './dashboardRecipes';
-import { recipeText } from './dashboardRecipes';
+import { adapterState, recipeText } from './dashboardRecipes';
 import { buildDeviceInsert, suggestWidgets } from './deviceWidgetMap';
 import type { DetectedDevice, DetectedPart } from './deviceDetect';
 import { hostsGroupDef } from './groupTypes';
@@ -51,7 +51,9 @@ export type SlotSkip =
     /** The source state the widget reads does not exist (an ical instance without its table). */
     | 'no-source'
     /** The detected device is gone or brings nothing to insert. */
-    | 'no-widget';
+    | 'no-widget'
+    /** A chart on a state no history adapter records: it would stay empty. */
+    | 'no-history';
 
 export interface RecipePage {
     /** Tab name: the recipe's title, or the room for a room recipe. */
@@ -252,7 +254,16 @@ const PART_ICON: Record<string, string> = {
     humidity: 'mdi:water-percent',
     motion: 'mdi:motion-sensor',
     media: 'mdi:speaker',
+    lock: 'mdi:lock',
+    fireAlarm: 'mdi:smoke-detector-variant',
+    floodAlarm: 'mdi:water-alert',
 };
+
+/** Widgets that find their data in ioBroker themselves, without a datapoint from the slot. */
+const SELF_SOURCED = new Set(['adapterstatus', 'scriptstatus', 'adapterlogs', 'messages']);
+
+/** Alarm parts (smoke, water): a row that says ALARM or nothing to report. */
+const ALARM_TYPES = new Set(['fireAlarm', 'floodAlarm']);
 
 const WINDOW_TYPES = new Set(['window', 'windowTilt', 'door']);
 
@@ -329,27 +340,194 @@ function listEntry(ctx: RecipeContext, c: SlotCandidate, room: string | undefine
             entry.inactiveColor = 'var(--light-off, var(--text-secondary))';
         }
     }
-    const unreach = part?.states.find((s) => s.name === 'UNREACH')?.id;
-    if (unreach) {
-        entry.conditions = [
-            {
-                id: 'c-unreach',
-                logic: 'AND',
-                clauses: [{ datapoint: unreach, operator: 'true', value: 'true' }],
-                target: 'row',
-                color: 'var(--accent-red)',
-                icon: 'mdi:wifi-off',
-                iconColor: 'var(--accent-red)',
-            },
-        ];
+    const valueType = ctx.objects[c.id]?.common?.type;
+    // Window and door contacts as contact rows (open / tilted / closed), whatever their values.
+    if (WINDOW_TYPES.has(type)) {
+        entry.displayType = 'contact';
+        entry.writable = false;
+        // Booleans and Homematic's 0 closed / 1 tilted / 2 open in one mapping: a state whose
+        // declared type differs from its values (it happens) still reads right.
+        if (valueType === 'string') entry.contactPreset = 'string_hmip';
+        else {
+            entry.contactPreset = 'custom';
+            entry.contactValuesClosed = 'false,0';
+            entry.contactValuesTilted = '1';
+            entry.contactValuesOpen = 'true,2,3,4,5,6,7';
+        }
     }
+    // Smoke and water: ALARM in red, else a quiet „keine Meldung“ / „trocken“.
+    const de = ctx.lang === 'de';
+    if (ALARM_TYPES.has(type)) {
+        const water = type === 'floodAlarm';
+        const alarm = water ? (de ? 'Wasser erkannt' : 'Water detected') : 'ALARM';
+        const calm = water ? (de ? 'trocken' : 'dry') : de ? 'keine Meldung' : 'all quiet';
+        entry.displayType = 'states';
+        entry.writable = false;
+        entry.states =
+            valueType === 'boolean'
+                ? [
+                      { value: 'true', label: alarm, color: 'var(--accent-red)' },
+                      { value: 'false', label: calm, color: 'var(--text-secondary)' },
+                  ]
+                : [
+                      { value: 1, op: '>=', label: alarm, color: 'var(--accent-red)' },
+                      { value: 0, label: calm, color: 'var(--text-secondary)' },
+                  ];
+    }
+    const conditions: Record<string, unknown>[] = [];
+    const flag = (name: string) => part?.states.find((s) => s.name === name)?.id;
+    const lowbat = flag('LOWBAT');
+    if (lowbat)
+        conditions.push({
+            id: 'c-lowbat',
+            logic: 'AND',
+            clauses: [{ datapoint: lowbat, operator: 'true', value: 'true' }],
+            target: 'row',
+            color: 'var(--accent-yellow)',
+            icon: 'mdi:battery-alert',
+            iconColor: 'var(--accent-yellow)',
+        });
+    if (WINDOW_TYPES.has(type) || ALARM_TYPES.has(type)) {
+        const clause =
+            valueType === 'boolean'
+                ? { datapoint: c.id, operator: 'true', value: 'true' }
+                : valueType === 'string'
+                  ? { datapoint: c.id, operator: '!=', value: 'closed' }
+                  : { datapoint: c.id, operator: '>', value: '0' };
+        conditions.push({
+            id: ALARM_TYPES.has(type) ? 'c-alarm' : 'c-open',
+            logic: 'AND',
+            clauses: [clause],
+            target: 'row',
+            color: 'var(--accent-red)',
+            icon: ALARM_TYPES.has(type) ? 'mdi:alert' : type === 'door' ? 'mdi:door-open' : 'mdi:window-open-variant',
+            iconColor: 'var(--accent-red)',
+        });
+    }
+    const unreach = flag('UNREACH');
+    if (unreach)
+        conditions.push({
+            id: 'c-unreach',
+            logic: 'AND',
+            clauses: [{ datapoint: unreach, operator: 'true', value: 'true' }],
+            target: 'row',
+            color: 'var(--accent-red)',
+            icon: 'mdi:wifi-off',
+            iconColor: 'var(--accent-red)',
+        });
+    if (conditions.length) entry.conditions = conditions;
     return entry;
+}
+
+/** Rows under one divider per room, rooms in enum order, the rest under „Ohne Raum“ last. */
+function groupRowsByRoom(
+    ctx: RecipeContext,
+    items: { c: SlotCandidate; row: Record<string, unknown> }[],
+): Record<string, unknown>[] {
+    const rank = (r: string | undefined) => (r === undefined ? Infinity : ctx.rooms.indexOf(r));
+    const byRoom = new Map<string | undefined, Record<string, unknown>[]>();
+    for (const { c, row } of items) {
+        const room = c.rooms?.[0];
+        if (!byRoom.has(room)) byRoom.set(room, []);
+        byRoom.get(room)!.push({ ...row, label: shortName(String(row.label ?? c.name), room) });
+    }
+    const out: Record<string, unknown>[] = [];
+    let n = 0;
+    for (const room of [...byRoom.keys()].sort((a, b) => rank(a) - rank(b))) {
+        out.push({
+            id: `divider:${++n}`,
+            divider: true,
+            dividerLabel: room ?? (ctx.lang === 'de' ? 'Ohne Raum' : 'No room'),
+            dividerFontSize: 14,
+            dividerLine: true,
+            dividerColor: 'var(--accent)',
+        });
+        out.push(...byRoom.get(room)!);
+    }
+    return out;
+}
+
+/** A tile or chart of one state below an adapter instance (slot `state`). */
+function stateTile(slot: RecipeSlot, id: string, ctx: RecipeContext, title: string): Piece {
+    const o = (slot.options ?? {}) as Record<string, unknown>;
+    const unit = typeof o.unit === 'string' ? o.unit.trim() : (unitOf(ctx, id) ?? '');
+    const p = valueTile(
+        title,
+        id,
+        unit,
+        typeof o.decimals === 'number' ? o.decimals : 0,
+        slot.icon ?? 'mdi:information-outline',
+    );
+    p.widget.options = { ...p.widget.options, ...o, unit: unit ? ` ${unit}` : '' };
+    if (slot.layout) p.widget.layout = slot.layout as WidgetConfig['layout'];
+    if (slot.span) p.span = slot.span;
+    if (slot.height) p.px = slot.height;
+    p.link = slot.link;
+    return p;
+}
+
+const STATE_COLORS = ['#3b82f6', '#22c55e', '#eab308', '#ef4444'];
+
+/** History of states below an adapter instance, one series per slot (`merge` collects them). */
+function stateChartPiece(items: { slot: RecipeSlot; id: string }[], ctx: RecipeContext, lang: string): Piece {
+    const first = items[0];
+    const o0 = (first.slot.options ?? {}) as Record<string, unknown>;
+    const series = items.map(({ slot, id }, i) => {
+        const o = (slot.options ?? {}) as Record<string, unknown>;
+        return {
+            id: `s-${i + 1}`,
+            name: recipeText(slot.label, lang),
+            datapointId: id,
+            chartType: typeof o.chartType === 'string' ? o.chartType : i === 0 ? 'area' : 'line',
+            color: typeof o.color === 'string' ? o.color : STATE_COLORS[i % STATE_COLORS.length],
+            smooth: o.step ? false : true,
+            ...(o.step ? { step: true } : {}),
+            lineWidth: 2,
+            yAxisIndex: 0,
+            decimals: typeof o.decimals === 'number' ? o.decimals : 1,
+            ...(typeof o.valueFactor === 'number' ? { valueFactor: o.valueFactor } : {}),
+        };
+    });
+    const unit = typeof o0.unit === 'string' ? o0.unit.trim() : (unitOf(ctx, first.id) ?? '');
+    return {
+        widget: {
+            type: 'echart',
+            title: typeof o0.chartTitle === 'string' ? o0.chartTitle : recipeText(first.slot.label, lang),
+            datapoint: first.id,
+            layout: 'default',
+            options: {
+                icon: first.slot.icon ?? 'mdi:chart-line',
+                echartMode: 'timeseries',
+                echartRange: '24h',
+                echartVisibleRanges: ['6h', '24h', '7d'],
+                autoHistoryInstance: true,
+                echartShowLegend: items.length > 1,
+                echartShowGridLines: true,
+                echartShowCurrent: true,
+                echartLeftUnit: unit,
+                echartSeries: series,
+            },
+        },
+        span: first.slot.span ?? 2,
+        px: first.slot.height ?? (PX.echart as number),
+        link: first.slot.link,
+    };
 }
 
 /** Estimated px of a list with `rows` rows, at the dashboard's font scale. */
 function listPx(rows: number, grid: RecipeGrid): number {
     const s = grid.fontScale ?? 1;
     return Math.round(36 * s + Math.max(1, rows) * 27 * s + 12);
+}
+
+/**
+ * Estimated px of a list grouped by room: its contact and state rows (a pill each) are
+ * taller than plain value rows, a room divider (14 px label, line) adds about 35 px.
+ * Measured in the browser at font scale 1 and 1.3.
+ */
+function groupedListPx(rows: number, dividers: number, grid: RecipeGrid): number {
+    const s = grid.fontScale ?? 1;
+    return Math.round(36 * s + 20 + Math.max(1, rows) * (16 + 20 * s) + dividers * 35);
 }
 
 /** The device as the assistant would insert it, limited to the part the slot found. */
@@ -935,6 +1113,7 @@ function sectionPieces(
             meters: MeterSlot[];
             status: { slot: RecipeSlot; res: SlotResult }[];
             power: { slot: RecipeSlot; res: SlotResult; source: string }[];
+            states: { slot: RecipeSlot; id: string }[];
         }
     >();
 
@@ -949,6 +1128,32 @@ function sectionPieces(
             const needs = needsOf(slot);
             const meter = needs.find((n) => n.kind === 'meter');
             const powerNeed = needs.find((n) => n.kind === 'power');
+            // One state below the found adapter instance (slot `state`): a tile, or its history.
+            const stateId = slot.state && res.chosen[0] ? adapterState(ctx, res.chosen[0], slot.state) : undefined;
+            if (slot.state) {
+                if (!stateId) {
+                    skip(slot.id, 'no-source');
+                    continue;
+                }
+                if (slot.widget === 'chart') {
+                    if (!res.candidates.find((c) => c.id === res.chosen[0])?.logged) {
+                        skip(slot.id, 'no-history');
+                        continue;
+                    }
+                    if (slot.merge) {
+                        let m = merged.get(slot.merge);
+                        if (!m) {
+                            m = { at: pieces.length, meters: [], status: [], power: [], states: [] };
+                            merged.set(slot.merge, m);
+                            pieces.push(null);
+                        }
+                        m.states.push({ slot, id: stateId });
+                    } else pieces.push(stateChartPiece([{ slot, id: stateId }], ctx, lang));
+                    continue;
+                }
+                pieces.push(stateTile(slot, stateId, ctx, title));
+                continue;
+            }
 
             // Merged widgets: collected here, built where their first slot stands.
             const mergeable =
@@ -958,7 +1163,7 @@ function sectionPieces(
             if (slot.merge && mergeable) {
                 let m = merged.get(slot.merge);
                 if (!m) {
-                    m = { at: pieces.length, meters: [], status: [], power: [] };
+                    m = { at: pieces.length, meters: [], status: [], power: [], states: [] };
                     merged.set(slot.merge, m);
                     pieces.push(null);
                 }
@@ -994,7 +1199,9 @@ function sectionPieces(
                 continue;
             }
 
-            if (needs.every((n) => n.kind === 'none')) {
+            // Widgets that read ioBroker itself (instances, scripts, logs): the adapter need only
+            // says whether the page makes sense here.
+            if (needs.every((n) => n.kind === 'none') || SELF_SOURCED.has(slot.widget)) {
                 const options: Record<string, unknown> =
                     slot.widget === 'clock'
                         ? {
@@ -1141,10 +1348,24 @@ function sectionPieces(
             }
 
             if (slot.widget === 'list') {
-                const rows = res.chosen
+                const found = res.chosen
                     .map((id) => res.candidates.find((c) => c.id === id))
                     .filter((c): c is SlotCandidate => !!c)
-                    .map((c) => listEntry(ctx, c, room));
+                    // A thermostat's "window open" detection is no window of its own.
+                    .filter(
+                        (c) =>
+                            !(
+                                WINDOW_TYPES.has(c.partType ?? '') &&
+                                deviceOf(ctx, c.deviceId)?.parts.some((p) => p.type === 'thermostat')
+                            ),
+                    );
+                const rows =
+                    slot.groupBy === 'room' && !room
+                        ? groupRowsByRoom(
+                              ctx,
+                              found.map((c) => ({ c, row: listEntry(ctx, c, undefined) })),
+                          )
+                        : found.map((c) => listEntry(ctx, c, room));
                 const types = new Set(res.candidates.map((c) => c.partType));
                 const options: Record<string, unknown> = {
                     icon: slot.icon ?? 'List',
@@ -1153,6 +1374,7 @@ function sectionPieces(
                     showCount: false,
                     hideFilterButton: true,
                     autoHeight: true,
+                    ...slot.options,
                 };
                 if ([...types].every((t) => !!t && LIGHT_TYPES.has(t))) {
                     options.groupSwitch = true;
@@ -1162,7 +1384,15 @@ function sectionPieces(
                 pieces.push({
                     widget: { type: 'list', title, datapoint: '', layout: 'default', options },
                     span: slot.span ?? (SPAN.list as number),
-                    px: listPx(rows.length, grid),
+                    px:
+                        slot.height ??
+                        (slot.groupBy === 'room'
+                            ? groupedListPx(
+                                  rows.filter((r) => !r.divider).length,
+                                  rows.filter((r) => r.divider).length,
+                                  grid,
+                              )
+                            : listPx(rows.length, grid)),
                 });
                 continue;
             }
@@ -1292,7 +1522,8 @@ function sectionPieces(
 
     for (const m of merged.values()) {
         let p: Piece | null = null;
-        if (m.status.length) p = statusPiece(m.status, room, lang);
+        if (m.states.length) p = stateChartPiece(m.states, ctx, lang);
+        else if (m.status.length) p = statusPiece(m.status, room, lang);
         else if (m.power.length) {
             p = powerChartPiece(m.power, ctx, lang);
             if (m.power[0].slot.span) p.span = m.power[0].slot.span;

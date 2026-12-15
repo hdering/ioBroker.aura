@@ -22,8 +22,11 @@ import { checkRecipe, type DashboardRecipe } from './dashboardRecipes';
  * What this build's resolver and page builder understand. Raise it whenever a recipe can use
  * something new (a need kind, a derive, a slot field), and give recipes that use it
  * `"format": <new number>` — older installations then keep their shipped copy.
+ *
+ * 2: slot fields `state` (a datapoint below an adapter instance) and `groupBy: "room"`,
+ *    widgets camera, adapterstatus, scriptstatus, adapterlogs, messages, contact rows.
  */
-export const RECIPE_FORMAT = 1;
+export const RECIPE_FORMAT = 2;
 
 export const REMOTE_RECIPES_URL =
     'https://raw.githubusercontent.com/hdering/ioBroker.aura/main/dashboard-recipes/recipes.json';
@@ -46,6 +49,11 @@ const ALLOWED_WIDGETS = new Set([
     'list',
     'device',
     'weatherChart',
+    'camera',
+    'adapterstatus',
+    'scriptstatus',
+    'adapterlogs',
+    'messages',
 ]);
 
 /** Option keys a remote recipe may not set: anything that loads, links or runs. */

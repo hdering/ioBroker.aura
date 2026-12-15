@@ -18,6 +18,7 @@ import { findPresence, type PresenceCandidate } from './presenceDetect';
 import {
     findMeters,
     findSitePower,
+    isLogged,
     type EnergyFlow,
     type Medium,
     type MeterCandidate,
@@ -85,6 +86,15 @@ export interface RecipeSlot {
     options?: Record<string, unknown>;
     /** Height the widget should get, px (a long overview); default per widget type. */
     height?: number;
+    /**
+     * Adapter needs: a state below the found instance that the widget shows
+     * (`default.health.www.latency`). `*` stands for one level of any name (a UniFi site).
+     * An instance without it is no candidate. With `value` a tile, with `chart` its history
+     * (only when it is recorded).
+     */
+    state?: string;
+    /** Lists: one divider per room, the rows under it (rooms in enum order). */
+    groupBy?: 'room';
 }
 
 export interface RecipeSection {
@@ -237,6 +247,33 @@ function instanceTitle(ctx: RecipeContext, inst: string, numbered: boolean): str
     return numbered ? `${title} ${inst.split('.')[1]}` : title;
 }
 
+const stateCache = new WeakMap<RecipeContext, Map<string, string | null>>();
+
+/**
+ * The state `pattern` below the adapter instance `inst`: the id when it exists, else
+ * undefined. `*` matches one level of any name; with several matches the first in sort
+ * order wins (a UniFi site „default“ before others).
+ */
+export function adapterState(ctx: RecipeContext, inst: string, pattern: string): string | undefined {
+    const direct = `${inst}.${pattern}`;
+    if (!pattern.includes('*')) return ctx.objects[direct] ? direct : undefined;
+    let cache = stateCache.get(ctx);
+    if (!cache) stateCache.set(ctx, (cache = new Map()));
+    if (!cache.has(direct)) {
+        const re = new RegExp(
+            `^${direct
+                .split('*')
+                .map((x) => x.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
+                .join('[^.]+')}$`,
+        );
+        const hits = Object.keys(ctx.objects)
+            .filter((id) => id.startsWith(`${inst}.`) && re.test(id))
+            .sort((a, b) => Number(!a.includes('.default.')) - Number(!b.includes('.default.')) || a.localeCompare(b));
+        cache.set(direct, hits[0] ?? null);
+    }
+    return cache.get(direct) ?? undefined;
+}
+
 /** Rooms and names that are outside the house. */
 const OUTDOOR = /au(ß|ss)en|outdoor|outside|drau(ß|ss)en/i;
 const OUTDOOR_NEAR = /garten|terrass|balkon|hof\b|garden|terrace|balcony|patio|yard/i;
@@ -330,6 +367,15 @@ function resolveSlot(
         for (const c of needCandidates(n, ctx, room)) {
             const prev = byId.get(c.id);
             if (!prev || c.score > prev.score) byId.set(c.id, c);
+        }
+    }
+    // A slot showing one state of the instance: only instances that have it, recorded or not.
+    if (slot.state) {
+        for (const [id, c] of [...byId]) {
+            if (c.deviceId) continue;
+            const st = adapterState(ctx, id, slot.state);
+            if (!st) byId.delete(id);
+            else c.logged = isLogged(ctx.objects[st]);
         }
     }
     // An instance and a device found inside it are one source: the device is the more precise answer.
@@ -428,6 +474,10 @@ export function checkRecipe(recipe: DashboardRecipe): string[] {
             ids.add(slot.id);
             if (!slot.widget) errors.push(`${where}: widget fehlt`);
             if (slot.derive && !derives.has(slot.derive)) errors.push(`${where}: derive ${slot.derive}`);
+            const slotNeeds = Array.isArray(slot.need) ? slot.need : [slot.need];
+            if (slot.state !== undefined && (!slot.state || !slotNeeds.some((n) => n.kind === 'adapter')))
+                errors.push(`${where}: state nur bei adapter`);
+            if (slot.groupBy !== undefined && slot.groupBy !== 'room') errors.push(`${where}: groupBy ${slot.groupBy}`);
             for (const n of Array.isArray(slot.need) ? slot.need : [slot.need]) {
                 if (!kinds.has(n.kind)) errors.push(`${where}: need.kind ${(n as { kind: string }).kind}`);
                 if (n.kind === 'meter' && !media.has(n.medium)) errors.push(`${where}: medium ${n.medium}`);

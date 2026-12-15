@@ -8629,6 +8629,7 @@ export const de = {
     'recipeAssist.notLogged': 'Wird nicht aufgezeichnet: ohne History bleibt der Verlauf leer.',
     'recipeAssist.skip.no-source': 'Die Datenquelle der Instanz fehlt.',
     'recipeAssist.skip.no-widget': 'Für dieses Gerät gibt es kein passendes Widget.',
+    'recipeAssist.skip.no-history': 'Der Datenpunkt wird nicht aufgezeichnet, das Diagramm bliebe leer.',
     'recipeAssist.preview': 'Vorschau für {cols} Spalten × {rows} Zeilen (Hilfslinien)',
     'recipeAssist.overflow': 'Länger als ein Bildschirm ({rows} Zeilen) – scrollt',
     'recipeAssist.sourceRemote': 'Vorlagen online, Stand {date}',
