@@ -89,6 +89,22 @@ interface Piece {
     stack?: string;
     /** A stack: these pieces one under the other, in the band's place of this piece. */
     children?: Piece[];
+    /**
+     * A list grouped by room: its entries per room (divider first). A columns section may
+     * cut it between rooms and continue it in the next column, so the columns end level.
+     */
+    roomGroups?: Record<string, unknown>[][];
+}
+
+/** The list `p` with only these room groups, at their height. */
+function listPart(p: Piece, groups: Record<string, unknown>[][], grid: RecipeGrid): Piece {
+    const entries = groups.flat();
+    return {
+        ...p,
+        widget: { ...p.widget, options: { ...p.widget.options, entries } },
+        px: groupedListPx(entries.length - groups.length, groups.length, grid),
+        roomGroups: groups,
+    };
 }
 
 /** Neighbouring pieces with the same `stack` key become one piece: a column in the band. */
@@ -306,8 +322,29 @@ export function shortName(name: string, room?: string): string {
             n = n.replace(new RegExp(`(^|\\s)${escapeRe(w)}(?=\\s|$)`, 'gi'), ' ');
     }
     const kept = n.replace(GENERIC_WORDS, ' ').replace(/\s+/g, ' ').trim();
-    const out = kept || n.replace(/\s+/g, ' ').trim() || name;
+    let out = kept || n.replace(/\s+/g, ' ').trim() || name;
+    // „Sensor 1 Sensor:1 1“: device name and channel name saying the same twice.
+    out = out.replace(/:\d+/g, '').replace(/\s+/g, ' ').trim();
+    const words = out.split(' ');
+    const half = words.length / 2;
+    if (words.length > 1 && words.length % 2 === 0 && words.slice(0, half).join(' ') === words.slice(half).join(' '))
+        out = words.slice(0, half).join(' ');
     return out.charAt(0).toUpperCase() + out.slice(1);
+}
+
+/**
+ * A room name written as an identifier (`BueroMargarete`, `FlurEG`, `GaesteWC`) as people
+ * read it: words apart, and in German ue/ae/oe as umlauts (not after a vowel or q, not in
+ * „…ael“: Feuer, Dauer, Quelle, Michael stay). Names that already read well stay as they are.
+ */
+export function roomLabel(room: string, lang: string): string {
+    let out = room.replace(/([a-zäöüß])([A-ZÄÖÜ])/g, '$1 $2').replace(/([A-ZÄÖÜ]+)([A-ZÄÖÜ][a-zäöüß])/g, '$1 $2');
+    if (lang === 'de')
+        out = out.replace(
+            /(^|[^aeiouqAEIOUQ])([aou])e(?!l\b)/g,
+            (_m, pre: string, v: string) => pre + { a: 'ä', o: 'ö', u: 'ü' }[v],
+        );
+    return out;
 }
 
 /** The part a candidate stands for. */
@@ -437,7 +474,7 @@ function groupRowsByRoom(
         out.push({
             id: `divider:${++n}`,
             divider: true,
-            dividerLabel: room ?? (ctx.lang === 'de' ? 'Ohne Raum' : 'No room'),
+            dividerLabel: room ? roomLabel(room, ctx.lang) : ctx.lang === 'de' ? 'Ohne Raum' : 'No room',
             dividerFontSize: 14,
             dividerLine: true,
             dividerColor: 'var(--accent)',
@@ -1381,7 +1418,16 @@ function sectionPieces(
                     options.groupActionType = 'switch';
                     options.groupDimmerOnValue = 100;
                 }
+                const roomGroups =
+                    slot.groupBy === 'room' && !room && !slot.height
+                        ? rows.reduce<Record<string, unknown>[][]>((acc, r) => {
+                              if (r.divider || !acc.length) acc.push([]);
+                              acc[acc.length - 1].push(r);
+                              return acc;
+                          }, [])
+                        : undefined;
                 pieces.push({
+                    roomGroups,
                     widget: { type: 'list', title, datapoint: '', layout: 'default', options },
                     span: slot.span ?? (SPAN.list as number),
                     px:
@@ -1700,8 +1746,45 @@ export function buildRecipePage(
             const colX = Array.from({ length: n }, (_, i) => Math.round((cols * i) / n));
             const colW = colX.map((x, i) => (i === n - 1 ? cols : colX[i + 1]) - x);
             const bottom = colX.map(() => y);
-            for (const p of pieces) {
+            const queue = [...pieces];
+            // A list is cut at most into as many parts as there are columns.
+            const cutsLeft = new Map<Piece, number>();
+            while (queue.length) {
+                const p = queue.shift()!;
                 const c = bottom.indexOf(Math.min(...bottom));
+                // Where every column would end if what is left were spread evenly.
+                const level =
+                    (bottom.reduce((a, b) => a + b, 0) + queue.concat(p).reduce((a, q) => a + rowsFor(q.px, grid), 0)) /
+                    n;
+                const free = level - bottom[c];
+                // A room-grouped list taller than its share: cut between rooms, the rest
+                // goes on under the next shortest column.
+                const cuts = cutsLeft.get(p) ?? n - 1;
+                if (cuts > 0 && p.roomGroups && p.roomGroups.length > 1 && rowsFor(p.px, grid) > free + 1) {
+                    // The cut whose first part ends nearest to where the columns would end
+                    // with it (each part brings its own title).
+                    const others = queue.reduce((a, q) => a + rowsFor(q.px, grid), 0);
+                    const placed = bottom.reduce((a, b) => a + b, 0);
+                    let take = 1;
+                    let best = Infinity;
+                    for (let k = 1; k < p.roomGroups.length; k++) {
+                        const head = rowsFor(listPart(p, p.roomGroups.slice(0, k), grid).px, grid);
+                        const rest = rowsFor(listPart(p, p.roomGroups.slice(k), grid).px, grid);
+                        const score = Math.abs(bottom[c] + head - (placed + head + rest + others) / n);
+                        if (score < best) {
+                            best = score;
+                            take = k;
+                        }
+                    }
+                    const head = listPart(p, p.roomGroups.slice(0, take), grid);
+                    const h = rowsFor(head.px, grid);
+                    place(head, colX[c], bottom[c], colW[c], h);
+                    bottom[c] += h;
+                    const rest = listPart(p, p.roomGroups.slice(take), grid);
+                    cutsLeft.set(rest, cuts - 1);
+                    queue.unshift(rest);
+                    continue;
+                }
                 const h = rowsFor(p.px, grid);
                 place(p, colX[c], bottom[c], colW[c], h);
                 bottom[c] += h;

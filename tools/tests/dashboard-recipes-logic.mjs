@@ -30,7 +30,7 @@ await build({
             "export { periodWindow } from './src-vis/utils/periodWindow.ts';",
             "export { findPresence } from './src-vis/utils/presenceDetect.ts';",
             "export { mergeRemoteRecipes, loadRecipes, RECIPE_FORMAT, recipeNews, readSeenRecipes, markRecipesSeen } from './src-vis/utils/recipeSource.ts';",
-            "export { buildRecipePage } from './src-vis/utils/recipeWidgets.ts';",
+            "export { buildRecipePage, roomLabel, shortName } from './src-vis/utils/recipeWidgets.ts';",
             "export { default as recipes } from './src-vis/data/dashboardRecipes.json';",
         ].join('\n'),
         resolveDir: process.cwd(),
@@ -951,6 +951,70 @@ console.log('security, system and network pages');
             ['states', 'Wasser erkannt', '>='],
             ['states', 'ALARM', '='],
         ],
+    );
+
+    // Columns: a long room-grouped list is cut between rooms so both columns end level.
+    {
+        const rooms = ['R1', 'R2', 'R3', 'R4', 'R5', 'R6', 'R7', 'R8'];
+        const many = rooms.flatMap((room, i) =>
+            [0, 1].map((k) => ({
+                id: `w.${i}.${k}`,
+                name: `${room} Fenster ${k}`,
+                rooms: [room],
+                parts: [part('window', `w.${i}.${k}.STATE`)],
+            })),
+        );
+        const cctx = R.buildRecipeContext({}, { devices: many });
+        cctx.rooms.push(...rooms);
+        const crec = {
+            id: 'c',
+            kind: 'topic',
+            title: 'C',
+            sections: [
+                {
+                    id: 's',
+                    title: 'S',
+                    header: false,
+                    layout: 'columns',
+                    columns: 2,
+                    slots: [
+                        {
+                            id: 'win',
+                            label: 'Fenster',
+                            need: { kind: 'device', types: ['window'] },
+                            many: true,
+                            groupBy: 'room',
+                            widget: 'list',
+                        },
+                    ],
+                },
+            ],
+        };
+        const cpage = R.buildRecipePage(crec, R.resolveRecipe(crec, cctx), cctx, { ...grid, fontScale: 1.3 });
+        const parts = cpage.widgets.map((w) => ({
+            x: w.gridPos.x,
+            bottom: w.gridPos.y + w.gridPos.h,
+            rooms: w.options.entries.filter((e) => e.divider).map((e) => e.dividerLabel),
+        }));
+        eq(
+            'columns: one long list in two parts side by side, cut between rooms, all rooms once',
+            [parts.length, parts[0].x, parts[1].x > 0, parts.flatMap((p) => p.rooms)],
+            [2, 0, true, rooms],
+        );
+        eq('columns: both end within two rows', Math.abs(parts[0].bottom - parts[1].bottom) <= 2, true);
+    }
+
+    eq(
+        'room labels: words apart, umlauts, names that read well stay',
+        ['BueroMargarete', 'FlurEG', 'GaesteWC', 'Kueche', 'Keller Flur', 'Feuerraum', 'Michael', 'Quelle'].map((r) =>
+            R.roomLabel(r, 'de'),
+        ),
+        ['Büro Margarete', 'Flur EG', 'Gäste WC', 'Küche', 'Keller Flur', 'Feuerraum', 'Michael', 'Quelle'],
+    );
+    eq(
+        'device names: channel suffix and doubled name gone',
+        R.shortName('Tuerklingelsensor 1 Tuerklingelsensor:1 1'),
+        'Tuerklingelsensor 1',
     );
 
     const scripts = R.recipes.find((r) => r.id === 'scripts');

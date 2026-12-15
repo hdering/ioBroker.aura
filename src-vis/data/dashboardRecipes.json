@@ -1620,58 +1620,18 @@
         },
         "sections": [
             {
-                "id": "now",
-                "title": {
-                    "de": "Jetzt",
-                    "en": "Now"
-                },
-                "icon": "ShieldCheck",
-                "header": false,
-                "slots": [
-                    {
-                        "id": "open",
-                        "label": {
-                            "de": "Offen",
-                            "en": "Open"
-                        },
-                        "need": {
-                            "kind": "device",
-                            "types": ["window", "windowTilt", "door"]
-                        },
-                        "widget": "statusoverview",
-                        "span": 4,
-                        "many": true
-                    },
-                    {
-                        "id": "lock",
-                        "label": {
-                            "de": "Haustür",
-                            "en": "Front door"
-                        },
-                        "need": {
-                            "kind": "device",
-                            "types": ["lock"]
-                        },
-                        "widget": "lock",
-                        "span": 2,
-                        "options": {
-                            "statusOnEdge": true
-                        }
-                    }
-                ]
-            },
-            {
                 "id": "contacts",
                 "title": {
-                    "de": "Kontakte",
-                    "en": "Contacts"
+                    "de": "Fenster & Türen",
+                    "en": "Windows & doors"
                 },
                 "icon": "DoorOpen",
+                "header": true,
                 "layout": "columns",
                 "columns": 2,
                 "subtitle": {
-                    "de": "Rot: offen · Gelb: schwache Batterie",
-                    "en": "Red: open · yellow: low battery"
+                    "de": "Jeder Kontakt einzeln, nach Raum · Rot: offen · Gelb: schwache Batterie",
+                    "en": "Every contact on its own, by room · red: open · yellow: low battery"
                 },
                 "slots": [
                     {
@@ -1703,6 +1663,23 @@
                         "groupBy": "room",
                         "widget": "list",
                         "icon": "DoorOpen"
+                    },
+                    {
+                        "id": "lock",
+                        "label": {
+                            "de": "Haustür",
+                            "en": "Front door"
+                        },
+                        "need": {
+                            "kind": "device",
+                            "types": ["lock"]
+                        },
+                        "widget": "lock",
+                        "options": {
+                            "statusOnEdge": true
+                        },
+                        "layout": "compact",
+                        "height": 76
                     }
                 ]
             }
@@ -1732,15 +1709,15 @@
             {
                 "id": "detectors",
                 "title": {
-                    "de": "Melder",
-                    "en": "Detectors"
+                    "de": "Rauch- und Wassermelder",
+                    "en": "Smoke and water detectors"
                 },
                 "icon": "Flame",
                 "layout": "columns",
                 "columns": 2,
                 "subtitle": {
-                    "de": "Rot: Alarm · Gelb: schwache Batterie",
-                    "en": "Red: alarm · yellow: low battery"
+                    "de": "Jeder Melder einzeln, nach Raum · Rot: Alarm · Gelb: schwache Batterie",
+                    "en": "Every detector on its own, by room · red: alarm · yellow: low battery"
                 },
                 "slots": [
                     {
@@ -1773,7 +1750,8 @@
                         "widget": "list",
                         "icon": "Droplets"
                     }
-                ]
+                ],
+                "header": true
             }
         ]
     },

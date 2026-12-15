@@ -85,6 +85,11 @@ gehen über `link` am Slot, nicht über Optionen.
   - Bänder über die volle Breite, Breite in Anteilen von 6 (`span`).
   - Alle Widgets eines Bandes gleich hoch. Ein kleines Widget neben einem großen wird gestreckt, also gleich große zusammenlegen oder `height` setzen.
   - Gerahmte Abschnittsköpfe, Wert-Kacheln `span` 1.
+- **Harmonisch, wie die Prod-Seiten:** ein Kopf pro Seite (gerahmt, mit Untertitel), kein
+  zweiter Abschnittskopf darunter. Spalten enden etwa gleich hoch, keine leeren Flächen.
+  Kleine Dinge klein: die Haustür als `lock` im Layout `compact` (`height` 76,
+  `statusOnEdge`), nicht als großes Widget. Nach Raum gruppierte Listen in einem
+  `columns`-Abschnitt teilt der Seitenbauer zwischen Räumen auf die Spalten auf.
 - Listen dürfen nicht scrollen. Die Höhe rechnet der Seitenbauer (`listPx`, nach Raum
   gruppiert `groupedListPx`). Neue Zeilenarten im Browser nachmessen.
 - Werte eines Adapters ohne Geräteerkennung (UniFi …): `need` `adapter` plus `state`, ein
@@ -107,8 +112,13 @@ gehen über `link` am Slot, nicht über Optionen.
 2. Gegen echte Objekte:
    `node tools/tests/dashboard-recipes-logic.mjs --objects <objects.jsonl>`.
    Prod-Objekte liegen in CT 102, nicht CT 101.
-3. Die Seite ansehen: Dev-Server, Seiten-Assistent öffnen, Vorschau prüfen (Größe der
-   Hilfslinien, nichts abgeschnitten, Bänder gleich hoch).
+3. Die Seite ansehen, mit echten Werten und neben der Prod-Seite, die Vorbild ist:
+   `node tools/tests/recipe-preview.mjs --recipes <ids> --values http://192.168.188.40:8087 --compare-tab <tabId>`
+   (Dev-Server muss laufen). Die Werte und die Vorbild-Seite liest das Werkzeug nur über die
+   simple-api aus Prod; Schreiben blockt das Harness. Ohne `--values` hat die Vorschau keine
+   Werte (der Dev-Server hängt am Klon .140), Kontakte stehen dann alle auf „Offen“.
+   Prüfen: gleicht die Seite der Vorbild-Seite, Hilfslinien, nichts abgeschnitten, Spalten
+   und Bänder gleich hoch.
 4. Neue need-Arten oder Felder bekommen Testfälle im selben Testskript.
 5. Für Nutzer sichtbare Änderung: englischer Bullet in `RELEASE_NOTES.md` (feat:/fix:, `(#1089)`).
    Ein nur veröffentlichtes Rezept ohne Code-Änderung braucht keinen. Es kommt ohne Release.
