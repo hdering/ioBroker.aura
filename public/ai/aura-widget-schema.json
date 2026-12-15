@@ -9412,6 +9412,11 @@
         "transparent"
       ],
       "options": {
+        "allowPause": {
+          "type": "boolean",
+          "default": true,
+          "description": "⋯ je Zeitschaltuhr (nächste Schaltung überspringen, pausieren bis …) und „Alle pausieren“ (bis Zeitpunkt oder bis auf Weiteres). Schreibt timers.<key>.skipNext / .pausedUntil bzw. automations.pauseUntil / .pauseAll; Countdowns laufen weiter. Aus = nur Ein/Aus."
+        },
         "filterMode": {
           "type": "string",
           "ref": "AutomationFilter",

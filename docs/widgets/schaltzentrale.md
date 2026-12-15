@@ -10,12 +10,27 @@ Alle Zeitschaltuhren und Countdowns des Dashboards in einer Liste, egal auf welc
 
 | Eintrag | Anzeige | Bedienung |
 | --- | --- | --- |
-| Zeitschaltuhr | nächste Schaltung oder „Aus“ | Schalter = Hauptschalter der Zeitschaltuhr |
+| Zeitschaltuhr | nächste Schaltung, „Aus“ oder „Pausiert bis …“ | Schalter = Hauptschalter der Zeitschaltuhr; **⋯** = überspringen / pausieren |
 | Countdown | Zustand und Restzeit | Start / Pause / Weiter, **+** (5 Minuten länger), Stopp |
 | Ort (z. B. „Wohnen“) | Tab, Popup, Gerätekarte | antippen springt zum Tab |
 | Gerätekarte / Popup | eine Zeile je Gerät | |
 | **Geschützter Bereich** | liegt in einem Bereich oder Tab mit PIN | keine Bedienung, kein Name |
 | ausgegraut, „Noch nicht aktiv“ | das Widget wurde noch nie angezeigt, der Adapter kennt die Zeitschaltuhr noch nicht | Widget einmal öffnen |
+
+## Pausieren und überspringen
+
+| Aktion | Wirkung |
+| --- | --- |
+| **⋯** → **Nächste Schaltung überspringen** | genau diese eine Schaltung entfällt, danach geht es normal weiter; Zeile zeigt „eine übersprungen“ |
+| **⋯** → **Pausieren** (1 Stunde, 4 Stunden, bis morgen früh, 1 Woche, Zeitpunkt) | diese Zeitschaltuhr schaltet bis dahin nicht, auch keine Feiertags-/Urlaubswerte |
+| **Alle pausieren** | alle Zeitschaltuhren, bis zu einem Zeitpunkt oder bis auf Weiteres; Band oben mit **Fortsetzen** |
+| Pause abgelaufen | läuft von selbst weiter; Verpasstes wird nicht nachgeholt |
+
+| ⋯ einer Zeitschaltuhr | Alle pausiert |
+| --- | --- |
+| ![](./assets/schaltzentrale/dialog.png) | ![](./assets/schaltzentrale/alle-pausiert.png) |
+
+Countdowns laufen bei „Alle pausieren“ weiter.
 
 Der Schalter wirkt wie der Hauptschalter im Widget selbst: Das Zeitschaltuhr-Widget übernimmt den Zustand beim nächsten Anzeigen.
 
@@ -31,12 +46,17 @@ Bedienung schützen: Aktions-PIN des Widgets oder PIN von Bereich/Tab.
 | `showFilter` | `true` | Chips „Alle“ / „Aktiv“ |
 | `showLocation` | `true` | Ort in der zweiten Zeile |
 | `showUnpublished` | `true` | noch nicht aktive Zeitschaltuhren mitlisten |
+| `allowPause` | `true` | ⋯ je Zeitschaltuhr und „Alle pausieren“ |
 | `autoHeight` | `false` | Höhe folgt der Zahl der Einträge — siehe [Höhe an Inhalt anpassen](../einstellungen/editor#hohe-an-inhalt-anpassen) |
 
-„Aktiv“ = eingeschaltete Zeitschaltuhren und laufende oder pausierte Countdowns.
+„Aktiv“ = eingeschaltete, nicht pausierte Zeitschaltuhren und laufende oder angehaltene Countdowns.
 
-## Datenpunkt
+## Datenpunkte
 
 | Datenpunkt | Inhalt |
 | --- | --- |
 | `aura.0.automations.registry` | alle Einträge mit Ort als JSON; schreibt der Adapter |
+| `aura.0.automations.pauseAll` | `true` = alle Zeitschaltuhren pausiert |
+| `aura.0.automations.pauseUntil` | Ende der Pause (ms); Zeitpunkt in der Zukunft schreiben = pausieren bis dahin; `0` = ohne Ende |
+| `aura.0.timers.<key>.pausedUntil` | Pause einer Zeitschaltuhr bis (ms); `0` = keine |
+| `aura.0.timers.<key>.skipNext` | ausgelassene Schaltung `{ eventId, ts, source }` wie in `nextRun`; leer = keine |

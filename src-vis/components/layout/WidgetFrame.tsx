@@ -493,6 +493,7 @@ const visFieldsPerType = (): Partial<Record<WidgetType, VisibleField[]>> => ({
             label: t('automation.vis.unpublished'),
             hint: t('automation.vis.unpublishedHint'),
         },
+        { key: 'allowPause', label: t('automation.vis.allowPause'), hint: t('automation.vis.allowPauseHint') },
     ],
     announcements: [
         { key: 'allowCreate', label: t('pin.create'), hint: t('wf.frame.vis.createHint') },

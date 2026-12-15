@@ -110,7 +110,7 @@ const timer = {
     options: { stateBaseId: `${NS}.timers.k1`, targetDp: 'demo.light', enabled: true, events: [] },
 };
 
-async function show(widgets) {
+async function show(widgets, overrides = {}) {
     await page.evaluate(
         ({ widgets, serverState }) => {
             const a = window.__auraShot;
@@ -118,7 +118,7 @@ async function show(widgets) {
             a.mock(serverState);
             a.showWidgets(widgets);
         },
-        { widgets, serverState },
+        { widgets, serverState: { ...serverState, ...overrides } },
     );
     await page.waitForSelector('[data-testid="automation-row"]', { timeout: 20000 });
 }
@@ -234,6 +234,137 @@ check(
     (await rows.count()) === 1 && (await rows.first().getAttribute('data-kind')) === 'countdown',
 );
 check('showFilter false hides the chips', (await page.locator('[data-testid="automation-filter-all"]').count()) === 0);
+
+// ── Pause and skip (#1096 phase 2) ──────────────────────────────────────────
+await show([automation()], {
+    [`${NS}.timers.k1.enabled`]: true,
+    [`${NS}.timers.k1.pausedUntil`]: 0,
+    [`${NS}.timers.k1.skipNext`]: '',
+});
+const flur = () => rows.filter({ hasText: 'Flurlicht' });
+const dialog = page.locator('[data-testid="automation-dialog"]');
+const lastWritesOf = async (id) => (await page.evaluate(() => window.__auraShot.writes())).filter((w) => w.id === id);
+
+await page.evaluate(() => window.__auraShot.writes(true));
+await flur().locator('[data-testid="automation-more"]').click();
+check('⋯ opens the dialog', await dialog.isVisible());
+await page.locator('[data-testid="automation-skip"]').click();
+let w = await lastWritesOf(`${NS}.timers.k1.skipNext`);
+const skipVal = w.length ? JSON.parse(String(w[0].val)) : null;
+check(
+    'skip writes the planned write to skipNext',
+    skipVal?.eventId === 'e1' && skipVal?.source === 'event' && skipVal?.ts === now + 3600_000,
+    JSON.stringify(w),
+);
+check('dialog closes after an action', (await dialog.count()) === 0);
+
+await page.evaluate(() => window.__auraShot.writes(true));
+await flur().locator('[data-testid="automation-more"]').click();
+await page.locator('[data-testid="automation-pause-1h"]').click();
+w = await lastWritesOf(`${NS}.timers.k1.pausedUntil`);
+const pausedVal = Number(w[0]?.val);
+check(
+    'pause 1 h writes pausedUntil ≈ now + 1 h',
+    Math.abs(pausedVal - (Date.now() + 3600_000)) < 60_000,
+    JSON.stringify(w),
+);
+
+await flur().locator('[data-testid="automation-more"]').click();
+await page.keyboard.press('Escape');
+check('Escape closes the dialog', (await dialog.count()) === 0);
+
+await page.evaluate((id) => window.__auraShot.mock({ [id]: Date.now() + 2 * 3600_000 }), `${NS}.timers.k1.pausedUntil`);
+await page
+    .waitForFunction(() => document.body.textContent.includes('Pausiert bis'), null, { timeout: 5000 })
+    .catch(() => {});
+check(
+    'paused timer says "Pausiert bis"',
+    (await flur().textContent()).includes('Pausiert bis'),
+    await flur().textContent(),
+);
+await page.evaluate(() => window.__auraShot.writes(true));
+await flur().locator('[data-testid="automation-more"]').click();
+await page.locator('[data-testid="automation-end-pause"]').click();
+w = await lastWritesOf(`${NS}.timers.k1.pausedUntil`);
+check('end pause writes 0', w.length === 1 && Number(w[0].val) === 0, JSON.stringify(w));
+
+await page.evaluate(({ p, s, v }) => window.__auraShot.mock({ [p]: 0, [s]: v }), {
+    p: `${NS}.timers.k1.pausedUntil`,
+    s: `${NS}.timers.k1.skipNext`,
+    v: JSON.stringify({ eventId: 'e1', ts: now + 3600_000, source: 'event' }),
+});
+await page
+    .waitForFunction(() => document.body.textContent.includes('eine übersprungen'), null, { timeout: 5000 })
+    .catch(() => {});
+check(
+    'skipped write is marked in the row',
+    (await flur().textContent()).includes('eine übersprungen'),
+    await flur().textContent(),
+);
+await page.evaluate(() => window.__auraShot.writes(true));
+await flur().locator('[data-testid="automation-more"]').click();
+await page.locator('[data-testid="automation-unskip"]').click();
+w = await lastWritesOf(`${NS}.timers.k1.skipNext`);
+check('undo skip clears skipNext', w.length === 1 && w[0].val === '', JSON.stringify(w));
+
+await page.evaluate(() => window.__auraShot.writes(true));
+await page.locator('[data-testid="automation-pause-all"]').click();
+await page.locator('[data-testid="automation-pause-indefinite"]').click();
+const all = (await page.evaluate(() => window.__auraShot.writes())).filter((x) =>
+    x.id.startsWith(`${NS}.automations.`),
+);
+check(
+    'pause all until further notice: pauseUntil 0, pauseAll true',
+    all.length === 2 &&
+        all[0].id.endsWith('pauseUntil') &&
+        all[0].val === 0 &&
+        all[1].id.endsWith('pauseAll') &&
+        all[1].val === true,
+    JSON.stringify(all),
+);
+await page.evaluate(() => window.__auraShot.writes(true));
+await page.locator('[data-testid="automation-pause-all"]').click();
+await page.locator('[data-testid="automation-pause-morning"]').click();
+w = await lastWritesOf(`${NS}.automations.pauseUntil`);
+check(
+    'pause all until tomorrow morning writes a 06:00 end',
+    w.length === 1 && new Date(Number(w[0].val)).getHours() === 6,
+    JSON.stringify(w),
+);
+
+await page.evaluate(({ a, u }) => window.__auraShot.mock({ [a]: true, [u]: Date.now() + 3 * 3600_000 }), {
+    a: `${NS}.automations.pauseAll`,
+    u: `${NS}.automations.pauseUntil`,
+});
+await page.waitForSelector('[data-testid="automation-paused-banner"]', { timeout: 5000 }).catch(() => {});
+const banner = page.locator('[data-testid="automation-paused-banner"]');
+check(
+    'banner while all are paused',
+    (await banner.count()) === 1 && (await banner.textContent()).includes('pausiert bis'),
+);
+check(
+    '"Alle pausieren" hidden while paused',
+    (await page.locator('[data-testid="automation-pause-all"]').count()) === 0,
+);
+check(
+    'paused timers are not "Aktiv"',
+    (await page.locator('[data-testid="automation-filter-active"]').textContent()).includes('(1)'),
+    await page.locator('[data-testid="automation-filter-active"]').textContent(),
+);
+await page.evaluate(() => window.__auraShot.writes(true));
+await page.locator('[data-testid="automation-resume-all"]').click();
+w = await lastWritesOf(`${NS}.automations.pauseAll`);
+check('"Fortsetzen" writes pauseAll false', w.length === 1 && w[0].val === false, JSON.stringify(w));
+
+await show([automation({ allowPause: false })], {
+    [`${NS}.timers.k1.enabled`]: true,
+    [`${NS}.automations.pauseAll`]: false,
+});
+check(
+    'allowPause false: no ⋯, no "Alle pausieren"',
+    (await page.locator('[data-testid="automation-more"]').count()) === 0 &&
+        (await page.locator('[data-testid="automation-pause-all"]').count()) === 0,
+);
 
 check('no page errors', pageErrors.length === 0, pageErrors.join(' | '));
 

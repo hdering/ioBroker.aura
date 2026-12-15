@@ -79,6 +79,15 @@ const { speechBaseFor } = require('./lib/speechBase');
 const { createStatusDiscovery } = require('./lib/statusDiscovery');
 const { createStateUsages } = require('./lib/stateUsages');
 const { createAutomationRegistry } = require('./lib/automationRegistry');
+const {
+    globalPauseExpired,
+    nextWithPause,
+    parseSkip,
+    pauseEnd,
+    skipMatches,
+    skipStale,
+    toTs,
+} = require('./lib/timerPause');
 const { adapterTimers } = require('./lib/timers');
 const { createAutoListSync } = require('./lib/autoListSync');
 const { compareVersions, usableRepoNames, bestRepoVersion, computeAdapterUpdates } = require('./lib/adapterUpdates');
@@ -1203,6 +1212,8 @@ class Aura extends utils.Adapter {
         this._stateUsages = undefined;
         /** @type {ReturnType<typeof createAutomationRegistry> | undefined} Schaltzentrale registry, see _initAutomationRegistry */
         this._automationRegistry = undefined;
+        /** @type {{ active: boolean, until: number }} pause of all timers (#1096), see _setAutomationPause */
+        this._automationPause = { active: false, until: 0 };
         /** @type {ReturnType<typeof createAutoListSync> | undefined} dynamic list sync, see _initAutoListSync */
         this._autoListSync = undefined;
         /** @type {ReturnType<typeof createCustomIcons> | undefined} own icons, see customIcons */
@@ -1249,8 +1260,42 @@ class Aura extends utils.Adapter {
             }
         }
 
+        // Schaltzentrale (#1096): pause every timer, optionally until a time
+        if (
+            state &&
+            (id === `${this.namespace}.automations.pauseAll` || id === `${this.namespace}.automations.pauseUntil`)
+        ) {
+            if (!state.ack) await this._setAutomationPause(id.endsWith('.pauseAll') ? 'all' : 'until', state.val);
+            return;
+        }
+
         // Timer widget config/enabled — frontend writes ack=false, ingest into schedule map
         if (id.startsWith(`${this.namespace}.timers.`) && state) {
+            // Pause / skip (#1096): normalised and acknowledged, then ingested like config.
+            const own = id.match(/\.timers\.([^.]+)\.(pausedUntil|skipNext)$/);
+            if (own && !state.ack) {
+                const val =
+                    own[2] === 'pausedUntil'
+                        ? toTs(state.val) > Date.now()
+                            ? toTs(state.val)
+                            : 0
+                        : parseSkip(state.val)
+                          ? JSON.stringify(parseSkip(state.val))
+                          : '';
+                await this.setStateAsync(id.slice(this.namespace.length + 1), val, true).catch(() => {});
+                const name = this._timerState.get(own[1])?.payload?.title || own[1];
+                if (own[2] === 'pausedUntil') {
+                    this.log.info(
+                        val
+                            ? `[timers] ${name} paused until ${new Date(Number(val)).toLocaleString()}`
+                            : `[timers] ${name}: pause ended`,
+                    );
+                } else if (val) {
+                    this.log.info(`[timers] ${name}: next write skipped`);
+                }
+                this._ingestTimerState(id, val);
+                return;
+            }
             const reapply = id.match(/\.timers\.([^.]+)\.reapply$/);
             if (reapply) {
                 if (state.ack || !state.val) return;
@@ -5997,6 +6042,41 @@ class Aura extends utils.Adapter {
             },
             native: {},
         });
+        // Pause of all timers (#1096): pauseAll = on/off, pauseUntil = end in ms (0 = none).
+        await this.extendObjectAsync('automations.pauseAll', {
+            type: 'state',
+            common: {
+                name: 'Pause all timers',
+                desc: 'true = no timer writes; ends at pauseUntil, or when set to false',
+                type: 'boolean',
+                role: 'switch',
+                read: true,
+                write: true,
+                def: false,
+            },
+            native: {},
+        });
+        await this.extendObjectAsync('automations.pauseUntil', {
+            type: 'state',
+            common: {
+                name: 'Pause all timers until',
+                desc: 'End of the pause (ms); writing a future time pauses all timers until then. 0 = no end',
+                type: 'number',
+                role: 'value.time',
+                read: true,
+                write: true,
+                def: 0,
+            },
+            native: {},
+        });
+        const pauseAll = await this.getStateAsync('automations.pauseAll').catch(() => null);
+        const pauseUntil = await this.getStateAsync('automations.pauseUntil').catch(() => null);
+        this._automationPause = {
+            active: pauseAll?.val === true,
+            until: pauseAll?.val === true ? toTs(pauseUntil?.val) : 0,
+        };
+        this.subscribeStates('automations.pauseAll');
+        this.subscribeStates('automations.pauseUntil');
         this._automationRegistry = createAutomationRegistry({
             readConfig: async () => {
                 const [dashboard, groupDefs, popupConfig] = await Promise.all(
@@ -6045,12 +6125,16 @@ class Aura extends utils.Adapter {
 
     _ingestTimerState(fullId, val) {
         // fullId: aura.<inst>.timers.<widgetId>.{config|enabled}
-        const m = fullId.match(/^.+\.timers\.([^.]+)\.(config|enabled)$/);
+        const m = fullId.match(/^.+\.timers\.([^.]+)\.(config|enabled|pausedUntil|skipNext)$/);
         if (!m) return;
         const widgetId = m[1];
         const kind = m[2];
         const entry = this._timerState.get(widgetId) || { enabled: true, payload: null };
-        if (kind === 'enabled') {
+        if (kind === 'pausedUntil') {
+            entry.pausedUntil = toTs(val);
+        } else if (kind === 'skipNext') {
+            entry.skip = parseSkip(val);
+        } else if (kind === 'enabled') {
             entry.enabled = val === true || val === 'true' || val === 1 || val === '1';
         } else if (kind === 'config') {
             if (val == null || val === '') {
@@ -6069,8 +6153,10 @@ class Aura extends utils.Adapter {
             // explicit save via the renameTimer onMessage handler.
             if (entry.payload) void this._ensureTimerReapplyObject(widgetId, entry.payload.title);
         }
-        // Switched off or emptied: staggered writes still pending must not land (#974).
-        if (!entry.enabled || !entry.payload) this._staggerWriter?.cancel(`timer:${widgetId}`);
+        // Switched off, emptied or paused: staggered writes still pending must not land (#974, #1096).
+        if (!entry.enabled || !entry.payload || this._timerPauseEnd(entry, Date.now())) {
+            this._staggerWriter?.cancel(`timer:${widgetId}`);
+        }
         this._timerState.set(widgetId, entry);
         this._timerScheduleNextRefresh(widgetId);
     }
@@ -6108,8 +6194,13 @@ class Aura extends utils.Adapter {
             if (timerHasWork(payload, targets)) {
                 const hol = holidays ?? (await this._resolveSpecialDays(payload.holidaysDp));
                 const vac = vacation ?? (await this._resolveSpecialDays(payload.vacationDp));
-                const next = nextDueWrite(payload, new Date(), hol, vac, (event, date, offsetMin) =>
-                    this._computeAstroDate(event, date, offsetMin),
+                const astro = (event, date, offsetMin) => this._computeAstroDate(event, date, offsetMin);
+                // Paused: the first write after the pause; a skipped write is left out (#1096).
+                const next = nextWithPause(
+                    (from) => nextDueWrite(payload, from, hol, vac, astro),
+                    new Date(),
+                    this._timerPauseEnd(entry, Date.now()),
+                    entry.skip,
                 );
                 if (next) {
                     json = JSON.stringify({
@@ -6461,6 +6552,33 @@ class Aura extends utils.Adapter {
                     `timers.${widgetId}.nextRun`,
                     json('nextRun', "Next planned write: { ts, eventId, label, value, source }, '' when none"),
                 );
+                // Schaltzentrale (#1096): pause until a time, leave out one planned write.
+                await this.setObjectNotExistsAsync(`timers.${widgetId}.pausedUntil`, {
+                    type: 'state',
+                    common: {
+                        name: `${name} — pausedUntil`,
+                        desc: 'No writes until this time (ms); 0 = not paused. Ends by itself.',
+                        type: 'number',
+                        role: 'value.time',
+                        read: true,
+                        write: true,
+                        def: 0,
+                    },
+                    native: {},
+                });
+                await this.setObjectNotExistsAsync(`timers.${widgetId}.skipNext`, {
+                    type: 'state',
+                    common: {
+                        name: `${name} — skipNext`,
+                        desc: "Planned write to leave out, { eventId, ts, source } as in nextRun; '' = none",
+                        type: 'string',
+                        role: 'json',
+                        read: true,
+                        write: true,
+                        def: '',
+                    },
+                    native: {},
+                });
                 return true;
             } catch (e) {
                 this._timerReapplyEnsured?.delete(widgetId);
@@ -6490,9 +6608,16 @@ class Aura extends utils.Adapter {
             : nowMs - this._timerTickMs;
         this._timerWindowEnd = nowMs;
 
+        // The global pause ran out (#1096): every timer writes again.
+        if (globalPauseExpired(this._automationPause, nowMs)) {
+            this.log.info('[timers] pause of all timers ended');
+            await this._writeAutomationPause(false, 0);
+        }
+
         for (const [widgetId, entry] of this._timerState.entries()) {
             // One broken timer (e.g. an event without a trigger) must not stop the others.
             try {
+                await this._timerHousekeeping(widgetId, entry, nowMs);
                 await this._timerTickWidget(widgetId, entry, now, dayKey, winStart);
                 // After the writes: a fired event moves nextRun on to the following one (#1073).
                 await this._timerRefreshNext(widgetId);
@@ -6505,8 +6630,69 @@ class Aura extends utils.Adapter {
         }
     }
 
+    /** Until when a timer writes nothing: its own pause and the pause of all timers (#1096). */
+    _timerPauseEnd(entry, nowMs) {
+        const g = this._automationPause || { active: false, until: 0 };
+        return pauseEnd({ ownUntil: entry?.pausedUntil, globalActive: g.active, globalUntil: g.until }, nowMs);
+    }
+
+    /** A timer's own pause ran out, or its skipped write is long gone: clear the state (#1096). */
+    async _timerHousekeeping(widgetId, entry, nowMs) {
+        if (entry.pausedUntil && entry.pausedUntil <= nowMs) {
+            entry.pausedUntil = 0;
+            this.log.info(`[timers] ${entry.payload?.title || widgetId}: pause ended`);
+            await this.setStateAsync(`timers.${widgetId}.pausedUntil`, 0, true).catch(() => {});
+            this._timerScheduleNextRefresh(widgetId);
+        }
+        if (skipStale(entry.skip, nowMs)) {
+            entry.skip = null;
+            await this.setStateAsync(`timers.${widgetId}.skipNext`, '', true).catch(() => {});
+        }
+    }
+
+    /**
+     * automations.pauseAll / pauseUntil written (#1096). pauseUntil in the future
+     * pauses until then; pauseAll true without an end pauses until switched off.
+     *
+     * @param {'all' | 'until'} which the state written
+     * @param {unknown} val its value
+     */
+    async _setAutomationPause(which, val) {
+        const now = Date.now();
+        const cur = this._automationPause || { active: false, until: 0 };
+        let next;
+        if (which === 'all') {
+            const on = val === true || val === 'true' || val === 1 || val === '1';
+            next = on ? { active: true, until: cur.until > now ? cur.until : 0 } : { active: false, until: 0 };
+        } else {
+            const ts = toTs(val);
+            next = ts > now ? { active: true, until: ts } : { active: cur.active, until: 0 };
+        }
+        if (next.active !== cur.active || next.until !== cur.until) {
+            this.log.info(
+                !next.active
+                    ? '[timers] pause of all timers ended'
+                    : next.until
+                      ? `[timers] all timers paused until ${new Date(next.until).toLocaleString()}`
+                      : '[timers] all timers paused until switched on again',
+            );
+        }
+        await this._writeAutomationPause(next.active, next.until);
+    }
+
+    /** Stores and acknowledges the global pause, then moves every nextRun. */
+    async _writeAutomationPause(active, until) {
+        this._automationPause = { active, until };
+        if (active) for (const widgetId of this._timerState.keys()) this._staggerWriter?.cancel(`timer:${widgetId}`);
+        await this.setStateAsync('automations.pauseAll', active, true).catch(() => {});
+        await this.setStateAsync('automations.pauseUntil', until, true).catch(() => {});
+        for (const widgetId of this._timerState.keys()) this._timerScheduleNextRefresh(widgetId);
+    }
+
     async _timerTickWidget(widgetId, entry, now, dayKey, winStart) {
         if (!entry.enabled) return;
+        // Paused (#1096): nothing at all, not even holiday/vacation values, and no catching up later.
+        if (this._timerPauseEnd(entry, now.getTime())) return;
         const payload = entry.payload;
         if (!payload || !Array.isArray(payload.events)) return;
         const targets = this._timerTargets(payload);
@@ -6563,6 +6749,14 @@ class Aura extends utils.Adapter {
             for (const c of candidates) {
                 if (c.ts <= winStart || c.ts > now.getTime()) continue;
                 if (this._timerFired.has(c.key)) continue;
+                // "Skip next write" of the Schaltzentrale (#1096): this one is left out, once.
+                if (skipMatches(entry.skip, ev.id, c.ts, c.invert)) {
+                    this._timerFired.add(c.key);
+                    entry.skip = null;
+                    this.log.info(`[timers] ${payload.title || widgetId}: ${ev.label || ev.id} skipped`);
+                    await this.setStateAsync(`timers.${widgetId}.skipNext`, '', true).catch(() => {});
+                    continue;
+                }
                 if (!(await this._filterPasses(ev, now, holidays, vacation))) continue;
 
                 // Per-event override only honored when admin opted in; empty string falls back too.

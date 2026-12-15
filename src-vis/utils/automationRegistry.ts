@@ -158,7 +158,8 @@ export function groupItems(
 /** State ids an entry's row shows live. */
 export function liveIds(ns: string, item: AutomationItem): string[] {
     if (!item.published) return [];
-    if (item.kind === 'timer') return [`${ns}.timers.${item.key}.enabled`, `${ns}.timers.${item.key}.nextRun`];
+    if (item.kind === 'timer')
+        return ['enabled', 'nextRun', 'pausedUntil', 'skipNext'].map((s) => `${ns}.timers.${item.key}.${s}`);
     return ['state', 'endTs', 'remainingMs', 'durationMs'].map((s) => `${ns}.countdowns.${item.key}.${s}`);
 }
 
@@ -166,4 +167,55 @@ export function liveIds(ns: string, item: AutomationItem): string[] {
 export function enabledValue(v: unknown): boolean {
     if (v === undefined || v === null) return true;
     return v === true || v === 'true' || v === 1 || v === '1';
+}
+
+// ── Pause / skip (#1096 phase 2) ─────────────────────────────────────────────
+
+export type PausePreset = '1h' | '4h' | 'morning' | 'week';
+export const PAUSE_PRESETS: readonly PausePreset[] = ['1h', '4h', 'morning', 'week'];
+
+/** End of a pause preset in ms. "morning" = the next 06:00. */
+export function pausePresetEnd(preset: PausePreset, now: number): number {
+    const H = 3600_000;
+    if (preset === '1h') return now + H;
+    if (preset === '4h') return now + 4 * H;
+    if (preset === 'week') return now + 7 * 24 * H;
+    const d = new Date(now);
+    d.setHours(6, 0, 0, 0);
+    if (d.getTime() <= now) d.setDate(d.getDate() + 1);
+    return d.getTime();
+}
+
+/** A pause state's value → end in ms, 0 when not (or no longer) paused. */
+export function pauseTs(v: unknown, now: number): number {
+    const n = typeof v === 'string' && v.trim() !== '' ? Number(v) : v;
+    return typeof n === 'number' && Number.isFinite(n) && n > now ? n : 0;
+}
+
+/** skipNext value of a planned write (nextRun) — only events and range ends can be skipped. */
+export function skipValueOf(run: { ts: number; eventId?: string | null; source?: string } | null): string | null {
+    if (!run || !run.eventId || (run.source !== 'event' && run.source !== 'range-end')) return null;
+    return JSON.stringify({ eventId: run.eventId, ts: run.ts, source: run.source });
+}
+
+/** Whether a skipNext state holds a write to leave out. */
+export function hasSkip(v: unknown): boolean {
+    if (typeof v !== 'string' || !v.trim()) return false;
+    try {
+        const o = JSON.parse(v) as { eventId?: unknown };
+        return typeof o?.eventId === 'string' && !!o.eventId;
+    } catch {
+        return false;
+    }
+}
+
+/** <input type="datetime-local"> value ↔ ms (local time). */
+export function toLocalInput(ts: number): string {
+    const d = new Date(ts);
+    const p = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+export function fromLocalInput(v: string): number {
+    const ts = new Date(v).getTime();
+    return Number.isFinite(ts) ? ts : 0;
 }

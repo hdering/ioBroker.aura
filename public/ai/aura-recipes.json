@@ -2781,6 +2781,7 @@
       "notes": [
         "Widget \"automation\" listet jede Zeitschaltuhr (timer) und jeden Countdown des Dashboards, auch in Popups und Gerätekarten (eine Zeile je Gerät). Die Liste baut der Adapter (aura.0.automations.registry); nichts muss konfiguriert werden.",
         "Zeitschaltuhr: nächste Schaltung und Ein/Aus-Schalter (wirkt wie der Hauptschalter im Widget). Countdown: Restzeit, Start/Pause, Stopp, +5 min. Zeilen aus PIN-geschützten Bereichen erscheinen ohne Namen und ohne Bedienung.",
+        "Pausieren (allowPause, Standard an): ⋯ an einer Zeitschaltuhr überspringt die nächste Schaltung oder pausiert sie bis zu einem Zeitpunkt; „Alle pausieren“ hält alle Zeitschaltuhren an (Urlaub, Party, Besuch) bis zu einem Zeitpunkt oder bis „Fortsetzen“. Countdowns laufen weiter. Skripte können dasselbe über aura.0.automations.pauseAll / pauseUntil und timers.<key>.pausedUntil / skipNext.",
         "Eine Zeitschaltuhr, deren Widget noch nie angezeigt wurde, kennt der Adapter nicht — sie steht ausgegraut mit „Noch nicht aktiv“ (showUnpublished: false blendet sie aus).",
         "Als eigene Seite: einen Tab „Schaltzentrale“ mit diesem Widget über die volle Breite. Schutz der Bedienung über actionPin bzw. den PIN von Bereich/Tab.",
         "Höhe: eine Zeile je Eintrag plus Gruppenüberschriften, die Zahl kennt erst der Adapter zur Laufzeit — autoHeight einschalten oder großzügig planen."

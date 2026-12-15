@@ -14,7 +14,19 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Clock, Hourglass, Lock, Pause, Play, Plus, Square, Workflow, type LucideIcon } from 'lucide-react';
+import {
+    Clock,
+    Hourglass,
+    Lock,
+    MoreHorizontal,
+    Pause,
+    PauseCircle,
+    Play,
+    Plus,
+    Square,
+    Workflow,
+    type LucideIcon,
+} from 'lucide-react';
 import { runGuarded, useWidgetPinGate } from '../../hooks/widgetPinGate';
 import { getStateDirect, setStateDirect, subscribeStateDirect, useIoBroker } from '../../hooks/useIoBroker';
 import { useTemplateStates } from '../../hooks/useTemplateValues';
@@ -26,15 +38,18 @@ import type { WidgetProps } from '../../types';
 import { NS } from '../../utils/namespace';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { formatCountdown } from '../../utils/countdownFormat';
-import { formatRunShort, parseTimerRun } from '../../utils/timerStatus';
+import { formatRunShort, formatRunTime, parseTimerRun } from '../../utils/timerStatus';
 import {
     AUTOMATION_KINDS,
     enabledValue,
     groupItems,
+    hasSkip,
     itemTitle,
     liveIds,
     locationText,
     parseRegistry,
+    pauseTs,
+    skipValueOf,
     tabRoute,
     type AutomationFilter,
     type AutomationGroupBy,
@@ -42,12 +57,16 @@ import {
     type AutomationKind,
 } from '../../utils/automationRegistry';
 import { countdownStateId } from '../../utils/publishCountdown';
+import { AutomationPauseDialog } from './AutomationPauseDialog';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
 import { scalePx, useScaledPx, useUiScale } from '../../contexts/UiScaleContext';
 
 type LiveMap = ReturnType<typeof useTemplateStates>;
 
 const REGISTRY_ID = `${NS}.automations.registry`;
+/** Pause of all timers (#1096 phase 2), main.js _setAutomationPause. */
+const PAUSE_ALL_ID = `${NS}.automations.pauseAll`;
+const PAUSE_UNTIL_ID = `${NS}.automations.pauseUntil`;
 const KIND_ICON: Record<AutomationKind, LucideIcon> = { timer: Clock, countdown: Hourglass };
 /** Added by the +5 min button of a countdown, in seconds. */
 const EXTEND_SECONDS = 300;
@@ -106,6 +125,7 @@ export function AutomationWidget({ config, editMode }: WidgetProps) {
     const showFilter = o.showFilter !== false;
     const showLocation = o.showLocation !== false;
     const showUnpublished = o.showUnpublished !== false;
+    const allowPause = o.allowPause !== false;
     const filterMode = (o.filterMode as AutomationFilter | undefined) ?? 'all';
     const defaultFilter: AutomationFilter = filterMode === 'active' ? 'active' : 'all';
     const [filter, setFilter] = useState<AutomationFilter>(defaultFilter);
@@ -118,7 +138,7 @@ export function AutomationWidget({ config, editMode }: WidgetProps) {
         () => (registry ?? []).filter((it) => kinds.includes(it.kind) && (showUnpublished || it.published)),
         [registry, kinds, showUnpublished],
     );
-    const ids = useMemo(() => all.flatMap((it) => liveIds(NS, it)), [all]);
+    const ids = useMemo(() => [PAUSE_ALL_ID, PAUSE_UNTIL_ID, ...all.flatMap((it) => liveIds(NS, it))], [all]);
     const live = useTemplateStates(ids);
 
     // A running countdown counts down once a second; nothing else needs a clock.
@@ -132,10 +152,25 @@ export function AutomationWidget({ config, editMode }: WidgetProps) {
         return () => clearInterval(h);
     }, [anyRunning]);
 
+    // Pause (#1096 phase 2): all timers until pauseUntil (0 = until resumed), or one timer.
+    const globalPaused = live[PAUSE_ALL_ID]?.val === true;
+    const globalUntil = globalPaused ? pauseTs(live[PAUSE_UNTIL_ID]?.val, now) : 0;
+    const timerIds = (key: string) => ({
+        enabled: `${NS}.timers.${key}.enabled`,
+        nextRun: `${NS}.timers.${key}.nextRun`,
+        pausedUntil: `${NS}.timers.${key}.pausedUntil`,
+        skipNext: `${NS}.timers.${key}.skipNext`,
+    });
+    /** End of a timer's pause in ms, Infinity = until resumed, 0 = not paused. */
+    const pausedEnd = (key: string): number => {
+        const own = pauseTs(live[timerIds(key).pausedUntil]?.val, now);
+        const global = globalPaused ? globalUntil || Infinity : 0;
+        return Math.max(own, global);
+    };
     const isActive = (it: AutomationItem): boolean => {
         // A protected entry counts too: only its name and controls are hidden.
         if (!it.published) return false;
-        if (it.kind === 'timer') return enabledValue(live[`${NS}.timers.${it.key}.enabled`]?.val);
+        if (it.kind === 'timer') return enabledValue(live[timerIds(it.key).enabled]?.val) && !pausedEnd(it.key);
         const phase = countdownView(live, it.key, now).phase;
         return phase === 'running' || phase === 'paused';
     };
@@ -161,6 +196,25 @@ export function AutomationWidget({ config, editMode }: WidgetProps) {
             setStateDirect(id, starts && clientId ? JSON.stringify({ cmd, client: clientId }) : cmd, false),
         );
     };
+    const write = (id: string, val: boolean | number | string) => {
+        if (!interactive) return;
+        runGuarded(pinGate, id, () => setStateDirect(id, val, false));
+    };
+    const pauseAll = (until: number) => {
+        // A time ends the pause by itself; without one it holds until "Fortsetzen".
+        if (until) write(PAUSE_UNTIL_ID, until);
+        else {
+            write(PAUSE_UNTIL_ID, 0);
+            write(PAUSE_ALL_ID, true);
+        }
+    };
+    const [dialog, setDialog] = useState<{ item: AutomationItem } | 'all' | null>(null);
+    const untilText = (end: number) =>
+        end === Infinity
+            ? t('automation.pausedIndefinite')
+            : t('automation.pausedUntil', { time: formatRunTime(end, Date.now(), t) });
+    const hasTimers = all.some((it) => it.kind === 'timer' && it.published && !it.protected);
+
     const goTo = (it: AutomationItem) => {
         const route = tabRoute(it.location);
         if (route && !editMode) navigate(route);
@@ -270,14 +324,34 @@ export function AutomationWidget({ config, editMode }: WidgetProps) {
         if (!it.published) {
             sub = t('automation.unpublished');
         } else if (it.kind === 'timer') {
-            on = enabledValue(live[`${NS}.timers.${it.key}.enabled`]?.val);
-            const next = on ? parseTimerRun(live[`${NS}.timers.${it.key}.nextRun`]?.val) : null;
-            sub = !on
+            const tid = timerIds(it.key);
+            const enabled = enabledValue(live[tid.enabled]?.val);
+            const end = enabled ? pausedEnd(it.key) : 0;
+            on = enabled && !end;
+            const next = on ? parseTimerRun(live[tid.nextRun]?.val) : null;
+            const skipped = hasSkip(live[tid.skipNext]?.val);
+            sub = !enabled
                 ? t('automation.off')
-                : next
-                  ? t('automation.next', { text: formatRunShort(next, undefined, now, t) })
-                  : t('automation.noNext');
-            if (!it.protected) control = switchButton(it, on);
+                : end
+                  ? untilText(end)
+                  : next
+                    ? t('automation.next', { text: formatRunShort(next, undefined, now, t) }) +
+                      (skipped ? ` · ${t('automation.oneSkipped')}` : '')
+                    : t('automation.noNext');
+            if (!it.protected)
+                control = (
+                    <span className="flex items-center gap-1 shrink-0">
+                        {allowPause &&
+                            enabled &&
+                            iconButton(
+                                t('automation.more'),
+                                () => setDialog({ item: it }),
+                                <MoreHorizontal size={scalePx(16, uiScale)} />,
+                                'automation-more',
+                            )}
+                        {switchButton(it, enabled)}
+                    </span>
+                );
         } else {
             const cd = countdownView(live, it.key, now);
             on = cd.phase === 'running' || cd.phase === 'paused';
@@ -386,10 +460,53 @@ export function AutomationWidget({ config, editMode }: WidgetProps) {
     } else {
         body = (
             <>
-                {showFilter && all.length > 0 && (
-                    <div className="flex gap-1 shrink-0 flex-wrap">
-                        {chip('all', t('automation.filter.all', { n: all.length }))}
-                        {chip('active', t('automation.filter.active', { n: all.filter(isActive).length }))}
+                {globalPaused && (
+                    <div
+                        className="flex items-center gap-2 text-xs px-2 py-1.5 rounded-lg shrink-0"
+                        style={{ background: '#f59e0b22', border: '1px solid #f59e0b55', color: 'var(--text-primary)' }}
+                        data-testid="automation-paused-banner"
+                    >
+                        <PauseCircle size={scalePx(14, uiScale)} className="shrink-0" style={{ color: '#f59e0b' }} />
+                        <span className="flex-1 min-w-0">
+                            {globalUntil
+                                ? t('automation.allPausedUntil', { time: formatRunTime(globalUntil, Date.now(), t) })
+                                : t('automation.allPausedIndefinite')}
+                        </span>
+                        <button
+                            onClick={() => write(PAUSE_ALL_ID, false)}
+                            disabled={!interactive}
+                            className="shrink-0 px-2 py-0.5 rounded-md hover:opacity-80 disabled:opacity-40"
+                            style={{ border: '1px solid var(--app-border)', background: 'var(--app-bg)' }}
+                            data-testid="automation-resume-all"
+                        >
+                            {t('automation.resume')}
+                        </button>
+                    </div>
+                )}
+                {((showFilter && all.length > 0) || (allowPause && hasTimers && !globalPaused)) && (
+                    <div className="flex gap-1 shrink-0 flex-wrap items-center">
+                        {showFilter && all.length > 0 && (
+                            <>
+                                {chip('all', t('automation.filter.all', { n: all.length }))}
+                                {chip('active', t('automation.filter.active', { n: all.filter(isActive).length }))}
+                            </>
+                        )}
+                        {allowPause && hasTimers && !globalPaused && (
+                            <button
+                                onClick={() => interactive && setDialog('all')}
+                                disabled={!interactive}
+                                className="ml-auto flex items-center gap-1 text-xs px-2 py-0.5 rounded-full hover:opacity-80 disabled:opacity-40"
+                                style={{
+                                    background: 'var(--app-bg)',
+                                    color: 'var(--text-secondary)',
+                                    border: '1px solid var(--app-border)',
+                                }}
+                                data-testid="automation-pause-all"
+                            >
+                                <PauseCircle size={scalePx(12, uiScale)} />
+                                {t('automation.pauseAll')}
+                            </button>
+                        )}
                     </div>
                 )}
                 <div
@@ -426,6 +543,63 @@ export function AutomationWidget({ config, editMode }: WidgetProps) {
         >
             {header}
             {body}
+            {dialog === 'all' && (
+                <AutomationPauseDialog
+                    title={t('automation.pauseAllTitle')}
+                    subtitle={t('automation.pauseAllHint')}
+                    allowIndefinite
+                    onPause={pauseAll}
+                    onClose={() => setDialog(null)}
+                />
+            )}
+            {dialog &&
+                dialog !== 'all' &&
+                (() => {
+                    const it = dialog.item;
+                    const tid = timerIds(it.key);
+                    const next = parseTimerRun(live[tid.nextRun]?.val);
+                    const skipVal = skipValueOf(next);
+                    const skipped = hasSkip(live[tid.skipNext]?.val);
+                    const ownUntil = pauseTs(live[tid.pausedUntil]?.val, Date.now());
+                    const actions = [
+                        ...(skipped
+                            ? [
+                                  {
+                                      label: t('automation.unskip'),
+                                      onClick: () => write(tid.skipNext, ''),
+                                      testId: 'automation-unskip',
+                                  },
+                              ]
+                            : skipVal && !ownUntil && !globalPaused
+                              ? [
+                                    {
+                                        label: t('automation.skipNext'),
+                                        hint: next ? formatRunShort(next, undefined, Date.now(), t) : undefined,
+                                        onClick: () => write(tid.skipNext, skipVal),
+                                        testId: 'automation-skip',
+                                    },
+                                ]
+                              : []),
+                        ...(ownUntil
+                            ? [
+                                  {
+                                      label: t('automation.endPause'),
+                                      hint: untilText(ownUntil),
+                                      onClick: () => write(tid.pausedUntil, 0),
+                                      testId: 'automation-end-pause',
+                                  },
+                              ]
+                            : []),
+                    ];
+                    return (
+                        <AutomationPauseDialog
+                            title={itemTitle(it, t('automation.untitled'))}
+                            actions={actions}
+                            onPause={(until) => write(tid.pausedUntil, until)}
+                            onClose={() => setDialog(null)}
+                        />
+                    );
+                })()}
         </div>
     );
 }
