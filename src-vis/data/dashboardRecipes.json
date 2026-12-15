@@ -2143,7 +2143,8 @@
                             "showReason": true,
                             "showDuration": true,
                             "showLifetime": true,
-                            "maxRows": 20
+                            "maxRows": 12,
+                            "showMore": true
                         }
                     }
                 ]
@@ -2174,14 +2175,14 @@
             {
                 "id": "now",
                 "title": {
-                    "de": "Jetzt",
-                    "en": "Now"
+                    "de": "Netzwerk",
+                    "en": "Network"
                 },
                 "icon": "Network",
                 "header": true,
                 "subtitle": {
-                    "de": "UniFi oder FRITZ!Box: was der Router liefert",
-                    "en": "UniFi or FRITZ!Box: what the router provides"
+                    "de": "Optimiert für UniFi und FRITZ!Box (Adapter unifi bzw. tr-064) · andere Router liefern hier nichts",
+                    "en": "Made for UniFi and FRITZ!Box (adapter unifi or tr-064) · other routers show nothing here"
                 },
                 "slots": [
                     {
@@ -2482,7 +2483,7 @@
                         ],
                         "widget": "chart",
                         "merge": "wan",
-                        "span": 3,
+                        "span": 6,
                         "icon": "mdi:chart-areaspline",
                         "options": {
                             "chartTitle": "Internet",
@@ -2528,7 +2529,7 @@
                         },
                         "widget": "chart",
                         "merge": "clients",
-                        "span": 3,
+                        "span": 6,
                         "icon": "mdi:chart-line",
                         "options": {
                             "chartTitle": "Clients",

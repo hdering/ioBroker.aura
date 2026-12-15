@@ -10,6 +10,9 @@
 //               contact without a value reads „Offen“. Every value is served to the page by
 //               the harness, so no widget asks the instance behind the dev server.
 //   --pattern   which states to read (default *)
+//   --objects   also take the object tree from the --values instance (GET /objects per type,
+//               read only) instead of the one behind the dev server: the assistant finds what
+//               that installation has (a copy may lack instances, e.g. no unifi)
 //   --compare   a tab as aura_tab returns it ({ tab: { widgets } } or { widgets }), rendered
 //               with the same values: the page the recipe should look like
 //   --compare-tab  the same, read from the dashboard of the --values instance by tab id or
@@ -32,6 +35,7 @@ const valuesUrl = arg('values', process.env.AURA_VALUES_URL);
 const patterns = arg('pattern', '*').split(',');
 const compare = arg('compare');
 const compareTab = arg('compare-tab');
+const useObjects = process.argv.includes('--objects');
 const fontScale = Number(arg('font-scale', '1.3'));
 const out = arg('out', join(process.cwd(), 'tools', 'tests', 'out', 'recipe-preview'));
 mkdirSync(out, { recursive: true });
@@ -74,7 +78,27 @@ const LAYOUT = {
     ],
 };
 
+/** The object tree of the --values instance, as getObjectView rows per type. */
+async function readObjects() {
+    if (!useObjects || !valuesUrl) {
+        return null;
+    }
+    const byType = {};
+    for (const type of ['state', 'channel', 'device', 'enum', 'instance']) {
+        const res = await fetch(`${valuesUrl.replace(/\/$/, '')}/objects?pattern=*&type=${type}`);
+        if (!res.ok) {
+            throw new Error(`simple-api objects ${res.status}`);
+        }
+        byType[type] = Object.entries(await res.json()).map(([id, value]) => ({ id, value }));
+    }
+    return byType;
+}
+
 const values = await readValues();
+const objects = await readObjects();
+if (objects) {
+    console.log(`${objects.state.length} states, ${objects.instance.length} instances from ${valuesUrl}`);
+}
 console.log(`${Object.keys(values).length} values${valuesUrl ? ` from ${valuesUrl}` : ''}`);
 
 const browser = await chromium.launch();
@@ -92,15 +116,18 @@ async function boot() {
     await page.goto(`${BASE}/?shot=1`, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => !!window.__auraShot?.ready, { timeout: 60000 });
     await page.evaluate(
-        ({ values, fontScale }) => {
+        ({ values, fontScale, objects }) => {
             const shot = window.__auraShot;
+            if (objects) {
+                shot.mockObjectView(objects);
+            }
             shot.captureWrites(true);
             shot.setFrontend({ fontScale });
             // Served for every read (getState) and put in the cache for every subscriber.
             shot.mockServerState(values);
             shot.mock(values);
         },
-        { values, fontScale },
+        { values, fontScale, objects },
     );
 }
 

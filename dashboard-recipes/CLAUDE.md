@@ -119,7 +119,8 @@ gehen über `link` am Slot, nicht über Optionen.
    Prod-Objekte liegen in CT 102, nicht CT 101.
 3. Die Seite ansehen, mit echten Werten und neben der Prod-Seite, die Vorbild ist:
    `node tools/tests/recipe-preview.mjs --recipes <ids> --values http://192.168.188.40:8087 --compare-tab <tabId>`
-   (Dev-Server muss laufen). Die Werte und die Vorbild-Seite liest das Werkzeug nur über die
+   (Dev-Server muss laufen). Mit `--objects` nimmt es auch den Objektbaum aus Prod; dem Klon
+   fehlen Instanzen (z. B. unifi), Vorlagen dafür findet der Assistent sonst nicht. Die Werte und die Vorbild-Seite liest das Werkzeug nur über die
    simple-api aus Prod; Schreiben blockt das Harness. Ohne `--values` hat die Vorschau keine
    Werte (der Dev-Server hängt am Klon .140), Kontakte stehen dann alle auf „Offen“.
    Prüfen: gleicht die Seite der Vorbild-Seite, Hilfslinien, nichts abgeschnitten, Spalten
