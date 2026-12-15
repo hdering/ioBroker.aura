@@ -7069,9 +7069,9 @@ function WidgetFrameInner({
     const cellClipboard = useCellClipboard();
     const widgetFramePortalTarget = usePortalTarget();
     // Which cell field the datapoint picker fills: the cell's own DP or the switch read-back DP (#567).
-    const [customCellPickerOpen, setCustomCellPickerOpen] = useState<'dpId' | 'statusDpId' | 'circleValueDp' | null>(
-        null,
-    );
+    const [customCellPickerOpen, setCustomCellPickerOpen] = useState<
+        'dpId' | 'statusDpId' | 'circleValueDp' | 'chartDp' | null
+    >(null);
     const [customCellImagePickerOpen, setCustomCellImagePickerOpen] = useState(false);
     const [customCellIconPicker, setCustomCellIconPicker] = useState<'iconName' | 'trueIcon' | 'falseIcon' | null>(
         null,
@@ -21427,6 +21427,7 @@ function WidgetFrameInner({
                                                             onOpenConditions={() => setCustomCellCondOpen(true)}
                                                             onOpenClickAction={() => setCustomCellClickOpen(true)}
                                                             hostId={config.id}
+                                                            host={config}
                                                             statusItems={
                                                                 Array.isArray(o.statusItems)
                                                                     ? (o.statusItems as StatusItem[])

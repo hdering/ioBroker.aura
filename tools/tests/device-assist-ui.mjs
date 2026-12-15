@@ -53,6 +53,12 @@ objects['enum.rooms.bathroom'] = {
     common: { name: 'Bad', members: ['zigbee.0.00158d0001', 'hmip.0.devices.3014F7'] },
     native: {},
 };
+// The flush switch's power is recorded: the assistant offers it as history (#1098).
+objects['hm-rpc.1.000860C9A3A241.7.POWER'].common.custom = { 'history.0': { enabled: true } };
+// Writes the assistant could make; with a live connection Aura registers its client
+// (aura.0.clients.*) on its own — that is not the assistant writing.
+const dpWrites = () =>
+    page.evaluate(() => window.__auraShot.writes().filter((w) => !w.id.startsWith('aura.0.clients.')).length);
 const byType = {};
 for (const o of Object.values(objects)) (byType[o.type] ??= []).push({ id: o._id, value: o });
 
@@ -212,7 +218,7 @@ try {
     );
     await page.getByText('Flur', { exact: true }).first().waitFor({ timeout: 5000 });
     check('group with its title is on the tab', true);
-    eq('nothing written to a datapoint', await page.evaluate(() => window.__auraShot.writes().length), 0);
+    eq('nothing written to a datapoint', await dpWrites(), 0);
 
     // ── 3b. Filters: adapter, device kind, already on the dashboard, pinning ──
     await openDialog();
@@ -326,6 +332,20 @@ try {
         await dlg.screenshot({ path: `${process.env.AURA_SHOT_DIR}/device-assist-badge.png` });
     }
     await powerSelect.selectOption('header');
+    // History (#1098): offered on the switch tile, drawn in the preview below the switch.
+    const hist = dlg.locator('[data-aura-device-history]');
+    eq('history offered once, on the switch tile', await hist.count(), 1);
+    eq('history off by default', await hist.isChecked(), false);
+    await hist.check();
+    await preview.locator('[data-aura-cell-chart]').waitFor({ timeout: 5000 });
+    eq(
+        'preview: the power history below the switch',
+        await preview.locator('[data-aura-cell-chart]').getAttribute('data-aura-cell-chart'),
+        `${BSM}.7.POWER`,
+    );
+    if (process.env.AURA_SHOT_DIR) {
+        await dlg.screenshot({ path: `${process.env.AURA_SHOT_DIR}/device-assist-history.png` });
+    }
     await dlg.locator('[data-aura-device-insert]').click();
     await dlg.waitFor({ state: 'detached', timeout: 5000 });
     // The inserted widget renders a tick after the dialog closes.
@@ -344,6 +364,17 @@ try {
         'inserted: a switch with power and energy in the header',
         [bsm?.type, bsm?.options.headerItems?.map((h) => h.dp.split('.').pop())],
         ['switch', ['POWER', 'ENERGY_COUNTER']],
+    );
+    eq(
+        'inserted: custom layout with the power history',
+        [
+            bsm?.layout,
+            bsm?.options.customGrid?.cells
+                .find((c) => c.type === 'widget')
+                ?.chartDp?.split('.')
+                .pop(),
+        ],
+        ['custom', 'POWER'],
     );
     const plain = SINGLE_PART;
     await openDialog();
@@ -484,7 +515,7 @@ try {
     await dlg.locator('[data-aura-device-report-values]').check();
     await reportReady(/\| value \|/);
     check('report: values column on request', (await reportBox.inputValue()).includes('| value |'));
-    eq('report: nothing written', await page.evaluate(() => window.__auraShot.writes().length), 0);
+    eq('report: nothing written', await dpWrites(), 0);
     await page.keyboard.press('Escape');
     await dlg.waitFor({ state: 'detached', timeout: 5000 });
 

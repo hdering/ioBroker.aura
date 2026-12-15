@@ -493,6 +493,14 @@ export interface CustomCell {
     // click action on display cells (issue #729) — see CLICKABLE_CELL_TYPES in CustomGridView
     // 'widget' type — a mirror of a chart widget drawn inside the cell (#838)
     embedWidgetId?: string; // 'widget' cell: id of the chart widget shown (type chart, echart or echartsPreset; any tab or layout); its settings stay on that widget
+    chartSource?: 'widget' | 'own'; // 'widget' cell: 'widget' mirrors the chart widget in embedWidgetId (default), 'own' draws the history of a datapoint of this widget with the chart* settings below (#1098)
+    chartDp?: string; // 'widget' cell with chartSource 'own': datapoint whose history is drawn; unset = the widget's main datapoint. Needs a history adapter (history, influxdb, sql) recording it
+    chartRange?: '1h' | '6h' | '24h' | '7d' | '30d'; // 'widget' cell with chartSource 'own': time span shown, rolling up to now (default '24h')
+    chartStyle?: 'line' | 'area'; // 'widget' cell with chartSource 'own': plain line or line with a filled area below (default 'area')
+    chartColor?: string; // 'widget' cell with chartSource 'own': line colour, any CSS colour; unset = accent colour
+    chartYAxis?: boolean; // 'widget' cell with chartSource 'own': show the value axis on the left (default false)
+    chartXAxis?: boolean; // 'widget' cell with chartSource 'own': show the time axis below (default false)
+    chartGrid?: boolean; // 'widget' cell with chartSource 'own': horizontal helper lines at the value ticks (default false)
     /** Display cells only (text, value, dp, image, icon, …): what a click on this cell does — same actions as a widget click (popup view, link to tab, …). Unset = the cell is not clickable and a click reaches the widget's own action. */
     clickAction?: ClickAction;
     /** Popup settings for the cell's clickAction; each field unset = inherit popup view / global setting. */

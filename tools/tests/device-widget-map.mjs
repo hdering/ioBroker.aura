@@ -226,6 +226,152 @@ eq(
 );
 eq('insertShape: single', M.insertShape(sugg(WTH)), 'single');
 
+console.log('history chart below the tile (#1098)');
+{
+    const PLUG = 'shelly.0.shellyplug-s#A1';
+    const POWER = `${PLUG}.Relay0.Power`;
+    eq(
+        'nothing logged: no history offered',
+        sugg(PLUG).some((s) => s.historyDp),
+        false,
+    );
+    const logged = structuredClone(objects);
+    logged[POWER].common.custom = { 'history.0': { enabled: true } };
+    const ls = M.suggestWidgets(devices[PLUG], logged);
+    const host = ls.find((s) => s.placement === 'tile');
+    eq(
+        'plug: the logged power is offered as history of the switch tile',
+        [host.type, host.historyDp],
+        ['switch', POWER],
+    );
+    eq('history stays off until chosen', host.history, undefined);
+    const on = M.applyHistory(ls, (s) => s.key === host.key);
+    const built = M.buildDeviceInsert(devices[PLUG], on);
+    const w = built.widget;
+    const cells = w.options.customGrid?.cells ?? [];
+    const chart = cells.find((c) => c.type === 'widget');
+    eq(
+        'inserted: custom layout with an own chart of the power',
+        [w.layout, chart?.chartSource, chart?.chartDp],
+        ['custom', 'own', POWER],
+    );
+    eq('the chart spans the full width in the last row', chart?.colSpan ?? 1, w.options.customGrid.cols);
+    eq('rows above keep their height, the chart takes the rest', w.options.customGrid.rowSizes.at(-1), '1fr');
+    check('the tile grows for the chart', w.gridPos.h > M.buildDeviceInsert(devices[PLUG], ls).widget.gridPos.h);
+    check(
+        'header value stays in the frame header',
+        Array.isArray(w.options.headerItems) && w.options.headerItems.length === 1,
+    );
+    const res = validateWidget(w, schema, {});
+    eq(
+        'history insert passes the MCP validator',
+        [...res.errors, ...res.warnings.filter((x) => /liest die Option|unbekannt|unknown/i.test(x))],
+        [],
+    );
+    const loggedT = structuredClone(objects);
+    loggedT[`${WTH}.1.ACTUAL_TEMPERATURE`].common.custom = { 'influxdb.0': { enabled: true } };
+    const th = M.suggestWidgets(devices[WTH], loggedT)[0];
+    eq('thermostat: the actual temperature is its history', tail(th.historyDp), 'ACTUAL_TEMPERATURE');
+    const thW = M.buildDeviceInsert(
+        devices[WTH],
+        M.applyHistory(M.suggestWidgets(devices[WTH], loggedT), () => true),
+    ).widget;
+    eq(
+        'thermostat inserted with its custom layout and the chart',
+        [thW.type, thW.layout, thW.options.customGrid.cells.some((c) => c.chartSource === 'own')],
+        ['thermostat', 'custom', true],
+    );
+    const disabled = structuredClone(objects);
+    disabled[POWER].common.custom = { 'history.0': { enabled: false } };
+    eq(
+        'a disabled history entry does not count',
+        M.suggestWidgets(devices[PLUG], disabled).some((s) => s.historyDp),
+        false,
+    );
+}
+
+console.log('chart cell helpers (#1098)');
+{
+    const C = await load('src-vis/utils/embedCell.ts', 'embed-cell');
+    const host = { datapoint: 'a.temp', title: 'Bad', options: { unit: '°C' } };
+    eq('source defaults to the mirror', C.chartSourceOf({ type: 'widget' }), 'widget');
+    eq(
+        'own chart: main datapoint unless chartDp',
+        [C.ownChartDp({ type: 'widget' }, host), C.ownChartDp({ type: 'widget', chartDp: 'b' }, host)],
+        ['a.temp', 'b'],
+    );
+    eq('settings defaults', C.ownChartSettings({ type: 'widget', chartRange: 'nope' }), {
+        range: '24h',
+        style: 'area',
+        color: undefined,
+        yAxis: false,
+        xAxis: false,
+        grid: false,
+    });
+    const w = C.chartWidgetFromCell(
+        {
+            type: 'widget',
+            chartSource: 'own',
+            chartRange: '7d',
+            chartStyle: 'line',
+            chartGrid: true,
+            chartColor: 'red',
+        },
+        host,
+        'w-x',
+    );
+    eq(
+        'advanced: a chart widget with the same settings',
+        [
+            w.type,
+            w.datapoint,
+            w.layout,
+            w.options.historyRange,
+            w.options.showGridLines,
+            w.options.lineColor,
+            w.options.unit,
+        ],
+        ['chart', 'a.temp', 'default', '7d', true, 'red', '°C'],
+    );
+    eq(
+        'advanced: area becomes the card layout',
+        C.chartWidgetFromCell({ type: 'widget', chartSource: 'own' }, host, 'w-y').layout,
+        'card',
+    );
+    const vres = validateWidget({ ...w, title: 'x' }, schema, {});
+    eq(
+        'advanced chart passes the MCP validator',
+        [...vres.errors, ...vres.warnings.filter((x) => /liest die Option|unbekannt|unknown/i.test(x))],
+        [],
+    );
+    const g = C.withOwnChartRow({ cols: 2, rows: 1, cells: [{ type: 'title' }, { type: 'value' }], rowSizes: ['1fr'] });
+    eq(
+        'appended row: chart over both columns, filler behind',
+        [g.rows, g.cells.map((c) => c.type), g.cells[2].colSpan, g.rowSizes],
+        [2, ['title', 'value', 'widget', 'empty'], 2, ['auto', '1fr']],
+    );
+    const g1 = C.withOwnChartRow({ cols: 1, rows: 2, cells: [{ type: 'title' }, { type: 'value' }] });
+    eq(
+        'no row sizes before: rows above become auto',
+        [g1.rowSizes, g1.cells[2].colSpan],
+        [['auto', 'auto', '1fr'], undefined],
+    );
+    const F = require('../../lib/mcp/dpFit.js');
+    const unlogged = F.historyFindings(
+        {
+            type: 'value',
+            datapoint: 'a.temp',
+            options: { customGrid: { cols: 1, rows: 1, cells: [{ type: 'widget', chartSource: 'own' }] } },
+        },
+        new Map([['a.temp', { logging: [] }]]),
+    );
+    check(
+        'MCP: an own chart on an unlogged datapoint is warned about',
+        unlogged.length === 1 && /eigener Verlauf/.test(unlogged[0]),
+        unlogged.join(' | '),
+    );
+}
+
 console.log('widget type choice (#1098)');
 eq('wall thermostat offers thermostat or room climate', main(WTH).alternatives, ['thermostat', 'climate']);
 const asClimate = M.suggestWidgets(devices[WTH], objects, undefined, (k) => (k === '0:main' ? 'climate' : undefined));

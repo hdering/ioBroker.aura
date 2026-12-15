@@ -17,7 +17,7 @@ import {
     type LucideIcon,
 } from 'lucide-react';
 import { JsonPathButton } from '../config/JsonPathButton';
-import type { CustomCell, StatusItem, WidgetType } from '../../types';
+import type { CustomCell, StatusItem, WidgetConfig, WidgetType } from '../../types';
 import { WidgetCellEditor } from './WidgetCellEditor';
 import { COMPONENT_OPTIONS, componentOptionLabel } from '../../utils/customGridComponents';
 import { t as tr, useT, type TranslationKey } from '../../i18n';
@@ -491,7 +491,7 @@ export interface CustomCellEditorProps {
     isUniversal: boolean;
     onChange: (patch: Partial<CustomCell>) => void;
     onOpenIconPicker: (slot: 'iconName' | 'trueIcon' | 'falseIcon') => void;
-    onOpenDpPicker: (field?: 'dpId' | 'statusDpId' | 'circleValueDp') => void;
+    onOpenDpPicker: (field?: 'dpId' | 'statusDpId' | 'circleValueDp' | 'chartDp') => void;
     onOpenImagePicker: () => void;
     onOpenConditions: () => void;
     /** Opens the cell's click-action popup (display cells only, issue #729). */
@@ -500,6 +500,8 @@ export interface CustomCellEditorProps {
     statusItems?: StatusItem[];
     /** Id of the widget that owns the grid — a 'widget' cell must not mirror it (#838). */
     hostId?: string;
+    /** The widget that owns the grid — the own chart of a 'widget' cell draws its main datapoint (#1098). */
+    host?: Pick<WidgetConfig, 'datapoint' | 'title' | 'options'>;
 }
 
 // Value-bearing / icon cell types that support per-cell conditional formatting.
@@ -542,6 +544,7 @@ export function CustomCellEditor({
     onOpenClickAction,
     statusItems,
     hostId = '',
+    host,
 }: CustomCellEditorProps) {
     // Only for the small previews in this panel: a colour may be a light/dark
     // pair (#689), and a preview has to show the half that applies right now.
@@ -669,7 +672,15 @@ export function CustomCellEditor({
             )}
 
             {/* Mirrored chart (#838) */}
-            {cell.type === 'widget' && <WidgetCellEditor cell={cell} hostId={hostId} onChange={onChange} />}
+            {cell.type === 'widget' && (
+                <WidgetCellEditor
+                    cell={cell}
+                    hostId={hostId}
+                    host={host}
+                    onChange={onChange}
+                    onOpenDpPicker={() => onOpenDpPicker('chartDp')}
+                />
+            )}
 
             {/* Image URL / base64 */}
             {cell.type === 'image' && (

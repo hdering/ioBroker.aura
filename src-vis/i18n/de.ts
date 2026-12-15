@@ -2960,6 +2960,9 @@ export const de = {
     'deviceAssist.placeOpt.marker': 'Badge',
     'deviceAssist.placeHint':
         'Wohin dieser Teil kommt: eine eigene Kachel, oder in die Kopfzeile, die Statuszeile, als Badge an der Ecke oder als Fenster-Badge der ersten Kachel.',
+    'deviceAssist.history': 'Verlauf',
+    'deviceAssist.historyHint':
+        'Verlaufsdiagramm von {dp} unter der Kachel (wird von einem History-Adapter aufgezeichnet).',
     'deviceAssist.widgetTypeHint':
         'Widget-Typ für diese Datenpunkte, z. B. Wandthermostat als Thermostat oder als Raumklima mit einstellbarem Soll.',
     'deviceAssist.preview': 'Vorschau',
@@ -5010,6 +5013,7 @@ export const de = {
     'tabEmbed.viewNotFound': 'View nicht gefunden',
     'widgetEmbed.targetGone': 'Ziel-Widget existiert nicht mehr',
     'customGrid.send': 'Senden',
+    'customGrid.chartNoDp': 'Kein Datenpunkt für den Verlauf',
     'customGrid.chartPick': 'Diagramm wählen',
     'customGrid.chartSelf': 'Ein Diagramm kann sich nicht selbst spiegeln',
     'customGrid.chartCycle': 'Diagramme spiegeln sich gegenseitig',
@@ -5629,6 +5633,23 @@ export const de = {
     'cfg.cond.orderHint': 'Mehrere Regeln greifen der Reihe nach — die letzte gewinnt je Eigenschaft',
     'cfg.cond.intro':
         'Noch keine Regel. Regeln reagieren auf den eigenen Wert (oder einen fremden Datenpunkt) und ändern Farbe, Hintergrund, Schrift, Icon oder Text.',
+    'cfg.cellEditor.chartOwn': 'Eigener Verlauf',
+    'cfg.cellEditor.chartDp': 'Datenpunkt',
+    'cfg.cellEditor.chartDpNone': 'Datenpunkt wählen',
+    'cfg.cellEditor.chartDpHint':
+        'Leer = Haupt-Datenpunkt des Widgets. Ein History-Adapter (history, influxdb, sql) muss ihn aufzeichnen.',
+    'cfg.cellEditor.chartRange': 'Zeitraum',
+    'cfg.cellEditor.chartStyle': 'Art',
+    'cfg.cellEditor.chartStyle.area': 'Fläche',
+    'cfg.cellEditor.chartStyle.line': 'Linie',
+    'cfg.cellEditor.chartColor': 'Farbe',
+    'cfg.cellEditor.chartYAxis': 'Werteachse',
+    'cfg.cellEditor.chartXAxis': 'Zeitachse',
+    'cfg.cellEditor.chartGrid': 'Hilfslinien',
+    'cfg.cellEditor.chartAdvanced': 'Erweitert: als Diagramm-Widget',
+    'cfg.cellEditor.chartAdvancedHint':
+        'Legt ein Diagramm-Widget mit diesen Einstellungen neben diesem Widget an und zeigt es hier. Dort gibt es alle Diagramm-Einstellungen.',
+    'cfg.cellEditor.chartAdvancedNoTab': 'Nur für Widgets auf einem Tab, nicht in einem Popup.',
     'cfg.cellEditor.chartWidget': 'Diagramm-Widget',
     'cfg.cellEditor.choose': '– wählen –',
     'cfg.cellEditor.noChart': 'Im Dashboard gibt es noch kein Diagramm-Widget.',

@@ -35,6 +35,7 @@ import {
 } from '../../hooks/deviceObjects';
 import type { DetectedDevice, DetectedPart } from '../../utils/deviceDetect';
 import {
+    applyHistory,
     applyPlacements,
     buildDeviceInsert,
     defaultInsertMode,
@@ -279,12 +280,17 @@ export function DeviceAssistDialog({
     // "Einzel-Widgets" starts from its own defaults again.
     const [placements, setPlacements] = useState<Record<string, DevicePlacement>>({});
     const placementKey = (deviceId: string, m: DeviceInsertMode, s: WidgetSuggestion) => `${deviceId}|${m}|${s.key}`;
+    // "Verlauf" (#1098): a history chart below the tile, per device and suggestion.
+    const [historyOn, setHistoryOn] = useState<Record<string, boolean>>({});
     const suggestions = useMemo(
         () =>
             selected
-                ? applyPlacements(baseSuggestions, (s) => placements[`${selected.id}|${mode}|${s.key}`])
+                ? applyHistory(
+                      applyPlacements(baseSuggestions, (s) => placements[`${selected.id}|${mode}|${s.key}`]),
+                      (s) => historyOn[`${selected.id}|${s.key}`],
+                  )
                 : baseSuggestions,
-        [baseSuggestions, placements, selected, mode],
+        [baseSuggestions, placements, selected, mode, historyOn],
     );
     const canChooseMode = suggestions.length > 1;
 
@@ -343,9 +349,12 @@ export function DeviceAssistDialog({
         const m = modeByDevice[d.id] ?? defaultInsertMode(d, objs);
         return {
             mode: m,
-            list: applyPlacements(
-                suggestWidgets(d, objs, m, typeChoice(d.id)),
-                (s) => placements[placementKey(d.id, m, s)],
+            list: applyHistory(
+                applyPlacements(
+                    suggestWidgets(d, objs, m, typeChoice(d.id)),
+                    (s) => placements[placementKey(d.id, m, s)],
+                ),
+                (s) => historyOn[`${d.id}|${s.key}`],
             ),
         };
     };
@@ -1140,6 +1149,31 @@ export function DeviceAssistDialog({
                                                                         '—'}
                                                                 </div>
                                                             </div>
+                                                            {s.historyDp && s.placement === 'tile' && (
+                                                                <label
+                                                                    className="flex items-center gap-1 text-xs shrink-0"
+                                                                    style={{ color: 'var(--text-secondary)' }}
+                                                                    title={t('deviceAssist.historyHint', {
+                                                                        dp: s.historyDp,
+                                                                    })}
+                                                                >
+                                                                    <input
+                                                                        type="checkbox"
+                                                                        data-aura-device-history={s.key}
+                                                                        checked={s.history === true}
+                                                                        disabled={!on}
+                                                                        onChange={(e) =>
+                                                                            selected &&
+                                                                            setHistoryOn((prev) => ({
+                                                                                ...prev,
+                                                                                [`${selected.id}|${s.key}`]:
+                                                                                    e.target.checked,
+                                                                            }))
+                                                                        }
+                                                                    />
+                                                                    {t('deviceAssist.history')}
+                                                                </label>
+                                                            )}
                                                             {s.alternatives && s.alternatives.length > 1 && (
                                                                 <select
                                                                     data-aura-device-widget-type={s.key}

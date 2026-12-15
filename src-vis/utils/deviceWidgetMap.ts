@@ -22,6 +22,9 @@
 import type { WidgetConfig, WidgetType } from '../types';
 import type { DetectedDevice, DetectedPart, DetectObject } from './deviceDetect';
 import { partState } from './deviceDetect';
+import { isLogged } from './meterDetect';
+import { buildCustomGridFromLayout, hasCustomGridPreset } from './customGridPresets';
+import { withOwnChartRow } from './embedCell';
 import { detectLockDps, type LockDpEntry } from './lock';
 import { buildDpMap, getProfile } from './climateProfiles';
 
@@ -65,6 +68,14 @@ export interface WidgetSuggestion {
      * thermostat as thermostat or as room climate. Absent: no choice.
      */
     alternatives?: WidgetType[];
+    /**
+     * A recorded reading this tile can show as a history chart below it (#1098): its own
+     * value, the thermostat's actual temperature, or a reading of the same part (a plug's
+     * power). Set only where the widget has a custom layout to draw it in.
+     */
+    historyDp?: string;
+    /** The user asked for the history chart (the dialog sets it; off by default). */
+    history?: boolean;
     datapoint: string;
     layout?: string;
     options: Record<string, unknown>;
@@ -682,8 +693,41 @@ export function suggestWidgets(
         for (const v of Object.values(s.options)) if (typeof v === 'string') used.add(v);
     }
     list = list.filter((s) => s.partType !== 'setting' || !used.has(s.datapoint));
-    return placeOnHost(mergeClimate(list), mode ?? defaultInsertMode(device, objects));
+    return withHistoryDps(placeOnHost(mergeClimate(list), mode ?? defaultInsertMode(device, objects)), objects);
 }
+
+/**
+ * Marks every suggestion that could carry a history chart (#1098) with the reading to
+ * draw: a logged number, first its own value (a value or climate tile), then the
+ * thermostat's actual temperature, then readings of the same part — a plug's power.
+ */
+function withHistoryDps(list: WidgetSuggestion[], objects: Objects): WidgetSuggestion[] {
+    const recorded = (id: unknown): id is string =>
+        typeof id === 'string' && !!id && objects[id]?.common?.type === 'number' && isLogged(objects[id]);
+    const partOf = (s: WidgetSuggestion) => s.key.split(':')[0];
+    for (const s of list) {
+        if (!hasCustomGridPreset(s.type, (s.layout as WidgetConfig['layout']) ?? 'default')) continue;
+        const candidates = [
+            s.type === 'value' || s.type === 'climate' ? s.datapoint : undefined,
+            s.options.actualDatapoint,
+            ...list.filter((o) => o !== s && o.type === 'value' && partOf(o) === partOf(s)).map((o) => o.datapoint),
+        ];
+        const hit = candidates.find(recorded);
+        if (hit) s.historyDp = hit;
+    }
+    return list;
+}
+
+/** The suggestions with the user's history choice applied (#1098); new objects. */
+export function applyHistory(
+    list: WidgetSuggestion[],
+    chosen: (s: WidgetSuggestion) => boolean | undefined,
+): WidgetSuggestion[] {
+    return list.map((s) => (s.historyDp && chosen(s) ? { ...s, history: true } : s));
+}
+
+/** Rows a history chart adds below a tile, on the base grid. */
+const HISTORY_ROWS = 5;
 
 /**
  * A momentary switch (a remote's single/double/hold flag written from the dashboard): the
@@ -806,7 +850,8 @@ export function buildDeviceInsert(
     opts: BuildDeviceInsertOptions = {},
 ): { widget: WidgetConfig; groupDefs: Record<string, WidgetConfig[]> } {
     const split = insertTiles(chosen);
-    let tiles = split.tiles;
+    // A history chart below a tile needs rows of its own.
+    let tiles = split.tiles.map((s) => (s.history && s.historyDp ? { ...s, h: s.h + HISTORY_ROWS } : s));
     const extras = split.extras;
     const title = opts.title ?? device.name;
 
@@ -947,6 +992,17 @@ export function buildDeviceInsert(
         if (isTrigger(s) && s.options.controlMode === 'button' && !s.options.onText) {
             const text = opts.titleFor?.(s) || t;
             w.options = { ...w.options, onText: text, offText: text };
+        }
+        // History chart (#1098): the widget's own layout as a custom grid, the chart below it.
+        if (s.history && s.historyDp) {
+            const grid = buildCustomGridFromLayout({ type: w.type, options: w.options }, w.layout ?? 'default');
+            if (grid) {
+                w.layout = 'custom';
+                w.options = {
+                    ...w.options,
+                    customGrid: withOwnChartRow(grid, s.historyDp !== w.datapoint ? { chartDp: s.historyDp } : {}),
+                };
+            }
         }
         return w;
     };

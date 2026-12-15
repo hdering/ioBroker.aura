@@ -181,11 +181,25 @@ Akzeptierte JSON-Formen und die Feldnamen-Erkennung: siehe [Auswahlfeld → JSON
 
 ### Diagramm (`widget`)
 
-Ein vorhandenes Diagramm-Widget als Spiegel in einer Zelle — z. B. Thermostat mit Kreismenü links und Temperaturverlauf rechts.
+Ein Diagramm in einer Zelle — z. B. Thermostat mit Kreismenü links und Temperaturverlauf rechts. Zwei Quellen:
+
+| Quelle | |
+| --- | --- |
+| Diagramm-Widget | Spiegel eines vorhandenen Diagramm-Widgets; Änderungen gelten fürs Original |
+| Eigener Verlauf | Verlauf des Haupt-Datenpunkts (oder eines anderen), Einstellungen an der Zelle |
 
 | Feld | Standard | |
 | --- | --- | --- |
-| `embedWidgetId` | — | Diagramm-Widget (Einfach, Erweitert, eCharts), beliebiger Tab; Änderungen gelten fürs Original |
+| `chartSource` | `widget` | `widget` = Spiegel, `own` = eigener Verlauf |
+| `embedWidgetId` | — | Diagramm-Widget (Einfach, Erweitert, eCharts), beliebiger Tab |
+| `chartDp` | Haupt-Datenpunkt | Datenpunkt des eigenen Verlaufs; muss geloggt sein |
+| `chartRange` | `24h` | `1h`, `6h`, `24h`, `7d`, `30d` |
+| `chartStyle` | `area` | `area` (Fläche), `line` (Linie) |
+| `chartColor` | Akzentfarbe | Linienfarbe |
+| `chartYAxis` / `chartXAxis` | aus | Werte- / Zeitachse |
+| `chartGrid` | aus | Hilfslinien |
+
+**Erweitert: als Diagramm-Widget** legt aus dem eigenen Verlauf ein Diagramm-Widget neben dem Widget an und spiegelt es — dort gibt es alle Diagramm-Einstellungen.
 
 Die Zelle braucht Fläche (`1fr` oder Spannweite).
 

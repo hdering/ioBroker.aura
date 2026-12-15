@@ -646,6 +646,8 @@ interface DashboardState {
     // ── Widget CRUD ──────────────────────────────────────────────────────────
     addWidget: (widget: WidgetConfig) => void;
     addWidgetToTab: (tabId: string, widget: WidgetConfig) => void;
+    /** Adds `widget` to the tab that holds `hostId`, in any layout or section; false when no tab holds it. */
+    addWidgetBeside: (hostId: string, widget: WidgetConfig) => boolean;
     removeWidget: (id: string) => void;
     removeWidgetInTab: (tabId: string, widgetId: string) => void;
     updateWidget: (id: string, config: Partial<WidgetConfig>) => void;
@@ -717,7 +719,7 @@ function mergeProtectedWidgets(
 
 export const useDashboardStore = create<DashboardState>()(
     persist(
-        (set) => ({
+        (set, get) => ({
             layouts: [makeDefaultLayout()],
             activeLayoutId: 'layout-default',
             editMode: false,
@@ -1340,6 +1342,24 @@ export const useDashboardStore = create<DashboardState>()(
                         ),
                     })),
                 })),
+
+            addWidgetBeside: (hostId, widget) => {
+                for (const l of get().layouts)
+                    for (const sec of l.sections)
+                        for (const tab of sec.tabs)
+                            if (tab.widgets.some((w) => w.id === hostId)) {
+                                set((s) => ({
+                                    layouts: patchSection(s.layouts, l.id, sec.id, (x) => ({
+                                        ...x,
+                                        tabs: x.tabs.map((t) =>
+                                            t.id === tab.id ? { ...t, widgets: [...t.widgets, widget] } : t,
+                                        ),
+                                    })),
+                                }));
+                                return true;
+                            }
+                return false;
+            },
 
             addWidgetToTab: (tabId, widget) =>
                 set((s) => ({

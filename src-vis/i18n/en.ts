@@ -2926,6 +2926,8 @@ export const en: Record<TranslationKey, string> = {
     'deviceAssist.placeOpt.marker': 'Badge',
     'deviceAssist.placeHint':
         'Where this part goes: a tile of its own, or into the header, the status row, a badge on the corner or the window badge of the first tile.',
+    'deviceAssist.history': 'History',
+    'deviceAssist.historyHint': 'History chart of {dp} below the tile (recorded by a history adapter).',
     'deviceAssist.widgetTypeHint':
         'Widget type for these datapoints, e.g. a wall thermostat as thermostat or as room climate with an adjustable setpoint.',
     'deviceAssist.preview': 'Preview',
@@ -4963,6 +4965,7 @@ export const en: Record<TranslationKey, string> = {
     'tabEmbed.viewNotFound': 'View not found',
     'widgetEmbed.targetGone': 'Target widget no longer exists',
     'customGrid.send': 'Send',
+    'customGrid.chartNoDp': 'No datapoint for the history',
     'customGrid.chartPick': 'Select a chart',
     'customGrid.chartSelf': 'A chart cannot mirror itself',
     'customGrid.chartCycle': 'Charts mirror each other',
@@ -5579,6 +5582,23 @@ export const en: Record<TranslationKey, string> = {
     'cfg.cond.orderHint': 'Several rules apply in order — the last one wins per property',
     'cfg.cond.intro':
         'No rule yet. Rules react to the own value (or another datapoint) and change colour, background, font, icon or text.',
+    'cfg.cellEditor.chartOwn': 'Own history',
+    'cfg.cellEditor.chartDp': 'Datapoint',
+    'cfg.cellEditor.chartDpNone': 'Pick a datapoint',
+    'cfg.cellEditor.chartDpHint':
+        "Empty = the widget's main datapoint. A history adapter (history, influxdb, sql) must record it.",
+    'cfg.cellEditor.chartRange': 'Time span',
+    'cfg.cellEditor.chartStyle': 'Style',
+    'cfg.cellEditor.chartStyle.area': 'Area',
+    'cfg.cellEditor.chartStyle.line': 'Line',
+    'cfg.cellEditor.chartColor': 'Colour',
+    'cfg.cellEditor.chartYAxis': 'Value axis',
+    'cfg.cellEditor.chartXAxis': 'Time axis',
+    'cfg.cellEditor.chartGrid': 'Helper lines',
+    'cfg.cellEditor.chartAdvanced': 'Advanced: as chart widget',
+    'cfg.cellEditor.chartAdvancedHint':
+        'Adds a chart widget with these settings beside this widget and shows it here. It has every chart setting.',
+    'cfg.cellEditor.chartAdvancedNoTab': 'Only for widgets on a tab, not in a popup.',
     'cfg.cellEditor.chartWidget': 'Chart widget',
     'cfg.cellEditor.choose': '– select –',
     'cfg.cellEditor.noChart': 'There is no chart widget in the dashboard yet.',

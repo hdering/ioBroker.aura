@@ -1,7 +1,7 @@
 {
   "$meta": {
     "name": "AURA widget schema",
-    "auraVersion": "1.22.9",
+    "auraVersion": "1.23.2",
     "generator": "tools/schema/gen-widget-schema.mjs",
     "purpose": "Describes every AURA widget type so a JSON widget/tab config can be generated and pasted into the dashboard editor (\"Widget importieren\").",
     "usage": [
@@ -2326,6 +2326,55 @@
         "embedWidgetId": {
           "type": "string",
           "description": "'widget' cell: id of the chart widget shown (type chart, echart or echartsPreset; any tab or layout); its settings stay on that widget"
+        },
+        "chartSource": {
+          "type": "string",
+          "enum": [
+            "widget",
+            "own"
+          ],
+          "description": "'widget' cell: 'widget' mirrors the chart widget in embedWidgetId (default), 'own' draws the history of a datapoint of this widget with the chart* settings below (#1098)"
+        },
+        "chartDp": {
+          "type": "string",
+          "description": "'widget' cell with chartSource 'own': datapoint whose history is drawn; unset = the widget's main datapoint. Needs a history adapter (history, influxdb, sql) recording it",
+          "datapoint": true
+        },
+        "chartRange": {
+          "type": "string",
+          "enum": [
+            "1h",
+            "6h",
+            "24h",
+            "7d",
+            "30d"
+          ],
+          "description": "'widget' cell with chartSource 'own': time span shown, rolling up to now (default '24h')"
+        },
+        "chartStyle": {
+          "type": "string",
+          "enum": [
+            "line",
+            "area"
+          ],
+          "description": "'widget' cell with chartSource 'own': plain line or line with a filled area below (default 'area')"
+        },
+        "chartColor": {
+          "type": "string",
+          "description": "'widget' cell with chartSource 'own': line colour, any CSS colour; unset = accent colour",
+          "color": true
+        },
+        "chartYAxis": {
+          "type": "boolean",
+          "description": "'widget' cell with chartSource 'own': show the value axis on the left (default false)"
+        },
+        "chartXAxis": {
+          "type": "boolean",
+          "description": "'widget' cell with chartSource 'own': show the time axis below (default false)"
+        },
+        "chartGrid": {
+          "type": "boolean",
+          "description": "'widget' cell with chartSource 'own': horizontal helper lines at the value ticks (default false)"
         },
         "clickAction": {
           "type": "object",
