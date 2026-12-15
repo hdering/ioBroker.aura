@@ -276,6 +276,7 @@ export function GroupWidget({ config, editMode, onConfigChange }: WidgetProps) {
 
     const headerRef = useRef<HTMLDivElement>(null);
     const setGroupHeader = useAutoHeightStore((s) => s.setGroupHeader);
+    const measuredHeaderPx = useAutoHeightStore((s) => s.groupHeaders[config.id]);
 
     // ── Group action control (switch / dimmer / shutter / momentary) ────────────
     const groupSwitchEnabled = !!config.options?.groupSwitch;
@@ -442,12 +443,30 @@ export function GroupWidget({ config, editMode, onConfigChange }: WidgetProps) {
             ? Math.max(8, Math.floor(((height - (maxRow - 1) * pitch.gap - 2 * pitch.inset) / maxRow) * 100) / 100)
             : null;
 
-    // keepGrid uses square cells (rowHeight = colWidth) so width AND height scale
-    // together, faithfully reproducing the desktop arrangement at phone size.
-    const rowHeight =
-        keepGrid && width > 0
-            ? Math.max(8, Math.floor((width - gridGap * (cols - 1)) / cols))
-            : (fillRowHeight ?? (filled ? pitch.rowPx : cellSize));
+    // keepGrid squeezes only the WIDTH of the desktop arrangement into the phone column:
+    // the rows keep their desktop height, the gaps between columns shrink with the width.
+    // Square cells (rowHeight = column width) with full-size gaps scaled the height too,
+    // but the content (icon, text) does not shrink with it — with 31 design columns the
+    // gaps ate the width, the row fell to its 8 px floor and every child got a fraction
+    // of its desktop height, so the group scrolled inside (#1106). The desktop fills its
+    // stored box (see fillRowHeight); the phone box follows its content, so that fill is
+    // taken from the stored row count here, never from the measured phone box.
+    const keepScale = keepGrid && width > 0 ? Math.min(1, width / (designCols * (cellSize + gridGap) - gridGap)) : 1;
+    const keepGapX = Math.floor(pitch.gap * keepScale * 100) / 100;
+    const keepBoxPx = config.gridPos.h * cellSize + (config.gridPos.h - 1) * gridGap;
+    const keepHeaderPx = measuredHeaderPx ?? (hasHeaderContent ? (showTitle && !!config.title ? 37 : 36) : 0);
+    const keepRowHeight =
+        keepGrid && maxRow > 0
+            ? Math.max(
+                  pitch.rowPx,
+                  Math.floor(
+                      ((keepBoxPx - keepHeaderPx - 2 * pitch.border - 2 * pitch.inset - (maxRow - 1) * pitch.gap) /
+                          maxRow) *
+                          100,
+                  ) / 100,
+              )
+            : pitch.rowPx;
+    const rowHeight = keepGrid ? keepRowHeight : (fillRowHeight ?? (filled ? pitch.rowPx : cellSize));
 
     const setChildren = (next: WidgetConfig[]) => useGroupDefsStore.getState().setDef(defId, next);
 
@@ -854,7 +873,7 @@ export function GroupWidget({ config, editMode, onConfigChange }: WidgetProps) {
                     // `nodrag` in the editor: touch drags reach the outer grid through
                     // native listeners that stopPropagation cannot stop, so a child's grip
                     // must also be a cancel area for the group's own item (#699).
-                    className={`flex-1 min-h-0 ${filled ? 'p-0 overflow-hidden' : 'overflow-auto p-1'} ${editMode ? 'nodrag' : ''}`}
+                    className={`flex-1 min-h-0 ${filled || keepGrid ? 'p-0 overflow-hidden' : 'overflow-auto p-1'} ${editMode ? 'nodrag' : ''}`}
                     style={isCollapsed ? { display: 'none' } : undefined}
                     onMouseDown={editMode ? (e) => e.stopPropagation() : undefined}
                     onPointerDown={editMode ? (e) => e.stopPropagation() : undefined}
@@ -925,8 +944,14 @@ export function GroupWidget({ config, editMode, onConfigChange }: WidgetProps) {
                                         shrinkToFit(updated);
                                     }
                                 }}
-                                margin={filled ? [pitch.gap, pitch.gap] : [gridGap, gridGap]}
-                                containerPadding={filled ? [pitch.inset, pitch.inset] : [0, 0]}
+                                margin={
+                                    filled
+                                        ? [pitch.gap, pitch.gap]
+                                        : keepGrid
+                                          ? [keepGapX, pitch.gap]
+                                          : [gridGap, gridGap]
+                                }
+                                containerPadding={filled || keepGrid ? [pitch.inset, pitch.inset] : [0, 0]}
                             >
                                 {gridItems.map((child) => (
                                     <div

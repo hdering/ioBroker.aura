@@ -1,0 +1,467 @@
+{
+  "id": "w-1781552487349-g",
+  "type": "group",
+  "layout": "default",
+  "title": "Müllabfuhrtermine",
+  "datapoint": "",
+  "gridPos": {
+    "x": 47,
+    "y": 0,
+    "w": 47,
+    "h": 8
+  },
+  "options": {
+    "icon": "lucide:trash-2",
+    "defId": "gd-1781552487347-mkpoq",
+    "showTitle": true,
+    "showIcon": true,
+    "groupSwitch": false,
+    "mobileLayout": "keep",
+    "defaultCollapsed": false
+  },
+  "mobileOrder": 3,
+  "tabletOrder": 1,
+  "tabletCol": 1,
+  "groupDefs": {
+    "gd-1781552487347-mkpoq": [
+      {
+        "id": "w-1781552487349-6",
+        "type": "universal",
+        "layout": "custom",
+        "title": "Restmüll",
+        "datapoint": "",
+        "gridPos": {
+          "x": 0,
+          "y": 0,
+          "w": 7,
+          "h": 5
+        },
+        "options": {
+          "icon": "lucide:trash",
+          "customGrid": {
+            "cols": 1,
+            "rows": 4,
+            "cells": [
+              {
+                "type": "icon",
+                "iconName": "lucide:trash-2",
+                "align": "center",
+                "color": "#000000",
+                "bold": true,
+                "fontSize": 50,
+                "colSpan": 2,
+                "valign": "top",
+                "allowOverflow": true
+              },
+              {
+                "type": "text",
+                "text": "Restmüll",
+                "align": "center",
+                "valign": "top",
+                "colSpan": 2,
+                "fontSize": 0,
+                "allowOverflow": true
+              },
+              {
+                "type": "dp",
+                "dpId": "trashschedule.0.type.restmüll.daysLeft",
+                "prefix": "In ",
+                "suffix": " Tagen",
+                "decimals": 0,
+                "align": "center",
+                "colSpan": 2,
+                "allowOverflow": true
+              },
+              {
+                "type": "dp",
+                "dpId": "trashschedule.0.type.restmüll.nextDateFormat",
+                "entries": [
+                  {
+                    "value": "5",
+                    "label": "Freitag"
+                  }
+                ],
+                "showSelectedLabel": false,
+                "align": "center",
+                "valign": "top",
+                "allowOverflow": true
+              }
+            ],
+            "rowSizes": [
+              "auto",
+              "auto",
+              "auto",
+              "auto"
+            ]
+          },
+          "showLastChange": false,
+          "showTitle": false,
+          "showIcon": false,
+          "conditions": [
+            {
+              "id": "cond-1780247049161",
+              "label": "",
+              "logic": "AND",
+              "clauses": [
+                {
+                  "datapoint": "trashschedule.0.type.restmüll.daysLeft",
+                  "operator": "==",
+                  "value": "2"
+                }
+              ],
+              "style": {
+                "textPrimary": "#ffff00"
+              },
+              "effect": "none"
+            },
+            {
+              "id": "cond-1780247155392",
+              "label": "",
+              "logic": "AND",
+              "clauses": [
+                {
+                  "datapoint": "trashschedule.0.type.restmüll.daysLeft",
+                  "operator": "<",
+                  "value": "2"
+                }
+              ],
+              "style": {
+                "textPrimary": "#f08080"
+              },
+              "effect": "pulse"
+            }
+          ],
+          "transparent": true
+        }
+      },
+      {
+        "id": "w-1781552487349-7",
+        "type": "universal",
+        "layout": "custom",
+        "title": "Papier",
+        "datapoint": "",
+        "gridPos": {
+          "x": 8,
+          "y": 0,
+          "w": 7,
+          "h": 5
+        },
+        "options": {
+          "icon": "lucide:trash",
+          "customGrid": {
+            "cols": 1,
+            "rows": 4,
+            "cells": [
+              {
+                "type": "icon",
+                "iconName": "lucide:trash-2",
+                "align": "center",
+                "color": "#1976d2",
+                "bold": true,
+                "fontSize": 50,
+                "colSpan": 2,
+                "valign": "top",
+                "allowOverflow": true
+              },
+              {
+                "type": "text",
+                "text": "Papier",
+                "align": "center",
+                "valign": "top",
+                "colSpan": 2,
+                "allowOverflow": true
+              },
+              {
+                "type": "dp",
+                "dpId": "trashschedule.0.type.papier.daysLeft",
+                "prefix": "In ",
+                "suffix": " Tagen",
+                "decimals": 0,
+                "align": "center",
+                "colSpan": 2,
+                "allowOverflow": true
+              },
+              {
+                "type": "dp",
+                "dpId": "trashschedule.0.type.papier.nextDateFormat",
+                "colSpan": 2,
+                "entries": [
+                  {
+                    "value": "5",
+                    "label": "Freitag"
+                  }
+                ],
+                "showSelectedLabel": false,
+                "align": "center",
+                "valign": "top",
+                "allowOverflow": true
+              }
+            ],
+            "rowSizes": [
+              "auto",
+              "auto",
+              "auto",
+              "auto"
+            ]
+          },
+          "showLastChange": false,
+          "showTitle": false,
+          "showIcon": false,
+          "conditions": [
+            {
+              "id": "cond-1780247339917",
+              "label": "",
+              "logic": "AND",
+              "clauses": [
+                {
+                  "datapoint": "trashschedule.0.type.papier.daysLeft",
+                  "operator": "==",
+                  "value": "2"
+                }
+              ],
+              "style": {
+                "textPrimary": "#ffff00"
+              },
+              "effect": "none"
+            },
+            {
+              "id": "cond-1780247397764",
+              "label": "",
+              "logic": "AND",
+              "clauses": [
+                {
+                  "datapoint": "trashschedule.0.type.papier.daysLeft",
+                  "operator": "<",
+                  "value": "2"
+                }
+              ],
+              "style": {
+                "textPrimary": "#f08080"
+              },
+              "effect": "pulse"
+            }
+          ],
+          "transparent": true
+        }
+      },
+      {
+        "id": "w-1781552487349-8",
+        "type": "universal",
+        "layout": "custom",
+        "title": "Alttextilien",
+        "datapoint": "",
+        "gridPos": {
+          "x": 24,
+          "y": 0,
+          "w": 7,
+          "h": 5
+        },
+        "options": {
+          "customGrid": {
+            "cols": 1,
+            "rows": 4,
+            "cells": [
+              {
+                "type": "icon",
+                "iconName": "lucide:trash-2",
+                "align": "center",
+                "color": "#7e650f",
+                "bold": true,
+                "fontSize": 50,
+                "colSpan": 2,
+                "valign": "top",
+                "allowOverflow": true
+              },
+              {
+                "type": "text",
+                "text": "Alttextilien",
+                "align": "center",
+                "valign": "bottom",
+                "colSpan": 2,
+                "allowOverflow": true
+              },
+              {
+                "type": "dp",
+                "dpId": "trashschedule.0.type.alttextilien.daysLeft",
+                "prefix": "In ",
+                "suffix": " Tagen",
+                "decimals": 0,
+                "align": "center",
+                "colSpan": 2,
+                "allowOverflow": true
+              },
+              {
+                "type": "dp",
+                "dpId": "trashschedule.0.type.alttextilien.nextDateFormat",
+                "colSpan": 2,
+                "entries": [
+                  {
+                    "value": "5",
+                    "label": "Freitag"
+                  }
+                ],
+                "showSelectedLabel": false,
+                "align": "center",
+                "valign": "top",
+                "allowOverflow": true
+              }
+            ],
+            "rowSizes": [
+              "auto",
+              "auto",
+              "auto",
+              "auto"
+            ]
+          },
+          "conditions": [
+            {
+              "id": "cond-1780247437425",
+              "label": "",
+              "logic": "AND",
+              "clauses": [
+                {
+                  "datapoint": "trashschedule.0.type.alttextilien.daysLeft",
+                  "operator": "==",
+                  "value": "2"
+                }
+              ],
+              "style": {
+                "textPrimary": "#ffff00"
+              },
+              "effect": "none"
+            },
+            {
+              "id": "cond-1780247471635",
+              "label": "",
+              "logic": "AND",
+              "clauses": [
+                {
+                  "datapoint": "trashschedule.0.type.alttextilien.daysLeft",
+                  "operator": "<",
+                  "value": "2"
+                }
+              ],
+              "style": {
+                "textPrimary": "#f08080"
+              },
+              "effect": "pulse"
+            }
+          ],
+          "icon": "LayoutGrid",
+          "showTitle": false,
+          "showIcon": false,
+          "transparent": true
+        }
+      },
+      {
+        "id": "w-1797323012505-1",
+        "type": "universal",
+        "layout": "custom",
+        "title": "Gelber Sack",
+        "datapoint": "",
+        "gridPos": {
+          "x": 16,
+          "y": 0,
+          "w": 7,
+          "h": 5
+        },
+        "options": {
+          "customGrid": {
+            "cols": 1,
+            "rows": 4,
+            "cells": [
+              {
+                "type": "icon",
+                "iconName": "lucide:trash-2",
+                "align": "center",
+                "color": "#ffff00",
+                "bold": true,
+                "fontSize": 50,
+                "colSpan": 2,
+                "valign": "top",
+                "allowOverflow": true
+              },
+              {
+                "type": "text",
+                "text": "Gelber Sack",
+                "align": "center",
+                "valign": "top",
+                "colSpan": 2,
+                "allowOverflow": true
+              },
+              {
+                "type": "dp",
+                "dpId": "trashschedule.0.type.gelberSack.daysLeft",
+                "prefix": "In ",
+                "suffix": " Tagen",
+                "decimals": 0,
+                "align": "center",
+                "colSpan": 2,
+                "allowOverflow": true
+              },
+              {
+                "type": "dp",
+                "dpId": "trashschedule.0.type.gelberSack.nextDateFormat",
+                "colSpan": 2,
+                "entries": [
+                  {
+                    "value": "5",
+                    "label": "Freitag"
+                  }
+                ],
+                "showSelectedLabel": false,
+                "align": "center",
+                "valign": "top",
+                "allowOverflow": true
+              }
+            ],
+            "rowSizes": [
+              "auto",
+              "auto",
+              "auto",
+              "auto"
+            ]
+          },
+          "conditions": [
+            {
+              "id": "cond-1780247437425",
+              "label": "",
+              "logic": "AND",
+              "clauses": [
+                {
+                  "datapoint": "trashschedule.0.type.gelberSack.daysLeft",
+                  "operator": "==",
+                  "value": "2"
+                }
+              ],
+              "style": {
+                "textPrimary": "#ffff00"
+              },
+              "effect": "none"
+            },
+            {
+              "id": "cond-1780247471635",
+              "label": "",
+              "logic": "AND",
+              "clauses": [
+                {
+                  "datapoint": "trashschedule.0.type.gelberSack.daysLeft",
+                  "operator": "<",
+                  "value": "2"
+                }
+              ],
+              "style": {
+                "textPrimary": "#f08080"
+              },
+              "effect": "pulse"
+            }
+          ],
+          "icon": "LayoutGrid",
+          "showIcon": false,
+          "showTitle": false,
+          "transparent": true
+        }
+      }
+    ]
+  }
+}
