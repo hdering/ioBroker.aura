@@ -3020,6 +3020,7 @@ export const en: Record<TranslationKey, string> = {
     'deviceAssist.part.current': 'Current',
     'deviceAssist.part.phasePower': 'Power L{phase}',
     'deviceAssist.part.phaseCurrent': 'Current L{phase}',
+    'deviceAssist.part.phaseVoltage': 'Voltage L{phase}',
     'deviceAssist.part.feedIn': 'Feed-in',
     'deviceAssist.part.presence': 'Presence',
     'deviceAssist.part.motionState': 'Motion type',

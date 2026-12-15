@@ -3054,6 +3054,7 @@ export const de = {
     'deviceAssist.part.current': 'Strom',
     'deviceAssist.part.phasePower': 'Leistung L{phase}',
     'deviceAssist.part.phaseCurrent': 'Strom L{phase}',
+    'deviceAssist.part.phaseVoltage': 'Spannung L{phase}',
     'deviceAssist.part.feedIn': 'Einspeisung',
     'deviceAssist.part.presence': 'Anwesenheit',
     'deviceAssist.part.motionState': 'Bewegungsart',

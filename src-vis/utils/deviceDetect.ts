@@ -521,7 +521,9 @@ export function detectDevices(
                 else if (
                     profile.parts.some((part) => {
                         const states = Object.values(part.states);
-                        return states.includes(rel) && objects[`${p}.${states[0]}`]?.type === 'state';
+                        // allObjects: this loop deletes from `objects`; a part's main state taken
+                        // first must not release the part's other states (3EM: Voltage after Power).
+                        return states.includes(rel) && allObjects[`${p}.${states[0]}`]?.type === 'state';
                     })
                 )
                     delete objects[id];

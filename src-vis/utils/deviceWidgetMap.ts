@@ -729,11 +729,26 @@ export interface BuildDeviceInsertOptions {
     grid?: InsertGrid;
 }
 
+/**
+ * The chosen suggestions split into tiles and what goes onto the first tile. With no tile
+ * ticked (the host was unticked) the first chosen one becomes the tile and the rest keep
+ * their places on it — a 3EM with every value in the header was 15 loose tiles (#1098).
+ */
+export function insertTiles(chosen: WidgetSuggestion[]): { tiles: WidgetSuggestion[]; extras: WidgetSuggestion[] } {
+    const tiles = chosen.filter((s) => s.placement === 'tile');
+    if (tiles.length || !chosen.length) return { tiles, extras: chosen.filter((s) => s.placement !== 'tile') };
+    const [first, ...rest] = chosen;
+    return { tiles: [{ ...first, placement: 'tile' }], extras: rest };
+}
+
 /** What the chosen suggestions turn into: one widget, or a group of several. */
 export function insertShape(chosen: WidgetSuggestion[]): 'single' | 'group' | 'none' {
-    const tiles = chosen.filter((s) => s.placement === 'tile').length || chosen.length;
-    return tiles === 0 ? 'none' : tiles === 1 ? 'single' : 'group';
+    const n = insertTiles(chosen).tiles.length;
+    return n === 0 ? 'none' : n === 1 ? 'single' : 'group';
 }
+
+/** Tiles side by side before a group starts a new row: 15 in one row ran far off the screen. */
+const MAX_ROW_TILES = 4;
 
 /**
  * The chosen suggestions as the editor inserts them, shaped like a widget preset.
@@ -744,13 +759,9 @@ export function buildDeviceInsert(
     chosen: WidgetSuggestion[],
     opts: BuildDeviceInsertOptions = {},
 ): { widget: WidgetConfig; groupDefs: Record<string, WidgetConfig[]> } {
-    let tiles = chosen.filter((s) => s.placement === 'tile');
-    let extras = chosen.filter((s) => s.placement !== 'tile');
-    // Nothing to host header values or badges: they become tiles of their own.
-    if (!tiles.length) {
-        tiles = chosen;
-        extras = [];
-    }
+    const split = insertTiles(chosen);
+    let tiles = split.tiles;
+    const extras = split.extras;
     const title = opts.title ?? device.name;
 
     // The first tile carries the device's status badges, header values and window badge.
@@ -911,7 +922,8 @@ export function buildDeviceInsert(
         return `${r} ${n}`;
     });
 
-    // Several tiles: even heights in a row, even widths in a column, so they line up.
+    // Several tiles: even heights in a row, even widths in a column, so they line up. A row
+    // wraps after MAX_ROW_TILES.
     const orientation = opts.orientation ?? 'row';
     const rowH = Math.max(...tiles.map((s) => s.h));
     const colW = Math.max(...tiles.map((s) => s.w));
@@ -920,7 +932,11 @@ export function buildDeviceInsert(
     let maxW = 0;
     let maxH = 0;
     const children = tiles.map((s, i) => {
-        const gridPos = orientation === 'row' ? { x, y: 0, w: s.w, h: rowH } : { x: 0, y, w: colW, h: s.h };
+        if (orientation === 'row' && i > 0 && i % MAX_ROW_TILES === 0) {
+            x = 0;
+            y += rowH;
+        }
+        const gridPos = orientation === 'row' ? { x, y, w: s.w, h: rowH } : { x: 0, y, w: colW, h: s.h };
         if (orientation === 'row') x += s.w;
         else y += s.h;
         maxW = Math.max(maxW, gridPos.x + gridPos.w);

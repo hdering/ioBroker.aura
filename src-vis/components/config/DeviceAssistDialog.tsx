@@ -39,6 +39,7 @@ import {
     buildDeviceInsert,
     defaultInsertMode,
     insertShape,
+    insertTiles,
     placementChoices,
     suggestWidgets,
     type DeviceInsertMode,
@@ -317,7 +318,7 @@ export function DeviceAssistDialog({
     const ordered = [...suggestions].sort((a, b) => orderOf(a) - orderOf(b));
     const chosen = ordered.filter(isOn);
     const shape = insertShape(chosen);
-    const tileCount = chosen.filter((s) => s.placement === 'tile').length;
+    const tileCount = insertTiles(chosen).tiles.length;
 
     const move = (key: string, dir: -1 | 1) => {
         const idx = ordered.findIndex((s) => s.key === key);

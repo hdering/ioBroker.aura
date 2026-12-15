@@ -1082,8 +1082,47 @@ console.log('\nadd-on value check');
             ['phaseCurrent', 1, 'Emeter0.Current', false],
             ['phaseCurrent', 2, 'Emeter1.Current', false],
             ['phaseCurrent', 3, 'Emeter2.Current', false],
+            ['phaseVoltage', 1, 'Emeter0.Voltage', false],
+            ['phaseVoltage', 2, 'Emeter1.Voltage', false],
+            ['phaseVoltage', 3, 'Emeter2.Voltage', false],
         ],
     );
+    eq(
+        'SHEM-3: every phase voltage once, no plain voltage part',
+        dev.parts.filter((p) => /Voltage/.test(p.mainId)).map((p) => [p.kind, rel(p.mainId)]),
+        [
+            ['phaseVoltage', 'Emeter0.Voltage'],
+            ['phaseVoltage', 'Emeter1.Voltage'],
+            ['phaseVoltage', 'Emeter2.Voltage'],
+        ],
+    );
+    eq(
+        'SHEM-3: the relay keeps no voltage of the meter',
+        dev.parts.find((p) => p.type === 'socket')?.states.map((x) => x.name),
+        ['SET'],
+    );
+    {
+        // Host unticked, everything else on its header: one tile with the header, not loose tiles.
+        const comb = M.suggestWidgets(dev, o, 'combined').map((x) => ({
+            ...x,
+            placement: x.placement === 'tile' ? 'header' : x.placement,
+        }));
+        const vals = comb.filter((x) => x.type === 'value').slice(0, 5);
+        eq('header only: one widget', M.insertShape(vals), 'single');
+        const built = M.buildDeviceInsert(dev, vals, { titleFor: (x) => x.labelKey });
+        eq(
+            'header only: first value is the tile, the rest its header',
+            [built.widget.datapoint && rel(built.widget.datapoint), built.widget.options.headerItems?.length],
+            ['Total.InstantPower', 4],
+        );
+        const tiles = M.suggestWidgets(dev, o, 'separate')
+            .filter((x) => x.type === 'value')
+            .slice(0, 9);
+        const group = M.buildDeviceInsert(dev, tiles, { titleFor: (x) => x.labelKey });
+        const pos = Object.values(group.groupDefs)[0].map((w) => [w.gridPos.x, w.gridPos.y]);
+        eq('nine tiles: four per row, three rows', [...new Set(pos.map(([, y]) => y))].length, 3);
+        eq('nine tiles: rows start at x 0', pos.filter(([x]) => x === 0).length, 3);
+    }
     eq(
         'SHEM-3: relay and its timers offered, not ticked',
         list.filter((x) => /Relay0/.test(x.datapoint)).map((x) => [rel(x.datapoint), x.primary]),

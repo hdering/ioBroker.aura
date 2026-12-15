@@ -239,9 +239,13 @@ const onlyExtras = M.buildDeviceInsert(
     sugg(WTH).filter((s) => s.placement !== 'tile'),
 );
 eq(
-    'without the thermostat the extras become tiles of their own',
-    [onlyExtras.widget.type, onlyExtras.groupDefs[onlyExtras.widget.options.defId]?.map((c) => c.type)],
-    ['group', ['value', 'windowcontact']],
+    'without the thermostat the first extra is the tile, the window contact its status entry (#1098)',
+    [
+        onlyExtras.widget.type,
+        onlyExtras.widget.options.statusItems?.length,
+        M.insertShape(sugg(WTH).filter((s) => s.placement !== 'tile')),
+    ],
+    ['value', 1, 'single'],
 );
 
 console.log('group of several tiles');
