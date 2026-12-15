@@ -56,8 +56,10 @@ export interface DetectedPart {
     states: DetectedState[];
     /** Name the user gave the part's channel (Homematic: `Kind3`), for the widget title. */
     label?: string;
-    /** The model profile marks it optional (an add-on sensor that may not be connected): offered, not ticked. */
+    /** The model profile marks it optional: offered, not ticked. */
     optional?: boolean;
+    /** An add-on sensor that may not be connected (implies optional): ticked when it reports a plausible value. */
+    addon?: boolean;
     /** Label key from a model profile (`screen` → "Bildschirm"); without it the type names the part. */
     kind?: string;
     /** Values for placeholders in the kind's label (a phase number: "Leistung L1"). */
@@ -633,6 +635,10 @@ export function detectDevices(
             for (const part of parts) {
                 const rel = part.mainId.slice(rootId.length + 1);
                 if (profile.optional.some((r) => r.test(rel))) part.optional = true;
+                if (profile.addon.some((r) => r.test(rel))) {
+                    part.optional = true;
+                    part.addon = true;
+                }
             }
         }
         sortSameTypeParts(parts);
@@ -831,7 +837,8 @@ function profileParts(
             ...(def.kind ? { kind: def.kind } : {}),
             ...(def.labelVars ? { labelVars: def.labelVars } : {}),
             ...(def.widget ? { widget: def.widget } : {}),
-            ...(def.optional ? { optional: true } : {}),
+            ...(def.optional || def.addon ? { optional: true } : {}),
+            ...(def.addon ? { addon: true } : {}),
             ...(def.options
                 ? { options: Object.fromEntries(Object.entries(def.options).map(([k, v]) => [k, fill(v)])) }
                 : {}),

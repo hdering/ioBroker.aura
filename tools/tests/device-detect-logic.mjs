@@ -609,13 +609,13 @@ eq('partState', D.partState(byId['matter.0.lock1'].parts[0], 'SET')?.id, 'matter
         ['.Ext.temperature100C', '.Ext.humidity100'],
     );
     eq(
-        'Gen3: add-on part optional, relay not',
+        'Gen3: add-on part optional and an add-on (live tick), relay not',
         by(G)
-            .parts.map((p) => [p.type, !!p.optional])
+            .parts.map((p) => [p.type, !!p.optional, !!p.addon])
             .sort(),
         [
-            ['socket', false],
-            ['temperature', true],
+            ['socket', false, false],
+            ['temperature', true, true],
         ],
     );
     eq(
@@ -753,9 +753,15 @@ console.log('\nadd-on value check');
             dev.parts.map((p) => [p.type, p.kind ?? null, p.mainId.split('.').pop(), !!p.optional]),
             [
                 ['enum', 'buttonAction', 'action', false],
+                ['socket', 'buttonSingle', 'single', true],
+                ['socket', 'buttonDouble', 'double', true],
+                ['socket', 'buttonTriple', 'triple', true],
+                ['socket', 'buttonQuadruple', 'quadruple', true],
+                ['socket', 'buttonHold', 'hold', true],
                 ['temperature', null, 'device_temperature', true],
             ],
         );
+        eq('WXKG11LM: optional parts are no add-on sensors (no live tick)', dev.parts.filter((p) => p.addon).length, 0);
         eq(
             'WXKG11LM: battery and reachability go with the button',
             dev.parts[0].states.map((st) => [st.name, st.id.split('.').pop()]),
@@ -770,6 +776,38 @@ console.log('\nadd-on value check');
             'WXKG11LM: read-only enum with the six actions',
             [main?.type, main?.options.showSelect, main?.options.entries?.length],
             ['enum', false, 6],
+        );
+        eq('WXKG11LM: action shows when it last changed', main?.options.showLastChange, true);
+        eq('WXKG11LM: starts combined, the triggers are no relays', M.defaultInsertMode(dev, o), 'combined');
+        const comb = M.suggestWidgets(dev, o);
+        eq(
+            'WXKG11LM combined: the button hosts, triggers stay unticked tiles, chip temperature in the header',
+            comb.map((w) => [w.datapoint.split('.').pop(), w.type, w.placement, w.primary]),
+            [
+                ['action', 'enum', 'tile', true],
+                ['single', 'switch', 'tile', false],
+                ['double', 'switch', 'tile', false],
+                ['triple', 'switch', 'tile', false],
+                ['quadruple', 'switch', 'tile', false],
+                ['hold', 'switch', 'tile', false],
+                ['device_temperature', 'value', 'header', false],
+            ],
+        );
+        const dbl = comb.find((w) => w.datapoint.endsWith('.double'));
+        eq(
+            'WXKG11LM: trigger is a momentary button',
+            [dbl.options.controlMode, dbl.options.momentary],
+            ['button', true],
+        );
+        eq('WXKG11LM: a trigger can only be a tile', M.placementChoices(dbl, comb), ['tile']);
+        const ins = M.buildDeviceInsert(dev, [comb[0], dbl], { titleFor: (w) => w.labelKey });
+        const child = Object.values(ins.groupDefs)
+            .flat()
+            .find((w) => w.datapoint?.endsWith('.double'));
+        eq(
+            'WXKG11LM: the button reads its part name',
+            [child?.options.onText, child?.options.offText],
+            ['buttonDouble', 'buttonDouble'],
         );
     }
     {

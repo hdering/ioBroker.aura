@@ -45,8 +45,10 @@ export interface WidgetSuggestion {
     labelVars?: Record<string, string | number>;
     /** Title the user gave the part's channel (Homematic `Kind3`); wins over the labelKey lookup. */
     title?: string;
-    /** The model profile marks the part optional (an add-on sensor that may not be connected). */
+    /** The model profile marks the part optional: offered, not ticked. */
     optional?: boolean;
+    /** An add-on sensor that may not be connected: the dialog ticks it when it reports a plausible value. */
+    addon?: boolean;
     /** Selected by default. */
     primary: boolean;
     /**
@@ -248,6 +250,7 @@ function suggestion(
         ...(what === 'main' && part.label ? { title: part.label } : {}),
         primary: !part.optional,
         ...(part.optional ? { optional: true } : {}),
+        ...(part.addon ? { addon: true } : {}),
         placement: 'tile',
         fallback: false,
         type,
@@ -565,7 +568,10 @@ function placeOnHost(list: WidgetSuggestion[], mode: DeviceInsertMode): WidgetSu
     if (mode === 'separate') {
         for (const s of list) s.placement = 'tile';
     } else {
-        const tiles = list.filter((s) => s.placement === 'tile');
+        // A trigger button hosts nothing; an unticked tile only when nothing is ticked.
+        const candidates = list.filter((s) => s.placement === 'tile' && !isTrigger(s));
+        const ticked = candidates.filter((s) => s.primary);
+        const tiles = ticked.length ? ticked : candidates;
         const host = tiles.reduce<WidgetSuggestion | undefined>(
             (best, s) => (!best || hostRank(s.type) < hostRank(best.type) ? s : best),
             undefined,
@@ -580,7 +586,7 @@ function placeOnHost(list: WidgetSuggestion[], mode: DeviceInsertMode): WidgetSu
             list.unshift(host);
             let badge = false;
             for (const s of list) {
-                if (s === host || s.placement !== 'tile') continue;
+                if (s === host || s.placement !== 'tile' || isTrigger(s)) continue;
                 if (s.type === 'windowcontact' && WINDOW_HOSTS.has(host.type) && !badge) {
                     s.placement = 'badge';
                     badge = true;
@@ -608,7 +614,8 @@ function placeOnHost(list: WidgetSuggestion[], mode: DeviceInsertMode): WidgetSu
 export function defaultInsertMode(device: DetectedDevice, objects: Objects): DeviceInsertMode {
     // Settings (countdown, choices) are no control of their own: two Shelly timers made every
     // plug a group.
-    const all = suggestWidgets(device, objects, 'separate').filter((s) => s.partType !== 'setting');
+    // A remote's trigger buttons (single/double/hold) are no relays either.
+    const all = suggestWidgets(device, objects, 'separate').filter((s) => s.partType !== 'setting' && !isTrigger(s));
     const controls = all.filter((s) => s.type !== 'value' && s.type !== 'binarysensor' && s.type !== 'windowcontact');
     // A device of sensors only (six floor heating valves) counts its sensors instead.
     const types = (controls.length ? controls : all.filter((s) => s.type === 'binarysensor')).map((s) => s.type);
@@ -633,6 +640,14 @@ export function suggestWidgets(device: DetectedDevice, objects: Objects, mode?: 
 }
 
 /**
+ * A momentary switch (a remote's single/double/hold flag written from the dashboard): the
+ * status row only toggles, so it stays a tile of its own and never hosts the others.
+ */
+function isTrigger(s: WidgetSuggestion): boolean {
+    return s.type === 'switch' && s.options.momentary === true;
+}
+
+/**
  * A writable number or choice with no widget of its own (the generic slider or enum): it
  * fits the status row as an entry that opens a number field or the choices on a click.
  */
@@ -649,6 +664,7 @@ function settable(s: WidgetSuggestion): boolean {
  * Everything else (a dimmer, a slider) can only be a tile.
  */
 export function placementChoices(s: WidgetSuggestion, list: WidgetSuggestion[]): DevicePlacement[] {
+    if (isTrigger(s)) return ['tile'];
     if (settable(s)) return ['tile', 'status'];
     if (s.type === 'value') return ['tile', 'header', 'status', 'marker'];
     if (s.type === 'switch' || s.type === 'binarysensor') return ['tile', 'status'];
@@ -870,6 +886,11 @@ export function buildDeviceInsert(
             options: i === 0 ? hostOptions : { ...s.options },
         };
         if (s.layout) w.layout = s.layout as WidgetConfig['layout'];
+        // A trigger button carries its part's name ("Doppelt"), not AN/AUS.
+        if (isTrigger(s) && s.options.controlMode === 'button' && !s.options.onText) {
+            const text = opts.titleFor?.(s) || t;
+            w.options = { ...w.options, onText: text, offText: text };
+        }
         return w;
     };
 

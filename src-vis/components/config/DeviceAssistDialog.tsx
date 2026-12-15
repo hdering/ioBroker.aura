@@ -299,7 +299,7 @@ export function DeviceAssistDialog({
         if (!selectedId || !objects) return;
         let live = true;
         for (const s of baseSuggestions) {
-            if (!s.optional || !s.datapoint) continue;
+            if (!s.addon || !s.datapoint) continue;
             const key = `${selectedId}|${s.key}`;
             const dp = s.datapoint;
             void getStateDirect(dp).then((st) => {
@@ -464,7 +464,7 @@ export function DeviceAssistDialog({
         await Promise.all(
             markedDevices.flatMap((d) =>
                 planFor(d, objects)
-                    .list.filter((s) => s.optional && s.datapoint && !(`${d.id}|${s.key}` in reads))
+                    .list.filter((s) => s.addon && s.datapoint && !(`${d.id}|${s.key}` in reads))
                     .map(async (s) => {
                         const r = await getStateChecked(s.datapoint, 3000);
                         reads[`${d.id}|${s.key}`] = r.ok && addonConnected(r.state, objects[s.datapoint]);
@@ -1116,7 +1116,7 @@ export function DeviceAssistDialog({
                                                                         {reg?.label ?? s.type}
                                                                         {s.fallback &&
                                                                             ` · ${t('deviceAssist.generic')}`}
-                                                                        {s.optional &&
+                                                                        {s.addon &&
                                                                             ` · ${t(addon[choiceKey(s)] === undefined ? 'deviceAssist.optional' : addon[choiceKey(s)] ? 'deviceAssist.optionalOn' : 'deviceAssist.optionalOff')}`}
                                                                     </span>
                                                                 </div>

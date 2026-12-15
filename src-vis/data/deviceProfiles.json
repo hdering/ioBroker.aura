@@ -1,5 +1,5 @@
 {
-    "$comment": "Device profiles for the device assistant (#1098). One entry per adapter and model family (no model: every device of the adapter); paths are relative to the device and matched as regular expressions. ignore: states left out of the detection. optional: parts offered but not ticked (e.g. add-on sensors that may not be connected). parts: parts named outright, slot -> exact path, the first slot is the main state. See src-vis/utils/deviceProfiles.ts.",
+    "$comment": "Device profiles for the device assistant (#1098). One entry per adapter and model family (no model: every device of the adapter); paths are relative to the device and matched as regular expressions. ignore: states left out of the detection. optional: parts offered but not ticked (diagnostics, rarely used functions). addon: add-on sensor slots that may not be connected - offered, ticked only when the sensor reports a fresh, plausible value. A part's own optional/addon flag does the same. parts: parts named outright, slot -> exact path, the first slot is the main state. See src-vis/utils/deviceProfiles.ts.",
     "profiles": [
         {
             "adapter": "shelly",
@@ -29,7 +29,7 @@
             "model": "^SH",
             "name": "Shelly Gen1",
             "ignore": ["^temperature[CF]$", "^ext\\.(temperature[CF]|humidity)[23]$"],
-            "optional": ["^ext\\."],
+            "addon": ["^ext\\."],
             "note": "temperatureC = the device's own temperature (diagnostics); ext.* = add-on sensor slots 1-3, often not connected; the detector took the last slot, so only slot 1 is offered"
         },
         {
@@ -37,7 +37,7 @@
             "model": "^shelly",
             "name": "Shelly Gen2/Gen3",
             "ignore": ["^(Relay|Switch|PM)\\d+\\.temperature[CF]$", "^Ext\\.(temperature10[1-4][CF]|humidity10[1-4])$"],
-            "optional": ["^Ext\\."],
+            "addon": ["^Ext\\."],
             "note": "Relay0.temperatureC = the device's own temperature; it paired with the add-on's humidity. Ext.* = add-on slots 100-104; the detector took the last slot, so only slot 100 is offered"
         },
         {
@@ -46,11 +46,21 @@
             "ignore": ["^color_xy\\.", "_(move|step)$"],
             "optional": ["^device_temperature$"],
             "parts": [
-                { "kind": "buttonAction", "type": "enum", "states": { "ACTUAL": "action", "BATTERY": "battery", "UNREACH": "available" } },
+                {
+                    "kind": "buttonAction",
+                    "type": "enum",
+                    "states": { "ACTUAL": "action", "BATTERY": "battery", "UNREACH": "available" },
+                    "options": { "showLastChange": true }
+                },
+                { "kind": "buttonSingle", "type": "socket", "states": { "SET": "single" }, "options": { "controlMode": "button", "momentary": true }, "optional": true },
+                { "kind": "buttonDouble", "type": "socket", "states": { "SET": "double" }, "options": { "controlMode": "button", "momentary": true }, "optional": true },
+                { "kind": "buttonTriple", "type": "socket", "states": { "SET": "triple" }, "options": { "controlMode": "button", "momentary": true }, "optional": true },
+                { "kind": "buttonQuadruple", "type": "socket", "states": { "SET": "quadruple" }, "options": { "controlMode": "button", "momentary": true }, "optional": true },
+                { "kind": "buttonHold", "type": "socket", "states": { "SET": "hold" }, "options": { "controlMode": "button", "momentary": true }, "optional": true },
                 { "kind": "presence", "type": "motion", "states": { "ACTUAL": "presence", "BATTERY": "battery", "UNREACH": "available" } },
                 { "kind": "motionState", "type": "enum", "states": { "ACTUAL": "motion_state" }, "optional": true }
             ],
-            "note": "Every zigbee device; a profile for one model goes above it. action = what a remote or wireless button did last (single/double/hold ...), the single/double/... flags are role button and stay out; presence/motion_state = presence sensors (ZG-204ZM: role state only, the detector found nothing); device_temperature = the chip's own temperature (diagnostics); color_xy.x/y = the colour in CIE coordinates next to color_rgb, *_move/*_step = relative commands (#1098: WXKG11LM, ZB-RGBCW, ZG-204ZM)"
+            "note": "Every zigbee device; a profile for one model goes above it. action = what a remote or wireless button did last (single/double/hold ...), it is set only for the moment of a press (hence the last-change line); the single/double/triple/quadruple/hold flags (role button, write false, but ioBroker takes the write and scripts react to it as to a real press) are offered as momentary buttons, not ticked - they only work where the own logic listens to them, not to action or a direct binding; presence/motion_state = presence sensors (ZG-204ZM: role state only, the detector found nothing); device_temperature = the chip's own temperature (diagnostics); color_xy.x/y = the colour in CIE coordinates next to color_rgb, *_move/*_step = relative commands (#1098: WXKG11LM, ZB-RGBCW, ZG-204ZM)"
         },
         {
             "adapter": "fullybrowser",

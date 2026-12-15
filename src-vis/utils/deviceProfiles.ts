@@ -141,6 +141,8 @@ export interface ProfilePart {
     states: Record<string, string>;
     /** Offered but not ticked. */
     optional?: boolean;
+    /** An add-on sensor that may not be connected: offered, ticked when it reports a plausible value (addonConnected). */
+    addon?: boolean;
     /** Options for the part's widget (a 0-255 brightness: `{ min: 0, max: 255 }`). */
     options?: Record<string, unknown>;
 }
@@ -155,6 +157,8 @@ export interface ModelProfile {
     ignore: RegExp[];
     /** Parts whose main state matches are offered but not ticked. */
     optional: RegExp[];
+    /** Add-on sensor slots: offered, ticked only when the sensor reports a plausible value. */
+    addon: RegExp[];
     /** Parts named outright; their states are left out of the role-based detection. */
     parts: ProfilePart[];
 }
@@ -165,6 +169,7 @@ interface ProfileJson {
     name?: string;
     ignore?: string[];
     optional?: string[];
+    addon?: string[];
     parts?: ProfilePart[];
 }
 
@@ -174,6 +179,7 @@ const PROFILES: ModelProfile[] = (profileData.profiles as ProfileJson[]).map((p)
     model: p.model ? new RegExp(p.model) : null,
     ignore: (p.ignore ?? []).map((r) => new RegExp(r)),
     optional: (p.optional ?? []).map((r) => new RegExp(r)),
+    addon: (p.addon ?? []).map((r) => new RegExp(r)),
     parts: p.parts ?? [],
 }));
 
