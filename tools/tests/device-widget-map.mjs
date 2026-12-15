@@ -225,6 +225,46 @@ eq(
     ['UNREACH', 'LOW_BAT', 'ACTUAL_TEMPERATURE'],
 );
 eq('insertShape: single', M.insertShape(sugg(WTH)), 'single');
+
+console.log('widget type choice (#1098)');
+eq('wall thermostat offers thermostat or room climate', main(WTH).alternatives, ['thermostat', 'climate']);
+const asClimate = M.suggestWidgets(devices[WTH], objects, undefined, (k) => (k === '0:main' ? 'climate' : undefined));
+eq(
+    'as room climate: reading in front, setpoint adjustable, humidity inside, window still a badge',
+    asClimate.map((s) => [s.placement, s.type, tail(s.datapoint)]),
+    [
+        ['tile', 'climate', 'ACTUAL_TEMPERATURE'],
+        ['badge', 'windowcontact', 'WINDOW_STATE'],
+    ],
+);
+eq(
+    'climate options',
+    [
+        tail(asClimate[0].options.targetDatapoint),
+        asClimate[0].options.targetControl,
+        tail(asClimate[0].options.humidityDatapoint),
+        asClimate[0].alternatives,
+    ],
+    ['SET_POINT_TEMPERATURE', true, 'HUMIDITY', ['thermostat', 'climate']],
+);
+const climateInsert = M.buildDeviceInsert(devices[WTH], asClimate);
+eq(
+    'as room climate: one climate widget with the window badge',
+    [climateInsert.widget.type, tail(climateInsert.widget.options.windowDp), climateInsert.widget.options.headerItems],
+    ['climate', 'WINDOW_STATE', undefined],
+);
+const climateRes = validateWidget(climateInsert.widget, schema, {});
+eq(
+    'as room climate: passes the MCP validator',
+    [...climateRes.errors, ...climateRes.warnings.filter((w) => /liest die Option|unbekannt|unknown/i.test(w))],
+    [],
+);
+eq(
+    'an unknown choice keeps the thermostat',
+    M.suggestWidgets(devices[WTH], objects, undefined, () => 'gauge')[0].type,
+    'thermostat',
+);
+eq('a sensor-only room climate offers no choice', sugg('zigbee.0.00158d0001')[0].alternatives, undefined);
 const noHeader = M.buildDeviceInsert(
     devices[WTH],
     sugg(WTH).filter((s) => s.placement === 'tile'),

@@ -2926,6 +2926,8 @@ export const en: Record<TranslationKey, string> = {
     'deviceAssist.placeOpt.marker': 'Badge',
     'deviceAssist.placeHint':
         'Where this part goes: a tile of its own, or into the header, the status row, a badge on the corner or the window badge of the first tile.',
+    'deviceAssist.widgetTypeHint':
+        'Widget type for these datapoints, e.g. a wall thermostat as thermostat or as room climate with an adjustable setpoint.',
     'deviceAssist.preview': 'Preview',
     'deviceAssist.previewHint':
         'This is how the device will be inserted, with its current values. Nothing can be switched in the preview.',

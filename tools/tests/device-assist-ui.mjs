@@ -129,6 +129,21 @@ try {
     await rows.first().waitFor({ timeout: 5000 });
     eq('suggestions: thermostat, humidity, window', await types(), ['thermostat', 'value', 'windowcontact']);
     eq('all selected', await checked(), [true, true, true]);
+    // Widget type choice (#1098): the same datapoints as room climate, preview follows.
+    const typeSel = dlg.locator('[data-aura-device-widget-type]');
+    eq('one widget type choice', await typeSel.count(), 1);
+    eq(
+        'the preview shows the thermostat',
+        await dlg.locator('[data-aura-device-preview]').getAttribute('data-aura-device-preview'),
+        'thermostat',
+    );
+    await typeSel.selectOption('climate');
+    eq('as room climate: humidity moves into the widget', await types(), ['climate', 'windowcontact']);
+    await dlg.locator('[data-aura-device-preview="climate"]').waitFor({ timeout: 5000 });
+    check('the preview shows the room climate', true);
+    await page.screenshot({ path: 'tools/tests/out/device-assist-widget-type.png' });
+    await dlg.locator('[data-aura-device-widget-type]').selectOption('thermostat');
+    eq('back to the thermostat', await types(), ['thermostat', 'value', 'windowcontact']);
     eq(
         'result: one tile',
         await dlg.locator('[data-aura-device-result]').getAttribute('data-aura-device-result'),

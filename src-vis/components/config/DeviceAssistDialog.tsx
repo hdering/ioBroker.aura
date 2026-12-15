@@ -25,7 +25,7 @@ import { useGroupDefsStore } from '../../store/groupDefsStore';
 import { usePopupConfigStore } from '../../store/popupConfigStore';
 import { collectUsedDpIds } from '../../utils/dpReplace';
 import { deviceInstance, devicePlacement, expandAliasTargets, fullyPlaced } from '../../utils/deviceAssistFilters';
-import type { WidgetConfig } from '../../types';
+import type { WidgetConfig, WidgetType } from '../../types';
 import { WIDGET_BY_TYPE } from '../../widgetRegistry';
 import {
     cachedDeviceCatalog,
@@ -266,9 +266,14 @@ export function DeviceAssistDialog({
         () => (selected && objects ? (modeByDevice[selected.id] ?? defaultInsertMode(selected, objects)) : 'combined'),
         [selected, objects, modeByDevice],
     );
+    // The widget type the user swapped a suggestion to (#1098: wall thermostat as room
+    // climate), per device; it holds in both modes.
+    const [widgetTypes, setWidgetTypes] = useState<Record<string, WidgetType>>({});
+    const typeChoice = (deviceId: string) => (key: string) => widgetTypes[`${deviceId}|${key}`];
     const baseSuggestions = useMemo(
-        () => (selected && objects ? suggestWidgets(selected, objects, mode) : []),
-        [selected, objects, mode],
+        () => (selected && objects ? suggestWidgets(selected, objects, mode, typeChoice(selected.id)) : []),
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        [selected, objects, mode, widgetTypes],
     );
     // Where the user put a suggestion (tile, header, status row, badge), per device and mode:
     // "Einzel-Widgets" starts from its own defaults again.
@@ -338,7 +343,10 @@ export function DeviceAssistDialog({
         const m = modeByDevice[d.id] ?? defaultInsertMode(d, objs);
         return {
             mode: m,
-            list: applyPlacements(suggestWidgets(d, objs, m), (s) => placements[placementKey(d.id, m, s)]),
+            list: applyPlacements(
+                suggestWidgets(d, objs, m, typeChoice(d.id)),
+                (s) => placements[placementKey(d.id, m, s)],
+            ),
         };
     };
 
@@ -1113,8 +1121,9 @@ export function DeviceAssistDialog({
                                                                 >
                                                                     {suggestionLabel(s)}
                                                                     <span style={{ color: 'var(--text-secondary)' }}>
-                                                                        {' · '}
-                                                                        {reg?.label ?? s.type}
+                                                                        {!(
+                                                                            s.alternatives && s.alternatives.length > 1
+                                                                        ) && ` · ${reg?.label ?? s.type}`}
                                                                         {s.fallback &&
                                                                             ` · ${t('deviceAssist.generic')}`}
                                                                         {s.addon &&
@@ -1131,6 +1140,30 @@ export function DeviceAssistDialog({
                                                                         '—'}
                                                                 </div>
                                                             </div>
+                                                            {s.alternatives && s.alternatives.length > 1 && (
+                                                                <select
+                                                                    data-aura-device-widget-type={s.key}
+                                                                    value={s.type}
+                                                                    disabled={!on}
+                                                                    title={t('deviceAssist.widgetTypeHint')}
+                                                                    onChange={(e) =>
+                                                                        selected &&
+                                                                        setWidgetTypes((prev) => ({
+                                                                            ...prev,
+                                                                            [`${selected.id}|${s.key}`]: e.target
+                                                                                .value as WidgetType,
+                                                                        }))
+                                                                    }
+                                                                    className="text-xs rounded-lg px-1.5 py-1 shrink-0"
+                                                                    style={inputStyle}
+                                                                >
+                                                                    {s.alternatives.map((wt) => (
+                                                                        <option key={wt} value={wt}>
+                                                                            {WIDGET_BY_TYPE[wt]?.label ?? wt}
+                                                                        </option>
+                                                                    ))}
+                                                                </select>
+                                                            )}
                                                             {(() => {
                                                                 const opts = placementChoices(s, suggestions);
                                                                 if (opts.length < 2)

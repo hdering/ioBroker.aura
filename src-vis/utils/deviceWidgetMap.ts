@@ -60,6 +60,11 @@ export interface WidgetSuggestion {
     /** The part has no dedicated widget; this is the generic switch/slider/value fallback. */
     fallback: boolean;
     type: WidgetType;
+    /**
+     * Widget types the same datapoints fit (#1098), the current one included — a wall
+     * thermostat as thermostat or as room climate. Absent: no choice.
+     */
+    alternatives?: WidgetType[];
     datapoint: string;
     layout?: string;
     options: Record<string, unknown>;
@@ -359,11 +364,15 @@ function lockSuggestion(objects: Objects, device: DetectedDevice, part: Detected
     return suggestion(part, index, 'main', 'lock', datapoint ?? set, options);
 }
 
+/** The widget type the user picked for a suggestion (by its key), if any. */
+export type WidgetTypeChoice = (key: string) => WidgetType | undefined;
+
 function partSuggestions(
     objects: Objects,
     device: DetectedDevice,
     part: DetectedPart,
     index: number,
+    typeFor?: WidgetTypeChoice,
 ): WidgetSuggestion[] {
     const id = (n: string) => partState(part, n)?.id;
     const t = part.type;
@@ -399,11 +408,32 @@ function partSuggestions(
     } else if (t === 'thermostat') {
         const set = id('SET') ?? id('SET_HEATING');
         if (set) {
-            out.push(
-                suggestion(part, index, 'main', 'thermostat', set, {
-                    actualDatapoint: id('ACTUAL'),
-                }),
-            );
+            const actual = id('ACTUAL');
+            // With a reading, the same datapoints make a room climate tile with an adjustable
+            // setpoint (#1098): temperature and humidity in front, the target behind +/-.
+            const alternatives: WidgetType[] | undefined = actual ? ['thermostat', 'climate'] : undefined;
+            if (actual && typeFor?.(`${index}:main`) === 'climate') {
+                out.push(
+                    suggestion(
+                        part,
+                        index,
+                        'main',
+                        'climate',
+                        actual,
+                        {
+                            targetDatapoint: set,
+                            targetControl: true,
+                            humidityDatapoint: id('HUMIDITY'),
+                            unit: unitOf(objects, actual),
+                        },
+                        { alternatives },
+                    ),
+                );
+            } else {
+                out.push(
+                    suggestion(part, index, 'main', 'thermostat', set, { actualDatapoint: actual }, { alternatives }),
+                );
+            }
         } else out.push(fallbackFor(objects, part, index));
     } else if (t === 'blind') {
         const set = id('SET')!;
@@ -555,7 +585,17 @@ function mergeClimate(list: WidgetSuggestion[]): WidgetSuggestion[] {
 function climateValues(s: WidgetSuggestion): WidgetSuggestion[] {
     const value = (key: string, datapoint: unknown, extra: Partial<WidgetSuggestion>): WidgetSuggestion[] =>
         typeof datapoint === 'string' && datapoint
-            ? [{ ...s, key: `${s.key}:${key}`, type: 'value', datapoint, title: undefined, ...extra }]
+            ? [
+                  {
+                      ...s,
+                      key: `${s.key}:${key}`,
+                      type: 'value',
+                      datapoint,
+                      title: undefined,
+                      alternatives: undefined,
+                      ...extra,
+                  },
+              ]
             : [];
     return [
         ...value('t', s.datapoint, { options: s.options.unit ? { unit: s.options.unit } : {} }),
@@ -624,10 +664,16 @@ export function defaultInsertMode(device: DetectedDevice, objects: Objects): Dev
 
 /**
  * All widgets the assistant offers for one device; in `combined` mode the host first.
- * Without a mode, the device's default (defaultInsertMode).
+ * Without a mode, the device's default (defaultInsertMode). `typeFor` swaps a suggestion
+ * for one of its `alternatives` — before placement, as the type decides the host.
  */
-export function suggestWidgets(device: DetectedDevice, objects: Objects, mode?: DeviceInsertMode): WidgetSuggestion[] {
-    let list = device.parts.flatMap((part, i) => partSuggestions(objects, device, part, i));
+export function suggestWidgets(
+    device: DetectedDevice,
+    objects: Objects,
+    mode?: DeviceInsertMode,
+    typeFor?: WidgetTypeChoice,
+): WidgetSuggestion[] {
+    let list = device.parts.flatMap((part, i) => partSuggestions(objects, device, part, i, typeFor));
     // A setting another widget writes already (the lock's LOCK_TARGET_LEVEL) is no extra entry.
     const used = new Set<string>();
     for (const s of list) {
