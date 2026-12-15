@@ -1602,12 +1602,12 @@
         "id": "batteries",
         "kind": "topic",
         "group": {
-            "id": "security",
+            "id": "system",
             "title": {
-                "de": "Sicherheit",
-                "en": "Security"
+                "de": "System",
+                "en": "System"
             },
-            "icon": "Shield"
+            "icon": "Wrench"
         },
         "title": {
             "de": "Batterien",
