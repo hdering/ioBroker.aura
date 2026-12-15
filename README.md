@@ -171,6 +171,10 @@ So the path of any release is: `-nextN` test build → **Latest** (published, on
 
 _Older releases: see [CHANGELOG_OLD.md](CHANGELOG_OLD.md)._
 
+### 1.23.2 (2026-12-15)
+- 🐛 **Bug fix:** Device assistant - only add-on sensors are ticked by their live value; diagnostics such as a zigbee chip temperature stay unticked. Zigbee wireless buttons offer single/double/triple/hold as momentary buttons (not ticked) and show when the last press happened; the HmIP-SLO light sensor also offers average, highest and lowest illuminance and its battery voltage (not ticked); Shelly 3EM phase voltages are named L1-L3 and no longer listed twice; a device whose main tile is unticked keeps its header values on one widget instead of becoming loose tiles, a group wraps after four tiles per row, and a zigbee light group is one light instead of a second one on its hue/saturation ([#1098](https://github.com/hdering/ioBroker.aura/issues/1098))
+
+
 ### 1.23.1 (2026-12-15)
 - 🌟 **New feature:** Page assistant - a dot on the editor's "Page assistant" button shows templates published since it was last opened; the new and changed ones are marked in the dialog ([#1089](https://github.com/hdering/ioBroker.aura/issues/1089))
 - 🌟 **New feature:** Page assistant - new templates: Windows & doors, Smoke and water detectors, Cameras (Security); Adapters & instances, Scripts, Logs, Messages, Network from UniFi or a FRITZ!Box (System); Batteries moves to System ([#1089](https://github.com/hdering/ioBroker.aura/issues/1089))
@@ -289,13 +293,6 @@ Release v1.18.3
 - 🌟 **New feature:** Calendar - the font size slider under Look shows the resulting size in px
 
 
-### 1.18.1 (2026-12-05)
-- 🐛 **Bug fix:** Energy flow (evcc) - the energy bar now shows every loadpoint of the evcc instance, also those beyond the configured loadpoint count (e.g. heating rods)
-- 🌟 **New feature:** Energy flow (evcc) - energy bar: loadpoints are grouped under one bracket like in evcc (can be switched off)
-- 🌟 **New feature:** Energy flow (evcc) - energy bar: metered consumers (e.g. smart plugs) get their own bracket and are taken out of the house consumption
-- 🌟 **New feature:** Energy flow (evcc) - energy bar: consumers can be imported from the power datapoints ioBroker already has (smart plugs etc.), with name, room and a matching icon
-
-
 ## License
 
 MIT License
@@ -307,6 +304,7 @@ Permission is hereby granted, free of charge, to any person obtaining a copy of 
 The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
 
 
 
