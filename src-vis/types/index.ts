@@ -250,6 +250,8 @@ export interface TimerWidgetOptions {
     allowEventValue?: boolean; // when true, frontend modal shows per-event value field (overrides widget value)
     allowEventAnnounce?: boolean; // event popup offers an announcement per event; a timer may then run without targetDp (#918)
     announceTarget?: 'device' | 'all'; // device (default) = where the event was saved, all = every device
+    announceOutputs?: { dp: string; volume?: number }[]; // the text also goes into these DPs (Alexa Commands.speak, sayit.0.tts.text, Sonos tts), volume → "80;Text"
+    announceNoDevices?: boolean; // only announceOutputs speak, no Aura device
     holidaysDp?: string; // optional DP — JSON array of days "YYYY-MM-DD" / ranges "A/B" or {from,to}, or boolean (true = today)
     vacationDp?: string; // optional DP — same format as holidaysDp, for vacation days
     holidaysValue?: string; // optional — written once when holidaysDp marks today; regular events pause meanwhile

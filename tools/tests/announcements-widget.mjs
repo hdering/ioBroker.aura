@@ -302,6 +302,35 @@ async function mountTimer(options) {
         await badge.getAttribute('title').catch(() => ''),
     );
 }
+{
+    // Ausgabe an Datenpunkte: the published config carries them to the adapter.
+    const outputs = [{ dp: 'alexa2.0.Echo-Devices.A.Commands.speak', volume: 40 }];
+    await mountTimer({ allowEventAnnounce: true, announceOutputs: outputs, announceNoDevices: true });
+    const cfgId = `aura.0.timers.t918w-tm-${n}.config`;
+    let cfg = null;
+    for (let i = 0; i < 20 && !cfg; i++) {
+        const writes = await page.evaluate(() => window.__auraShot.writes?.() ?? []);
+        const hit = writes.filter((x) => x.id === cfgId).pop();
+        if (hit) cfg = JSON.parse(hit.val);
+        else await page.waitForTimeout(150);
+    }
+    check(
+        'timer publishes announceOutputs and announceNoDevices',
+        JSON.stringify(cfg?.announceOutputs) === JSON.stringify(outputs) && cfg?.announceNoDevices === true,
+        JSON.stringify(cfg),
+    );
+    await mountTimer({ announceOutputs: outputs, announceNoDevices: true });
+    const offId = `aura.0.timers.t918w-tm-${n}.config`;
+    await page.waitForTimeout(400);
+    const offWrites = await page.evaluate(() => window.__auraShot.writes?.() ?? []);
+    const offHit = offWrites.filter((x) => x.id === offId).pop();
+    const offCfg = offHit ? JSON.parse(offHit.val) : null;
+    check(
+        'without allowEventAnnounce no outputs are published',
+        !!offCfg && offCfg.announceOutputs === undefined && offCfg.announceNoDevices === undefined,
+        JSON.stringify(offCfg),
+    );
+}
 
 check('no page errors', pageErrors.length === 0, pageErrors.join(' | '));
 

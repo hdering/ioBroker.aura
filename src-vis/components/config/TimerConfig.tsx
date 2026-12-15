@@ -16,6 +16,8 @@ import { ConfigSection, SubGroup } from './ConfigSection';
 import { useT, type TranslationKey } from '../../i18n';
 import { VisibleFieldsSection } from './VisibleFieldsSection';
 import { Unavailable } from './Unavailable';
+import { AnnouncementOutputsEditor } from './AnnouncementOutputsEditor';
+import type { AnnouncementOutput } from '../../utils/announcements';
 
 /** A translation whose <b>…</b> parts render bold. */
 function withBold(text: string): React.ReactNode {
@@ -179,6 +181,8 @@ export function TimerConfig({ config, onConfigChange }: Props) {
     const allowEventValue = o.allowEventValue === true;
     const allowEventAnnounce = o.allowEventAnnounce === true;
     const announceTarget = o.announceTarget === 'all' ? 'all' : 'device';
+    const announceOutputs = o.announceOutputs as AnnouncementOutput[] | undefined;
+    const announceNoDevices = o.announceNoDevices === true;
     const reapplyOnStart = o.reapplyOnStart === true;
     const stateBaseId = o.stateBaseId as string | undefined;
     const holidaysDp = (o.holidaysDp as string | undefined) ?? '';
@@ -529,22 +533,43 @@ export function TimerConfig({ config, onConfigChange }: Props) {
                             </button>
                         </div>
                         <Unavailable reason={allowEventAnnounce ? undefined : t('cfg.timer.announceFirst')}>
-                            <div>
-                                <label className={labelCls} style={labelStyle}>
-                                    {t('cfg.timer.announceTarget')}
-                                </label>
-                                <select
-                                    value={announceTarget}
-                                    onChange={(e) =>
-                                        setOpts({ announceTarget: e.target.value === 'all' ? 'all' : undefined })
+                            <Unavailable
+                                reason={
+                                    announceNoDevices && announceOutputs?.length
+                                        ? t('cfg.timer.announceOnlyDps')
+                                        : undefined
+                                }
+                            >
+                                <div>
+                                    <label className={labelCls} style={labelStyle}>
+                                        {t('cfg.timer.announceTarget')}
+                                    </label>
+                                    <select
+                                        value={announceTarget}
+                                        onChange={(e) =>
+                                            setOpts({ announceTarget: e.target.value === 'all' ? 'all' : undefined })
+                                        }
+                                        className={inputCls}
+                                        style={inputStyle}
+                                        data-field="announceTarget"
+                                    >
+                                        <option value="device">{t('cfg.timer.announceDevice')}</option>
+                                        <option value="all">{t('cfg.timer.announceAll')}</option>
+                                    </select>
+                                </div>
+                            </Unavailable>
+                            <div className="pt-2">
+                                <AnnouncementOutputsEditor
+                                    outputs={announceOutputs}
+                                    onOutputs={(next) =>
+                                        setOpts({
+                                            announceOutputs: next,
+                                            announceNoDevices: next ? o.announceNoDevices : undefined,
+                                        })
                                     }
-                                    className={inputCls}
-                                    style={inputStyle}
-                                    data-field="announceTarget"
-                                >
-                                    <option value="device">{t('cfg.timer.announceDevice')}</option>
-                                    <option value="all">{t('cfg.timer.announceAll')}</option>
-                                </select>
+                                    noDevices={announceNoDevices}
+                                    onNoDevices={(next) => setOpts({ announceNoDevices: next })}
+                                />
                             </div>
                         </Unavailable>
                         <div className="flex items-center justify-between pt-1">

@@ -20,3 +20,4 @@
 - fix: Group - with "keep grid on phone" the children keep their desktop height, only the width is scaled; the group no longer shows a scrollbar on the phone (#1106)
 - feat: Grid - new option "Centre grid": on screens wider than the layout the widgets sit in the middle instead of on the left; the editor stays left-aligned (#1104)
 - feat: Control centre - new widget lists every timer and countdown of the dashboard in one place, whatever tab, popup or device card it sits on: next switching, on/off switch, start/pause/stop and +5 min for countdowns, grouping by kind, room or place, tap to jump to the widget (#1096)
+- feat: Timer - announcements per event can also be written to datapoints ("Output to datapoints" as in Admin > Announcements), e.g. an Alexa `Commands.speak`, `sayit.0.tts.text` or a Sonos speaker, with volume and optionally only there (#918)

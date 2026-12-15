@@ -67,7 +67,7 @@ const { createConfigGuard, CONFIG_KEYS } = require('./lib/configGuard');
 const { runBackendCheck: buildBackendReport, resolveTarget, listBackends } = require('./lib/backendCheck');
 const { createSceneService, SCENE_COMMANDS } = require('./lib/scenes');
 const { createSayitBridge, SAYIT_PREFIX } = require('./lib/sayitBridge');
-const { createAnnouncements } = require('./lib/announcements');
+const { createAnnouncements, writeAnnouncementOutputs } = require('./lib/announcements');
 const { createMediaLibrary, parseRange } = require('./lib/mediaLibrary');
 const { createFeedProxy } = require('./lib/feedProxy');
 const { isBlockedHost, guardedLookup, isCrossSite } = require('./lib/proxyGuard');
@@ -6804,7 +6804,11 @@ class Aura extends utils.Adapter {
      * Speak a planned announcement (countdown end, timer event; #918): read the
      * `[[id]]` values of the template now and hand the text to speech.say.
      *
-     * @param {{ template: string, payload: Record<string, unknown> }} plan text template and speech.say fields
+     * With `outputs` the text also goes into foreign datapoints (Alexa, SayIt, Sonos —
+     * as in Admin → Ansagen); `noDevices` leaves the Aura devices silent.
+     *
+     * @param {{ template: string, payload: Record<string, unknown>, outputs?: {dp: string, volume?: number}[], noDevices?: boolean }} plan
+     *   text template, speech.say fields and output datapoints
      * @param {string} tag log prefix
      */
     async _announceTemplate(plan, tag) {
@@ -6820,7 +6824,14 @@ class Aura extends utils.Adapter {
         const text = auraShared.renderAnnouncementText(plan.template, values).trim();
         if (!text) return;
         this.log.info(`${tag} announces: ${text}`);
-        await this._announce({ text, ...plan.payload });
+        if (!(plan.noDevices && plan.outputs?.length)) await this._announce({ text, ...plan.payload });
+        if (plan.outputs?.length) {
+            await writeAnnouncementOutputs(this, plan.outputs, text, {
+                speechBase: (ip) => this._speechBase(ip),
+                lang: () => this._systemLanguage(),
+                tag,
+            });
+        }
     }
 
     async _syncCountdownName(key, title) {

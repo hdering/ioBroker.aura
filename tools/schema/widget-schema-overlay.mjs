@@ -2629,6 +2629,16 @@ export const WIDGET_OPTION_NOTES = {
             description:
                 'Wo die Ansagen sprechen: "device" (Standard) = auf dem Gerät, auf dem das Ereignis gespeichert wurde (events[].announceClients); "all" = alle Geräte.',
         },
+        announceOutputs: {
+            description:
+                'Nur mit allowEventAnnounce: Ausgabe an Datenpunkte wie in Admin → Ansagen — der fertige Ansagetext wird zusätzlich ohne ack in jeden Datenpunkt geschrieben, ' +
+                'z. B. Alexa "alexa2.0.Echo-Devices.<Seriennummer>.Commands.speak", SayIt "sayit.0.tts.text", Sonos "sonos.0.root.<IP>.tts" (bekommt die URL einer MP3 der Online-Stimme). ' +
+                'Je Eintrag {dp, volume?}; volume 0–100 steht als "80;Text" davor. Höchstens 20.',
+        },
+        announceNoDevices: {
+            description:
+                'Nur mit announceOutputs: die Ansage geht nur an die Datenpunkte, kein Aura-Gerät spricht (announceTarget wirkt dann nicht).',
+        },
         reapplyOnStart: {
             description:
                 'Beim Adapterstart den Wert schreiben, der laut Plan gerade gilt (aktiver Ausnahme-Wert, sonst die zuletzt fällige Schaltzeit). Unabhängig davon löst der DP timers.<id>.reapply = true (z. B. per Skript) dasselbe jederzeit aus.',

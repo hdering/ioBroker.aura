@@ -8,12 +8,14 @@
  *     with announceTarget 'all'; [[id]] values are read when it fires
  *   - only with allowEventAnnounce; the end of a range does not speak
  *   - a timer without target datapoint runs when its events may speak
+ *   - announceOutputs writes the text into foreign datapoints (Alexa, SayIt),
+ *     with volume in front; announceNoDevices leaves the Aura devices silent
  *
  *   node test/timer-announce.test.js
  */
 
 const assert = require('assert');
-const { timerEventAnnouncement, timerHasWork } = require('../lib/timerAnnounce');
+const { timerEventAnnouncement, timerHasWork, timerAnnounceOutputs } = require('../lib/timerAnnounce');
 
 class FakeAdapter {
     constructor(options) {
@@ -86,6 +88,43 @@ async function runUntil(a, h, m) {
         assert.strictEqual(timerHasWork({ allowEventAnnounce: true }, []), true);
         assert.strictEqual(timerHasWork({}, ['x.0.y']), true);
         console.log('  ok  pure: text, devices, opt-in');
+    }
+    {
+        assert.deepStrictEqual(
+            timerAnnounceOutputs([
+                { dp: ' alexa2.0.Echo-Devices.A.Commands.speak ', volume: 140 },
+                'sayit.0.tts.text',
+                { dp: 'alexa2.0.Echo-Devices.A.Commands.speak' },
+                { dp: '' },
+                null,
+                { dp: 'x.0.y', volume: '' },
+            ]),
+            [
+                { dp: 'alexa2.0.Echo-Devices.A.Commands.speak', volume: 100 },
+                { dp: 'sayit.0.tts.text' },
+                { dp: 'x.0.y' },
+            ],
+        );
+        assert.deepStrictEqual(timerAnnounceOutputs('x'), []);
+        const ev = { announce: 'Hallo', announceClients: ['kueche'] };
+        assert.deepStrictEqual(
+            timerEventAnnouncement(
+                { allowEventAnnounce: true, announceOutputs: [{ dp: 'a.0.b', volume: 40 }], announceNoDevices: true },
+                ev,
+            ),
+            {
+                template: 'Hallo',
+                payload: { target: { clients: ['kueche'] } },
+                outputs: [{ dp: 'a.0.b', volume: 40 }],
+                noDevices: true,
+            },
+        );
+        assert.deepStrictEqual(
+            timerEventAnnouncement({ allowEventAnnounce: true, announceNoDevices: true }, ev),
+            { template: 'Hallo', payload: { target: { clients: ['kueche'] } } },
+            'noDevices only counts with outputs',
+        );
+        console.log('  ok  pure: output datapoints');
     }
 
     const test = async (name, fn) => {
@@ -170,6 +209,45 @@ async function runUntil(a, h, m) {
         });
         await runUntil(a, 8, 5);
         assert.deepStrictEqual(said, [{ text: 'Besuch kommt' }]);
+    });
+
+    await test('outputs: text into Alexa and SayIt, with or without the devices', async () => {
+        for (const noDevices of [false, true]) {
+            clock = new RealDate(2026, 9, 14, 6, 50, 0).getTime();
+            const { a, writes, said } = makeAdapter({ 'weather.0.temp': 4 });
+            a._timerState.set('t1', {
+                enabled: true,
+                payload: {
+                    allowEventAnnounce: true,
+                    announceTarget: 'all',
+                    announceOutputs: [
+                        { dp: 'alexa2.0.Echo-Devices.A.Commands.speak', volume: 40 },
+                        { dp: 'sayit.0.tts.text' },
+                    ],
+                    announceNoDevices: noDevices || undefined,
+                    events: [
+                        {
+                            id: 'e1',
+                            enabled: true,
+                            weekdays: ALL,
+                            trigger: at7,
+                            filter: 'all-days',
+                            announce: 'Mülltonne raus, [[weather.0.temp]] Grad',
+                        },
+                    ],
+                },
+            });
+            await runUntil(a, 7, 5);
+            assert.deepStrictEqual(writes, [
+                ['alexa2.0.Echo-Devices.A.Commands.speak', { val: '40;Mülltonne raus, 4 Grad', ack: false }],
+                ['sayit.0.tts.text', { val: 'Mülltonne raus, 4 Grad', ack: false }],
+            ]);
+            assert.deepStrictEqual(
+                said,
+                noDevices ? [] : [{ text: 'Mülltonne raus, 4 Grad' }],
+                `noDevices=${noDevices}`,
+            );
+        }
     });
 
     await test('a timer with neither target nor announcements stays idle', async () => {

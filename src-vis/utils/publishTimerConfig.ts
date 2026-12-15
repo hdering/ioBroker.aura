@@ -56,6 +56,8 @@ export interface TimerConfigPayload {
     allowEventValue?: boolean; // when true, backend honors per-event ev.value overrides
     allowEventAnnounce?: boolean; // when true, backend announces ev.announce (#918)
     announceTarget?: 'device' | 'all'; // device = ev.announceClients, all = every device
+    announceOutputs?: { dp: string; volume?: number }[]; // text also into these DPs: Alexa, SayIt, Sonos (#918)
+    announceNoDevices?: boolean; // only the announceOutputs speak, no Aura device
     holidaysDp?: string;
     vacationDp?: string;
     holidaysValue?: string; // exception value while holidaysDp marks today (#757)

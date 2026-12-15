@@ -86,6 +86,8 @@ Ein Ereignis kann beim Auslösen etwas ansagen — z. B. täglich 7:00 „Die M�
 | --- | --- | --- |
 | `allowEventAnnounce` | `false` | Feld **Ansage** im Ereignis-Editor; die Zeitschaltuhr läuft dann auch ohne `targetDp` |
 | `announceTarget` | `device` | `device` = auf dem Gerät, auf dem das Ereignis gespeichert wurde · `all` = alle Geräte |
+| `announceOutputs` | – | **Ausgabe an Datenpunkte**: Text zusätzlich in Datenpunkte schreiben, z. B. Alexa, SayIt, Sonos — siehe unten |
+| `announceNoDevices` | `false` | Nur an die Datenpunkte, kein Aura-Gerät sagt an |
 
 | Ansage | |
 | --- | --- |
@@ -93,6 +95,22 @@ Ein Ereignis kann beim Auslösen etwas ansagen — z. B. täglich 7:00 „Die M�
 | Zeitraum | nur am Anfang |
 | mit `targetDp` | Wert schreiben **und** ansagen |
 | in der Liste | 📢-Symbol am Ereignis |
+
+#### Auf Alexa, SayIt oder Sonos
+
+**Ausgabe an Datenpunkte** im Widget-Editor, wie in **Admin → Ansagen**: Der fertige Text wird in jeden eingetragenen Datenpunkt geschrieben (ohne ack).
+
+| Ziel | Datenpunkt |
+| --- | --- |
+| Alexa | `alexa2.0.Echo-Devices.<Seriennummer>.Commands.speak` |
+| SayIt | `sayit.0.tts.text` |
+| Sonos | `sonos.0.root.<IP>.tts` — bekommt eine MP3 der Online-Stimme, siehe [Sprachausgabe](../anleitungen/sprachausgabe) |
+
+| | |
+| --- | --- |
+| Lautstärke je Datenpunkt | `40` → `40;Text`; leer = nur der Text |
+| Nur an die Datenpunkte | `announceNoDevices` — „Ansage auf“ wirkt dann nicht |
+| Einstellbar | nur im Widget-Editor, für alle Ereignisse der Uhr gleich |
 
 ### In Popup-Ansicht oder Gerätekarte
 

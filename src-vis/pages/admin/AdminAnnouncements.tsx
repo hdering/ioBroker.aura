@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Check, Copy, Database, Pencil, Plus, Trash2, Volume2, X } from 'lucide-react';
+import { Check, Copy, Pencil, Plus, Trash2, Volume2, X } from 'lucide-react';
 import { docsUrl } from '../../utils/docsUrl';
 import { getStateDirect, sendToDirect, setStateDirectAsync, subscribeStateDirect } from '../../hooks/useIoBroker';
 import { useClientList } from '../../hooks/useClientList';
@@ -15,14 +15,13 @@ import { ClauseList, newClause } from '../../components/config/ConditionEditor';
 import { ConfigModal } from '../../components/config/ConfigModal';
 import { DatapointPicker } from '../../components/config/DatapointPicker';
 import { Unavailable } from '../../components/config/Unavailable';
+import { AnnouncementOutputsEditor } from '../../components/config/AnnouncementOutputsEditor';
 import {
     announcementClauses,
-    announcementOutputPlaysFiles,
     announcementSpeaksOnDevices,
     mergeAnnouncementConfig,
     parseAnnouncementConfig,
     type AnnouncementConfig,
-    type AnnouncementOutput,
     type AnnouncementRule,
 } from '../../utils/announcements';
 import { ADMIN_PAGE_CLASS, AdminPageTitle, AdminPageSubtitle } from './AdminPageHeader';
@@ -180,7 +179,7 @@ function RuleEditModal({
 }) {
     const clients = useClientList();
     /** What the datapoint picker fills: the text, or the output row with this index. */
-    const [picking, setPicking] = useState<'text' | number | null>(null);
+    const [picking, setPicking] = useState<'text' | null>(null);
     const [testState, setTestState] = useState<{ busy: boolean; result?: string; error?: boolean }>({ busy: false });
 
     const patch = (p: Partial<AnnouncementRule>) => onChange({ ...rule, ...p });
@@ -190,10 +189,6 @@ function RuleEditModal({
         const next = cur.includes(clientId) ? cur.filter((c) => c !== clientId) : [...cur, clientId];
         patch({ clientIds: next.length ? next : undefined });
     };
-    const setOutputs = (next: AnnouncementOutput[]) =>
-        patch({ outputs: next.length ? next : undefined, noDevices: next.length ? rule.noDevices : undefined });
-    const patchOutput = (i: number, p: Partial<AnnouncementOutput>) =>
-        setOutputs((rule.outputs ?? []).map((o, j) => (j === i ? { ...o, ...p } : o)));
     const devicesOff = !announcementSpeaksOnDevices(rule);
     const toggleDay = (day: number) => {
         const cur = rule.days ?? [];
@@ -407,108 +402,12 @@ function RuleEditModal({
                     </div>
                 </Unavailable>
 
-                <div data-aura-announcement-outputs="">
-                    <label className="text-[11px] mb-1 block" style={labelStyle}>
-                        Ausgabe an Datenpunkte
-                    </label>
-                    <div className="space-y-1.5">
-                        {(rule.outputs ?? []).map((o, i) => (
-                            <div key={i}>
-                                <div className="flex items-center gap-1.5">
-                                    <input
-                                        type="text"
-                                        value={o.dp}
-                                        onChange={(e) => patchOutput(i, { dp: e.target.value })}
-                                        placeholder="sayit.0.tts.text"
-                                        className={`${inputCls} font-mono`}
-                                        style={inputStyle}
-                                        aria-label="Datenpunkt"
-                                    />
-                                    <button
-                                        type="button"
-                                        onClick={() => setPicking(i)}
-                                        title="Datenpunkt wählen"
-                                        className="shrink-0 p-2 rounded-lg hover:opacity-80"
-                                        style={smallBtnStyle}
-                                    >
-                                        <Database size={12} />
-                                    </button>
-                                    <input
-                                        type="number"
-                                        min={0}
-                                        max={100}
-                                        value={o.volume ?? ''}
-                                        onChange={(e) =>
-                                            patchOutput(i, {
-                                                volume:
-                                                    e.target.value === ''
-                                                        ? undefined
-                                                        : Math.max(
-                                                              0,
-                                                              Math.min(100, Math.round(Number(e.target.value) || 0)),
-                                                          ),
-                                            })
-                                        }
-                                        placeholder="Vol. %"
-                                        title="Lautstärke % — steht als 80;Text vor dem Text. Leer = nur der Text."
-                                        className={`${inputCls} font-mono`}
-                                        style={{ ...inputStyle, maxWidth: 84 }}
-                                        aria-label="Lautstärke"
-                                    />
-                                    <button
-                                        type="button"
-                                        onClick={() => setOutputs((rule.outputs ?? []).filter((_, j) => j !== i))}
-                                        title="Entfernen"
-                                        className="shrink-0 p-2 rounded-lg hover:opacity-80"
-                                        style={{ ...smallBtnStyle, color: 'var(--accent-red)' }}
-                                    >
-                                        <Trash2 size={12} />
-                                    </button>
-                                </div>
-                                {announcementOutputPlaysFiles(o.dp) && (
-                                    <p
-                                        className="text-[11px] mt-1"
-                                        style={{ color: 'var(--accent-yellow)' }}
-                                        data-aura-announcement-sonos-hint=""
-                                    >
-                                        Sonos spielt hier nur Audiodateien ab. Aura schickt dem Lautsprecher dafür die
-                                        Adresse einer MP3 der Online-Stimme (Instanz-Option „Online-Stimme“, Aura muss
-                                        per HTTP ohne Anmeldung erreichbar sein). Geht das nicht, steht der Grund im
-                                        ioBroker-Log — dann SayIt mit Ausgabe „Sonos“ nehmen und{' '}
-                                        <span className="font-mono">sayit.N.tts.text</span> eintragen.
-                                    </p>
-                                )}
-                            </div>
-                        ))}
-                        <button
-                            type="button"
-                            onClick={() => setOutputs([...(rule.outputs ?? []), { dp: '' }])}
-                            className="flex items-center gap-1.5 text-[11px] px-2 py-1 rounded-lg hover:opacity-80"
-                            style={{ ...smallBtnStyle, color: 'var(--accent)' }}
-                        >
-                            <Plus size={11} /> Datenpunkt hinzufügen
-                        </button>
-                    </div>
-                    <Unavailable reason={rule.outputs?.length ? undefined : 'Erst einen Datenpunkt eintragen.'}>
-                        <label className="flex items-center gap-2 text-xs cursor-pointer select-none mt-2">
-                            <input
-                                type="checkbox"
-                                checked={!!rule.noDevices && !!rule.outputs?.length}
-                                onChange={(e) => patch({ noDevices: e.target.checked || undefined })}
-                            />
-                            <span style={{ color: 'var(--text-primary)' }}>
-                                Nur an die Datenpunkte, nicht auf Aura-Geräten ansagen
-                            </span>
-                        </label>
-                    </Unavailable>
-                    <p className="text-[11px] mt-1" style={labelStyle}>
-                        Der fertige Text wird in jeden Datenpunkt geschrieben, z. B. in den TTS-Datenpunkt von SayIt (
-                        <span className="font-mono">sayit.0.tts.text</span>). Mit Lautstärke steht sie davor:{' '}
-                        <span className="font-mono">80;Text</span>. Ein Sonos-Lautsprecher (
-                        <span className="font-mono">sonos.0.root.&lt;IP&gt;.tts</span>) bekommt statt des Texts die
-                        Adresse einer MP3.
-                    </p>
-                </div>
+                <AnnouncementOutputsEditor
+                    outputs={rule.outputs}
+                    onOutputs={(outputs) => patch({ outputs, noDevices: outputs ? rule.noDevices : undefined })}
+                    noDevices={rule.noDevices}
+                    onNoDevices={(noDevices) => patch({ noDevices })}
+                />
 
                 <div>
                     <label className="text-[11px] mb-1 block" style={labelStyle}>
@@ -586,14 +485,10 @@ function RuleEditModal({
 
             {picking !== null && (
                 <DatapointPicker
-                    currentValue={picking === 'text' ? '' : (rule.outputs?.[picking]?.dp ?? '')}
+                    currentValue=""
                     onSelect={(id) => {
-                        if (picking === 'text') {
-                            const sep = rule.text && !/\s$/.test(rule.text) ? ' ' : '';
-                            patch({ text: `${rule.text}${sep}[[${id}]]` });
-                        } else {
-                            patchOutput(picking, { dp: id });
-                        }
+                        const sep = rule.text && !/\s$/.test(rule.text) ? ' ' : '';
+                        patch({ text: `${rule.text}${sep}[[${id}]]` });
                         setPicking(null);
                     }}
                     onClose={() => setPicking(null)}

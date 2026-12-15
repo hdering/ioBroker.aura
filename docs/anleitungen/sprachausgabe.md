@@ -158,6 +158,7 @@ Meldungen mit `"speak": true` liest das Gerät vor, das sie anzeigt: Titel, dann
 | Ziel | Datenpunkt |
 | --- | --- |
 | Sonos Küche | `sonos.0.root.192_168_1_10.tts` |
+| Alexa | `alexa2.0.Echo-Devices.<Seriennummer>.Commands.speak` |
 | SayIt (z. B. Gruppe „ganzes Haus“) | `sayit.0.tts.text` |
 
 | | |
@@ -193,4 +194,4 @@ Im [Countdown](../widgets/countdown#ansage-am-ende): Feld **Ansage am Ende**, z.
 
 ## Ansage nach Zeitplan
 
-In der [Zeitschaltuhr](../widgets/zeitschaltuhr#ansage) mit **Ansage pro Ereignis**: Feld **Ansage** je Ereignis, z. B. täglich 7:00 „Die Mülltonne muss raus“. Standard: auf dem Gerät, auf dem das Ereignis gespeichert wurde.
+In der [Zeitschaltuhr](../widgets/zeitschaltuhr#ansage) mit **Ansage pro Ereignis**: Feld **Ansage** je Ereignis, z. B. täglich 7:00 „Die Mülltonne muss raus“. Standard: auf dem Gerät, auf dem das Ereignis gespeichert wurde. Mit **Ausgabe an Datenpunkte** im Widget-Editor auch auf einer Alexa, über SayIt oder Sonos — wie bei den Ansagen im Admin.

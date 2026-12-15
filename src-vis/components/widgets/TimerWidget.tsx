@@ -429,6 +429,8 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
     const allowEventValue = o.allowEventValue === true;
     const allowEventAnnounce = o.allowEventAnnounce === true;
     const announceTarget = o.announceTarget === 'all' ? 'all' : 'device';
+    const announceOutputs = o.announceOutputs as TimerConfigPayload['announceOutputs'];
+    const announceNoDevices = o.announceNoDevices === true;
     const clientId = useConnectionStore((s) => s.clientId);
     const reapplyOnStart = o.reapplyOnStart === true;
     const holidaysDp = o.holidaysDp as string | undefined;
@@ -543,6 +545,8 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
             allowEventValue,
             allowEventAnnounce: allowEventAnnounce || undefined,
             announceTarget: allowEventAnnounce ? announceTarget : undefined,
+            announceOutputs: allowEventAnnounce && announceOutputs?.length ? announceOutputs : undefined,
+            announceNoDevices: allowEventAnnounce && announceOutputs?.length && announceNoDevices ? true : undefined,
             holidaysDp,
             vacationDp,
             holidaysValue,
@@ -567,6 +571,8 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
         allowEventValue,
         allowEventAnnounce,
         announceTarget,
+        announceOutputs,
+        announceNoDevices,
         holidaysDp,
         vacationDp,
         holidaysValue,
