@@ -851,6 +851,37 @@ console.log('\nadd-on value check');
         );
     }
     {
+        // Zigbee group of two RGBCW strips: color_rgb with state/brightness/colortemp, plus
+        // color_hs.hue/saturation — one lamp, one light widget.
+        const [o, s] = zb('zigbee.0.group_1', 'group');
+        for (const c of ['color_rgb', 'color_hs'])
+            o[`zigbee.0.group_1.${c}`] = {
+                _id: `zigbee.0.group_1.${c}`,
+                type: 'channel',
+                common: { name: c },
+                native: {},
+            };
+        const rw = { write: true };
+        s('brightness', 'level.dimmer', 'number', { ...rw, min: 0, max: 100 });
+        s('brightness_move', 'level', 'number', { read: false, write: true, min: -50, max: 50 });
+        s('color', 'level.color', 'string', rw);
+        s('color_hs.hue', 'level.color.hue', 'number', { ...rw, min: 0, max: 360 });
+        s('color_hs.saturation', 'level.color.saturation', 'number', { ...rw, min: 0, max: 100 });
+        s('color_rgb.b', 'level.color.blue', 'number', { ...rw, min: 0, max: 255 });
+        s('color_rgb.g', 'level.color.green', 'number', { ...rw, min: 0, max: 255 });
+        s('color_rgb.r', 'level.color.red', 'number', { ...rw, min: 0, max: 255 });
+        s('colortemp', 'level.color.temperature', 'number', rw);
+        s('hex_color', 'level.color.rgb', 'string', rw);
+        s('hue_move', 'level', 'number', { read: false, write: true, min: -50, max: 50 });
+        s('state', 'switch', 'boolean', rw);
+        const [dev] = D.detectDevices(o);
+        eq(
+            'zigbee group: one colour light, no second one on color_hs',
+            dev.parts.filter((p) => p.type !== 'setting').map((p) => [p.type, p.mainId.split('.').slice(3).join('.')]),
+            [['rgb', 'color_rgb.r']],
+        );
+    }
+    {
         // A write-only level is a command elsewhere too, no slider.
         const [o, s] = zb('zigbee.0.0xabc', 'X');
         s('state', 'switch', 'boolean', { write: true });

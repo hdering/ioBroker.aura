@@ -776,19 +776,26 @@ function addThermostatHumidity(all: Record<string, DetectObject>, parts: Detecte
 
 /** Light parts that carry a colour. */
 const COLOUR_TYPES = new Set(['rgb', 'rgbSingle', 'rgbwSingle', 'hue', 'cie']);
+/** Slots that make a colour part a lamp of its own rather than another way to set its colour. */
+const LIGHT_CONTROL_SLOTS = new Set(['ON', 'ON_LIGHT', 'ON_SET', 'ON_ACTUAL', 'DIMMER', 'BRIGHTNESS', 'TEMPERATURE']);
 
 /**
  * The same lamp's colour in a second format (zigbee `hex_color` next to `color_rgb.r/g/b`):
  * the first colour part took switch, brightness and colour temperature, the second has the
  * colour alone — a second colour light that only switched the lamp out of its white mode
  * (#1098, ZB-RGBCW). A colour part with nothing but its colour (and status flags) goes when
- * another colour part of the device has more.
+ * another colour part of the device has more; so does one without switch, brightness or
+ * colour temperature (a zigbee group's `color_hs.hue` + `saturation` next to `color_rgb`
+ * with `state` and `brightness`) when another colour part has them.
  */
 function dropColourTwins(parts: DetectedPart[]): void {
     const values = (p: DetectedPart) => p.states.filter((s) => !s.indicator).length;
+    const controls = (p: DetectedPart) => p.states.some((s) => LIGHT_CONTROL_SLOTS.has(s.name));
     const colour = parts.filter((p) => COLOUR_TYPES.has(p.type));
-    if (!colour.some((p) => values(p) > 1)) return;
-    const drop = new Set(colour.filter((p) => values(p) <= 1));
+    const richer = colour.some((p) => values(p) > 1);
+    const controlled = colour.some(controls);
+    if (!richer && !controlled) return;
+    const drop = new Set(colour.filter((p) => (richer && values(p) <= 1) || (controlled && !controls(p))));
     if (drop.size) parts.splice(0, parts.length, ...parts.filter((p) => !drop.has(p)));
 }
 
