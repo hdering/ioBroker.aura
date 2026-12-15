@@ -1642,7 +1642,6 @@
         },
         {
             "id": "openings",
-            "hidden": true,
             "kind": "topic",
             "format": 2,
             "group": {
@@ -1749,7 +1748,6 @@
         },
         {
             "id": "alarms",
-            "hidden": true,
             "kind": "topic",
             "format": 2,
             "group": {
@@ -1824,7 +1822,6 @@
         },
         {
             "id": "cameras",
-            "hidden": true,
             "kind": "topic",
             "format": 2,
             "group": {
@@ -1877,7 +1874,6 @@
         },
         {
             "id": "adapters",
-            "hidden": true,
             "kind": "topic",
             "format": 2,
             "group": {
@@ -1928,7 +1924,6 @@
         },
         {
             "id": "scripts",
-            "hidden": true,
             "kind": "topic",
             "format": 2,
             "group": {
@@ -1979,7 +1974,6 @@
         },
         {
             "id": "logs",
-            "hidden": true,
             "kind": "topic",
             "format": 2,
             "group": {
@@ -2027,7 +2021,6 @@
         },
         {
             "id": "messages",
-            "hidden": true,
             "kind": "topic",
             "format": 2,
             "group": {
@@ -2224,7 +2217,6 @@
         },
         {
             "id": "network",
-            "hidden": true,
             "kind": "topic",
             "format": 2,
             "group": {
