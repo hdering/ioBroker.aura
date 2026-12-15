@@ -281,6 +281,7 @@
     "test:popup-cond-flash": "node tools/tests/popup-view-condition-flash.mjs",
     "test:mobile-header": "node tools/tests/mobile-header-clip.mjs",
     "test:tablet-flow": "node tools/tests/tablet-flow.mjs",
+    "test:grid-center": "node tools/tests/grid-center.mjs",
     "test:grid-fluid": "node tools/tests/grid-fluid.mjs",
     "test:grid-fluid-per-tab": "node tools/tests/grid-fluid-per-tab.mjs",
     "test:grid-columns-logic": "node tools/tests/grid-columns-logic.mjs",

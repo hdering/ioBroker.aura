@@ -122,6 +122,7 @@ export const TAB_KEYS: Record<SubTab, readonly (keyof LayoutSettings)[]> = {
         'landscapeMaxHeight',
         'flowFill',
         'gridWidthMode',
+        'gridCenter',
         'fluidDesignWidth',
         'fluidPerTab',
         'fluidMinScale',

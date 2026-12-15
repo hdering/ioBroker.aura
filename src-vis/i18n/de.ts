@@ -370,6 +370,9 @@ export const de = {
     'settings.grid.wizardMaxDp': 'Wizard Max-Datenpunkte',
     'settings.grid.mobileOff': 'Aus',
     'settings.grid.hideScrollbar': 'Scrollbalken ausblenden',
+    'settings.grid.center': 'Raster zentrieren',
+    'settings.grid.centerHint':
+        'Ist das Fenster breiter als das Raster, stehen die Widgets mittig statt links. Ein schmaleres Fenster scrollt weiter waagerecht. Wirkt im Frontend, der Editor bleibt links ausgerichtet.',
     'settings.grid.fluid': 'Fensterbreite füllen',
     'settings.grid.fluidHint':
         'Die Widgets strecken sich auf die volle Breite des Fensters. Die Anordnung bleibt, nur die Breite passt sich an; unterhalb der Tablet-/Mobile-Grenze gelten weiter die Spalten-Flüsse. Der Editor zeigt die Entwurfsansicht.',

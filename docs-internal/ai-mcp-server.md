@@ -1971,6 +1971,13 @@ jedes Tabs bis zum unteren Rand (nie stauchen, `fluidMaxScale` deckelt).
 px-Höhen dann ein Minimum sind; das Zeilenbudget (`maxRows`) bleibt gültig, weil
 `fill` nie staucht.
 
+**Zentriertes Raster (#1104).** `gridCenter: true` (3-stufig) setzt ein Raster, das
+schmaler als das Fenster ist, im Frontend mittig statt links — das feste Raster auf
+genau seine belegten Spalten, das fluid-Raster nur, wenn `fluidMaxScale` es deckelt.
+Ein schmaleres Fenster scrollt wie bisher, der Editor bleibt links. An Spalten,
+Entwurfsbreite und Messung ändert sich nichts; `effectiveSettings()` reicht den
+Wert nur durch.
+
 **Die Zeile, die ein Bereich nur vorläufig hat.** Aus der Praxis gemeldet: ein
 Bereich mit **einem** Tab wurde auf „endet auf Zeile 42 von 42" gebaut — und jeder
 Tab darin ging kaputt, sobald jemand einen zweiten anlegte. Die Tab-Leiste

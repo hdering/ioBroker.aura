@@ -27,6 +27,9 @@ export interface GridColumnsInput {
     minScale?: number;
     /** Fluid: largest factor the grid is stretched to; 0 = no cap. */
     maxScale?: number;
+    /** Fixed: hand RGL only the used columns, so the grid is as wide as its content and
+     *  the caller can centre it (#1104). */
+    center?: boolean;
 }
 
 export interface GridColumns {
@@ -65,6 +68,13 @@ export function gridColumns(input: GridColumnsInput): GridColumns {
     }
 
     const cols = width > 0 ? colsForWidth(width, snapX, gap) : 12;
+    // Centred: only the columns the content uses, at their exact design width — the
+    // rest of the window is the margin. A narrower window scrolls exactly as before.
+    // RGL draws no outer padding (containerPadding 0), so the box is n columns and the
+    // n − 1 gaps between them; gridWidthPx's outer gap would widen every column a bit.
+    if (input.center && width > 0 && usedCols <= cols) {
+        return { cols: usedCols, rglWidth: usedCols * (snapX + gap) - gap, scale: 1, fluid: false };
+    }
     const effectiveCols = Math.max(cols, usedCols);
     // When the content needs more columns than fit, RGL gets a wider virtual
     // width so the cells keep their design size and the scroller scrolls.

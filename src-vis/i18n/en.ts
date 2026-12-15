@@ -368,6 +368,9 @@ export const en: Record<TranslationKey, string> = {
     'settings.grid.wizardMaxDp': 'Wizard Max Datapoints',
     'settings.grid.mobileOff': 'Off',
     'settings.grid.hideScrollbar': 'Hide scroll bar',
+    'settings.grid.center': 'Centre grid',
+    'settings.grid.centerHint':
+        'If the window is wider than the grid, the widgets sit in the middle instead of on the left. A narrower window still scrolls horizontally. Applies to the frontend, the editor stays left-aligned.',
     'settings.grid.fluid': 'Fill window width',
     'settings.grid.fluidHint':
         'Widgets stretch to the full window width. The arrangement stays, only the width adapts; below the tablet/mobile breakpoint the column flows still apply. The editor shows the design view.',

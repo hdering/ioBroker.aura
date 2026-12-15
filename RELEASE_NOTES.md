@@ -18,3 +18,4 @@
 - feat: Custom layout - the chart cell can draw its own history of the widget's main datapoint (time span, line or area, colour, axes, helper lines); "Advanced" turns it into a full chart widget. The device assistant offers this history for recorded readings, e.g. a plug's power (#1098)
 - feat: Page assistant - the editor button shows the number of new or changed templates as a badge ("3 new") instead of a small dot (#1089)
 - fix: Group - with "keep grid on phone" the children keep their desktop height, only the width is scaled; the group no longer shows a scrollbar on the phone (#1106)
+- feat: Grid - new option "Centre grid": on screens wider than the layout the widgets sit in the middle instead of on the left; the editor stays left-aligned (#1104)

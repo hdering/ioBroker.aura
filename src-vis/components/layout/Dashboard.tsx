@@ -588,6 +588,9 @@ export function Dashboard({
             SCROLLER_PAD,
     );
     const fluidMode = (settings.gridWidthMode ?? 'fixed') === 'fluid' && (!editMode || fluidPreview);
+    // Centred grid (#1104): frontend only — the editor stays the left-aligned design view
+    // with room to drag further right; a tab mirror keeps the box it is given.
+    const centerGrid = !editMode && !embedded && (settings.gridCenter ?? false);
     const columnsFor = (usedCols: number) =>
         gridColumns({
             mode: fluidMode ? 'fluid' : 'fixed',
@@ -598,6 +601,7 @@ export function Dashboard({
             designWidth: settings.fluidDesignWidth ?? 0,
             minScale: settings.fluidMinScale ?? 0.6,
             maxScale: settings.fluidMaxScale ?? 0,
+            center: centerGrid,
         });
     const sectionGridCols = columnsFor(minCols);
     // "Jeder Tab füllt die Breite" (#1095): on the auto design width every tab takes its OWN
@@ -1458,7 +1462,14 @@ export function Dashboard({
                                                     data-tab={tab.slug}
                                                     data-aura-tab-id={tab.id}
                                                     className={`aura-tab aura-tab-${tab.slug}`}
-                                                    style={{ display: isActive ? undefined : 'none' }}
+                                                    style={{
+                                                        display: isActive ? undefined : 'none',
+                                                        // Grid narrower than the window → equal margins (#1104);
+                                                        // wider → auto margins resolve to 0 and it scrolls.
+                                                        ...(centerGrid && tabGrid.rglWidth < containerWidth
+                                                            ? { width: tabGrid.rglWidth, marginInline: 'auto' }
+                                                            : {}),
+                                                    }}
                                                 >
                                                     <GridScaleContext.Provider value={tabGrid.scale}>
                                                         <TabChainProvider tabId={tab.id}>

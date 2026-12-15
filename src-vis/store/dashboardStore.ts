@@ -203,6 +203,7 @@ export interface LayoutSettings {
     landscapeMaxHeight?: number;
     flowFill?: 'count' | 'height' | 'compact';
     gridWidthMode?: 'fixed' | 'fluid';
+    gridCenter?: boolean;
     fluidDesignWidth?: number;
     fluidPerTab?: boolean;
     fluidMinScale?: number;

@@ -63,6 +63,9 @@ export interface FrontendSettings {
      *  window leaves space, a narrower one scrolls); 'fluid' keeps the column count and
      *  stretches the columns so the widgets fill the window. Heights stay in px. */
     gridWidthMode: 'fixed' | 'fluid';
+    /** Desktop grid narrower than the window (fixed grid, or fluid capped by fluidMaxScale):
+     *  draw it centred instead of left-aligned. Frontend only, the editor stays left (#1104). */
+    gridCenter: boolean;
     /** Fluid grid: width in px the layout was designed for. 0 = the width the section's
      *  widgets occupy, so the content always spans the full window. */
     fluidDesignWidth: number;
@@ -262,6 +265,7 @@ export const DEFAULT_FRONTEND: FrontendSettings = {
     // Off by default like the tablet band: a stretched grid would change every
     // existing dashboard after an update (#413).
     gridWidthMode: 'fixed',
+    gridCenter: false,
     fluidDesignWidth: 0,
     fluidPerTab: false,
     fluidMinScale: 0.6,
