@@ -616,6 +616,15 @@ export function detectDevices(
             const stateId = `${id}.${profile.state}`;
             const st = allObjects[stateId];
             if (st?.type !== 'state') continue;
+            // A model profile names it in a part of its own (HmIP-SLO) or leaves it out.
+            const own = profiles.get(rootId);
+            const rel = stateId.slice(rootId.length + 1);
+            if (
+                own &&
+                (own.ignore.some((r) => r.test(rel)) ||
+                    own.parts.some((part) => Object.values(part.states).includes(rel)))
+            )
+                continue;
             parts.push({
                 type: profile.type,
                 mainId: stateId,

@@ -918,7 +918,36 @@ console.log('\nadd-on value check');
         eq(
             'HmIP-SLO: the current illuminance, with battery and reachability',
             dev?.parts.map((p) => [p.type, p.states.map((x) => `${x.name}=${x.id.split('.').slice(3).join('.')}`)]),
-            [['illuminance', ['ACTUAL=1.CURRENT_ILLUMINATION', 'LOWBAT=0.LOW_BAT', 'UNREACH=0.UNREACH']]],
+            [
+                ['illuminance', ['ACTUAL=1.CURRENT_ILLUMINATION', 'LOWBAT=0.LOW_BAT', 'UNREACH=0.UNREACH']],
+                ['illuminance', ['ACTUAL=1.AVERAGE_ILLUMINATION']],
+                ['illuminance', ['ACTUAL=1.HIGHEST_ILLUMINATION']],
+                ['illuminance', ['ACTUAL=1.LOWEST_ILLUMINATION']],
+                ['electricity', ['VOLTAGE=0.OPERATING_VOLTAGE']],
+            ],
+        );
+        eq(
+            'HmIP-SLO: only the current illuminance ticked; extras offered',
+            dev.parts.map((p) => [p.kind ?? null, !!p.optional]),
+            [
+                [null, false],
+                ['illuminanceAverage', true],
+                ['illuminanceHighest', true],
+                ['illuminanceLowest', true],
+                ['batteryVoltage', true],
+            ],
+        );
+        const sug = M.suggestWidgets(dev, o);
+        eq(
+            'HmIP-SLO combined: current illuminance hosts, the rest in its header, unticked',
+            sug.map((w) => [w.datapoint.split('.').slice(3).join('.'), w.type, w.placement, w.primary]),
+            [
+                ['1.CURRENT_ILLUMINATION', 'value', 'tile', true],
+                ['1.AVERAGE_ILLUMINATION', 'value', 'header', false],
+                ['1.HIGHEST_ILLUMINATION', 'value', 'header', false],
+                ['1.LOWEST_ILLUMINATION', 'value', 'header', false],
+                ['0.OPERATING_VOLTAGE', 'value', 'header', false],
+            ],
         );
     }
     {

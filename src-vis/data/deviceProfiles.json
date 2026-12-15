@@ -41,6 +41,22 @@
             "note": "Relay0.temperatureC = the device's own temperature; it paired with the add-on's humidity. Ext.* = add-on slots 100-104; the detector took the last slot, so only slot 100 is offered"
         },
         {
+            "adapter": "hm-rpc",
+            "model": "^HmIP-SLO$",
+            "name": "HmIP-SLO",
+            "parts": [
+                {
+                    "type": "illuminance",
+                    "states": { "ACTUAL": "1.CURRENT_ILLUMINATION", "LOWBAT": "0.LOW_BAT", "UNREACH": "0.UNREACH" }
+                },
+                { "kind": "illuminanceAverage", "type": "illuminance", "states": { "ACTUAL": "1.AVERAGE_ILLUMINATION" }, "optional": true },
+                { "kind": "illuminanceHighest", "type": "illuminance", "states": { "ACTUAL": "1.HIGHEST_ILLUMINATION" }, "optional": true },
+                { "kind": "illuminanceLowest", "type": "illuminance", "states": { "ACTUAL": "1.LOWEST_ILLUMINATION" }, "optional": true },
+                { "kind": "batteryVoltage", "type": "electricity", "states": { "VOLTAGE": "0.OPERATING_VOLTAGE" }, "optional": true }
+            ],
+            "note": "Light sensor: the channel type gives only CURRENT_ILLUMINATION; average, highest and lowest of the device's interval and the battery voltage (MAINTENANCE) are offered, not ticked. The *_STATUS states (0 normal, 1 unknown, 2 overflow) stay out (#1098)"
+        },
+        {
             "adapter": "zigbee",
             "name": "Zigbee",
             "ignore": ["^color_xy\\.", "_(move|step)$"],
