@@ -7606,7 +7606,8 @@
       "type": "string",
       "enum": [
         "timer",
-        "countdown"
+        "countdown",
+        "script"
       ]
     },
     "AutomationGroupBy": {
@@ -9440,7 +9441,7 @@
             "type": "string",
             "ref": "AutomationKind"
           },
-          "description": "Welche Arten die Schaltzentrale listet: Teilmenge von [\"timer\", \"countdown\"]. Leer/fehlt = alle — auch Arten, die später dazukommen."
+          "description": "Welche Arten die Schaltzentrale listet: Teilmenge von [\"timer\", \"countdown\", \"script\"]. \"script\" = in Admin › Schaltzentrale freigegebene Skripte. Leer/fehlt = alle — auch Arten, die später dazukommen."
         },
         "showFilter": {
           "type": "boolean",
