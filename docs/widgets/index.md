@@ -59,6 +59,7 @@
 | [Meldungen](./meldungen) | Verlauf der eingegangenen Informationen, Warnungen und Fehler — Filter nach Schweregrad und Zeitraum. |
 | [Müllabfuhr](./muellabfuhr) | Nächste Müllabfuhr-Termine vom Trash-Adapter anzeigen. |
 | [Müllabfuhr-Zeitplan](./muellabfuhr-zeitplan) | Detaillierter Müllabfuhr-Kalender (Datenpunkt vom Trash-Adapter). |
+| [Schaltzentrale](./schaltzentrale) | Alle Zeitschaltuhren und Countdowns des Dashboards an einem Ort – nächste Schaltung, ein/aus, Countdowns bedienen. |
 | [Skript-Status](./skript-status) | Liste aller JavaScript-Skripte mit Status, Filter und Start-/Stopp-Aktionen. |
 | [Statusübersicht](./statusuebersicht) | Zeigt von selbst, was Aufmerksamkeit braucht – schwache Batterien, offene Fenster, offline-Geräte; merkt sich Hinweise, bis sie quittiert sind. |
 | [Uhrzeit](./uhrzeit) | Aktuelle Uhrzeit und Datum anzeigen (kein Datenpunkt nötig). |

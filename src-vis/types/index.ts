@@ -110,6 +110,7 @@ export type WidgetType =
     | 'devicecard'
     | 'historytable'
     | 'scenes'
+    | 'automation'
     | 'slideshow'
     | 'feed'
     | 'announcements'

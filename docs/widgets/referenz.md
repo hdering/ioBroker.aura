@@ -60,6 +60,7 @@ Nicht nur das Default-Layout verwenden: jedes Widget kann in **allen** unten gel
 | [Zustandsbild](./zustandsbild) | `stateimage` | `default` · `card` · `compact` · `minimal` · `custom` | 12×6 |
 | [Adapter-Status](./adapter-status) | `adapterstatus` | `default` | 12×6 |
 | [Skript-Status](./skript-status) | `scriptstatus` | `default` | 12×6 |
+| [Schaltzentrale](./schaltzentrale) | `automation` | `default` | 10×10 |
 | [Adapter-Logs](./adapter-logs) | `adapterlogs` | `default` | 12×6 |
 | [Meldungen](./meldungen) | `messages` | `default` · `count` | 12×6 |
 | [Alarmanlage](./alarmanlage) | `alarm` | `default` | 12×6 |

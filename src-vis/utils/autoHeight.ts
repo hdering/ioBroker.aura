@@ -24,6 +24,7 @@ export const AUTO_HEIGHT_TYPES: ReadonlySet<string> = new Set([
     'adapterlogs',
     'historytable',
     'scenes',
+    'automation',
     'announcements',
     'html',
     'webcomponent',

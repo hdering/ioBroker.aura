@@ -55,6 +55,8 @@ const LAYOUTS: Record<string, WidgetLayout[]> = {
     countdown: ['default', 'compact', 'custom'],
     // Same scenes, drawn as a list (default) or as tiles (card).
     scenes: ['default', 'card'],
+    // Schaltzentrale (#1096): one list, no layout choice.
+    automation: ['default'],
     // One layout, no choice: the widget ignores `layout` entirely.
     gauge: ['default'],
     // Viewer (#1044): the same folder browsed by hand - arrows, counter, video controls.

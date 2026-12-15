@@ -75,6 +75,9 @@ const HistoryTableWidget = lazyWithReload(() =>
 const SlideshowWidget = lazyWithReload(() => import('./SlideshowWidget').then((m) => ({ default: m.SlideshowWidget })));
 const FeedWidget = lazyWithReload(() => import('./FeedWidget').then((m) => ({ default: m.FeedWidget })));
 const ScenesWidget = lazyWithReload(() => import('./ScenesWidget').then((m) => ({ default: m.ScenesWidget })));
+const AutomationWidget = lazyWithReload(() =>
+    import('./AutomationWidget').then((m) => ({ default: m.AutomationWidget })),
+);
 const AnnouncementsWidget = lazyWithReload(() =>
     import('./AnnouncementsWidget').then((m) => ({ default: m.AnnouncementsWidget })),
 );
@@ -143,6 +146,7 @@ export function getWidgetMap() {
         devicecard: DeviceCardWidget,
         historytable: HistoryTableWidget,
         scenes: ScenesWidget,
+        automation: AutomationWidget,
         announcements: AnnouncementsWidget,
         slideshow: SlideshowWidget,
         feed: FeedWidget,

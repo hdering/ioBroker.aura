@@ -338,6 +338,7 @@ import { AlarmConfig } from '../widgets/AlarmWidget';
 import { TimerConfig } from '../config/TimerConfig';
 import { CountdownConfig } from '../config/CountdownConfig';
 import { ScenesConfig } from '../config/ScenesConfig';
+import { AutomationConfig } from '../config/AutomationConfig';
 import { AnnouncementsConfig } from '../config/AnnouncementsConfig';
 import { NumberListInput } from '../config/NumberListInput';
 import { IconPickerModal } from '../config/IconPickerModal';
@@ -484,6 +485,15 @@ const visFieldsPerType = (): Partial<Record<WidgetType, VisibleField[]>> => ({
             def: false,
         },
     ],
+    automation: [
+        { key: 'showFilter', label: t('wf.frame.vis.filterButtons'), hint: t('automation.vis.filterHint') },
+        { key: 'showLocation', label: t('automation.vis.location'), hint: t('automation.vis.locationHint') },
+        {
+            key: 'showUnpublished',
+            label: t('automation.vis.unpublished'),
+            hint: t('automation.vis.unpublishedHint'),
+        },
+    ],
     announcements: [
         { key: 'allowCreate', label: t('pin.create'), hint: t('wf.frame.vis.createHint') },
         { key: 'allowEdit', label: t('wf.frame.vis.editSwitch'), hint: t('wf.frame.vis.editHint') },
@@ -565,6 +575,7 @@ const SECTIONED_EDIT_TYPES = new Set<WidgetType>([
     'evcc',
     'historytable',
     'scenes',
+    'automation',
     'announcements',
     'slideshow',
     'feed',
@@ -631,6 +642,7 @@ const NO_MAIN_DP_TYPES = new Set<WidgetType>([
     'aircontrol',
     'energiebilanz',
     'scenes',
+    'automation',
     'announcements',
     'slideshow',
     'feed',
@@ -16214,6 +16226,11 @@ function WidgetFrameInner({
                             {/* ── Scenes: manage the scenes (#825) ── */}
                             {config.type === 'scenes' && (
                                 <ScenesConfig config={config} onConfigChange={onConfigChange} />
+                            )}
+
+                            {/* ── Schaltzentrale: kinds, grouping, start filter (#1096) ── */}
+                            {config.type === 'automation' && (
+                                <AutomationConfig config={config} onConfigChange={onConfigChange} />
                             )}
 
                             {/* ── Ansagen: scope and named triggers (#918) ── */}

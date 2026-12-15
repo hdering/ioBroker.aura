@@ -1778,6 +1778,29 @@ export const WIDGET_OPTION_NOTES = {
                 'Datenpunkt-ID zu suchen. Leer = freie Datenpunkt-Auswahl.',
         },
     },
+    automation: {
+        kinds: {
+            description:
+                'Welche Arten die Schaltzentrale listet: Teilmenge von ["timer", "countdown"]. Leer/fehlt = alle — auch Arten, die später dazukommen.',
+        },
+        groupBy: {
+            description:
+                '"kind" (Standard) = nach Art, "room" = nach Raum-Aufzählung des geschalteten Datenpunkts (oder seines Geräts), ' +
+                '"location" = nach Tab/Popup, auf dem das Widget liegt, "none" = eine Liste.',
+        },
+        filterMode: {
+            description:
+                'Filter beim Öffnen: "all" (Standard) oder "active" (eingeschaltete Zeitschaltuhren, laufende/pausierte Countdowns).',
+        },
+        showFilter: { description: 'Filterchips „Alle“ / „Aktiv“ über der Liste.' },
+        showLocation: {
+            description: 'Ort des Widgets (Tab, Popup, Gerätekarte) in der zweiten Zeile; antippen springt zum Tab.',
+        },
+        showUnpublished: {
+            description:
+                'Zeitschaltuhren/Countdowns, deren Widget noch nie angezeigt wurde, ausgegraut mitlisten — der Adapter kennt sie erst nach dem ersten Anzeigen und schaltet sie bis dahin nicht.',
+        },
+    },
     scenes: {
         allowEdit: {
             description:
@@ -3124,6 +3147,7 @@ export const EXTRA_OPTIONS = {
     adapterlogs: { ...AUTO_HEIGHT_OPTION },
     historytable: { ...AUTO_HEIGHT_OPTION },
     scenes: { ...AUTO_HEIGHT_OPTION },
+    automation: { ...AUTO_HEIGHT_OPTION },
     announcements: { ...AUTO_HEIGHT_OPTION },
     webcomponent: { ...AUTO_HEIGHT_OPTION },
     // Read by utils/autoHeight usesContentAutoHeight via the source (#1041).

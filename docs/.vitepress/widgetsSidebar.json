@@ -214,6 +214,10 @@
         "link": "/widgets/muellabfuhr-zeitplan"
       },
       {
+        "text": "Schaltzentrale",
+        "link": "/widgets/schaltzentrale"
+      },
+      {
         "text": "Skript-Status",
         "link": "/widgets/skript-status"
       },

@@ -78,6 +78,7 @@ const { createTtsProxy } = require('./lib/ttsProxy');
 const { speechBaseFor } = require('./lib/speechBase');
 const { createStatusDiscovery } = require('./lib/statusDiscovery');
 const { createStateUsages } = require('./lib/stateUsages');
+const { createAutomationRegistry } = require('./lib/automationRegistry');
 const { adapterTimers } = require('./lib/timers');
 const { createAutoListSync } = require('./lib/autoListSync');
 const { compareVersions, usableRepoNames, bestRepoVersion, computeAdapterUpdates } = require('./lib/adapterUpdates');
@@ -1200,6 +1201,8 @@ class Aura extends utils.Adapter {
         this._statusDiscovery = undefined;
         /** @type {ReturnType<typeof createStateUsages> | undefined} where the dashboards use states, see getStateUsages */
         this._stateUsages = undefined;
+        /** @type {ReturnType<typeof createAutomationRegistry> | undefined} Schaltzentrale registry, see _initAutomationRegistry */
+        this._automationRegistry = undefined;
         /** @type {ReturnType<typeof createAutoListSync> | undefined} dynamic list sync, see _initAutoListSync */
         this._autoListSync = undefined;
         /** @type {ReturnType<typeof createCustomIcons> | undefined} own icons, see customIcons */
@@ -1256,6 +1259,7 @@ class Aura extends utils.Adapter {
                 return;
             }
             this._ingestTimerState(id, state.val);
+            if (id.endsWith('.config')) this._automationRegistry?.schedule();
             return;
         }
 
@@ -1472,6 +1476,7 @@ class Aura extends utils.Adapter {
             this._scheduleStatusWidgetOptions();
             this._schedulePublishWidgets();
             this._stateUsages?.invalidate();
+            this._automationRegistry?.schedule();
         }
         if (id.endsWith('.config.dashboard') && state) {
             // Server-side PIN gate: strip protected sections/tabs (their PINs and
@@ -1582,9 +1587,11 @@ class Aura extends utils.Adapter {
         if (this._sayit && this._sayit.onObjectChange(id)) return;
         if (id.startsWith(`${this.namespace}.countdowns.`)) {
             await this._onCountdownObjectChange(id, obj);
+            if (!obj) this._automationRegistry?.schedule();
             return;
         }
         if (!id.startsWith(`${this.namespace}.timers.`)) return;
+        if (!obj) this._automationRegistry?.schedule();
         const m = id.match(/^.+\.timers\.([^.]+)\.(config|enabled)$/);
         if (!m) return;
         const widgetId = m[1];
@@ -1790,6 +1797,7 @@ class Aura extends utils.Adapter {
         this.vault = new VaultFile(dir, {
             onSave: () => {
                 this.setStateAsync('info.vaultRevision', { val: Date.now(), ack: true }).catch(() => {});
+                this._automationRegistry?.schedule();
             },
         });
         const data = this.vault.load();
@@ -5815,6 +5823,11 @@ class Aura extends utils.Adapter {
             this.log.warn(`[countdowns] initial scan failed: ${e.message}`);
         }
 
+        // ── Schaltzentrale (#1096, lib/automationRegistry.js) ──────────────────
+        // Every timer and countdown with the place its widget sits, for the
+        // automation widget: automations.registry.
+        await this._initAutomationRegistry();
+
         // ── Statusübersicht: remembered hints (lib/statusLatch.js) ──────────────
         // Widgets announce the datapoints they watch through status.register; the
         // adapter subscribes them itself, so a weak battery is remembered even
@@ -5965,6 +5978,71 @@ class Aura extends utils.Adapter {
      * Parse a state value coming from one of the timers.* DPs and update the
      * in-memory schedule map. Called both during initial scan and on state changes.
      */
+    /** Schaltzentrale (#1096): automations.registry, rebuilt when config, vault or the set of keys changes. */
+    async _initAutomationRegistry() {
+        await this.extendObjectAsync('automations', {
+            type: 'folder',
+            common: { name: 'Schaltzentrale' },
+            native: {},
+        });
+        await this.extendObjectAsync('automations.registry', {
+            type: 'state',
+            common: {
+                name: 'Timers and countdowns of the dashboard (JSON)',
+                type: 'string',
+                role: 'json',
+                read: true,
+                write: false,
+                def: '',
+            },
+            native: {},
+        });
+        this._automationRegistry = createAutomationRegistry({
+            readConfig: async () => {
+                const [dashboard, groupDefs, popupConfig] = await Promise.all(
+                    ['config.dashboard', 'config.group-defs', 'config.popup-config'].map(async (id) => {
+                        const st = await this.getStateAsync(id);
+                        return st ? st.val : null;
+                    }),
+                );
+                return { dashboard, groupDefs, popupConfig };
+            },
+            live: () => {
+                const timers = new Map();
+                for (const [key, entry] of this._timerState || []) {
+                    if (entry && entry.payload) timers.set(key, entry.payload);
+                }
+                const countdowns = new Map();
+                for (const key of this._countdowns ? this._countdowns.keys() : []) {
+                    countdowns.set(key, this._countdowns.config(key) || {});
+                }
+                return { timers, countdowns };
+            },
+            vault: () => (this.vault ? this.vault.load().sections || null : null),
+            rooms: async () => {
+                const enums = (await this.getForeignObjectsAsync('enum.rooms.*', 'enum')) || {};
+                const members = new Map();
+                for (const [id, obj] of Object.entries(enums)) {
+                    const name = obj && obj.common && obj.common.name;
+                    const label =
+                        (typeof name === 'string' ? name : name && (name.de || name.en || Object.values(name)[0])) ||
+                        id.split('.').pop();
+                    for (const m of (obj && obj.common && obj.common.members) || []) {
+                        if (!members.has(m)) members.set(m, []);
+                        members.get(m).push(label);
+                    }
+                }
+                return members;
+            },
+            write: async (val) => {
+                await this.setStateAsync('automations.registry', { val, ack: true });
+            },
+            timers: adapterTimers(this),
+            log: this.log,
+        });
+        this._automationRegistry.schedule(0);
+    }
+
     _ingestTimerState(fullId, val) {
         // fullId: aura.<inst>.timers.<widgetId>.{config|enabled}
         const m = fullId.match(/^.+\.timers\.([^.]+)\.(config|enabled)$/);
@@ -6553,6 +6631,7 @@ class Aura extends utils.Adapter {
             // Status objects may not exist yet for a countdown created by a script.
             await this._ensureCountdownObjects(p.key);
             this._countdowns.ingestConfig(p.key, state.val);
+            this._automationRegistry?.schedule();
             // Let the status writes land before the next state change is handled,
             // so a cmd that follows the config never overtakes its publish.
             await this._countdowns.settle();
@@ -8400,6 +8479,7 @@ class Aura extends utils.Adapter {
             if (this._countdowns) {
                 this._countdowns.dispose();
             }
+            this._automationRegistry?.dispose();
             if (this._statusOptionsTimer) {
                 this.clearTimeout(this._statusOptionsTimer);
                 this._statusOptionsTimer = null;

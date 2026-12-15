@@ -1964,6 +1964,28 @@
       }
     },
     {
+      "type": "automation",
+      "slug": "schaltzentrale",
+      "label": "Schaltzentrale",
+      "group": "special",
+      "hint": "Alle Zeitschaltuhren und Countdowns des Dashboards an einem Ort – nächste Schaltung, ein/aus, Countdowns bedienen.",
+      "defaultGrid": {
+        "w": 10,
+        "h": 10
+      },
+      "layouts": [
+        "default"
+      ],
+      "options": [],
+      "crosscutting": [],
+      "customComponentKeys": null,
+      "screenshots": {
+        "hero": "assets/schaltzentrale/runtime.png",
+        "config": null,
+        "shots": {}
+      }
+    },
+    {
       "type": "adapterlogs",
       "slug": "adapter-logs",
       "label": "Adapter-Logs",

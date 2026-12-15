@@ -51,6 +51,7 @@ import { TimerSpecialDaysModal, type SpecialDaysSource } from './TimerSpecialDay
 import { summarizeSpecialDays, type SpecialDaysSummary } from '../../utils/specialDays';
 import { useDatapoint } from '../../hooks/useDatapoint';
 import { useTemplateStates } from '../../hooks/useTemplateValues';
+import { getStateDirect, subscribeStateDirect, useIoBroker } from '../../hooks/useIoBroker';
 import { useTimerTargetMeta } from '../../hooks/useTimerTargetMeta';
 import { withTimerStatusItems } from '../../utils/headerItems';
 import {
@@ -573,14 +574,47 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
         reapplyOnStart,
     ]);
 
+    // The master switch lives in the options AND in timers.<key>.enabled, which the
+    // adapter reads. The Schaltzentrale (#1096) switches the state alone, so a value
+    // there that differs from what this widget last published is taken over into the
+    // options — never overwritten with the stored one when the widget mounts.
+    // undefined = not read yet (nothing is published before), null = no state yet.
+    const { connected } = useIoBroker();
+    const [remoteEnabled, setRemoteEnabled] = useState<boolean | null | undefined>(undefined);
+    useEffect(() => {
+        setRemoteEnabled(undefined);
+        if (!backendKey || !connected) return;
+        const id = `${NS}.timers.${backendKey}.enabled`;
+        const toBool = (st: { val?: unknown } | null | undefined): boolean | null =>
+            !st || st.val === null || st.val === undefined
+                ? null
+                : st.val === true || st.val === 'true' || st.val === 1 || st.val === '1';
+        let cancelled = false;
+        void getStateDirect(id).then((st) => {
+            if (!cancelled) setRemoteEnabled(toBool(st));
+        });
+        const unsub = subscribeStateDirect(id, (st) => {
+            if (!cancelled && st) setRemoteEnabled(toBool(st));
+        });
+        return () => {
+            cancelled = true;
+            unsub();
+        };
+    }, [backendKey, connected]);
     const lastEnabledRef = useRef<boolean | null>(null);
     useEffect(() => {
-        if (!backendKey) return;
+        if (!backendKey || remoteEnabled === undefined) return;
+        if (remoteEnabled !== null && remoteEnabled !== masterEnabled && remoteEnabled !== lastEnabledRef.current) {
+            lastEnabledRef.current = remoteEnabled;
+            writeTimerStateNow({ enabled: remoteEnabled });
+            if (!editMode) setTimeout(flushDashboard, 0);
+            return;
+        }
         if (lastEnabledRef.current !== masterEnabled) {
             publishTimerEnabled(backendKey, publishTitle, masterEnabled);
             lastEnabledRef.current = masterEnabled;
         }
-    }, [backendKey, publishTitle, masterEnabled]);
+    }, [backendKey, publishTitle, masterEnabled, remoteEnabled]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // ── Switching display (#1073) ─────────────────────────────────────────────
     // The target's live value, plus what the adapter wrote last / writes next

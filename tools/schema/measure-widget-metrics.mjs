@@ -1326,6 +1326,7 @@ const SKIP = {
     messages: 'Zeilen entstehen erst zur Laufzeit',
     adapterlogs: 'Zeilen entstehen erst zur Laufzeit',
     scriptstatus: 'Zeilen entstehen erst zur Laufzeit',
+    automation: 'Zeilen entstehen erst zur Laufzeit aus den Zeitschaltuhren und Countdowns des Dashboards',
     trash: 'Zeilen entstehen erst zur Laufzeit',
     trashSchedule: 'Zeilen entstehen erst zur Laufzeit',
     evcc: 'Inhalt kommt aus einer evcc-Instanz',

@@ -19,3 +19,4 @@
 - feat: Page assistant - the editor button shows the number of new or changed templates as a badge ("3 new") instead of a small dot (#1089)
 - fix: Group - with "keep grid on phone" the children keep their desktop height, only the width is scaled; the group no longer shows a scrollbar on the phone (#1106)
 - feat: Grid - new option "Centre grid": on screens wider than the layout the widgets sit in the middle instead of on the left; the editor stays left-aligned (#1104)
+- feat: Control centre - new widget lists every timer and countdown of the dashboard in one place, whatever tab, popup or device card it sits on: next switching, on/off switch, start/pause/stop and +5 min for countdowns, grouping by kind, room or place, tap to jump to the widget (#1096)
