@@ -1,5 +1,9 @@
 # Changelog (older entries)
 
+## 1.18.2 (2026-12-06)
+- 🌟 **New feature:** Timer - collapsed timers show the next switching and the target state in their header; existing collapsed timers get these header entries once, new ones on creation, and the header editor offers "Insert switching status" ([#1075](https://github.com/hdering/ioBroker.aura/issues/1075))
+- 🌟 **New feature:** Calendar - the font size slider under Look shows the resulting size in px
+
 ## 1.18.1 (2026-12-05)
 - 🐛 **Bug fix:** Energy flow (evcc) - the energy bar now shows every loadpoint of the evcc instance, also those beyond the configured loadpoint count (e.g. heating rods)
 - 🌟 **New feature:** Energy flow (evcc) - energy bar: loadpoints are grouped under one bracket like in evcc (can be switched off)
