@@ -31,8 +31,12 @@ export type RecipeText = string | Record<string, string>;
 export type RecipeNeed =
     /** Nothing to find (a clock). */
     | { kind: 'none' }
-    /** A running instance of one of these adapters (ical, trashschedule). */
-    | { kind: 'adapter'; adapters: string[] }
+    /**
+     * A running instance of one of these adapters (ical, trashschedule). `state`: a datapoint
+     * below it the slot shows (as the slot's `state`, for this adapter only), `options` on
+     * top of the slot's for it (unit, factor): one slot for UniFi or the FRITZ!Box.
+     */
+    | { kind: 'adapter'; adapters: string[]; state?: string; options?: Record<string, unknown> }
     /** Device parts of these detected types (window, thermostat, light); `where: 'outdoor'` only outside. */
     | { kind: 'device'; types: string[]; where?: 'outdoor' }
     /** Whether each person is at home (utils/presenceDetect). */
@@ -147,6 +151,9 @@ export interface SlotCandidate {
     rooms?: string[];
     /** Meter needs: a state next to the counter with the current rate. */
     rateId?: string;
+    /** Adapter needs with a `state`: the datapoint found below the instance, and its options. */
+    stateId?: string;
+    options?: Record<string, unknown>;
 }
 
 export type SlotStatus = 'found' | 'ambiguous' | 'missing';
@@ -284,12 +291,19 @@ function needCandidates(need: RecipeNeed, ctx: RecipeContext, room: string | und
             return [];
         case 'adapter':
             return need.adapters.flatMap((a) =>
-                (ctx.instances.get(a) ?? []).map((inst, _i, all) => ({
-                    id: inst,
-                    name: instanceTitle(ctx, inst, all.length > 1),
-                    score: 10,
-                    reasons: [`Adapter ${a} läuft`],
-                })),
+                (ctx.instances.get(a) ?? []).flatMap((inst, _i, all) => {
+                    const c: SlotCandidate = {
+                        id: inst,
+                        name: instanceTitle(ctx, inst, all.length > 1),
+                        score: 10,
+                        reasons: [`Adapter ${a} läuft`],
+                    };
+                    if (!need.state) return [c];
+                    // This adapter's own datapoint for the slot: an instance without it is none.
+                    const st = adapterState(ctx, inst, need.state);
+                    if (!st) return [];
+                    return [{ ...c, stateId: st, logged: isLogged(ctx.objects[st]), options: need.options }];
+                }),
             );
         case 'device': {
             const out: SlotCandidate[] = [];
@@ -372,7 +386,7 @@ function resolveSlot(
     // A slot showing one state of the instance: only instances that have it, recorded or not.
     if (slot.state) {
         for (const [id, c] of [...byId]) {
-            if (c.deviceId) continue;
+            if (c.deviceId || c.stateId) continue;
             const st = adapterState(ctx, id, slot.state);
             if (!st) byId.delete(id);
             else c.logged = isLogged(ctx.objects[st]);
@@ -477,6 +491,12 @@ export function checkRecipe(recipe: DashboardRecipe): string[] {
             const slotNeeds = Array.isArray(slot.need) ? slot.need : [slot.need];
             if (slot.state !== undefined && (!slot.state || !slotNeeds.some((n) => n.kind === 'adapter')))
                 errors.push(`${where}: state nur bei adapter`);
+            if (
+                slotNeeds.some((n) => n.kind === 'adapter' && n.state) &&
+                slotNeeds.some((n) => n.kind === 'adapter' && !n.state) &&
+                !slot.state
+            )
+                errors.push(`${where}: state fehlt bei einem adapter`);
             if (slot.groupBy !== undefined && slot.groupBy !== 'room') errors.push(`${where}: groupBy ${slot.groupBy}`);
             for (const n of Array.isArray(slot.need) ? slot.need : [slot.need]) {
                 if (!kinds.has(n.kind)) errors.push(`${where}: need.kind ${(n as { kind: string }).kind}`);

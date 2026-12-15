@@ -1165,15 +1165,23 @@ function sectionPieces(
             const needs = needsOf(slot);
             const meter = needs.find((n) => n.kind === 'meter');
             const powerNeed = needs.find((n) => n.kind === 'power');
-            // One state below the found adapter instance (slot `state`): a tile, or its history.
-            const stateId = slot.state && res.chosen[0] ? adapterState(ctx, res.chosen[0], slot.state) : undefined;
-            if (slot.state) {
+            // One state below the found adapter instance (slot `state`, or the need's own for
+            // its adapter): a tile, or its history.
+            const stateCand = res.candidates.find((c) => c.id === res.chosen[0]);
+            const stateSlot =
+                slot.state || needs.some((n) => n.kind === 'adapter' && n.state)
+                    ? { ...slot, options: { ...slot.options, ...stateCand?.options } }
+                    : undefined;
+            const stateId =
+                stateCand?.stateId ??
+                (slot.state && res.chosen[0] ? adapterState(ctx, res.chosen[0], slot.state) : undefined);
+            if (stateSlot) {
                 if (!stateId) {
                     skip(slot.id, 'no-source');
                     continue;
                 }
                 if (slot.widget === 'chart') {
-                    if (!res.candidates.find((c) => c.id === res.chosen[0])?.logged) {
+                    if (!stateCand?.logged) {
                         skip(slot.id, 'no-history');
                         continue;
                     }
@@ -1184,11 +1192,11 @@ function sectionPieces(
                             merged.set(slot.merge, m);
                             pieces.push(null);
                         }
-                        m.states.push({ slot, id: stateId });
-                    } else pieces.push(stateChartPiece([{ slot, id: stateId }], ctx, lang));
+                        m.states.push({ slot: stateSlot, id: stateId });
+                    } else pieces.push(stateChartPiece([{ slot: stateSlot, id: stateId }], ctx, lang));
                     continue;
                 }
-                pieces.push(stateTile(slot, stateId, ctx, title));
+                pieces.push(stateTile(stateSlot, stateId, ctx, title));
                 continue;
             }
 

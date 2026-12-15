@@ -129,9 +129,12 @@ export function mergeRemoteRecipes(
             ...rec,
             sections: rec.sections.map((s) => ({
                 ...s,
-                slots: s.slots.map((slot) =>
-                    slot.options ? { ...slot, options: stripUnsafe(slot.options) as Record<string, unknown> } : slot,
-                ),
+                // Options of the slot and of its needs (per adapter): nothing that loads or runs.
+                slots: s.slots.map((slot) => ({
+                    ...slot,
+                    ...(slot.options ? { options: stripUnsafe(slot.options) as Record<string, unknown> } : {}),
+                    need: stripUnsafe(slot.need) as typeof slot.need,
+                })),
             })),
         };
         const at = out.findIndex((r) => r.id === rec.id);

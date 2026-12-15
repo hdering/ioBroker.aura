@@ -97,6 +97,11 @@ gehen über `link` am Slot, nicht über Optionen.
   `widget` `value` gibt eine Kachel, `chart` einen Verlauf (fällt weg, wenn nicht
   aufgezeichnet; mehrere mit gleichem `merge` werden ein Diagramm). Einheit, Faktor und
   Farbe stehen in `options` (`unit`, `valueFactor`, `decimals`, `color`). Seit Format 2.
+  Mehrere Router oder Geräte für denselben Platz: `state` (und `options` für Faktor/Einheit)
+  in jedes `adapter`-need der Alternativen, z. B. UniFi `*.health.wan.rx_bytes-r` oder
+  FRITZ!Box (`tr-064`) `states.wanReceiveRate`. Gefunden wird, was läuft; Plätze, die nur
+  ein Adapter kann, fehlen beim anderen. Die Datenpunkte aus dem Adapter-Quellcode nehmen,
+  nicht raten.
 - Listen mit `many` und `groupBy: "room"`: eine Trennlinie je Raum. Fenster/Türen werden
   Kontaktzeilen, Rauch/Wasser Alarmzeilen, beide mit Batterie-Warnung. Seit Format 2.
 - Widgets, die ioBroker selbst lesen (`adapterstatus`, `scriptstatus`, `adapterlogs`,

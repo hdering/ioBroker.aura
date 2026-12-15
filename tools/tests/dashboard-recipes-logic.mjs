@@ -1017,6 +1017,50 @@ console.log('security, system and network pages');
         'Tuerklingelsensor 1',
     );
 
+    // The network page from UniFi or from a FRITZ!Box: one slot, each adapter its own datapoint.
+    {
+        const network = R.recipes.find((r) => r.id === 'network');
+        const fb = R.buildRecipeContext(
+            {
+                'system.adapter.tr-064.0': inst('tr-064.0'),
+                'tr-064.0.states.wanReceiveRate': st('number', { unit: 'B/s' }),
+                'tr-064.0.states.wanSendRate': st('number', { unit: 'B/s' }),
+                'tr-064.0.states.wanDownstreamMax': st('number', { unit: 'bit/s' }),
+                'tr-064.0.states.wanUpstreamMax': st('number', { unit: 'bit/s' }),
+                'tr-064.0.states.wanLinkStatus': st('string'),
+                'tr-064.0.states.externalIP': st('string'),
+            },
+            { devices: [] },
+        );
+        const fres = R.resolveRecipe(network, fb);
+        const fpage = R.buildRecipePage(network, fres, fb, grid);
+        const tiles = fpage.widgets.filter((w) => w.type === 'value');
+        eq(
+            'network on a FRITZ!Box: the six router tiles, rates in Mbit/s, the line in Mbit/s',
+            tiles.map((w) => [w.datapoint.replace('tr-064.0.states.', ''), w.options.valueFactor ?? 1]),
+            [
+                ['wanReceiveRate', 0.000008],
+                ['wanSendRate', 0.000008],
+                ['wanDownstreamMax', 0.000001],
+                ['wanUpstreamMax', 0.000001],
+                ['wanLinkStatus', 1],
+                ['externalIP', 1],
+            ],
+        );
+        eq('network on a FRITZ!Box: the UniFi-only slots are missing', slot(fres, 'latency').status, 'missing');
+        const upage = R.buildRecipePage(network, R.resolveRecipe(network, sctx), sctx, grid);
+        eq(
+            'network on UniFi: the same slot reads the UniFi datapoint with its factor',
+            upage.widgets.filter((w) => w.type === 'value').map((w) => [w.datapoint, w.options.valueFactor ?? 1]),
+            [
+                ['unifi.0.default.health.wan.rx_bytes-r', 0.000008],
+                ['unifi.0.default.health.wan.tx_bytes-r', 0.000008],
+                ['unifi.0.default.health.wlan.num_user', 1],
+                ['unifi.0.default.health.www.latency', 1],
+            ],
+        );
+    }
+
     const scripts = R.recipes.find((r) => r.id === 'scripts');
     const spage = R.buildRecipePage(scripts, R.resolveRecipe(scripts, sctx), sctx, grid);
     eq(

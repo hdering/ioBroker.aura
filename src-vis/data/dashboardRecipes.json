@@ -1620,19 +1620,48 @@
         },
         "sections": [
             {
-                "id": "contacts",
+                "id": "top",
                 "title": {
                     "de": "Fenster & Türen",
                     "en": "Windows & doors"
                 },
                 "icon": "DoorOpen",
                 "header": true,
-                "layout": "columns",
-                "columns": 2,
                 "subtitle": {
                     "de": "Jeder Kontakt einzeln, nach Raum · Rot: offen · Gelb: schwache Batterie",
                     "en": "Every contact on its own, by room · red: open · yellow: low battery"
                 },
+                "slots": [
+                    {
+                        "id": "lock",
+                        "label": {
+                            "de": "Haustür",
+                            "en": "Front door"
+                        },
+                        "need": {
+                            "kind": "device",
+                            "types": ["lock"]
+                        },
+                        "widget": "lock",
+                        "options": {
+                            "statusOnEdge": true
+                        },
+                        "layout": "compact",
+                        "height": 76,
+                        "span": 6
+                    }
+                ]
+            },
+            {
+                "id": "contacts",
+                "title": {
+                    "de": "Fenster & Türen",
+                    "en": "Windows & doors"
+                },
+                "icon": "DoorOpen",
+                "header": false,
+                "layout": "columns",
+                "columns": 2,
                 "slots": [
                     {
                         "id": "windows",
@@ -1663,23 +1692,6 @@
                         "groupBy": "room",
                         "widget": "list",
                         "icon": "DoorOpen"
-                    },
-                    {
-                        "id": "lock",
-                        "label": {
-                            "de": "Haustür",
-                            "en": "Front door"
-                        },
-                        "need": {
-                            "kind": "device",
-                            "types": ["lock"]
-                        },
-                        "widget": "lock",
-                        "options": {
-                            "statusOnEdge": true
-                        },
-                        "layout": "compact",
-                        "height": 76
                     }
                 ]
             }
@@ -2155,8 +2167,8 @@
             "en": "Network"
         },
         "description": {
-            "de": "UniFi: Clients, Internet-Durchsatz, Latenz und Speedtest.",
-            "en": "UniFi: clients, internet throughput, latency and speed test."
+            "de": "Internet, Durchsatz und Clients – von UniFi oder der FRITZ!Box (Adapter tr-064). Was nur einer liefert, fehlt beim anderen.",
+            "en": "Internet, throughput and clients – from UniFi or the FRITZ!Box (adapter tr-064). What only one of them provides is missing with the other."
         },
         "sections": [
             {
@@ -2166,70 +2178,30 @@
                     "en": "Now"
                 },
                 "icon": "Network",
-                "header": false,
+                "header": true,
+                "subtitle": {
+                    "de": "UniFi oder FRITZ!Box: was der Router liefert",
+                    "en": "UniFi or FRITZ!Box: what the router provides"
+                },
                 "slots": [
-                    {
-                        "id": "wlan-clients",
-                        "label": {
-                            "de": "WLAN-Clients",
-                            "en": "Wi-Fi clients"
-                        },
-                        "need": {
-                            "kind": "adapter",
-                            "adapters": ["unifi"]
-                        },
-                        "state": "*.health.wlan.num_user",
-                        "widget": "value",
-                        "icon": "mdi:wifi",
-                        "options": {
-                            "decimals": 0
-                        }
-                    },
-                    {
-                        "id": "lan-clients",
-                        "label": {
-                            "de": "LAN-Clients",
-                            "en": "LAN clients"
-                        },
-                        "need": {
-                            "kind": "adapter",
-                            "adapters": ["unifi"]
-                        },
-                        "state": "*.health.lan.num_user",
-                        "widget": "value",
-                        "icon": "mdi:ethernet",
-                        "options": {
-                            "decimals": 0
-                        }
-                    },
-                    {
-                        "id": "guests",
-                        "label": {
-                            "de": "Gäste",
-                            "en": "Guests"
-                        },
-                        "need": {
-                            "kind": "adapter",
-                            "adapters": ["unifi"]
-                        },
-                        "state": "*.health.wlan.num_guest",
-                        "widget": "value",
-                        "icon": "mdi:account-multiple-outline",
-                        "options": {
-                            "decimals": 0
-                        }
-                    },
                     {
                         "id": "wan-down",
                         "label": {
                             "de": "Internet ↓",
                             "en": "Internet ↓"
                         },
-                        "need": {
-                            "kind": "adapter",
-                            "adapters": ["unifi"]
-                        },
-                        "state": "*.health.wan.rx_bytes-r",
+                        "need": [
+                            {
+                                "kind": "adapter",
+                                "adapters": ["unifi"],
+                                "state": "*.health.wan.rx_bytes-r"
+                            },
+                            {
+                                "kind": "adapter",
+                                "adapters": ["tr-064"],
+                                "state": "states.wanReceiveRate"
+                            }
+                        ],
                         "widget": "value",
                         "icon": "mdi:download-network",
                         "options": {
@@ -2244,17 +2216,184 @@
                             "de": "Internet ↑",
                             "en": "Internet ↑"
                         },
-                        "need": {
-                            "kind": "adapter",
-                            "adapters": ["unifi"]
-                        },
-                        "state": "*.health.wan.tx_bytes-r",
+                        "need": [
+                            {
+                                "kind": "adapter",
+                                "adapters": ["unifi"],
+                                "state": "*.health.wan.tx_bytes-r"
+                            },
+                            {
+                                "kind": "adapter",
+                                "adapters": ["tr-064"],
+                                "state": "states.wanSendRate"
+                            }
+                        ],
                         "widget": "value",
                         "icon": "mdi:upload-network",
                         "options": {
                             "unit": "Mbit/s",
                             "valueFactor": 8e-6,
                             "decimals": 2
+                        }
+                    },
+                    {
+                        "id": "line-down",
+                        "label": {
+                            "de": "Bandbreite ↓",
+                            "en": "Bandwidth ↓"
+                        },
+                        "need": [
+                            {
+                                "kind": "adapter",
+                                "adapters": ["unifi"],
+                                "state": "*.health.www.xput_down"
+                            },
+                            {
+                                "kind": "adapter",
+                                "adapters": ["tr-064"],
+                                "state": "states.wanDownstreamMax",
+                                "options": {
+                                    "valueFactor": 1e-6
+                                }
+                            }
+                        ],
+                        "widget": "value",
+                        "icon": "mdi:speedometer",
+                        "options": {
+                            "unit": "Mbit/s",
+                            "decimals": 0
+                        }
+                    },
+                    {
+                        "id": "line-up",
+                        "label": {
+                            "de": "Bandbreite ↑",
+                            "en": "Bandwidth ↑"
+                        },
+                        "need": [
+                            {
+                                "kind": "adapter",
+                                "adapters": ["unifi"],
+                                "state": "*.health.www.xput_up"
+                            },
+                            {
+                                "kind": "adapter",
+                                "adapters": ["tr-064"],
+                                "state": "states.wanUpstreamMax",
+                                "options": {
+                                    "valueFactor": 1e-6
+                                }
+                            }
+                        ],
+                        "widget": "value",
+                        "icon": "mdi:speedometer-medium",
+                        "options": {
+                            "unit": "Mbit/s",
+                            "decimals": 0
+                        }
+                    },
+                    {
+                        "id": "www-status",
+                        "label": {
+                            "de": "Internet",
+                            "en": "Internet"
+                        },
+                        "need": [
+                            {
+                                "kind": "adapter",
+                                "adapters": ["unifi"],
+                                "state": "*.health.www.status"
+                            },
+                            {
+                                "kind": "adapter",
+                                "adapters": ["tr-064"],
+                                "state": "states.wanLinkStatus"
+                            }
+                        ],
+                        "widget": "value",
+                        "icon": "mdi:web-check"
+                    },
+                    {
+                        "id": "wan-ip",
+                        "label": {
+                            "de": "WAN-IP",
+                            "en": "WAN IP"
+                        },
+                        "need": [
+                            {
+                                "kind": "adapter",
+                                "adapters": ["unifi"],
+                                "state": "*.health.wan.wan_ip"
+                            },
+                            {
+                                "kind": "adapter",
+                                "adapters": ["tr-064"],
+                                "state": "states.externalIP"
+                            }
+                        ],
+                        "widget": "value",
+                        "icon": "mdi:ip-network"
+                    }
+                ]
+            },
+            {
+                "id": "clients",
+                "title": {
+                    "de": "Clients",
+                    "en": "Clients"
+                },
+                "icon": "Wifi",
+                "header": false,
+                "slots": [
+                    {
+                        "id": "wlan-clients",
+                        "label": {
+                            "de": "WLAN-Clients",
+                            "en": "Wi-Fi clients"
+                        },
+                        "need": {
+                            "kind": "adapter",
+                            "adapters": ["unifi"],
+                            "state": "*.health.wlan.num_user"
+                        },
+                        "widget": "value",
+                        "icon": "mdi:wifi",
+                        "options": {
+                            "decimals": 0
+                        }
+                    },
+                    {
+                        "id": "lan-clients",
+                        "label": {
+                            "de": "LAN-Clients",
+                            "en": "LAN clients"
+                        },
+                        "need": {
+                            "kind": "adapter",
+                            "adapters": ["unifi"],
+                            "state": "*.health.lan.num_user"
+                        },
+                        "widget": "value",
+                        "icon": "mdi:ethernet",
+                        "options": {
+                            "decimals": 0
+                        }
+                    },
+                    {
+                        "id": "guests",
+                        "label": {
+                            "de": "Gäste",
+                            "en": "Guests"
+                        },
+                        "need": {
+                            "kind": "adapter",
+                            "adapters": ["unifi"],
+                            "state": "*.health.wlan.num_guest"
+                        },
+                        "widget": "value",
+                        "icon": "mdi:account-multiple-outline",
+                        "options": {
+                            "decimals": 0
                         }
                     },
                     {
@@ -2265,9 +2404,9 @@
                         },
                         "need": {
                             "kind": "adapter",
-                            "adapters": ["unifi"]
+                            "adapters": ["unifi"],
+                            "state": "*.health.www.latency"
                         },
-                        "state": "*.health.www.latency",
                         "widget": "value",
                         "icon": "mdi:timer-outline",
                         "options": {
@@ -2279,53 +2418,6 @@
                                 [99999, "var(--accent-red)"]
                             ]
                         }
-                    }
-                ]
-            },
-            {
-                "id": "line",
-                "title": {
-                    "de": "Anschluss",
-                    "en": "Connection"
-                },
-                "icon": "Globe",
-                "header": false,
-                "slots": [
-                    {
-                        "id": "speed-down",
-                        "label": {
-                            "de": "Speedtest ↓",
-                            "en": "Speed test ↓"
-                        },
-                        "need": {
-                            "kind": "adapter",
-                            "adapters": ["unifi"]
-                        },
-                        "state": "*.health.www.xput_down",
-                        "widget": "value",
-                        "icon": "mdi:speedometer",
-                        "options": {
-                            "unit": "Mbit/s",
-                            "decimals": 0
-                        }
-                    },
-                    {
-                        "id": "speed-up",
-                        "label": {
-                            "de": "Speedtest ↑",
-                            "en": "Speed test ↑"
-                        },
-                        "need": {
-                            "kind": "adapter",
-                            "adapters": ["unifi"]
-                        },
-                        "state": "*.health.www.xput_up",
-                        "widget": "value",
-                        "icon": "mdi:speedometer-medium",
-                        "options": {
-                            "unit": "Mbit/s",
-                            "decimals": 0
-                        }
                     },
                     {
                         "id": "ping",
@@ -2335,43 +2427,15 @@
                         },
                         "need": {
                             "kind": "adapter",
-                            "adapters": ["unifi"]
+                            "adapters": ["unifi"],
+                            "state": "*.health.www.speedtest.ping"
                         },
-                        "state": "*.health.www.speedtest.ping",
                         "widget": "value",
                         "icon": "mdi:pulse",
                         "options": {
                             "unit": "ms",
                             "decimals": 0
                         }
-                    },
-                    {
-                        "id": "wan-ip",
-                        "label": {
-                            "de": "WAN-IP",
-                            "en": "WAN IP"
-                        },
-                        "need": {
-                            "kind": "adapter",
-                            "adapters": ["unifi"]
-                        },
-                        "state": "*.health.wan.wan_ip",
-                        "widget": "value",
-                        "icon": "mdi:ip-network"
-                    },
-                    {
-                        "id": "www-status",
-                        "label": {
-                            "de": "Internet",
-                            "en": "Internet"
-                        },
-                        "need": {
-                            "kind": "adapter",
-                            "adapters": ["unifi"]
-                        },
-                        "state": "*.health.www.status",
-                        "widget": "value",
-                        "icon": "mdi:web-check"
                     },
                     {
                         "id": "wlan-status",
@@ -2381,9 +2445,9 @@
                         },
                         "need": {
                             "kind": "adapter",
-                            "adapters": ["unifi"]
+                            "adapters": ["unifi"],
+                            "state": "*.health.wlan.status"
                         },
-                        "state": "*.health.wlan.status",
                         "widget": "value",
                         "icon": "mdi:wifi-check"
                     }
@@ -2396,6 +2460,7 @@
                     "en": "History"
                 },
                 "icon": "TrendingUp",
+                "header": false,
                 "slots": [
                     {
                         "id": "chart-down",
@@ -2403,14 +2468,21 @@
                             "de": "Download",
                             "en": "Download"
                         },
-                        "need": {
-                            "kind": "adapter",
-                            "adapters": ["unifi"]
-                        },
-                        "state": "*.health.wan.rx_bytes-r",
+                        "need": [
+                            {
+                                "kind": "adapter",
+                                "adapters": ["unifi"],
+                                "state": "*.health.wan.rx_bytes-r"
+                            },
+                            {
+                                "kind": "adapter",
+                                "adapters": ["tr-064"],
+                                "state": "states.wanReceiveRate"
+                            }
+                        ],
                         "widget": "chart",
                         "merge": "wan",
-                        "span": 2,
+                        "span": 3,
                         "icon": "mdi:chart-areaspline",
                         "options": {
                             "chartTitle": "Internet",
@@ -2424,11 +2496,18 @@
                             "de": "Upload",
                             "en": "Upload"
                         },
-                        "need": {
-                            "kind": "adapter",
-                            "adapters": ["unifi"]
-                        },
-                        "state": "*.health.wan.tx_bytes-r",
+                        "need": [
+                            {
+                                "kind": "adapter",
+                                "adapters": ["unifi"],
+                                "state": "*.health.wan.tx_bytes-r"
+                            },
+                            {
+                                "kind": "adapter",
+                                "adapters": ["tr-064"],
+                                "state": "states.wanSendRate"
+                            }
+                        ],
                         "widget": "chart",
                         "merge": "wan",
                         "options": {
@@ -2444,12 +2523,12 @@
                         },
                         "need": {
                             "kind": "adapter",
-                            "adapters": ["unifi"]
+                            "adapters": ["unifi"],
+                            "state": "*.health.wlan.num_user"
                         },
-                        "state": "*.health.wlan.num_user",
                         "widget": "chart",
                         "merge": "clients",
-                        "span": 2,
+                        "span": 3,
                         "icon": "mdi:chart-line",
                         "options": {
                             "chartTitle": "Clients",
@@ -2467,35 +2546,15 @@
                         },
                         "need": {
                             "kind": "adapter",
-                            "adapters": ["unifi"]
+                            "adapters": ["unifi"],
+                            "state": "*.health.lan.num_user"
                         },
-                        "state": "*.health.lan.num_user",
                         "widget": "chart",
                         "merge": "clients",
                         "options": {
                             "decimals": 0,
                             "step": true,
                             "color": "#3b82f6"
-                        }
-                    },
-                    {
-                        "id": "chart-latency",
-                        "label": {
-                            "de": "Latenz",
-                            "en": "Latency"
-                        },
-                        "need": {
-                            "kind": "adapter",
-                            "adapters": ["unifi"]
-                        },
-                        "state": "*.health.www.latency",
-                        "widget": "chart",
-                        "span": 2,
-                        "icon": "mdi:timer-outline",
-                        "options": {
-                            "unit": "ms",
-                            "decimals": 0,
-                            "color": "#ef4444"
                         }
                     }
                 ]
