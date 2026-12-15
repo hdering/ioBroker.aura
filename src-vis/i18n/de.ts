@@ -8644,6 +8644,7 @@ export const de = {
     'recipeAssist.button': 'Seiten-Assistent',
     'recipeAssist.buttonHint': 'Fertige Seiten aus Vorlagen: Start, Energie, je Raum – gefüllt mit deinen Geräten',
     'recipeAssist.newsHint': 'Neue oder geänderte Vorlagen: {n}',
+    'recipeAssist.newsBadge': '{n} neu',
     'recipeAssist.freshNew': 'Neu',
     'recipeAssist.freshChanged': 'Geändert',
     'recipeAssist.title': 'Seiten-Assistent',

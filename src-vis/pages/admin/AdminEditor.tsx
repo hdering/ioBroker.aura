@@ -2133,17 +2133,16 @@ export function AdminEditor() {
                         border: '1px solid var(--app-border)',
                     }}
                 >
-                    <span className="relative inline-flex">
-                        <LayoutTemplate size={15} />
-                        {recipeNews.length > 0 && (
-                            <span
-                                data-aura-recipe-news={recipeNews.length}
-                                className="absolute -top-1 -right-1 w-2 h-2 rounded-full"
-                                style={{ background: 'var(--accent)', boxShadow: '0 0 0 2px var(--app-bg)' }}
-                            />
-                        )}
-                    </span>{' '}
-                    {t('recipeAssist.button')}
+                    <LayoutTemplate size={15} /> {t('recipeAssist.button')}
+                    {recipeNews.length > 0 && (
+                        <span
+                            data-aura-recipe-news={recipeNews.length}
+                            className="px-1.5 rounded-full text-[11px] font-semibold leading-[18px] whitespace-nowrap"
+                            style={{ background: 'var(--accent)', color: '#fff' }}
+                        >
+                            {t('recipeAssist.newsBadge', { n: recipeNews.length })}
+                        </span>
+                    )}
                     <span
                         className="px-1.5 rounded text-[10px] font-semibold uppercase leading-4"
                         style={{

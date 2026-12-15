@@ -8573,6 +8573,7 @@ export const en: Record<TranslationKey, string> = {
     'recipeAssist.button': 'Page assistant',
     'recipeAssist.buttonHint': 'Finished pages from templates: home, energy, one per room – filled with your devices',
     'recipeAssist.newsHint': 'New or changed templates: {n}',
+    'recipeAssist.newsBadge': '{n} new',
     'recipeAssist.freshNew': 'New',
     'recipeAssist.freshChanged': 'Changed',
     'recipeAssist.title': 'Page assistant',
