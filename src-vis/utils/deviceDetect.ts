@@ -7,6 +7,14 @@
  * enums); output is one entry per physical device with every detected part, e.g. an
  * Aqara sensor in a channel → `temperature {ACTUAL, SECOND, BATTERY}` + `pressure`.
  *
+ * Precedence (agreed in discussion #1105, capability model by oweitman):
+ *   1. `declared` — `common.capability` on a channel or state, once adapters set it; wins.
+ *   2. `profile`  — Aura's device database (channel-type rules, model profiles, #1098).
+ *   3. `inferred` — type-detector pattern guessing as the last resort.
+ * New detection paths slot into this order; results should carry their origin so the
+ * assistant can show how certain a suggestion is. Once the capability names settle, the
+ * device database emits them in that format.
+ *
  * Pure: no stores, no React, no socket — it is bundled for the adapter as well.
  * Detection runs once when a device is inserted; nothing here is evaluated at render time.
  */
