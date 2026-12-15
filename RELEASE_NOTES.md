@@ -21,3 +21,4 @@
 - feat: Grid - new option "Centre grid": on screens wider than the layout the widgets sit in the middle instead of on the left; the editor stays left-aligned (#1104)
 - feat: Control centre - new widget lists every timer and countdown of the dashboard in one place, whatever tab, popup or device card it sits on: next switching, on/off switch, start/pause/stop and +5 min for countdowns, grouping by kind, room or place, tap to jump to the widget (#1096)
 - feat: Timer - announcements per event can also be written to datapoints ("Output to datapoints" as in Admin > Announcements), e.g. an Alexa `Commands.speak`, `sayit.0.tts.text` or a Sonos speaker, with volume and optionally only there (#918)
+- feat: Announcements - "Find speakers" next to "Output to datapoints" lists Alexa devices by name, Sonos speakers, SayIt and other `media.tts` datapoints to tick on and off; a free datapoint still works (Admin > Announcements and Timer, #918)

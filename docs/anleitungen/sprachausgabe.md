@@ -153,7 +153,7 @@ Meldungen mit `"speak": true` liest das Gerät vor, das sie anzeigt: Titel, dann
 
 ### Ausgabe an Lautsprecher (Sonos, SayIt …)
 
-**Ausgabe an Datenpunkte**: Der fertige Text wird in jeden eingetragenen Datenpunkt geschrieben (ohne ack).
+**Ausgabe an Datenpunkte**: Der fertige Text wird in jeden eingetragenen Datenpunkt geschrieben (ohne ack). **Lautsprecher suchen** findet Alexa, Sonos, SayIt und andere Datenpunkte mit Rolle `media.tts` zum Antippen; ein freier Datenpunkt geht weiterhin.
 
 | Ziel | Datenpunkt |
 | --- | --- |

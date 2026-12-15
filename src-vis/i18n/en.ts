@@ -6968,6 +6968,9 @@ export const en: Record<TranslationKey, string> = {
     'cfg.message.viewHint': 'Renders a ready-made view with widgets — replaces text/HTML/image.',
     'cfg.message.width': 'Width (px)',
     'cfg.announceOut.add': 'Add datapoint',
+    'cfg.announceOut.detect': 'Find speakers',
+    'cfg.announceOut.filter': 'Filter by name, room, adapter …',
+    'cfg.announceOut.noSpeakers': 'No speakers found (Alexa, Sonos, SayIt or role media.tts). Enter a datapoint below by hand.',
     'cfg.announceOut.dp': 'Datapoint',
     'cfg.announceOut.first': 'Enter a datapoint first.',
     'cfg.announceOut.hint':

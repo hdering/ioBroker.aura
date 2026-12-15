@@ -331,6 +331,109 @@ async function mountTimer(options) {
         JSON.stringify(offCfg),
     );
 }
+{
+    // Lautsprecher suchen: Alexa / Sonos / SayIt from the object view, tick on and off.
+    const st = (id, role, extra = {}) => ({
+        id,
+        value: {
+            _id: id,
+            type: 'state',
+            common: { name: id.split('.').pop(), role, type: 'string', write: true, ...extra },
+        },
+    });
+    await page.evaluate((v) => window.__auraShot.mockObjectView(v), {
+        state: [
+            st('alexa2.0.Echo-Devices.G0922J0624540TWT.Commands.speak', 'media.tts'),
+            st('alexa2.0.Echo-Devices.G090L90971520APK.Commands.speak', 'media.tts'),
+            st('sonos.0.root.192_168_1_10.tts', 'media.tts'),
+            st('sayit.0.tts.text', 'media.tts'),
+            st('hue.0.light.on', 'switch', { type: 'boolean' }),
+        ],
+        device: [
+            {
+                id: 'alexa2.0.Echo-Devices.G0922J0624540TWT',
+                value: {
+                    _id: 'alexa2.0.Echo-Devices.G0922J0624540TWT',
+                    type: 'device',
+                    common: { name: 'Wohnzimmer' },
+                },
+            },
+            {
+                id: 'alexa2.0.Echo-Devices.G090L90971520APK',
+                value: { _id: 'alexa2.0.Echo-Devices.G090L90971520APK', type: 'device', common: { name: 'Keller' } },
+            },
+        ],
+        channel: [],
+    });
+    n++;
+    const id = `w-tm-${n}`;
+    await page.evaluate(
+        ([id]) => {
+            window.__auraShot.unfoldSections();
+            window.__auraShot.showWidgets([
+                {
+                    id,
+                    type: 'timer',
+                    title: 'Müll',
+                    gridPos: { x: 0, y: 0, w: 10, h: 10 },
+                    options: { stateBaseId: `aura.0.timers.t918${id}`, events: [], allowEventAnnounce: true },
+                },
+            ]);
+        },
+        [id],
+    );
+    await page.evaluate(() => window.__auraShot.setEditMode(true));
+    await page.waitForTimeout(400);
+    const cardEl = page.locator(`.aura-widget-${id}`).first();
+    await cardEl.hover();
+    await cardEl.locator('.aura-edit-chrome button').first().click();
+    await page.locator('button:text-is("Bearbeiten")').click();
+    const dlg = page.locator('.aura-widget-edit-modal');
+    await dlg.waitFor();
+    await dlg.evaluate((el) => el.querySelectorAll('details').forEach((d) => (d.open = true)));
+    await dlg.locator('[data-aura-speaker-search]').click();
+    const listEl = dlg.locator('[data-aura-speaker-list]');
+    await listEl.waitFor();
+    const labels = await listEl.locator('button[data-speaker-dp]').allInnerTexts();
+    check(
+        'speaker search lists Alexa by name, Sonos, SayIt — not the switch',
+        labels.length === 4 &&
+            /Keller/.test(labels[0]) &&
+            /Wohnzimmer/.test(labels[1]) &&
+            /Sonos/.test(labels[2]) &&
+            /SayIt/.test(labels[3]),
+        labels.join(' | '),
+    );
+    const alexa = 'alexa2.0.Echo-Devices.G0922J0624540TWT.Commands.speak';
+    await listEl.locator(`button[data-speaker-dp="${alexa}"]`).click();
+    await listEl.locator('button[data-speaker-dp="sayit.0.tts.text"]').click();
+    await page.waitForTimeout(200);
+    let opts = await page.evaluate((w) => window.__auraShot.widgetOptions(w), id);
+    check(
+        'ticking adds the datapoints',
+        JSON.stringify(opts.announceOutputs) === JSON.stringify([{ dp: alexa }, { dp: 'sayit.0.tts.text' }]),
+        JSON.stringify(opts.announceOutputs),
+    );
+    check(
+        'the row names the device',
+        (await dlg.locator('[data-aura-output-label]').first().innerText()) === 'Alexa · Wohnzimmer',
+        await dlg
+            .locator('[data-aura-output-label]')
+            .first()
+            .innerText()
+            .catch(() => ''),
+    );
+    await listEl.locator(`button[data-speaker-dp="${alexa}"]`).click();
+    await page.waitForTimeout(200);
+    opts = await page.evaluate((w) => window.__auraShot.widgetOptions(w), id);
+    check(
+        'ticking again removes it',
+        JSON.stringify(opts.announceOutputs) === JSON.stringify([{ dp: 'sayit.0.tts.text' }]),
+        JSON.stringify(opts.announceOutputs),
+    );
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => window.__auraShot.setEditMode(false));
+}
 
 check('no page errors', pageErrors.length === 0, pageErrors.join(' | '));
 

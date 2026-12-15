@@ -7030,6 +7030,9 @@ export const de = {
     'cfg.message.viewHint': 'Rendert eine fertige View mit Widgets — ersetzt Text/HTML/Bild.',
     'cfg.message.width': 'Breite (px)',
     'cfg.announceOut.add': 'Datenpunkt hinzufügen',
+    'cfg.announceOut.detect': 'Lautsprecher suchen',
+    'cfg.announceOut.filter': 'Filtern nach Name, Raum, Adapter …',
+    'cfg.announceOut.noSpeakers': 'Keine Lautsprecher gefunden (Alexa, Sonos, SayIt oder Rolle media.tts). Datenpunkt unten von Hand eintragen.',
     'cfg.announceOut.dp': 'Datenpunkt',
     'cfg.announceOut.first': 'Erst einen Datenpunkt eintragen.',
     'cfg.announceOut.hint':

@@ -100,6 +100,8 @@ Ein Ereignis kann beim Auslösen etwas ansagen — z. B. täglich 7:00 „Die M�
 
 **Ausgabe an Datenpunkte** im Widget-Editor, wie in **Admin → Ansagen**: Der fertige Text wird in jeden eingetragenen Datenpunkt geschrieben (ohne ack).
 
+**Lautsprecher suchen** listet alle gefundenen Alexa-Geräte (mit Namen aus der Alexa-App), Sonos-Lautsprecher, SayIt-Instanzen und jeden anderen beschreibbaren Datenpunkt mit Rolle `media.tts`. Antippen fügt ihn hinzu, nochmal antippen entfernt ihn. Ein freier Datenpunkt geht weiterhin über **Datenpunkt hinzufügen**.
+
 | Ziel | Datenpunkt |
 | --- | --- |
 | Alexa | `alexa2.0.Echo-Devices.<Seriennummer>.Commands.speak` |
