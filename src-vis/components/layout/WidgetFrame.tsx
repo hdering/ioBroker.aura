@@ -17,6 +17,7 @@ import { useT, t, keyLabel, type TranslationKey } from '../../i18n';
 import { PERIOD_VALUES } from '../../hooks/usePeriodConsumption';
 import { RangeChipsEditor } from '../config/RangeChipsEditor';
 import { RANGE_UNITS, rangeKey, type RangeUnit } from '../../utils/rangeChips';
+import { dropForeignOptions } from '../../utils/foreignOptions';
 import { isCopyDragModifier } from '../../utils/platformKeys';
 import { lastChangeTs } from '../../utils/subDpStamp';
 import { LastChangeSourcePicker } from '../config/LastChangeSourcePicker';
@@ -22446,7 +22447,13 @@ function WidgetFrameInner({
                                     ...typePatch,
                                     ...titlePatch,
                                     datapoint: id,
-                                    options: { ...config.options, ...unitPatch, ...scalePatch },
+                                    // A type switch leaves the old type's datapoint options behind
+                                    // (chips of a copied mediaplayer on a value widget) — drop them.
+                                    options: dropForeignOptions(effectiveType, {
+                                        ...config.options,
+                                        ...unitPatch,
+                                        ...scalePatch,
+                                    }),
                                 };
                                 onConfigChange(updatedConfig);
                                 // Auto-fill secondary DPs (actualDatapoint, batteryDp, unreachDp …)
@@ -22549,7 +22556,10 @@ function WidgetFrameInner({
                                                 ...updatedConfig,
                                                 type: upgrade.template.widgetType,
                                                 datapoint: upgrade.mainDpId,
-                                                options: { ...updatedConfig.options, ...upgradeOptions },
+                                                options: dropForeignOptions(upgrade.template.widgetType, {
+                                                    ...updatedConfig.options,
+                                                    ...upgradeOptions,
+                                                }),
                                             });
                                         }
                                     })

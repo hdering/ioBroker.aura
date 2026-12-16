@@ -13,6 +13,7 @@ import type { WidgetConfig } from '../types';
 import { collectWidgetSites, forEachDpField, formatDpPath } from '../utils/dpRefs';
 import { deviceCardVars } from '../utils/deviceCard';
 import { substituteWidget } from '../utils/popupPlaceholders';
+import { isForeignOption } from '../utils/foreignOptions';
 
 export interface BrokenRef {
     widgetId: string;
@@ -90,7 +91,12 @@ function collectRefs(widget: WidgetConfig, location: string, routeTo: string | u
         });
     };
 
-    forEachDpField(widget, (path, value) => push(formatDpPath(path), value));
+    forEachDpField(widget, (path, value) => {
+        // A leftover of another widget type (copied mediaplayer chips on a value widget)
+        // is never read — and the editor has no field to fix it in.
+        if (path[0] === 'options' && typeof path[1] === 'string' && isForeignOption(widget.type, path[1])) return;
+        push(formatDpPath(path), value);
+    });
     return refs;
 }
 
