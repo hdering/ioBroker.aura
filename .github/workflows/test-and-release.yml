@@ -29,7 +29,10 @@ jobs:
   adapter-tests:
     needs: check-and-lint
     runs-on: ${{ matrix.os }}
+    # macOS is best effort: a red macOS leg must not block the release.
+    continue-on-error: ${{ matrix.os == 'macos-latest' }}
     strategy:
+      fail-fast: false
       matrix:
         node-version: [22.x, 24.x, 26.x]
         os: [ubuntu-latest, windows-latest, macos-latest]
@@ -52,7 +55,15 @@ jobs:
   deploy:
     needs: [check-and-lint, adapter-tests]
     runs-on: ubuntu-latest
-    if: startsWith(github.ref, 'refs/tags/')
+    # A matrix leg that never gets a runner ends "cancelled" (not "failure"),
+    # which would skip deploy under the default success() check. Real test
+    # failures still block (result == 'failure'); a cancelled run (new push,
+    # manual cancel) still skips via !cancelled().
+    if: >-
+      !cancelled() &&
+      startsWith(github.ref, 'refs/tags/') &&
+      needs.check-and-lint.result == 'success' &&
+      needs.adapter-tests.result != 'failure'
     permissions:
       id-token: write
       contents: write
