@@ -308,8 +308,9 @@ export function AdminAutomations() {
             <div>
                 <AdminPageTitle>Schaltzentrale</AdminPageTitle>
                 <AdminPageSubtitle>
-                    Skripte für das Widget „Schaltzentrale“ freigeben und Zeitschaltuhren oder Countdowns ohne Widget
-                    anlegen. Änderungen werden sofort gespeichert.
+                    {
+                        'Skripte für das Widget „Schaltzentrale“ freigeben und Zeitschaltuhren oder Countdowns ohne Widget anlegen. Änderungen werden sofort gespeichert.'
+                    }
                 </AdminPageSubtitle>
             </div>
 
@@ -342,7 +343,7 @@ export function AdminAutomations() {
                 <div className="rounded-xl divide-y" style={cardStyle} data-testid="automation-items">
                     {cfg.items.length === 0 && (
                         <p className="text-xs px-3 py-3" style={{ color: 'var(--text-secondary)' }}>
-                            Noch keine. Sie erscheinen in der Schaltzentrale unter „ohne Widget“.
+                            {'Noch keine. Sie erscheinen in der Schaltzentrale unter „ohne Widget“.'}
                         </p>
                     )}
                     {cfg.items.map((w) => {
@@ -408,8 +409,9 @@ export function AdminAutomations() {
                     </span>
                 </div>
                 <p className="text-xs mb-3" style={{ color: 'var(--text-secondary)' }}>
-                    Freigegebene Skripte lassen sich in der Schaltzentrale ein- und ausschalten. „Alle pausieren“ stoppt
-                    die laufenden und startet danach genau diese wieder.
+                    {
+                        'Freigegebene Skripte lassen sich in der Schaltzentrale ein- und ausschalten. „Alle pausieren“ stoppt die laufenden und startet danach genau diese wieder.'
+                    }
                 </p>
                 <div className="relative mb-2">
                     <Search
