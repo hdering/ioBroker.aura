@@ -232,6 +232,20 @@ export interface TimerEvent {
     value?: string; // per-event override — only honored when allowEventValue is on
     announce?: string; // text or sound file announced when the event fires ([[id]] = a value); only with allowEventAnnounce (#918)
     announceClients?: string[]; // devices that announce it — set to the device that saved the event; ignored with announceTarget 'all'
+    /**
+     * Only switch when these hold at the moment of the event (#1107) — same clauses as
+     * the widget conditions, checked by the adapter. Not met = the event is left out.
+     * Only honored when allowEventConditions is on. The end of a range has no own
+     * condition: it is left out exactly when its start was.
+     */
+    conditions?: TimerEventConditions;
+}
+
+/** Conditions of a timer event (#1107): clauses with AND / OR and brackets as in ClauseList. */
+export interface TimerEventConditions {
+    /** The clauses, as in the widget conditions; a datapoint without a value fails its clause. */
+    clauses: ConditionClause[];
+    logic?: 'AND' | 'OR'; // fallback join of clauses without their own `join`, default AND
 }
 
 /**
@@ -249,6 +263,7 @@ export interface TimerWidgetOptions {
     value?: string; // value written (parsed to bool/number/string)
     allowEventValue?: boolean; // when true, frontend modal shows per-event value field (overrides widget value)
     allowEventAnnounce?: boolean; // event popup offers an announcement per event; a timer may then run without targetDp (#918)
+    allowEventConditions?: boolean; // event popup offers conditions per event, the adapter checks them (#1107)
     announceTarget?: 'device' | 'all'; // device (default) = where the event was saved, all = every device
     announceOutputs?: { dp: string; volume?: number }[]; // the text also goes into these DPs (Alexa Commands.speak, sayit.0.tts.text, Sonos tts), volume → "80;Text"
     announceNoDevices?: boolean; // only announceOutputs speak, no Aura device

@@ -55,6 +55,7 @@ export interface TimerConfigPayload {
     value?: string; // widget-level: what to write (parsed bool/number/string)
     allowEventValue?: boolean; // when true, backend honors per-event ev.value overrides
     allowEventAnnounce?: boolean; // when true, backend announces ev.announce (#918)
+    allowEventConditions?: boolean; // when true, backend checks ev.conditions at the event (#1107)
     announceTarget?: 'device' | 'all'; // device = ev.announceClients, all = every device
     announceOutputs?: { dp: string; volume?: number }[]; // text also into these DPs: Alexa, SayIt, Sonos (#918)
     announceNoDevices?: boolean; // only the announceOutputs speak, no Aura device

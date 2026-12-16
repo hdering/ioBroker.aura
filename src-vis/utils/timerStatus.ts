@@ -29,13 +29,17 @@ const timerDe = deFallback({
     'timerStatus.afterException': 'nach Ausnahme',
     'timerStatus.reapplied': 'neu angewendet',
     'timerStatus.rangeEnd': 'Ende Zeitraum',
+    'timerStatus.skipped': 'übersprungen – Bedingung nicht erfüllt',
+    'timerStatus.conditional': 'nur wenn Bedingung erfüllt',
+    'timerStatus.skippedShort': 'übersprungen',
     'timerStatus.onCount': '{on}/{total} ein',
     'timerStatus.paused': 'Pausiert',
     'timerStatus.autoOn': 'Automatik an',
     'timerStatus.autoOff': 'Automatik aus',
 });
 
-export type TimerRunSource = 'event' | 'range-end' | 'exception' | 'restore' | 'reapply';
+/** `skipped`: timers.<id>.lastSkip — an event left out because its condition did not hold (#1107). */
+export type TimerRunSource = 'event' | 'range-end' | 'exception' | 'restore' | 'reapply' | 'skipped';
 
 export interface TimerRun {
     ts: number;
@@ -43,6 +47,8 @@ export interface TimerRun {
     label: string | null;
     value: boolean | number | string | null;
     source: TimerRunSource;
+    /** nextRun of an event with conditions: whether it switches is only decided then (#1107). */
+    conditional?: boolean;
 }
 
 /** Parse the JSON of timers.<id>.lastRun / .nextRun; null for '' or anything malformed. */
@@ -66,11 +72,12 @@ export function parseTimerRun(raw: unknown): TimerRun | null {
         eventId: typeof r.eventId === 'string' ? r.eventId : null,
         label: typeof r.label === 'string' && r.label ? r.label : null,
         value: typeof v === 'boolean' || typeof v === 'number' || typeof v === 'string' ? v : null,
-        source: (['event', 'range-end', 'exception', 'restore', 'reapply'] as const).includes(
+        source: (['event', 'range-end', 'exception', 'restore', 'reapply', 'skipped'] as const).includes(
             r.source as TimerRunSource,
         )
             ? (r.source as TimerRunSource)
             : 'event',
+        ...(r.conditional === true ? { conditional: true } : {}),
     };
 }
 
@@ -166,9 +173,22 @@ export function runSourceText(run: TimerRun, t: Translate = timerDe): string {
             return t('timerStatus.reapplied');
         case 'range-end':
             return t('timerStatus.rangeEnd');
+        case 'skipped':
+            return t('timerStatus.skipped');
         default:
+            if (run.conditional) return t('timerStatus.conditional');
             return '';
     }
+}
+
+/**
+ * What the status line calls the last switching: the event left out for its
+ * condition (lastSkip, #1107) when that came after the last write, else lastRun.
+ * The "set by hand" check keeps using lastRun — a skip wrote nothing.
+ */
+export function latestRun(lastRun: TimerRun | null, lastSkip: TimerRun | null): TimerRun | null {
+    if (lastSkip && (!lastRun || lastSkip.ts > lastRun.ts)) return lastSkip;
+    return lastRun;
 }
 
 /** "07:00 → Ein" (+ " · Urlaub"), for the status line and tooltips. */
@@ -215,16 +235,21 @@ export function timerTargets(options: Record<string, unknown> | undefined): stri
 export function timerRunIds(
     options: Record<string, unknown> | undefined,
     ns: string,
-): { lastRunId: string; nextRunId: string } {
+): { lastRunId: string; lastSkipId: string; nextRunId: string } {
     const base = typeof options?.stateBaseId === 'string' ? options.stateBaseId : '';
     const key = base.split('.').pop() || '';
-    if (!key) return { lastRunId: '', nextRunId: '' };
-    return { lastRunId: `${ns}.timers.${key}.lastRun`, nextRunId: `${ns}.timers.${key}.nextRun` };
+    if (!key) return { lastRunId: '', lastSkipId: '', nextRunId: '' };
+    return {
+        lastRunId: `${ns}.timers.${key}.lastRun`,
+        lastSkipId: `${ns}.timers.${key}.lastSkip`,
+        nextRunId: `${ns}.timers.${key}.nextRun`,
+    };
 }
 
 /** "06:30 → Ein" — the folded header has no room for the reason. */
 export function formatRunShort(run: TimerRun, meta?: TargetMeta, now?: number, t: Translate = timerDe): string {
     const head = formatRunTime(run.ts, now, t);
+    if (run.source === 'skipped') return `${head} ${t('timerStatus.skippedShort')}`;
     return run.value === null ? head : `${head} → ${formatTimerValue(run.value, meta, t)}`;
 }
 
@@ -259,6 +284,8 @@ export interface TimerHeaderInput {
     primaryVal?: unknown;
     primaryLc?: number;
     lastRun: TimerRun | null;
+    /** Event left out last for its condition (timers.<id>.lastSkip, #1107). */
+    lastSkip?: TimerRun | null;
     nextRun: TimerRun | null;
     /** Master switch of the timer. */
     enabled: boolean;
@@ -295,10 +322,14 @@ export function timerHeaderValue(key: string, input: TimerHeaderInput): TimerHea
             if (!input.nextRun) return null;
             return { text: formatRunShort(input.nextRun, input.meta, input.now, t), icon: 'lucide:clock' };
         }
-        case 'timer:last':
-            return input.lastRun
-                ? { text: formatRunShort(input.lastRun, input.meta, input.now, t), icon: 'lucide:check' }
-                : null;
+        case 'timer:last': {
+            const last = latestRun(input.lastRun, input.lastSkip ?? null);
+            if (!last) return null;
+            return {
+                text: formatRunShort(last, input.meta, input.now, t),
+                icon: last.source === 'skipped' ? 'lucide:ban' : 'lucide:check',
+            };
+        }
         case 'timer:enabled':
             return input.enabled
                 ? { text: t('timerStatus.autoOn'), color: 'var(--accent-green)' }

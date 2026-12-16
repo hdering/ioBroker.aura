@@ -180,6 +180,7 @@ export function TimerConfig({ config, onConfigChange }: Props) {
     const value = (o.value as string | undefined) ?? 'true';
     const allowEventValue = o.allowEventValue === true;
     const allowEventAnnounce = o.allowEventAnnounce === true;
+    const allowEventConditions = o.allowEventConditions === true;
     const announceTarget = o.announceTarget === 'all' ? 'all' : 'device';
     const announceOutputs = o.announceOutputs as AnnouncementOutput[] | undefined;
     const announceNoDevices = o.announceNoDevices === true;
@@ -508,6 +509,29 @@ export function TimerConfig({ config, onConfigChange }: Props) {
                                 <span
                                     className="absolute top-0.5 w-3 h-3 bg-white rounded-full shadow transition-transform"
                                     style={{ left: allowEventValue ? '14px' : '2px' }}
+                                />
+                            </button>
+                        </div>
+                        <div className="flex items-center justify-between pt-1">
+                            <div className="min-w-0 pr-2">
+                                <p className="text-[11px]" style={{ color: 'var(--text-primary)' }}>
+                                    {t('cfg.timer.allowConditions')}
+                                </p>
+                                <p className={hintCls} style={hintStyle}>
+                                    {t('cfg.timer.allowConditionsHint')}
+                                </p>
+                            </div>
+                            <button
+                                onClick={() =>
+                                    setOpts({ allowEventConditions: allowEventConditions ? undefined : true })
+                                }
+                                className="relative w-7 h-4 rounded-full transition-colors shrink-0"
+                                style={{ background: allowEventConditions ? 'var(--accent)' : 'var(--app-border)' }}
+                                data-field="allowEventConditions"
+                            >
+                                <span
+                                    className="absolute top-0.5 w-3 h-3 bg-white rounded-full shadow transition-transform"
+                                    style={{ left: allowEventConditions ? '14px' : '2px' }}
                                 />
                             </button>
                         </div>

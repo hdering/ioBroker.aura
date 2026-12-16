@@ -63,3 +63,10 @@ export { forEachDpField } from '../../src-vis/utils/dpRefs';
 export { extractTemplateDpRefs } from '../../src-vis/utils/htmlTemplate';
 export { hostsGroupDef } from '../../src-vis/utils/groupTypes';
 export { buildPopupSubMap, dpVarMap, substituteWidget } from '../../src-vis/utils/popupPlaceholders';
+// Zeitschaltuhr: conditions per event, checked by the adapter at the event (#1107).
+export {
+    timerEventClauses,
+    timerEventHasConditions,
+    timerConditionDps,
+    timerConditionsMet,
+} from '../../src-vis/utils/timerCondition';

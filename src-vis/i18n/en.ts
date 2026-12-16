@@ -4760,6 +4760,13 @@ export const en: Record<TranslationKey, string> = {
         'Text or sound file, announced on all devices. [[datapoint ID]] = value of a datapoint. Empty = no announcement.',
     'timer.announceHintDevice':
         'Text or sound file, announced on this device. [[datapoint ID]] = value of a datapoint. Empty = no announcement.',
+    'timer.conditions': 'Only run if …',
+    'timer.conditionAdd': 'Add condition',
+    'timer.conditionsHint':
+        'Checked at the moment of the event. If the condition is not met then, the event is left out. No condition = always switches.',
+    'timer.conditionsHintRange':
+        'Checked at the start of the period. If the condition is not met then, start and end are left out. No condition = always switches.',
+    'timer.conditionsWith': 'Only if: {text}',
     'timer.holidays': 'Holidays',
     'timer.special.flagNotice':
         'This datapoint only reports whether <b>today</b> is a {kind} (currently: <b>{state}</b>). It is set by an adapter or script and cannot be edited here.',
@@ -5168,6 +5175,9 @@ export const en: Record<TranslationKey, string> = {
     'timerStatus.tomorrow': 'tomorrow {time}',
     'timerStatus.afterException': 'after exception',
     'timerStatus.reapplied': 're-applied',
+    'timerStatus.skipped': 'skipped – condition not met',
+    'timerStatus.skippedShort': 'skipped',
+    'timerStatus.conditional': 'only if condition is met',
     'timerStatus.rangeEnd': 'end of period',
     'timerStatus.onCount': '{on}/{total} on',
     'timerStatus.paused': 'Paused',
@@ -6992,6 +7002,9 @@ export const en: Record<TranslationKey, string> = {
     'cfg.timer.allowAnnounce': 'Announcement per event',
     'cfg.timer.allowAnnounceHint':
         'An “Announcement” field in the event popup (text or sound file), spoken when the event fires. This makes the timer work without a target datapoint too.',
+    'cfg.timer.allowConditions': 'Allow conditions per event',
+    'cfg.timer.allowConditionsHint':
+        'Conditions can be set in the event popup, e.g. “only if someone is home”. The adapter checks them at the moment of the event. Switched off, existing conditions do not apply.',
     'cfg.timer.allowEventValue': 'Allow value per event',
     'cfg.timer.allowEventValueHint': 'The user may set an own value per event (overrides the default value).',
     'cfg.timer.announceAll': 'all devices',

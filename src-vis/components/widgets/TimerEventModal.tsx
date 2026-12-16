@@ -12,6 +12,7 @@ import type { TimerEvent, TimerWeekday, TimerTrigger, TimerFilter, TimerAstroEve
 import { usePortalTarget, usePortalThemeVars } from '../../contexts/PortalTargetContext';
 import { DateTimeInput } from '../common/DateTimeInput';
 import { useT, type TranslationKey } from '../../i18n';
+import { ClauseList, newClause } from '../config/ConditionEditor';
 
 interface Props {
     initial: TimerEvent;
@@ -21,6 +22,8 @@ interface Props {
     defaultValue?: string;
     /** Admin opt-in (allowEventAnnounce, #918): an announcement per event. `all` = every device, else the one saving it. */
     announce?: { clientId: string; all: boolean };
+    /** Admin opt-in (allowEventConditions, #1107): switch only when conditions hold. */
+    allowConditions?: boolean;
     onSave: (ev: TimerEvent) => void;
     onCancel: () => void;
     onDelete?: () => void; // only shown when editing an existing event
@@ -91,6 +94,15 @@ function freshTrigger(kind: TimerTrigger['kind']): TimerTrigger {
     return { kind: 'range', fromIso: isoNow, toIso: isoEnd };
 }
 
+/** The event as saved: condition rows without a datapoint are dropped, no rows = no conditions (#1107). */
+function withConditions(ev: TimerEvent, allow: boolean | undefined): TimerEvent {
+    if (!allow) return ev;
+    const { conditions, ...rest } = ev;
+    const clauses = (conditions?.clauses ?? []).filter((c) => c.datapoint.trim() !== '');
+    if (!clauses.length) return rest;
+    return { ...rest, conditions: { clauses, logic: conditions?.logic ?? 'AND' } };
+}
+
 /** The event as saved: an announcement speaks on the device that saved it (#918). */
 function withAnnounce(ev: TimerEvent, announce: Props['announce']): TimerEvent {
     const { announce: text, announceClients: _drop, ...rest } = ev;
@@ -100,7 +112,16 @@ function withAnnounce(ev: TimerEvent, announce: Props['announce']): TimerEvent {
     return { ...rest, announce: t, announceClients: announce.all ? undefined : [announce.clientId] };
 }
 
-export function TimerEventModal({ initial, allowValue, defaultValue, announce, onSave, onCancel, onDelete }: Props) {
+export function TimerEventModal({
+    initial,
+    allowValue,
+    defaultValue,
+    announce,
+    allowConditions,
+    onSave,
+    onCancel,
+    onDelete,
+}: Props) {
     const tr = useT();
     const [event, setEvent] = useState<TimerEvent>(initial);
 
@@ -136,7 +157,8 @@ export function TimerEventModal({ initial, allowValue, defaultValue, announce, o
             style={{ background: 'rgba(0,0,0,0.5)', color: 'var(--text-primary)', ...themeVars }}
         >
             <div
-                className="rounded-2xl shadow-2xl max-w-md w-full max-h-[90vh] flex flex-col"
+                // The condition rows need room: datapoint, operator and value on one line (#1107).
+                className={`rounded-2xl shadow-2xl ${allowConditions ? 'max-w-2xl' : 'max-w-md'} w-full max-h-[90vh] flex flex-col`}
                 style={{ background: 'var(--app-surface)', border: '1px solid var(--app-border)' }}
             >
                 {/* Header */}
@@ -444,6 +466,26 @@ export function TimerEventModal({ initial, allowValue, defaultValue, announce, o
                             </p>
                         </div>
                     )}
+                    {/* Conditions (#1107): the adapter checks them at the moment of the event */}
+                    {allowConditions && (
+                        <div data-testid="timer-event-conditions">
+                            <label className={labelCls} style={labelStyle}>
+                                {tr('timer.conditions')}
+                            </label>
+                            <ClauseList
+                                clauses={event.conditions?.clauses ?? []}
+                                logic={event.conditions?.logic ?? 'AND'}
+                                onChange={(clauses) =>
+                                    patch({ conditions: { clauses, logic: event.conditions?.logic ?? 'AND' } })
+                                }
+                                makeClause={newClause}
+                                addLabel={tr('timer.conditionAdd')}
+                            />
+                            <p className="text-[10px] mt-0.5" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
+                                {t.kind === 'range' ? tr('timer.conditionsHintRange') : tr('timer.conditionsHint')}
+                            </p>
+                        </div>
+                    )}
                     {/* Announcement when the event fires (#918) */}
                     {announce && (
                         <div>
@@ -497,7 +539,7 @@ export function TimerEventModal({ initial, allowValue, defaultValue, announce, o
                         {tr('common.cancel')}
                     </button>
                     <button
-                        onClick={() => onSave(withAnnounce(event, announce))}
+                        onClick={() => onSave(withConditions(withAnnounce(event, announce), allowConditions))}
                         className="px-3 py-2 text-xs rounded-lg text-white hover:opacity-80"
                         style={{ background: 'var(--accent)' }}
                     >

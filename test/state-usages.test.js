@@ -193,7 +193,27 @@ test('chips, list rows, cells, timer targets, conditions, badges and texts', () 
                             },
                         }),
                         W('timer', 'timer', {
-                            options: { targetDp: 'hm-rpc.0.heat.SET', extraTargetDps: ['hm-rpc.0.heat2.SET'] },
+                            options: {
+                                targetDp: 'hm-rpc.0.heat.SET',
+                                extraTargetDps: ['hm-rpc.0.heat2.SET'],
+                                allowEventConditions: true,
+                                events: [
+                                    {
+                                        id: 'e1',
+                                        conditions: {
+                                            clauses: [
+                                                { datapoint: 'hm-rpc.0.window.STATE', operator: 'false', value: '' },
+                                                {
+                                                    datapoint: 'weather.0.temp',
+                                                    operator: '>',
+                                                    value: '0_userdata.0.minTemp',
+                                                    valueType: 'datapoint',
+                                                },
+                                            ],
+                                        },
+                                    },
+                                ],
+                            },
                         }),
                         W('html', 'html', {
                             title: 'Pool [[0_userdata.0.pool.name]]',
@@ -225,6 +245,9 @@ test('chips, list rows, cells, timer targets, conditions, badges and texts', () 
         '0_userdata.0.pool.json',
         'alias.0.pool.pump',
         'alias.0.pool.errors',
+        // conditions of a timer event (#1107)
+        'hm-rpc.0.window.STATE',
+        'weather.0.temp',
     ]) {
         assert.deepStrictEqual(one(usages, id).access, ['read'], id);
     }

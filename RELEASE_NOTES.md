@@ -16,3 +16,4 @@
 # admin news and README; the full list goes to the GitHub release notes. Betas ignore it.
 - feat: Page assistant - templates that find nothing now say what they searched for: which adapter (and whether an instance is installed), which datapoint, device type, meter or power (#1089)
 - fix: Datapoint check - no longer reports leftover options of another widget type (e.g. media player chips on a value widget after switching the type), and switching the type now removes them
+- feat: Timer - an event can require conditions ("only if someone is home", "only if the terrace door is closed"); the adapter checks them at the moment of the event and skips the event otherwise, shown as "skipped – condition not met". Switch on with "Allow conditions per event" (#1107)

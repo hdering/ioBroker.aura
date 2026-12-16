@@ -463,11 +463,11 @@ export function itemUsesTimer(item: WidgetHeaderItem): boolean {
     return false;
 }
 
-/** The datapoints the time-switch values read: every target plus lastRun / nextRun. */
+/** The datapoints the time-switch values read: every target plus lastRun / lastSkip / nextRun. */
 export function timerHeaderRefs(config: Pick<WidgetConfig, 'type' | 'options'>, ns: string): string[] {
     if (config.type !== 'timer') return [];
-    const { lastRunId, nextRunId } = timerRunIds(config.options, ns);
-    return [...timerTargets(config.options), lastRunId, nextRunId].filter(Boolean);
+    const { lastRunId, lastSkipId, nextRunId } = timerRunIds(config.options, ns);
+    return [...timerTargets(config.options), lastRunId, lastSkipId, nextRunId].filter(Boolean);
 }
 
 /** True when an item reads the widget's own datapoint. */

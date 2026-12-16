@@ -2621,7 +2621,11 @@ export const WIDGET_OPTION_NOTES = {
         hideImportantIcon: { description: 'Icon für wichtige Termine ausblenden.' },
     },
     timer: {
-        events: { description: 'Die Schaltzeiten.' },
+        events: {
+            description:
+                'Die Schaltzeiten. Mit allowEventConditions kann jedes Ereignis conditions haben (#1107): { clauses: [{ datapoint, operator, value, valueType?, join?, bracket? }], logic? } — dieselben Klauseln wie bei den Widget-Bedingungen, ohne "changed". ' +
+                'Der Adapter prüft sie im Moment des Ereignisses; nicht erfüllt (oder Datenpunkt ohne Wert) = das Ereignis entfällt und steht in timers.<id>.lastSkip. Beim Zeitraum gilt die Prüfung am Anfang; entfällt der Anfang, entfällt auch das Ende.',
+        },
         enabled: { description: 'Ob die Zeitschaltuhr aktiv ist.' },
         targetDp: { description: 'Datenpunkt, den die Schaltzeiten schreiben.' },
         extraTargetDps: {
@@ -2635,6 +2639,11 @@ export const WIDGET_OPTION_NOTES = {
         },
         value: { description: 'Wert, den eine Schaltzeit ohne eigenen Wert schreibt.' },
         allowEventValue: { description: 'Je Schaltzeit einen eigenen Wert erlauben.' },
+        allowEventConditions: {
+            description:
+                'Je Schaltzeit Bedingungen erlauben (#1107): Abschnitt „Nur ausführen, wenn …“ im Ereignis-Popup (events[].conditions). Aus = vorhandene Bedingungen gelten nicht. ' +
+                'Beim Neuanwenden (reapply, Ende einer Ausnahme) wird die Bedingung der zuletzt fälligen Schaltzeit gegen die aktuellen Werte geprüft; nicht erfüllt = nichts schreiben.',
+        },
         allowEventAnnounce: {
             description:
                 'Je Schaltzeit eine Sprachansage erlauben (#918): Feld „Ansage“ im Ereignis-Popup (events[].announce, Text oder Sounddatei, [[id]] = Wert), ' +

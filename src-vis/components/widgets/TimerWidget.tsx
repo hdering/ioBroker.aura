@@ -31,6 +31,8 @@ import {
     Check,
     ArrowRight,
     Hand,
+    ListFilter,
+    Ban,
 } from 'lucide-react';
 import type { WidgetProps, TimerEvent, TimerWeekday, TimerTrigger, TimerAstroEvent } from '../../types';
 import { contentPositionClass } from '../../utils/widgetUtils';
@@ -60,12 +62,14 @@ import {
     formatRunTime,
     formatTimerValue,
     isManualOverride,
+    latestRun,
     parseTimerRun,
     summarizeTargets,
     timerTargets,
     type TimerRun,
 } from '../../utils/timerStatus';
 import { CustomGridView } from './CustomGridView';
+import { timerEventClauses } from '../../utils/timerCondition';
 import { saveAll, saveToIoBroker } from '../../store/persistManager';
 import { NS } from '../../utils/namespace';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
@@ -339,6 +343,31 @@ function AnnounceBadge({ text, iconOnly }: { text?: string; iconOnly?: boolean }
     );
 }
 
+/** An event that only switches under conditions (#1107): filter symbol, the clauses in the tooltip. */
+function ConditionBadge({ ev }: { ev: TimerEvent }) {
+    const tt = useT();
+    const clauses = timerEventClauses(ev, { allowEventConditions: true });
+    if (!clauses.length) return null;
+    const fallback = ev.conditions?.logic === 'OR' ? 'OR' : 'AND';
+    const text = clauses
+        .map((c, i) => {
+            const join = i === 0 ? '' : `${tt((c.join ?? fallback) === 'OR' ? 'cond.or' : 'cond.and')} `;
+            const noValue = ['true', 'false', 'active', 'inactive'].includes(c.operator);
+            return `${join}${c.datapoint} ${c.operator}${noValue ? '' : ` ${c.value}`}`;
+        })
+        .join(' ');
+    return (
+        <span
+            className="flex items-center shrink-0"
+            style={{ color: 'var(--accent)' }}
+            title={tt('timer.conditionsWith', { text })}
+            data-testid="timer-conditions"
+        >
+            <ListFilter size={11} />
+        </span>
+    );
+}
+
 function statusColor(masterEnabled: boolean, events: TimerEvent[], hasTarget: boolean): string {
     if (!hasTarget) return 'var(--text-secondary)'; // grey — admin hasn't set target yet
     if (events.length === 0) return 'var(--text-secondary)'; // grey — no events
@@ -431,6 +460,7 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
     const targetValue = o.value as string | undefined;
     const allowEventValue = o.allowEventValue === true;
     const allowEventAnnounce = o.allowEventAnnounce === true;
+    const allowEventConditions = o.allowEventConditions === true;
     const announceTarget = o.announceTarget === 'all' ? 'all' : 'device';
     const announceOutputs = o.announceOutputs as TimerConfigPayload['announceOutputs'];
     const announceNoDevices = o.announceNoDevices === true;
@@ -547,6 +577,7 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
             value: targetValue,
             allowEventValue,
             allowEventAnnounce: allowEventAnnounce || undefined,
+            allowEventConditions: allowEventConditions || undefined,
             announceTarget: allowEventAnnounce ? announceTarget : undefined,
             announceOutputs: allowEventAnnounce && announceOutputs?.length ? announceOutputs : undefined,
             announceNoDevices: allowEventAnnounce && announceOutputs?.length && announceNoDevices ? true : undefined,
@@ -573,6 +604,7 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
         targetValue,
         allowEventValue,
         allowEventAnnounce,
+        allowEventConditions,
         announceTarget,
         announceOutputs,
         announceNoDevices,
@@ -633,15 +665,17 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
     const showNextRun = o.showNextRun !== false;
     const runBase = backendKey ? `${NS}.timers.${backendKey}` : '';
     const lastRunId = runBase ? `${runBase}.lastRun` : '';
+    const lastSkipId = runBase && allowEventConditions ? `${runBase}.lastSkip` : '';
     const nextRunId = runBase ? `${runBase}.nextRun` : '';
     const watchIds = useMemo(
         () => [
             ...(showTargetState ? targets : []),
             // lastRun also tells the target-state chip whether the value was set by hand.
             ...(lastRunId && (showLastRun || showTargetState) ? [lastRunId] : []),
+            ...(lastSkipId && showLastRun ? [lastSkipId] : []),
             ...(nextRunId && showNextRun ? [nextRunId] : []),
         ],
-        [showTargetState, showLastRun, showNextRun, targets, lastRunId, nextRunId],
+        [showTargetState, showLastRun, showNextRun, targets, lastRunId, lastSkipId, nextRunId],
     );
     const live = useTemplateStates(watchIds);
     const lastRun: TimerRun | null = lastRunId ? parseTimerRun(live[lastRunId]?.val) : null;
@@ -656,14 +690,20 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
             ? summarizeTargets(targetValues, targetMeta, t)
             : null;
     const manual = !!targetSummary && isManualOverride(lastRun, live[primaryTarget]?.val, live[primaryTarget]?.lc);
-    const lastRunText = lastRun ? formatRun(lastRun, targetMeta, undefined, t) : '';
+    // An event left out for its condition (#1107) counts as the last switching when it came later.
+    const lastSkip: TimerRun | null = lastSkipId ? parseTimerRun(live[lastSkipId]?.val) : null;
+    const shownLast = latestRun(lastRun, lastSkip);
+    const lastRunText = shownLast ? formatRun(shownLast, targetMeta, undefined, t) : '';
     const nextRunText = nextRun ? formatRun(nextRun, targetMeta, undefined, t) : '';
     // Event rows point at the event that switched last / switches next. A restore or
     // reapply names an older event — it did not "switch" now, so no marker there.
     const lastEventId =
-        showLastRun && lastRun && (lastRun.source === 'event' || lastRun.source === 'range-end')
-            ? lastRun.eventId
+        showLastRun &&
+        shownLast &&
+        (shownLast.source === 'event' || shownLast.source === 'range-end' || shownLast.source === 'skipped')
+            ? shownLast.eventId
             : null;
+    const lastSkipped = shownLast?.source === 'skipped';
     const nextEventId =
         nextRun && (nextRun.source === 'event' || nextRun.source === 'range-end') ? nextRun.eventId : null;
     const runMarker = (evId: string) =>
@@ -676,6 +716,15 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
             >
                 <title>{t('timer.nextWith', { text: nextRunText })}</title>
             </ArrowRight>
+        ) : evId === lastEventId && lastSkipped ? (
+            <Ban
+                size={10}
+                className="aura-timer-skip-marker shrink-0"
+                style={{ color: 'var(--text-secondary)' }}
+                aria-label={t('timer.last')}
+            >
+                <title>{t('timer.lastWith', { text: lastRunText })}</title>
+            </Ban>
         ) : evId === lastEventId ? (
             <Check
                 size={10}
@@ -844,6 +893,7 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
                                 />
                             )}
                             {allowEventAnnounce && <AnnounceBadge text={ev.announce} />}
+                            {allowEventConditions && <ConditionBadge ev={ev} />}
                             {ev.label ? (
                                 <span
                                     className="text-[10px] flex-1 truncate text-right"
@@ -950,6 +1000,7 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
                     allowValue={allowEventValue && targets.length > 0}
                     defaultValue={targetValue}
                     announce={allowEventAnnounce ? { clientId, all: announceTarget === 'all' } : undefined}
+                    allowConditions={allowEventConditions}
                     onSave={saveFromModal}
                     onCancel={() => setEditing(null)}
                     onDelete={editing === 'new' ? undefined : deleteFromModal}
@@ -1016,14 +1067,18 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
 
     // "✓ 07:00 → Ein   → 19:30 → Aus" — last and next write of the scheduler (#1073).
     const runLine =
-        (showLastRun && lastRun) || nextRun ? (
+        (showLastRun && shownLast) || nextRun ? (
             <span className="aura-timer-runs flex items-center gap-2 min-w-0 overflow-hidden whitespace-nowrap">
-                {showLastRun && lastRun && (
+                {showLastRun && shownLast && (
                     <span
                         className="aura-timer-last inline-flex items-center gap-0.5 min-w-0 shrink"
                         title={t('timer.lastWith', { text: lastRunText })}
                     >
-                        <Check size={10} className="shrink-0" style={{ color: 'var(--accent-green)' }} />
+                        {lastSkipped ? (
+                            <Ban size={10} className="shrink-0" style={{ color: 'var(--text-secondary)' }} />
+                        ) : (
+                            <Check size={10} className="shrink-0" style={{ color: 'var(--accent-green)' }} />
+                        )}
                         <span className="truncate">{lastRunText}</span>
                     </span>
                 )}
@@ -1135,6 +1190,7 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
                             />
                         )}
                         {allowEventAnnounce && <AnnounceBadge text={ev.announce} iconOnly />}
+                        {allowEventConditions && <ConditionBadge ev={ev} />}
                         <span className="flex-1 truncate" style={{ color: 'var(--text-secondary)' }}>
                             {ev.label ||
                                 (ev.trigger.kind === 'time' || ev.trigger.kind === 'astro'
@@ -1258,6 +1314,7 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
                                         />
                                     )}
                                     {allowEventAnnounce && <AnnounceBadge text={ev.announce} iconOnly />}
+                                    {allowEventConditions && <ConditionBadge ev={ev} />}
                                     <span className="flex-1 truncate" style={{ color: 'var(--text-secondary)' }}>
                                         {ev.label ||
                                             (ev.trigger.kind === 'time' || ev.trigger.kind === 'astro'

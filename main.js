@@ -6258,6 +6258,10 @@ class Aura extends utils.Adapter {
                                 : next.ev?.label || null,
                         value: targets.length ? this._timerWriteValue(next.baseValue, next.invert) : null,
                         source: next.source,
+                        // Only decided at the moment: "(only if …)" in the widget (#1107).
+                        ...(next.source === 'event' && auraShared.timerEventHasConditions(next.ev, payload)
+                            ? { conditional: true }
+                            : {}),
                     });
                 }
             }
@@ -6296,7 +6300,7 @@ class Aura extends utils.Adapter {
         await this.extendObjectAsync(base, { common: { name: want } });
         await this.extendObjectAsync(`${base}.config`, { common: { name: `${want} — config` } });
         await this.extendObjectAsync(`${base}.enabled`, { common: { name: `${want} — enabled` } });
-        for (const sub of ['reapply', 'lastRun', 'nextRun']) {
+        for (const sub of ['reapply', 'lastRun', 'lastSkip', 'nextRun']) {
             if (await this.getObjectAsync(`${base}.${sub}`)) {
                 await this.extendObjectAsync(`${base}.${sub}`, { common: { name: `${want} — ${sub}` } });
             }
@@ -6506,9 +6510,79 @@ class Aura extends utils.Adapter {
             this._computeAstroDate(event, date, offsetMin),
         );
         if (!last) return false;
+        // Conditions (#1107): an event whose condition does not hold now writes nothing —
+        // no stepping back to an older event. The end of a range has no own condition.
+        if (!last.invert) {
+            const check = await this._timerConditionCheck(payload, last.ev);
+            if (!check.met) {
+                this.log.info(
+                    `[timers] ${payload.title || widgetId} (${source}): ${last.ev.label || last.ev.id} not written — ${this._timerConditionReason(check)}`,
+                );
+                return true;
+            }
+        }
         const override = last.invert ? this._timerWriteValue(last.baseValue, true) : undefined;
         await this._writeTarget(widgetId, payload, last.baseValue, last.ev, override, source);
         return true;
+    }
+
+    /**
+     * Conditions of a timer event (#1107), read fresh at the moment of the event.
+     * A datapoint that does not exist or has no value reads as null, which makes its
+     * clause fail — when in doubt the event does not switch.
+     *
+     * @returns {Promise<{met: boolean, missing: string[]}>} verdict and the datapoints without a value
+     */
+    async _timerConditionCheck(payload, ev) {
+        const clauses = auraShared.timerEventClauses(ev, payload);
+        if (!clauses.length) return { met: true, missing: [] };
+        const values = new Map();
+        const missing = [];
+        for (const id of auraShared.timerConditionDps(clauses)) {
+            let val = null;
+            try {
+                const st = await this.getForeignStateAsync(id);
+                val = st ? st.val : null;
+            } catch {
+                val = null;
+            }
+            if (val === null || val === undefined) missing.push(id);
+            values.set(id, val ?? null);
+        }
+        return { met: auraShared.timerConditionsMet(ev, payload, values), missing };
+    }
+
+    /** Log text of an unmet condition. */
+    _timerConditionReason(check) {
+        return check.missing.length ? `condition not met (no value: ${check.missing.join(', ')})` : 'condition not met';
+    }
+
+    /** timers.<id>.lastSkip (#1107): the event left out last because its condition did not hold, JSON { ts, eventId, label, source: 'skipped' }. */
+    async _timerSetLastSkip(widgetId, info) {
+        try {
+            const title = this._timerState.get(widgetId)?.payload?.title;
+            if (!(await this._ensureTimerReapplyObject(widgetId, title))) return;
+            await this.setStateAsync(`timers.${widgetId}.lastSkip`, JSON.stringify(info), true);
+        } catch (e) {
+            this.log.debug(`[timers] lastSkip write failed (${widgetId}): ${e.message}`);
+        }
+    }
+
+    /**
+     * Whether the start of this range was left out for its condition (#1107) — then its
+     * end is left out too, or it would switch off what someone switched on by hand.
+     * Read from lastSkip, so it holds across an adapter restart.
+     */
+    async _timerRangeStartSkipped(widgetId, ev) {
+        const fromTs = Date.parse(ev.trigger.fromIso);
+        if (!Number.isFinite(fromTs)) return false;
+        try {
+            const st = await this.getStateAsync(`timers.${widgetId}.lastSkip`);
+            const info = st && st.val ? JSON.parse(String(st.val)) : null;
+            return !!info && info.eventId === ev.id && Number(info.ts) === fromTs;
+        } catch {
+            return false;
+        }
     }
 
     /**
@@ -6593,6 +6667,13 @@ class Aura extends utils.Adapter {
                 await this.setObjectNotExistsAsync(
                     `timers.${widgetId}.lastRun`,
                     json('lastRun', 'Last write of the schedule: { ts, eventId, label, value, source }'),
+                );
+                await this.setObjectNotExistsAsync(
+                    `timers.${widgetId}.lastSkip`,
+                    json(
+                        'lastSkip',
+                        "Last event left out because its condition did not hold: { ts, eventId, label, source }, '' when none",
+                    ),
                 );
                 await this.setObjectNotExistsAsync(
                     `timers.${widgetId}.nextRun`,
@@ -6849,6 +6930,33 @@ class Aura extends utils.Adapter {
                     continue;
                 }
                 if (!(await this._filterPasses(ev, now, holidays, vacation))) continue;
+
+                // Conditions (#1107): checked at the moment of the event; not met = left out.
+                if (auraShared.timerEventHasConditions(ev, payload)) {
+                    const name = `${payload.title || widgetId}: ${ev.label || ev.id}`;
+                    if (c.invert) {
+                        // The end of a range follows its start.
+                        if (await this._timerRangeStartSkipped(widgetId, ev)) {
+                            this._timerFired.add(c.key);
+                            this.log.info(`[timers] ${name} range end left out — its start was skipped`);
+                            continue;
+                        }
+                    } else {
+                        const check = await this._timerConditionCheck(payload, ev);
+                        if (!check.met) {
+                            this._timerFired.add(c.key);
+                            this.log.info(`[timers] ${name} skipped — ${this._timerConditionReason(check)}`);
+                            await this._timerSetLastSkip(widgetId, {
+                                ts: c.ts,
+                                eventId: ev.id ?? null,
+                                label: ev.label || null,
+                                source: 'skipped',
+                            });
+                            if (c.isOnce) await this._disableOnceEvent(widgetId, ev.id);
+                            continue;
+                        }
+                    }
+                }
 
                 // Per-event override only honored when admin opted in; empty string falls back too.
                 const evValue = allowEventValue && typeof ev.value === 'string' && ev.value !== '' ? ev.value : null;
@@ -8345,7 +8453,16 @@ class Aura extends utils.Adapter {
                 const base = `${this.namespace}.timers.${widgetId}`;
                 const localBase = `timers.${widgetId}`;
                 const results = {};
-                for (const sub of ['config', 'enabled', 'reapply', 'lastRun', 'nextRun']) {
+                for (const sub of [
+                    'config',
+                    'enabled',
+                    'reapply',
+                    'lastRun',
+                    'lastSkip',
+                    'nextRun',
+                    'pausedUntil',
+                    'skipNext',
+                ]) {
                     try {
                         await this.delObjectAsync(`${localBase}.${sub}`);
                         results[sub] = 'ok';

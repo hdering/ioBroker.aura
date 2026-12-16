@@ -4807,6 +4807,13 @@ export const de = {
         'Text oder Sounddatei, angesagt auf allen Geräten. [[Datenpunkt-ID]] = Wert eines Datenpunkts. Leer = keine Ansage.',
     'timer.announceHintDevice':
         'Text oder Sounddatei, angesagt auf diesem Gerät. [[Datenpunkt-ID]] = Wert eines Datenpunkts. Leer = keine Ansage.',
+    'timer.conditions': 'Nur ausführen, wenn …',
+    'timer.conditionAdd': 'Bedingung hinzufügen',
+    'timer.conditionsHint':
+        'Geprüft wird im Moment des Ereignisses. Ist die Bedingung dann nicht erfüllt, entfällt das Ereignis. Keine Bedingung = schaltet immer.',
+    'timer.conditionsHintRange':
+        'Geprüft wird am Anfang des Zeitraums. Ist die Bedingung dann nicht erfüllt, entfallen Anfang und Ende. Keine Bedingung = schaltet immer.',
+    'timer.conditionsWith': 'Nur wenn: {text}',
     'timer.holidays': 'Feiertage',
     'timer.special.flagNotice':
         'Dieser Datenpunkt meldet nur, ob <b>heute</b> ein {kind} ist (zurzeit: <b>{state}</b>). Er wird von einem Adapter oder Skript gesetzt und lässt sich hier nicht bearbeiten.',
@@ -5216,6 +5223,9 @@ export const de = {
     'timerStatus.tomorrow': 'morgen {time}',
     'timerStatus.afterException': 'nach Ausnahme',
     'timerStatus.reapplied': 'neu angewendet',
+    'timerStatus.skipped': 'übersprungen – Bedingung nicht erfüllt',
+    'timerStatus.skippedShort': 'übersprungen',
+    'timerStatus.conditional': 'nur wenn Bedingung erfüllt',
     'timerStatus.rangeEnd': 'Ende Zeitraum',
     'timerStatus.onCount': '{on}/{total} ein',
     'timerStatus.paused': 'Pausiert',
@@ -7054,6 +7064,9 @@ export const de = {
     'cfg.timer.allowAnnounce': 'Ansage pro Ereignis',
     'cfg.timer.allowAnnounceHint':
         'Im Ereignis-Popup ein Feld „Ansage“ (Text oder Sounddatei), gesprochen, wenn das Ereignis auslöst. Damit geht die Zeitschaltuhr auch ohne Ziel-Datenpunkt.',
+    'cfg.timer.allowConditions': 'Bedingungen pro Ereignis erlauben',
+    'cfg.timer.allowConditionsHint':
+        'Im Ereignis-Popup lassen sich Bedingungen eintragen, z. B. „nur wenn jemand zuhause ist“. Der Adapter prüft sie zum Zeitpunkt des Ereignisses. Ausgeschaltet gelten vorhandene Bedingungen nicht.',
     'cfg.timer.allowEventValue': 'Wert pro Ereignis erlauben',
     'cfg.timer.allowEventValueHint':
         'Anwender darf pro Ereignis einen eigenen Wert setzen (überschreibt den Standardwert).',

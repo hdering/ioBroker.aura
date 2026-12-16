@@ -105,9 +105,10 @@ eq('timerTargets: trimmed, de-duplicated', S.timerTargets({ targetDp: ' a ', ext
 eq('timerTargets: none', S.timerTargets(undefined), []);
 eq('timerRunIds', S.timerRunIds({ stateBaseId: 'aura.0.timers.k1' }, 'aura.1'), {
     lastRunId: 'aura.1.timers.k1.lastRun',
+    lastSkipId: 'aura.1.timers.k1.lastSkip',
     nextRunId: 'aura.1.timers.k1.nextRun',
 });
-eq('timerRunIds: no id yet', S.timerRunIds({}, 'aura.0'), { lastRunId: '', nextRunId: '' });
+eq('timerRunIds: no id yet', S.timerRunIds({}, 'aura.0'), { lastRunId: '', lastSkipId: '', nextRunId: '' });
 const nxt = { ts: t(1, 6, 30), eventId: 'e', label: null, value: true, source: 'exception' };
 eq('formatRunShort drops the reason', S.formatRunShort(nxt, undefined, NOW), 'morgen 06:30 → Ein');
 const base = {
@@ -142,6 +143,39 @@ eq('header next: master off', S.timerHeaderValue('timer:next', { ...base, enable
 eq('header last: none → null', S.timerHeaderValue('timer:last', base), null);
 eq('header enabled', S.timerHeaderValue('timer:enabled', base)?.text, 'Automatik an');
 eq('header unknown key', S.timerHeaderValue('timer:nope', base), null);
+
+// Conditions per event (#1107): lastSkip and the conditional nextRun.
+const skip = { ts: t(0, 7, 0), eventId: 'e', label: null, value: null, source: 'skipped' };
+const ran = { ts: t(0, 6, 0), eventId: 'e', label: null, value: true, source: 'event' };
+eq('parse: skipped source', S.parseTimerRun(JSON.stringify(skip))?.source, 'skipped');
+eq('parse: conditional kept', S.parseTimerRun(JSON.stringify({ ...ran, conditional: true }))?.conditional, true);
+eq('parse: no conditional flag when absent', 'conditional' in S.parseTimerRun(JSON.stringify(ran)), false);
+eq('latestRun: later skip wins', S.latestRun(ran, skip)?.source, 'skipped');
+eq('latestRun: later write wins', S.latestRun({ ...ran, ts: t(0, 8, 0) }, skip)?.source, 'event');
+eq('latestRun: only lastRun', S.latestRun(ran, null)?.source, 'event');
+eq('format: skipped', S.formatRun(skip, undefined, NOW), '07:00 · übersprungen – Bedingung nicht erfüllt');
+eq(
+    'format: conditional next',
+    S.formatRun({ ...ran, conditional: true }, undefined, NOW),
+    '06:00 → Ein · nur wenn Bedingung erfüllt',
+);
+eq(
+    'header last: later skip shown with ban',
+    S.timerHeaderValue('timer:last', { ...base, lastRun: ran, lastSkip: skip }),
+    { text: '07:00 übersprungen', icon: 'lucide:ban' },
+);
+eq(
+    'header target: skip does not count as a write for the hand',
+    S.timerHeaderValue('timer:target', {
+        ...base,
+        targetValues: [true],
+        primaryVal: true,
+        primaryLc: t(0, 6, 30),
+        lastRun: ran,
+        lastSkip: skip,
+    })?.icon,
+    undefined,
+);
 
 const failed = results.filter((r) => !r.ok);
 for (const r of results) console.log(`${r.ok ? '  ok ' : 'FAIL '} ${r.name}${r.ok ? '' : ` — ${r.detail}`}`);

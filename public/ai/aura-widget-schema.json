@@ -6567,6 +6567,11 @@
             "type": "string"
           },
           "description": "devices that announce it — set to the device that saved the event; ignored with announceTarget 'all'"
+        },
+        "conditions": {
+          "type": "object",
+          "ref": "TimerEventConditions",
+          "description": "Only switch when these hold at the moment of the event (#1107) — same clauses as the widget conditions, checked by the adapter. Not met = the event is left out. Only honored when allowEventConditions is on. The end of a range has no own condition: it is left out exactly when its start was."
         }
       }
     },
@@ -6656,6 +6661,28 @@
         "only-vacation",
         "blocked"
       ]
+    },
+    "TimerEventConditions": {
+      "type": "object",
+      "fields": {
+        "clauses": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "ref": "ConditionClause"
+          },
+          "required": true,
+          "description": "The clauses, as in the widget conditions; a datapoint without a value fails its clause."
+        },
+        "logic": {
+          "type": "string",
+          "enum": [
+            "AND",
+            "OR"
+          ],
+          "description": "fallback join of clauses without their own `join`, default AND"
+        }
+      }
     },
     "CountdownDpKind": {
       "type": "string",
@@ -26145,6 +26172,11 @@
           "default": false,
           "description": "Je Schaltzeit eine Sprachansage erlauben (#918): Feld „Ansage“ im Ereignis-Popup (events[].announce, Text oder Sounddatei, [[id]] = Wert), gesprochen über aura.0.speech.say, wenn das Ereignis auslöst (beim Zeitraum nur am Anfang). Damit läuft die Zeitschaltuhr auch ohne targetDp als reiner Ansage-Plan."
         },
+        "allowEventConditions": {
+          "type": "boolean",
+          "default": false,
+          "description": "Je Schaltzeit Bedingungen erlauben (#1107): Abschnitt „Nur ausführen, wenn …“ im Ereignis-Popup (events[].conditions). Aus = vorhandene Bedingungen gelten nicht. Beim Neuanwenden (reapply, Ende einer Ausnahme) wird die Bedingung der zuletzt fälligen Schaltzeit gegen die aktuellen Werte geprüft; nicht erfüllt = nichts schreiben."
+        },
         "allowEventValue": {
           "type": "boolean",
           "default": false,
@@ -26185,7 +26217,7 @@
             "type": "object",
             "ref": "TimerEvent"
           },
-          "description": "Die Schaltzeiten."
+          "description": "Die Schaltzeiten. Mit allowEventConditions kann jedes Ereignis conditions haben (#1107): { clauses: [{ datapoint, operator, value, valueType?, join?, bracket? }], logic? } — dieselben Klauseln wie bei den Widget-Bedingungen, ohne \"changed\". Der Adapter prüft sie im Moment des Ereignisses; nicht erfüllt (oder Datenpunkt ohne Wert) = das Ereignis entfällt und steht in timers.<id>.lastSkip. Beim Zeitraum gilt die Prüfung am Anfang; entfällt der Anfang, entfällt auch das Ende."
         },
         "extraTargetDelays": {
           "type": "array",

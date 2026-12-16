@@ -143,13 +143,14 @@ export function useHeaderItems(
         let timer: TimerHeaderInput | null = null;
         if (usesTimer) {
             const targets = timerTargets(config.options);
-            const { lastRunId, nextRunId } = timerRunIds(config.options, NS);
+            const { lastRunId, lastSkipId, nextRunId } = timerRunIds(config.options, NS);
             const enabled = config.options?.enabled !== false;
             timer = {
                 targetValues: targets.map((id) => states[id]?.val),
                 primaryVal: targets[0] ? states[targets[0]]?.val : undefined,
                 primaryLc: targets[0] ? (states[targets[0]]?.lc as number | undefined) : undefined,
                 lastRun: lastRunId ? parseTimerRun(states[lastRunId]?.val) : null,
+                lastSkip: lastSkipId ? parseTimerRun(states[lastSkipId]?.val) : null,
                 // Like the body: no next switching while the master switch is off.
                 nextRun: nextRunId && enabled ? parseTimerRun(states[nextRunId]?.val) : null,
                 enabled,

@@ -487,9 +487,9 @@ const fields = schema.types?.WidgetHeaderItem?.fields ?? {};
         ['timer:target', 'timer:next', 'timer:last', 'timer:enabled'],
     );
     eq(
-        'timer: refs = targets + lastRun/nextRun',
+        'timer: refs = targets + lastRun/lastSkip/nextRun',
         m.timerHeaderRefs(timer({ extraTargetDps: ['y.0.on', 'x.0.on '] }), 'aura.0'),
-        ['x.0.on', 'y.0.on', 'aura.0.timers.abc.lastRun', 'aura.0.timers.abc.nextRun'],
+        ['x.0.on', 'y.0.on', 'aura.0.timers.abc.lastRun', 'aura.0.timers.abc.lastSkip', 'aura.0.timers.abc.nextRun'],
     );
     eq('timer: no refs for other types', m.timerHeaderRefs({ type: 'value', options: {} }, 'aura.0'), []);
     ok(
