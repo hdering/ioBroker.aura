@@ -46,6 +46,11 @@ export function AutomationConfig({ config, onConfigChange }: Props) {
                             </label>
                         ))}
                     </div>
+                    {kinds.includes('script') && (
+                        <p className={hintCls} style={hintStyle} data-testid="automation-scripts-hint">
+                            {t('automation.scriptsHint')}
+                        </p>
+                    )}
                 </SubGroup>
                 <SubGroup title={t('automation.cfg.groupBy')}>
                     <select

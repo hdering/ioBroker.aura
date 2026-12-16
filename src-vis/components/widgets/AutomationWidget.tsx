@@ -559,6 +559,11 @@ export function AutomationWidget({ config, editMode }: WidgetProps) {
                             {all.length === 0 ? t('automation.empty') : t('automation.emptyActive')}
                         </p>
                     )}
+                    {all.length === 0 && kinds.includes('script') && (
+                        <p className="text-xs px-1" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
+                            {t('automation.scriptsHint')}
+                        </p>
+                    )}
                     {groups.map((g) => (
                         <div key={g.key} className="flex flex-col gap-1" data-testid="automation-group">
                             {g.label && (
