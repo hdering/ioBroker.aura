@@ -1,7 +1,7 @@
 {
   "$meta": {
     "name": "AURA widget schema",
-    "auraVersion": "1.23.2",
+    "auraVersion": "1.24.0",
     "generator": "tools/schema/gen-widget-schema.mjs",
     "purpose": "Describes every AURA widget type so a JSON widget/tab config can be generated and pasted into the dashboard editor (\"Widget importieren\").",
     "usage": [
@@ -9413,6 +9413,11 @@
         "transparent"
       ],
       "options": {
+        "allowAdd": {
+          "type": "boolean",
+          "default": false,
+          "description": "Standard aus. An: „+“ über der Liste legt Zeitschaltuhren und Countdowns ohne eigenes Widget an (gespeichert in aura.0.config.automations, Ort „ohne Widget“); der Stift an diesen Zeilen öffnet sie zum Bearbeiten oder Löschen. Nicht über das MCP anlegbar."
+        },
         "allowPause": {
           "type": "boolean",
           "default": true,
@@ -9441,7 +9446,10 @@
             "type": "string",
             "ref": "AutomationKind"
           },
-          "description": "Welche Arten die Schaltzentrale listet: Teilmenge von [\"timer\", \"countdown\", \"script\"]. \"script\" = in Admin › Schaltzentrale freigegebene Skripte. Leer/fehlt = alle — auch Arten, die später dazukommen."
+          "description": "Welche Arten die Schaltzentrale listet: Teilmenge von [\"timer\", \"countdown\", \"script\"]. \"script\" = die unter scripts freigegebenen Skripte. Leer/fehlt = alle — auch Arten, die später dazukommen."
+        },
+        "scripts": {
+          "description": "Skripte des javascript-Adapters, die DIESES Widget listet: [{ id: \"script.js.…\", name? }] — Zeile mit Ein/Aus-Schalter, name ersetzt den Objektnamen. „Alle pausieren“ stoppt die laufenden Skripte aller Schaltzentralen und startet danach genau diese wieder. Leer/fehlt = keine Skripte."
         },
         "showFilter": {
           "type": "boolean",
