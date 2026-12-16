@@ -239,6 +239,7 @@ import {
     autoDetectLightDps,
     WINDOW_NAMES,
 } from '../../utils/dpTemplates';
+import { lightShowsPowerButton, POWER_BUTTON_MAX_PX } from '../../utils/lightTabs';
 import type { BatteryMode, STATUS_BADGE_COLORS } from '../widgets/StatusBadges';
 import { DEFAULT_BATTERY_VOLT_THRESHOLD } from '../../utils/statusOverview';
 import {
@@ -17255,35 +17256,71 @@ function WidgetFrameInner({
                                                             const raw = o.powerButtonSize;
                                                             const pxVal =
                                                                 typeof raw === 'number' && Number.isFinite(raw)
-                                                                    ? Math.max(40, Math.min(480, Math.round(raw)))
+                                                                    ? Math.max(
+                                                                          40,
+                                                                          Math.min(
+                                                                              POWER_BUTTON_MAX_PX,
+                                                                              Math.round(raw),
+                                                                          ),
+                                                                      )
                                                                     : 120;
+                                                            // With brightness, colour or temperature the fixed layouts
+                                                            // show on/off only as a pill toggle, which this size does
+                                                            // not reach (#1108). Auto-detected DPs are not known here.
+                                                            const bigButton =
+                                                                autoDps ||
+                                                                lightShowsPowerButton(
+                                                                    (config.layout as string | undefined) ??
+                                                                        'light-all',
+                                                                    {
+                                                                        switchDp: (o.switchDp as string) || '',
+                                                                        brightnessDp:
+                                                                            (o.brightnessDp as string) ||
+                                                                            config.datapoint ||
+                                                                            '',
+                                                                        colorMode,
+                                                                        temperatureDp:
+                                                                            (o.temperatureDp as string) || '',
+                                                                        effectDp: (o.effectDp as string) || '',
+                                                                    },
+                                                                );
                                                             return (
-                                                                <div className="mt-2">
-                                                                    <div className="flex items-center justify-between mb-1">
-                                                                        <label className="text-[11px]" style={hint}>
-                                                                            {t('wf.frame.light.switchSize')}
-                                                                        </label>
-                                                                        <span
-                                                                            className="text-[10px] font-mono"
-                                                                            style={hint}
-                                                                        >
-                                                                            {pxVal} px
-                                                                        </span>
+                                                                <Unavailable
+                                                                    reason={
+                                                                        bigButton
+                                                                            ? undefined
+                                                                            : t('wf.frame.light.switchSizeTabbed')
+                                                                    }
+                                                                >
+                                                                    <div className="mt-2">
+                                                                        <div className="flex items-center justify-between mb-1">
+                                                                            <label className="text-[11px]" style={hint}>
+                                                                                {t('wf.frame.light.switchSize')}
+                                                                            </label>
+                                                                            <span
+                                                                                className="text-[10px] font-mono"
+                                                                                style={hint}
+                                                                            >
+                                                                                {pxVal} px
+                                                                            </span>
+                                                                        </div>
+                                                                        <input
+                                                                            type="range"
+                                                                            min={40}
+                                                                            max={POWER_BUTTON_MAX_PX}
+                                                                            step={4}
+                                                                            value={pxVal}
+                                                                            onChange={(e) =>
+                                                                                setO({
+                                                                                    powerButtonSize: Number(
+                                                                                        e.target.value,
+                                                                                    ),
+                                                                                })
+                                                                            }
+                                                                            className="w-full"
+                                                                        />
                                                                     </div>
-                                                                    <input
-                                                                        type="range"
-                                                                        min={40}
-                                                                        max={480}
-                                                                        step={4}
-                                                                        value={pxVal}
-                                                                        onChange={(e) =>
-                                                                            setO({
-                                                                                powerButtonSize: Number(e.target.value),
-                                                                            })
-                                                                        }
-                                                                        className="w-full"
-                                                                    />
-                                                                </div>
+                                                                </Unavailable>
                                                             );
                                                         })()}
                                                 </SubGroup>

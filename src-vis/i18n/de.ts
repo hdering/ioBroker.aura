@@ -7952,6 +7952,8 @@ export const de = {
     'wf.frame.light.briSize': 'Helligkeits-Balken-Größe (max.)',
     'wf.frame.light.briDp': 'Helligkeits-DP (Dimmer)',
     'wf.frame.light.switchSize': 'Schalter-Größe (max.)',
+    'wf.frame.light.switchSizeTabbed':
+        'Mit Helligkeit, Farbe oder Farbtemperatur ist Ein/Aus ein Knopf in der Reiterleiste. Die Größe gilt nur für den großen Schalter: reines Schalt-Licht oder Layout „Custom“.',
     'wf.frame.light.noSwitchHint': 'Ohne Schalt-DP wird LEVEL/Brightness=0 als Aus interpretiert.',
     'wf.frame.light.switchDp': 'Schalt-DP (An/Aus, boolean)',
     'wf.frame.light.fillSiblings': 'Datenpunkte aus Geschwistern füllen',
@@ -8675,7 +8677,8 @@ export const de = {
     'automation.vis.allowAdd': 'Anlegen & bearbeiten',
     'automation.vis.allowAddHint': '+ für Zeitschaltuhren und Countdowns ohne eigenes Widget',
     'automation.cfg.scriptsButton': 'Skripte auswählen ({n})',
-    'automation.cfg.scriptsHint': 'Nur ausgewählte Skripte erscheinen – mit Ein/Aus-Schalter; „Alle pausieren“ stoppt laufende und startet sie danach wieder',
+    'automation.cfg.scriptsHint':
+        'Nur ausgewählte Skripte erscheinen – mit Ein/Aus-Schalter; „Alle pausieren“ stoppt laufende und startet sie danach wieder',
     'automation.scripts.title': 'Skripte freigeben',
     'automation.scripts.intro': 'Ausgewählte Skripte lassen sich in diesem Widget ein- und ausschalten.',
     'automation.scripts.search': 'Skript suchen …',

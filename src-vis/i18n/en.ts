@@ -7884,6 +7884,8 @@ export const en: Record<TranslationKey, string> = {
     'wf.frame.light.briSize': 'Brightness bar size (max.)',
     'wf.frame.light.briDp': 'Brightness DP (dimmer)',
     'wf.frame.light.switchSize': 'Switch size (max.)',
+    'wf.frame.light.switchSizeTabbed':
+        'With brightness, colour or colour temperature, on/off is a button in the tab bar. The size only applies to the big switch: a switch-only light or the "Custom" layout.',
     'wf.frame.light.noSwitchHint': 'Without a switch DP, LEVEL/brightness=0 is treated as off.',
     'wf.frame.light.switchDp': 'Switch DP (on/off, boolean)',
     'wf.frame.light.fillSiblings': 'Fill datapoints from siblings',
@@ -8605,7 +8607,8 @@ export const en: Record<TranslationKey, string> = {
     'automation.vis.allowAdd': 'Create & edit',
     'automation.vis.allowAddHint': '+ for timers and countdowns without a widget of their own',
     'automation.cfg.scriptsButton': 'Select scripts ({n})',
-    'automation.cfg.scriptsHint': 'Only selected scripts are listed – with an on/off switch; "pause all" stops running ones and starts them again afterwards',
+    'automation.cfg.scriptsHint':
+        'Only selected scripts are listed – with an on/off switch; "pause all" stops running ones and starts them again afterwards',
     'automation.scripts.title': 'Release scripts',
     'automation.scripts.intro': 'Selected scripts can be switched on and off in this widget.',
     'automation.scripts.search': 'Search script …',
