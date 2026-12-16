@@ -171,6 +171,11 @@ So the path of any release is: `-nextN` test build → **Latest** (published, on
 
 _Older releases: see [CHANGELOG_OLD.md](CHANGELOG_OLD.md)._
 
+### 1.24.1 (2026-12-16)
+- 🌟 **New feature:** Schaltzentrale - scripts are now selected per widget in its settings, and timers and countdowns without a widget can be created and edited right in the widget (option "Create & edit"); the admin page Schaltzentrale is gone - scripts released there must be selected again in the widget ([#1096](https://github.com/hdering/ioBroker.aura/issues/1096))
+- 🐛 **Bug fix:** Light - the option "Switch size (max.)" is greyed out with a hint when the on/off switch is only a tab-bar button (light with brightness, colour or colour temperature); its limit is now 480 px in the widget as in the editor ([#1108](https://github.com/hdering/ioBroker.aura/issues/1108))
+
+
 ### 1.24.0 (2026-12-15)
 - 🌟 **New feature:** Device assistant - a wall thermostat can be inserted as thermostat or as room climate with an adjustable setpoint; datapoints and preview follow the chosen widget type ([#1098](https://github.com/hdering/ioBroker.aura/issues/1098))
 - 🌟 **New feature:** Custom layout - the chart cell can draw its own history of the widget's main datapoint (time span, line or area, colour, axes, helper lines); "Advanced" turns it into a full chart widget. The device assistant offers this history for recorded readings, e.g. a plug's power ([#1098](https://github.com/hdering/ioBroker.aura/issues/1098))
@@ -295,10 +300,6 @@ _Older releases: see [CHANGELOG_OLD.md](CHANGELOG_OLD.md)._
 - 🐛 **Bug fix:** Web components - components now speak the language of the Aura frontend (`systemLang` is the frontend language, not the ioBroker system language), and switch along when it changes
 
 
-### 1.18.3 (2026-12-06)
-Release v1.18.3
-
-
 ## License
 
 MIT License
@@ -310,6 +311,7 @@ Permission is hereby granted, free of charge, to any person obtaining a copy of 
 The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
 
 
 

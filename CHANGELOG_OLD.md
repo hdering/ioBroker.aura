@@ -1,5 +1,8 @@
 # Changelog (older entries)
 
+## 1.18.3 (2026-12-06)
+Release v1.18.3
+
 ## 1.18.2 (2026-12-06)
 - 🌟 **New feature:** Timer - collapsed timers show the next switching and the target state in their header; existing collapsed timers get these header entries once, new ones on creation, and the header editor offers "Insert switching status" ([#1075](https://github.com/hdering/ioBroker.aura/issues/1075))
 - 🌟 **New feature:** Calendar - the font size slider under Look shows the resulting size in px
