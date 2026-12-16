@@ -23,6 +23,8 @@ export type DeviceNameLookup = (id: string) => string | null;
 
 interface SpeakerDetector {
     adapter: string;
+    /** The adapter's own ids: the role fallback skips them, only `match` counts there. */
+    owns: (id: string) => boolean;
     /** Display name of the adapter in the list. */
     title: string;
     match: (id: string) => boolean;
@@ -37,6 +39,9 @@ const DETECTORS: SpeakerDetector[] = [
     {
         adapter: 'alexa2',
         title: 'Alexa',
+        // alexa2 marks Commands.announcement (gong, all devices of a group) and Commands.ssml
+        // (SSML markup only) as media.tts as well — plain text belongs in speak.
+        owns: (id) => /^alexa2\.\d+\./.test(id),
         match: (id) => ALEXA_SPEAK_RE.test(id),
         // Device object alexa2.0.Echo-Devices.<serial> carries the name from the Alexa app.
         label: (e, deviceName) => deviceName(e.id) ?? ALEXA_SPEAK_RE.exec(e.id)?.[1] ?? e.id,
@@ -44,12 +49,14 @@ const DETECTORS: SpeakerDetector[] = [
     {
         adapter: 'sonos',
         title: 'Sonos',
+        owns: (id) => /^sonos\.\d+\./.test(id),
         match: (id) => SONOS_TTS_RE.test(id),
         label: (e, deviceName) => deviceName(e.id) ?? (SONOS_TTS_RE.exec(e.id)?.[1] ?? e.id).replace(/_/g, '.'),
     },
     {
         adapter: 'sayit',
         title: 'SayIt',
+        owns: (id) => /^sayit\.\d+\./.test(id),
         match: (id) => SAYIT_TTS_RE.test(id),
         label: (e) => `sayit.${SAYIT_TTS_RE.exec(e.id)?.[1] ?? '0'}`,
     },
@@ -61,8 +68,9 @@ export function speakerAdapterTitle(adapter: string): string {
 }
 
 /**
- * Every speaker in the cache: the curated adapters first (Alexa, Sonos, SayIt),
- * then any other writable state with role `media.tts`. Sorted by adapter, then
+ * Every speaker in the cache: the curated adapters first (Alexa, Sonos, SayIt —
+ * one datapoint per device each), then any writable state with role `media.tts`
+ * of another adapter. Sorted by adapter, then
  * name; a datapoint appears once.
  */
 export function detectSpeakers(
@@ -75,7 +83,7 @@ export function detectSpeakers(
         const det = DETECTORS.find((d) => d.match(e.id));
         if (det) {
             found.set(e.id, { dp: e.id, label: det.label(e, deviceName), adapter: det.adapter, room: e.rooms[0] });
-        } else if (e.role === 'media.tts' && e.type !== 'boolean') {
+        } else if (e.role === 'media.tts' && e.type !== 'boolean' && !DETECTORS.some((d) => d.owns(e.id))) {
             found.set(e.id, {
                 dp: e.id,
                 label: deviceName(e.id) ?? e.name ?? e.id,

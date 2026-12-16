@@ -51,6 +51,8 @@ const entries = [
     e('sayit.0.tts.text', { role: 'media.tts' }),
     e('alexa2.0.Echo-Devices.G0922J0624540TWT.Commands.speak', { role: 'media.tts', rooms: ['Wohnzimmer'] }),
     e('alexa2.0.Echo-Devices.G0922J0624540TWT.Commands.speak-volume', { role: 'level.volume' }),
+    e('alexa2.0.Echo-Devices.G0922J0624540TWT.Commands.announcement', { role: 'media.tts' }),
+    e('alexa2.0.Echo-Devices.G0922J0624540TWT.Commands.ssml', { role: 'media.tts' }),
     e('alexa2.0.Echo-Devices.G090L90971520APK.Commands.speak', { role: 'media.tts' }),
     e('alexa2.0.Echo-Devices.UNKNOWN1.Commands.speak', { role: 'media.tts' }),
     e('sonos.0.root.192_168_1_10.tts', { role: 'media.tts' }),
@@ -89,6 +91,10 @@ check('labels: device name, serial or IP as fallback', () => {
 });
 check('read-only and boolean media.tts are left out', () => {
     assert.ok(!list.some((s) => s.dp.startsWith('foo.')));
+});
+check('Alexa: only speak, not announcement or ssml', () => {
+    assert.ok(!list.some((s) => /Commands\.(announcement|ssml)$/.test(s.dp)));
+    assert.strictEqual(list.filter((s) => s.adapter === 'alexa2').length, 3);
 });
 check('search by name, room, adapter title, datapoint', () => {
     const hit = (q) => list.filter((s) => S.speakerMatches(s, q)).map((s) => s.label);
