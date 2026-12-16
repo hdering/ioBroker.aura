@@ -13,7 +13,10 @@ import {
     recipeText,
     resolveRecipe,
     resolveRoomRecipe,
+    searchHints,
     type DashboardRecipe,
+    type RecipeSlot,
+    type SearchHint,
     type RecipeContext,
     type ResolvedRecipe,
     type SlotResult,
@@ -68,6 +71,61 @@ function candidateLabels(cands: SlotResult['candidates']): Record<string, string
         out[c.id] = (count.get(c.name) ?? 0) > 1 ? `${c.name}${unit} · ${sourceOf(c.id)}` : `${c.name}${unit}`;
     }
     return out;
+}
+
+/** At most this many missing datapoints are named per adapter, the rest as "+n". */
+const MAX_STATES = 3;
+
+/** One line per hint: what was looked for, and for an adapter whether it is there at all. */
+function searchLines(hints: SearchHint[], t: ReturnType<typeof useT>): string[] {
+    const part = (type: string) => t(`deviceAssist.part.${type}` as TranslationKey);
+    return hints.map((h) => {
+        switch (h.kind) {
+            case 'adapter': {
+                if (!h.instances.length) return t('recipeAssist.looked.adapterNone', { name: h.adapter });
+                const shown = h.states.slice(0, MAX_STATES).join(', ');
+                const more = h.states.length > MAX_STATES ? ` +${h.states.length - MAX_STATES}` : '';
+                return t('recipeAssist.looked.adapterStates', {
+                    name: h.adapter,
+                    instances: h.instances.join(', '),
+                    states: shown + more,
+                });
+            }
+            case 'device':
+                return t(h.outdoor ? 'recipeAssist.looked.devicesOutdoor' : 'recipeAssist.looked.devices', {
+                    types: [...new Set(h.types.map(part))].join(', '),
+                });
+            case 'meter':
+                return t('recipeAssist.looked.meter', {
+                    what: h.flow
+                        ? `${t(`recipeAssist.looked.medium.${h.medium}` as TranslationKey)} (${t(`recipeAssist.looked.flow.${h.flow}` as TranslationKey)})`
+                        : t(`recipeAssist.looked.medium.${h.medium}` as TranslationKey),
+                });
+            case 'power':
+                return t('recipeAssist.looked.power', {
+                    what: t(`recipeAssist.looked.source.${h.source}` as TranslationKey),
+                });
+            case 'presence':
+                return t('recipeAssist.looked.presence');
+        }
+    });
+}
+
+/** "Searched for: …" under what was not found, so an empty result does not look like a broken dialog. */
+function SearchedFor({ slots, ctx, title }: { slots: RecipeSlot[]; ctx: RecipeContext; title?: string }) {
+    const t = useT();
+    const lines = searchLines(searchHints(slots, ctx), t);
+    if (!lines.length) return null;
+    return (
+        <div className="flex flex-col gap-0.5" data-aura-recipe-searched>
+            <span>{title ?? t('recipeAssist.looked.title')}</span>
+            {lines.map((l) => (
+                <span key={l} className="pl-2" style={{ opacity: 0.85 }}>
+                    · {l}
+                </span>
+            ))}
+        </div>
+    );
 }
 
 /**
@@ -646,6 +704,7 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
     const [slotsOff, setSlotsOff] = useState<Record<string, Set<string>>>({});
     const [activeKey, setActiveKey] = useState('');
 
+    const roomRecipe = RECIPES.find((r) => r.kind === 'room');
     const roomPages = useMemo(() => {
         const rec = RECIPES.find((r) => r.kind === 'room');
         if (!ctx || !rec) return [];
@@ -829,6 +888,25 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
                                 onPick={setActiveKey}
                             />
                             <div className="flex flex-col gap-2 overflow-y-auto" style={{ flex: 1, minHeight: 0 }}>
+                                {roomRecipe && chosenRecipes.has(roomRecipe.id) && !roomPages.length && (
+                                    <div
+                                        className="rounded-lg flex flex-col gap-1 px-2 py-1.5 text-xs"
+                                        style={{ ...inputStyle, color: 'var(--text-secondary)' }}
+                                        data-aura-recipe-no-rooms
+                                    >
+                                        <span style={{ color: 'var(--text-primary)' }}>
+                                            {ctx.rooms.length
+                                                ? t('recipeAssist.noRoomPages', { n: ctx.rooms.length })
+                                                : t('recipeAssist.noRooms')}
+                                        </span>
+                                        {ctx.rooms.length > 0 && (
+                                            <SearchedFor
+                                                slots={roomRecipe.sections.flatMap((sec) => sec.slots)}
+                                                ctx={ctx}
+                                            />
+                                        )}
+                                    </div>
+                                )}
                                 {active &&
                                     active.recipe.sections.map((sec) => {
                                         const res = active.resolved.sections.find((s) => s.sectionId === sec.id);
@@ -885,6 +963,14 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
                                                                     .map((x) => recipeText(x.slot.label, lang))
                                                                     .join(', '),
                                                             })}
+                                                            {ctx && (
+                                                                <div className="mt-1">
+                                                                    <SearchedFor
+                                                                        slots={missing.map((x) => x.slot)}
+                                                                        ctx={ctx}
+                                                                    />
+                                                                </div>
+                                                            )}
                                                         </div>
                                                     )}
                                                 </div>
@@ -905,7 +991,24 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
                                 )}
                             </div>
                             <div className="overflow-auto rounded-lg" style={{ ...inputStyle, flex: 1, minHeight: 0 }}>
-                                {activePage && <RecipePagePreview page={activePage} grid={grid} />}
+                                {activePage && active && ctx && !activePage.widgets.length ? (
+                                    <div
+                                        className="flex flex-col gap-2 p-4 text-xs"
+                                        style={{ color: 'var(--text-secondary)' }}
+                                        data-aura-recipe-empty
+                                    >
+                                        <span className="text-sm" style={{ color: 'var(--text-primary)' }}>
+                                            {t('recipeAssist.pageEmpty')}
+                                        </span>
+                                        <SearchedFor
+                                            slots={active.recipe.sections.flatMap((sec) => sec.slots)}
+                                            ctx={ctx}
+                                            title={t('recipeAssist.looked.titlePage')}
+                                        />
+                                    </div>
+                                ) : (
+                                    activePage && <RecipePagePreview page={activePage} grid={grid} />
+                                )}
                             </div>
                         </div>
                     </div>

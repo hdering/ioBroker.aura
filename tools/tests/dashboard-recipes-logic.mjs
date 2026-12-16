@@ -1048,6 +1048,60 @@ console.log('security, system and network pages');
             ],
         );
         eq('network on a FRITZ!Box: the UniFi-only slots are missing', slot(fres, 'latency').status, 'missing');
+
+        // "Searched for": what the missing slots looked for, so an empty page is not a mystery.
+        const slotsOf = (recipe, ids) =>
+            recipe.sections.flatMap((s) => s.slots).filter((s) => !ids || ids.includes(s.id));
+        eq(
+            'searchHints: UniFi not installed, the FRITZ!Box alternative is there',
+            R.searchHints(slotsOf(network, ['latency', 'wan-down']), fb).map((h) => [h.adapter, h.instances, h.states]),
+            [
+                ['unifi', [], []],
+                ['tr-064', ['tr-064.0'], ['states.wanReceiveRate']],
+            ],
+        );
+        eq(
+            'searchHints: UniFi running, the missing datapoints are named',
+            R.searchHints(
+                [
+                    {
+                        id: 'a',
+                        label: 'A',
+                        widget: 'value',
+                        need: { kind: 'adapter', adapters: ['unifi'], state: '*.health.www.xput_down' },
+                    },
+                ],
+                sctx,
+            ),
+            [{ kind: 'adapter', adapter: 'unifi', instances: ['unifi.0'], states: ['*.health.www.xput_down'] }],
+        );
+        eq(
+            'searchHints: devices merged, meters and power one each',
+            R.searchHints(
+                [
+                    { id: 'a', label: 'A', widget: 'x', need: { kind: 'device', types: ['window', 'windowTilt'] } },
+                    { id: 'b', label: 'B', widget: 'x', need: [{ kind: 'device', types: ['door'] }, { kind: 'none' }] },
+                    {
+                        id: 'c',
+                        label: 'C',
+                        widget: 'x',
+                        need: { kind: 'device', types: ['temperature'], where: 'outdoor' },
+                    },
+                    { id: 'd', label: 'D', widget: 'x', need: { kind: 'meter', medium: 'gas' } },
+                    { id: 'e', label: 'E', widget: 'x', need: { kind: 'meter', medium: 'gas' } },
+                    { id: 'f', label: 'F', widget: 'x', need: { kind: 'power', source: 'pv' } },
+                    { id: 'g', label: 'G', widget: 'x', need: { kind: 'presence' } },
+                ],
+                fb,
+            ),
+            [
+                { kind: 'device', types: ['window', 'windowTilt', 'door'], outdoor: false },
+                { kind: 'device', types: ['temperature'], outdoor: true },
+                { kind: 'meter', medium: 'gas', flow: undefined },
+                { kind: 'power', source: 'pv' },
+                { kind: 'presence' },
+            ],
+        );
         const upage = R.buildRecipePage(network, R.resolveRecipe(network, sctx), sctx, grid);
         eq(
             'network on UniFi: the same slot reads the UniFi datapoint with its factor',

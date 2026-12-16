@@ -472,6 +472,63 @@ export function resolveRoomRecipe(recipe: DashboardRecipe, ctx: RecipeContext): 
     return out;
 }
 
+/**
+ * What slots looked for, merged: one entry per adapter (with the datapoints it should have
+ * had), one per kind of device, meter or power. The assistant shows it for what it did not
+ * find, so "nothing found" says where it looked (#1089).
+ */
+export type SearchHint =
+    /** `instances`: its enabled instances (empty: none installed or all disabled); `states`: datapoints below them that were missing. */
+    | { kind: 'adapter'; adapter: string; instances: string[]; states: string[] }
+    | { kind: 'device'; types: string[]; outdoor: boolean }
+    | { kind: 'meter'; medium: Medium; flow?: EnergyFlow }
+    | { kind: 'power'; source: SitePower }
+    | { kind: 'presence' };
+
+export function searchHints(slots: RecipeSlot[], ctx: RecipeContext): SearchHint[] {
+    const out: SearchHint[] = [];
+    const keyOf = new Map<string, SearchHint>();
+    const add = (key: string, make: () => SearchHint): SearchHint => {
+        let h = keyOf.get(key);
+        if (!h) {
+            h = make();
+            keyOf.set(key, h);
+            out.push(h);
+        }
+        return h;
+    };
+    for (const slot of slots) {
+        for (const n of Array.isArray(slot.need) ? slot.need : [slot.need]) {
+            switch (n.kind) {
+                case 'adapter':
+                    for (const a of n.adapters) {
+                        const instances = ctx.instances.get(a) ?? [];
+                        const h = add(`adapter:${a}`, () => ({ kind: 'adapter', adapter: a, instances, states: [] }));
+                        const st = n.state ?? slot.state;
+                        if (h.kind === 'adapter' && st && instances.length && !h.states.includes(st)) h.states.push(st);
+                    }
+                    break;
+                case 'device': {
+                    const outdoor = n.where === 'outdoor';
+                    const h = add(`device:${outdoor}`, () => ({ kind: 'device', types: [], outdoor }));
+                    if (h.kind === 'device') for (const t of n.types) if (!h.types.includes(t)) h.types.push(t);
+                    break;
+                }
+                case 'meter':
+                    add(`meter:${n.medium}:${n.flow ?? ''}`, () => ({ kind: 'meter', medium: n.medium, flow: n.flow }));
+                    break;
+                case 'power':
+                    add(`power:${n.source}`, () => ({ kind: 'power', source: n.source }));
+                    break;
+                case 'presence':
+                    add('presence', () => ({ kind: 'presence' }));
+                    break;
+            }
+        }
+    }
+    return out;
+}
+
 /** Recipe errors a JSON file can have: unknown need kinds, duplicate ids, missing widget. */
 export function checkRecipe(recipe: DashboardRecipe): string[] {
     const errors: string[] = [];

@@ -14,3 +14,4 @@
 # Long list before a stable release: put a '## Summary' block above an '## All changes' heading
 # (about 10 bullets, same style). The stable release then puts only the summary into the
 # admin news and README; the full list goes to the GitHub release notes. Betas ignore it.
+- feat: Page assistant - templates that find nothing now say what they searched for: which adapter (and whether an instance is installed), which datapoint, device type, meter or power (#1089)
