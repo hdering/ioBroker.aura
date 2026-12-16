@@ -37,16 +37,13 @@ Der Schalter wirkt wie der Hauptschalter im Widget selbst: Das Zeitschaltuhr-Wid
 
 Bedienung schützen: Aktions-PIN des Widgets oder PIN von Bereich/Tab.
 
-## Admin › Schaltzentrale
+## Skripte
 
-![](./assets/schaltzentrale/admin.png)
+**Bearbeiten → Skripte auswählen**: Haken = in diesem Widget schaltbar; optional eigener Name. Jede Schaltzentrale zeigt nur ihre eigenen Skripte.
 
-| Bereich | |
-| --- | --- |
-| **Zeitschaltuhren und Countdowns ohne Widget** | **+ Zeitschaltuhr** / **+ Countdown**; Editor = Einstellungen des Widgets + das Widget selbst (Ereignisse dort anlegen). In der Schaltzentrale mit Ort „ohne Widget“ |
-| **Freigegebene Skripte** | Haken = in der Schaltzentrale schaltbar; optional eigener Name |
+## Anlegen im Widget
 
-Änderungen werden sofort gespeichert. Gespeichert in `aura.0.config.automations` (nicht in der Konfigurationssicherung).
+`allowAdd` an → **+** über der Liste → **Neue Zeitschaltuhr** / **Neuer Countdown**. Editor = Einstellungen + das Widget selbst (Ereignisse dort anlegen); Stift an der Zeile = bearbeiten oder löschen. Ort „ohne Widget“, gespeichert in `aura.0.config.automations` (nicht in der Konfigurationssicherung).
 
 ## Einstellungen
 
@@ -59,6 +56,8 @@ Bedienung schützen: Aktions-PIN des Widgets oder PIN von Bereich/Tab.
 | `showLocation` | `true` | Ort in der zweiten Zeile |
 | `showUnpublished` | `true` | noch nicht aktive Zeitschaltuhren mitlisten |
 | `allowPause` | `true` | ⋯ je Zeitschaltuhr und „Alle pausieren“ |
+| `allowAdd` | `false` | **+** für Zeitschaltuhren und Countdowns ohne Widget |
+| `scripts` | – | freigegebene Skripte `[{ id, name? }]` |
 | `autoHeight` | `false` | Höhe folgt der Zahl der Einträge — siehe [Höhe an Inhalt anpassen](../einstellungen/editor#hohe-an-inhalt-anpassen) |
 
 „Aktiv“ = eingeschaltete, nicht pausierte Zeitschaltuhren, laufende oder angehaltene Countdowns und laufende Skripte.
@@ -70,7 +69,7 @@ Bedienung schützen: Aktions-PIN des Widgets oder PIN von Bereich/Tab.
 | `aura.0.automations.registry` | alle Einträge mit Ort als JSON; schreibt der Adapter |
 | `aura.0.automations.pauseAll` | `true` = alle Zeitschaltuhren pausiert |
 | `aura.0.automations.pauseSnapshot` | von „Alle pausieren“ gestoppte Skripte (JSON) |
-| `aura.0.config.automations` | freigegebene Skripte, Einträge ohne Widget (JSON) |
+| `aura.0.config.automations` | Einträge ohne Widget (JSON) |
 | `aura.0.automations.pauseUntil` | Ende der Pause (ms); Zeitpunkt in der Zukunft schreiben = pausieren bis dahin; `0` = ohne Ende |
 | `aura.0.timers.<key>.pausedUntil` | Pause einer Zeitschaltuhr bis (ms); `0` = keine |
 | `aura.0.timers.<key>.skipNext` | ausgelassene Schaltung `{ eventId, ts, source }` wie in `nextRun`; leer = keine |

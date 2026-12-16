@@ -1781,7 +1781,7 @@ export const WIDGET_OPTION_NOTES = {
     automation: {
         kinds: {
             description:
-                'Welche Arten die Schaltzentrale listet: Teilmenge von ["timer", "countdown", "script"]. "script" = in Admin › Schaltzentrale freigegebene Skripte. Leer/fehlt = alle — auch Arten, die später dazukommen.',
+                'Welche Arten die Schaltzentrale listet: Teilmenge von ["timer", "countdown", "script"]. "script" = die unter scripts freigegebenen Skripte. Leer/fehlt = alle — auch Arten, die später dazukommen.',
         },
         groupBy: {
             description:
@@ -1804,6 +1804,16 @@ export const WIDGET_OPTION_NOTES = {
         showUnpublished: {
             description:
                 'Zeitschaltuhren/Countdowns, deren Widget noch nie angezeigt wurde, ausgegraut mitlisten — der Adapter kennt sie erst nach dem ersten Anzeigen und schaltet sie bis dahin nicht.',
+        },
+        scripts: {
+            description:
+                'Skripte des javascript-Adapters, die DIESES Widget listet: [{ id: "script.js.…", name? }] — Zeile mit Ein/Aus-Schalter, name ersetzt den Objektnamen. ' +
+                '„Alle pausieren“ stoppt die laufenden Skripte aller Schaltzentralen und startet danach genau diese wieder. Leer/fehlt = keine Skripte.',
+        },
+        allowAdd: {
+            description:
+                'Standard aus. An: „+“ über der Liste legt Zeitschaltuhren und Countdowns ohne eigenes Widget an (gespeichert in aura.0.config.automations, ' +
+                'Ort „ohne Widget“); der Stift an diesen Zeilen öffnet sie zum Bearbeiten oder Löschen. Nicht über das MCP anlegbar.',
         },
     },
     scenes: {

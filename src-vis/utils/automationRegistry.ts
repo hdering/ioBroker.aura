@@ -20,7 +20,7 @@ export interface AutomationLocation {
     tabSlug?: string;
     popupId?: string;
     popup?: string;
-    /** Admin › Schaltzentrale (#1096 phase 3): a timer/countdown without a widget, or a released script. */
+    /** A timer/countdown created in the Schaltzentrale widget (no widget on a tab), or a released script. */
     free?: boolean;
     /** Title of the device card the widget is a child of. */
     card?: string;

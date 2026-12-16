@@ -55,7 +55,6 @@
     "test:scenes": "node test/scenes.test.js",
     "test:scenes-widget": "node tools/tests/scenes-widget.mjs",
     "test:automation-widget": "node tools/tests/automation-widget.mjs",
-    "test:admin-automations": "node tools/tests/admin-automations.mjs",
     "test:announcements-widget": "node tools/tests/announcements-widget.mjs",
     "test:fs-media": "node tools/tests/fs-media.mjs",
     "test:slideshow-order": "node tools/tests/slideshow-order.mjs",

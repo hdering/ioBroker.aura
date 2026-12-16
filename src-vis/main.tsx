@@ -110,9 +110,6 @@ const AdminMessages = lazyWithReload(() =>
 const AdminAnnouncements = lazyWithReload(() =>
     import('./pages/admin/AdminAnnouncements').then((m) => ({ default: m.AdminAnnouncements })),
 );
-const AdminAutomations = lazyWithReload(() =>
-    import('./pages/admin/AdminAutomations').then((m) => ({ default: m.AdminAutomations })),
-);
 const AdminBatteries = lazyWithReload(() =>
     import('./pages/admin/AdminBatteries').then((m) => ({ default: m.AdminBatteries })),
 );
@@ -154,7 +151,6 @@ const router = createHashRouter([
             { path: 'popups/:viewId', element: lazyRoute(PopupViewEditor) },
             { path: 'messages', element: lazyRoute(AdminMessages) },
             { path: 'announcements', element: lazyRoute(AdminAnnouncements) },
-            { path: 'automations', element: lazyRoute(AdminAutomations) },
             { path: 'batteries', element: lazyRoute(AdminBatteries) },
             { path: 'loadtimes', element: lazyRoute(AdminLoadTimes) },
             { path: 'settings', element: lazyRoute(AdminSettings) },

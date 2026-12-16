@@ -174,7 +174,7 @@ test('multi-section layout names the section', () => {
     assert.strictEqual(items[0].location.sectionSlug, 'unten');
 });
 
-test('free items (Admin › Schaltzentrale) get location free', () => {
+test('free items (created in the widget) get location free', () => {
     const w = W('free-1', 'timer', { stateBaseId: 'aura.0.timers.fr', targetDp: 'x.0.a' }, { title: 'Ohne Widget' });
     const { items } = collectAutomations({ ...trees([]), free: [w] }, live({ fr: { targetDp: 'x.0.a' } }));
     assert.strictEqual(items.length, 1);
@@ -182,43 +182,59 @@ test('free items (Admin › Schaltzentrale) get location free', () => {
     assert.strictEqual(items[0].title, 'Ohne Widget');
 });
 
-test('released scripts: name, missing script unpublished', () => {
+test('released scripts: object name, missing script unpublished', () => {
     const { items } = collectAutomations(
         trees([]),
         live(
             {},
             {},
             {
-                scripts: [
-                    { id: 'script.js.common.Rollo' },
-                    { id: 'script.js.Heizung', name: 'Heizung aus' },
-                    { id: 'script.js.gone' },
-                ],
-                scriptNames: new Map([
-                    ['script.js.common.Rollo', 'Rollläden nach Sonne'],
-                    ['script.js.Heizung', 'Heizung'],
-                ]),
+                scripts: ['script.js.common.Rollo', 'script.js.gone'],
+                scriptNames: new Map([['script.js.common.Rollo', 'Rollläden nach Sonne']]),
             },
         ),
     );
-    assert.strictEqual(items.length, 3);
+    assert.strictEqual(items.length, 2);
     assert.ok(items.every((i) => i.kind === 'script'));
     assert.strictEqual(items[0].title, 'Rollläden nach Sonne');
-    assert.strictEqual(items[1].title, 'Heizung aus', 'own name wins');
-    assert.strictEqual(items[2].published, false);
-    assert.strictEqual(items[2].title, 'gone');
+    assert.strictEqual(items[1].published, false);
+    assert.strictEqual(items[1].title, 'gone');
+});
+
+test('collectWidgetScripts: from every automation widget, deduplicated', () => {
+    const { collectWidgetScripts } = require('../lib/automationRegistry');
+    const auto = (id, scripts) => ({ id, type: 'automation', options: { scripts } });
+    const ids = collectWidgetScripts({
+        layouts: [
+            {
+                id: 'l',
+                sections: [
+                    {
+                        id: 's',
+                        tabs: [
+                            {
+                                id: 't',
+                                widgets: [
+                                    auto('a1', [{ id: 'script.js.a' }, { id: 'script.js.b', name: 'B' }]),
+                                    { id: 'x', type: 'value', options: { scripts: [{ id: 'script.js.no' }] } },
+                                ],
+                            },
+                        ],
+                    },
+                ],
+            },
+        ],
+        defs: { g1: [auto('a2', [{ id: 'script.js.b' }, { id: 'hm.0.x' }, { id: 'script.js.c' }])] },
+        views: [{ id: 'v', widgets: [auto('a3', 'junk')] }],
+    });
+    assert.deepStrictEqual(ids, ['script.js.a', 'script.js.b', 'script.js.c']);
 });
 
 test('parseAutomationConfig drops junk', () => {
     const { parseAutomationConfig } = require('../lib/automationConfig');
     const c = parseAutomationConfig(
         JSON.stringify({
-            scripts: [
-                { id: 'script.js.a' },
-                { id: 'script.js.a' },
-                { id: 'hm.0.x' },
-                { id: 'script.js.b', name: ' B ' },
-            ],
+            scripts: [{ id: 'script.js.a' }],
             items: [
                 { id: 'f1', type: 'timer' },
                 { id: 'f1', type: 'timer' },
@@ -227,12 +243,11 @@ test('parseAutomationConfig drops junk', () => {
             ],
         }),
     );
-    assert.deepStrictEqual(c.scripts, [{ id: 'script.js.a' }, { id: 'script.js.b', name: 'B' }]);
     assert.deepStrictEqual(
         c.items.map((i) => i.id),
         ['f1'],
     );
-    assert.deepStrictEqual(parseAutomationConfig('{broken'), { scripts: [], items: [] });
+    assert.deepStrictEqual(parseAutomationConfig('{broken'), { items: [] });
 });
 
 test('builder writes once per change', async () => {

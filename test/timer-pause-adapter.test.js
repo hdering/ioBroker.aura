@@ -168,10 +168,7 @@ async function runUntil(a, h, m) {
             'script.js.on': { type: 'script', common: { enabled: true } },
             'script.js.off': { type: 'script', common: { enabled: false } },
         };
-        a._automationConfig = {
-            scripts: [{ id: 'script.js.on' }, { id: 'script.js.off' }, { id: 'script.js.gone' }],
-            items: [],
-        };
+        a._automationRegistry = { scriptIds: () => ['script.js.on', 'script.js.off', 'script.js.gone'] };
         a.getForeignObjectAsync = async (id) => objects[id] ?? null;
         a.extendForeignObjectAsync = async (id, o) => void (objects[id].common.enabled = o.common.enabled);
         a.getStateAsync = async (id) => ({ val: states[id] });

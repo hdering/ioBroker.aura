@@ -9,7 +9,9 @@
 // countdown counts down and sends pause/+N/stop to countdowns.<key>.cmd; a protected
 // entry has no name and no control; a never-published timer is greyed out with a hint;
 // the "Aktiv" filter; groupBy room; kinds narrows the list; the timer widget takes an
-// enabled value written from outside into its options instead of writing its own back.
+// enabled value written from outside into its options instead of writing its own back;
+// only the scripts released in the widget (options.scripts) with their own name; allowAdd:
+// "+" creates a timer in config.automations, the pencil edits and deletes it.
 // Registry and live values come from the harness, writes are captured (captureWrites).
 import { chromium } from 'playwright';
 
@@ -370,7 +372,7 @@ check(
         (await page.locator('[data-testid="automation-pause-all"]').count()) === 0,
 );
 
-// ── Released scripts and items without a widget (#1096 phase 3) ─────────────
+// ── Scripts released in the widget, items without a widget (#1096) ──────────
 const registry3 = {
     v: 1,
     items: [
@@ -393,6 +395,15 @@ const registry3 = {
             published: false,
         },
         {
+            kind: 'script',
+            key: 'script.js.other',
+            title: 'Fremdes Skript',
+            targets: ['script.js.other'],
+            room: '',
+            location: { free: true },
+            published: true,
+        },
+        {
             kind: 'timer',
             key: 'f1',
             title: 'Terrasse',
@@ -405,15 +416,32 @@ const registry3 = {
     ],
 };
 await page.evaluate(() => window.__auraShot.mockSendTo({ setScriptEnabled: { ok: true } }));
-await show([automation()], {
-    [`${NS}.automations.registry`]: JSON.stringify(registry3),
-    'script.js.Rollo': true,
-    [`${NS}.timers.f1.enabled`]: true,
-    [`${NS}.automations.pauseAll`]: false,
-});
+const freeTimer = {
+    id: 'free-1',
+    type: 'timer',
+    title: 'Terrasse',
+    datapoint: '',
+    gridPos: { x: 0, y: 0, w: 8, h: 8 },
+    options: { stateBaseId: `${NS}.timers.f1`, targetDp: 'demo.t', enabled: true, events: [] },
+};
+await show(
+    [automation({ scripts: [{ id: 'script.js.Rollo', name: 'Rollläden' }, { id: 'script.js.gone' }], allowAdd: true })],
+    {
+        [`${NS}.automations.registry`]: JSON.stringify(registry3),
+        [`${NS}.config.automations`]: JSON.stringify({ items: [freeTimer] }),
+        'script.js.Rollo': true,
+        [`${NS}.timers.f1.enabled`]: true,
+        [`${NS}.automations.pauseAll`]: false,
+    },
+);
 const scriptHead = await page.locator('[data-testid="automation-group"] > div:first-child').allTextContents();
 check('scripts get their own group', scriptHead.includes('Skripte'), scriptHead.join('|'));
-const rolloRow = rows.filter({ hasText: 'Rollos' });
+check(
+    'scripts not released in this widget are left out',
+    (await rows.filter({ hasText: 'Fremdes Skript' }).count()) === 0,
+);
+const rolloRow = rows.filter({ hasText: 'Rollläden' });
+check('own name replaces the object name', (await rolloRow.count()) === 1);
 check(
     'running script row',
     (await rolloRow.textContent()).includes('Läuft') &&
@@ -448,6 +476,49 @@ check(
     'script stopped by "pause all" says so',
     (await rolloRow.textContent()).includes('Pausiert bis auf Weiteres'),
     await rolloRow.textContent(),
+);
+
+// allowAdd: create, edit, delete
+await page.evaluate(({ a }) => window.__auraShot.mock({ [a]: false }), { a: `${NS}.automations.pauseAll` });
+check('allowAdd shows "+"', (await page.locator('[data-testid="automation-add"]').count()) === 1);
+check(
+    'pencil only on entries without a widget',
+    (await rows.filter({ hasText: 'Terrasse' }).locator('[data-testid="automation-edit"]').count()) === 1 &&
+        (await rolloRow.locator('[data-testid="automation-edit"]').count()) === 0,
+);
+await page.evaluate(() => window.__auraShot.writes(true));
+await page.locator('[data-testid="automation-add"]').click();
+await page.locator('[data-testid="automation-add-timer"]').click();
+const editor = page.locator('[data-testid="automation-editor"]');
+await editor.waitFor({ timeout: 5000 }).catch(() => {});
+check('"+ Neue Zeitschaltuhr" opens the editor', await editor.isVisible());
+await page.locator('[data-testid="automation-item-title"]').fill('Gießen');
+await page.waitForTimeout(1200);
+const cfgWrites = await lastWritesOf(`${NS}.config.automations`);
+const saved = cfgWrites.length ? JSON.parse(String(cfgWrites[cfgWrites.length - 1].val)) : null;
+check(
+    'new item saved next to the existing one',
+    saved?.items?.length === 2 && saved.items[0].id === 'free-1' && saved.items[1].title === 'Gießen',
+    JSON.stringify(saved?.items?.map((i) => i.title)),
+);
+await page.keyboard.press('Escape');
+await editor.waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
+await page.evaluate(() => window.__auraShot.writes(true));
+await rows.filter({ hasText: 'Terrasse' }).locator('[data-testid="automation-edit"]').click();
+await editor.waitFor({ timeout: 5000 }).catch(() => {});
+check(
+    'pencil opens the stored item',
+    (await page.locator('[data-testid="automation-item-title"]').inputValue()) === 'Terrasse',
+);
+await page.locator('[data-testid="automation-item-delete"]').click();
+await page.locator('[data-testid="automation-item-delete-confirm"]').click();
+await page.waitForTimeout(500);
+const delWrites = await lastWritesOf(`${NS}.config.automations`);
+const afterDel = delWrites.length ? JSON.parse(String(delWrites[delWrites.length - 1].val)) : null;
+check(
+    'delete removes the item and closes',
+    afterDel && !afterDel.items.some((i) => i.id === 'free-1') && !(await editor.isVisible()),
+    JSON.stringify(afterDel),
 );
 
 check('no page errors', pageErrors.length === 0, pageErrors.join(' | '));

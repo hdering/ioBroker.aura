@@ -419,7 +419,7 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
     // Changing the schedule or the master switch in the dashboard sits behind the
     // widget's PIN (options.actionPin) — it reaches the adapter's timer like a write.
     const pinGate = useWidgetPinGate();
-    // Admin › Schaltzentrale saves timers without a tab itself (#1096 phase 3).
+    // The Schaltzentrale saves timers without a tab itself (#1096, AutomationItemEditor).
     const flush = useWidgetFlush() ?? flushDashboard;
     const writeTimerState = (patch: Partial<TimerInstanceState>) => {
         if (pinGate && !editMode) {

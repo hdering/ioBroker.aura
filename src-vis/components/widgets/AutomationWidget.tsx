@@ -10,6 +10,10 @@
  * Entries in a PIN-protected view show no name and no controls; a timer whose
  * widget was never shown is listed greyed out — the adapter does not know it yet.
  *
+ * Besides them: scripts released in this widget (options.scripts) with an on/off
+ * switch, and — with allowAdd — timers and countdowns created right here, without a
+ * widget on a tab (config.automations, AutomationItemEditor).
+ *
  * The widgets stay as they are; this one bundles them.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -19,6 +23,7 @@ import {
     Hourglass,
     Lock,
     MoreHorizontal,
+    Pencil,
     Pause,
     PauseCircle,
     Play,
@@ -41,7 +46,7 @@ import { useContentAutoHeight } from '../../hooks/useContentAutoHeight';
 import { useWidgetWriteLock } from '../../hooks/widgetWriteLock';
 import { useConnectionStore } from '../../store/connectionStore';
 import { useT, type TranslationKey } from '../../i18n';
-import type { WidgetProps } from '../../types';
+import type { WidgetConfig, WidgetProps } from '../../types';
 import { NS } from '../../utils/namespace';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { formatCountdown } from '../../utils/countdownFormat';
@@ -65,6 +70,9 @@ import {
 } from '../../utils/automationRegistry';
 import { countdownStateId } from '../../utils/publishCountdown';
 import { AutomationPauseDialog } from './AutomationPauseDialog';
+import { AutomationItemEditor } from './AutomationItemEditor';
+import { parseReleasedScripts } from '../config/AutomationScriptPicker';
+import { FREE_ITEMS_STATE, newFreeItem, readFreeItems, type FreeItemType } from '../../utils/automationFreeItems';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
 import { scalePx, useScaledPx, useUiScale } from '../../contexts/UiScaleContext';
 
@@ -135,6 +143,12 @@ export function AutomationWidget({ config, editMode }: WidgetProps) {
     const showLocation = o.showLocation !== false;
     const showUnpublished = o.showUnpublished !== false;
     const allowPause = o.allowPause !== false;
+    const allowAdd = o.allowAdd === true;
+    // Scripts are released per widget; the registry holds those of every widget.
+    const ownScripts = useMemo(
+        () => new Map(parseReleasedScripts(o.scripts).map((s) => [s.id, (s.name ?? '').trim()])),
+        [o.scripts],
+    );
     const filterMode = (o.filterMode as AutomationFilter | undefined) ?? 'all';
     const defaultFilter: AutomationFilter = filterMode === 'active' ? 'active' : 'all';
     const [filter, setFilter] = useState<AutomationFilter>(defaultFilter);
@@ -144,8 +158,18 @@ export function AutomationWidget({ config, editMode }: WidgetProps) {
 
     const registry = useRegistry(connected);
     const all = useMemo(
-        () => (registry ?? []).filter((it) => kinds.includes(it.kind) && (showUnpublished || it.published)),
-        [registry, kinds, showUnpublished],
+        () =>
+            (registry ?? [])
+                .filter(
+                    (it) =>
+                        kinds.includes(it.kind) &&
+                        (showUnpublished || it.published) &&
+                        (it.kind !== 'script' || ownScripts.has(it.key)),
+                )
+                .map((it) =>
+                    it.kind === 'script' && ownScripts.get(it.key) ? { ...it, title: ownScripts.get(it.key)! } : it,
+                ),
+        [registry, kinds, showUnpublished, ownScripts],
     );
     const ids = useMemo(
         () => [PAUSE_ALL_ID, PAUSE_UNTIL_ID, PAUSE_SNAPSHOT_ID, ...all.flatMap((it) => liveIds(NS, it))],
@@ -245,6 +269,28 @@ export function AutomationWidget({ config, editMode }: WidgetProps) {
             ? t('automation.pausedIndefinite')
             : t('automation.pausedUntil', { time: formatRunTime(end, Date.now(), t) });
     const hasTimers = all.some((it) => it.kind !== 'countdown' && it.published && !it.protected);
+
+    // Timers and countdowns without a widget on a tab (allowAdd): created and edited here.
+    const [editing, setEditing] = useState<WidgetConfig | null>(null);
+    const [addMenu, setAddMenu] = useState(false);
+    const canEdit = allowAdd && interactive;
+    const addItem = (type: FreeItemType) => {
+        setAddMenu(false);
+        if (!canEdit) return;
+        runGuarded(pinGate, FREE_ITEMS_STATE, () =>
+            setEditing(newFreeItem(type, t(type === 'timer' ? 'automation.new.timer' : 'automation.new.countdown'))),
+        );
+    };
+    const editItem = (it: AutomationItem) => {
+        const id = it.location?.widgetId;
+        if (!canEdit || !id) return;
+        runGuarded(pinGate, FREE_ITEMS_STATE, () => {
+            void readFreeItems().then((items) => {
+                const w = items.find((x) => x.id === id);
+                if (w) setEditing(w);
+            });
+        });
+    };
 
     const goTo = (it: AutomationItem) => {
         const route = tabRoute(it.location);
@@ -486,6 +532,16 @@ export function AutomationWidget({ config, editMode }: WidgetProps) {
                         )}
                     </div>
                 </div>
+                {canEdit &&
+                    it.location?.free &&
+                    it.kind !== 'script' &&
+                    !it.protected &&
+                    iconButton(
+                        t('automation.edit'),
+                        () => editItem(it),
+                        <Pencil size={scalePx(14, uiScale)} />,
+                        'automation-edit',
+                    )}
                 {control}
             </div>
         );
@@ -524,7 +580,7 @@ export function AutomationWidget({ config, editMode }: WidgetProps) {
                         </button>
                     </div>
                 )}
-                {((showFilter && all.length > 0) || (allowPause && hasTimers && !globalPaused)) && (
+                {((showFilter && all.length > 0) || (allowPause && hasTimers && !globalPaused) || allowAdd) && (
                     <div className="flex gap-1 shrink-0 flex-wrap items-center">
                         {showFilter && all.length > 0 && (
                             <>
@@ -548,6 +604,49 @@ export function AutomationWidget({ config, editMode }: WidgetProps) {
                                 {t('automation.pauseAll')}
                             </button>
                         )}
+                        {allowAdd &&
+                            (addMenu ? (
+                                <span
+                                    className={`flex items-center gap-1 ${allowPause && hasTimers && !globalPaused ? '' : 'ml-auto'}`}
+                                >
+                                    {(['timer', 'countdown'] as const).map((type) => (
+                                        <button
+                                            key={type}
+                                            onClick={() => addItem(type)}
+                                            className="flex items-center gap-1 text-xs px-2 py-0.5 rounded-full hover:opacity-80"
+                                            style={{
+                                                background: 'var(--accent)',
+                                                color: 'var(--accent-contrast, #fff)',
+                                                border: '1px solid var(--accent)',
+                                            }}
+                                            data-testid={`automation-add-${type}`}
+                                        >
+                                            {type === 'timer' ? (
+                                                <Clock size={scalePx(12, uiScale)} />
+                                            ) : (
+                                                <Hourglass size={scalePx(12, uiScale)} />
+                                            )}
+                                            {t(type === 'timer' ? 'automation.new.timer' : 'automation.new.countdown')}
+                                        </button>
+                                    ))}
+                                </span>
+                            ) : (
+                                <button
+                                    onClick={() => canEdit && setAddMenu(true)}
+                                    disabled={!canEdit}
+                                    title={t('automation.add')}
+                                    aria-label={t('automation.add')}
+                                    className={`${allowPause && hasTimers && !globalPaused ? '' : 'ml-auto'} flex items-center text-xs px-1.5 py-0.5 rounded-full hover:opacity-80 disabled:opacity-40`}
+                                    style={{
+                                        background: 'var(--app-bg)',
+                                        color: 'var(--text-secondary)',
+                                        border: '1px solid var(--app-border)',
+                                    }}
+                                    data-testid="automation-add"
+                                >
+                                    <Plus size={scalePx(12, uiScale)} />
+                                </button>
+                            ))}
                     </div>
                 )}
                 <div
@@ -557,11 +656,6 @@ export function AutomationWidget({ config, editMode }: WidgetProps) {
                     {groups.length === 0 && (
                         <p className="text-xs px-1" style={{ color: 'var(--text-secondary)' }}>
                             {all.length === 0 ? t('automation.empty') : t('automation.emptyActive')}
-                        </p>
-                    )}
-                    {all.length === 0 && kinds.includes('script') && (
-                        <p className="text-xs px-1" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
-                            {t('automation.scriptsHint')}
                         </p>
                     )}
                     {groups.map((g) => (
@@ -589,6 +683,7 @@ export function AutomationWidget({ config, editMode }: WidgetProps) {
         >
             {header}
             {body}
+            {editing && <AutomationItemEditor initial={editing} onClose={() => setEditing(null)} />}
             {dialog === 'all' && (
                 <AutomationPauseDialog
                     title={t('automation.pauseAllTitle')}
