@@ -1,6 +1,26 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
     AlertTriangle,
+    BatteryLow,
+    CloudSun,
+    Cctv,
+    DoorOpen,
+    Droplets,
+    FileCode,
+    Flame,
+    Gauge,
+    House,
+    LayoutGrid,
+    MessageSquare,
+    Network,
+    PiggyBank,
+    Puzzle,
+    ScrollText,
+    Server,
+    Shield,
+    Siren,
+    Zap,
+    type LucideIcon,
     Check,
     ChevronDown,
     ChevronLeft,
@@ -184,81 +204,161 @@ function SlotRow({
     return (
         <div
             data-aura-recipe-slot={slotId}
-            className="flex items-center gap-2 px-2 text-xs"
-            style={{ minHeight: 30, borderTop: first ? undefined : '1px solid var(--app-border)' }}
+            className="flex items-center gap-3 px-3 py-1.5 text-xs"
+            style={{ minHeight: 46, borderTop: first ? undefined : '1px solid var(--app-border)' }}
         >
-            <input type="checkbox" checked={!off} onChange={onToggle} className="shrink-0" />
-            <span
-                className="font-medium truncate"
-                style={{
-                    opacity: dim ? 0.5 : 1,
-                    flex: choose ? '0 0 auto' : '1 1 auto',
-                    maxWidth: choose ? '45%' : undefined,
-                }}
+            <input
+                type="checkbox"
+                checked={!off}
+                onChange={onToggle}
+                className="shrink-0"
+                style={{ accentColor: 'var(--accent)', width: 15, height: 15 }}
+            />
+            <div
+                className="min-w-0 flex flex-col cursor-pointer"
+                style={{ opacity: dim ? 0.5 : 1, flex: choose && !off && !skip ? '0 0 34%' : '1 1 auto' }}
                 onClick={onToggle}
             >
-                {label}
-            </span>
-            {!off && skip && (
-                <span
-                    className="ml-auto shrink-0"
-                    style={{ color: 'var(--text-secondary)' }}
-                    title={t(`recipeAssist.skip.${skip}` as TranslationKey)}
-                >
-                    {t('recipeAssist.skipped')}
+                <span className="text-[13px] font-medium truncate" style={{ color: 'var(--text-primary)' }}>
+                    {label}
                 </span>
-            )}
-            {!off && !skip && choose && (
-                <>
-                    <select
-                        value={r.chosen[0] ?? ''}
-                        onChange={(e) => onPick(e.target.value)}
-                        className="ml-auto min-w-0 flex-1 rounded px-1 py-0.5 text-xs"
-                        style={{
-                            ...inputStyle,
-                            borderColor: r.status === 'ambiguous' ? 'var(--accent-yellow)' : 'var(--app-border)',
-                        }}
-                        title={r.chosen[0]}
+                {!off && skip && (
+                    <span
+                        className="text-[11px] truncate"
+                        style={{ color: 'var(--text-secondary)' }}
+                        title={t(`recipeAssist.skip.${skip}` as TranslationKey)}
                     >
-                        {r.candidates.map((c) => (
-                            <option key={c.id} value={c.id} title={c.id}>
-                                {labels[c.id]}
-                            </option>
-                        ))}
-                    </select>
-                    {r.status === 'ambiguous' && (
-                        <CircleHelp
-                            size={13}
-                            className="shrink-0"
-                            style={{ color: 'var(--accent-yellow)' }}
-                            aria-label={t('recipeAssist.ambiguous')}
-                        >
-                            <title>{t('recipeAssist.ambiguous')}</title>
-                        </CircleHelp>
-                    )}
-                </>
-            )}
-            {!off && !skip && !choose && (
-                <span
-                    className="ml-auto truncate text-right"
-                    style={{ color: 'var(--text-secondary)', minWidth: 0, maxWidth: '55%' }}
-                    title={many ? r.chosen.join('\n') : r.chosen[0]}
+                        {t('recipeAssist.skipped')} · {t(`recipeAssist.skip.${skip}` as TranslationKey)}
+                    </span>
+                )}
+                {!off && !skip && !choose && (
+                    <span
+                        className="text-[11px] truncate"
+                        style={{ color: 'var(--text-secondary)' }}
+                        title={many ? r.chosen.join('\n') : r.chosen[0]}
+                    >
+                        {many ? t('recipeAssist.count', { n: r.chosen.length }) : (chosen?.name ?? '')}
+                    </span>
+                )}
+            </div>
+            {!off && !skip && choose && (
+                <select
+                    value={r.chosen[0] ?? ''}
+                    onChange={(e) => onPick(e.target.value)}
+                    className="min-w-0 flex-1 rounded-lg px-2 py-1.5 text-xs"
+                    style={{
+                        ...inputStyle,
+                        borderColor: r.status === 'ambiguous' ? 'var(--accent-yellow)' : 'var(--app-border)',
+                    }}
+                    title={r.chosen[0]}
                 >
-                    {many ? t('recipeAssist.count', { n: r.chosen.length }) : (chosen?.name ?? '')}
-                </span>
+                    {r.candidates.map((c) => (
+                        <option key={c.id} value={c.id} title={c.id}>
+                            {labels[c.id]}
+                        </option>
+                    ))}
+                </select>
             )}
             {!off && !skip && r.warnings.includes('not-logged') && hint(t('recipeAssist.notLogged'))}
-            {!off && onPickOther && (
+            {!off && !skip && (
+                <StatusPill
+                    tone={r.status === 'ambiguous' ? 'warn' : 'ok'}
+                    text={r.status === 'ambiguous' ? t('recipeAssist.pillCheck') : t('recipeAssist.pillFound')}
+                    title={r.status === 'ambiguous' ? t('recipeAssist.ambiguous') : undefined}
+                />
+            )}
+            {!off && onPickOther ? (
                 <button
                     type="button"
                     onClick={onPickOther}
                     title={t('recipeWizard.otherDp')}
                     data-aura-recipe-slot-pick={slotId}
-                    className="shrink-0 p-0.5 rounded"
-                    style={{ color: 'var(--text-secondary)' }}
+                    className="shrink-0 flex items-center justify-center rounded-lg"
+                    style={{
+                        width: 28,
+                        height: 28,
+                        color: 'var(--text-secondary)',
+                        border: '1px solid var(--app-border)',
+                    }}
                 >
-                    <Database size={12} />
+                    <Database size={13} />
                 </button>
+            ) : (
+                <span className="shrink-0" style={{ width: 28 }} />
+            )}
+        </div>
+    );
+}
+
+/** A small status mark: found (green), check it (yellow), missing (orange). */
+function StatusPill({ tone, text, title }: { tone: 'ok' | 'warn' | 'miss'; text: string; title?: string }) {
+    const color =
+        tone === 'ok'
+            ? 'var(--accent-green, #22c55e)'
+            : tone === 'warn'
+              ? 'var(--accent-yellow, #eab308)'
+              : 'var(--accent-orange, #f59e0b)';
+    return (
+        <span
+            className="shrink-0 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium"
+            style={{ color, background: `color-mix(in srgb, ${color} 14%, transparent)` }}
+            title={title}
+            data-aura-recipe-pill={tone}
+        >
+            <span className="rounded-full" style={{ width: 6, height: 6, background: color }} />
+            {text}
+        </span>
+    );
+}
+
+/** Step 2: the open page — symbol, where it stands, its name, and what was found. */
+function PageHeader({
+    icon: Icon,
+    over,
+    name,
+    summary,
+    wizard,
+}: {
+    icon: LucideIcon;
+    over: string;
+    name: string;
+    summary: Record<'found' | 'ambiguous' | 'missing', number>;
+    wizard: boolean;
+}) {
+    const t = useT();
+    return (
+        <div
+            className="flex items-center gap-3 p-3 rounded-xl shrink-0"
+            style={{ background: 'var(--app-surface)', border: '1px solid var(--app-border)' }}
+            data-aura-recipe-page-title
+        >
+            <span
+                className="flex items-center justify-center rounded-xl shrink-0"
+                style={{ width: 42, height: 42, background: 'var(--accent)', color: '#fff' }}
+            >
+                <Icon size={21} />
+            </span>
+            <div className="min-w-0">
+                <div className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                    {over}
+                </div>
+                <div className="text-base font-semibold truncate" style={{ color: 'var(--text-primary)' }}>
+                    {name}
+                </div>
+            </div>
+            <div className="flex-1" />
+            {!wizard && (
+                <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                    {summary.found > 0 && (
+                        <StatusPill tone="ok" text={t('recipeAssist.sumFound', { n: summary.found })} />
+                    )}
+                    {summary.ambiguous > 0 && (
+                        <StatusPill tone="warn" text={t('recipeAssist.sumCheck', { n: summary.ambiguous })} />
+                    )}
+                    {summary.missing > 0 && (
+                        <StatusPill tone="miss" text={t('recipeAssist.sumMissing', { n: summary.missing })} />
+                    )}
+                </div>
             )}
         </div>
     );
@@ -332,6 +432,32 @@ interface PickerGroup {
     attrs: Record<string, string>;
 }
 
+/** Symbols of the templates and their groups in step 1 (a template without one gets a grid). */
+const RECIPE_ICON: Record<string, LucideIcon> = {
+    start: House,
+    weather: CloudSun,
+    energy: Gauge,
+    electricity: Zap,
+    gas: Flame,
+    water: Droplets,
+    payback: PiggyBank,
+    openings: DoorOpen,
+    alarms: Siren,
+    cameras: Cctv,
+    adapters: Puzzle,
+    scripts: FileCode,
+    logs: ScrollText,
+    messages: MessageSquare,
+    batteries: BatteryLow,
+    network: Network,
+};
+const GROUP_ICON: Record<string, LucideIcon> = {
+    single: LayoutGrid,
+    'group:energy': Zap,
+    'group:security': Shield,
+    'group:system': Server,
+    rooms: House,
+};
 type Phase = 'choose' | 'points' | 'preview';
 const PHASES: Phase[] = ['choose', 'points', 'preview'];
 
@@ -502,6 +628,217 @@ function RecipePicker({
     const match = (x: { title: string; hint?: string }) =>
         !q || x.title.toLowerCase().includes(q) || (x.hint ?? '').toLowerCase().includes(q);
 
+    if (wide) {
+        const totalOn = groups.reduce((a, g) => a + g.items.filter((i) => i.on).length, 0);
+        return (
+            <div className="w-full flex flex-col gap-6 pb-2" style={{ maxWidth: 1120 }} data-aura-recipe-cards>
+                <div className="flex items-end gap-4 flex-wrap">
+                    <div className="flex-1 min-w-[260px]">
+                        <h2 className="text-lg font-semibold" style={{ color: 'var(--text-primary)' }}>
+                            {t('recipeAssist.chooseTitle')}
+                        </h2>
+                        <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                            {t('recipeAssist.intro')}
+                        </p>
+                    </div>
+                    <label
+                        className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs"
+                        style={{ ...inputStyle, width: 240 }}
+                    >
+                        <Search size={13} style={{ color: 'var(--text-secondary)' }} />
+                        <input
+                            value={query}
+                            onChange={(e) => setQuery(e.target.value)}
+                            placeholder={t('recipeAssist.search')}
+                            className="flex-1 min-w-0 bg-transparent outline-none"
+                            data-aura-recipe-search
+                        />
+                    </label>
+                </div>
+
+                {groups.map((g) => {
+                    const groupHit = match({ title: g.title });
+                    const items = groupHit ? g.items : g.items.filter(match);
+                    if (!items.length && !groupHit) return null;
+                    const n = g.items.filter((i) => i.on).length;
+                    const all = n > 0 && n === g.items.length;
+                    const GroupIcon = GROUP_ICON[g.key] ?? LayoutGrid;
+                    return (
+                        <section key={g.key} className="flex flex-col gap-2.5" data-aura-recipe-card-group={g.key}>
+                            <div className="flex items-center gap-2.5">
+                                <span
+                                    className="flex items-center justify-center rounded-lg shrink-0"
+                                    style={{
+                                        width: 30,
+                                        height: 30,
+                                        background: 'color-mix(in srgb, var(--accent) 14%, transparent)',
+                                        color: 'var(--accent)',
+                                    }}
+                                >
+                                    <GroupIcon size={16} />
+                                </span>
+                                <div className="min-w-0">
+                                    <div className="flex items-center gap-1.5">
+                                        <span
+                                            className="text-sm font-semibold"
+                                            style={{ color: 'var(--text-primary)' }}
+                                        >
+                                            {g.title}
+                                        </span>
+                                        {g.fresh && <FreshTag kind={g.fresh} />}
+                                        {n > 0 && (
+                                            <span
+                                                className="text-[10px] font-semibold tabular-nums px-1.5 rounded-full"
+                                                style={{ background: 'var(--accent)', color: '#fff' }}
+                                            >
+                                                {n}
+                                            </span>
+                                        )}
+                                    </div>
+                                    <div className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                                        {g.note}
+                                    </div>
+                                </div>
+                                <div className="flex-1" />
+                                {g.items.length > 1 && (
+                                    <button
+                                        type="button"
+                                        onClick={g.toggleAll}
+                                        className="text-[11px] px-2 py-1 rounded-lg"
+                                        style={{ color: 'var(--accent)' }}
+                                        {...g.attrs}
+                                        data-aura-recipe-toggle-all={g.key}
+                                    >
+                                        {all ? t('recipeAssist.selectNone') : t('recipeAssist.selectAll')}
+                                    </button>
+                                )}
+                            </div>
+
+                            {g.key === 'rooms' ? (
+                                <div className="flex flex-wrap gap-1.5">
+                                    {items.length === 0 && (
+                                        <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+                                            {t('recipeAssist.noRooms')}
+                                        </span>
+                                    )}
+                                    {items.map((i) => (
+                                        <label
+                                            key={i.id}
+                                            className="flex items-center gap-1.5 pl-2 pr-3 py-1 rounded-full text-xs cursor-pointer transition-colors"
+                                            style={{
+                                                background: i.on
+                                                    ? 'color-mix(in srgb, var(--accent) 12%, var(--app-surface))'
+                                                    : 'var(--app-surface)',
+                                                border: `1px solid ${i.on ? 'var(--accent)' : 'var(--app-border)'}`,
+                                                color: 'var(--text-primary)',
+                                            }}
+                                        >
+                                            <input
+                                                type="checkbox"
+                                                checked={i.on}
+                                                onChange={i.toggle}
+                                                style={{ accentColor: 'var(--accent)' }}
+                                                {...i.attrs}
+                                            />
+                                            {i.title}
+                                        </label>
+                                    ))}
+                                </div>
+                            ) : (
+                                <div
+                                    className="grid gap-2.5"
+                                    style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))' }}
+                                >
+                                    {items.map((i) => {
+                                        const Icon = RECIPE_ICON[i.id] ?? LayoutGrid;
+                                        return (
+                                            <label
+                                                key={i.id}
+                                                className="relative flex items-start gap-3 p-3 rounded-xl cursor-pointer transition-colors"
+                                                style={{
+                                                    background: i.on
+                                                        ? 'color-mix(in srgb, var(--accent) 7%, var(--app-surface))'
+                                                        : 'var(--app-surface)',
+                                                    border: `1.5px solid ${i.on ? 'var(--accent)' : 'var(--app-border)'}`,
+                                                }}
+                                                data-aura-recipe-card={i.id}
+                                                data-on={i.on ? 'true' : 'false'}
+                                            >
+                                                <span
+                                                    className="flex items-center justify-center rounded-lg shrink-0 transition-colors"
+                                                    style={{
+                                                        width: 38,
+                                                        height: 38,
+                                                        background: i.on ? 'var(--accent)' : 'var(--app-bg)',
+                                                        color: i.on ? '#fff' : 'var(--text-secondary)',
+                                                    }}
+                                                >
+                                                    <Icon size={19} />
+                                                </span>
+                                                <span className="min-w-0 flex-1 flex flex-col gap-0.5 pr-5">
+                                                    <span className="flex items-center gap-1.5">
+                                                        <span
+                                                            className="text-sm font-medium truncate"
+                                                            style={{ color: 'var(--text-primary)' }}
+                                                        >
+                                                            {i.title}
+                                                        </span>
+                                                        {i.fresh && <FreshTag kind={i.fresh} />}
+                                                    </span>
+                                                    {i.hint && (
+                                                        <span
+                                                            className="text-[11px] leading-snug"
+                                                            style={{
+                                                                color: 'var(--text-secondary)',
+                                                                display: '-webkit-box',
+                                                                WebkitLineClamp: 3,
+                                                                WebkitBoxOrient: 'vertical',
+                                                                overflow: 'hidden',
+                                                            }}
+                                                        >
+                                                            {i.hint}
+                                                        </span>
+                                                    )}
+                                                </span>
+                                                <input
+                                                    type="checkbox"
+                                                    checked={i.on}
+                                                    onChange={i.toggle}
+                                                    className="absolute"
+                                                    style={{ top: 12, right: 12, accentColor: 'var(--accent)' }}
+                                                    {...i.attrs}
+                                                />
+                                            </label>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                        </section>
+                    );
+                })}
+
+                <div className="flex items-center gap-3">
+                    <span
+                        className="text-xs"
+                        style={{ color: 'var(--text-secondary)' }}
+                        data-aura-recipe-selected={totalOn}
+                    >
+                        {t('recipeAssist.selectedN', { n: totalOn })}
+                    </span>
+                    <button
+                        onClick={reload}
+                        disabled={loading}
+                        className="flex items-center gap-1 text-xs"
+                        style={{ color: 'var(--text-secondary)' }}
+                        title={t('deviceAssist.refreshHint')}
+                    >
+                        <RefreshCw size={12} className={loading ? 'animate-spin' : ''} /> {t('deviceAssist.refresh')}
+                    </button>
+                </div>
+            </div>
+        );
+    }
+
     return (
         <div
             className="flex flex-col gap-2 overflow-y-auto"
@@ -660,15 +997,19 @@ function PageList({
     if (!pages.length) return null;
     return (
         <div
-            className="rounded-lg overflow-y-auto shrink-0 pb-1"
-            style={{ ...inputStyle, maxHeight: open ? undefined : '40%' }}
+            className="rounded-xl overflow-y-auto shrink-0 p-1.5"
+            style={{
+                background: 'var(--app-surface)',
+                border: '1px solid var(--app-border)',
+                maxHeight: open ? '100%' : '40%',
+            }}
             data-aura-recipe-pages
         >
             {groups.map((g) => (
                 <div key={g.key}>
                     <div
-                        className="sticky top-0 z-10 flex items-center px-2 pt-1.5 pb-0.5 text-[11px] font-semibold uppercase tracking-wide"
-                        style={{ color: 'var(--text-secondary)', background: 'var(--app-bg)' }}
+                        className="sticky top-0 z-10 flex items-center px-2 pt-2 pb-1 text-[10px] font-semibold uppercase tracking-wide"
+                        style={{ color: 'var(--text-secondary)', background: 'var(--app-surface)' }}
                     >
                         <span className="flex-1 truncate">{g.title}</span>
                         <span className="tabular-nums font-normal">{g.pages.length}</span>
@@ -682,20 +1023,28 @@ function PageList({
                                 key={p.key}
                                 data-aura-recipe-page={p.key}
                                 onClick={() => onPick(p.key)}
-                                className="w-full flex items-center gap-2 pl-4 pr-2 py-1 text-xs text-left"
+                                className="w-full flex items-center gap-2 px-2 py-1.5 text-xs text-left rounded-lg transition-colors"
                                 style={{
-                                    background: on ? 'var(--accent)' : 'transparent',
-                                    color: on ? '#fff' : 'var(--text-primary)',
+                                    background: on
+                                        ? 'color-mix(in srgb, var(--accent) 14%, transparent)'
+                                        : 'transparent',
+                                    color: on ? 'var(--accent)' : 'var(--text-primary)',
+                                    fontWeight: on ? 600 : 400,
                                     opacity: empty && !on ? 0.5 : 1,
                                 }}
                                 title={empty ? t('recipeAssist.pageEmpty') : undefined}
                             >
+                                {(() => {
+                                    const PIcon =
+                                        p.recipe.kind === 'room' ? House : (RECIPE_ICON[p.recipe.id] ?? LayoutGrid);
+                                    return <PIcon size={14} className="shrink-0" style={{ opacity: on ? 1 : 0.7 }} />;
+                                })()}
                                 <span className="flex-1 truncate">{page?.name ?? p.key}</span>
                                 {p.resolved.summary.ambiguous > 0 && (
                                     <CircleHelp
                                         size={12}
                                         className="shrink-0"
-                                        style={{ color: on ? '#fff' : 'var(--accent-yellow)' }}
+                                        style={{ color: 'var(--accent-yellow)' }}
                                         aria-label={t('recipeAssist.pageAmbiguous')}
                                     >
                                         <title>{t('recipeAssist.pageAmbiguous')}</title>
@@ -1114,20 +1463,24 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
                                 {phase === 'points' && (
                                     <div
                                         className="flex flex-col gap-2"
-                                        style={{ flex: 1, minWidth: 0, maxWidth: 760, minHeight: 0 }}
+                                        style={{ flex: 1, minWidth: 0, maxWidth: 880, minHeight: 0 }}
                                     >
                                         {active && (
-                                            <div
-                                                className="text-sm font-semibold"
-                                                style={{ color: 'var(--text-primary)' }}
-                                                data-aura-recipe-page-title
-                                            >
-                                                {t('recipeAssist.pageOf', {
-                                                    n: pageIdx + 1,
-                                                    total: pages.length,
-                                                    name: activePage?.name ?? '',
-                                                })}
-                                            </div>
+                                            <PageHeader
+                                                icon={
+                                                    active.recipe.kind === 'room'
+                                                        ? House
+                                                        : (RECIPE_ICON[active.recipe.id] ?? LayoutGrid)
+                                                }
+                                                over={`${t('recipeAssist.pageN', { n: pageIdx + 1, total: pages.length })}${
+                                                    active.recipe.group
+                                                        ? ` · ${recipeText(active.recipe.group.title, lang)}`
+                                                        : ''
+                                                }`}
+                                                name={activePage?.name ?? ''}
+                                                summary={active.resolved.summary}
+                                                wizard={!!active.recipe.wizard}
+                                            />
                                         )}
                                         <div
                                             className="flex flex-col gap-2 overflow-y-auto"
@@ -1190,17 +1543,39 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
                                                             : rows.filter((x) => x.r.status === 'missing');
                                                     if (!shown.length && !missing.length) return null;
                                                     return (
-                                                        <div key={sec.id} className="flex flex-col">
+                                                        <div
+                                                            key={sec.id}
+                                                            className="rounded-xl flex flex-col overflow-hidden shrink-0"
+                                                            style={{
+                                                                background: 'var(--app-surface)',
+                                                                border: '1px solid var(--app-border)',
+                                                            }}
+                                                            data-aura-recipe-section={sec.id}
+                                                        >
                                                             <div
-                                                                className="text-[11px] font-semibold uppercase tracking-wide px-1 mb-1"
-                                                                style={{ color: 'var(--text-secondary)' }}
+                                                                className="flex items-center gap-2 px-3 py-2"
+                                                                style={{
+                                                                    borderBottom: '1px solid var(--app-border)',
+                                                                    background: 'var(--app-bg)',
+                                                                }}
                                                             >
-                                                                {recipeText(sec.title, lang)}
+                                                                <span
+                                                                    className="text-[11px] font-semibold uppercase tracking-wide flex-1"
+                                                                    style={{ color: 'var(--text-secondary)' }}
+                                                                >
+                                                                    {recipeText(sec.title, lang)}
+                                                                </span>
+                                                                <span
+                                                                    className="text-[11px] tabular-nums"
+                                                                    style={{ color: 'var(--text-secondary)' }}
+                                                                >
+                                                                    {t('recipeAssist.sectionFound', {
+                                                                        n: shown.length,
+                                                                        total: rows.length,
+                                                                    })}
+                                                                </span>
                                                             </div>
-                                                            <div
-                                                                className="rounded-lg flex flex-col"
-                                                                style={inputStyle}
-                                                            >
+                                                            <div className="flex flex-col">
                                                                 {shown.map(({ slot, r }, i) => (
                                                                     <SlotRow
                                                                         key={slot.id}

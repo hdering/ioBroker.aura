@@ -182,7 +182,7 @@ function WizardSlot({
                     onClose={() => setPicking(false)}
                 />
             )}
-            <div className="rounded-lg flex flex-col" style={boxStyle}>
+            <div className="rounded-xl flex flex-col overflow-hidden" style={boxStyle}>
                 {rows.length === 0 && (
                     <div className="px-2 py-1.5 text-xs" style={{ color: 'var(--accent-orange, #f59e0b)' }}>
                         {t('recipeWizard.nothingFound')}
@@ -318,7 +318,16 @@ export function RecipeWizardPanel({
     const opens = steps.map((s) => stepOpen(s, resolved, page));
 
     return (
-        <div className="flex flex-col gap-2 min-h-0" style={{ flex: 1 }} data-aura-wizard data-step={at}>
+        <div
+            className={embedded ? 'flex flex-col gap-2 min-h-0 rounded-xl p-4' : 'flex flex-col gap-2 min-h-0'}
+            style={
+                embedded
+                    ? { flex: 1, background: 'var(--app-surface)', border: '1px solid var(--app-border)' }
+                    : { flex: 1 }
+            }
+            data-aura-wizard
+            data-step={at}
+        >
             {/* progress: one dot per step, done ones ticked */}
             <div className="flex items-center gap-1 flex-wrap">
                 {(embedded ? steps : [...steps, null]).map((s, i) => {
