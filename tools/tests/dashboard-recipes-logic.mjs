@@ -1272,6 +1272,21 @@ console.log('published recipes (fetched from GitHub)');
     eq('offline without a cache: the shipped recipes', [r2.source, ids(r2.recipes)], ['bundled', shown]);
     const r3 = await R.loadRecipes(bundled, async () => ({ ok: false, status: 404, json: async () => ({}) }));
     eq('HTTP error: the shipped recipes', r3.source, 'bundled');
+    // Test channel: the source file on main (an array, unpublished templates included).
+    let asked = '';
+    const r4 = await R.loadRecipes(
+        bundled,
+        async (url) => {
+            asked = url;
+            return { ok: true, json: async () => [garden] };
+        },
+        'source',
+    );
+    eq(
+        'test channel: reads the source file, says so',
+        [asked.endsWith('/main/src-vis/data/dashboardRecipes.json'), r4.channel, ids(r4.recipes).includes(garden.id)],
+        [true, 'source', true],
+    );
 
     // The hint on the assistant's button: what was published since the last look.
     const store = new Map();

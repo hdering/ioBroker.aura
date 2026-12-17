@@ -3320,6 +3320,10 @@ export const en: Record<TranslationKey, string> = {
     'payback.cfg.showReturn': 'Yield per year and return',
     'payback.cfg.showWarnings': 'Hints',
     'payback.cfg.cardOnly': 'card layout only',
+    'settings.editor.recipeTest': 'Page assistant: unpublished templates too (test channel)',
+    'settings.editor.recipeTestHint':
+        'The page assistant loads the templates straight from the source on GitHub (branch main) – new templates appear there before they are published. Templates that need a newer AURA version stay hidden until the update is installed.',
+    'recipeAssist.sourceTest': 'Templates from the test channel (source on GitHub, unpublished)',
     'recipeWizard.stepOf': 'Step {n} of {total}',
     'recipeWizard.back': 'Back',
     'recipeWizard.next': 'Next',

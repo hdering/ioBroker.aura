@@ -33,6 +33,11 @@ export const RECIPE_FORMAT = 3;
 
 export const REMOTE_RECIPES_URL =
     'https://raw.githubusercontent.com/hdering/ioBroker.aura/main/dashboard-recipes/recipes.json';
+/** Test channel: the source file itself, unpublished templates included. */
+export const SOURCE_RECIPES_URL =
+    'https://raw.githubusercontent.com/hdering/ioBroker.aura/main/src-vis/data/dashboardRecipes.json';
+
+export type RecipeChannel = 'published' | 'source';
 
 const CACHE_KEY = 'aura-dashboard-recipes';
 const TIMEOUT_MS = 5000;
@@ -74,6 +79,8 @@ export interface RecipeSourceResult {
     updated?: string;
     /** Remote recipes left out, with the reason (for the console and the tests). */
     rejected: { id: string; reason: string }[];
+    /** `source`: fetched from the test channel. */
+    channel?: RecipeChannel;
 }
 
 function stripUnsafe(value: unknown): unknown {
@@ -149,9 +156,9 @@ export function mergeRemoteRecipes(
     return { recipes: out, updated, rejected };
 }
 
-function readCache(): { raw: unknown; updated?: string } | null {
+function readCache(key = CACHE_KEY): { raw: unknown; updated?: string } | null {
     try {
-        const s = localStorage.getItem(CACHE_KEY);
+        const s = localStorage.getItem(key);
         return s ? (JSON.parse(s) as { raw: unknown; updated?: string }) : null;
     } catch {
         return null;
@@ -165,28 +172,30 @@ function readCache(): { raw: unknown; updated?: string } | null {
 export async function loadRecipes(
     bundled: DashboardRecipe[],
     fetchImpl: typeof fetch = fetch,
+    channel: RecipeChannel = 'published',
 ): Promise<RecipeSourceResult> {
+    // The test channel keeps its own copy: switching back must not show unpublished templates.
+    const cacheKey = channel === 'source' ? `${CACHE_KEY}:source` : CACHE_KEY;
+    const url = channel === 'source' ? SOURCE_RECIPES_URL : REMOTE_RECIPES_URL;
     try {
         const ctrl = new AbortController();
         const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
-        const res = await fetchImpl(REMOTE_RECIPES_URL, { signal: ctrl.signal, cache: 'no-cache' }).finally(() =>
-            clearTimeout(timer),
-        );
+        const res = await fetchImpl(url, { signal: ctrl.signal, cache: 'no-cache' }).finally(() => clearTimeout(timer));
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const raw: unknown = await res.json();
         const merged = mergeRemoteRecipes(raw, bundled);
         if (merged.rejected.length) console.warn('[AURA] dashboard recipes left out:', merged.rejected);
         try {
-            localStorage.setItem(CACHE_KEY, JSON.stringify({ raw, updated: merged.updated }));
+            localStorage.setItem(cacheKey, JSON.stringify({ raw, updated: merged.updated }));
         } catch {
             // storage full or blocked: the fresh copy still serves this time
         }
-        return { ...merged, source: 'remote' };
+        return { ...merged, source: 'remote', channel };
     } catch {
-        const cached = readCache();
+        const cached = readCache(cacheKey);
         if (cached) {
             const merged = mergeRemoteRecipes(cached.raw, bundled);
-            return { ...merged, source: 'cache' };
+            return { ...merged, source: 'cache', channel };
         }
         return { recipes: bundled.filter((r) => !r.hidden), source: 'bundled', rejected: [] };
     }

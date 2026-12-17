@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import recipesJson from '../data/dashboardRecipes.json';
 import type { DashboardRecipe } from '../utils/dashboardRecipes';
+import { useConfigStore } from './configStore';
 import { loadRecipes, markRecipesSeen, readSeenRecipes, recipeNews, type RecipeNews } from '../utils/recipeSource';
 
 /** All shipped recipes, withdrawn ones included (loadRecipes and the baseline filter them). */
@@ -27,7 +28,7 @@ export const useRecipeNewsStore = create<RecipeNewsState>((set) => ({
     check: async () => {
         // The dev server shows its own source file; the published copy is no news there.
         if (import.meta.env.DEV && localStorage.getItem('aura-recipes-remote') !== '1') return;
-        const r = await loadRecipes(SHIPPED);
+        const r = await loadRecipes(SHIPPED, fetch, useConfigStore.getState().frontend.recipeChannel);
         if (r.source !== 'remote' && r.source !== 'cache') return;
         set({ news: recipeNews(r.recipes, readSeenRecipes(SHIPPED)) });
     },

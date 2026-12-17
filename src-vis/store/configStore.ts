@@ -85,6 +85,12 @@ export interface FrontendSettings {
      *  positions and sizes are still stored in grid cells. Ignored on the fixed grid. */
     editorFluidPreview: boolean;
     language: 'de' | 'en';
+    /**
+     * Page assistant: where the templates come from. `published` (default): the released file
+     * on GitHub. `source`: the source file on GitHub's main branch, unpublished templates
+     * included — a test channel for whoever tries new templates before they are released.
+     */
+    recipeChannel?: 'published' | 'source';
     /** Hide the draggable touch scroll indicator over the dashboard grid (mobile/coarse pointers). */
     hideGridScrollbar: boolean;
     // Guidelines overlay

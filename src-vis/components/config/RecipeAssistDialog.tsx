@@ -665,6 +665,7 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
     const [sourceLoading, setSourceLoading] = useState(true);
     /** Recipes published since the assistant was last opened: marked „new“ / „changed“. */
     const [fresh, setFresh] = useState<Map<string, 'new' | 'changed'>>(() => new Map());
+    const channel = useConfigStore((s) => s.frontend.recipeChannel) ?? 'published';
     useEffect(() => {
         let live = true;
         // The dev server shows the source file as it is, unpublished changes included; the
@@ -675,7 +676,8 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
             setSourceLoading(false);
             return;
         }
-        loadRecipes(BUNDLED)
+        setSourceLoading(true);
+        loadRecipes(BUNDLED, fetch, channel)
             .then((r) => {
                 if (!live) return;
                 setSource(r);
@@ -689,7 +691,7 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
         return () => {
             live = false;
         };
-    }, []);
+    }, [channel]);
     const RECIPES = source.recipes;
     const sourceDate = source.updated
         ? new Date(`${source.updated}T12:00:00`).toLocaleDateString(lang, {
@@ -1076,7 +1078,9 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
                         ) : (
                             `· ${
                                 source.source === 'remote'
-                                    ? t('recipeAssist.sourceRemote', { date: sourceDate })
+                                    ? source.channel === 'source'
+                                        ? t('recipeAssist.sourceTest')
+                                        : t('recipeAssist.sourceRemote', { date: sourceDate })
                                     : source.source === 'cache'
                                       ? t('recipeAssist.sourceCache', { date: sourceDate })
                                       : source.source === 'local'
