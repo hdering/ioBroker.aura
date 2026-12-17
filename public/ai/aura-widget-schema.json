@@ -1,7 +1,7 @@
 {
   "$meta": {
     "name": "AURA widget schema",
-    "auraVersion": "1.24.1",
+    "auraVersion": "1.25.0",
     "generator": "tools/schema/gen-widget-schema.mjs",
     "purpose": "Describes every AURA widget type so a JSON widget/tab config can be generated and pasted into the dashboard editor (\"Widget importieren\").",
     "usage": [
@@ -536,6 +536,11 @@
     "batteryLowValues": {
       "type": "string",
       "description": "Kommagetrennte Werte von batteryDp (batteryMode boolean), die „schwache Batterie“ bedeuten. Leer = true,1 (false,0, solange das ältere batteryInvert gesetzt ist)."
+    },
+    "headerDivider": {
+      "type": "boolean",
+      "default": true,
+      "description": "Trennlinie unter der Kopfzeile (Listen, Müllabfuhr, Kalender). Standard an; false blendet sie aus, der Platz bleibt."
     },
     "autoHeight": {
       "type": "boolean",
@@ -7406,6 +7411,65 @@
         "icon-label-value"
       ]
     },
+    "PaybackCost": {
+      "type": "object",
+      "fields": {
+        "id": {
+          "type": "string",
+          "required": true
+        },
+        "label": {
+          "type": "string",
+          "description": "What it was (\"PV-Anlage\", \"Ersatz-Wechselrichter\")."
+        },
+        "date": {
+          "type": "string",
+          "description": "When it was paid (YYYY-MM-DD), for the list only: every item counts towards the total."
+        },
+        "amount": {
+          "type": "number",
+          "required": true,
+          "description": "Amount in the widget's currency."
+        }
+      }
+    },
+    "PaybackCounter": {
+      "type": "object",
+      "fields": {
+        "id": {
+          "type": "string",
+          "required": true
+        },
+        "datapoint": {
+          "type": "string",
+          "required": true,
+          "description": "Counter datapoint: a total that only rises (inverter total yield, meter export).",
+          "datapoint": true
+        },
+        "label": {
+          "type": "string",
+          "description": "Short name for hints and the breakdown (\"WR1\")."
+        },
+        "unit": {
+          "type": "string",
+          "ref": "PaybackUnit",
+          "description": "Unit of the datapoint; default `auto` (from `common.unit`, kWh when it has none)."
+        },
+        "startReading": {
+          "type": "number",
+          "description": "Reading at the system's start, in kWh. Default 0 (a counter that began with the system)."
+        }
+      }
+    },
+    "PaybackUnit": {
+      "type": "string",
+      "enum": [
+        "auto",
+        "Wh",
+        "kWh",
+        "MWh"
+      ]
+    },
     "CarouselItem": {
       "type": "object",
       "fields": {
@@ -8785,6 +8849,7 @@
         "fullscreenPosition",
         "fullscreenScreen",
         "fullscreenWidget",
+        "headerDivider",
         "headerItems",
         "icon",
         "iconColor",
@@ -9017,11 +9082,6 @@
             "checkbox"
           ],
           "description": "Shape of the 'switch' action: 'slide' = tri-state toggle (default), 'checkbox' = tick box (a dash marks the mixed state)."
-        },
-        "headerDivider": {
-          "type": "boolean",
-          "description": "Trennlinie unter der Kopfzeile (Listen, Müllabfuhr, Kalender). Standard an; false blendet sie aus, der Platz bleibt.",
-          "default": true
         },
         "hideAliasWithoutTarget": {
           "type": "boolean",
@@ -10478,6 +10538,7 @@
         "fullscreenPosition",
         "fullscreenScreen",
         "fullscreenWidget",
+        "headerDivider",
         "headerItems",
         "icon",
         "iconColor",
@@ -10570,11 +10631,6 @@
           "type": "number",
           "default": 14,
           "description": "Wie viele Tage im Voraus angezeigt werden."
-        },
-        "headerDivider": {
-          "type": "boolean",
-          "default": true,
-          "description": "Trennlinie unter der Kopfzeile (Listen, Müllabfuhr, Kalender). Standard an; false blendet sie aus, der Platz bleibt."
         },
         "hideImportantIcon": {
           "type": "boolean",
@@ -19535,6 +19591,7 @@
         "fullscreenPosition",
         "fullscreenScreen",
         "fullscreenWidget",
+        "headerDivider",
         "headerItems",
         "icon",
         "iconColor",
@@ -19685,11 +19742,6 @@
             "checkbox"
           ],
           "description": "Shape of the 'switch' action: 'slide' = tri-state toggle (default), 'checkbox' = tick box (a dash marks the mixed state)."
-        },
-        "headerDivider": {
-          "type": "boolean",
-          "description": "Trennlinie unter der Kopfzeile (Listen, Müllabfuhr, Kalender). Standard an; false blendet sie aus, der Platz bleibt.",
-          "default": true
         },
         "hideBuiltinFilters": {
           "type": "boolean",
@@ -21664,6 +21716,153 @@
           "type": "boolean",
           "default": true,
           "description": "Punkte für die Panel-Auswahl anzeigen."
+        }
+      }
+    },
+    "payback": {
+      "label": "Amortisation",
+      "group": "special",
+      "addMode": "free",
+      "hint": "Rechnet aus Zählerständen, wann sich eine PV-Anlage, ein Speicher oder eine Wärmepumpe bezahlt gemacht hat – Fortschrittsbalken, bisherige Ersparnis und voraussichtliches Datum",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "layouts": [
+        "default",
+        "card",
+        "compact"
+      ],
+      "conditionSlots": [],
+      "commonOptions": [
+        "actionPin",
+        "badges",
+        "bgImage",
+        "clickAction",
+        "clickActionIcon",
+        "clickActionIconName",
+        "clickActionIconPosition",
+        "collapseGroup",
+        "collapseGroupMode",
+        "collapseInEditor",
+        "collapsePosition",
+        "conditions",
+        "cssClass",
+        "defaultCollapsed",
+        "fullscreenPosition",
+        "fullscreenScreen",
+        "fullscreenWidget",
+        "headerDivider",
+        "headerItems",
+        "icon",
+        "iconColor",
+        "iconPlace",
+        "lastChangeDatapoint",
+        "lastChangePosition",
+        "lastChangeSource",
+        "paddingX",
+        "paddingY",
+        "showIcon",
+        "showLastChange",
+        "showTitle",
+        "styleOverride",
+        "textLines",
+        "titleAlign",
+        "titleColor",
+        "titleRow",
+        "titleSize",
+        "transparency",
+        "transparent"
+      ],
+      "options": {
+        "costs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "ref": "PaybackCost"
+          },
+          "description": "Everything that has to be paid back. At least one item."
+        },
+        "currency": {
+          "type": "string",
+          "description": "Currency symbol. Default €."
+        },
+        "exportCorrection": {
+          "type": "number",
+          "description": "Fed in before the export counter began, in kWh."
+        },
+        "exportCounter": {
+          "type": "object",
+          "ref": "PaybackCounter",
+          "description": "Counter of what went into the grid (the grid meter's export / feed-in). Required."
+        },
+        "feedIn": {
+          "type": "number",
+          "description": "Feed-in tariff per kWh."
+        },
+        "feedInDp": {
+          "type": "string",
+          "description": "Datapoint holding the feed-in tariff per kWh; takes precedence over `feedIn`.",
+          "datapoint": true
+        },
+        "price": {
+          "type": "number",
+          "description": "Electricity price per kWh (what a kWh from the grid costs, without the base fee)."
+        },
+        "priceDp": {
+          "type": "string",
+          "description": "Datapoint holding the price per kWh; takes precedence over `price`.",
+          "datapoint": true
+        },
+        "producers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "ref": "PaybackCounter"
+          },
+          "description": "Counters of what the system produced; their sum is the production."
+        },
+        "productionCorrection": {
+          "type": "number",
+          "description": "Produced before the counters began, in kWh (an old inverter's yield, from its portal)."
+        },
+        "selfCounter": {
+          "type": "object",
+          "ref": "PaybackCounter",
+          "description": "Counter of what was used at home directly. Optional; replaces production minus export."
+        },
+        "showBreakdown": {
+          "type": "boolean",
+          "description": "Show self consumption and feed-in separately (bar segments + legend). Default true.",
+          "default": true
+        },
+        "showDate": {
+          "type": "boolean",
+          "description": "Datum anzeigen.",
+          "default": true
+        },
+        "showEnergy": {
+          "type": "boolean",
+          "description": "Show the energy in kWh (card layout). Default true.",
+          "default": true
+        },
+        "showReturn": {
+          "type": "boolean",
+          "description": "Show the return per year (card layout). Default true.",
+          "default": true
+        },
+        "showWarnings": {
+          "type": "boolean",
+          "description": "Show plausibility hints under the numbers. Default true.",
+          "default": true
+        },
+        "startDate": {
+          "type": "string",
+          "description": "Day the system went into operation (YYYY-MM-DD). Savings and the forecast count from here."
+        },
+        "yearlyCosts": {
+          "type": "number",
+          "description": "Running costs per year (insurance, maintenance, meter fee); subtracted from the savings."
         }
       }
     },
@@ -26368,6 +26567,7 @@
         "fullscreenPosition",
         "fullscreenScreen",
         "fullscreenWidget",
+        "headerDivider",
         "headerItems",
         "icon",
         "iconColor",
@@ -26431,11 +26631,6 @@
           },
           "description": "Die Tonnen mit Name, Farbe und Datenpunkt."
         },
-        "headerDivider": {
-          "type": "boolean",
-          "default": true,
-          "description": "Trennlinie unter der Kopfzeile (Listen, Müllabfuhr, Kalender). Standard an; false blendet sie aus, der Platz bleibt."
-        },
         "reachColor": {
           "type": "string",
           "description": "Farbe des Erreichbarkeits-Badges bei „nicht erreichbar“. Leer = var(--badge-crit) (rot).",
@@ -26487,6 +26682,7 @@
         "fullscreenPosition",
         "fullscreenScreen",
         "fullscreenWidget",
+        "headerDivider",
         "headerItems",
         "icon",
         "iconColor",
@@ -26564,11 +26760,6 @@
           "type": "number",
           "default": 12,
           "description": "Größe des Farbpunkts in px."
-        },
-        "headerDivider": {
-          "type": "boolean",
-          "default": true,
-          "description": "Trennlinie unter der Kopfzeile (Listen, Müllabfuhr, Kalender). Standard an; false blendet sie aus, der Platz bleibt."
         },
         "hiddenNames": {
           "type": "array",

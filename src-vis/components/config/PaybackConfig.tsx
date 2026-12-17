@@ -1,0 +1,672 @@
+/**
+ * PaybackConfig — settings of the payback widget (#1093).
+ *
+ * Built so a user knows what to enter: every field says where the number comes from (the
+ * commissioning record, the invoice, the electricity bill), required fields that are still
+ * empty carry a marker, and each section header counts what is still open. The hints of the
+ * computation (production below export, a price in cent) are repeated here with what to do.
+ *
+ * `PaybackSystemFields` (dates, costs, prices, corrections) is exported on its own: the page
+ * assistant asks for the same inputs when it builds the payback page.
+ */
+import { useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { Database, Plus, X, AlertTriangle } from 'lucide-react';
+import type { WidgetConfig } from '../../types';
+import { useT } from '../../i18n';
+import { DatapointPicker } from './DatapointPicker';
+import { ConfigSection, SubGroup } from './ConfigSection';
+import { VisibleFieldsSection } from './VisibleFieldsSection';
+import {
+    paybackMissing,
+    type PaybackCost,
+    type PaybackCounter,
+    type PaybackMissing,
+    type PaybackOptions,
+    type PaybackUnit,
+} from '../../utils/payback';
+import { paybackWarningText, usePayback, type PaybackWidgetOptions } from '../widgets/PaybackWidget';
+
+const inputCls = 'w-full text-xs rounded-lg px-2.5 py-2 focus:outline-none';
+const inputStyle: CSSProperties = {
+    background: 'var(--app-bg)',
+    color: 'var(--text-primary)',
+    border: '1px solid var(--app-border)',
+};
+const labelCls = 'text-[11px] mb-1 flex items-center gap-1';
+const labelStyle: CSSProperties = { color: 'var(--text-secondary)' };
+const hintCls = 'text-[10px] mt-0.5 leading-snug';
+const hintStyle: CSSProperties = { color: 'var(--text-secondary)', opacity: 0.75 };
+const UNITS: PaybackUnit[] = ['auto', 'Wh', 'kWh', 'MWh'];
+
+const newId = (prefix: string) => `${prefix}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+/** Orange dot for a required input that is still empty. */
+function OpenMark({ open }: { open: boolean }) {
+    const t = useT();
+    if (!open) return null;
+    return (
+        <span
+            className="inline-block rounded-full"
+            title={t('payback.cfg.required')}
+            data-aura-payback-open
+            style={{ width: 6, height: 6, background: 'var(--accent-orange, #f59e0b)', flexShrink: 0 }}
+        />
+    );
+}
+
+function Field({
+    label,
+    hint,
+    open,
+    children,
+}: {
+    /** Left out under a SubGroup that already names the input: the hint then comes first. */
+    label?: string;
+    hint?: ReactNode;
+    open?: boolean;
+    children: ReactNode;
+}) {
+    if (!label) {
+        return (
+            <div className="space-y-1.5">
+                {hint && (
+                    <p className={hintCls} style={hintStyle}>
+                        {hint}
+                    </p>
+                )}
+                {children}
+            </div>
+        );
+    }
+    return (
+        <div>
+            <label className={labelCls} style={labelStyle}>
+                {label}
+                <OpenMark open={!!open} />
+            </label>
+            {children}
+            {hint && (
+                <p className={hintCls} style={hintStyle}>
+                    {hint}
+                </p>
+            )}
+        </div>
+    );
+}
+
+/** A number field that accepts a decimal comma and keeps what is typed ("0,") while typing. */
+function NumField({
+    value,
+    onChange,
+    placeholder,
+    testId,
+}: {
+    value: number | undefined;
+    onChange: (v: number | undefined) => void;
+    placeholder?: string;
+    testId?: string;
+}) {
+    const fmt = (v: number | undefined) => (v === undefined || !Number.isFinite(v) ? '' : String(v).replace('.', ','));
+    const [draft, setDraft] = useState(() => fmt(value));
+    useEffect(() => {
+        const parsed = parseNum(draft);
+        if (parsed !== value) setDraft(fmt(value));
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [value]);
+    return (
+        <input
+            type="text"
+            inputMode="decimal"
+            value={draft}
+            placeholder={placeholder}
+            data-aura-payback-field={testId}
+            onChange={(e) => {
+                setDraft(e.target.value);
+                onChange(parseNum(e.target.value));
+            }}
+            className={`${inputCls} tabular-nums`}
+            style={inputStyle}
+        />
+    );
+}
+
+function parseNum(text: string): number | undefined {
+    const s = text.trim().replace(/\s/g, '');
+    if (!s) return undefined;
+    // "1.234,56" (German grouping) and "1234.56" both work.
+    const normalized = s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s;
+    const n = Number(normalized);
+    return Number.isFinite(n) ? n : undefined;
+}
+
+function DpInput({
+    value,
+    onChange,
+    onPick,
+    placeholder,
+    testId,
+}: {
+    value: string;
+    onChange: (v: string) => void;
+    onPick: () => void;
+    placeholder?: string;
+    testId?: string;
+}) {
+    return (
+        <div className="flex gap-1">
+            <input
+                type="text"
+                value={value}
+                onChange={(e) => onChange(e.target.value)}
+                placeholder={placeholder}
+                data-aura-payback-field={testId}
+                className={`flex-1 font-mono min-w-0 ${inputCls}`}
+                style={inputStyle}
+            />
+            <button
+                type="button"
+                onClick={onPick}
+                className="px-2 rounded-lg shrink-0"
+                style={{
+                    background: 'var(--app-bg)',
+                    color: 'var(--text-secondary)',
+                    border: '1px solid var(--app-border)',
+                }}
+            >
+                <Database size={13} />
+            </button>
+        </div>
+    );
+}
+
+type PickTarget =
+    | { kind: 'counter'; slot: 'producers' | 'exportCounter' | 'selfCounter'; id: string }
+    | { kind: 'price' }
+    | { kind: 'feedIn' };
+
+/** One counter: datapoint, unit, reading at the start, optional name. */
+function CounterRow({
+    counter,
+    onChange,
+    onRemove,
+    onPick,
+    placeholder,
+    testId,
+}: {
+    counter: PaybackCounter;
+    onChange: (c: PaybackCounter) => void;
+    onRemove?: () => void;
+    onPick: () => void;
+    placeholder: string;
+    testId: string;
+}) {
+    const t = useT();
+    return (
+        <div
+            className="space-y-1.5 rounded-lg p-2"
+            style={{ border: '1px solid var(--app-border)' }}
+            data-aura-payback-counter={testId}
+        >
+            <div className="flex gap-1">
+                <input
+                    type="text"
+                    value={counter.label ?? ''}
+                    onChange={(e) => onChange({ ...counter, label: e.target.value })}
+                    placeholder={t('payback.cfg.counterName')}
+                    className={`flex-1 min-w-0 ${inputCls}`}
+                    style={inputStyle}
+                />
+                {onRemove && (
+                    <button
+                        type="button"
+                        onClick={onRemove}
+                        title={t('common.delete')}
+                        className="px-2 rounded-lg shrink-0"
+                        style={{ color: 'var(--text-secondary)', border: '1px solid var(--app-border)' }}
+                    >
+                        <X size={13} />
+                    </button>
+                )}
+            </div>
+            <DpInput
+                value={counter.datapoint}
+                onChange={(v) => onChange({ ...counter, datapoint: v })}
+                onPick={onPick}
+                placeholder={placeholder}
+                testId={`${testId}-dp`}
+            />
+            <div className="flex gap-1.5">
+                <label className="flex-1 min-w-0">
+                    <span className="text-[10px] block mb-0.5" style={labelStyle}>
+                        {t('payback.cfg.unit')}
+                    </span>
+                    <select
+                        value={counter.unit ?? 'auto'}
+                        onChange={(e) => onChange({ ...counter, unit: e.target.value as PaybackUnit })}
+                        className={inputCls}
+                        style={inputStyle}
+                    >
+                        {UNITS.map((u) => (
+                            <option key={u} value={u}>
+                                {u === 'auto' ? t('payback.cfg.unitAuto') : u}
+                            </option>
+                        ))}
+                    </select>
+                </label>
+                <label className="flex-1 min-w-0">
+                    <span className="text-[10px] block mb-0.5" style={labelStyle}>
+                        {t('payback.cfg.startReading')}
+                    </span>
+                    <NumField
+                        value={counter.startReading}
+                        onChange={(v) => onChange({ ...counter, startReading: v })}
+                        placeholder="0"
+                    />
+                </label>
+            </div>
+        </div>
+    );
+}
+
+/** Price as a fixed number or from a datapoint (evcc's tariff). */
+function PriceField({
+    label,
+    hint,
+    open,
+    value,
+    dp,
+    onValue,
+    onDp,
+    onPick,
+    testId,
+    placeholder,
+}: {
+    label: string;
+    hint: string;
+    open: boolean;
+    value: number | undefined;
+    dp: string | undefined;
+    onValue: (v: number | undefined) => void;
+    onDp: (v: string | undefined) => void;
+    onPick: () => void;
+    testId: string;
+    placeholder: string;
+}) {
+    const t = useT();
+    const fromDp = dp !== undefined;
+    return (
+        <Field label={label} hint={hint} open={open}>
+            <div className="flex gap-1 mb-1">
+                {(['fixed', 'dp'] as const).map((mode) => {
+                    const active = (mode === 'dp') === fromDp;
+                    return (
+                        <button
+                            key={mode}
+                            type="button"
+                            onClick={() => onDp(mode === 'dp' ? (dp ?? '') : undefined)}
+                            className="flex-1 text-[10px] leading-tight rounded-lg px-2 py-1"
+                            style={{
+                                background: active ? 'var(--accent)' : 'var(--app-surface)',
+                                color: active ? '#fff' : 'var(--text-primary)',
+                                border: `1px solid ${active ? 'var(--accent)' : 'var(--app-border)'}`,
+                            }}
+                        >
+                            {t(mode === 'dp' ? 'payback.cfg.fromDp' : 'payback.cfg.fixed')}
+                        </button>
+                    );
+                })}
+            </div>
+            {fromDp ? (
+                <DpInput value={dp ?? ''} onChange={(v) => onDp(v)} onPick={onPick} testId={`${testId}-dp`} />
+            ) : (
+                <NumField value={value} onChange={onValue} placeholder={placeholder} testId={testId} />
+            )}
+        </Field>
+    );
+}
+
+/**
+ * Startdatum, cost items, running costs, prices and corrections — everything the user has to
+ * know about the system rather than pick from ioBroker. `onPickDp` opens the datapoint picker
+ * for a price datapoint (left out: price only as a number).
+ */
+export function PaybackSystemFields({
+    o,
+    set,
+    missing,
+    onPickDp,
+    part,
+}: {
+    o: PaybackOptions;
+    set: (patch: Partial<PaybackOptions>) => void;
+    missing: PaybackMissing[];
+    onPickDp?: (which: 'price' | 'feedIn') => void;
+    /** Which group to render; default all three. */
+    part?: 'system' | 'prices' | 'corrections';
+}) {
+    const t = useT();
+    const costs = o.costs ?? [];
+    const setCost = (id: string, patch: Partial<PaybackCost>) =>
+        set({ costs: costs.map((c) => (c.id === id ? { ...c, ...patch } : c)) });
+
+    const system = (
+        <SubGroup title={t('payback.cfg.groupSystem')} count={countOpen(missing, ['startDate', 'costs'], t)}>
+            <Field
+                label={t('payback.cfg.startDate')}
+                hint={t('payback.cfg.startDateHint')}
+                open={missing.includes('startDate')}
+            >
+                <input
+                    type="date"
+                    value={o.startDate ?? ''}
+                    onChange={(e) => set({ startDate: e.target.value || undefined })}
+                    data-aura-payback-field="startDate"
+                    className={inputCls}
+                    style={inputStyle}
+                />
+            </Field>
+            <Field label={t('payback.cfg.costs')} hint={t('payback.cfg.costsHint')} open={missing.includes('costs')}>
+                <div className="space-y-1.5">
+                    {costs.map((c) => (
+                        <div key={c.id} className="flex gap-1 items-center" data-aura-payback-cost={c.id}>
+                            <input
+                                type="text"
+                                value={c.label ?? ''}
+                                onChange={(e) => setCost(c.id, { label: e.target.value })}
+                                placeholder={t('payback.cfg.costLabel')}
+                                className={`flex-[3] min-w-0 ${inputCls}`}
+                                style={inputStyle}
+                            />
+                            <input
+                                type="date"
+                                value={c.date ?? ''}
+                                onChange={(e) => setCost(c.id, { date: e.target.value || undefined })}
+                                title={t('payback.cfg.costDate')}
+                                className={`flex-[3] min-w-0 ${inputCls}`}
+                                style={inputStyle}
+                            />
+                            <div className="flex-[2] min-w-0">
+                                <NumField
+                                    value={c.amount || undefined}
+                                    onChange={(v) => setCost(c.id, { amount: v ?? 0 })}
+                                    placeholder={t('payback.cfg.costAmount')}
+                                    testId="costAmount"
+                                />
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => set({ costs: costs.filter((x) => x.id !== c.id) })}
+                                title={t('common.delete')}
+                                className="px-1.5 py-2 rounded-lg shrink-0"
+                                style={{ color: 'var(--text-secondary)' }}
+                            >
+                                <X size={13} />
+                            </button>
+                        </div>
+                    ))}
+                    <button
+                        type="button"
+                        onClick={() =>
+                            set({
+                                costs: [
+                                    ...costs,
+                                    {
+                                        id: newId('c'),
+                                        label: costs.length ? '' : t('payback.cfg.costDefaultLabel'),
+                                        date: costs.length ? undefined : o.startDate,
+                                        amount: 0,
+                                    },
+                                ],
+                            })
+                        }
+                        data-aura-payback-add="cost"
+                        className="flex items-center gap-1 text-[11px] px-2 py-1 rounded-lg"
+                        style={{ color: 'var(--accent)', border: '1px dashed var(--app-border)' }}
+                    >
+                        <Plus size={12} /> {t('payback.cfg.addCost')}
+                    </button>
+                </div>
+            </Field>
+            <Field label={t('payback.cfg.yearlyCosts')} hint={t('payback.cfg.yearlyCostsHint')}>
+                <NumField value={o.yearlyCosts} onChange={(v) => set({ yearlyCosts: v })} placeholder="0" />
+            </Field>
+        </SubGroup>
+    );
+
+    const prices = (
+        <SubGroup title={t('payback.cfg.groupPrices')} count={countOpen(missing, ['price', 'feedIn'], t)}>
+            <PriceField
+                label={t('payback.cfg.price')}
+                hint={t('payback.cfg.priceHint')}
+                open={missing.includes('price')}
+                value={o.price}
+                dp={o.priceDp}
+                onValue={(v) => set({ price: v })}
+                onDp={(v) => set({ priceDp: v })}
+                onPick={() => onPickDp?.('price')}
+                testId="price"
+                placeholder="0,32"
+            />
+            <PriceField
+                label={t('payback.cfg.feedIn')}
+                hint={t('payback.cfg.feedInHint')}
+                open={missing.includes('feedIn')}
+                value={o.feedIn}
+                dp={o.feedInDp}
+                onValue={(v) => set({ feedIn: v })}
+                onDp={(v) => set({ feedInDp: v })}
+                onPick={() => onPickDp?.('feedIn')}
+                testId="feedIn"
+                placeholder="0,082"
+            />
+            <Field label={t('payback.cfg.currency')}>
+                <input
+                    type="text"
+                    value={o.currency ?? ''}
+                    onChange={(e) => set({ currency: e.target.value || undefined })}
+                    placeholder="€"
+                    className={inputCls}
+                    style={inputStyle}
+                />
+            </Field>
+        </SubGroup>
+    );
+
+    const corrections = (
+        <SubGroup title={t('payback.cfg.groupCorrections')}>
+            <p className={hintCls} style={hintStyle}>
+                {t('payback.cfg.correctionsIntro')}
+            </p>
+            <Field label={t('payback.cfg.productionCorrection')} hint={t('payback.cfg.productionCorrectionHint')}>
+                <NumField
+                    value={o.productionCorrection}
+                    onChange={(v) => set({ productionCorrection: v })}
+                    placeholder="0"
+                    testId="productionCorrection"
+                />
+            </Field>
+            <Field label={t('payback.cfg.exportCorrection')} hint={t('payback.cfg.exportCorrectionHint')}>
+                <NumField value={o.exportCorrection} onChange={(v) => set({ exportCorrection: v })} placeholder="0" />
+            </Field>
+        </SubGroup>
+    );
+
+    if (part === 'system') return system;
+    if (part === 'prices') return prices;
+    if (part === 'corrections') return corrections;
+    return (
+        <>
+            {system}
+            {prices}
+            {corrections}
+        </>
+    );
+}
+
+function countOpen(missing: PaybackMissing[], of: PaybackMissing[], t: ReturnType<typeof useT>): string | undefined {
+    const n = of.filter((m) => missing.includes(m)).length;
+    return n ? t('payback.cfg.openCount', { n }) : undefined;
+}
+
+export function PaybackConfig({
+    config,
+    onConfigChange,
+}: {
+    config: WidgetConfig;
+    onConfigChange: (c: WidgetConfig) => void;
+}) {
+    const t = useT();
+    const o = (config.options ?? {}) as unknown as PaybackWidgetOptions;
+    const set = (patch: Partial<PaybackWidgetOptions>) =>
+        onConfigChange({ ...config, options: { ...(config.options ?? {}), ...patch } });
+    const r = usePayback(o);
+    // Before any counter is read the checklist still follows the inputs.
+    const missing = r.missing.length ? r.missing : paybackMissing(o);
+    const [pick, setPick] = useState<PickTarget | null>(null);
+
+    const producers = o.producers ?? [];
+    const setProducer = (c: PaybackCounter) => set({ producers: producers.map((p) => (p.id === c.id ? c : p)) });
+    const exportCounter = o.exportCounter ?? { id: 'export', datapoint: '' };
+    const selfCounter = o.selfCounter;
+
+    const pickValue = (() => {
+        if (!pick) return '';
+        if (pick.kind === 'price') return o.priceDp ?? '';
+        if (pick.kind === 'feedIn') return o.feedInDp ?? '';
+        if (pick.slot === 'producers') return producers.find((p) => p.id === pick.id)?.datapoint ?? '';
+        if (pick.slot === 'exportCounter') return exportCounter.datapoint;
+        return selfCounter?.datapoint ?? '';
+    })();
+    const onPicked = (id: string) => {
+        if (!pick) return;
+        if (pick.kind === 'price') set({ priceDp: id });
+        else if (pick.kind === 'feedIn') set({ feedInDp: id });
+        else if (pick.slot === 'producers')
+            set({ producers: producers.map((p) => (p.id === pick.id ? { ...p, datapoint: id } : p)) });
+        else if (pick.slot === 'exportCounter') set({ exportCounter: { ...exportCounter, datapoint: id } });
+        else set({ selfCounter: { ...(selfCounter ?? { id: 'self' }), datapoint: id } });
+        setPick(null);
+    };
+
+    // The hints worth acting on in the editor ("waiting" and "uncertain" are not).
+    const hints = r.warnings.filter((w) => w.code !== 'uncertain' || r.ready);
+    const openCounters = countOpen(missing, ['production', 'export'], t);
+    const openSettings = countOpen(missing, ['startDate', 'costs', 'price', 'feedIn'], t);
+
+    return (
+        <>
+            {pick && <DatapointPicker currentValue={pickValue} onSelect={onPicked} onClose={() => setPick(null)} />}
+            <div className="space-y-2.5">
+                <VisibleFieldsSection
+                    values={o as Record<string, unknown>}
+                    onChange={(patch) => set(patch as Partial<PaybackWidgetOptions>)}
+                    fields={[
+                        { key: 'showDate', label: t('payback.cfg.showDate') },
+                        { key: 'showBreakdown', label: t('payback.cfg.showBreakdown') },
+                        { key: 'showEnergy', label: t('payback.cfg.showEnergy'), hint: t('payback.cfg.cardOnly') },
+                        { key: 'showReturn', label: t('payback.cfg.showReturn'), hint: t('payback.cfg.cardOnly') },
+                        { key: 'showWarnings', label: t('payback.cfg.showWarnings') },
+                    ]}
+                />
+
+                <ConfigSection title={t('cfg.section.datapoints')} sectionKey="datapoints" count={openCounters}>
+                    <p className={hintCls} style={hintStyle}>
+                        {t('payback.cfg.countersIntro')}
+                    </p>
+                    <SubGroup title={t('payback.cfg.producers')} count={countOpen(missing, ['production'], t)}>
+                        <Field hint={t('payback.cfg.producersHint')}>
+                            <div className="space-y-1.5">
+                                {producers.map((c, i) => (
+                                    <CounterRow
+                                        key={c.id}
+                                        counter={c}
+                                        onChange={setProducer}
+                                        onRemove={() => set({ producers: producers.filter((p) => p.id !== c.id) })}
+                                        onPick={() => setPick({ kind: 'counter', slot: 'producers', id: c.id })}
+                                        placeholder="sehybrid.0.inverter.acEnergyWh"
+                                        testId={`producer-${i}`}
+                                    />
+                                ))}
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        set({
+                                            producers: [
+                                                ...producers,
+                                                { id: newId('p'), datapoint: '', label: `WR${producers.length + 1}` },
+                                            ],
+                                        })
+                                    }
+                                    data-aura-payback-add="producer"
+                                    className="flex items-center gap-1 text-[11px] px-2 py-1 rounded-lg"
+                                    style={{ color: 'var(--accent)', border: '1px dashed var(--app-border)' }}
+                                >
+                                    <Plus size={12} /> {t('payback.cfg.addProducer')}
+                                </button>
+                            </div>
+                        </Field>
+                    </SubGroup>
+                    <SubGroup title={t('payback.cfg.export')} count={countOpen(missing, ['export'], t)}>
+                        <Field hint={t('payback.cfg.exportHint')}>
+                            <CounterRow
+                                counter={exportCounter}
+                                onChange={(c) => set({ exportCounter: c })}
+                                onPick={() => setPick({ kind: 'counter', slot: 'exportCounter', id: exportCounter.id })}
+                                placeholder="sehybrid.0.meter.1.mExportedWh"
+                                testId="export"
+                            />
+                        </Field>
+                    </SubGroup>
+                    <SubGroup title={t('payback.cfg.self')}>
+                        <p className={hintCls} style={hintStyle}>
+                            {t('payback.cfg.selfHint')}
+                        </p>
+                        {selfCounter ? (
+                            <CounterRow
+                                counter={selfCounter}
+                                onChange={(c) => set({ selfCounter: c })}
+                                onRemove={() => set({ selfCounter: undefined })}
+                                onPick={() => setPick({ kind: 'counter', slot: 'selfCounter', id: selfCounter.id })}
+                                placeholder=""
+                                testId="self"
+                            />
+                        ) : (
+                            <button
+                                type="button"
+                                onClick={() => set({ selfCounter: { id: 'self', datapoint: '' } })}
+                                className="flex items-center gap-1 text-[11px] px-2 py-1 rounded-lg"
+                                style={{ color: 'var(--accent)', border: '1px dashed var(--app-border)' }}
+                            >
+                                <Plus size={12} /> {t('payback.cfg.addSelf')}
+                            </button>
+                        )}
+                    </SubGroup>
+                </ConfigSection>
+
+                <ConfigSection title={t('cfg.section.settings')} sectionKey="settings" count={openSettings}>
+                    {hints.length > 0 && (
+                        <SubGroup title={t('payback.cfg.hints')}>
+                            {hints.map((w, i) => (
+                                <div
+                                    key={`${w.code}-${i}`}
+                                    className="flex items-start gap-1 text-[11px] leading-snug"
+                                    style={{ color: 'var(--accent-orange, #f59e0b)' }}
+                                    data-aura-payback-hint={w.code}
+                                >
+                                    <AlertTriangle size={12} style={{ flexShrink: 0, marginTop: 1 }} />
+                                    <span>{paybackWarningText(w, t, r.price, r.feedIn)}</span>
+                                </div>
+                            ))}
+                        </SubGroup>
+                    )}
+                    <PaybackSystemFields
+                        o={o}
+                        set={set}
+                        missing={missing}
+                        onPickDp={(which) => setPick(which === 'price' ? { kind: 'price' } : { kind: 'feedIn' })}
+                    />
+                </ConfigSection>
+            </div>
+        </>
+    );
+}

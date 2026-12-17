@@ -104,6 +104,7 @@ export type WidgetType =
     | 'map'
     | 'statusoverview'
     | 'energiebilanz'
+    | 'payback'
     | 'mirror'
     | 'menu'
     | 'messages'

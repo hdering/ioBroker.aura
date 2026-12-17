@@ -1,0 +1,148 @@
+// Payback widget (#1093) in the browser: checklist while inputs are missing, numbers and the
+// date once everything is there, the three layouts, and the hints for implausible inputs.
+//
+//   npm run dev            (or set AURA_BASE)
+//   node tools/tests/payback-widget.mjs [--shots <dir>]
+//
+// Counter values are injected through the screenshot harness (__auraShot.mock); no datapoint
+// is written.
+import { chromium } from 'playwright';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+
+const BASE = process.env.AURA_BASE ?? 'http://localhost:5173';
+const shotsArg = process.argv.indexOf('--shots');
+const SHOTS = shotsArg > 0 ? process.argv[shotsArg + 1] : null;
+if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+
+const results = [];
+const check = (name, ok, detail = '') => {
+    results.push({ name, ok, detail });
+    console.log(`${ok ? '  ok  ' : '  FAIL'} ${name}${detail ? ` — ${detail}` : ''}`);
+};
+
+const DP = {
+    wr1: 'javascript.0.aura_test.payback.wr1',
+    wr2: 'javascript.0.aura_test.payback.wr2',
+    exp: 'javascript.0.aura_test.payback.export',
+    price: 'javascript.0.aura_test.payback.price',
+};
+const counter = (id, dp, label) => ({ id, datapoint: dp, label, unit: 'Wh' });
+const full = {
+    startDate: '2015-05-01',
+    costs: [
+        { id: 'c1', label: 'PV-Anlage', date: '2015-04-20', amount: 18000 },
+        { id: 'c2', label: 'Ersatz-WR1', date: '2023-06-01', amount: 2000 },
+    ],
+    producers: [counter('wr1', DP.wr1, 'WR1'), counter('wr2', DP.wr2, 'WR2')],
+    exportCounter: counter('exp', DP.exp, 'Einspeisung'),
+    price: 0.3,
+    feedIn: 0.12,
+};
+const widget = (id, layout, options, gridPos) => ({
+    id,
+    type: 'payback',
+    title: 'Amortisation',
+    datapoint: '',
+    layout,
+    gridPos,
+    options,
+});
+
+const browser = await chromium.launch();
+const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, ignoreHTTPSErrors: true });
+const page = await ctx.newPage();
+const pageErrors = [];
+page.on('pageerror', (e) => pageErrors.push(e.message));
+
+await page.goto(`${BASE}/?shot=1`, { waitUntil: 'domcontentloaded' });
+await page.waitForFunction(() => !!window.__auraShot?.ready, { timeout: 20000 });
+// The counters are read with getState ('last'), so the values go in as the server's.
+await page.evaluate((dp) => {
+    const values = { [dp.wr1]: 7488573, [dp.wr2]: 35326400, [dp.exp]: 30614367, [dp.price]: 0.334 };
+    window.__auraShot.mockServerState(values);
+    window.__auraShot.mock(values);
+}, DP);
+
+async function show(widgets) {
+    await page.evaluate((w) => window.__auraShot.showWidgets(w, { gridRowHeight: 20, gridSnapX: 20 }), widgets);
+    await page.waitForTimeout(1200);
+}
+
+// ── 1. Nothing entered: the checklist, all six open ────────────────────────
+await show([widget('w-empty', 'default', {}, { x: 0, y: 0, w: 16, h: 12 })]);
+const setup = page.locator('[data-aura-payback="setup"]');
+check('empty widget shows the setup checklist', (await setup.count()) === 1);
+check(
+    'all six required inputs are open',
+    (await page.locator('[data-aura-payback-need][data-open="true"]').count()) === 6,
+    String(await page.locator('[data-aura-payback-need][data-open="true"]').count()),
+);
+if (SHOTS) await page.screenshot({ path: join(SHOTS, '1-setup.png'), clip: { x: 0, y: 0, width: 700, height: 400 } });
+
+// ── 2. Half entered: done items ticked ──────────────────────────────────────
+await show([widget('w-half', 'default', { ...full, price: undefined, costs: [] }, { x: 0, y: 0, w: 16, h: 12 })]);
+const openNeeds = await page
+    .locator('[data-aura-payback-need][data-open="true"]')
+    .evaluateAll((els) => els.map((e) => e.getAttribute('data-aura-payback-need')));
+check('only costs and price still open', JSON.stringify(openNeeds) === '["costs","price"]', JSON.stringify(openNeeds));
+
+// ── 3. Everything there: the three layouts ──────────────────────────────────
+await show([
+    widget('w-def', 'default', full, { x: 0, y: 0, w: 16, h: 9 }),
+    widget('w-card', 'card', full, { x: 17, y: 0, w: 20, h: 12 }),
+    widget('w-cmp', 'compact', full, { x: 0, y: 13, w: 20, h: 3 }),
+]);
+const savings = await page.locator('[data-aura-payback="default"] [data-aura-payback-savings]').textContent();
+// 12 200,606 kWh × 0,30 + 30 614,367 kWh × 0,12 = 7 333,9 €
+check('default shows the savings', /7[.\s ]?334/.test(savings ?? ''), savings ?? '');
+const date = await page.locator('[data-aura-payback="default"] [data-aura-payback-date]').textContent();
+check('default shows the expected date', /voraussichtlich|Expected/.test(date ?? ''), date ?? '');
+check('card layout rendered', (await page.locator('[data-aura-payback="card"]').count()) === 1);
+const cardText = (await page.locator('[data-aura-payback="card"]').textContent()) ?? '';
+check('card shows energy and return', /kWh/.test(cardText) && /%/.test(cardText), cardText.slice(0, 200));
+const cmp = (await page.locator('[data-aura-payback="compact"]').textContent()) ?? '';
+check('compact shows the percentage', /\d+\s?%/.test(cmp), cmp);
+check('no hints for plausible inputs', (await page.locator('[data-aura-payback-warning]').count()) === 0);
+if (SHOTS) await page.screenshot({ path: join(SHOTS, '3-layouts.png'), clip: { x: 0, y: 0, width: 900, height: 380 } });
+
+// ── 4. Implausible: WR2 missing → production below export ───────────────────
+await show([
+    widget('w-neg', 'default', { ...full, producers: [full.producers[0]] }, { x: 0, y: 0, w: 16, h: 9 }),
+    widget('w-cent', 'default', { ...full, price: 30 }, { x: 17, y: 0, w: 16, h: 9 }),
+]);
+const warnCodes = await page
+    .locator('[data-aura-payback-warning]')
+    .evaluateAll((els) => els.map((e) => e.getAttribute('data-aura-payback-warning')));
+check('production below export is pointed out', warnCodes.includes('selfNegative'), JSON.stringify(warnCodes));
+check('a price in cent is pointed out', warnCodes.includes('priceCent'), JSON.stringify(warnCodes));
+if (SHOTS) await page.screenshot({ path: join(SHOTS, '4-hints.png'), clip: { x: 0, y: 0, width: 900, height: 260 } });
+
+// ── 5. Price from a datapoint ───────────────────────────────────────────────
+await show([widget('w-dp', 'card', { ...full, price: undefined, priceDp: DP.price }, { x: 0, y: 0, w: 20, h: 12 })]);
+check('price from a datapoint counts as entered', (await page.locator('[data-aura-payback="card"]').count()) === 1);
+
+// ── 6. Editor: the settings dialog with its sections and open markers ───────
+await page.evaluate(() =>
+    window.__auraShot.showWidgets(
+        [
+            {
+                id: 'w-edit',
+                type: 'payback',
+                title: 'Amortisation',
+                datapoint: '',
+                layout: 'default',
+                gridPos: { x: 0, y: 0, w: 16, h: 12 },
+                options: { exportCounter: { id: 'export', datapoint: '' } },
+            },
+        ],
+        { editMode: true, gridRowHeight: 20, gridSnapX: 20 },
+    ),
+);
+await page.waitForTimeout(800);
+
+check('no page errors', pageErrors.length === 0, pageErrors.join(' | '));
+await browser.close();
+const failed = results.filter((r) => !r.ok);
+console.log(`\n${results.length - failed.length}/${results.length} passed`);
+process.exit(failed.length ? 1 : 0);

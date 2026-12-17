@@ -254,6 +254,7 @@ import { StatusItemsEditor } from '../config/StatusItemsEditor';
 import { AutoListConfig } from '../config/AutoListConfig';
 import { StatusOverviewConfig } from '../config/StatusOverviewConfig';
 import { EnergiebilanzConfig } from '../config/EnergiebilanzConfig';
+import { PaybackConfig } from '../config/PaybackConfig';
 import { HistoryTableConfig } from '../config/HistoryTableConfig';
 import { SlideshowConfig } from '../config/SlideshowConfig';
 import { FillTabToggle } from '../config/FillTabToggle';
@@ -581,6 +582,7 @@ const SECTIONED_EDIT_TYPES = new Set<WidgetType>([
     'climate',
     'echart',
     'energiebilanz',
+    'payback',
     'evcc',
     'historytable',
     'scenes',
@@ -650,6 +652,7 @@ const NO_MAIN_DP_TYPES = new Set<WidgetType>([
     'loadtimes',
     'aircontrol',
     'energiebilanz',
+    'payback',
     'scenes',
     'automation',
     'announcements',
@@ -12872,6 +12875,9 @@ function WidgetFrameInner({
                             )}
                             {config.type === 'energiebilanz' && (
                                 <EnergiebilanzConfig config={config} onConfigChange={onConfigChange} />
+                            )}
+                            {config.type === 'payback' && (
+                                <PaybackConfig config={config} onConfigChange={onConfigChange} />
                             )}
                             {config.type === 'evcc' && <EvccConfig config={config} onConfigChange={onConfigChange} />}
 

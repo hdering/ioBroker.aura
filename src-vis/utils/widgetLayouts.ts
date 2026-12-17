@@ -82,6 +82,8 @@ const LAYOUTS: Record<string, WidgetLayout[]> = {
     lock: ['default', 'card', 'compact'],
     map: ['default'],
     energiebilanz: ['default'],
+    // Payback (#1093): bar + amount + date, a card with energy and return, or one row.
+    payback: ['default', 'card', 'compact'],
     iframe: ['default'],
     jsontable: ['default'],
     historytable: ['default'],
