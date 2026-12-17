@@ -41,3 +41,70 @@ export function collectGroupChildren(
     walk(widget);
     return out;
 }
+
+type GcWidgets = { widgets?: WidgetConfig[] };
+type GcLayout = {
+    sections?: Array<GcWidgets & { pinProtected?: boolean; tabs?: Array<GcWidgets & { pinProtected?: boolean }> }>;
+};
+
+/** Collect all defIds reachable from a widget list (recursively follows nested groups). */
+export function collectDefIds(
+    widgets: WidgetConfig[] | undefined,
+    defs: Record<string, WidgetConfig[]>,
+    out: Set<string>,
+): void {
+    for (const w of widgets ?? []) {
+        if (hostsGroupDef(w)) {
+            const defId = w.options.defId;
+            if (!out.has(defId)) {
+                out.add(defId);
+                if (defs[defId]) collectDefIds(defs[defId], defs, out);
+            }
+        }
+    }
+}
+
+/**
+ * True when the editor holds a PIN-protected view only as the adapter's redacted
+ * stub (`pinProtected`, or a section tab marked `_vaultKeep`): its widgets — and
+ * the group widgets among them — are in the server-side vault, not here.
+ */
+export function holdsProtectedStub(layouts: GcLayout[], views: GcWidgets[]): boolean {
+    const stubWidget = (ws: WidgetConfig[] | undefined) =>
+        (ws ?? []).some((w) => !!(w as { pinProtected?: boolean } | undefined)?.pinProtected);
+    for (const l of layouts) {
+        for (const sec of l.sections ?? []) {
+            if (sec.pinProtected) return true;
+            for (const tab of sec.tabs ?? []) {
+                if (tab.pinProtected || (tab as { _vaultKeep?: boolean })._vaultKeep) return true;
+                if (stubWidget(tab.widgets)) return true;
+            }
+        }
+    }
+    return views.some((v) => stubWidget(v.widgets));
+}
+
+/**
+ * The group defs no widget references any more — across every dashboard tab AND
+ * popup view, nested groups included. Empty (prune nothing) when nothing is loaded
+ * yet, or while a protected view is only a stub: a group inside it would look
+ * orphaned, and its children were deleted on the next save (reported from use).
+ */
+export function orphanGroupDefIds(
+    defs: Record<string, WidgetConfig[]>,
+    layouts: GcLayout[],
+    views: GcWidgets[],
+): string[] {
+    if (Object.keys(defs).length === 0) return [];
+    // Safety net: if neither store has loaded yet, every def would look orphaned.
+    if (layouts.length === 0 && views.length === 0) return [];
+    if (holdsProtectedStub(layouts, views)) return [];
+    const referenced = new Set<string>();
+    for (const l of layouts) {
+        for (const sec of l.sections ?? []) {
+            for (const tab of sec.tabs ?? []) collectDefIds(tab.widgets, defs, referenced);
+        }
+    }
+    for (const v of views) collectDefIds(v.widgets, defs, referenced);
+    return Object.keys(defs).filter((id) => !referenced.has(id));
+}
