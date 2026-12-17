@@ -12,7 +12,11 @@ const cache = join(process.cwd(), 'node_modules', '.cache');
 mkdirSync(cache, { recursive: true });
 const bundle = join(cache, `aura-payback-logic-${process.pid}.mjs`);
 await build({
-    stdin: { contents: "export * from './src-vis/utils/payback.ts';", resolveDir: process.cwd(), loader: 'ts' },
+    stdin: {
+        contents: "export * from './src-vis/utils/payback.ts'; export * from './src-vis/utils/paybackEvcc.ts';",
+        resolveDir: process.cwd(),
+        loader: 'ts',
+    },
     bundle: true,
     platform: 'node',
     format: 'esm',
@@ -31,6 +35,8 @@ const {
     counterFactor,
     parseDay,
     PAYBACK_REQUIRED,
+    evccPayback,
+    evccValueIds,
 } = await import(pathToFileURL(bundle).href);
 rmSync(bundle, { force: true });
 
@@ -319,6 +325,60 @@ eq(
     false,
 );
 eq('counter key: not with the price', paybackCounterKey(base) === paybackCounterKey({ ...base, price: 0.5 }), true);
+
+// ── evcc: what it knows goes in ───────────────────────────────────────────
+const evIds = [
+    'evcc.0.status.tariffGrid',
+    'evcc.0.status.tariffFeedIn',
+    'evcc.0.status.Grid.ReturnEnergy',
+    'evcc.0.status.pvEnergy',
+    'evcc.0.status.currency',
+    'evcc.0.status.smartCostType',
+    'evcc.0.status.Pv.0.title',
+    'evcc.0.status.Pv.0.power',
+];
+eq('evcc value ids', evccValueIds('evcc.0', evIds), [
+    'evcc.0.status.Pv.0.title',
+    'evcc.0.status.pvEnergy',
+    'evcc.0.status.currency',
+    'evcc.0.status.smartCostType',
+]);
+const ev = evccPayback(
+    'evcc.0',
+    evIds,
+    { 'evcc.0.status.pvEnergy': 0, 'evcc.0.status.currency': 'EUR', 'evcc.0.status.smartCostType': 'pricestatic' },
+    {},
+);
+eq(
+    'evcc: prices and export counter',
+    [ev.patch.priceDp, ev.patch.feedInDp, ev.patch.exportCounter?.datapoint, ev.patch.exportCounter?.unit],
+    ['evcc.0.status.tariffGrid', 'evcc.0.status.tariffFeedIn', 'evcc.0.status.Grid.ReturnEnergy', 'kWh'],
+);
+eq('evcc: pvEnergy 0 is no production counter', [ev.patch.producers, ev.productionMissing], [undefined, true]);
+eq(
+    'evcc: currency, no tracking for a static price',
+    [ev.patch.currency, ev.patch.track, ev.dynamic],
+    ['€', undefined, false],
+);
+const evPv = evccPayback(
+    'evcc.1',
+    ['evcc.1.status.tariffGrid', 'evcc.1.status.Pv.1.energy', 'evcc.1.status.Pv.0.Energy', 'evcc.1.status.Pv.0.title'],
+    { 'evcc.1.status.Pv.0.title': 'Dach', 'evcc.1.status.smartCostType': 'pricedynamic' },
+    { feedInMode: 'zero' },
+);
+eq(
+    'evcc: PV meters with energy become producers',
+    evPv.patch.producers?.map((c) => c.label),
+    ['Dach', 'PV 2'],
+);
+eq('evcc: no export counter with no feed-in', evPv.patch.exportCounter, undefined);
+eq('evcc: dynamic tariff switches recording on', [evPv.dynamic, evPv.patch.track], [true, true]);
+const evKeep = evccPayback('evcc.0', evIds, {}, { producers: [{ id: 'wr', datapoint: 'x.0.total' }], currency: 'CHF' });
+eq(
+    'evcc: existing producers and currency stay',
+    [evKeep.patch.producers, evKeep.patch.currency, evKeep.productionMissing],
+    [undefined, undefined, false],
+);
 
 const failed = results.filter((x) => !x.ok);
 for (const x of results) console.log(`${x.ok ? 'ok  ' : 'FAIL'} ${x.name}${x.ok ? '' : ` — ${x.detail}`}`);

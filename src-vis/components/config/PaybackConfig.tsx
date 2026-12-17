@@ -17,6 +17,8 @@ import { DatapointPicker } from './DatapointPicker';
 import { ConfigSection, SubGroup } from './ConfigSection';
 import { VisibleFieldsSection } from './VisibleFieldsSection';
 import { NS } from '../../utils/namespace';
+import { getObjectViewDirect, getStateDirect } from '../../hooks/useIoBroker';
+import { evccPayback, evccValueIds, type EvccPaybackResult } from '../../utils/paybackEvcc';
 import {
     paybackMissing,
     type PaybackCost,
@@ -615,6 +617,113 @@ export function PaybackSystemFields({
     );
 }
 
+/**
+ * "Aus evcc übernehmen": shown when an evcc instance exists. Fills the prices, the export
+ * counter and — where evcc's PV meters report energy — the production, and says what it did.
+ */
+function EvccImport({ o, set }: { o: PaybackOptions; set: (patch: Partial<PaybackOptions>) => void }) {
+    const t = useT();
+    const [instances, setInstances] = useState<string[]>([]);
+    const [inst, setInst] = useState('');
+    const [busy, setBusy] = useState(false);
+    const [done, setDone] = useState<(EvccPaybackResult & { inst: string }) | null>(null);
+    useEffect(() => {
+        let alive = true;
+        const start = 'system.adapter.evcc.';
+        void getObjectViewDirect('instance', start, `${start}香`).then((view) => {
+            if (!alive) return;
+            const list = (view.rows ?? [])
+                .map((row) => row.id.replace(/^system\.adapter\./, ''))
+                .filter((id) => /^evcc\.\d+$/.test(id))
+                .sort();
+            setInstances(list);
+            setInst((cur) => cur || list[0] || '');
+        });
+        return () => {
+            alive = false;
+        };
+    }, []);
+    if (!instances.length) return null;
+
+    const run = async () => {
+        setBusy(true);
+        try {
+            const start = `${inst}.status.`;
+            const view = await getObjectViewDirect('state', start, `${start}香`);
+            const ids = (view.rows ?? []).map((r) => r.id);
+            const values: Record<string, unknown> = {};
+            for (const id of evccValueIds(inst, ids)) {
+                values[id] = (await getStateDirect(id).catch(() => null))?.val;
+            }
+            const res = evccPayback(inst, ids, values, o);
+            if (Object.keys(res.patch).length) set(res.patch);
+            setDone({ ...res, inst });
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    return (
+        <div
+            className="rounded-lg p-2 space-y-1.5"
+            style={{ border: '1px solid var(--app-border)', background: 'var(--app-bg)' }}
+            data-aura-payback-evcc
+        >
+            <div className="flex items-center gap-1.5">
+                <span className="text-[11px] flex-1 min-w-0" style={{ color: 'var(--text-primary)' }}>
+                    {t('payback.evcc.found', { inst: instances.length === 1 ? instances[0] : 'evcc' })}
+                </span>
+                {instances.length > 1 && (
+                    <select
+                        value={inst}
+                        onChange={(e) => setInst(e.target.value)}
+                        className="text-[11px] rounded-lg px-1.5 py-1"
+                        style={inputStyle}
+                    >
+                        {instances.map((i) => (
+                            <option key={i} value={i}>
+                                {i}
+                            </option>
+                        ))}
+                    </select>
+                )}
+                <button
+                    type="button"
+                    disabled={busy || !inst}
+                    onClick={() => void run()}
+                    data-aura-payback-evcc-apply
+                    className="text-[11px] px-2 py-1 rounded-lg shrink-0"
+                    style={{ background: 'var(--accent)', color: '#fff', opacity: busy ? 0.6 : 1 }}
+                >
+                    {t('payback.evcc.apply')}
+                </button>
+            </div>
+            <p className={hintCls} style={hintStyle}>
+                {t('payback.evcc.hint')}
+            </p>
+            {done && (
+                <div className="space-y-0.5 text-[10px]" data-aura-payback-evcc-result>
+                    {done.filled.length === 0 && (
+                        <p style={{ color: 'var(--accent-orange, #f59e0b)' }}>
+                            {t('payback.evcc.nothing', { inst: done.inst })}
+                        </p>
+                    )}
+                    {done.filled.map((f) => (
+                        <p key={f} style={{ color: 'var(--text-secondary)' }} data-aura-payback-evcc-filled={f}>
+                            ✓ {t(`payback.evcc.filled.${f}`)}
+                        </p>
+                    ))}
+                    {done.productionMissing && (
+                        <p style={{ color: 'var(--accent-orange, #f59e0b)' }} data-aura-payback-evcc-noproduction>
+                            {t('payback.evcc.noProduction')}
+                        </p>
+                    )}
+                </div>
+            )}
+        </div>
+    );
+}
+
 /** The result states listed under "publish" (all of them are written; these are the useful ones). */
 const PUBLISHED = ['savings', 'progress', 'remaining', 'paybackDate', 'perYear', 'text'] as const;
 
@@ -736,6 +845,7 @@ export function PaybackConfig({
                     <p className={hintCls} style={hintStyle}>
                         {t('payback.cfg.countersIntro')}
                     </p>
+                    <EvccImport o={o} set={set} />
                     <SubGroup title={t('payback.cfg.producers')} count={countOpen(missing, ['production'], t)}>
                         <Field hint={t('payback.cfg.producersHint')}>
                             <div className="space-y-1.5">

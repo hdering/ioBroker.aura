@@ -3320,6 +3320,19 @@ export const en: Record<TranslationKey, string> = {
     'payback.cfg.showReturn': 'Yield per year and return',
     'payback.cfg.showWarnings': 'Hints',
     'payback.cfg.cardOnly': 'card layout only',
+    'payback.evcc.found': 'evcc found ({inst})',
+    'payback.evcc.apply': 'Take from evcc',
+    'payback.evcc.hint':
+        'Fills in the electricity price and feed-in tariff (dynamic tariffs too) and the export counter from evcc, and the production if evcc knows it. Existing inverter counters stay.',
+    'payback.evcc.nothing': 'Nothing suitable found in {inst}.',
+    'payback.evcc.filled.price': 'Electricity price from evcc (tariffGrid)',
+    'payback.evcc.filled.feedIn': 'Feed-in tariff from evcc (tariffFeedIn)',
+    'payback.evcc.filled.export': 'Export counter from evcc (grid meter, kWh)',
+    'payback.evcc.filled.production': "Production from evcc's PV meters",
+    'payback.evcc.filled.currency': 'Currency from evcc',
+    'payback.evcc.filled.track': 'Dynamic tariff found: "value each kWh at the price of its moment" switched on',
+    'payback.evcc.noProduction':
+        'evcc has no production counter: please enter the inverters\' total yield counters under "Production".',
     'payback.cfg.adapter': 'In the adapter (ioBroker)',
     'payback.cfg.publish': 'Results as datapoints',
     'payback.cfg.publishHint':

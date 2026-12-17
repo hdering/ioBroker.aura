@@ -3359,6 +3359,20 @@ export const de = {
     'payback.cfg.showReturn': 'Ertrag pro Jahr und Rendite',
     'payback.cfg.showWarnings': 'Hinweise',
     'payback.cfg.cardOnly': 'nur im Layout Karte',
+    'payback.evcc.found': 'evcc gefunden ({inst})',
+    'payback.evcc.apply': 'Aus evcc übernehmen',
+    'payback.evcc.hint':
+        'Trägt Strompreis und Einspeisevergütung (auch dynamische Tarife) und den Einspeisezähler aus evcc ein, und die Erzeugung, wenn evcc sie kennt. Vorhandene Wechselrichter-Zähler bleiben.',
+    'payback.evcc.nothing': 'In {inst} wurde nichts Passendes gefunden.',
+    'payback.evcc.filled.price': 'Strompreis aus evcc (tariffGrid)',
+    'payback.evcc.filled.feedIn': 'Einspeisevergütung aus evcc (tariffFeedIn)',
+    'payback.evcc.filled.export': 'Einspeisezähler aus evcc (Netzzähler, kWh)',
+    'payback.evcc.filled.production': 'Erzeugung aus den PV-Zählern von evcc',
+    'payback.evcc.filled.currency': 'Währung aus evcc',
+    'payback.evcc.filled.track':
+        'Dynamischer Tarif erkannt: „Mit dem jeweils aktuellen Preis mitrechnen“ eingeschaltet',
+    'payback.evcc.noProduction':
+        'evcc liefert keinen Zähler für die Erzeugung: Bitte die Gesamtertrag-Zähler der Wechselrichter unter „Erzeugung“ eintragen.',
     'payback.cfg.adapter': 'Im Adapter (ioBroker)',
     'payback.cfg.publish': 'Ergebnisse als Datenpunkte',
     'payback.cfg.publishHint':

@@ -173,6 +173,46 @@ await page.evaluate(() =>
 );
 await page.waitForTimeout(800);
 
+// ── 8. Dialog: "Aus evcc übernehmen" with a mocked evcc instance ──────────
+await page.evaluate(() => {
+    const st = (id) => ({ id, value: { _id: id, type: 'state', common: {} } });
+    window.__auraShot.mockObjectView({
+        instance: [{ id: 'system.adapter.evcc.0', value: { type: 'instance' } }],
+        state: [
+            st('evcc.0.status.tariffGrid'),
+            st('evcc.0.status.tariffFeedIn'),
+            st('evcc.0.status.Grid.ReturnEnergy'),
+            st('evcc.0.status.currency'),
+        ],
+    });
+    window.__auraShot.mockServerState({ 'evcc.0.status.currency': 'EUR' });
+});
+await page.locator('[title="Widget-Optionen"]').first().click();
+await page.getByText('Bearbeiten', { exact: true }).first().click();
+await page.waitForTimeout(600);
+await page.evaluate(() => document.querySelectorAll('details').forEach((d) => (d.open = true)));
+const evccBox = page.locator('[data-aura-payback-evcc]');
+check('evcc box shown when an instance exists', (await evccBox.count()) === 1);
+if (await evccBox.count()) {
+    await page.locator('[data-aura-payback-evcc-apply]').click();
+    await page.waitForTimeout(800);
+    const filled = await page
+        .locator('[data-aura-payback-evcc-filled]')
+        .evaluateAll((els) => els.map((e) => e.getAttribute('data-aura-payback-evcc-filled')));
+    check(
+        'evcc fills price, tariff, export counter, currency',
+        JSON.stringify(filled) === '["price","feedIn","export","currency"]',
+        JSON.stringify(filled),
+    );
+    check(
+        'evcc says the production is still missing',
+        (await page.locator('[data-aura-payback-evcc-noproduction]').count()) === 1,
+    );
+    const exportDp = await page.locator('[data-aura-payback-field="export-dp"]').inputValue();
+    check('export counter field filled', exportDp === 'evcc.0.status.Grid.ReturnEnergy', exportDp);
+    if (SHOTS) await evccBox.screenshot({ path: join(SHOTS, '8-evcc.png') });
+}
+
 check('no page errors', pageErrors.length === 0, pageErrors.join(' | '));
 await browser.close();
 const failed = results.filter((r) => !r.ok);
