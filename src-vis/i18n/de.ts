@@ -3359,6 +3359,11 @@ export const de = {
     'payback.cfg.showReturn': 'Ertrag pro Jahr und Rendite',
     'payback.cfg.showWarnings': 'Hinweise',
     'payback.cfg.cardOnly': 'nur im Layout Karte',
+    'recipeAssist.phase.choose': 'Vorlagen wählen',
+    'recipeAssist.phase.points': 'Datenpunkte',
+    'recipeAssist.phase.preview': 'Vorschau',
+    'recipeAssist.pageOf': 'Seite {n} von {total}: {name}',
+    'recipeAssist.toPreview': 'Zur Vorschau',
     'settings.editor.recipeTest': 'Seiten-Assistent: auch unveröffentlichte Vorlagen (Testkanal)',
     'settings.editor.recipeTestHint':
         'Der Seiten-Assistent lädt die Vorlagen direkt aus dem Quellcode auf GitHub (Branch main) – neue Vorlagen erscheinen dort, bevor sie veröffentlicht sind. Vorlagen, die eine neuere AURA-Version brauchen, bleiben ausgeblendet, bis das Update installiert ist.',

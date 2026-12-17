@@ -178,7 +178,8 @@ if (recipes.length) {
     await open.waitFor({ timeout: 30000 });
     await open.click();
     const dlg = page.locator('[data-aura-recipe-assist]');
-    await dlg.locator('[data-aura-recipe-slot]').first().waitFor({ timeout: 120000 });
+    // Step 1 of the assistant: the templates.
+    await dlg.locator('input[type=checkbox][data-aura-recipe]').first().waitFor({ timeout: 120000 });
     for (const el of await dlg.locator('input[type=checkbox][data-aura-recipe]').all()) {
         const id = await el.getAttribute('data-aura-recipe');
         if ((await el.isChecked()) !== recipes.includes(id)) {
@@ -186,6 +187,9 @@ if (recipes.length) {
         }
     }
     await page.waitForTimeout(1000);
+    // Step 2: the datapoints, page by page.
+    await dlg.locator('[data-aura-recipe-next]').click();
+    await page.waitForTimeout(800);
     const keys = await dlg
         .locator('[data-aura-recipe-page]')
         .evaluateAll((els) => els.map((e) => e.dataset.auraRecipePage));
@@ -200,8 +204,15 @@ if (recipes.length) {
                 els.map((e) => `${e.dataset.auraRecipeSlot}: ${e.innerText.replace(/\s+/g, ' ').slice(0, 80)}`),
             );
         const missing = await dlg.locator('[data-aura-recipe-missing]').allInnerTexts();
+        // Step 3: the preview of the same page.
+        await dlg.locator('[data-aura-recipe-phase-btn="preview"]').click();
+        await page.waitForTimeout(2500);
+        await page.evaluate((v) => window.__auraShot.mock(v), values);
+        await page.waitForTimeout(800);
         const file = join(out, `${key.replace(/[^\w-]/g, '_')}.png`);
         await dlg.screenshot({ path: file });
+        await dlg.locator('[data-aura-recipe-phase-btn="points"]').click();
+        await page.waitForTimeout(500);
         console.log(`\n${key}: ${file}\n  ${slots.join('\n  ')}${missing.length ? `\n  ${missing.join(' ')}` : ''}`);
     }
 }

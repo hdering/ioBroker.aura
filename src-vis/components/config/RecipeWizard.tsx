@@ -279,6 +279,7 @@ function stepOpen(step: RecipeWizardStep, resolved: ResolvedRecipe, page: Recipe
 }
 
 export function RecipeWizardPanel({
+    embedded,
     recipe,
     resolved,
     page,
@@ -290,6 +291,11 @@ export function RecipeWizardPanel({
     setStep,
     choose,
 }: {
+    /**
+     * Inside the assistant's own steps: no back/next of its own (the assistant's buttons step
+     * through these questions) and no summary (the assistant's preview comes next).
+     */
+    embedded?: boolean;
     recipe: DashboardRecipe;
     resolved: ResolvedRecipe;
     page: RecipePage | undefined;
@@ -304,7 +310,7 @@ export function RecipeWizardPanel({
     const t = useT();
     const steps = visibleSteps(recipe, answers);
     // The last place is the summary.
-    const total = steps.length + 1;
+    const total = embedded ? Math.max(1, steps.length) : steps.length + 1;
     const at = Math.max(0, Math.min(step, total - 1));
     const current = steps[at] as RecipeWizardStep | undefined;
     const slots = useMemo(() => recipe.sections.flatMap((s) => s.slots), [recipe]);
@@ -315,7 +321,7 @@ export function RecipeWizardPanel({
         <div className="flex flex-col gap-2 min-h-0" style={{ flex: 1 }} data-aura-wizard data-step={at}>
             {/* progress: one dot per step, done ones ticked */}
             <div className="flex items-center gap-1 flex-wrap">
-                {[...steps, null].map((s, i) => {
+                {(embedded ? steps : [...steps, null]).map((s, i) => {
                     const done = s ? opens[i].length === 0 : false;
                     const active = i === at;
                     return (
@@ -421,30 +427,32 @@ export function RecipeWizardPanel({
                 )}
             </div>
 
-            <div className="flex items-center gap-2 pt-1" style={{ borderTop: '1px solid var(--app-border)' }}>
-                <button
-                    type="button"
-                    disabled={at === 0}
-                    onClick={() => setStep(at - 1)}
-                    data-aura-wizard-back
-                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs disabled:opacity-40"
-                    style={boxStyle}
-                >
-                    <ChevronLeft size={13} /> {t('recipeWizard.back')}
-                </button>
-                <div className="flex-1" />
-                {at < total - 1 && (
+            {!embedded && (
+                <div className="flex items-center gap-2 pt-1" style={{ borderTop: '1px solid var(--app-border)' }}>
                     <button
                         type="button"
-                        onClick={() => setStep(at + 1)}
-                        data-aura-wizard-next
-                        className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium text-white"
-                        style={{ background: 'var(--accent)' }}
+                        disabled={at === 0}
+                        onClick={() => setStep(at - 1)}
+                        data-aura-wizard-back
+                        className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs disabled:opacity-40"
+                        style={boxStyle}
                     >
-                        {t('recipeWizard.next')} <ChevronRight size={13} />
+                        <ChevronLeft size={13} /> {t('recipeWizard.back')}
                     </button>
-                )}
-            </div>
+                    <div className="flex-1" />
+                    {at < total - 1 && (
+                        <button
+                            type="button"
+                            onClick={() => setStep(at + 1)}
+                            data-aura-wizard-next
+                            className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-medium text-white"
+                            style={{ background: 'var(--accent)' }}
+                        >
+                            {t('recipeWizard.next')} <ChevronRight size={13} />
+                        </button>
+                    )}
+                </div>
+            )}
         </div>
     );
 }

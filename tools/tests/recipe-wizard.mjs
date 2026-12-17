@@ -78,24 +78,30 @@ for (const el of await dlg.locator('input[type=checkbox][data-aura-recipe]').all
     const id = await el.getAttribute('data-aura-recipe');
     if ((await el.isChecked()) !== (id === 'payback')) await el.click();
 }
+await page.waitForTimeout(1000);
+check('step 1: the templates', (await dlg.locator('[data-aura-recipe-phase="choose"]').count()) === 1);
+await dlg.locator('[data-aura-recipe-next]').click();
 await page.waitForTimeout(1500);
+check('step 2: the datapoints', (await dlg.locator('[data-aura-recipe-phase="points"]').count()) === 1);
+const pageTitle = (await dlg.locator('[data-aura-recipe-page-title]').textContent()) ?? '';
+check('page title names the page', /Amortisation/.test(pageTitle), pageTitle);
 const wiz = dlg.locator('[data-aura-wizard]');
-check('the recipe opens as a wizard', (await wiz.count()) === 1);
+check('the template asks its own questions there', (await wiz.count()) === 1);
 const seen = {};
-for (let i = 0; i < 8; i++) {
+for (let i = 0; i < 10; i++) {
+    if (await dlg.locator('[data-aura-recipe-phase="preview"]').count()) break;
     await page.evaluate((v) => window.__auraShot.mock(v), values);
-    await page.waitForTimeout(1200);
+    await page.waitForTimeout(1000);
     const title =
         (await dlg
             .locator('[data-aura-wizard-title]')
             .textContent()
-            .catch(() => null)) ?? '(summary)';
+            .catch(() => null)) ?? '?';
     const cands = await dlg
         .locator('[data-aura-wizard-candidate]')
         .evaluateAll((els) => els.map((e) => `${e.dataset.auraWizardCandidate}=${e.dataset.on}`));
     seen[title] = cands;
-    // fill step 1
-    if (i === 0) {
+    if (title.startsWith('Anlage')) {
         await dlg.locator('[data-aura-payback-field="startDate"]').fill('2015-05-01');
         await dlg.locator('[data-aura-payback-add="cost"]').click();
         await dlg.locator('[data-aura-payback-field="costAmount"]').fill('18000');
@@ -107,12 +113,28 @@ for (let i = 0; i < 8; i++) {
             await page.waitForTimeout(1500);
         } else await dlg.locator('[data-aura-payback-field="price"]').fill('0,334');
     }
-    await page.waitForTimeout(600);
+    await page.waitForTimeout(400);
     if (out) await dlg.screenshot({ path: join(out, `wizard-${i}.png`) });
-    const next = dlg.locator('[data-aura-wizard-next]');
-    if (!(await next.count())) break;
-    await next.click();
+    await dlg.locator('[data-aura-recipe-next]').click();
 }
+check(
+    'step 3: the preview after the last question',
+    (await dlg.locator('[data-aura-recipe-phase="preview"]').count()) === 1,
+);
+// Back from the preview lands on the last question, forward again on the preview.
+await dlg.locator('[data-aura-recipe-back]').click();
+await page.waitForTimeout(800);
+const lastTitle =
+    (await dlg
+        .locator('[data-aura-wizard-title]')
+        .textContent()
+        .catch(() => null)) ?? '';
+check('back: the last question again', /Korrekturen/.test(lastTitle), lastTitle);
+await dlg.locator('[data-aura-recipe-next]').click();
+await page.waitForTimeout(2000);
+await page.evaluate((v) => window.__auraShot.mock(v), values);
+await page.waitForTimeout(1200);
+if (out) await dlg.screenshot({ path: join(out, 'preview.png') });
 const prod = seen['Erzeugung'] ?? [];
 check(
     'production: both inverters ticked',
@@ -126,7 +148,6 @@ check(
 );
 const exp = seen['Einspeisezähler'] ?? [];
 check('export: AURA results not offered', !exp.some((c) => c.startsWith('aura.')), exp.join(' '));
-check('summary: nothing open', (await dlg.locator('[data-aura-wizard-summary-step][data-open="true"]').count()) === 0);
 const tiles = await dlg
     .locator('[data-aura-recipe-preview] [data-aura-payback="value"] [data-aura-payback-value]')
     .allTextContents();
