@@ -29,7 +29,15 @@ import {
     type PaybackPricePeriod,
     type PaybackUnit,
 } from '../../utils/payback';
-import { paybackWarningText, usePayback, type PaybackExtra, type PaybackWidgetOptions } from '../widgets/PaybackWidget';
+import {
+    paybackWarningText,
+    usePayback,
+    usePaybackSource,
+    type PaybackExtra,
+    type PaybackShow,
+    type PaybackWidgetOptions,
+} from '../widgets/PaybackWidget';
+import { useDashboardStore } from '../../store/dashboardStore';
 
 const inputCls = 'w-full text-xs rounded-lg px-2.5 py-2 focus:outline-none';
 const inputStyle: CSSProperties = {
@@ -59,7 +67,7 @@ function OpenMark({ open }: { open: boolean }) {
     );
 }
 
-function Field({
+export function Field({
     label,
     hint,
     open,
@@ -100,7 +108,7 @@ function Field({
 }
 
 /** A number field that accepts a decimal comma and keeps what is typed ("0,") while typing. */
-function NumField({
+export function NumField({
     value,
     onChange,
     placeholder,
@@ -388,7 +396,7 @@ export function PaybackSystemFields({
     missing: PaybackMissing[];
     onPickDp?: (which: 'price' | 'feedIn') => void;
     /** Which group to render; default all three. */
-    part?: 'system' | 'prices' | 'corrections';
+    part?: 'system' | 'prices' | 'corrections' | 'mode';
 }) {
     const t = useT();
     const costs = o.costs ?? [];
@@ -484,6 +492,17 @@ export function PaybackSystemFields({
     const setPeriod = (id: string, patch: Partial<PaybackPricePeriod>) =>
         set({ pricePeriods: periods.map((p) => (p.id === id ? { ...p, ...patch } : p)) });
 
+    const modeField = (
+        <Field label={t('payback.cfg.feedInMode')} hint={t(`payback.cfg.feedInModeHint.${mode}`)}>
+            <Segmented
+                value={mode}
+                options={FEED_IN_MODES.map((m) => ({ value: m, label: t(`payback.cfg.feedInMode.${m}`) }))}
+                onChange={(m) => set({ feedInMode: m === 'tariff' ? undefined : m })}
+                testId="feedInMode"
+            />
+        </Field>
+    );
+
     const prices = (
         <SubGroup title={t('payback.cfg.groupPrices')} count={countOpen(missing, ['price', 'feedIn'], t)}>
             <PriceField
@@ -498,14 +517,7 @@ export function PaybackSystemFields({
                 testId="price"
                 placeholder="0,32"
             />
-            <Field label={t('payback.cfg.feedInMode')} hint={t(`payback.cfg.feedInModeHint.${mode}`)}>
-                <Segmented
-                    value={mode}
-                    options={FEED_IN_MODES.map((m) => ({ value: m, label: t(`payback.cfg.feedInMode.${m}`) }))}
-                    onChange={(m) => set({ feedInMode: m === 'tariff' ? undefined : m })}
-                    testId="feedInMode"
-                />
-            </Field>
+            {part !== 'prices' && modeField}
             {mode === 'tariff' && (
                 <PriceField
                     label={t('payback.cfg.feedIn')}
@@ -605,6 +617,7 @@ export function PaybackSystemFields({
         </SubGroup>
     );
 
+    if (part === 'mode') return modeField;
     if (part === 'system') return system;
     if (part === 'prices') return prices;
     if (part === 'corrections') return corrections;
@@ -621,7 +634,7 @@ export function PaybackSystemFields({
  * "Aus evcc übernehmen": shown when an evcc instance exists. Fills the prices, the export
  * counter and — where evcc's PV meters report energy — the production, and says what it did.
  */
-function EvccImport({ o, set }: { o: PaybackOptions; set: (patch: Partial<PaybackOptions>) => void }) {
+export function EvccImport({ o, set }: { o: PaybackOptions; set: (patch: Partial<PaybackOptions>) => void }) {
     const t = useT();
     const [instances, setInstances] = useState<string[]>([]);
     const [inst, setInst] = useState('');
@@ -781,10 +794,106 @@ export function PaybackConfig({
     config: WidgetConfig;
     onConfigChange: (c: WidgetConfig) => void;
 }) {
-    const t = useT();
     const o = (config.options ?? {}) as unknown as PaybackWidgetOptions;
     const set = (patch: Partial<PaybackWidgetOptions>) =>
         onConfigChange({ ...config, options: { ...(config.options ?? {}), ...patch } });
+    const source = usePaybackSource(o);
+    if (o.sourceWidget) return <LinkedPaybackConfig config={config} own={o} source={source} set={set} />;
+    return <PaybackOwnConfig config={config} o={o} set={set} />;
+}
+
+const SHOWS: PaybackShow[] = ['savings', 'invested', 'remaining', 'perDay', 'perYear', 'progress', 'split'];
+
+/** Single value: which number the tile shows. */
+function ShowSelect({ value, onChange }: { value: PaybackShow | undefined; onChange: (v: PaybackShow) => void }) {
+    const t = useT();
+    return (
+        <Field label={t('payback.cfg.show')} hint={t('payback.cfg.showHint')}>
+            <select
+                value={value ?? 'savings'}
+                onChange={(e) => onChange(e.target.value as PaybackShow)}
+                data-aura-payback-field="show"
+                className={inputCls}
+                style={inputStyle}
+            >
+                {SHOWS.map((s) => (
+                    <option key={s} value={s}>
+                        {t(`payback.show.${s}`)}
+                    </option>
+                ))}
+            </select>
+        </Field>
+    );
+}
+
+/**
+ * A tile that shows another Amortisation widget's numbers: says where the details are,
+ * which number it shows, and can be cut loose (it then gets a copy of the details).
+ */
+function LinkedPaybackConfig({
+    config,
+    own,
+    source,
+    set,
+}: {
+    config: WidgetConfig;
+    own: PaybackWidgetOptions;
+    source: ReturnType<typeof usePaybackSource>;
+    set: (patch: Partial<PaybackWidgetOptions>) => void;
+}) {
+    const t = useT();
+    const title = useDashboardStore((s) => {
+        for (const l of s.layouts)
+            for (const sec of l.sections ?? [])
+                for (const tab of sec.tabs ?? []) {
+                    const w = tab.widgets?.find((x) => x.id === own.sourceWidget);
+                    if (w) return w.title || w.id;
+                }
+        return undefined;
+    });
+    return (
+        <div className="space-y-2.5">
+            <ConfigSection title={t('cfg.section.settings')} sectionKey="settings">
+                <p
+                    className="text-[11px] leading-snug"
+                    style={{ color: source.missingSource ? 'var(--accent-orange, #f59e0b)' : 'var(--text-secondary)' }}
+                    data-aura-payback-linked
+                >
+                    {source.missingSource
+                        ? t('payback.cfg.linkedMissing')
+                        : t('payback.cfg.linked', { title: title ?? own.sourceWidget ?? '' })}
+                </p>
+                {config.layout === 'minimal' && <ShowSelect value={own.show} onChange={(v) => set({ show: v })} />}
+                {!source.missingSource && (
+                    <button
+                        type="button"
+                        onClick={() => {
+                            // A copy of the details, the tile's own display options on top.
+                            const { options } = source;
+                            set({ ...options, sourceWidget: undefined });
+                        }}
+                        data-aura-payback-unlink
+                        className="text-[11px] px-2 py-1 rounded-lg"
+                        style={{ color: 'var(--accent)', border: '1px dashed var(--app-border)' }}
+                    >
+                        {t('payback.cfg.unlink')}
+                    </button>
+                )}
+            </ConfigSection>
+        </div>
+    );
+}
+
+function PaybackOwnConfig({
+    config,
+    o,
+    set,
+}: {
+    config: WidgetConfig;
+    o: PaybackWidgetOptions;
+    set: (patch: Partial<PaybackWidgetOptions>) => void;
+}) {
+    const t = useT();
     const r = usePayback(o, config.id);
     // Before any counter is read the checklist still follows the inputs.
     const missing = r.missing.length ? r.missing : paybackMissing(o);
@@ -1018,6 +1127,7 @@ export function PaybackConfig({
                 </ConfigSection>
 
                 <ConfigSection title={t('cfg.section.settings')} sectionKey="settings" count={openSettings}>
+                    {config.layout === 'minimal' && <ShowSelect value={o.show} onChange={(v) => set({ show: v })} />}
                     {hints.length > 0 && (
                         <SubGroup title={t('payback.cfg.hints')}>
                             {hints.map((w, i) => (

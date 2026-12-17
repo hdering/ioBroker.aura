@@ -57,6 +57,12 @@ export interface RecipeSlot {
     derive?: RecipeDerive;
     /** Takes every match (all window contacts of a room), not the best one. */
     many?: boolean;
+    /**
+     * `many`: which matches start ticked. `sameAdapter`: those of the best match's adapter
+     * (both sehybrid inverters, not evcc's sum of them as well — counters that are added up
+     * must not count the same energy twice). Default: all.
+     */
+    manyPick?: 'sameAdapter';
     /** Neighbouring slots with the same key stand one under the other, as one column of the band. */
     stack?: string;
     /** Missing → ask for a datapoint instead of dropping the slot. */
@@ -99,6 +105,41 @@ export interface RecipeSlot {
     state?: string;
     /** Lists: one divider per room, the rows under it (rooms in enum order). */
     groupBy?: 'room';
+    /**
+     * Options filled from other slots' choices (a wizard step picks the counters, the widget
+     * gets them): option → slot id and shape. `counters`: every chosen state as a counter
+     * `{id, datapoint, label}`; `counter`: the first one; `id`: the first id as text.
+     * Overrides the same option from `answers` only when that slot chose something.
+     */
+    bind?: Record<string, { slot: string; as: 'counters' | 'counter' | 'id' }>;
+    /** Key of the wizard's answers merged into the options (`payback`: what the forms entered). */
+    answers?: string;
+    /** `options.sourceWidget` = the id of the widget this slot made (tiles reading one widget's settings). */
+    sourceSlot?: string;
+    /** Uses the choice of that slot (a chart of the counters picked for the widget). */
+    same?: string;
+}
+
+/**
+ * One step of a recipe's wizard: a question at a time instead of every slot at once.
+ * `form` names an input form of the assistant (`payback.system`, `payback.mode`,
+ * `payback.prices`, `payback.extras`) that writes the answers; `slots` lists the slots whose
+ * datapoints are chosen in this step (found ones preselected). Both may be set: form first.
+ */
+export interface RecipeWizardStep {
+    id: string;
+    title: RecipeText;
+    hint?: RecipeText;
+    form?: string;
+    slots?: string[];
+    /** Shown only when the answer at `answer` (dot path) is not one of `not`. */
+    when?: { answer: string; not: unknown[] };
+}
+
+export interface RecipeWizard {
+    /** Answers to start with (keyed like `answers` of the slots). */
+    answers?: Record<string, Record<string, unknown>>;
+    steps: RecipeWizardStep[];
 }
 
 export interface RecipeSection {
@@ -134,6 +175,8 @@ export interface DashboardRecipe {
      */
     group?: { id: string; title: RecipeText; icon?: string };
     sections: RecipeSection[];
+    /** Asked step by step (format 3); without it the assistant lists every slot at once. */
+    wizard?: RecipeWizard;
 }
 
 export interface SlotCandidate {
@@ -417,7 +460,10 @@ function resolveSlot(
         if (slot.required) warnings.push('required-missing');
     } else if (slot.many) {
         status = 'found';
-        chosen = candidates.map((c) => c.id);
+        const top = candidates[0].id.split('.')[0];
+        chosen = (
+            slot.manyPick === 'sameAdapter' ? candidates.filter((c) => c.id.split('.')[0] === top) : candidates
+        ).map((c) => c.id);
     } else {
         const [first, second] = candidates;
         status = !second || first.score - second.score >= CLEAR_LEAD ? 'found' : 'ambiguous';

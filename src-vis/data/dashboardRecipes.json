@@ -1599,6 +1599,365 @@
         ]
     },
     {
+        "id": "payback",
+        "format": 3,
+        "kind": "topic",
+        "group": {
+            "id": "energy",
+            "title": {
+                "de": "Energie",
+                "en": "Energy"
+            },
+            "icon": "Zap"
+        },
+        "title": {
+            "de": "Amortisation",
+            "en": "Payback"
+        },
+        "description": {
+            "de": "Wann sich die PV-Anlage bezahlt gemacht hat: Investition, Rückfluss, was noch offen ist, Ertrag pro Monat. Ein Assistent fragt Schritt für Schritt nach den Angaben.",
+            "en": "When the PV system has paid for itself: investment, return, what is still open, yield per month. A wizard asks for the details step by step."
+        },
+        "wizard": {
+            "answers": {
+                "payback": {}
+            },
+            "steps": [
+                {
+                    "id": "system",
+                    "title": {
+                        "de": "Anlage und Kosten",
+                        "en": "System and costs"
+                    },
+                    "hint": {
+                        "de": "Wann ging die Anlage in Betrieb, und was hat sie gekostet? Das steht im Inbetriebnahmeprotokoll und auf den Rechnungen. Spätere Kosten (z. B. ein Ersatz-Wechselrichter) als eigenen Posten eintragen.",
+                        "en": "When did the system go into operation, and what did it cost? See the commissioning record and the invoices. Later costs (a replacement inverter) as items of their own."
+                    },
+                    "form": "payback.system"
+                },
+                {
+                    "id": "production",
+                    "title": {
+                        "de": "Erzeugung",
+                        "en": "Production"
+                    },
+                    "hint": {
+                        "de": "Zähler, die über die ganze Laufzeit hochzählen: der Gesamtertrag jedes Wechselrichters. Nur die einzelnen Wechselrichter ankreuzen – eine Summe (z. B. aus evcc) zusätzlich würde doppelt zählen.",
+                        "en": "Counters that rise over the whole life: each inverter's total yield. Tick only the single inverters – a sum (e.g. from evcc) as well would count twice."
+                    },
+                    "slots": ["pv"]
+                },
+                {
+                    "id": "mode",
+                    "title": {
+                        "de": "Einspeisung",
+                        "en": "Feed-in"
+                    },
+                    "hint": {
+                        "de": "Bekommst du Geld für den Strom, den du ins Netz gibst?",
+                        "en": "Are you paid for the energy you put into the grid?"
+                    },
+                    "form": "payback.mode"
+                },
+                {
+                    "id": "export",
+                    "title": {
+                        "de": "Einspeisezähler",
+                        "en": "Export counter"
+                    },
+                    "hint": {
+                        "de": "Der Zähler am Netzanschluss, der die eingespeisten kWh zählt. Daraus ergibt sich auch, wie viel du selbst verbraucht hast.",
+                        "en": "The grid meter's counter of the kWh fed in. It also tells how much you used yourself."
+                    },
+                    "slots": ["export"],
+                    "when": {
+                        "answer": "payback.feedInMode",
+                        "not": ["zero"]
+                    }
+                },
+                {
+                    "id": "prices",
+                    "title": {
+                        "de": "Strompreis und Vergütung",
+                        "en": "Electricity price and tariff"
+                    },
+                    "hint": {
+                        "de": "Mit evcc genügt ein Klick. Sonst den Arbeitspreis von der Stromrechnung eintragen; hat er sich geändert, die früheren Preise darunter.",
+                        "en": "With evcc one click is enough. Otherwise enter the price per kWh from the bill; if it changed, the earlier prices below."
+                    },
+                    "form": "payback.prices"
+                },
+                {
+                    "id": "extras",
+                    "title": {
+                        "de": "Korrekturen und CO₂ (optional)",
+                        "en": "Corrections and CO₂ (optional)"
+                    },
+                    "hint": {
+                        "de": "Nur nötig, wenn ein Zähler später angefangen hat als die Anlage – z. B. nach einem Wechselrichter-Tausch.",
+                        "en": "Only needed when a counter started later than the system – e.g. after replacing an inverter."
+                    },
+                    "form": "payback.extras"
+                }
+            ]
+        },
+        "sections": [
+            {
+                "id": "data",
+                "title": {
+                    "de": "Zähler",
+                    "en": "Counters"
+                },
+                "header": false,
+                "slots": [
+                    {
+                        "id": "pv",
+                        "label": {
+                            "de": "Erzeugung (Gesamtertrag)",
+                            "en": "Production (total yield)"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "electricity",
+                            "flow": "pv"
+                        },
+                        "many": true,
+                        "manyPick": "sameAdapter",
+                        "widget": "input"
+                    },
+                    {
+                        "id": "export",
+                        "label": {
+                            "de": "Einspeisung",
+                            "en": "Feed-in"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "electricity",
+                            "flow": "export"
+                        },
+                        "widget": "input"
+                    }
+                ]
+            },
+            {
+                "id": "kpis",
+                "title": {
+                    "de": "Kennzahlen",
+                    "en": "Key figures"
+                },
+                "header": false,
+                "slots": [
+                    {
+                        "id": "invested",
+                        "label": {
+                            "de": "Investition",
+                            "en": "Investment"
+                        },
+                        "need": {
+                            "kind": "none"
+                        },
+                        "widget": "payback",
+                        "layout": "minimal",
+                        "options": {
+                            "show": "invested"
+                        },
+                        "sourceSlot": "main",
+                        "span": 1.5,
+                        "height": 128
+                    },
+                    {
+                        "id": "savings",
+                        "label": {
+                            "de": "Rückfluss",
+                            "en": "Paid back"
+                        },
+                        "need": {
+                            "kind": "none"
+                        },
+                        "widget": "payback",
+                        "layout": "minimal",
+                        "options": {
+                            "show": "savings"
+                        },
+                        "sourceSlot": "main",
+                        "span": 1.5,
+                        "height": 128
+                    },
+                    {
+                        "id": "remaining",
+                        "label": {
+                            "de": "Offen",
+                            "en": "Open"
+                        },
+                        "need": {
+                            "kind": "none"
+                        },
+                        "widget": "payback",
+                        "layout": "minimal",
+                        "options": {
+                            "show": "remaining"
+                        },
+                        "sourceSlot": "main",
+                        "span": 1.5,
+                        "height": 128
+                    },
+                    {
+                        "id": "perDay",
+                        "label": {
+                            "de": "Ø täglich",
+                            "en": "Daily average"
+                        },
+                        "need": {
+                            "kind": "none"
+                        },
+                        "widget": "payback",
+                        "layout": "minimal",
+                        "options": {
+                            "show": "perDay"
+                        },
+                        "sourceSlot": "main",
+                        "span": 1.5,
+                        "height": 128
+                    }
+                ]
+            },
+            {
+                "id": "main",
+                "title": {
+                    "de": "Amortisation",
+                    "en": "Payback"
+                },
+                "header": false,
+                "slots": [
+                    {
+                        "id": "main",
+                        "label": {
+                            "de": "Amortisation",
+                            "en": "Payback"
+                        },
+                        "need": {
+                            "kind": "none"
+                        },
+                        "widget": "payback",
+                        "layout": "card",
+                        "answers": "payback",
+                        "bind": {
+                            "producers": {
+                                "slot": "pv",
+                                "as": "counters"
+                            },
+                            "exportCounter": {
+                                "slot": "export",
+                                "as": "counter"
+                            }
+                        },
+                        "span": 3,
+                        "height": 264
+                    },
+                    {
+                        "id": "progress",
+                        "label": {
+                            "de": "Fortschritt",
+                            "en": "Progress"
+                        },
+                        "need": {
+                            "kind": "none"
+                        },
+                        "widget": "payback",
+                        "layout": "dial",
+                        "sourceSlot": "main",
+                        "span": 1.5,
+                        "height": 264
+                    },
+                    {
+                        "id": "split",
+                        "label": {
+                            "de": "Aufteilung",
+                            "en": "Split"
+                        },
+                        "need": {
+                            "kind": "none"
+                        },
+                        "widget": "payback",
+                        "layout": "minimal",
+                        "options": {
+                            "show": "split"
+                        },
+                        "sourceSlot": "main",
+                        "span": 1.5,
+                        "height": 128,
+                        "stack": "right"
+                    },
+                    {
+                        "id": "perYear",
+                        "label": {
+                            "de": "Pro Jahr",
+                            "en": "Per year"
+                        },
+                        "need": {
+                            "kind": "none"
+                        },
+                        "widget": "payback",
+                        "layout": "minimal",
+                        "options": {
+                            "show": "perYear"
+                        },
+                        "sourceSlot": "main",
+                        "span": 1.5,
+                        "height": 128,
+                        "stack": "right"
+                    }
+                ]
+            },
+            {
+                "id": "history",
+                "title": {
+                    "de": "Verlauf",
+                    "en": "History"
+                },
+                "header": false,
+                "slots": [
+                    {
+                        "id": "pv-months",
+                        "label": {
+                            "de": "Erzeugung und Einspeisung pro Monat",
+                            "en": "Production and feed-in per month"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "electricity",
+                            "flow": "pv"
+                        },
+                        "same": "pv",
+                        "derive": "delta:year",
+                        "widget": "chart",
+                        "merge": "months",
+                        "bucket": "month",
+                        "span": 6
+                    },
+                    {
+                        "id": "export-months",
+                        "label": {
+                            "de": "Einspeisung",
+                            "en": "Feed-in"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "electricity",
+                            "flow": "export"
+                        },
+                        "same": "export",
+                        "derive": "delta:year",
+                        "widget": "chart",
+                        "merge": "months",
+                        "bucket": "month"
+                    }
+                ]
+            }
+        ]
+    },
+    {
         "id": "openings",
         "kind": "topic",
         "format": 2,

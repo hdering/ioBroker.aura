@@ -1129,7 +1129,64 @@ console.log('security, system and network pages');
         ['openings', 'alarms', 'cameras', 'adapters', 'network'].map((id) => R.recipes.find((r) => r.id === id).format),
         [2, 2, 2, 2, 2],
     );
-    eq('RECIPE_FORMAT understands them', R.RECIPE_FORMAT, 2);
+    eq('RECIPE_FORMAT understands them', R.RECIPE_FORMAT >= 2, true);
+}
+
+console.log('payback page with its wizard (format 3)');
+{
+    const payback = R.recipes.find((r) => r.id === 'payback');
+    eq('payback needs format 3', [payback.format, R.RECIPE_FORMAT >= 3], [3, true]);
+    const grid = { cols: 90, rows: 40, rowHeight: 20, gap: 8 };
+    const res = R.resolveRecipe(payback, ctx);
+    const pv = res.sections.flatMap((s) => s.slots).find((s) => s.slotId === 'pv');
+    const exp = res.sections.flatMap((s) => s.slots).find((s) => s.slotId === 'export');
+    const answers = {
+        payback: { startDate: '2015-05-01', costs: [{ id: 'c', amount: 18000 }], price: 0.3, feedIn: 0.08 },
+    };
+    const page = R.buildRecipePage(payback, res, ctx, grid, { answers });
+    const paybacks = page.widgets.filter((w) => w.type === 'payback');
+    const main = paybacks.find((w) => !w.options.sourceWidget);
+    eq('one widget holds the details, the others read it', paybacks.filter((w) => w.options.sourceWidget).length, 7);
+    eq(
+        'every tile points at that widget',
+        paybacks.filter((w) => w.options.sourceWidget).every((w) => w.options.sourceWidget === main.id),
+        true,
+    );
+    eq(
+        'input slots make no widget',
+        page.widgets.some((w) => w.type === 'input'),
+        false,
+    );
+    eq(
+        'the answers are in the widget',
+        [main.options.startDate, main.options.price, main.layout],
+        ['2015-05-01', 0.3, 'card'],
+    );
+    eq('the fixture finds production and export counters', [pv.chosen.length > 0, exp.chosen.length > 0], [true, true]);
+    eq(
+        'the counters the slots chose are bound',
+        [(main.options.producers ?? []).map((c) => c.datapoint), main.options.exportCounter?.datapoint],
+        [pv.chosen, exp.chosen[0]],
+    );
+    eq(
+        'tiles show their value',
+        paybacks.filter((w) => w.layout === 'minimal').map((w) => w.options.show),
+        ['invested', 'savings', 'remaining', 'perDay', 'split', 'perYear'],
+    );
+    const top = paybacks.filter((w) => w.layout === 'minimal' && w.gridPos.y === 0);
+    eq('the four figures fill the first row', [top.length, top.reduce((a, w) => a + w.gridPos.w, 0)], [4, 90]);
+    // A slot switched off by the wizard (nothing ticked) is not bound; the answer stays.
+    const off = R.buildRecipePage(payback, res, ctx, grid, {
+        answers: {
+            payback: { ...answers.payback, exportCounter: { id: 'x', datapoint: 'evcc.0.status.Grid.ReturnEnergy' } },
+        },
+        off: new Set(['export']),
+    });
+    eq(
+        'switched-off slot: the answer is kept',
+        off.widgets.find((w) => w.type === 'payback' && !w.options.sourceWidget).options.exportCounter.datapoint,
+        'evcc.0.status.Grid.ReturnEnergy',
+    );
 }
 
 console.log('published recipes (fetched from GitHub)');

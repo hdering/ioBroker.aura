@@ -83,7 +83,7 @@ const LAYOUTS: Record<string, WidgetLayout[]> = {
     map: ['default'],
     energiebilanz: ['default'],
     // Payback (#1093): bar + amount + date, a card with energy and return, or one row.
-    payback: ['default', 'card', 'compact', 'dial'],
+    payback: ['default', 'card', 'compact', 'dial', 'minimal'],
     iframe: ['default'],
     jsontable: ['default'],
     historytable: ['default'],
@@ -147,6 +147,7 @@ const LABEL_PER_TYPE: Record<string, Partial<Record<WidgetLayout, TranslationKey
     fill: { default: 'widgetLayouts.fillTank', battery: 'widgetLayouts.fillBattery', bar: 'widgetLayouts.fillBar' },
     evcc: { bar: 'widgetLayouts.evccBar' },
     knob: { default: 'widgetLayouts.knobArc' },
+    payback: { minimal: 'payback.layout.value' },
     trashSchedule: { compact: 'wf.edit.layout.compact' },
     scenes: { default: 'widgetLayouts.list', card: 'widgetLayouts.tiles' },
     feed: {

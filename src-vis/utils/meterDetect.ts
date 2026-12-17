@@ -216,6 +216,8 @@ export function findMeters(objects: Objects, lang = 'de'): MeterCandidate[] {
     let children: Map<string, string[]> | undefined;
     for (const [id, obj] of Object.entries(objects)) {
         if (!plainNumber(id, obj) || instanceOff(objects, id)) continue;
+        // AURA's own results (an Amortisation widget's exportedKwh) are no meter.
+        if (/^aura\.\d+\.payback\./.test(id)) continue;
         const known = knownState(id);
         if (known && !known.meter) continue;
         const leaf = lastSeg(id);

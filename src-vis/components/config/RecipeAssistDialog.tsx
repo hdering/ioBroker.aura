@@ -31,6 +31,8 @@ import { loadRecipes, readSeenRecipes, recipeNews, type RecipeSourceResult } fro
 import { useRecipeNewsStore } from '../../store/recipeNewsStore';
 import { ConfigModal } from './ConfigModal';
 import { WidgetFrame } from '../layout/WidgetFrame';
+import { RecipeWizardPanel } from './RecipeWizard';
+import { PreviewWidgetsContext } from '../../contexts/PreviewWidgetsContext';
 
 /**
  * "Seiten-Assistent" (#1089): new tabs from dashboard recipes. The user picks recipes
@@ -703,6 +705,13 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
     const [picks, setPicks] = useState<Record<string, Record<string, string[]>>>({});
     const [slotsOff, setSlotsOff] = useState<Record<string, Set<string>>>({});
     const [activeKey, setActiveKey] = useState('');
+    /** Wizard: what the forms entered and which step is open, per page. */
+    const [answers, setAnswers] = useState<Record<string, Record<string, Record<string, unknown>>>>({});
+    const [steps, setSteps] = useState<Record<string, number>>({});
+    const answersOf = useCallback(
+        (p: { key: string; recipe: DashboardRecipe }) => answers[p.key] ?? p.recipe.wizard?.answers ?? {},
+        [answers],
+    );
 
     const roomRecipe = RECIPES.find((r) => r.kind === 'room');
     const roomPages = useMemo(() => {
@@ -733,9 +742,13 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
         if (!ctx) return {};
         const out: Record<string, RecipePage> = {};
         for (const p of pages)
-            out[p.key] = buildRecipePage(p.recipe, p.resolved, ctx, grid, { lang, off: slotsOff[p.key] });
+            out[p.key] = buildRecipePage(p.recipe, p.resolved, ctx, grid, {
+                lang,
+                off: slotsOff[p.key],
+                answers: answersOf(p),
+            });
         return out;
-    }, [pages, ctx, grid, lang, slotsOff]);
+    }, [pages, ctx, grid, lang, slotsOff, answersOf]);
 
     const active = pages.find((p) => p.key === activeKey) ?? pages[0];
     const activePage = active ? built[active.key] : undefined;
@@ -749,6 +762,21 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
         });
     const pick = (key: string, slotId: string, id: string) =>
         setPicks((all) => ({ ...all, [key]: { ...all[key], [slotId]: [id] } }));
+    /** Wizard: the datapoints of a slot as ticked (an empty choice switches the slot off). */
+    const chooseMany = (key: string, slotId: string, ids: string[]) => {
+        setPicks((all) => ({ ...all, [key]: { ...all[key], [slotId]: ids } }));
+        setSlotsOff((all) => {
+            const n = new Set(all[key] ?? []);
+            if (ids.length) n.delete(slotId);
+            else n.add(slotId);
+            return { ...all, [key]: n };
+        });
+    };
+    const setAnswer = (p: PageDef, ansKey: string, patch: Record<string, unknown>) =>
+        setAnswers((all) => {
+            const cur = all[p.key] ?? p.recipe.wizard?.answers ?? {};
+            return { ...all, [p.key]: { ...cur, [ansKey]: { ...cur[ansKey], ...patch } } };
+        });
 
     // ── create the tabs ─────────────────────────────────────────────────────────
     const addTabFromImport = useDashboardStore((s) => s.addTabFromImport);
@@ -770,6 +798,11 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
             idMap[w.id] = inst.widget.id;
             return { ...inst.widget, gridPos: w.gridPos };
         });
+        // Tiles reading another widget's settings point at its new id.
+        for (const w of widgets) {
+            const src = (w.options as { sourceWidget?: string } | undefined)?.sourceWidget;
+            if (src && idMap[src]) w.options = { ...w.options, sourceWidget: idMap[src] };
+        }
         return { widgets, idMap };
     };
 
@@ -907,7 +940,22 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
                                         )}
                                     </div>
                                 )}
+                                {active && active.recipe.wizard && (
+                                    <RecipeWizardPanel
+                                        recipe={active.recipe}
+                                        resolved={active.resolved}
+                                        page={activePage}
+                                        ctx={ctx}
+                                        lang={lang}
+                                        answers={answersOf(active)}
+                                        setAnswer={(k, patch) => setAnswer(active, k, patch)}
+                                        step={steps[active.key] ?? 0}
+                                        setStep={(n) => setSteps((all) => ({ ...all, [active.key]: n }))}
+                                        choose={(slotId, ids) => chooseMany(active.key, slotId, ids)}
+                                    />
+                                )}
                                 {active &&
+                                    !active.recipe.wizard &&
                                     active.recipe.sections.map((sec) => {
                                         const res = active.resolved.sections.find((s) => s.sectionId === sec.id);
                                         const rows = sec.slots
@@ -1081,7 +1129,12 @@ function RecipePagePreview({ page, grid }: { page: RecipePage; grid: RecipeGrid 
         const defs: Record<string, WidgetConfig[]> = {};
         for (const [id, children] of Object.entries(page.groupDefs))
             defs[map[id]] = children.map((c, i) => remap(c, `${prefix}-${id}-${i}`));
-        return { widgets: page.widgets.map((w) => remap(w, `${prefix}-${w.id}`)), defs };
+        const widgets = page.widgets.map((w) => {
+            const r = remap(w, `${prefix}-${w.id}`);
+            const src = (r.options as { sourceWidget?: string } | undefined)?.sourceWidget;
+            return src ? { ...r, options: { ...r.options, sourceWidget: `${prefix}-${src}` } } : r;
+        });
+        return { widgets, defs };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [key, prefix]);
 
@@ -1108,6 +1161,7 @@ function RecipePagePreview({ page, grid }: { page: RecipePage; grid: RecipeGrid 
         ro.current.observe(el);
     }, []);
     const inertRef = useCallback((el: HTMLDivElement | null) => el?.setAttribute('inert', ''), []);
+    const byId = useMemo(() => new Map(config.widgets.map((w) => [w.id, w])), [config]);
 
     const width = grid.cols * (colW + gap) + gap;
     const rows = Math.max(page.rowsUsed, grid.rows);
@@ -1116,52 +1170,54 @@ function RecipePagePreview({ page, grid }: { page: RecipePage; grid: RecipeGrid 
     const px = (cells: number, unit: number) => cells * (unit + gap);
 
     return (
-        <div ref={boxRef} style={{ width: '100%' }}>
-            <div style={{ width: width * scale, height: height * scale, overflow: 'hidden' }}>
-                <div
-                    ref={inertRef}
-                    aria-hidden
-                    data-aura-recipe-preview
-                    style={{
-                        position: 'relative',
-                        width,
-                        height,
-                        transform: scale < 1 ? `scale(${scale})` : undefined,
-                        transformOrigin: 'top left',
-                        pointerEvents: 'none',
-                        userSelect: 'none',
-                    }}
-                >
-                    {grid.rows > 0 && (
-                        <div
-                            style={{
-                                position: 'absolute',
-                                left: 0,
-                                right: 0,
-                                top: px(grid.rows, rowHeight) + gap / 2,
-                                borderTop: '2px dashed var(--accent-red)',
-                                opacity: 0.6,
-                                zIndex: 5,
-                            }}
-                        />
-                    )}
-                    {config.widgets.map((w) => (
-                        <div
-                            key={w.id}
-                            style={{
-                                position: 'absolute',
-                                left: gap + px(w.gridPos.x, colW),
-                                top: gap + px(w.gridPos.y, rowHeight),
-                                width: px(w.gridPos.w, colW) - gap,
-                                height: px(w.gridPos.h, rowHeight) - gap,
-                                overflow: 'hidden',
-                            }}
-                        >
-                            <WidgetFrame config={w} editMode={false} onRemove={NOOP} onConfigChange={NOOP} />
-                        </div>
-                    ))}
+        <PreviewWidgetsContext.Provider value={byId}>
+            <div ref={boxRef} style={{ width: '100%' }}>
+                <div style={{ width: width * scale, height: height * scale, overflow: 'hidden' }}>
+                    <div
+                        ref={inertRef}
+                        aria-hidden
+                        data-aura-recipe-preview
+                        style={{
+                            position: 'relative',
+                            width,
+                            height,
+                            transform: scale < 1 ? `scale(${scale})` : undefined,
+                            transformOrigin: 'top left',
+                            pointerEvents: 'none',
+                            userSelect: 'none',
+                        }}
+                    >
+                        {grid.rows > 0 && (
+                            <div
+                                style={{
+                                    position: 'absolute',
+                                    left: 0,
+                                    right: 0,
+                                    top: px(grid.rows, rowHeight) + gap / 2,
+                                    borderTop: '2px dashed var(--accent-red)',
+                                    opacity: 0.6,
+                                    zIndex: 5,
+                                }}
+                            />
+                        )}
+                        {config.widgets.map((w) => (
+                            <div
+                                key={w.id}
+                                style={{
+                                    position: 'absolute',
+                                    left: gap + px(w.gridPos.x, colW),
+                                    top: gap + px(w.gridPos.y, rowHeight),
+                                    width: px(w.gridPos.w, colW) - gap,
+                                    height: px(w.gridPos.h, rowHeight) - gap,
+                                    overflow: 'hidden',
+                                }}
+                            >
+                                <WidgetFrame config={w} editMode={false} onRemove={NOOP} onConfigChange={NOOP} />
+                            </div>
+                        ))}
+                    </div>
                 </div>
             </div>
-        </div>
+        </PreviewWidgetsContext.Provider>
     );
 }

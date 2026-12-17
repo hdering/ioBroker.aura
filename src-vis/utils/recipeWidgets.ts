@@ -74,7 +74,12 @@ export interface BuildPageOptions {
     lang?: string;
     /** Slots the user switched off, by id. */
     off?: ReadonlySet<string>;
+    /** What the wizard's forms entered, by answers key (`payback`). */
+    answers?: Record<string, Record<string, unknown>>;
 }
+
+/** Every slot result of the page by slot id, for `bind` and `same`. */
+type SlotIndex = Map<string, { slot: RecipeSlot; res: SlotResult }>;
 
 /** One widget before placement: its share of a band and the height it needs in px. */
 interface Piece {
@@ -87,6 +92,10 @@ interface Piece {
     link?: string;
     /** Slot's `stack` key: pieces with the same key stand in one column of the band. */
     stack?: string;
+    /** The slot that made it (for `sourceSlot`). */
+    slotId?: string;
+    /** `options.sourceWidget` points at the widget of this slot. */
+    sourceSlot?: string;
     /** A stack: these pieces one under the other, in the band's place of this piece. */
     children?: Piece[];
     /**
@@ -1141,6 +1150,8 @@ function sectionPieces(
     lang: string,
     off: ReadonlySet<string> | undefined,
     skip: (slotId: string, r: SlotSkip) => void,
+    index: SlotIndex = new Map(),
+    answers: Record<string, Record<string, unknown>> = {},
 ): Piece[] {
     const pieces: (Piece | null)[] = [];
     const merged = new Map<
@@ -1162,6 +1173,12 @@ function sectionPieces(
             const res = result.slots.find((s) => s.slotId === slot.id);
             if (!res || res.status === 'missing') continue;
             const title = recipeText(slot.label, lang);
+            // Only collects datapoints for other slots (`bind`): no widget of its own.
+            if (slot.widget === 'input') continue;
+            if (slot.widget === 'payback') {
+                pieces.push(paybackPiece(slot, title, ctx, index, answers, off));
+                continue;
+            }
             const needs = needsOf(slot);
             const meter = needs.find((n) => n.kind === 'meter');
             const powerNeed = needs.find((n) => n.kind === 'power');
@@ -1614,6 +1631,56 @@ function widths(spans: number[], cols: number): number[] {
     });
 }
 
+/**
+ * An Amortisation widget: the slot's options, the wizard's answers, and the counters the
+ * bound slots chose. A tile with `sourceSlot` reads the widget of that slot instead.
+ */
+function paybackPiece(
+    slot: RecipeSlot,
+    title: string,
+    ctx: RecipeContext,
+    index: SlotIndex,
+    answers: Record<string, Record<string, unknown>>,
+    off: ReadonlySet<string> | undefined,
+): Piece {
+    const options: Record<string, unknown> = {
+        ...slot.options,
+        ...(slot.answers && !slot.sourceSlot ? answers[slot.answers] : {}),
+    };
+    if (!slot.sourceSlot) {
+        for (const [key, b] of Object.entries(slot.bind ?? {})) {
+            const src = index.get(b.slot);
+            if (!src || off?.has(b.slot) || src.res.status === 'missing' || !src.res.chosen.length) continue;
+            const counter = (id: string, i: number) => {
+                const cand = src.res.candidates.find((c) => c.id === id);
+                return {
+                    id: `${key}${i ? i + 1 : ''}`,
+                    datapoint: id,
+                    label: shortName(cand?.name ?? id.split('.').pop() ?? id),
+                    unit: 'auto',
+                };
+            };
+            if (b.as === 'counters') options[key] = src.res.chosen.map(counter);
+            else if (b.as === 'counter') options[key] = counter(src.res.chosen[0], 0);
+            else options[key] = src.res.chosen[0];
+        }
+    }
+    void ctx;
+    return {
+        widget: {
+            type: 'payback' as WidgetType,
+            title,
+            datapoint: '',
+            layout: (slot.layout ?? 'default') as WidgetConfig['layout'],
+            options: options as WidgetConfig['options'],
+        },
+        span: slot.span ?? 2,
+        px: slot.height ?? 216,
+        slotId: slot.id,
+        sourceSlot: slot.sourceSlot,
+    };
+}
+
 /** The group defs a widget needs, its own and those of groups inside them. */
 export function defsOfWidget(
     widget: WidgetConfig,
@@ -1648,6 +1715,26 @@ export function buildRecipePage(
     let seq = 0;
     let defSeq = 0;
     let y = 0;
+    const slotWidget = new Map<string, string>();
+    const sourceRefs: { widgetId: string; slotId: string }[] = [];
+
+    // Every slot result by id; a slot with `same` takes over that slot's choice.
+    const index: SlotIndex = new Map();
+    for (const section of recipe.sections) {
+        const result = resolved.sections.find((s) => s.sectionId === section.id);
+        for (const slot of section.slots) {
+            const res = result?.slots.find((s) => s.slotId === slot.id);
+            if (res) index.set(slot.id, { slot, res });
+        }
+    }
+    const sections = resolved.sections.map((sec) => ({
+        ...sec,
+        slots: sec.slots.map((res) => {
+            const slot = index.get(res.slotId)?.slot;
+            const from = slot?.same ? index.get(slot.same)?.res : undefined;
+            return from ? { ...res, status: from.status, chosen: from.chosen, candidates: from.candidates } : res;
+        }),
+    }));
 
     const place = (p: Piece, x: number, py: number, w: number, h: number): void => {
         if (p.children) {
@@ -1663,6 +1750,8 @@ export function buildRecipePage(
         }
         const widget = { ...p.widget, id: `recipe-w-${++seq}`, gridPos: { x, y: py, w, h } } as WidgetConfig;
         if (p.link) links[widget.id] = p.link;
+        if (p.slotId) slotWidget.set(p.slotId, widget.id);
+        if (p.sourceSlot) sourceRefs.push({ widgetId: widget.id, slotId: p.sourceSlot });
         // A value tile in a band of taller widgets: a card with a large value, not a small
         // number lost in an empty box.
         if (widget.type === 'value' && h > rowsFor((PX.value as number) * 1.5, grid))
@@ -1685,7 +1774,7 @@ export function buildRecipePage(
 
     const built = recipe.sections
         .map((section) => {
-            const result = resolved.sections.find((s) => s.sectionId === section.id);
+            const result = sections.find((s) => s.sectionId === section.id);
             if (!result) return null;
             const pieces = sectionPieces(
                 section,
@@ -1696,6 +1785,8 @@ export function buildRecipePage(
                 lang,
                 options.off,
                 (slotId, reason) => skipped.push({ slotId, reason }),
+                index,
+                options.answers ?? {},
             );
             return pieces.length ? { section, pieces: stackPieces(pieces, grid) } : null;
         })
@@ -1826,6 +1917,13 @@ export function buildRecipePage(
             shares += p.span;
         }
         flush();
+    }
+
+    // Tiles that read another widget's settings: that widget's id is known only now.
+    for (const ref of sourceRefs) {
+        const target = slotWidget.get(ref.slotId);
+        const w = widgets.find((x) => x.id === ref.widgetId);
+        if (w && target) w.options = { ...w.options, sourceWidget: target } as WidgetConfig['options'];
     }
 
     const name = resolved.room ?? recipeText(recipe.title, lang);

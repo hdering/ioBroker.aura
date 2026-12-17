@@ -25,8 +25,11 @@ import { checkRecipe, type DashboardRecipe } from './dashboardRecipes';
  *
  * 2: slot fields `state` (a datapoint below an adapter instance) and `groupBy: "room"`,
  *    widgets camera, adapterstatus, scriptstatus, adapterlogs, messages, contact rows.
+ * 3: `wizard` (steps with forms and slot choices), slot fields `bind`, `answers`,
+ *    `sourceSlot`, `same`, `manyPick`, widgets payback and input (a slot that only collects
+ *    datapoints).
  */
-export const RECIPE_FORMAT = 2;
+export const RECIPE_FORMAT = 3;
 
 export const REMOTE_RECIPES_URL =
     'https://raw.githubusercontent.com/hdering/ioBroker.aura/main/dashboard-recipes/recipes.json';
@@ -54,6 +57,8 @@ const ALLOWED_WIDGETS = new Set([
     'scriptstatus',
     'adapterlogs',
     'messages',
+    'payback',
+    'input',
 ]);
 
 /** Option keys a remote recipe may not set: anything that loads, links or runs. */

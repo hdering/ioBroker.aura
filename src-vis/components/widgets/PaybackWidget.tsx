@@ -14,9 +14,24 @@
  * Extra values (any datapoint, e.g. CO₂ from the inverter's adapter) and the CO₂ computed from
  * the production are shown under the breakdown in default and card.
  */
-import { useEffect, useMemo, useState, type CSSProperties } from 'react';
-import { PiggyBank, Check, Circle, AlertTriangle } from 'lucide-react';
-import type { WidgetProps } from '../../types';
+import { useCallback, useContext, useEffect, useMemo, useState, type CSSProperties } from 'react';
+import {
+    PiggyBank,
+    Check,
+    Circle,
+    AlertTriangle,
+    Euro,
+    Wallet,
+    CalendarDays,
+    Gauge,
+    ArrowDownUp,
+    TrendingUp,
+    type LucideIcon,
+} from 'lucide-react';
+import type { WidgetConfig, WidgetProps } from '../../types';
+import { useDashboardStore } from '../../store/dashboardStore';
+import { useGroupDefsStore } from '../../store/groupDefsStore';
+import { PreviewWidgetsContext } from '../../contexts/PreviewWidgetsContext';
 import { getObjectDirect, useIoBroker } from '../../hooks/useIoBroker';
 import { useEnergyBalanceValues, type EnergyEntry } from '../../hooks/useEnergyBalanceValues';
 import { useDatapoint } from '../../hooks/useDatapoint';
@@ -29,6 +44,7 @@ import {
     counterFactor,
     paybackCounters,
     paybackRequired,
+    parseDay,
     type PaybackMissing,
     type PaybackOptions,
     type PaybackResult,
@@ -71,8 +87,98 @@ export interface PaybackExtra {
     decimals?: number;
 }
 
+/** What a "single value" tile (layout `minimal`) shows. */
+export type PaybackShow = 'invested' | 'savings' | 'remaining' | 'perDay' | 'perYear' | 'progress' | 'split';
+
+const SHOW_ICON: Record<PaybackShow, LucideIcon> = {
+    invested: Euro,
+    savings: Wallet,
+    remaining: Euro,
+    perDay: CalendarDays,
+    perYear: TrendingUp,
+    progress: Gauge,
+    split: ArrowDownUp,
+};
+
+/** Options that stay the tile's own when it reads another widget's settings (`sourceWidget`). */
+const DISPLAY_KEYS = [
+    'showDate',
+    'showBreakdown',
+    'showEnergy',
+    'showReturn',
+    'showWarnings',
+    'showTitle',
+    'showIcon',
+    'icon',
+    'titleAlign',
+    'headerDivider',
+    'show',
+    'sourceWidget',
+] as const;
+
+/**
+ * The options a widget computes with: its own, or — with `sourceWidget` — those of that
+ * widget with its own display options on top, so the details of the system are entered once
+ * and several tiles show them. Found in the page assistant's preview, the tabs, the groups.
+ */
+export function usePaybackSource(own: PaybackWidgetOptions): {
+    options: PaybackWidgetOptions;
+    sourceId: string | undefined;
+    missingSource: boolean;
+} {
+    const id = own.sourceWidget?.trim() || undefined;
+    const preview = useContext(PreviewWidgetsContext);
+    const fromPreview = id ? preview?.get(id) : undefined;
+    const fromTabs = useDashboardStore(
+        useCallback(
+            (s) => {
+                if (!id || fromPreview) return undefined;
+                for (const l of s.layouts)
+                    for (const sec of l.sections ?? [])
+                        for (const tab of sec.tabs ?? []) {
+                            const w = tab.widgets?.find((x) => x.id === id);
+                            if (w) return w;
+                        }
+                return undefined;
+            },
+            [id, fromPreview],
+        ),
+    );
+    const fromGroups = useGroupDefsStore(
+        useCallback(
+            (s) => {
+                if (!id || fromPreview || fromTabs) return undefined;
+                for (const list of Object.values(s.defs)) {
+                    const w = list.find((x) => x.id === id);
+                    if (w) return w;
+                }
+                return undefined;
+            },
+            [id, fromPreview, fromTabs],
+        ),
+    );
+    const src: WidgetConfig | undefined = fromPreview ?? fromTabs ?? fromGroups;
+    return useMemo(() => {
+        if (!id) return { options: own, sourceId: undefined, missingSource: false };
+        if (!src || src.type !== 'payback') return { options: own, sourceId: id, missingSource: true };
+        const mine: Record<string, unknown> = {};
+        for (const k of DISPLAY_KEYS) if (own[k] !== undefined) mine[k] = own[k];
+        if (own.extras?.length) mine.extras = own.extras;
+        const base = { ...(src.options as Record<string, unknown>) };
+        delete base.sourceWidget;
+        return { options: { ...base, ...mine } as PaybackWidgetOptions, sourceId: id, missingSource: false };
+    }, [id, src, own]);
+}
+
 /** Display options on top of the computation's inputs. */
 export interface PaybackWidgetOptions extends PaybackOptions {
+    /**
+     * Id of another Amortisation widget whose details (dates, costs, counters, prices) this
+     * one shows; its own options then only say how. The page assistant links its tiles so.
+     */
+    sourceWidget?: string;
+    /** Layout `minimal` (single value): which number. Default `savings`. */
+    show?: PaybackShow;
     /** Extra values under the numbers (default and card layout). */
     extras?: PaybackExtra[];
     /** Show the payback date line. Default true. */
@@ -322,12 +428,13 @@ function relativeText(date: number, t: TFn): string {
 }
 
 export function PaybackWidget({ config }: WidgetProps) {
-    const o = (config.options ?? {}) as unknown as PaybackWidgetOptions;
+    const own = (config.options ?? {}) as unknown as PaybackWidgetOptions;
+    const { options: o, sourceId, missingSource } = usePaybackSource(own);
     const t = useT();
     const layout = config.layout ?? 'default';
     const lang = useConfigStore((s) => s.frontend.language) ?? 'de';
     const locale = lang === 'en' ? 'en-GB' : 'de-DE';
-    const r = usePayback(o, config.id);
+    const r = usePayback(o, sourceId ?? config.id);
 
     const showTitle = o.showTitle !== false;
     const showIcon = o.showIcon !== false;
@@ -392,6 +499,128 @@ export function PaybackWidget({ config }: WidgetProps) {
             </HeaderGroup>
         </ListHeaderBox>
     );
+
+    // ── Single value: one number of the computation as a tile (page assistant: the top row) ──
+    if (layout === 'minimal') {
+        const show = o.show ?? 'savings';
+        const ShowIcon = getWidgetIcon(o.icon, SHOW_ICON[show]);
+        const dayText = (d: number | null) =>
+            d === null
+                ? '–'
+                : new Date(d).toLocaleDateString(locale, { day: '2-digit', month: '2-digit', year: 'numeric' });
+        const money2 = (v: number | null) => (v === null ? '–' : `${formatNum(v, 2)} ${cur}`);
+        const startMs = parseDay(o.startDate);
+        const days = r.years === null ? null : Math.round(r.years * 365.25);
+        let big = '–';
+        let foot: [string, string] | null = null;
+        if (r.ready) {
+            if (show === 'invested') {
+                big = money(r.invested);
+                foot = [t('payback.kpi.start'), dayText(startMs)];
+            } else if (show === 'savings') {
+                big = money(r.savings);
+                foot = [t('payback.kpi.progress'), pct];
+            } else if (show === 'remaining') {
+                big = money(r.remaining);
+                foot = [t('payback.kpi.breakeven'), r.paidBack ? t('payback.kpi.paid') : dayText(r.paybackDate)];
+            } else if (show === 'perDay') {
+                big = money2(r.perYear === null ? null : r.perYear / 365.25);
+                foot = [t('payback.kpi.basis'), days === null ? '–' : t('payback.kpi.days', { n: days })];
+            } else if (show === 'perYear') {
+                big = money(r.perYear);
+                foot = [t('payback.kpi.return'), r.returnPct === null ? '–' : `${formatNum(r.returnPct, 1)} %`];
+            } else if (show === 'progress') {
+                big = pct;
+                foot = [t('payback.kpi.breakeven'), r.paidBack ? t('payback.kpi.paid') : dayText(r.paybackDate)];
+            }
+        }
+        return (
+            <div
+                className="aura-widget-row flex flex-col h-full min-h-0"
+                data-aura-payback="value"
+                data-aura-payback-show={show}
+            >
+                {(showTitle || showIcon) && (
+                    <div className="flex items-center gap-1.5 min-w-0">
+                        {showIcon && (
+                            <ShowIcon size={iconSize} style={{ color: 'var(--text-secondary)', flexShrink: 0 }} />
+                        )}
+                        {showTitle && (
+                            <span className="text-sm font-semibold truncate" style={{ color: 'var(--text-secondary)' }}>
+                                {config.title}
+                            </span>
+                        )}
+                    </div>
+                )}
+                {missingSource ? (
+                    <p className="flex-1 flex items-center text-xs" style={{ color: 'var(--accent-orange, #f59e0b)' }}>
+                        {t('payback.sourceMissing')}
+                    </p>
+                ) : r.missing.length ? (
+                    <p className="flex-1 flex items-center text-xs" style={{ color: 'var(--text-secondary)' }}>
+                        {t('payback.setup.short', { n: r.missing.length })}
+                    </p>
+                ) : show === 'split' ? (
+                    <div className="flex-1 min-h-0 grid grid-cols-2 gap-2 items-end pb-1">
+                        <div className="min-w-0">
+                            <p className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
+                                {t('payback.kpi.saving')}
+                            </p>
+                            <p
+                                className="text-xl font-semibold tabular-nums truncate"
+                                style={{ color: 'var(--text-primary)' }}
+                                data-aura-payback-value
+                            >
+                                {r.ready ? money2(r.selfValue) : '–'}
+                            </p>
+                        </div>
+                        <div className="min-w-0">
+                            <p className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
+                                {paysFeedIn ? t('payback.kpi.feedIn') : t('payback.produced')}
+                            </p>
+                            <p
+                                className="text-xl font-semibold tabular-nums truncate"
+                                style={{ color: 'var(--text-primary)' }}
+                            >
+                                {!r.ready ? '–' : paysFeedIn ? money2(r.exportValue) : kwh(r.producedKwh)}
+                            </p>
+                        </div>
+                    </div>
+                ) : (
+                    <>
+                        <div className="flex-1 min-h-0 flex items-center">
+                            <span
+                                className="text-3xl font-bold tabular-nums leading-none truncate"
+                                style={{
+                                    color:
+                                        show === 'progress' && r.paidBack
+                                            ? 'var(--accent-green, #22c55e)'
+                                            : 'var(--text-primary)',
+                                }}
+                                data-aura-payback-value
+                            >
+                                {big}
+                            </span>
+                        </div>
+                        {show === 'savings' && r.ready && (
+                            <div className="mb-1.5">
+                                <ProgressBar r={r} breakdown={false} height={6} />
+                            </div>
+                        )}
+                        {foot && (
+                            <div
+                                className="flex items-center justify-between gap-2 text-xs"
+                                style={{ color: 'var(--text-secondary)' }}
+                            >
+                                <span className="truncate">{foot[0]}</span>
+                                <span className="tabular-nums shrink-0">{foot[1]}</span>
+                            </div>
+                        )}
+                    </>
+                )}
+            </div>
+        );
+    }
 
     // ── Not set up yet: what to enter, nothing else ─────────────────────────
     if (r.missing.length) {

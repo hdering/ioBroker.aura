@@ -7499,6 +7499,18 @@
         }
       }
     },
+    "PaybackShow": {
+      "type": "string",
+      "enum": [
+        "invested",
+        "savings",
+        "remaining",
+        "perDay",
+        "perYear",
+        "progress",
+        "split"
+      ]
+    },
     "PaybackExtra": {
       "type": "object",
       "fields": {
@@ -21786,7 +21798,8 @@
         "default",
         "card",
         "compact",
-        "dial"
+        "dial",
+        "minimal"
       ],
       "conditionSlots": [],
       "commonOptions": [
@@ -21807,7 +21820,6 @@
         "fullscreenPosition",
         "fullscreenScreen",
         "fullscreenWidget",
-        "headerDivider",
         "headerItems",
         "icon",
         "iconColor",
@@ -21817,12 +21829,9 @@
         "lastChangeSource",
         "paddingX",
         "paddingY",
-        "showIcon",
         "showLastChange",
-        "showTitle",
         "styleOverride",
         "textLines",
-        "titleAlign",
         "titleColor",
         "titleRow",
         "titleSize",
@@ -21875,8 +21884,11 @@
         "feedInMode": {
           "type": "string",
           "ref": "PaybackFeedInMode",
-          "description": "How the system feeds in; default `tariff`.",
-          "default": "tariff"
+          "description": "How the system feeds in; default `tariff`."
+        },
+        "headerDivider": {
+          "type": "boolean",
+          "description": "Trennlinie unter der Kopfzeile (Listen, Müllabfuhr, Kalender). Standard an; false blendet sie aus, der Platz bleibt."
         },
         "price": {
           "type": "number",
@@ -21916,34 +21928,50 @@
           "ref": "PaybackCounter",
           "description": "Counter of what was used at home directly. Optional; replaces production minus export."
         },
+        "show": {
+          "type": "string",
+          "ref": "PaybackShow",
+          "description": "Layout `minimal` (single value): which number. Default `savings`."
+        },
         "showBreakdown": {
           "type": "boolean",
-          "description": "Show self consumption and feed-in separately (bar segments + legend). Default true.",
-          "default": true
+          "description": "Show self consumption and feed-in separately (bar segments + legend). Default true."
         },
         "showDate": {
           "type": "boolean",
-          "description": "Datum anzeigen.",
-          "default": true
+          "description": "Datum anzeigen."
         },
         "showEnergy": {
           "type": "boolean",
-          "description": "Show the energy in kWh (card layout). Default true.",
-          "default": true
+          "description": "Show the energy in kWh (card layout). Default true."
+        },
+        "showIcon": {
+          "type": "boolean",
+          "description": "Icon anzeigen."
         },
         "showReturn": {
           "type": "boolean",
-          "description": "Show the return per year (card layout). Default true.",
-          "default": true
+          "description": "Show the return per year (card layout). Default true."
+        },
+        "showTitle": {
+          "type": "boolean",
+          "description": "Titelzeile anzeigen."
         },
         "showWarnings": {
           "type": "boolean",
-          "description": "Show plausibility hints under the numbers. Default true.",
-          "default": true
+          "description": "Show plausibility hints under the numbers. Default true."
+        },
+        "sourceWidget": {
+          "type": "string",
+          "description": "Id of another Amortisation widget whose details (dates, costs, counters, prices) this one shows; its own options then only say how. The page assistant links its tiles so."
         },
         "startDate": {
           "type": "string",
           "description": "Day the system went into operation (YYYY-MM-DD). Savings and the forecast count from here."
+        },
+        "titleAlign": {
+          "type": "string",
+          "description": "Ausrichtung des Titels: left, center oder right."
         },
         "track": {
           "type": "boolean",
