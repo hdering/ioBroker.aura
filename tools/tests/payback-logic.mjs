@@ -19,9 +19,19 @@ await build({
     outfile: bundle,
     logLevel: 'warning',
 });
-const { computePayback, paybackMissing, kwhFactor, counterFactor, parseDay, PAYBACK_REQUIRED } = await import(
-    pathToFileURL(bundle).href
-);
+const {
+    computePayback,
+    paybackMissing,
+    paybackRequired,
+    paybackEnergy,
+    paybackCounterKey,
+    averagePrice,
+    validPeriods,
+    kwhFactor,
+    counterFactor,
+    parseDay,
+    PAYBACK_REQUIRED,
+} = await import(pathToFileURL(bundle).href);
 rmSync(bundle, { force: true });
 
 const results = [];
@@ -170,6 +180,145 @@ const selfOnly = computePayback({
 });
 eq('self counter replaces production', selfOnly.missing, []);
 near('self counter: production = self + export', selfOnly.producedKwh, 42000);
+
+// ── Feed-in modes (#1093 feedback): no tariff, no feed-in at all ─────────
+eq('mode none: tariff not required', paybackRequired({ feedInMode: 'none' }), [
+    'startDate',
+    'costs',
+    'production',
+    'export',
+    'price',
+]);
+eq('mode zero: neither export nor tariff', paybackRequired({ feedInMode: 'zero' }), [
+    'startDate',
+    'costs',
+    'production',
+    'price',
+]);
+const { feedIn: _f, ...noTariff } = base;
+eq('mode none: no feed-in → nothing missing', paybackMissing({ ...noTariff, feedInMode: 'none' }), []);
+const none = computePayback({ options: { ...base, feedInMode: 'none' }, readings, now });
+eq('mode none: export earns nothing', [none.exportValue, none.feedIn], [0, 0]);
+near('mode none: self as before', none.selfValue, 12200.606 * 0.3);
+eq(
+    'mode none: no feedInAbovePrice',
+    codes(computePayback({ options: { ...base, feedInMode: 'none', feedIn: 0.5 }, readings, now })).includes(
+        'feedInAbovePrice',
+    ),
+    false,
+);
+const { exportCounter: _e, ...noExport } = noTariff;
+const zero = computePayback({ options: { ...noExport, feedInMode: 'zero' }, readings, now });
+eq('mode zero: ready without export counter', [zero.missing, zero.ready], [[], true]);
+near('mode zero: all production used', zero.selfKwh, 42814.973);
+eq(
+    'mode zero: export counter not read',
+    computePayback({ options: { ...base, feedInMode: 'zero' }, readings: { wr1: 1, wr2: 1 }, now }).ready,
+    true,
+);
+
+// ── CO₂ ──────────────────────────────────────────────────────────────────
+near(
+    'co2: production × factor',
+    computePayback({ options: { ...base, co2Factor: 0.38 }, readings, now }).co2Kg,
+    42814.973 * 0.38,
+);
+eq('co2: none without factor', r.co2Kg, null);
+
+// ── Earlier prices ────────────────────────────────────────────────────────
+const d = (s) => parseDay(s);
+const per = validPeriods({
+    pricePeriods: [
+        { id: 'b', until: '2020-12-31', price: 0.3 },
+        { id: 'a', until: '2010-12-31', price: 0.2 },
+        { id: 'x', until: 'nope', price: 1 },
+    ],
+});
+eq(
+    'validPeriods: sorted, invalid dropped',
+    per.map((p) => p.id),
+    ['a', 'b'],
+);
+// Half the time at 0.2, half at 0.4 → 0.3.
+near(
+    'averagePrice: halves',
+    averagePrice(
+        validPeriods({ pricePeriods: [{ id: 'p', until: '2020-01-01', price: 0.2 }] }),
+        'price',
+        0.4,
+        d('2019-01-01') + 86_400_000 * 1,
+        d('2020-01-02') + 365 * 86_400_000,
+    ),
+    0.3,
+    0.001,
+);
+eq(
+    'averagePrice: no current, past covered only',
+    averagePrice(per, 'price', null, d('2021-01-02'), d('2022-01-01')),
+    null,
+);
+eq(
+    'averagePrice: feed-in falls back to current',
+    averagePrice(per, 'feedIn', 0.12, d('2015-01-01'), d('2016-01-01')),
+    0.12,
+);
+const withPeriods = computePayback({
+    options: { ...base, pricePeriods: [{ id: 'p', until: '2020-12-31', price: 0.25, feedIn: 0.12 }] },
+    readings,
+    now,
+});
+const avg = (0.25 * (d('2021-01-01') - d('2015-05-01')) + 0.3 * (now - d('2021-01-01'))) / (now - d('2015-05-01'));
+near('periods: day-weighted average price', withPeriods.avgPrice, avg, 1e-6);
+near('periods: self valued with it', withPeriods.selfValue, 12200.606 * avg, 0.01);
+eq('periods: marked as estimate', codes(withPeriods), ['periodsByDays']);
+near("periods: forecast at today's price", withPeriods.perYear, r.perYear, 0.01);
+eq(
+    'periods: invalid one named',
+    codes(computePayback({ options: { ...base, pricePeriods: [{ id: 'p', price: 0.2 }] }, readings, now })),
+    ['periodInvalid'],
+);
+
+// ── Tracking: what the adapter recorded ───────────────────────────────────
+const e = paybackEnergy(base, readings);
+near('paybackEnergy: self', e.self, 12200.606);
+const since = d('2026-01-01');
+const tracked = {
+    since,
+    selfKwh0: 11000,
+    exportKwh0: 28000,
+    selfKwh: 1000,
+    exportKwh: 2000,
+    selfValue: 400,
+    exportValue: 150,
+};
+const tr = computePayback({ options: { ...base, track: true }, readings, tracked, now });
+// Before: 11000 × 0.3; recorded 400; the rest (200.606 kWh) at 0.3.
+near('tracked: self value = before + recorded + rest', tr.selfValue, 11000 * 0.3 + 400 + 200.606 * 0.3, 0.01);
+near('tracked: export value', tr.exportValue, 28000 * 0.12 + 150 + 614.367 * 0.12, 0.01);
+eq('tracked: flagged', tr.tracking, true);
+near(
+    'tracked: forecast at recorded average',
+    tr.perYear,
+    ((12200.606 * 0.4 + 30614.367 * 0.075) / ((now - d('2015-05-01')) / 86_400_000)) * 365.25,
+    0.5,
+);
+eq('tracked ignored without track', computePayback({ options: base, readings, tracked, now }).tracking, false);
+eq(
+    'tracked ignored before the start',
+    computePayback({
+        options: { ...base, track: true },
+        readings,
+        tracked: { ...tracked, since: d('2010-01-01') },
+        now,
+    }).tracking,
+    false,
+);
+eq(
+    'counter key: changes with a counter',
+    paybackCounterKey(base) === paybackCounterKey({ ...base, producers: [base.producers[0]] }),
+    false,
+);
+eq('counter key: not with the price', paybackCounterKey(base) === paybackCounterKey({ ...base, price: 0.5 }), true);
 
 const failed = results.filter((x) => !x.ok);
 for (const x of results) console.log(`${x.ok ? 'ok  ' : 'FAIL'} ${x.name}${x.ok ? '' : ` — ${x.detail}`}`);

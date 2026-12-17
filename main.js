@@ -14,6 +14,7 @@ const { nextDueWrite } = require('./lib/timerNext');
 const { StaggeredWriter, clampDelay } = require('./lib/staggeredWrite');
 const { StatusLatchEngine, LATCH_CATEGORIES, STATUS_STATE_DEFS } = require('./lib/statusLatch');
 const { WidgetPublishEngine, PUBLISH_STATE_DEFS, collectWidgets } = require('./lib/widgetPublish');
+const { PaybackPublishEngine, PAYBACK_STATE_DEFS, TRACKED_STATE_DEF, paybackWanted } = require('./lib/paybackPublish');
 /** Record of battery changes kept by the former battery script — imported once (status.battery.history). */
 const LEGACY_BATTERY_HISTORY_ID = '0_userdata.0.Batterien.Verlauf';
 
@@ -1247,6 +1248,10 @@ class Aura extends utils.Adapter {
         if (confirmed && this._publish && this._publishSubscribed && this._publishSubscribed.has(id)) {
             this._publish.update(id, state || null);
         }
+        // A counter or price an Amortisation widget reads (#1093).
+        if (confirmed && this._payback && this._paybackSubscribed.has(id)) {
+            this._payback.update(id, state || null);
+        }
 
         // Announcement rules (#834 phase 4): a datapoint they read (not returned —
         // other features may watch the same id) and the rules themselves.
@@ -1526,6 +1531,7 @@ class Aura extends utils.Adapter {
         ) {
             this._scheduleStatusWidgetOptions();
             this._schedulePublishWidgets();
+            this._schedulePayback();
             this._stateUsages?.invalidate();
             this._automationRegistry?.schedule();
         }
@@ -5902,6 +5908,11 @@ class Aura extends utils.Adapter {
         // to lists.<widgetId>, computed here so a report is right with no browser open.
         await this._initWidgetPublish();
 
+        // ── Amortisation (#1093, lib/paybackPublish.js) ─────────────────────────
+        // Results to payback.<widgetId>, and every new kWh valued with the price of
+        // its moment, so a dynamic tariff counts as it was.
+        await this._initPayback();
+
         // ── Dynamische Liste: periodic sync (#893, lib/autoListSync.js) ─────────
         // Searches the autolist filters in the adapter's own rhythm and writes the
         // entries once, instead of every open browser doing it on its own.
@@ -7793,6 +7804,148 @@ class Aura extends utils.Adapter {
         }, 30 * 1000);
     }
 
+    // ── Amortisation (#1093) ────────────────────────────────────────────────────
+    // Glue between payback.<widgetId>.* and lib/paybackPublish.js: the engine computes
+    // and records, this section reads the dashboard and moves values.
+
+    async _initPayback() {
+        /** @type {Set<string>} */
+        this._paybackSubscribed = new Set();
+        this._paybackChain = Promise.resolve();
+        const queue = (fn) => {
+            this._paybackChain = this._paybackChain.then(fn).catch((e) => {
+                this.log.warn(`[payback] write failed: ${e.message}`);
+            });
+        };
+        this._payback = new PaybackPublishEngine({
+            log: this.log,
+            ensure: (widgetId, title, keys, currency) =>
+                queue(async () => {
+                    const base = `payback.${widgetId}`;
+                    await this.extendObjectAsync(base, { type: 'channel', common: { name: title }, native: {} });
+                    for (const key of keys) {
+                        const def = key === 'tracked' ? TRACKED_STATE_DEF : PAYBACK_STATE_DEFS[key];
+                        /** @type {ioBroker.StateCommon} */
+                        const common = { name: `${title} — ${key}`, ...def };
+                        if (common.unit === 'currency') {
+                            common.unit = currency;
+                        }
+                        await this.extendObjectAsync(`${base}.${key}`, { type: 'state', common, native: {} });
+                    }
+                }),
+            write: (widgetId, values) =>
+                queue(async () => {
+                    for (const [key, val] of Object.entries(values)) {
+                        await this.setStateAsync(`payback.${widgetId}.${key}`, val, true);
+                    }
+                }),
+            remove: (widgetId, keys) =>
+                queue(async () => {
+                    if (!keys) {
+                        await this.delObjectAsync(`payback.${widgetId}`, { recursive: true });
+                        this.log.info(`[payback] removed ${this.namespace}.payback.${widgetId}`);
+                        return;
+                    }
+                    for (const key of keys) {
+                        await this.delObjectAsync(`payback.${widgetId}.${key}`).catch(() => {});
+                    }
+                }),
+        });
+        try {
+            // Recordings survive a restart: read them back before the first round.
+            const prefix = `${this.namespace}.payback.`;
+            const channels = (await this.getForeignObjectsAsync(`${prefix}*`, 'channel')) || {};
+            const existing = [];
+            for (const fullId of Object.keys(channels)) {
+                const widgetId = fullId.slice(prefix.length);
+                if (!widgetId || widgetId.includes('.')) {
+                    continue;
+                }
+                existing.push(widgetId);
+                const st = await this.getStateAsync(`payback.${widgetId}.tracked`);
+                if (st && typeof st.val === 'string') {
+                    this._payback.restoreTracked(widgetId, st.val);
+                }
+            }
+            await this._readPaybackWidgets(existing);
+        } catch (e) {
+            this.log.warn(`[payback] init failed: ${e.message}`);
+        }
+        this._paybackInterval = this.setInterval(() => this._payback.tick(), 60 * 1000);
+    }
+
+    /**
+     * The Amortisation widgets that publish or record → the engine; then units and
+     * subscriptions for what they read, and a first round.
+     *
+     * @param {string[]} [orphans] channel ids found at start — the ones no widget claims are removed
+     */
+    async _readPaybackWidgets(orphans) {
+        /** @type {any} */
+        const cfg = {};
+        for (const [key, stateId] of [
+            ['dashboard', 'config.dashboard'],
+            ['groupDefs', 'config.group-defs'],
+            ['popupConfig', 'config.popup-config'],
+        ]) {
+            const st = await this.getStateAsync(stateId);
+            cfg[key] = st ? st.val : null;
+        }
+        if (typeof cfg.dashboard !== 'string' || cfg.dashboard.length < 3) {
+            return;
+        }
+        try {
+            JSON.parse(cfg.dashboard);
+        } catch {
+            return;
+        }
+        try {
+            cfg.extra = this.vault ? this.vault.load().sections : null;
+        } catch {
+            cfg.extra = null;
+        }
+        const widgets = collectWidgets(cfg, paybackWanted);
+        this._payback.setWidgets(widgets);
+        for (const id of orphans || []) {
+            if (!widgets.has(id)) {
+                await this.delObjectAsync(`payback.${id}`, { recursive: true }).catch(() => {});
+                this.log.info(`[payback] removed ${this.namespace}.payback.${id} (no widget uses it)`);
+            }
+        }
+        for (const id of this._payback.metaIds()) {
+            this._payback.setMeta(id, await this.getForeignObjectAsync(id).catch(() => null));
+        }
+        const want = new Set(this._payback.watchedIds());
+        for (const id of want) {
+            if (!this._paybackSubscribed.has(id)) {
+                this._paybackSubscribed.add(id);
+                await this._foreignSub(id, 'payback');
+                this._payback.update(id, await this.getForeignStateAsync(id).catch(() => null));
+            }
+        }
+        for (const id of [...this._paybackSubscribed]) {
+            if (!want.has(id)) {
+                this._paybackSubscribed.delete(id);
+                await this._foreignUnsub(id, 'payback');
+            }
+        }
+        this._payback.tick();
+    }
+
+    /** Dashboard saved → read the Amortisation widgets again, a little later. */
+    _schedulePayback() {
+        if (!this._payback) {
+            return;
+        }
+        if (this._paybackTimer) {
+            this.clearTimeout(this._paybackTimer);
+        }
+        this._paybackTimer = this.setTimeout(() => {
+            this._paybackTimer = null;
+            this._readPaybackWidgets().catch((e) => this.log.warn(`[payback] ${e.message}`));
+        }, 1500);
+    }
+
     /** Dashboard saved → read again, a little later (an editor saves in bursts). */
     _schedulePublishWidgets() {
         if (!this._publish) {
@@ -8907,6 +9060,17 @@ class Aura extends utils.Adapter {
             }
             if (this._publish) {
                 this._publish.stop();
+            }
+            if (this._paybackInterval) {
+                this.clearInterval(this._paybackInterval);
+                this._paybackInterval = null;
+            }
+            if (this._paybackTimer) {
+                this.clearTimeout(this._paybackTimer);
+                this._paybackTimer = null;
+            }
+            if (this._payback) {
+                this._payback.flush();
             }
             if (this._idleReturnInterval) {
                 this.clearInterval(this._idleReturnInterval);

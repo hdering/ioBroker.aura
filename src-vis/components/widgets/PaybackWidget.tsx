@@ -10,23 +10,28 @@
  * a price in cent) are shown under the numbers with what to do about them.
  *
  * Layouts: default (bar, amount, date), card (adds energy, breakdown, return), compact (one row).
+ * Extra values (any datapoint, e.g. CO₂ from the inverter's adapter) and the CO₂ computed from
+ * the production are shown under the breakdown in default and card.
  */
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { PiggyBank, Check, Circle, AlertTriangle } from 'lucide-react';
 import type { WidgetProps } from '../../types';
 import { getObjectDirect, useIoBroker } from '../../hooks/useIoBroker';
 import { useEnergyBalanceValues, type EnergyEntry } from '../../hooks/useEnergyBalanceValues';
+import { useDatapoint } from '../../hooks/useDatapoint';
+import { NS } from '../../utils/namespace';
 import { useConfigStore } from '../../store/configStore';
 import { formatNum } from '../../utils/formatValue';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
 import {
-    PAYBACK_REQUIRED,
     computePayback,
     counterFactor,
     paybackCounters,
+    paybackRequired,
     type PaybackMissing,
     type PaybackOptions,
     type PaybackResult,
+    type PaybackTracked,
     type PaybackWarning,
 } from '../../utils/payback';
 import {
@@ -54,8 +59,21 @@ const NEED_KEY: Record<PaybackMissing, TranslationKey> = {
     feedIn: 'payback.need.feedIn',
 };
 
+/** A value shown under the numbers as it is — CO₂ from the inverter's adapter, a yield today. */
+export interface PaybackExtra {
+    id: string;
+    label?: string;
+    datapoint: string;
+    /** Unit shown after the value; left out: the datapoint's `common.unit`. */
+    unit?: string;
+    /** Decimal places; default 0. */
+    decimals?: number;
+}
+
 /** Display options on top of the computation's inputs. */
 export interface PaybackWidgetOptions extends PaybackOptions {
+    /** Extra values under the numbers (default and card layout). */
+    extras?: PaybackExtra[];
     /** Show the payback date line. Default true. */
     showDate?: boolean;
     /** Show self consumption and feed-in separately (bar segments + legend). Default true. */
@@ -96,15 +114,35 @@ export function paybackWarningText(w: PaybackWarning, t: TFn, price: number | nu
             return t('payback.warn.uncertain');
         case 'never':
             return t('payback.warn.never');
+        case 'periodsByDays':
+            return t('payback.warn.periodsByDays');
+        case 'periodInvalid':
+            return t('payback.warn.periodInvalid');
     }
+}
+
+/** The adapter's recording of this widget (`track`), from `payback.<widgetId>.tracked`. */
+function useTracked(widgetId: string | undefined, on: boolean): PaybackTracked | null {
+    const { value } = useDatapoint(on && widgetId ? `${NS}.payback.${widgetId}.tracked` : '');
+    return useMemo(() => {
+        if (typeof value !== 'string' || !value) return null;
+        try {
+            const t = JSON.parse(value) as PaybackTracked;
+            return typeof t?.since === 'number' ? t : null;
+        } catch {
+            return null;
+        }
+    }, [value]);
 }
 
 /**
  * Reads the counters and price datapoints of `o` and computes the payback. Shared by the
- * widget and its editor (the editor's checklist shows the same hints).
+ * widget and its editor (the editor's checklist shows the same hints). `widgetId` finds the
+ * adapter's recording when the widget records (`track`).
  */
-export function usePayback(o: PaybackOptions): PaybackResult & { loading: boolean } {
+export function usePayback(o: PaybackOptions, widgetId?: string): PaybackResult & { loading: boolean } {
     const { connected, subscribe } = useIoBroker();
+    const tracked = useTracked(widgetId, o.track === true);
     const counters = useMemo(() => paybackCounters(o), [o]);
     const dpKey = counters.map((c) => `${c.id}=${c.datapoint}:${c.unit ?? 'auto'}`).join('|');
 
@@ -164,18 +202,63 @@ export function usePayback(o: PaybackOptions): PaybackResult & { loading: boolea
             unknownUnits,
             priceFromDp: o.priceDp?.trim() ? (values.get('price')?.value ?? null) : undefined,
             feedInFromDp: o.feedInDp?.trim() ? (values.get('feedIn')?.value ?? null) : undefined,
+            tracked,
             now: minute * 60_000,
         });
         return { ...result, loading };
-    }, [counters, values, units, o, minute]);
+    }, [counters, values, units, o, minute, tracked]);
+}
+
+/** The extra values, read as they are: label and formatted text with unit. */
+function usePaybackExtras(list: PaybackExtra[] | undefined): { id: string; label: string; text: string }[] {
+    const { connected, subscribe } = useIoBroker();
+    const extras = useMemo(() => (list ?? []).filter((x) => x.datapoint?.trim()), [list]);
+    const key = extras.map((x) => x.datapoint).join('|');
+    const [units, setUnits] = useState<Record<string, string | undefined>>({});
+    useEffect(() => {
+        let alive = true;
+        const ids = [...new Set(extras.map((x) => x.datapoint.trim()))].filter((id) => !id.includes('{{'));
+        Promise.all(ids.map((id) => getObjectDirect(id).catch(() => null))).then((objs) => {
+            if (!alive) return;
+            const next: Record<string, string | undefined> = {};
+            objs.forEach((obj, i) => {
+                next[ids[i]] = (obj?.common as { unit?: string } | undefined)?.unit;
+            });
+            setUnits(next);
+        });
+        return () => {
+            alive = false;
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [key, connected]);
+    const entries: EnergyEntry[] = useMemo(
+        () => extras.map((x) => ({ id: `x:${x.id}`, datapointId: x.datapoint.trim(), aggregate: 'last' })),
+        [extras],
+    );
+    const values = useEnergyBalanceValues(entries, '24h', connected, subscribe);
+    return extras.map((x) => {
+        const v = values.get(`x:${x.id}`)?.value;
+        const unit = x.unit?.trim() || units[x.datapoint.trim()] || '';
+        const text = typeof v === 'number' ? `${formatNum(v, x.decimals ?? 0)}${unit ? ` ${unit}` : ''}` : '–';
+        return { id: x.id, label: x.label?.trim() || x.datapoint.split('.').pop() || '', text };
+    });
 }
 
 /** The checklist of required inputs: done ones ticked, missing ones open. */
-export function PaybackChecklist({ missing, compact }: { missing: PaybackMissing[]; compact?: boolean }) {
+export function PaybackChecklist({
+    missing,
+    required,
+    compact,
+}: {
+    missing: PaybackMissing[];
+    /** The inputs this widget needs (`paybackRequired`). */
+    required: PaybackMissing[];
+    compact?: boolean;
+}) {
     const t = useT();
     return (
         <ul className={compact ? 'space-y-0.5' : 'space-y-1'} data-aura-payback-checklist>
-            {PAYBACK_REQUIRED.map((need) => {
+            {required.map((need) => {
                 const open = missing.includes(need);
                 return (
                     <li
@@ -243,7 +326,7 @@ export function PaybackWidget({ config }: WidgetProps) {
     const layout = config.layout ?? 'default';
     const lang = useConfigStore((s) => s.frontend.language) ?? 'de';
     const locale = lang === 'en' ? 'en-GB' : 'de-DE';
-    const r = usePayback(o);
+    const r = usePayback(o, config.id);
 
     const showTitle = o.showTitle !== false;
     const showIcon = o.showIcon !== false;
@@ -271,7 +354,12 @@ export function PaybackWidget({ config }: WidgetProps) {
             : t('payback.notForeseeable');
 
     // Hints worth showing next to numbers: "uncertain" and "never" are in the date line already.
-    const hints = r.warnings.filter((w) => w.code !== 'never' && (r.ready || w.code !== 'uncertain'));
+    // "periodsByDays" is how earlier prices work, said once in the editor, not on the dashboard.
+    const hints = r.warnings.filter(
+        (w) => w.code !== 'never' && w.code !== 'periodsByDays' && (r.ready || w.code !== 'uncertain'),
+    );
+    const paysFeedIn = (o.feedInMode ?? 'tariff') === 'tariff';
+    const extras = usePaybackExtras(o.extras);
 
     const header = (
         <ListHeaderBox divider={o.headerDivider !== false} show={showTitle || showIcon || hasHeaderItems}>
@@ -325,7 +413,7 @@ export function PaybackWidget({ config }: WidgetProps) {
                     <p className="text-xs font-medium" style={{ color: 'var(--text-primary)' }}>
                         {t('payback.setup.title')}
                     </p>
-                    <PaybackChecklist missing={r.missing} />
+                    <PaybackChecklist missing={r.missing} required={paybackRequired(o)} />
                     <p className="text-[11px] mt-auto" style={{ color: 'var(--text-secondary)' }}>
                         {t('payback.setup.hintEdit')}
                     </p>
@@ -363,7 +451,7 @@ export function PaybackWidget({ config }: WidgetProps) {
                     </span>
                 )}
                 <div className="flex-1 min-w-[40px]">
-                    <ProgressBar r={r} breakdown={showBreakdown} height={8} />
+                    <ProgressBar r={r} breakdown={showBreakdown && paysFeedIn} height={8} />
                 </div>
                 <span className="text-sm font-semibold tabular-nums shrink-0" style={{ color: 'var(--text-primary)' }}>
                     {r.ready ? pct : '…'}
@@ -415,7 +503,7 @@ export function PaybackWidget({ config }: WidgetProps) {
                             {pct}
                         </span>
                     </div>
-                    <ProgressBar r={r} breakdown={showBreakdown} height={card ? 12 : 10} />
+                    <ProgressBar r={r} breakdown={showBreakdown && paysFeedIn} height={card ? 12 : 10} />
                     {showDate && (
                         <p
                             className="text-xs truncate"
@@ -437,12 +525,14 @@ export function PaybackWidget({ config }: WidgetProps) {
                                 value={money(r.selfValue)}
                                 sub={card && showEnergy ? kwh(r.selfKwh) : undefined}
                             />
-                            <LegendItem
-                                color={PAYBACK_EXPORT_COLOR}
-                                label={t('payback.feedInLabel')}
-                                value={money(r.exportValue)}
-                                sub={card && showEnergy ? kwh(r.exportedKwh) : undefined}
-                            />
+                            {paysFeedIn && (
+                                <LegendItem
+                                    color={PAYBACK_EXPORT_COLOR}
+                                    label={t('payback.feedInLabel')}
+                                    value={money(r.exportValue)}
+                                    sub={card && showEnergy ? kwh(r.exportedKwh) : undefined}
+                                />
+                            )}
                             {(r.runningCosts ?? 0) > 0 && (
                                 <span>
                                     {t('payback.runningCosts')} −{money(r.runningCosts)}
@@ -474,6 +564,29 @@ export function PaybackWidget({ config }: WidgetProps) {
                             {!r.paidBack && (r.remaining ?? 0) > 0 && (
                                 <span>{t('payback.remaining', { value: money(r.remaining) })}</span>
                             )}
+                        </div>
+                    )}
+                    {(r.co2Kg !== null || extras.length > 0) && (
+                        <div
+                            className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs"
+                            style={{ color: 'var(--text-secondary)' }}
+                            data-aura-payback-extras
+                        >
+                            {r.co2Kg !== null && (
+                                <span data-aura-payback-co2>
+                                    {t('payback.co2')}{' '}
+                                    <span style={{ color: 'var(--text-primary)' }}>
+                                        {r.co2Kg >= 1000
+                                            ? `${formatNum(r.co2Kg / 1000, r.co2Kg >= 100_000 ? 0 : 1)} t`
+                                            : `${formatNum(r.co2Kg, 0)} kg`}
+                                    </span>
+                                </span>
+                            )}
+                            {extras.map((x) => (
+                                <span key={x.id} data-aura-payback-extra={x.id}>
+                                    {x.label} <span style={{ color: 'var(--text-primary)' }}>{x.text}</span>
+                                </span>
+                            ))}
                         </div>
                     )}
                     {warningBlock}

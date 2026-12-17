@@ -3320,6 +3320,53 @@ export const en: Record<TranslationKey, string> = {
     'payback.cfg.showReturn': 'Yield per year and return',
     'payback.cfg.showWarnings': 'Hints',
     'payback.cfg.cardOnly': 'card layout only',
+    'payback.cfg.adapter': 'In the adapter (ioBroker)',
+    'payback.cfg.publish': 'Results as datapoints',
+    'payback.cfg.publishHint':
+        'The adapter computes on its own and writes the numbers to datapoints, also with no browser open. Any other widget can then show them (gauge, fill level), or a script can use them.',
+    'payback.cfg.track': 'Value each kWh at the price of its moment',
+    'payback.cfg.trackHint':
+        'For changing or dynamic prices (e.g. evcc): every minute the adapter values the new kWh with the price of that moment. Applies from switching it on; the time before is valued with the prices entered. Changing a counter or a correction starts over.',
+    'payback.cfg.trackActive': 'Running: the numbers include the recorded prices.',
+    'payback.cfg.trackWaiting':
+        'Nothing recorded yet. Starts after saving, once the adapter has read all counters and prices.',
+    'payback.cfg.state.savings': 'saved so far',
+    'payback.cfg.state.progress': 'progress in %',
+    'payback.cfg.state.remaining': 'still to go',
+    'payback.cfg.state.paybackDate': 'date (timestamp)',
+    'payback.cfg.state.perYear': 'benefit per year',
+    'payback.cfg.state.text': 'summary as text',
+    'payback.co2': 'CO₂ avoided',
+    'payback.warn.periodsByDays':
+        'Earlier prices are spread by days: the counters do not know when a kWh was made. This is an estimate.',
+    'payback.warn.periodInvalid': 'An earlier price has no valid date or price and is not counted.',
+    'payback.cfg.feedInMode': 'Feed-in',
+    'payback.cfg.feedInMode.tariff': 'Paid',
+    'payback.cfg.feedInMode.none': 'Not paid',
+    'payback.cfg.feedInMode.zero': 'No feed-in',
+    'payback.cfg.feedInModeHint.tariff': 'You are paid for the energy you put into the grid.',
+    'payback.cfg.feedInModeHint.none':
+        'Surplus goes into the grid without payment. The export counter is still needed: it is how the widget knows how much you used yourself.',
+    'payback.cfg.feedInModeHint.zero':
+        'Zero export, or everything is used: all that is produced counts as used at home. No export counter needed.',
+    'payback.cfg.exportHintNone': 'Only for "production minus export = used at home". The export itself earns nothing.',
+    'payback.cfg.exportZero': 'Not needed: "No feed-in" is selected under Settings → Prices.',
+    'payback.cfg.periods': 'Earlier prices (optional)',
+    'payback.cfg.periodsHint':
+        'If the price has changed: per row, until when a price applied. After the last one the price above applies. Leave the tariff empty if it did not change.',
+    'payback.cfg.periodUntil': 'until',
+    'payback.cfg.periodPrice': 'Price',
+    'payback.cfg.periodFeedIn': 'Tariff',
+    'payback.cfg.addPeriod': 'Add earlier price',
+    'payback.cfg.extras': 'Extra values (optional)',
+    'payback.cfg.extrasHint':
+        "More values under the numbers, e.g. the CO₂ saving from the inverter's adapter. Shown as they are in the datapoint.",
+    'payback.cfg.extraLabel': 'Name, e.g. CO₂ saved',
+    'payback.cfg.decimals': 'Decimals',
+    'payback.cfg.addExtra': 'Add extra value',
+    'payback.cfg.co2Factor': 'Compute CO₂ per kWh (kg, optional)',
+    'payback.cfg.co2FactorHint':
+        'Shows "CO₂ avoided" = production × factor. About 0.38 for the German grid mix. Leave empty if the value comes from a datapoint.',
 
     // ── Weather Widget ────────────────────────────────────────────────────────────
     'weather.sunny': 'Sunny',

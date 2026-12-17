@@ -7470,6 +7470,60 @@
         "MWh"
       ]
     },
+    "PaybackFeedInMode": {
+      "type": "string",
+      "enum": [
+        "tariff",
+        "none",
+        "zero"
+      ]
+    },
+    "PaybackPricePeriod": {
+      "type": "object",
+      "fields": {
+        "id": {
+          "type": "string",
+          "required": true
+        },
+        "until": {
+          "type": "string",
+          "description": "Last day this price applied (YYYY-MM-DD)."
+        },
+        "price": {
+          "type": "number",
+          "description": "Electricity price per kWh in that time."
+        },
+        "feedIn": {
+          "type": "number",
+          "description": "Feed-in tariff per kWh in that time; left out: the current one."
+        }
+      }
+    },
+    "PaybackExtra": {
+      "type": "object",
+      "fields": {
+        "id": {
+          "type": "string",
+          "required": true
+        },
+        "label": {
+          "type": "string"
+        },
+        "datapoint": {
+          "type": "string",
+          "required": true,
+          "datapoint": true
+        },
+        "unit": {
+          "type": "string",
+          "description": "Unit shown after the value; left out: the datapoint's `common.unit`."
+        },
+        "decimals": {
+          "type": "number",
+          "description": "Decimal places; default 0."
+        }
+      }
+    },
     "CarouselItem": {
       "type": "object",
       "fields": {
@@ -21775,6 +21829,10 @@
         "transparent"
       ],
       "options": {
+        "co2Factor": {
+          "type": "number",
+          "description": "CO₂ avoided per kWh produced, in kg (German grid mix about 0.38). Left out: not shown."
+        },
         "costs": {
           "type": "array",
           "items": {
@@ -21796,6 +21854,14 @@
           "ref": "PaybackCounter",
           "description": "Counter of what went into the grid (the grid meter's export / feed-in). Required."
         },
+        "extras": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "ref": "PaybackExtra"
+          },
+          "description": "Extra values under the numbers (default and card layout)."
+        },
         "feedIn": {
           "type": "number",
           "description": "Feed-in tariff per kWh."
@@ -21805,6 +21871,12 @@
           "description": "Datapoint holding the feed-in tariff per kWh; takes precedence over `feedIn`.",
           "datapoint": true
         },
+        "feedInMode": {
+          "type": "string",
+          "ref": "PaybackFeedInMode",
+          "description": "How the system feeds in; default `tariff`.",
+          "default": "tariff"
+        },
         "price": {
           "type": "number",
           "description": "Electricity price per kWh (what a kWh from the grid costs, without the base fee)."
@@ -21813,6 +21885,14 @@
           "type": "string",
           "description": "Datapoint holding the price per kWh; takes precedence over `price`.",
           "datapoint": true
+        },
+        "pricePeriods": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "ref": "PaybackPricePeriod"
+          },
+          "description": "Earlier prices, before the current one (`price` / `priceDp`)."
         },
         "producers": {
           "type": "array",
@@ -21825,6 +21905,10 @@
         "productionCorrection": {
           "type": "number",
           "description": "Produced before the counters began, in kWh (an old inverter's yield, from its portal)."
+        },
+        "publish": {
+          "type": "boolean",
+          "description": "The adapter writes the results to `aura.<inst>.payback.<widgetId>.*`."
         },
         "selfCounter": {
           "type": "object",
@@ -21859,6 +21943,10 @@
         "startDate": {
           "type": "string",
           "description": "Day the system went into operation (YYYY-MM-DD). Savings and the forecast count from here."
+        },
+        "track": {
+          "type": "boolean",
+          "description": "The adapter values every new kWh with the price of its moment (dynamic tariffs)."
         },
         "yearlyCosts": {
           "type": "number",

@@ -70,3 +70,11 @@ export {
     timerConditionDps,
     timerConditionsMet,
 } from '../../src-vis/utils/timerCondition';
+// Amortisation (#1093): the adapter publishes the results and records with the price of the moment (lib/paybackPublish.js).
+export {
+    computePayback,
+    counterFactor,
+    paybackCounters,
+    paybackEnergy,
+    paybackCounterKey,
+} from '../../src-vis/utils/payback';

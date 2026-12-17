@@ -13,6 +13,11 @@
  * What a counter missed (an inverter replaced, its new counter started at 0) is entered as a
  * correction in kWh. Several cost items (the system, a replacement inverter) add up to what
  * has to be paid back.
+ *
+ * Prices that changed over the years are entered as earlier prices ("until 31.12.2022:
+ * 0.28"): the energy before is valued with the day-weighted average, since a lifetime counter
+ * cannot say when a kWh was made. From the day the adapter records (`track`), every new kWh is
+ * valued with the price of that moment instead — dynamic tariffs included; see `tracked`.
  */
 
 /** Unit of a counter. `auto`: taken from the datapoint's `common.unit`. */
@@ -38,6 +43,45 @@ export interface PaybackCost {
     date?: string;
     /** Amount in the widget's currency. */
     amount: number;
+}
+
+/**
+ * How the system feeds in. `tariff`: paid per kWh (default). `none`: feeds in without
+ * payment — the export counter is still needed (production minus export is what was used),
+ * the tariff is not. `zero`: does not feed in at all — everything produced counts as used.
+ */
+export type PaybackFeedInMode = 'tariff' | 'none' | 'zero';
+
+/** An earlier price: valid from the previous entry (or the start) up to and including `until`. */
+export interface PaybackPricePeriod {
+    id: string;
+    /** Last day this price applied (YYYY-MM-DD). */
+    until?: string;
+    /** Electricity price per kWh in that time. */
+    price?: number;
+    /** Feed-in tariff per kWh in that time; left out: the current one. */
+    feedIn?: number;
+}
+
+/**
+ * What the adapter recorded since it started tracking (`track`): the energy since the start
+ * at that moment, and every kWh after it valued with the price of its moment.
+ */
+export interface PaybackTracked {
+    /** When tracking began, ms. */
+    since: number;
+    /** Self consumption since the system's start, at `since` (kWh). */
+    selfKwh0: number;
+    /** Export since the system's start, at `since` (kWh). */
+    exportKwh0: number;
+    /** Self consumption recorded after `since` (kWh). */
+    selfKwh: number;
+    /** Export recorded after `since` (kWh). */
+    exportKwh: number;
+    /** Value of `selfKwh`, each kWh at the price of its moment. */
+    selfValue: number;
+    /** Value of `exportKwh`, each kWh at the tariff of its moment. */
+    exportValue: number;
 }
 
 export interface PaybackOptions {
@@ -67,6 +111,16 @@ export interface PaybackOptions {
     feedInDp?: string;
     /** Currency symbol. Default €. */
     currency?: string;
+    /** How the system feeds in; default `tariff`. */
+    feedInMode?: PaybackFeedInMode;
+    /** Earlier prices, before the current one (`price` / `priceDp`). */
+    pricePeriods?: PaybackPricePeriod[];
+    /** CO₂ avoided per kWh produced, in kg (German grid mix about 0.38). Left out: not shown. */
+    co2Factor?: number;
+    /** The adapter writes the results to `aura.<inst>.payback.<widgetId>.*`. */
+    publish?: boolean;
+    /** The adapter values every new kWh with the price of its moment (dynamic tariffs). */
+    track?: boolean;
 }
 
 /** A required input that is not there yet — the widget lists these instead of numbers. */
@@ -92,7 +146,11 @@ export type PaybackWarning =
     /** Less than a year of data: the date is a rough estimate. */
     | { code: 'uncertain' }
     /** The benefit does not cover the running costs: never paid back. */
-    | { code: 'never' };
+    | { code: 'never' }
+    /** Earlier prices are spread over the time by days (the counters cannot say when a kWh was made). */
+    | { code: 'periodsByDays' }
+    /** An earlier price without a valid date or price: ignored. */
+    | { code: 'periodInvalid' };
 
 export interface PaybackInput {
     options: PaybackOptions;
@@ -104,6 +162,8 @@ export interface PaybackInput {
     priceFromDp?: number | null;
     /** Feed-in tariff from `feedInDp`, as `priceFromDp`. */
     feedInFromDp?: number | null;
+    /** What the adapter recorded (`track`); left out: everything is valued with the prices entered. */
+    tracked?: PaybackTracked | null;
     now?: number;
 }
 
@@ -142,6 +202,12 @@ export interface PaybackResult {
     paidBack: boolean;
     /** Years since the start. */
     years: number | null;
+    /** CO₂ avoided in kg (`co2Factor` × production); null without a factor. */
+    co2Kg: number | null;
+    /** Average electricity price the savings were valued with (earlier prices included). */
+    avgPrice: number | null;
+    /** The adapter's recording is part of the numbers. */
+    tracking: boolean;
 }
 
 const DAY_MS = 86_400_000;
@@ -185,7 +251,7 @@ const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFi
 /** The counters the widget has to read: producers, export, self consumption (with a datapoint). */
 export function paybackCounters(o: PaybackOptions): PaybackCounter[] {
     const list = [...(o.producers ?? [])];
-    if (o.exportCounter) list.push(o.exportCounter);
+    if (o.exportCounter && (o.feedInMode ?? 'tariff') !== 'zero') list.push(o.exportCounter);
     if (o.selfCounter) list.push(o.selfCounter);
     return list.filter((c) => !!c.datapoint?.trim());
 }
@@ -194,19 +260,71 @@ function counterLabel(c: PaybackCounter, i: number): string {
     return c.label?.trim() || c.datapoint.split('.').slice(-2).join('.') || `#${i + 1}`;
 }
 
+/** The inputs this widget needs: no export counter without feed-in, no tariff without payment. */
+export function paybackRequired(o: PaybackOptions): PaybackMissing[] {
+    const mode = o.feedInMode ?? 'tariff';
+    return PAYBACK_REQUIRED.filter(
+        (m) => !(m === 'export' && mode === 'zero') && !(m === 'feedIn' && mode !== 'tariff'),
+    );
+}
+
+/** Earlier prices with a valid day and price, oldest first; `end` is the first ms after `until`. */
+export function validPeriods(o: PaybackOptions): (PaybackPricePeriod & { end: number })[] {
+    return (o.pricePeriods ?? [])
+        .map((p) => ({ ...p, end: (parseDay(p.until) ?? NaN) + DAY_MS }))
+        .filter((p) => Number.isFinite(p.end) && (num(p.price) ?? 0) > 0)
+        .sort((a, b) => a.end - b.end);
+}
+
+/**
+ * Day-weighted average of the price (or tariff) over [from, to): earlier prices where they
+ * apply, `current` after the last one. null when a stretch has no price.
+ */
+export function averagePrice(
+    periods: (PaybackPricePeriod & { end: number })[],
+    key: 'price' | 'feedIn',
+    current: number | null,
+    from: number,
+    to: number,
+): number | null {
+    if (to <= from) {
+        const p = periods.find((x) => x.end > from);
+        return p ? (num(p[key]) ?? current) : current;
+    }
+    let t = from;
+    let sum = 0;
+    for (const p of periods) {
+        if (p.end <= t) continue;
+        const segEnd = Math.min(to, p.end);
+        const v = num(p[key]) ?? current;
+        if (v === null) return null;
+        sum += v * (segEnd - t);
+        t = segEnd;
+        if (t >= to) break;
+    }
+    if (t < to) {
+        if (current === null) return null;
+        sum += current * (to - t);
+    }
+    return sum / (to - from);
+}
+
 /** What is missing, before any counter has been read (the editor's checklist uses this too). */
 export function paybackMissing(o: PaybackOptions, priceFromDp?: number | null, feedInFromDp?: number | null) {
     const missing: PaybackMissing[] = [];
+    const mode = o.feedInMode ?? 'tariff';
     if (parseDay(o.startDate) === null) missing.push('startDate');
     if (!(o.costs ?? []).some((c) => (num(c.amount) ?? 0) > 0)) missing.push('costs');
     const producers = (o.producers ?? []).filter((c) => c.datapoint?.trim());
     if (!producers.length && !o.selfCounter?.datapoint?.trim()) missing.push('production');
-    if (!o.exportCounter?.datapoint?.trim()) missing.push('export');
+    if (mode !== 'zero' && !o.exportCounter?.datapoint?.trim()) missing.push('export');
     const price = o.priceDp?.trim() ? priceFromDp : num(o.price);
     if (price === null || price === undefined || price <= 0) missing.push('price');
-    const feedIn = o.feedInDp?.trim() ? feedInFromDp : num(o.feedIn);
-    // A feed-in tariff of 0 is a valid answer (no tariff any more); only "nothing entered" is missing.
-    if (feedIn === null || feedIn === undefined || feedIn < 0) missing.push('feedIn');
+    if (mode === 'tariff') {
+        const feedIn = o.feedInDp?.trim() ? feedInFromDp : num(o.feedIn);
+        // A feed-in tariff of 0 is a valid answer (no tariff any more); only "nothing entered" is missing.
+        if (feedIn === null || feedIn === undefined || feedIn < 0) missing.push('feedIn');
+    }
     return missing;
 }
 
@@ -214,19 +332,26 @@ export function computePayback(input: PaybackInput): PaybackResult {
     const o = input.options;
     const now = input.now ?? Date.now();
     const warnings: PaybackWarning[] = [];
+    const mode = o.feedInMode ?? 'tariff';
 
     const hasPriceDp = !!o.priceDp?.trim();
     const hasFeedInDp = !!o.feedInDp?.trim();
     const price = hasPriceDp ? (input.priceFromDp ?? null) : num(o.price);
-    const feedIn = hasFeedInDp ? (input.feedInFromDp ?? null) : num(o.feedIn);
+    // Without payment the tariff is 0, whatever is still entered.
+    const feedIn = mode !== 'tariff' ? 0 : hasFeedInDp ? (input.feedInFromDp ?? null) : num(o.feedIn);
     const missing = paybackMissing(o, input.priceFromDp, input.feedInFromDp);
 
     if (price !== null && price > 2) warnings.push({ code: 'priceCent', which: 'price' });
-    if (feedIn !== null && feedIn > 2) warnings.push({ code: 'priceCent', which: 'feedIn' });
-    if (price !== null && feedIn !== null && price > 0 && feedIn > price) warnings.push({ code: 'feedInAbovePrice' });
+    if (mode === 'tariff' && feedIn !== null && feedIn > 2) warnings.push({ code: 'priceCent', which: 'feedIn' });
+    if (mode === 'tariff' && price !== null && feedIn !== null && price > 0 && feedIn > price) {
+        warnings.push({ code: 'feedInAbovePrice' });
+    }
 
     const start = parseDay(o.startDate);
     if (start !== null && start > now) warnings.push({ code: 'startFuture' });
+
+    const periods = validPeriods(o);
+    if ((o.pricePeriods ?? []).length > periods.length) warnings.push({ code: 'periodInvalid' });
 
     const counters = paybackCounters(o);
     const unknown = counters.filter((c) => input.unknownUnits?.includes(c.id));
@@ -256,34 +381,48 @@ export function computePayback(input: PaybackInput): PaybackResult {
         paybackDate: null,
         paidBack: false,
         years: null,
+        co2Kg: null,
+        avgPrice: null,
+        tracking: false,
     };
     if (missing.length || noValue.length || start === null || start > now || price === null || feedIn === null) {
         return empty;
     }
 
     // Energy since the start: reading minus reading at the start, plus what the counters missed.
-    const since = (c: PaybackCounter) => (num(input.readings[c.id]) ?? 0) - (num(c.startReading) ?? 0);
-    const producers = (o.producers ?? []).filter((c) => c.datapoint?.trim());
-    const exported = (o.exportCounter ? since(o.exportCounter) : 0) + (num(o.exportCorrection) ?? 0);
-    let produced: number;
-    let self: number;
-    if (o.selfCounter?.datapoint?.trim()) {
-        self = since(o.selfCounter);
-        produced = producers.length
-            ? producers.reduce((s, c) => s + since(c), 0) + (num(o.productionCorrection) ?? 0)
-            : self + exported;
-    } else {
-        produced = producers.reduce((s, c) => s + since(c), 0) + (num(o.productionCorrection) ?? 0);
-        self = produced - exported;
-    }
+    const { produced, exported, self } = paybackEnergy(o, input.readings);
 
     const selfShare = produced > 0 ? self / produced : null;
     if (self < 0) warnings.push({ code: 'selfNegative' });
     else if (selfShare !== null && selfShare < 0.05) warnings.push({ code: 'selfLow', share: selfShare });
 
+    // Valuation. Without tracking: all energy at the day-weighted price since the start. With it:
+    // the energy up to `since` that way, the recorded part as recorded, and what came after the
+    // adapter's last record (a few minutes at most) at today's price.
+    const tr =
+        o.track && input.tracked && input.tracked.since >= start && input.tracked.since <= now ? input.tracked : null;
+    const pastEnd = tr ? tr.since : now;
+    const feedInNow = feedIn;
+    const avgPrice = averagePrice(periods, 'price', price, start, pastEnd) ?? price;
+    const avgFeedIn = mode !== 'tariff' ? 0 : (averagePrice(periods, 'feedIn', feedInNow, start, pastEnd) ?? feedInNow);
+    if (periods.some((p) => p.end > start)) warnings.push({ code: 'periodsByDays' });
+
     // A negative self consumption is a counting error, not a cost: it is not booked.
-    const selfValue = Math.max(0, self) * price;
-    const exportValue = Math.max(0, exported) * feedIn;
+    let selfValue: number;
+    let exportValue: number;
+    if (tr) {
+        const restSelf = self - tr.selfKwh0 - tr.selfKwh;
+        const restExport = exported - tr.exportKwh0 - tr.exportKwh;
+        selfValue = Math.max(0, tr.selfKwh0) * avgPrice + tr.selfValue + restSelf * price;
+        exportValue = Math.max(0, tr.exportKwh0) * avgFeedIn + tr.exportValue + restExport * feedInNow;
+        selfValue = Math.max(0, selfValue);
+        exportValue = Math.max(0, exportValue);
+    } else {
+        selfValue = Math.max(0, self) * avgPrice;
+        exportValue = Math.max(0, exported) * avgFeedIn;
+    }
+    if (mode !== 'tariff') exportValue = 0;
+
     const days = Math.max(1, (now - start) / DAY_MS);
     const years = days / YEAR_DAYS;
     const yearly = Math.max(0, num(o.yearlyCosts) ?? 0);
@@ -292,20 +431,32 @@ export function computePayback(input: PaybackInput): PaybackResult {
     const invested = (o.costs ?? []).reduce((s, c) => s + Math.max(0, num(c.amount) ?? 0), 0);
     const progress = savings / invested;
     const remaining = Math.max(0, invested - savings);
-    const perYear = ((selfValue + exportValue) / days) * YEAR_DAYS - yearly;
+
+    // The forecast: the energy per day so far, at the price that applies from now on. With
+    // tracking (a dynamic tariff swings by the hour) that is the average of what was recorded.
+    const futurePrice = tr && tr.selfKwh > 1 ? tr.selfValue / tr.selfKwh : price;
+    const futureFeedIn = mode !== 'tariff' ? 0 : tr && tr.exportKwh > 1 ? tr.exportValue / tr.exportKwh : feedInNow;
+    const perYear =
+        ((Math.max(0, self) * futurePrice + Math.max(0, exported) * futureFeedIn) / days) * YEAR_DAYS - yearly;
     const returnPct = (perYear / invested) * 100;
     if (days < 365) warnings.push({ code: 'uncertain' });
 
     const paidBack = savings >= invested;
     let paybackDate: number | null = null;
-    const perDay = perYear / YEAR_DAYS;
-    if (perDay > 0) {
-        // Paid back: the day the average crossed the investment; else that day ahead.
-        const daysToPayback = paidBack ? invested / perDay : days + remaining / perDay;
-        if (daysToPayback / YEAR_DAYS <= MAX_YEARS) paybackDate = start + daysToPayback * DAY_MS;
+    if (paidBack) {
+        // The day the average since the start crossed the investment.
+        const pastPerDay = (selfValue + exportValue) / days - yearly / YEAR_DAYS;
+        paybackDate = pastPerDay > 0 ? Math.min(now, start + (invested / pastPerDay) * DAY_MS) : now;
+    } else {
+        const perDay = perYear / YEAR_DAYS;
+        if (perDay > 0) {
+            const daysToPayback = days + remaining / perDay;
+            if (daysToPayback / YEAR_DAYS <= MAX_YEARS) paybackDate = start + daysToPayback * DAY_MS;
+        }
+        if (paybackDate === null) warnings.push({ code: 'never' });
     }
-    if (!paidBack && paybackDate === null) warnings.push({ code: 'never' });
 
+    const co2 = num(o.co2Factor);
     return {
         ...empty,
         ready: true,
@@ -322,8 +473,50 @@ export function computePayback(input: PaybackInput): PaybackResult {
         remaining,
         perYear,
         returnPct,
-        paybackDate: paidBack ? Math.min(paybackDate ?? now, now) : paybackDate,
+        paybackDate,
         paidBack,
         years,
+        co2Kg: co2 !== null && co2 > 0 ? Math.max(0, produced) * co2 : null,
+        avgPrice,
+        tracking: !!tr,
     };
+}
+
+/**
+ * Production, export and self consumption since the start in kWh, from counter readings in kWh.
+ * The adapter uses this too, to record what each new kWh is worth.
+ */
+export function paybackEnergy(
+    o: PaybackOptions,
+    readings: Record<string, number | null>,
+): { produced: number; exported: number; self: number } {
+    const since = (c: PaybackCounter) => (num(readings[c.id]) ?? 0) - (num(c.startReading) ?? 0);
+    const producers = (o.producers ?? []).filter((c) => c.datapoint?.trim());
+    const zero = (o.feedInMode ?? 'tariff') === 'zero';
+    const exported = zero
+        ? 0
+        : (o.exportCounter?.datapoint?.trim() ? since(o.exportCounter) : 0) + (num(o.exportCorrection) ?? 0);
+    let produced: number;
+    let self: number;
+    if (!zero && o.selfCounter?.datapoint?.trim()) {
+        self = since(o.selfCounter);
+        produced = producers.length
+            ? producers.reduce((s, c) => s + since(c), 0) + (num(o.productionCorrection) ?? 0)
+            : self + exported;
+    } else {
+        produced = producers.reduce((s, c) => s + since(c), 0) + (num(o.productionCorrection) ?? 0);
+        self = produced - exported;
+    }
+    return { produced, exported, self };
+}
+
+/** Which counters the energy depends on, as text: tracking starts over when this changes. */
+export function paybackCounterKey(o: PaybackOptions): string {
+    return JSON.stringify([
+        o.feedInMode ?? 'tariff',
+        o.startDate ?? '',
+        num(o.productionCorrection) ?? 0,
+        num(o.exportCorrection) ?? 0,
+        ...paybackCounters(o).map((c) => [c.datapoint.trim(), c.unit ?? 'auto', num(c.startReading) ?? 0]),
+    ]);
 }

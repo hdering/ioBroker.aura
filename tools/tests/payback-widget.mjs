@@ -122,7 +122,39 @@ if (SHOTS) await page.screenshot({ path: join(SHOTS, '4-hints.png'), clip: { x: 
 await show([widget('w-dp', 'card', { ...full, price: undefined, priceDp: DP.price }, { x: 0, y: 0, w: 20, h: 12 })]);
 check('price from a datapoint counts as entered', (await page.locator('[data-aura-payback="card"]').count()) === 1);
 
-// ── 6. Editor: the settings dialog with its sections and open markers ───────
+// ── 6. No feed-in tariff / no feed-in: no hints, no feed-in part; extras and CO₂ ──
+const { feedIn: _f, ...noTariff } = full;
+const { exportCounter: _e, ...noExport } = noTariff;
+await show([
+    widget('w-none', 'default', { ...noTariff, feedInMode: 'none' }, { x: 0, y: 0, w: 16, h: 9 }),
+    widget('w-zero', 'compact', { ...noExport, feedInMode: 'zero' }, { x: 17, y: 0, w: 16, h: 3 }),
+    widget(
+        'w-extra',
+        'card',
+        {
+            ...full,
+            co2Factor: 0.38,
+            extras: [{ id: 'x1', label: 'Strompreis', datapoint: DP.price, unit: '€', decimals: 3 }],
+        },
+        { x: 0, y: 10, w: 20, h: 12 },
+    ),
+]);
+check('no tariff: numbers instead of the checklist', (await page.locator('[data-aura-payback="setup"]').count()) === 0);
+const noneText = (await page.locator('[data-aura-payback="default"]').textContent()) ?? '';
+check('no tariff: no feed-in line', !/Einspeisung|Feed-in/.test(noneText), noneText.slice(0, 160));
+check(
+    'no feed-in: compact without export counter',
+    (await page.locator('[data-aura-payback="compact"]').count()) === 1,
+);
+const co2 = (await page.locator('[data-aura-payback-co2]').textContent()) ?? '';
+// 42 815 kWh × 0,38 = 16,3 t
+check('CO₂ from the factor', /16[,.]3\s?t/.test(co2), co2);
+const extra = (await page.locator('[data-aura-payback-extra="x1"]').textContent()) ?? '';
+check('extra value from its datapoint', /0[,.]334\s?€/.test(extra), extra);
+if (SHOTS)
+    await page.screenshot({ path: join(SHOTS, '6-modes-extras.png'), clip: { x: 0, y: 0, width: 900, height: 520 } });
+
+// ── 7. Editor: the settings dialog with its sections and open markers ───────
 await page.evaluate(() =>
     window.__auraShot.showWidgets(
         [

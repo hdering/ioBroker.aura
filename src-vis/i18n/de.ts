@@ -3359,6 +3359,55 @@ export const de = {
     'payback.cfg.showReturn': 'Ertrag pro Jahr und Rendite',
     'payback.cfg.showWarnings': 'Hinweise',
     'payback.cfg.cardOnly': 'nur im Layout Karte',
+    'payback.cfg.adapter': 'Im Adapter (ioBroker)',
+    'payback.cfg.publish': 'Ergebnisse als Datenpunkte',
+    'payback.cfg.publishHint':
+        'Der Adapter rechnet selbst und schreibt die Zahlen in Datenpunkte, auch wenn kein Browser offen ist. Dann kann jedes andere Widget sie zeigen (Tacho, Füllstand) oder ein Skript sie nutzen.',
+    'payback.cfg.track': 'Mit dem jeweils aktuellen Preis mitrechnen',
+    'payback.cfg.trackHint':
+        'Für schwankende oder dynamische Preise (z. B. evcc): Der Adapter rechnet jede Minute die neuen kWh mit dem Preis von diesem Moment. Gilt ab dem Einschalten; die Zeit davor wird mit den eingetragenen Preisen gerechnet. Wer den Zähler wechselt oder eine Korrektur einträgt, beginnt neu.',
+    'payback.cfg.trackActive': 'Läuft: Die Zahlen enthalten die mitgeschriebenen Preise.',
+    'payback.cfg.trackWaiting':
+        'Noch nichts mitgeschrieben. Startet nach dem Speichern, sobald der Adapter alle Zähler und Preise gelesen hat.',
+    'payback.cfg.state.savings': 'bisher gespart',
+    'payback.cfg.state.progress': 'Fortschritt in %',
+    'payback.cfg.state.remaining': 'fehlt noch',
+    'payback.cfg.state.paybackDate': 'Datum (Zeitstempel)',
+    'payback.cfg.state.perYear': 'Ertrag pro Jahr',
+    'payback.cfg.state.text': 'Zusammenfassung als Text',
+    'payback.co2': 'CO₂ vermieden',
+    'payback.warn.periodsByDays':
+        'Frühere Preise werden nach Tagen aufgeteilt: Die Zähler wissen nicht, wann eine kWh entstanden ist. Das ist eine Schätzung.',
+    'payback.warn.periodInvalid':
+        'Ein früherer Preis hat kein gültiges Datum oder keinen Preis und wird nicht gerechnet.',
+    'payback.cfg.feedInMode': 'Einspeisung',
+    'payback.cfg.feedInMode.tariff': 'Mit Vergütung',
+    'payback.cfg.feedInMode.none': 'Ohne Vergütung',
+    'payback.cfg.feedInMode.zero': 'Speise nicht ein',
+    'payback.cfg.feedInModeHint.tariff': 'Du bekommst Geld für den Strom, den du ins Netz gibst.',
+    'payback.cfg.feedInModeHint.none':
+        'Überschuss geht ins Netz, aber ohne Geld dafür. Der Einspeisezähler wird trotzdem gebraucht: Nur damit weiß das Widget, wie viel du selbst verbraucht hast.',
+    'payback.cfg.feedInModeHint.zero':
+        'Nulleinspeisung oder alles wird verbraucht: Alles, was erzeugt wird, zählt als selbst verbraucht. Kein Einspeisezähler nötig.',
+    'payback.cfg.exportHintNone':
+        'Nur für die Rechnung „Erzeugung minus Einspeisung = selbst verbraucht“. Die Einspeisung selbst bringt kein Geld.',
+    'payback.cfg.exportZero': 'Nicht nötig: Unter Einstellungen → Preise ist „Speise nicht ein“ gewählt.',
+    'payback.cfg.periods': 'Frühere Preise (optional)',
+    'payback.cfg.periodsHint':
+        'Wenn sich der Strompreis geändert hat: je Zeile, bis wann ein Preis galt. Danach gilt der Strompreis oben. Vergütung leer lassen, wenn sie gleich blieb.',
+    'payback.cfg.periodUntil': 'bis',
+    'payback.cfg.periodPrice': 'Preis',
+    'payback.cfg.periodFeedIn': 'Vergütung',
+    'payback.cfg.addPeriod': 'Früheren Preis hinzufügen',
+    'payback.cfg.extras': 'Zusatzwerte (optional)',
+    'payback.cfg.extrasHint':
+        'Weitere Werte unter den Zahlen, z. B. die CO₂-Einsparung aus dem Adapter des Wechselrichters. Werden so angezeigt, wie sie im Datenpunkt stehen.',
+    'payback.cfg.extraLabel': 'Name, z. B. CO₂ gespart',
+    'payback.cfg.decimals': 'Nachkommastellen',
+    'payback.cfg.addExtra': 'Zusatzwert hinzufügen',
+    'payback.cfg.co2Factor': 'CO₂ pro kWh berechnen (kg, optional)',
+    'payback.cfg.co2FactorHint':
+        'Zeigt „CO₂ vermieden“ = Erzeugung × Faktor. Für den deutschen Strommix etwa 0,38. Leer lassen, wenn der Wert aus einem Datenpunkt kommt.',
 
     // ── Weather Widget ────────────────────────────────────────────────────────────
     'weather.sunny': 'Sonnig',

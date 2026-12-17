@@ -16,15 +16,18 @@ import { useT } from '../../i18n';
 import { DatapointPicker } from './DatapointPicker';
 import { ConfigSection, SubGroup } from './ConfigSection';
 import { VisibleFieldsSection } from './VisibleFieldsSection';
+import { NS } from '../../utils/namespace';
 import {
     paybackMissing,
     type PaybackCost,
     type PaybackCounter,
+    type PaybackFeedInMode,
     type PaybackMissing,
     type PaybackOptions,
+    type PaybackPricePeriod,
     type PaybackUnit,
 } from '../../utils/payback';
-import { paybackWarningText, usePayback, type PaybackWidgetOptions } from '../widgets/PaybackWidget';
+import { paybackWarningText, usePayback, type PaybackExtra, type PaybackWidgetOptions } from '../widgets/PaybackWidget';
 
 const inputCls = 'w-full text-xs rounded-lg px-2.5 py-2 focus:outline-none';
 const inputStyle: CSSProperties = {
@@ -182,7 +185,48 @@ function DpInput({
 type PickTarget =
     | { kind: 'counter'; slot: 'producers' | 'exportCounter' | 'selfCounter'; id: string }
     | { kind: 'price' }
-    | { kind: 'feedIn' };
+    | { kind: 'feedIn' }
+    | { kind: 'extra'; id: string };
+
+const FEED_IN_MODES: PaybackFeedInMode[] = ['tariff', 'none', 'zero'];
+
+/** Buttons side by side, one active. */
+function Segmented<T extends string>({
+    value,
+    options,
+    onChange,
+    testId,
+}: {
+    value: T;
+    options: { value: T; label: string }[];
+    onChange: (v: T) => void;
+    testId?: string;
+}) {
+    return (
+        <div className="flex gap-1">
+            {options.map((opt) => {
+                const active = opt.value === value;
+                return (
+                    <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => onChange(opt.value)}
+                        data-aura-payback-choice={testId ? `${testId}-${opt.value}` : undefined}
+                        data-active={active ? 'true' : 'false'}
+                        className="flex-1 text-[10px] leading-tight rounded-lg px-2 py-1"
+                        style={{
+                            background: active ? 'var(--accent)' : 'var(--app-surface)',
+                            color: active ? '#fff' : 'var(--text-primary)',
+                            border: `1px solid ${active ? 'var(--accent)' : 'var(--app-border)'}`,
+                        }}
+                    >
+                        {opt.label}
+                    </button>
+                );
+            })}
+        </div>
+    );
+}
 
 /** One counter: datapoint, unit, reading at the start, optional name. */
 function CounterRow({
@@ -433,6 +477,11 @@ export function PaybackSystemFields({
         </SubGroup>
     );
 
+    const mode = o.feedInMode ?? 'tariff';
+    const periods = o.pricePeriods ?? [];
+    const setPeriod = (id: string, patch: Partial<PaybackPricePeriod>) =>
+        set({ pricePeriods: periods.map((p) => (p.id === id ? { ...p, ...patch } : p)) });
+
     const prices = (
         <SubGroup title={t('payback.cfg.groupPrices')} count={countOpen(missing, ['price', 'feedIn'], t)}>
             <PriceField
@@ -447,18 +496,81 @@ export function PaybackSystemFields({
                 testId="price"
                 placeholder="0,32"
             />
-            <PriceField
-                label={t('payback.cfg.feedIn')}
-                hint={t('payback.cfg.feedInHint')}
-                open={missing.includes('feedIn')}
-                value={o.feedIn}
-                dp={o.feedInDp}
-                onValue={(v) => set({ feedIn: v })}
-                onDp={(v) => set({ feedInDp: v })}
-                onPick={() => onPickDp?.('feedIn')}
-                testId="feedIn"
-                placeholder="0,082"
-            />
+            <Field label={t('payback.cfg.feedInMode')} hint={t(`payback.cfg.feedInModeHint.${mode}`)}>
+                <Segmented
+                    value={mode}
+                    options={FEED_IN_MODES.map((m) => ({ value: m, label: t(`payback.cfg.feedInMode.${m}`) }))}
+                    onChange={(m) => set({ feedInMode: m === 'tariff' ? undefined : m })}
+                    testId="feedInMode"
+                />
+            </Field>
+            {mode === 'tariff' && (
+                <PriceField
+                    label={t('payback.cfg.feedIn')}
+                    hint={t('payback.cfg.feedInHint')}
+                    open={missing.includes('feedIn')}
+                    value={o.feedIn}
+                    dp={o.feedInDp}
+                    onValue={(v) => set({ feedIn: v })}
+                    onDp={(v) => set({ feedInDp: v })}
+                    onPick={() => onPickDp?.('feedIn')}
+                    testId="feedIn"
+                    placeholder="0,082"
+                />
+            )}
+            <Field label={t('payback.cfg.periods')} hint={t('payback.cfg.periodsHint')}>
+                <div className="space-y-1.5">
+                    {periods.map((p) => (
+                        <div key={p.id} className="flex gap-1 items-center" data-aura-payback-period={p.id}>
+                            <span className="text-[10px] shrink-0" style={labelStyle}>
+                                {t('payback.cfg.periodUntil')}
+                            </span>
+                            <input
+                                type="date"
+                                value={p.until ?? ''}
+                                onChange={(e) => setPeriod(p.id, { until: e.target.value || undefined })}
+                                className={`flex-[3] min-w-0 ${inputCls}`}
+                                style={inputStyle}
+                            />
+                            <div className="flex-[2] min-w-0">
+                                <NumField
+                                    value={p.price}
+                                    onChange={(v) => setPeriod(p.id, { price: v })}
+                                    placeholder={t('payback.cfg.periodPrice')}
+                                    testId="periodPrice"
+                                />
+                            </div>
+                            {mode === 'tariff' && (
+                                <div className="flex-[2] min-w-0">
+                                    <NumField
+                                        value={p.feedIn}
+                                        onChange={(v) => setPeriod(p.id, { feedIn: v })}
+                                        placeholder={t('payback.cfg.periodFeedIn')}
+                                    />
+                                </div>
+                            )}
+                            <button
+                                type="button"
+                                onClick={() => set({ pricePeriods: periods.filter((x) => x.id !== p.id) })}
+                                title={t('common.delete')}
+                                className="px-1.5 py-2 rounded-lg shrink-0"
+                                style={{ color: 'var(--text-secondary)' }}
+                            >
+                                <X size={13} />
+                            </button>
+                        </div>
+                    ))}
+                    <button
+                        type="button"
+                        onClick={() => set({ pricePeriods: [...periods, { id: newId('pp') }] })}
+                        data-aura-payback-add="period"
+                        className="flex items-center gap-1 text-[11px] px-2 py-1 rounded-lg"
+                        style={{ color: 'var(--accent)', border: '1px dashed var(--app-border)' }}
+                    >
+                        <Plus size={12} /> {t('payback.cfg.addPeriod')}
+                    </button>
+                </div>
+            </Field>
             <Field label={t('payback.cfg.currency')}>
                 <input
                     type="text"
@@ -503,6 +615,51 @@ export function PaybackSystemFields({
     );
 }
 
+/** The result states listed under "publish" (all of them are written; these are the useful ones). */
+const PUBLISHED = ['savings', 'progress', 'remaining', 'paybackDate', 'perYear', 'text'] as const;
+
+function Toggle({
+    label,
+    hint,
+    on,
+    onChange,
+    testId,
+}: {
+    label: string;
+    hint?: string;
+    on: boolean;
+    onChange: (v: boolean) => void;
+    testId?: string;
+}) {
+    return (
+        <div>
+            <div className="flex items-center justify-between gap-2">
+                <label className="text-[11px]" style={labelStyle}>
+                    {label}
+                </label>
+                <button
+                    type="button"
+                    onClick={() => onChange(!on)}
+                    data-aura-payback-toggle={testId}
+                    data-active={on ? 'true' : 'false'}
+                    className="relative w-9 h-5 rounded-full transition-colors shrink-0"
+                    style={{ background: on ? 'var(--accent)' : 'var(--app-border)' }}
+                >
+                    <span
+                        className="absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-all"
+                        style={{ left: on ? '18px' : '2px' }}
+                    />
+                </button>
+            </div>
+            {hint && (
+                <p className={hintCls} style={hintStyle}>
+                    {hint}
+                </p>
+            )}
+        </div>
+    );
+}
+
 function countOpen(missing: PaybackMissing[], of: PaybackMissing[], t: ReturnType<typeof useT>): string | undefined {
     const n = of.filter((m) => missing.includes(m)).length;
     return n ? t('payback.cfg.openCount', { n }) : undefined;
@@ -519,7 +676,7 @@ export function PaybackConfig({
     const o = (config.options ?? {}) as unknown as PaybackWidgetOptions;
     const set = (patch: Partial<PaybackWidgetOptions>) =>
         onConfigChange({ ...config, options: { ...(config.options ?? {}), ...patch } });
-    const r = usePayback(o);
+    const r = usePayback(o, config.id);
     // Before any counter is read the checklist still follows the inputs.
     const missing = r.missing.length ? r.missing : paybackMissing(o);
     const [pick, setPick] = useState<PickTarget | null>(null);
@@ -528,11 +685,16 @@ export function PaybackConfig({
     const setProducer = (c: PaybackCounter) => set({ producers: producers.map((p) => (p.id === c.id ? c : p)) });
     const exportCounter = o.exportCounter ?? { id: 'export', datapoint: '' };
     const selfCounter = o.selfCounter;
+    const mode = o.feedInMode ?? 'tariff';
+    const extras = o.extras ?? [];
+    const setExtra = (id: string, patch: Partial<PaybackExtra>) =>
+        set({ extras: extras.map((x) => (x.id === id ? { ...x, ...patch } : x)) });
 
     const pickValue = (() => {
         if (!pick) return '';
         if (pick.kind === 'price') return o.priceDp ?? '';
         if (pick.kind === 'feedIn') return o.feedInDp ?? '';
+        if (pick.kind === 'extra') return extras.find((x) => x.id === pick.id)?.datapoint ?? '';
         if (pick.slot === 'producers') return producers.find((p) => p.id === pick.id)?.datapoint ?? '';
         if (pick.slot === 'exportCounter') return exportCounter.datapoint;
         return selfCounter?.datapoint ?? '';
@@ -541,6 +703,7 @@ export function PaybackConfig({
         if (!pick) return;
         if (pick.kind === 'price') set({ priceDp: id });
         else if (pick.kind === 'feedIn') set({ feedInDp: id });
+        else if (pick.kind === 'extra') setExtra(pick.id, { datapoint: id });
         else if (pick.slot === 'producers')
             set({ producers: producers.map((p) => (p.id === pick.id ? { ...p, datapoint: id } : p)) });
         else if (pick.slot === 'exportCounter') set({ exportCounter: { ...exportCounter, datapoint: id } });
@@ -607,39 +770,140 @@ export function PaybackConfig({
                         </Field>
                     </SubGroup>
                     <SubGroup title={t('payback.cfg.export')} count={countOpen(missing, ['export'], t)}>
-                        <Field hint={t('payback.cfg.exportHint')}>
-                            <CounterRow
-                                counter={exportCounter}
-                                onChange={(c) => set({ exportCounter: c })}
-                                onPick={() => setPick({ kind: 'counter', slot: 'exportCounter', id: exportCounter.id })}
-                                placeholder="sehybrid.0.meter.1.mExportedWh"
-                                testId="export"
+                        {mode === 'zero' ? (
+                            <p className={hintCls} style={hintStyle} data-aura-payback-export-zero>
+                                {t('payback.cfg.exportZero')}
+                            </p>
+                        ) : (
+                            <Field hint={t(mode === 'none' ? 'payback.cfg.exportHintNone' : 'payback.cfg.exportHint')}>
+                                <CounterRow
+                                    counter={exportCounter}
+                                    onChange={(c) => set({ exportCounter: c })}
+                                    onPick={() =>
+                                        setPick({ kind: 'counter', slot: 'exportCounter', id: exportCounter.id })
+                                    }
+                                    placeholder="sehybrid.0.meter.1.mExportedWh"
+                                    testId="export"
+                                />
+                            </Field>
+                        )}
+                    </SubGroup>
+                    {mode !== 'zero' && (
+                        <SubGroup title={t('payback.cfg.self')}>
+                            <p className={hintCls} style={hintStyle}>
+                                {t('payback.cfg.selfHint')}
+                            </p>
+                            {selfCounter ? (
+                                <CounterRow
+                                    counter={selfCounter}
+                                    onChange={(c) => set({ selfCounter: c })}
+                                    onRemove={() => set({ selfCounter: undefined })}
+                                    onPick={() => setPick({ kind: 'counter', slot: 'selfCounter', id: selfCounter.id })}
+                                    placeholder=""
+                                    testId="self"
+                                />
+                            ) : (
+                                <button
+                                    type="button"
+                                    onClick={() => set({ selfCounter: { id: 'self', datapoint: '' } })}
+                                    className="flex items-center gap-1 text-[11px] px-2 py-1 rounded-lg"
+                                    style={{ color: 'var(--accent)', border: '1px dashed var(--app-border)' }}
+                                >
+                                    <Plus size={12} /> {t('payback.cfg.addSelf')}
+                                </button>
+                            )}
+                        </SubGroup>
+                    )}
+                    <SubGroup title={t('payback.cfg.extras')}>
+                        <p className={hintCls} style={hintStyle}>
+                            {t('payback.cfg.extrasHint')}
+                        </p>
+                        {extras.map((x, i) => (
+                            <div
+                                key={x.id}
+                                className="space-y-1.5 rounded-lg p-2"
+                                style={{ border: '1px solid var(--app-border)' }}
+                                data-aura-payback-extra-row={i}
+                            >
+                                <div className="flex gap-1">
+                                    <input
+                                        type="text"
+                                        value={x.label ?? ''}
+                                        onChange={(e) => setExtra(x.id, { label: e.target.value })}
+                                        placeholder={t('payback.cfg.extraLabel')}
+                                        className={`flex-1 min-w-0 ${inputCls}`}
+                                        style={inputStyle}
+                                    />
+                                    <button
+                                        type="button"
+                                        onClick={() => set({ extras: extras.filter((e) => e.id !== x.id) })}
+                                        title={t('common.delete')}
+                                        className="px-2 rounded-lg shrink-0"
+                                        style={{
+                                            color: 'var(--text-secondary)',
+                                            border: '1px solid var(--app-border)',
+                                        }}
+                                    >
+                                        <X size={13} />
+                                    </button>
+                                </div>
+                                <DpInput
+                                    value={x.datapoint}
+                                    onChange={(v) => setExtra(x.id, { datapoint: v })}
+                                    onPick={() => setPick({ kind: 'extra', id: x.id })}
+                                    testId={`extra-${i}-dp`}
+                                />
+                                <div className="flex gap-1.5">
+                                    <label className="flex-1 min-w-0">
+                                        <span className="text-[10px] block mb-0.5" style={labelStyle}>
+                                            {t('payback.cfg.unit')}
+                                        </span>
+                                        <input
+                                            type="text"
+                                            value={x.unit ?? ''}
+                                            onChange={(e) => setExtra(x.id, { unit: e.target.value || undefined })}
+                                            placeholder={t('payback.cfg.unitAuto')}
+                                            className={inputCls}
+                                            style={inputStyle}
+                                        />
+                                    </label>
+                                    <label className="flex-1 min-w-0">
+                                        <span className="text-[10px] block mb-0.5" style={labelStyle}>
+                                            {t('payback.cfg.decimals')}
+                                        </span>
+                                        <NumField
+                                            value={x.decimals}
+                                            onChange={(v) =>
+                                                setExtra(x.id, {
+                                                    decimals:
+                                                        v === undefined
+                                                            ? undefined
+                                                            : Math.max(0, Math.min(4, Math.round(v))),
+                                                })
+                                            }
+                                            placeholder="0"
+                                        />
+                                    </label>
+                                </div>
+                            </div>
+                        ))}
+                        <button
+                            type="button"
+                            onClick={() => set({ extras: [...extras, { id: newId('x'), datapoint: '' }] })}
+                            data-aura-payback-add="extra"
+                            className="flex items-center gap-1 text-[11px] px-2 py-1 rounded-lg"
+                            style={{ color: 'var(--accent)', border: '1px dashed var(--app-border)' }}
+                        >
+                            <Plus size={12} /> {t('payback.cfg.addExtra')}
+                        </button>
+                        <Field label={t('payback.cfg.co2Factor')} hint={t('payback.cfg.co2FactorHint')}>
+                            <NumField
+                                value={o.co2Factor}
+                                onChange={(v) => set({ co2Factor: v })}
+                                placeholder="0,38"
+                                testId="co2Factor"
                             />
                         </Field>
-                    </SubGroup>
-                    <SubGroup title={t('payback.cfg.self')}>
-                        <p className={hintCls} style={hintStyle}>
-                            {t('payback.cfg.selfHint')}
-                        </p>
-                        {selfCounter ? (
-                            <CounterRow
-                                counter={selfCounter}
-                                onChange={(c) => set({ selfCounter: c })}
-                                onRemove={() => set({ selfCounter: undefined })}
-                                onPick={() => setPick({ kind: 'counter', slot: 'selfCounter', id: selfCounter.id })}
-                                placeholder=""
-                                testId="self"
-                            />
-                        ) : (
-                            <button
-                                type="button"
-                                onClick={() => set({ selfCounter: { id: 'self', datapoint: '' } })}
-                                className="flex items-center gap-1 text-[11px] px-2 py-1 rounded-lg"
-                                style={{ color: 'var(--accent)', border: '1px dashed var(--app-border)' }}
-                            >
-                                <Plus size={12} /> {t('payback.cfg.addSelf')}
-                            </button>
-                        )}
                     </SubGroup>
                 </ConfigSection>
 
@@ -665,6 +929,47 @@ export function PaybackConfig({
                         missing={missing}
                         onPickDp={(which) => setPick(which === 'price' ? { kind: 'price' } : { kind: 'feedIn' })}
                     />
+                </ConfigSection>
+
+                <ConfigSection title={t('cfg.section.behavior')} sectionKey="behavior">
+                    <SubGroup title={t('payback.cfg.adapter')}>
+                        <Toggle
+                            label={t('payback.cfg.publish')}
+                            hint={t('payback.cfg.publishHint')}
+                            on={o.publish === true}
+                            onChange={(v) => set({ publish: v || undefined })}
+                            testId="publish"
+                        />
+                        {o.publish === true && (
+                            <div className="space-y-0.5" data-aura-payback-publish-list>
+                                {PUBLISHED.map((key) => (
+                                    <p
+                                        key={key}
+                                        className="text-[10px] font-mono truncate"
+                                        style={{ color: 'var(--text-secondary)' }}
+                                    >
+                                        {NS}.payback.{config.id}.{key}
+                                        <span className="font-sans" style={{ opacity: 0.7 }}>
+                                            {' '}
+                                            – {t(`payback.cfg.state.${key}`)}
+                                        </span>
+                                    </p>
+                                ))}
+                            </div>
+                        )}
+                        <Toggle
+                            label={t('payback.cfg.track')}
+                            hint={t('payback.cfg.trackHint')}
+                            on={o.track === true}
+                            onChange={(v) => set({ track: v || undefined })}
+                            testId="track"
+                        />
+                        {o.track === true && (
+                            <p className={hintCls} style={hintStyle} data-aura-payback-track-status>
+                                {r.tracking ? t('payback.cfg.trackActive') : t('payback.cfg.trackWaiting')}
+                            </p>
+                        )}
+                    </SubGroup>
                 </ConfigSection>
             </div>
         </>
