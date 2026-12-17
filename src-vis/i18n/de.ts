@@ -3359,6 +3359,9 @@ export const de = {
     'payback.cfg.showReturn': 'Ertrag pro Jahr und Rendite',
     'payback.cfg.showWarnings': 'Hinweise',
     'payback.cfg.cardOnly': 'nur im Layout Karte',
+    'payback.ofTotal': 'von {total}',
+    'payback.dialExpected': 'bezahlt ca. {date}',
+    'payback.dialPaid': 'bezahlt seit {date}',
     'payback.evcc.found': 'evcc gefunden ({inst})',
     'payback.evcc.apply': 'Aus evcc übernehmen',
     'payback.evcc.hint':

@@ -9,7 +9,8 @@
  * widget says what to enter rather than "0 %". Plausibility hints (production below export,
  * a price in cent) are shown under the numbers with what to do about them.
  *
- * Layouts: default (bar, amount, date), card (adds energy, breakdown, return), compact (one row).
+ * Layouts: default (bar, amount, date), card (adds energy, breakdown, return), compact (one row),
+ * dial (the progress as a ring, percentage and amount in the middle).
  * Extra values (any datapoint, e.g. CO₂ from the inverter's adapter) and the CO₂ computed from
  * the production are shown under the breakdown in default and card.
  */
@@ -435,6 +436,102 @@ export function PaybackWidget({ config }: WidgetProps) {
                 </span>
             </div>
         ) : null;
+
+    // ── Dial: the progress as a ring, the amount in the middle ──────────────
+    if (layout === 'dial') {
+        const breakdown = showBreakdown && paysFeedIn;
+        const filled = r.ready ? Math.max(0, Math.min(1, r.progress ?? 0)) : 0;
+        const gross = (r.selfValue ?? 0) + (r.exportValue ?? 0);
+        const selfPart = breakdown && gross > 0 ? (r.selfValue ?? 0) / gross : 1;
+        // A 270° arc, open at the bottom; pathLength 100 makes the dash maths percentages.
+        const SWEEP = 75;
+        const arc = 'M 22.5 77.5 A 39 39 0 1 1 77.5 77.5';
+        const seg = (from: number, len: number, color: string, key: string) =>
+            len > 0 ? (
+                <path
+                    key={key}
+                    d={arc}
+                    pathLength={SWEEP}
+                    fill="none"
+                    stroke={color}
+                    strokeWidth={9}
+                    strokeLinecap="butt"
+                    strokeDasharray={`0 ${from} ${len} ${SWEEP}`}
+                    style={{ transition: 'stroke-dasharray 0.4s ease' }}
+                />
+            ) : null;
+        const done = filled * SWEEP;
+        const shortDate =
+            r.ready && r.paybackDate !== null
+                ? new Date(r.paybackDate).toLocaleDateString(locale, { month: '2-digit', year: 'numeric' })
+                : null;
+        return (
+            <div className="aura-widget-row flex flex-col h-full min-h-0" data-aura-payback="dial">
+                {header}
+                <div className="flex-1 min-h-0 flex flex-col items-center justify-center gap-1 pt-1">
+                    <svg
+                        viewBox="0 0 100 92"
+                        className="flex-1 min-h-0 w-full"
+                        preserveAspectRatio="xMidYMid meet"
+                        data-aura-payback-ring
+                    >
+                        <path
+                            d={arc}
+                            pathLength={SWEEP}
+                            fill="none"
+                            stroke="var(--app-border)"
+                            strokeWidth={9}
+                            strokeLinecap="butt"
+                        />
+                        {r.paidBack
+                            ? seg(0, SWEEP, 'var(--accent-green, #22c55e)', 'all')
+                            : breakdown
+                              ? [
+                                    seg(0, done * selfPart, PAYBACK_SELF_COLOR, 'self'),
+                                    seg(done * selfPart, done * (1 - selfPart), PAYBACK_EXPORT_COLOR, 'export'),
+                                ]
+                              : seg(0, done, 'var(--accent)', 'all')}
+                        <text
+                            x={50}
+                            y={50}
+                            textAnchor="middle"
+                            fontSize={17}
+                            fontWeight={600}
+                            fill={r.paidBack ? 'var(--accent-green, #22c55e)' : 'var(--text-primary)'}
+                            data-aura-payback-savings
+                        >
+                            {r.ready ? pct : '…'}
+                        </text>
+                        <text x={50} y={63} textAnchor="middle" fontSize={7.5} fill="var(--text-secondary)">
+                            {r.ready ? money(r.savings) : ''}
+                        </text>
+                        <text x={50} y={72} textAnchor="middle" fontSize={5.5} fill="var(--text-secondary)">
+                            {r.ready ? t('payback.ofTotal', { total: money(r.invested) }) : ''}
+                        </text>
+                        {showDate && (
+                            <text
+                                x={50}
+                                y={90}
+                                textAnchor="middle"
+                                fontSize={6.5}
+                                fill="var(--text-secondary)"
+                                data-aura-payback-date
+                            >
+                                {!r.ready
+                                    ? t('payback.waiting')
+                                    : r.paidBack
+                                      ? t('payback.dialPaid', { date: shortDate ?? '' })
+                                      : shortDate
+                                        ? t('payback.dialExpected', { date: shortDate })
+                                        : t('payback.notForeseeable')}
+                            </text>
+                        )}
+                    </svg>
+                    {warningBlock}
+                </div>
+            </div>
+        );
+    }
 
     // ── Compact: one row ─────────────────────────────────────────────────────
     if (layout === 'compact') {

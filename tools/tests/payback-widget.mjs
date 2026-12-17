@@ -154,6 +154,25 @@ check('extra value from its datapoint', /0[,.]334\s?€/.test(extra), extra);
 if (SHOTS)
     await page.screenshot({ path: join(SHOTS, '6-modes-extras.png'), clip: { x: 0, y: 0, width: 900, height: 520 } });
 
+// ── 7b. Dial: the ring with percentage and amount ───────────────────────────
+await show([
+    widget('w-dial', 'dial', full, { x: 0, y: 0, w: 10, h: 10 }),
+    widget('w-dial-paid', 'dial', { ...full, costs: [{ id: 'c', amount: 5000 }] }, { x: 11, y: 0, w: 10, h: 10 }),
+    widget('w-dial-setup', 'dial', {}, { x: 22, y: 0, w: 10, h: 10 }),
+]);
+const dials = page.locator('[data-aura-payback="dial"]');
+check(
+    'dial layout rendered twice (setup shows the checklist)',
+    (await dials.count()) === 2,
+    String(await dials.count()),
+);
+const dialPct = (await dials.first().locator('[data-aura-payback-savings]').textContent()) ?? '';
+check('dial shows the percentage', /^\d+\s?%$/.test(dialPct.trim()), dialPct);
+const dialDate = (await dials.first().locator('[data-aura-payback-date]').textContent()) ?? '';
+check('dial shows the date', /\d{4}/.test(dialDate), dialDate);
+check('dial ring has its arc segments', (await dials.first().locator('[data-aura-payback-ring] path').count()) >= 2);
+if (SHOTS) await page.screenshot({ path: join(SHOTS, '7-dial.png'), clip: { x: 0, y: 0, width: 1100, height: 520 } });
+
 // ── 7. Editor: the settings dialog with its sections and open markers ───────
 await page.evaluate(() =>
     window.__auraShot.showWidgets(

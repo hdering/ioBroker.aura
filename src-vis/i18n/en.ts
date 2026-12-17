@@ -3320,6 +3320,9 @@ export const en: Record<TranslationKey, string> = {
     'payback.cfg.showReturn': 'Yield per year and return',
     'payback.cfg.showWarnings': 'Hints',
     'payback.cfg.cardOnly': 'card layout only',
+    'payback.ofTotal': 'of {total}',
+    'payback.dialExpected': 'paid back about {date}',
+    'payback.dialPaid': 'paid back since {date}',
     'payback.evcc.found': 'evcc found ({inst})',
     'payback.evcc.apply': 'Take from evcc',
     'payback.evcc.hint':

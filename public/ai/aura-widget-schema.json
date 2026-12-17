@@ -21785,7 +21785,8 @@
       "layouts": [
         "default",
         "card",
-        "compact"
+        "compact",
+        "dial"
       ],
       "conditionSlots": [],
       "commonOptions": [
