@@ -242,6 +242,14 @@ export interface TimerEvent {
     conditions?: TimerEventConditions;
 }
 
+/** One value an event may write (#1110) — see TimerWidgetOptions.eventValues. */
+export interface TimerEventValueOption {
+    value: string; // written as the widget value: true/false, number or text
+    label?: string; // shown instead of the raw value
+    icon?: string; // icon on the button and in the event list
+    color?: string; // colour of the button and the badge
+}
+
 /** Conditions of a timer event (#1107): clauses with AND / OR and brackets as in ClauseList. */
 export interface TimerEventConditions {
     /** The clauses, as in the widget conditions; a datapoint without a value fails its clause. */
@@ -263,6 +271,13 @@ export interface TimerWidgetOptions {
     targetDp?: string; // datapoint written when an event fires (admin-set)
     value?: string; // value written (parsed to bool/number/string)
     allowEventValue?: boolean; // when true, frontend modal shows per-event value field (overrides widget value)
+    /**
+     * Values offered per event instead of the automatic choice (#1110): value = what is
+     * written, label/icon/color = how the event popup and the list show it. Empty =
+     * automatic from the target datapoint (on/off, its common.states or a number field).
+     */
+    eventValues?: TimerEventValueOption[];
+    eventValueFree?: boolean; // with eventValues: free input besides the list; off = only listed values, the adapter ignores others
     allowEventAnnounce?: boolean; // event popup offers an announcement per event; a timer may then run without targetDp (#918)
     allowEventConditions?: boolean; // event popup offers conditions per event, the adapter checks them (#1107)
     announceTarget?: 'device' | 'all'; // device (default) = where the event was saved, all = every device

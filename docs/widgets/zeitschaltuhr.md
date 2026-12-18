@@ -74,6 +74,9 @@ Frei plaziert in einer Zellenmatrix. Verfügbare Komponenten: `icon`, `master`, 
 | `extraTargetDps` | — | Weitere Ziel-DPs („+ Weiterer Datenpunkt“), bekommen denselben Wert — z. B. mehrere Thermostate |
 | `extraTargetDelays` | — | Verzögerung je weiterem Ziel-DP in ms nach dem Auslösen (Feld „+ s“, Knopf „staffeln“) — z. B. Rollläden nacheinander anlaufen lassen; Ausschalten der Uhr verwirft offene Schaltungen |
 | `value` | `true` | Wert beim Auslösen |
+| `allowEventValue` | `false` | Anwender setzt pro Ereignis einen eigenen Wert — siehe [Wert pro Ereignis](#wert-pro-ereignis) |
+| `eventValues` | — | **Werte zur Auswahl** („Werte festlegen…“): Wert · Beschriftung · Icon · Farbe; „Aus Datenpunkt übernehmen“ liest `common.states` |
+| `eventValueFree` | `false` | Zusätzlich freie Eingabe neben der Liste |
 | `reapplyOnStart` | `false` | Beim Adapterstart den Wert schreiben, der laut Plan gerade gilt — siehe [Plan erneut anwenden](#plan-erneut-anwenden) |
 
 Beim Auslöser-Typ **Zeitraum** schreibt der Scheduler am Ende den invertierten Wert (`true → false`, `42 → 0`, sonst leerer String).
@@ -233,6 +236,20 @@ Tipp auf einen Eintrag oder den **+ Ereignis**-Button öffnet das Modal. Schlie�
 | Astro | `event`, `offsetMin` | `sunrise` · `sunset` · `dawn` · `dusk` · `solarNoon` mit Offset in Minuten |
 | Einmalig | `iso` | feuert genau einmal, danach automatisch deaktiviert |
 | Zeitraum | `fromIso`, `toIso` | feuert am Start und am Ende (invertiert) |
+
+### Wert pro Ereignis
+
+Nur mit `allowEventValue`. Leer = `value`.
+
+| Ziel-DP / Einstellung | Auswahl im Editor |
+| --- | --- |
+| `eventValues` gesetzt | genau diese Werte als Knöpfe; mit `eventValueFree` zusätzlich ein Eingabefeld |
+| `boolean` | Ein · Aus |
+| mit `common.states` | die Zustände als Knöpfe + Eingabefeld |
+| `number` | Zahlenfeld mit Einheit, `min`/`max`/`step` |
+| sonst | Ein · Aus + Textfeld |
+
+Mit `eventValues` ohne `eventValueFree` schreibt der Adapter nur gelistete Werte; ein anderer Ereigniswert fällt auf `value` zurück. Die Ereignisliste zeigt Beschriftung, Icon und Farbe des Werts.
 
 ### Wochentage
 

@@ -54,6 +54,7 @@ export interface TimerConfigPayload {
     extraTargetDelays?: number[]; // ms after the trigger per extraTargetDps index (#974)
     value?: string; // widget-level: what to write (parsed bool/number/string)
     allowEventValue?: boolean; // when true, backend honors per-event ev.value overrides
+    allowedEventValues?: string[]; // with allowEventValue: only these per-event values are honored, others fall back to value (#1110)
     allowEventAnnounce?: boolean; // when true, backend announces ev.announce (#918)
     allowEventConditions?: boolean; // when true, backend checks ev.conditions at the event (#1107)
     announceTarget?: 'device' | 'all'; // device = ev.announceClients, all = every device

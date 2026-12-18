@@ -25,6 +25,7 @@ const {
     activeException,
     suppressedByException,
     filterPasses: timerFilterPasses,
+    eventBaseValue,
     lastDueWrite,
 } = require('./lib/timerException');
 const { handleAuthDiscovery, handleMcpRequest } = require('./lib/mcp/httpEndpoint');
@@ -6907,8 +6908,6 @@ class Aura extends utils.Adapter {
         const targets = this._timerTargets(payload);
         // Admin hasn't configured the target yet — unless the events only speak (#918).
         if (!timerHasWork(payload, targets)) return;
-        const widgetBaseValue = payload.value != null ? payload.value : 'true';
-        const allowEventValue = payload.allowEventValue === true;
 
         const holidays = await this._resolveSpecialDays(payload.holidaysDp);
         const vacation = await this._resolveSpecialDays(payload.vacationDp);
@@ -6995,9 +6994,9 @@ class Aura extends utils.Adapter {
                     }
                 }
 
-                // Per-event override only honored when admin opted in; empty string falls back too.
-                const evValue = allowEventValue && typeof ev.value === 'string' && ev.value !== '' ? ev.value : null;
-                const baseValue = evValue != null ? evValue : widgetBaseValue;
+                // Per-event override only honored when admin opted in and (#1110) the value is
+                // on the admin's list; empty string falls back too.
+                const baseValue = eventBaseValue(ev, payload);
 
                 let writeVal;
                 if (c.invert) {

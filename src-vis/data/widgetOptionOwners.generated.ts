@@ -69,6 +69,7 @@ export const WIDGET_OPTION_OWNERS: Readonly<Record<string, readonly string[]>> =
     entriesDp: ['enum'],
     entryDisplay: ['autolist'],
     errorDp: ['aircontrol', 'lock'],
+    eventValues: ['timer'],
     events: ['timer'],
     excludeIds: ['autolist', 'statusoverview'],
     exportCounter: ['payback'],

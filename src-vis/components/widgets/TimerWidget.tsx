@@ -34,9 +34,26 @@ import {
     ListFilter,
     Ban,
 } from 'lucide-react';
-import type { WidgetProps, TimerEvent, TimerWeekday, TimerTrigger, TimerAstroEvent } from '../../types';
+import type {
+    WidgetProps,
+    TimerEvent,
+    TimerWeekday,
+    TimerTrigger,
+    TimerAstroEvent,
+    TimerEventValueOption,
+} from '../../types';
 import { contentPositionClass } from '../../utils/widgetUtils';
-import { classifyTimerValue, effectiveEventValue } from '../../utils/timerValue';
+import {
+    allowedEventValues,
+    classifyTimerValue,
+    effectiveEventValue,
+    eventValueInput,
+    findTimerValueChoice,
+    parseTimerValue,
+    type TimerValueChoice,
+} from '../../utils/timerValue';
+import { AuraIcon } from '../common/AuraIcon';
+import { lucidePascalToIconify } from '../../utils/iconifyLoader';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { useSystemConfig } from '../../hooks/useSystemConfig';
 import {
@@ -66,6 +83,7 @@ import {
     parseTimerRun,
     summarizeTargets,
     timerTargets,
+    type TargetMeta,
     type TimerRun,
 } from '../../utils/timerStatus';
 import { CustomGridView } from './CustomGridView';
@@ -285,7 +303,21 @@ function TriggerIcon({ trigger, size = 12 }: { trigger: TimerTrigger; size?: num
  * A 'range' trigger fires the value at the start and its inverse at the end, so
  * a boolean range shows both icons.
  */
-function ValueBadge({ raw, isRange, iconOnly }: { raw: string; isRange?: boolean; iconOnly?: boolean }) {
+function ValueBadge({
+    raw,
+    isRange,
+    iconOnly,
+    choices,
+    meta,
+}: {
+    raw: string;
+    isRange?: boolean;
+    iconOnly?: boolean;
+    /** The admin's value list (#1110): a listed value shows its label, icon and colour. */
+    choices?: TimerValueChoice[];
+    /** The target's unit and states, so "21 °C" or "Komfort" instead of a bare number. */
+    meta?: TargetMeta;
+}) {
     const t = useT();
     const kind = classifyTimerValue(raw);
     const sz = iconOnly ? 12 : 11;
@@ -295,6 +327,38 @@ function ValueBadge({ raw, isRange, iconOnly }: { raw: string; isRange?: boolean
             <span className="flex items-center gap-0.5 shrink-0" title={t('timer.rangeSwitches')}>
                 <Power size={sz} style={{ color: 'var(--accent-green)' }} />
                 <PowerOff size={sz} style={{ color: 'var(--accent-red)' }} />
+            </span>
+        );
+    }
+
+    const choice = findTimerValueChoice(raw, choices);
+    if (choice && (choice.label || choice.icon || choice.color)) {
+        const color = choice.color || 'var(--text-secondary)';
+        const text = choice.label || raw;
+        const title = t('timer.setsValue', { value: choice.label ? `${choice.label} (${raw})` : raw });
+        const icon = choice.icon ? (
+            <AuraIcon
+                icon={choice.icon.includes(':') ? choice.icon : lucidePascalToIconify(choice.icon)}
+                width={iconOnly ? sz : 10}
+                height={iconOnly ? sz : 10}
+                style={{ color }}
+            />
+        ) : null;
+        if (iconOnly && icon)
+            return (
+                <span className="shrink-0 flex items-center" title={title}>
+                    {icon}
+                </span>
+            );
+        return (
+            <span
+                className="flex items-center gap-0.5 shrink-0 text-[9px] font-semibold rounded px-1 py-0.5 max-w-[80px]"
+                style={{ color, border: `1px solid ${choice.color || 'var(--app-border)'}` }}
+                title={title}
+                data-testid="timer-value-badge"
+            >
+                {icon}
+                <span className="truncate">{text}</span>
             </span>
         );
     }
@@ -321,14 +385,16 @@ function ValueBadge({ raw, isRange, iconOnly }: { raw: string; isRange?: boolean
         );
     }
 
-    // other: show the literal value that will be written
+    // other: the value that will be written, with the target's unit or state text (#1110)
+    const shown = meta ? formatTimerValue(parseTimerValue(raw), meta, t) : raw;
     return (
         <span
             className="shrink-0 text-[9px] font-medium rounded px-1 py-0.5 max-w-[64px] truncate"
             style={{ color: 'var(--text-secondary)', border: '1px solid var(--app-border)' }}
-            title={t('timer.setsValue', { value: raw })}
+            title={t('timer.setsValue', { value: shown === raw ? raw : `${shown} (${raw})` })}
+            data-testid="timer-value-badge"
         >
-            {raw}
+            {shown}
         </span>
     );
 }
@@ -467,6 +533,13 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
     };
     const targetValue = o.value as string | undefined;
     const allowEventValue = o.allowEventValue === true;
+    // The admin's value list (#1110); without free input the adapter honors only these.
+    const eventValueList = o.eventValues as TimerEventValueOption[] | undefined;
+    const eventValueFree = o.eventValueFree === true;
+    const allowedValues = useMemo(
+        () => (allowEventValue ? allowedEventValues(eventValueList, eventValueFree) : null),
+        [allowEventValue, eventValueList, eventValueFree],
+    );
     const allowEventAnnounce = o.allowEventAnnounce === true;
     const allowEventConditions = o.allowEventConditions === true;
     const announceTarget = o.announceTarget === 'all' ? 'all' : 'device';
@@ -599,6 +672,7 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
             extraTargetDelays: extraTargetDelays?.some((d) => d > 0) ? extraTargetDelays : undefined,
             value: targetValue,
             allowEventValue,
+            allowedEventValues: allowedValues ?? undefined,
             allowEventAnnounce: allowEventAnnounce || undefined,
             allowEventConditions: allowEventConditions || undefined,
             announceTarget: allowEventAnnounce ? announceTarget : undefined,
@@ -626,6 +700,7 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
         extraTargetDelays,
         targetValue,
         allowEventValue,
+        allowedValues,
         allowEventAnnounce,
         allowEventConditions,
         announceTarget,
@@ -706,7 +781,8 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
         nextRunId && showNextRun && masterEnabled ? parseTimerRun(live[nextRunId]?.val) : null;
     // Unit and value labels of the main target, so "21 °C" or "Komfort" instead of a bare number.
     const primaryTarget = targets[0] ?? '';
-    const targetMeta = useTimerTargetMeta(primaryTarget, showTargetState);
+    // Also read when events carry their own value: it labels the badges and picks the popup input (#1110).
+    const targetMeta = useTimerTargetMeta(primaryTarget, showTargetState || allowEventValue);
     const targetValues = showTargetState ? targets.map((id) => live[id]?.val) : [];
     const targetSummary =
         targetValues.length && targetValues.some((v) => v !== undefined && v !== null)
@@ -911,7 +987,9 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
                             </span>
                             {targets.length > 0 && (
                                 <ValueBadge
-                                    raw={effectiveEventValue(ev.value, targetValue, allowEventValue)}
+                                    raw={effectiveEventValue(ev.value, targetValue, allowEventValue, allowedValues)}
+                                    choices={eventValueList}
+                                    meta={targetMeta}
                                     isRange={ev.trigger.kind === 'range'}
                                 />
                             )}
@@ -1022,6 +1100,7 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
                     initial={editing === 'new' ? newEvent() : editing}
                     allowValue={allowEventValue && targets.length > 0}
                     defaultValue={targetValue}
+                    valueInput={eventValueInput(eventValueList, eventValueFree, targetMeta)}
                     announce={allowEventAnnounce ? { clientId, all: announceTarget === 'all' } : undefined}
                     allowConditions={allowEventConditions}
                     onSave={saveFromModal}
@@ -1209,7 +1288,9 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
                         {runMarker(ev.id)}
                         {targets.length > 0 && (
                             <ValueBadge
-                                raw={effectiveEventValue(ev.value, targetValue, allowEventValue)}
+                                raw={effectiveEventValue(ev.value, targetValue, allowEventValue, allowedValues)}
+                                choices={eventValueList}
+                                meta={targetMeta}
                                 isRange={ev.trigger.kind === 'range'}
                                 iconOnly
                             />
@@ -1335,7 +1416,14 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
                                     {runMarker(ev.id)}
                                     {targets.length > 0 && (
                                         <ValueBadge
-                                            raw={effectiveEventValue(ev.value, targetValue, allowEventValue)}
+                                            raw={effectiveEventValue(
+                                                ev.value,
+                                                targetValue,
+                                                allowEventValue,
+                                                allowedValues,
+                                            )}
+                                            choices={eventValueList}
+                                            meta={targetMeta}
                                             isRange={ev.trigger.kind === 'range'}
                                             iconOnly
                                         />

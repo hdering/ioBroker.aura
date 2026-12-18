@@ -85,6 +85,10 @@ export function parseTimerRun(raw: unknown): TimerRun | null {
 export interface TargetMeta {
     unit?: string;
     states?: Record<string, string>;
+    type?: string; // common.type — picks the value input of the event popup (#1110)
+    min?: number;
+    max?: number;
+    step?: number;
 }
 
 /** Boolean reading of a value: true/false, "true"/"false"; anything else null. */

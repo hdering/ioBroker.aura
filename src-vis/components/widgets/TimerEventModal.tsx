@@ -13,6 +13,9 @@ import { usePortalTarget, usePortalThemeVars } from '../../contexts/PortalTarget
 import { DateTimeInput } from '../common/DateTimeInput';
 import { useT, type TranslationKey } from '../../i18n';
 import { ClauseList, newClause } from '../config/ConditionEditor';
+import { AuraIcon } from '../common/AuraIcon';
+import { lucidePascalToIconify } from '../../utils/iconifyLoader';
+import { sameRawTimerValue, type EventValueInput } from '../../utils/timerValue';
 
 interface Props {
     initial: TimerEvent;
@@ -20,6 +23,8 @@ interface Props {
     allowValue?: boolean;
     /** Widget-level default value, shown as placeholder in the per-event field. */
     defaultValue?: string;
+    /** Buttons and free field of the per-event value (#1110) — the admin's list or derived from the target. */
+    valueInput?: EventValueInput;
     /** Admin opt-in (allowEventAnnounce, #918): an announcement per event. `all` = every device, else the one saving it. */
     announce?: { clientId: string; all: boolean };
     /** Admin opt-in (allowEventConditions, #1107): switch only when conditions hold. */
@@ -72,6 +77,10 @@ const inputStyle: React.CSSProperties = {
 const labelCls = 'text-[11px] block mb-1';
 const labelStyle: React.CSSProperties = { color: 'var(--text-secondary)' };
 
+function toIconifyId(name: string): string {
+    return name.includes(':') ? name : lucidePascalToIconify(name);
+}
+
 function minutesToHHMM(m: number): string {
     const h = Math.floor(m / 60);
     const mm = m % 60;
@@ -116,6 +125,7 @@ export function TimerEventModal({
     initial,
     allowValue,
     defaultValue,
+    valueInput,
     announce,
     allowConditions,
     onSave,
@@ -146,6 +156,22 @@ export function TimerEventModal({
     const t = event.trigger;
     const portal = usePortalTarget();
     const themeVars = usePortalThemeVars();
+    // Without valueInput (older callers) the popup keeps on/off + free text.
+    const choices = valueInput?.choices ?? [
+        { value: 'true', builtin: 'on' as const },
+        { value: 'false', builtin: 'off' as const },
+    ];
+    const freeInput = valueInput ? valueInput.free : 'text';
+    // On/off + free text is the classic hint; a list or a number field says what it offers.
+    const onOff = choices.length === 2 && choices.every((c) => 'builtin' in c && c.builtin);
+    const valueHintKey: TranslationKey =
+        onOff && freeInput !== 'number'
+            ? 'timer.valueHint'
+            : choices.length === 0
+              ? 'timer.valueHintNumber'
+              : freeInput
+                ? 'timer.valueHintChoicesFree'
+                : 'timer.valueHintChoices';
 
     // The frontend applies its theme as a CSS rule scoped to [data-aura-app="frontend"].
     // Portals rendered to document.body are OUTSIDE that scope, so we tag our root
@@ -424,45 +450,96 @@ export function TimerEventModal({
                             <label className={labelCls} style={labelStyle}>
                                 {tr('timer.valueOnFire')}
                             </label>
-                            {/* Ein / Aus quick-select — free text below still allowed */}
-                            <div className="flex gap-1.5 mb-1.5">
-                                {(
-                                    [
-                                        { v: 'true', label: 'timer.on', Icon: Power, color: 'var(--accent-green)' },
-                                        { v: 'false', label: 'common.off', Icon: PowerOff, color: 'var(--accent-red)' },
-                                    ] as const
-                                ).map(({ v, label, Icon, color }) => {
-                                    const active = (event.value ?? '').trim().toLowerCase() === v;
-                                    return (
-                                        <button
-                                            key={v}
-                                            onClick={() => patch({ value: active ? '' : v })}
-                                            className="flex-1 flex items-center justify-center gap-1 px-2 py-1.5 text-[11px] rounded-lg transition-colors"
-                                            style={{
-                                                background: active ? color : 'var(--app-bg)',
-                                                color: active ? '#fff' : 'var(--text-secondary)',
-                                                border: `1px solid ${active ? color : 'var(--app-border)'}`,
-                                            }}
-                                        >
-                                            <Icon size={12} /> {tr(label)}
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                            <input
-                                type="text"
-                                value={event.value ?? ''}
-                                onChange={(e) => patch({ value: e.target.value })}
-                                placeholder={
-                                    defaultValue
-                                        ? tr('timer.defaultValue', { value: defaultValue })
-                                        : tr('timer.valuePlaceholder')
-                                }
-                                className={inputCls}
-                                style={inputStyle}
-                            />
+                            {/* Buttons: the admin's list, the target's states or on/off (#1110) */}
+                            {choices.length > 0 && (
+                                <div className="flex flex-wrap gap-1.5 mb-1.5" data-testid="timer-value-choices">
+                                    {choices.map((c) => {
+                                        const active = sameRawTimerValue(event.value, c.value);
+                                        const color =
+                                            c.color ||
+                                            (c.builtin === 'on'
+                                                ? 'var(--accent-green)'
+                                                : c.builtin === 'off'
+                                                  ? 'var(--accent-red)'
+                                                  : 'var(--accent)');
+                                        const BuiltinIcon =
+                                            c.builtin === 'on' ? Power : c.builtin === 'off' ? PowerOff : null;
+                                        const label =
+                                            c.builtin === 'on'
+                                                ? tr('timer.on')
+                                                : c.builtin === 'off'
+                                                  ? tr('common.off')
+                                                  : c.label || c.value;
+                                        return (
+                                            <button
+                                                key={c.value}
+                                                onClick={() => patch({ value: active ? '' : c.value })}
+                                                className="flex-1 min-w-[72px] flex items-center justify-center gap-1 px-2 py-1.5 text-[11px] rounded-lg transition-colors"
+                                                style={{
+                                                    background: active ? color : 'var(--app-bg)',
+                                                    color: active ? '#fff' : 'var(--text-secondary)',
+                                                    border: `1px solid ${active ? color : 'var(--app-border)'}`,
+                                                }}
+                                                title={
+                                                    c.label && c.label !== c.value
+                                                        ? `${c.label} = ${c.value}`
+                                                        : undefined
+                                                }
+                                                aria-pressed={active}
+                                            >
+                                                {BuiltinIcon ? (
+                                                    <BuiltinIcon size={12} />
+                                                ) : c.icon ? (
+                                                    <AuraIcon icon={toIconifyId(c.icon)} width={12} height={12} />
+                                                ) : null}
+                                                <span className="truncate">{label}</span>
+                                            </button>
+                                        );
+                                    })}
+                                </div>
+                            )}
+                            {freeInput === 'number' && (
+                                <div className="flex items-center gap-1.5">
+                                    <input
+                                        type="number"
+                                        inputMode="decimal"
+                                        value={event.value ?? ''}
+                                        onChange={(e) => patch({ value: e.target.value })}
+                                        min={valueInput?.min}
+                                        max={valueInput?.max}
+                                        step={valueInput?.step ?? 'any'}
+                                        placeholder={
+                                            defaultValue
+                                                ? tr('timer.defaultValue', { value: defaultValue })
+                                                : tr('timer.valuePlaceholder')
+                                        }
+                                        className={inputCls}
+                                        style={inputStyle}
+                                        data-testid="timer-value-number"
+                                    />
+                                    {valueInput?.unit && (
+                                        <span className="text-xs shrink-0" style={{ color: 'var(--text-secondary)' }}>
+                                            {valueInput.unit}
+                                        </span>
+                                    )}
+                                </div>
+                            )}
+                            {freeInput === 'text' && (
+                                <input
+                                    type="text"
+                                    value={event.value ?? ''}
+                                    onChange={(e) => patch({ value: e.target.value })}
+                                    placeholder={
+                                        defaultValue
+                                            ? tr('timer.defaultValue', { value: defaultValue })
+                                            : tr('timer.valuePlaceholder')
+                                    }
+                                    className={inputCls}
+                                    style={inputStyle}
+                                />
+                            )}
                             <p className="text-[10px] mt-0.5" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
-                                {tr('timer.valueHint', { def: defaultValue ? ` (${defaultValue})` : '' })}
+                                {tr(valueHintKey, { def: defaultValue ? ` (${defaultValue})` : '' })}
                             </p>
                         </div>
                     )}

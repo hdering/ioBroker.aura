@@ -1,0 +1,103 @@
+// Values per timer event (#1110): what the event popup offers (the admin's list, or
+// derived from the target datapoint) and which per-event values count.
+//
+//   node tools/tests/timer-value-choices.mjs
+//
+// No dev server needed: the util is pure, so it is bundled with esbuild and run directly.
+import { build } from 'esbuild';
+import { pathToFileURL } from 'node:url';
+import { join } from 'node:path';
+import { mkdirSync, rmSync } from 'node:fs';
+
+const cache = join(process.cwd(), 'node_modules', '.cache');
+mkdirSync(cache, { recursive: true });
+const bundle = join(cache, `aura-timer-value-${process.pid}.mjs`);
+await build({
+    stdin: {
+        contents: "export * from './src-vis/utils/timerValue.ts';",
+        resolveDir: process.cwd(),
+        loader: 'ts',
+    },
+    bundle: true,
+    platform: 'node',
+    format: 'esm',
+    outfile: bundle,
+    logLevel: 'warning',
+});
+const V = await import(pathToFileURL(bundle).href);
+rmSync(bundle, { force: true });
+
+const results = [];
+const eq = (name, got, want) =>
+    results.push({
+        name,
+        ok: JSON.stringify(got) === JSON.stringify(want),
+        detail: `got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`,
+    });
+const values = (input) => input.choices.map((c) => c.value);
+
+// ── Automatic choice from the target ────────────────────────────────────────
+eq(
+    'boolean target: on/off, no free field',
+    (({ choices, free }) => ({ v: choices.map((c) => c.builtin), free }))(
+        V.eventValueInput(undefined, false, { type: 'boolean' }),
+    ),
+    { v: ['on', 'off'], free: null },
+);
+
+const thermostat = V.eventValueInput(undefined, false, { type: 'number', unit: '°C', min: 5, max: 30, step: 0.5 });
+eq('number target: no on/off buttons', thermostat.choices, []);
+eq(
+    'number target: number field with unit and range',
+    [thermostat.free, thermostat.unit, thermostat.min, thermostat.max, thermostat.step],
+    ['number', '°C', 5, 30, 0.5],
+);
+
+const mode = V.eventValueInput(undefined, false, { type: 'number', states: { 0: 'Auto', 1: 'Manuell', 2: 'Urlaub' } });
+eq(
+    'states: their entries as buttons',
+    mode.choices.map((c) => [c.value, c.label]),
+    [
+        ['0', 'Auto'],
+        ['1', 'Manuell'],
+        ['2', 'Urlaub'],
+    ],
+);
+eq('states on a number: free field stays a number field', mode.free, 'number');
+
+eq(
+    'unknown target (meta not loaded): on/off + text as before',
+    [values(V.eventValueInput(undefined, false, undefined)), V.eventValueInput(undefined, false, undefined).free],
+    [['true', 'false'], 'text'],
+);
+eq('string target without states: on/off + text', V.eventValueInput([], false, { type: 'string' }).free, 'text');
+
+// ── The admin's list ────────────────────────────────────────────────────────
+const list = [{ value: '21', label: 'Komfort' }, { value: '17', label: 'Eco' }, { value: ' ' }];
+eq('list wins over the target, blank rows dropped', values(V.eventValueInput(list, false, { type: 'boolean' })), [
+    '21',
+    '17',
+]);
+eq('list without free input: no free field', V.eventValueInput(list, false, { type: 'number' }).free, null);
+eq(
+    'list with free input on a number target: number field',
+    V.eventValueInput(list, true, { type: 'number' }).free,
+    'number',
+);
+
+// ── Which per-event values count ────────────────────────────────────────────
+eq('allowed: list without free input', V.allowedEventValues(list, false), ['21', '17']);
+eq('allowed: free input = no restriction', V.allowedEventValues(list, true), null);
+eq('allowed: no list = no restriction', V.allowedEventValues(undefined, false), null);
+eq('listed value is written', V.effectiveEventValue('17', '21', true, ['21', '17']), '17');
+eq('unlisted value falls back to the default', V.effectiveEventValue('true', '21', true, ['21', '17']), '21');
+eq('no list: any own value', V.effectiveEventValue('30', '21', true, null), '30');
+eq('21.0 matches 21', V.eventValueAllowed('21.0', ['21']), true);
+eq('21,5 matches 21.5 (decimal comma, as the adapter)', V.eventValueAllowed('21,5', ['21.5']), true);
+eq('find the list entry of a raw value', V.findTimerValueChoice('17.0', list)?.label, 'Eco');
+eq('no entry for an unlisted value', V.findTimerValueChoice('5', list), undefined);
+
+const failed = results.filter((r) => !r.ok);
+for (const r of results) console.log(`${r.ok ? '  ok ' : 'FAIL '} ${r.name}${r.ok ? '' : ` — ${r.detail}`}`);
+console.log(`timer-value-choices: ${results.length - failed.length}/${results.length} passed`);
+process.exit(failed.length ? 1 : 0);

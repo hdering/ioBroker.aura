@@ -7,7 +7,13 @@
 
 const assert = require('assert');
 const { parseSpecialDays } = require('../lib/specialDays');
-const { activeException, suppressedByException, lastDueWrite } = require('../lib/timerException');
+const {
+    activeException,
+    suppressedByException,
+    lastDueWrite,
+    eventBaseValue,
+    eventValueAllowed,
+} = require('../lib/timerException');
 
 let n = 0;
 const test = (name, fn) => {
@@ -152,6 +158,42 @@ test('disabled, one-shot and stale events are not restored', () => {
         ],
     };
     assert.strictEqual(lastDueWrite(p, new Date(2026, 9, 7, 12, 0), NONE, NONE, noAstro), null);
+});
+
+// ── Value list (#1110) ──────────────────────────────────────────────────────
+test('value list: a listed per-event value is written', () => {
+    const p = { value: '21', allowEventValue: true, allowedEventValues: ['21', '17', '5'] };
+    assert.strictEqual(eventBaseValue({ value: '17' }, p), '17');
+});
+
+test('value list: an unlisted per-event value falls back to the widget value', () => {
+    const p = { value: '21', allowEventValue: true, allowedEventValues: ['21', '17'] };
+    assert.strictEqual(eventBaseValue({ value: 'true' }, p), '21');
+    assert.strictEqual(eventBaseValue({ value: '30' }, p), '21');
+});
+
+test('value list: numbers compare as numbers, booleans case-insensitive', () => {
+    const p = { allowedEventValues: ['21', 'true', 'Eco'] };
+    assert.strictEqual(eventValueAllowed('21.0', p), true);
+    assert.strictEqual(eventValueAllowed('21,0', p), true);
+    assert.strictEqual(eventValueAllowed('TRUE', p), true);
+    assert.strictEqual(eventValueAllowed('eco', p), false);
+});
+
+test('value list: no list (or an empty one) allows everything', () => {
+    assert.strictEqual(eventValueAllowed('anything', {}), true);
+    assert.strictEqual(eventValueAllowed('anything', { allowedEventValues: [] }), true);
+    assert.strictEqual(eventBaseValue({ value: '30' }, { value: '21', allowEventValue: true }), '30');
+});
+
+test('value list: the exception restore uses the same rule', () => {
+    const p = {
+        ...heating,
+        allowedEventValues: ['21'],
+        events: [ev('morning', at(6, 0), { value: '18' })],
+    };
+    const w = lastDueWrite(p, new Date(2026, 9, 7, 12, 0), NONE, NONE, noAstro);
+    assert.strictEqual(w && w.baseValue, '21');
 });
 
 console.log(`timer-exception: ${n} tests passed`);

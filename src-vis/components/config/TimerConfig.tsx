@@ -7,7 +7,7 @@
  */
 import { useState } from 'react';
 import { Database, Plus, X } from 'lucide-react';
-import type { WidgetConfig } from '../../types';
+import type { TimerEventValueOption, WidgetConfig } from '../../types';
 import { DatapointPicker } from './DatapointPicker';
 import { IconPickerModal } from './IconPickerModal';
 import { lucidePascalToIconify } from '../../utils/iconifyLoader';
@@ -17,6 +17,7 @@ import { useT, type TranslationKey } from '../../i18n';
 import { VisibleFieldsSection } from './VisibleFieldsSection';
 import { Unavailable } from './Unavailable';
 import { AnnouncementOutputsEditor } from './AnnouncementOutputsEditor';
+import { TimerValueListEditor } from './TimerValueListEditor';
 import type { AnnouncementOutput } from '../../utils/announcements';
 
 /** A translation whose <b>…</b> parts render bold. */
@@ -512,6 +513,14 @@ export function TimerConfig({ config, onConfigChange }: Props) {
                                 />
                             </button>
                         </div>
+                        <Unavailable reason={allowEventValue ? undefined : t('cfg.timer.eventValuesFirst')}>
+                            <TimerValueListEditor
+                                values={o.eventValues as TimerEventValueOption[] | undefined}
+                                free={o.eventValueFree === true}
+                                targetDp={targetDp}
+                                onChange={(patch) => setOpts(patch)}
+                            />
+                        </Unavailable>
                         <div className="flex items-center justify-between pt-1">
                             <div className="min-w-0 pr-2">
                                 <p className="text-[11px]" style={{ color: 'var(--text-primary)' }}>

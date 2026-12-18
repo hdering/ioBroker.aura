@@ -2638,7 +2638,19 @@ export const WIDGET_OPTION_NOTES = {
                 'Der Adapter führt die Folge aus; ein neues Auslösen, Ausschalten oder Löschen der Uhr verwirft noch offene Schreibvorgänge.',
         },
         value: { description: 'Wert, den eine Schaltzeit ohne eigenen Wert schreibt.' },
-        allowEventValue: { description: 'Je Schaltzeit einen eigenen Wert erlauben.' },
+        allowEventValue: {
+            description:
+                'Je Schaltzeit einen eigenen Wert erlauben. Das Ereignis-Popup bietet ohne eventValues Knöpfe passend zum Ziel-DP an: Ein/Aus bei boolean, die Einträge aus common.states, ein Zahlenfeld mit Einheit bei number (#1110).',
+        },
+        eventValues: {
+            description:
+                'Werte, die das Ereignis-Popup je Schaltzeit anbietet (#1110), statt der Automatik aus dem Ziel-DP — z. B. beim Thermostat [{value:"21",label:"Komfort"},{value:"17",label:"Eco"}]. ' +
+                'value = geschriebener Wert (wie value: true/false, Zahl, Text), label/icon/color = Knopf und Badge in der Ereignisliste. Wirkt nur mit allowEventValue.',
+        },
+        eventValueFree: {
+            description:
+                'Mit eventValues zusätzlich freie Eingabe erlauben. Aus (Standard) = nur die gelisteten Werte; der Adapter ignoriert einen anderen events[].value und schreibt value.',
+        },
         allowEventConditions: {
             description:
                 'Je Schaltzeit Bedingungen erlauben (#1107): Abschnitt „Nur ausführen, wenn …“ im Ereignis-Popup (events[].conditions). Aus = vorhandene Bedingungen gelten nicht. ' +
