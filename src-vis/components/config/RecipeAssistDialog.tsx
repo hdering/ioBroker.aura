@@ -1133,7 +1133,7 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
         : '';
 
     // ── recipes, rooms, choices ─────────────────────────────────────────────────
-    const [chosenRecipes, setChosenRecipes] = useState<Set<string>>(() => new Set(['start']));
+    const [chosenRecipes, setChosenRecipes] = useState<Set<string>>(() => new Set());
     const [roomsOff, setRoomsOff] = useState<Set<string>>(() => new Set());
     const [picks, setPicks] = useState<Record<string, Record<string, string[]>>>({});
     const [slotsOff, setSlotsOff] = useState<Record<string, Set<string>>>({});
