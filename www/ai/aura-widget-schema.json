@@ -6689,6 +6689,29 @@
         }
       }
     },
+    "TimerEventValueOption": {
+      "type": "object",
+      "fields": {
+        "value": {
+          "type": "string",
+          "required": true,
+          "description": "written as the widget value: true/false, number or text"
+        },
+        "label": {
+          "type": "string",
+          "description": "shown instead of the raw value"
+        },
+        "icon": {
+          "type": "string",
+          "description": "icon on the button and in the event list"
+        },
+        "color": {
+          "type": "string",
+          "description": "colour of the button and the badge",
+          "color": true
+        }
+      }
+    },
     "CountdownDpKind": {
       "type": "string",
       "enum": [
@@ -21799,6 +21822,7 @@
         "card",
         "compact",
         "dial",
+        "history",
         "minimal"
       ],
       "conditionSlots": [],
@@ -26496,7 +26520,7 @@
         "allowEventValue": {
           "type": "boolean",
           "default": false,
-          "description": "Je Schaltzeit einen eigenen Wert erlauben."
+          "description": "Je Schaltzeit einen eigenen Wert erlauben. Das Ereignis-Popup bietet ohne eventValues Knöpfe passend zum Ziel-DP an: Ein/Aus bei boolean, die Einträge aus common.states, ein Zahlenfeld mit Einheit bei number (#1110)."
         },
         "announceNoDevices": {
           "type": "boolean",
@@ -26526,6 +26550,19 @@
           "type": "boolean",
           "default": true,
           "description": "Ob die Zeitschaltuhr aktiv ist."
+        },
+        "eventValueFree": {
+          "type": "boolean",
+          "default": false,
+          "description": "Mit eventValues zusätzlich freie Eingabe erlauben. Aus (Standard) = nur die gelisteten Werte; der Adapter ignoriert einen anderen events[].value und schreibt value."
+        },
+        "eventValues": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "ref": "TimerEventValueOption"
+          },
+          "description": "Werte, die das Ereignis-Popup je Schaltzeit anbietet (#1110), statt der Automatik aus dem Ziel-DP — z. B. beim Thermostat [{value:\"21\",label:\"Komfort\"},{value:\"17\",label:\"Eco\"}]. value = geschriebener Wert (wie value: true/false, Zahl, Text), label/icon/color = Knopf und Badge in der Ereignisliste. Wirkt nur mit allowEventValue."
         },
         "events": {
           "type": "array",
