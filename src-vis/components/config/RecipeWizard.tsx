@@ -8,7 +8,7 @@
  * Forms are registered here by name (`payback.system` …): a recipe names them, the code that
  * draws them ships with AURA (format 3).
  */
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Check, ChevronLeft, ChevronRight, Circle, Database, Plus, X } from 'lucide-react';
 import { useT } from '../../i18n';
 import {
@@ -22,6 +22,7 @@ import {
 } from '../../utils/dashboardRecipes';
 import type { RecipePage } from '../../utils/recipeWidgets';
 import { paybackMissing, type PaybackMissing, type PaybackOptions } from '../../utils/payback';
+import { getStateDirect } from '../../hooks/useIoBroker';
 import { DatapointPicker } from './DatapointPicker';
 import { EvccImport, Field, NumField, PaybackSystemFields } from './PaybackConfig';
 
@@ -184,12 +185,15 @@ function WizardSlot({
     res,
     lang,
     ctx,
+    values,
     onChoose,
 }: {
     slot: RecipeSlot;
     res: SlotResult | undefined;
     lang: string;
     ctx: RecipeContext;
+    /** Current values of counter slots (null = none); undefined while reading or for other slots. */
+    values?: Record<string, number | null>;
     onChoose: (ids: string[]) => void;
 }) {
     const t = useT();
@@ -243,7 +247,7 @@ function WizardSlot({
                                 onChange={() => toggle(row.id)}
                                 className="mt-0.5 shrink-0"
                             />
-                            <span className="min-w-0 flex flex-col">
+                            <span className="min-w-0 flex flex-col flex-1">
                                 <span className="truncate" style={{ color: 'var(--text-primary)' }}>
                                     {row.name}
                                 </span>
@@ -254,6 +258,22 @@ function WizardSlot({
                                     {row.id}
                                 </span>
                             </span>
+                            {values && row.id in values && (
+                                <span
+                                    className="shrink-0 text-[11px] tabular-nums"
+                                    style={{
+                                        color: counterAlive(values[row.id])
+                                            ? 'var(--text-secondary)'
+                                            : 'var(--accent-orange, #f59e0b)',
+                                    }}
+                                    data-aura-wizard-value={row.id}
+                                    data-alive={counterAlive(values[row.id]) ? 'true' : 'false'}
+                                >
+                                    {values[row.id] === null
+                                        ? t('recipeWizard.noValue')
+                                        : `${(values[row.id] as number).toLocaleString(lang, { maximumFractionDigits: 1 })}${unitOf(ctx, row.id)}`}
+                                </span>
+                            )}
                         </label>
                     );
                 })}
@@ -282,6 +302,89 @@ function WizardSlot({
             </div>
         </div>
     );
+}
+
+/** A lifetime counter that reads nothing or 0 counts nothing: not taken without asking. */
+function counterAlive(v: number | null | undefined): boolean {
+    return typeof v === 'number' && v > 0;
+}
+
+function unitOf(ctx: RecipeContext, id: string): string {
+    const u = ctx.objects[id]?.common?.unit;
+    return typeof u === 'string' && u ? ` ${u}` : '';
+}
+
+/** Slots that pick lifetime counters. */
+function isCounterSlot(slot: RecipeSlot): boolean {
+    return (Array.isArray(slot.need) ? slot.need : [slot.need]).some((n) => n.kind === 'meter');
+}
+
+/**
+ * The current values of the counter slots' candidates, read once. Found counters with no
+ * value (an adapter that does not run, objects copied from elsewhere) are swapped for live
+ * ones once per slot: else the page would show nothing and not say why.
+ */
+function useCounterValues(
+    stepSlots: RecipeSlot[],
+    results: SlotResult[],
+    choose: (slotId: string, ids: string[]) => void,
+): Record<string, number | null> | undefined {
+    const counterSlots = stepSlots.filter(isCounterSlot);
+    const ids = [
+        ...new Set(
+            counterSlots.flatMap((s) => {
+                const r = results.find((x) => x.slotId === s.id);
+                return [...(r?.candidates ?? []).map((c) => c.id), ...(r?.chosen ?? [])];
+            }),
+        ),
+    ].sort();
+    const key = ids.join('|');
+    const [values, setValues] = useState<{ key: string; map: Record<string, number | null> } | null>(null);
+    useEffect(() => {
+        let alive = true;
+        const list = key ? key.split('|') : [];
+        void Promise.all(list.map((id) => getStateDirect(id).catch(() => null))).then((states) => {
+            if (!alive) return;
+            const map: Record<string, number | null> = {};
+            states.forEach((st, i) => {
+                const v = st?.val;
+                const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() ? Number(v) : NaN;
+                map[list[i]] = Number.isFinite(n) ? n : null;
+            });
+            setValues((cur) => ({ key, map: { ...(cur?.map ?? {}), ...map } }));
+        });
+        return () => {
+            alive = false;
+        };
+    }, [key]);
+
+    const fixed = useRef(new Set<string>());
+    const map = values?.map;
+    useEffect(() => {
+        if (!map) return;
+        for (const slot of counterSlots) {
+            if (fixed.current.has(slot.id)) continue;
+            const r = results.find((x) => x.slotId === slot.id);
+            if (!r) continue;
+            const rows = [...r.candidates.map((c) => c.id), ...r.chosen];
+            if (rows.some((id) => !(id in map))) continue;
+            fixed.current.add(slot.id);
+            if (!r.chosen.length || r.chosen.every((id) => counterAlive(map[id]))) continue;
+            let keep = r.chosen.filter((id) => counterAlive(map[id]));
+            if (!keep.length) {
+                // The best live candidate, and for several the live ones of the same instance.
+                const live = r.candidates.filter((c) => counterAlive(map[c.id]));
+                if (!live.length) continue;
+                const inst = live[0].id.split('.').slice(0, 2).join('.');
+                keep = slot.many
+                    ? live.filter((c) => c.id.split('.').slice(0, 2).join('.') === inst).map((c) => c.id)
+                    : [live[0].id];
+            }
+            choose(slot.id, keep);
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [map]);
+    return map;
 }
 
 function nameOf(ctx: RecipeContext, id: string, lang: string): string {
@@ -360,6 +463,8 @@ export function RecipeWizardPanel({
     const slots = useMemo(() => recipe.sections.flatMap((s) => s.slots), [recipe]);
     const results = resolved.sections.flatMap((s) => s.slots);
     const opens = steps.map((s) => stepOpen(s, resolved, page));
+    const stepSlots = slots.filter((sl) => steps.some((st) => st.slots?.includes(sl.id)));
+    const counterValues = useCounterValues(stepSlots, results, choose);
 
     return (
         <div
@@ -443,6 +548,7 @@ export function RecipeWizardPanel({
                                     res={results.find((r) => r.slotId === id)}
                                     lang={lang}
                                     ctx={ctx}
+                                    values={isCounterSlot(slot) ? counterValues : undefined}
                                     onChoose={(ids) => choose(id, ids)}
                                 />
                             );

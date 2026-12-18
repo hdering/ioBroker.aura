@@ -3354,6 +3354,7 @@ export const en: Record<TranslationKey, string> = {
     'recipeWizard.nothingFound': 'Nothing found – please pick a datapoint.',
     'recipeWizard.addDp': 'Add datapoint',
     'recipeWizard.otherDp': 'Pick another datapoint',
+    'recipeWizard.noValue': 'no value',
     'recipeWizard.none': 'None',
     'payback.layout.value': 'Single value',
     'payback.layout.history': 'History',

@@ -359,6 +359,8 @@ export function computePayback(input: PaybackInput): PaybackResult {
     const noValue = counters.filter((c) => num(input.readings[c.id]) === null);
     if (noValue.length) warnings.push({ code: 'noValue', labels: noValue.map(counterLabel) });
 
+    // The investment is known from the cost items alone: shown while counters are still missing.
+    const costSum = (o.costs ?? []).reduce((s, c) => s + Math.max(0, num(c.amount) ?? 0), 0);
     const empty: PaybackResult = {
         missing,
         warnings,
@@ -373,7 +375,7 @@ export function computePayback(input: PaybackInput): PaybackResult {
         exportValue: null,
         runningCosts: null,
         savings: null,
-        invested: null,
+        invested: costSum > 0 ? costSum : null,
         progress: null,
         remaining: null,
         perYear: null,

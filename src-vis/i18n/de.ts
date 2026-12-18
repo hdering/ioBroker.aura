@@ -3393,6 +3393,7 @@ export const de = {
     'recipeWizard.nothingFound': 'Nichts gefunden – bitte einen Datenpunkt wählen.',
     'recipeWizard.addDp': 'Datenpunkt hinzufügen',
     'recipeWizard.otherDp': 'Anderen Datenpunkt wählen',
+    'recipeWizard.noValue': 'kein Wert',
     'recipeWizard.none': 'Keinen',
     'payback.layout.value': 'Einzelwert',
     'payback.layout.history': 'Verlauf',

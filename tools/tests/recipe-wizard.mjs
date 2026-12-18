@@ -89,6 +89,7 @@ const wiz = dlg.locator('[data-aura-wizard]');
 check('the template asks its own questions there', (await wiz.count()) === 1);
 const seen = {};
 const order = {};
+let prodValues = [];
 let evccFilled = [];
 let priceStepEvcc = -1;
 for (let i = 0; i < 10; i++) {
@@ -104,6 +105,11 @@ for (let i = 0; i < 10; i++) {
         .locator('[data-aura-wizard-candidate]')
         .evaluateAll((els) => els.map((e) => `${e.dataset.auraWizardCandidate}=${e.dataset.on}`));
     seen[title] = cands;
+    if (title === 'Erzeugung') {
+        prodValues = await dlg
+            .locator('[data-aura-wizard-value]')
+            .evaluateAll((els) => els.map((e) => `${e.dataset.auraWizardValue}=${e.dataset.alive}`));
+    }
     if (title.startsWith('Anlage')) {
         await dlg.locator('[data-aura-payback-field="startDate"]').fill('2015-05-01');
         await dlg.locator('[data-aura-payback-add="cost"]').click();
@@ -155,6 +161,12 @@ check(
     prod.join(' '),
 );
 const exp = seen['Einspeisezähler'] ?? [];
+check(
+    'production: values shown, a counter without value marked',
+    prodValues.includes('sehybrid.0.inverter.acEnergyWh=true') &&
+        prodValues.includes('solaredge.0.1184338.lifeTimeData=false'),
+    prodValues.join(' '),
+);
 check('evcc: its step comes first', order.evcc === 0, JSON.stringify(order));
 check(
     'evcc: prices and export taken',

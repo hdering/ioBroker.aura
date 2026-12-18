@@ -147,6 +147,8 @@ eq('unknown unit named', unknownUnit.warnings.find((w) => w.code === 'unitUnknow
 const noValue = computePayback({ options: base, readings: { ...readings, wr2: null }, now });
 eq('missing reading → not ready', noValue.ready, false);
 eq('missing reading named', noValue.warnings.find((w) => w.code === 'noValue')?.labels, ['WR2']);
+eq('missing reading: the investment is still known', noValue.invested, r.invested);
+eq('nothing entered: no investment', blank.invested, null);
 const young = computePayback({ options: { ...base, startDate: '2026-06-01' }, readings, now });
 eq('under a year → uncertain', codes(young).includes('uncertain'), true);
 const future = computePayback({ options: { ...base, startDate: '2027-06-01' }, readings, now });

@@ -523,11 +523,12 @@ export function PaybackWidget({ config }: WidgetProps) {
         const days = r.years === null ? null : Math.round(r.years * 365.25);
         let big = '–';
         let foot: [string, string] | null = null;
-        if (r.ready) {
-            if (show === 'invested') {
-                big = money(r.invested);
-                foot = [t('payback.kpi.start'), dayText(startMs)];
-            } else if (show === 'savings') {
+        if (show === 'invested') {
+            // Known from the cost items alone, also while counters are still missing.
+            big = money(r.invested);
+            foot = [t('payback.kpi.start'), dayText(startMs)];
+        } else if (r.ready) {
+            if (show === 'savings') {
                 big = money(r.savings);
                 foot = [t('payback.kpi.progress'), pct];
             } else if (show === 'remaining') {
