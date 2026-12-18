@@ -59,6 +59,7 @@ import { useGroupDefsStore } from '../../store/groupDefsStore';
 import { useConfigStore } from '../../store/configStore';
 import { usePopupConfigStore } from '../../store/popupConfigStore';
 import { loadConfigUntilComplete, applyRaw } from '../../utils/configLoader';
+import { markAdminConfigLoaded } from '../../utils/adminConfigLoaded';
 import { checkInstallation } from '../../utils/installGuard';
 import { useAdminPrefsStore } from '../../store/adminPrefsStore';
 import {
@@ -354,6 +355,7 @@ export function AdminLayout() {
             if (reloading) return;
             const result = await loadConfigUntilComplete(true);
             adminConfigLoadedRef.current = true;
+            markAdminConfigLoaded();
             // The loaded config is the base — nothing before it can be undone …
             resetEditHistory();
             // … except the steps a reload interrupted: they come back from IndexedDB

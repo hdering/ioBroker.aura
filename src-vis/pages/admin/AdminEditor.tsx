@@ -59,6 +59,7 @@ import { usePortalTarget } from '../../contexts/PortalTargetContext';
 import { Dashboard } from '../../components/layout/Dashboard';
 import { LayoutDrawer } from '../../components/layout/LayoutDrawer';
 import { FocusedWidgetContext } from '../../contexts/FocusedWidgetContext';
+import { useAdminConfigLoaded } from '../../utils/adminConfigLoaded';
 import { ScaleProvider, effectiveControlScale } from '../../contexts/UiScaleContext';
 import { useConfigStore } from '../../store/configStore';
 import { useCustomJs } from '../../hooks/useCustomJs';
@@ -1916,6 +1917,9 @@ export function AdminEditor() {
     // widget's tab and pulse-highlight the widget in the preview.
     const [searchParams] = useSearchParams();
     const [focusedWidgetId, setFocusedWidgetId] = useState<string | null>(null);
+    // The first config load replaces the navigation with the saved one (the tab
+    // edited last), so the link is applied again once it has finished (#1112).
+    const configLoaded = useAdminConfigLoaded();
     useEffect(() => {
         const layoutParam = searchParams.get('layout');
         const tabParam = searchParams.get('tab');
@@ -1932,7 +1936,7 @@ export function AdminEditor() {
             const tid = setTimeout(() => setFocusedWidgetId(null), 3500);
             return () => clearTimeout(tid);
         }
-    }, [searchParams, setActiveLayout, setActiveLayoutAndTab]);
+    }, [searchParams, configLoaded, setActiveLayout, setActiveLayoutAndTab]);
 
     const { frontend, updateFrontend } = useConfigStore();
     const guidelinesEnabled = frontend.guidelinesEnabled ?? false;
