@@ -122,7 +122,7 @@ export interface RecipeSlot {
 
 /**
  * One step of a recipe's wizard: a question at a time instead of every slot at once.
- * `form` names an input form of the assistant (`payback.system`, `payback.mode`,
+ * `form` names an input form of the assistant (`payback.evcc`, `payback.system`, `payback.mode`,
  * `payback.prices`, `payback.extras`) that writes the answers; `slots` lists the slots whose
  * datapoints are chosen in this step (found ones preselected). Both may be set: form first.
  */
@@ -134,6 +134,8 @@ export interface RecipeWizardStep {
     slots?: string[];
     /** Shown only when the answer at `answer` (dot path) is not one of `not`. */
     when?: { answer: string; not: unknown[] };
+    /** Shown only when this adapter has an enabled instance (`evcc`). */
+    adapter?: string;
 }
 
 export interface RecipeWizard {

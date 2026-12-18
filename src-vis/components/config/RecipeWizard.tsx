@@ -39,6 +39,10 @@ interface FormProps {
     answers: Answers;
     setAnswer: (key: string, patch: Record<string, unknown>) => void;
     page: RecipePage | undefined;
+    /** The datapoints a slot has chosen now. */
+    chosen: (slotId: string) => string[];
+    /** Choose the datapoints of a slot, as its own step would. */
+    choose: (slotId: string, ids: string[]) => void;
 }
 
 interface WizardForm {
@@ -87,12 +91,54 @@ function PaybackForm({
                 />
             )}
             {children}
-            <PaybackSystemFields o={o} set={set} missing={paybackMissing(main)} onPickDp={setPick} part={part} />
+            <PaybackSystemFields
+                o={o}
+                set={set}
+                // A price datapoint counts as entered: its value is read on the page, not here.
+                missing={paybackMissing(main, main.priceDp ? 1 : undefined, main.feedInDp ? 1 : undefined)}
+                onPickDp={setPick}
+                part={part}
+            />
+        </div>
+    );
+}
+
+/**
+ * First step when evcc runs: prices, feed-in tariff and export counter in one click. The
+ * counters go into the slots of their own steps (shown ticked there); counters the production
+ * step already found stay, evcc's PV meters are taken only when it found none.
+ */
+function PaybackEvccForm({ p }: { p: FormProps }) {
+    const o = (p.answers.payback ?? {}) as PaybackOptions;
+    const current: PaybackOptions = {
+        ...o,
+        producers: p.chosen('pv').map((id, i) => ({ id: `pv${i}`, datapoint: id })),
+    };
+    return (
+        <div className="flex flex-col gap-2.5" data-aura-wizard-form="evcc">
+            <EvccImport
+                o={current}
+                set={(patch) => p.setAnswer('payback', patch as Record<string, unknown>)}
+                onApply={(res) => {
+                    const { producers, exportCounter, ...rest } = res.patch;
+                    if (Object.keys(rest).length) p.setAnswer('payback', rest as Record<string, unknown>);
+                    if (producers?.length)
+                        p.choose(
+                            'pv',
+                            producers.map((c) => c.datapoint),
+                        );
+                    if (exportCounter?.datapoint) p.choose('export', [exportCounter.datapoint]);
+                }}
+            />
         </div>
     );
 }
 
 export const WIZARD_FORMS: Record<string, WizardForm> = {
+    'payback.evcc': {
+        render: (p) => <PaybackEvccForm p={p} />,
+        open: () => [],
+    },
     'payback.system': {
         render: (p) => <PaybackForm p={p} part="system" />,
         open: (page) => paybackOpen(page, ['startDate', 'costs']),
@@ -102,14 +148,7 @@ export const WIZARD_FORMS: Record<string, WizardForm> = {
         open: () => [],
     },
     'payback.prices': {
-        render: (p) => (
-            <PaybackForm p={p} part="prices">
-                <EvccImport
-                    o={(p.answers.payback ?? {}) as PaybackOptions}
-                    set={(patch) => p.setAnswer('payback', patch as Record<string, unknown>)}
-                />
-            </PaybackForm>
-        ),
+        render: (p) => <PaybackForm p={p} part="prices" />,
         open: (page) => paybackOpen(page, ['price', 'feedIn']),
     },
     'payback.extras': {
@@ -257,9 +296,14 @@ function nameOf(ctx: RecipeContext, id: string, lang: string): string {
 
 // ── the panel ─────────────────────────────────────────────────────────────────
 
-/** The steps that apply to these answers (`when`). */
-export function visibleSteps(recipe: DashboardRecipe, answers: Answers): RecipeWizardStep[] {
+/** The steps that apply to these answers (`when`) and this installation (`adapter`). */
+export function visibleSteps(
+    recipe: DashboardRecipe,
+    answers: Answers,
+    ctx: Pick<RecipeContext, 'instances'> | null | undefined,
+): RecipeWizardStep[] {
     return (recipe.wizard?.steps ?? []).filter((s) => {
+        if (s.adapter && !ctx?.instances.get(s.adapter)?.length) return false;
         if (!s.when) return true;
         const [key, ...path] = s.when.answer.split('.');
         let v: unknown = answers[key];
@@ -308,7 +352,7 @@ export function RecipeWizardPanel({
     choose: (slotId: string, ids: string[]) => void;
 }) {
     const t = useT();
-    const steps = visibleSteps(recipe, answers);
+    const steps = visibleSteps(recipe, answers, ctx);
     // The last place is the summary.
     const total = embedded ? Math.max(1, steps.length) : steps.length + 1;
     const at = Math.max(0, Math.min(step, total - 1));
@@ -381,7 +425,14 @@ export function RecipeWizardPanel({
                                 {recipeText(current.hint, lang)}
                             </p>
                         )}
-                        {current.form && WIZARD_FORMS[current.form]?.render({ answers, setAnswer, page })}
+                        {current.form &&
+                            WIZARD_FORMS[current.form]?.render({
+                                answers,
+                                setAnswer,
+                                page,
+                                chosen: (id) => results.find((r) => r.slotId === id)?.chosen ?? [],
+                                choose,
+                            })}
                         {(current.slots ?? []).map((id) => {
                             const slot = slots.find((s) => s.id === id);
                             if (!slot) return null;

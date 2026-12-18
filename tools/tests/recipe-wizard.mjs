@@ -88,6 +88,9 @@ check('page title names the page', /Amortisation/.test(pageTitle), pageTitle);
 const wiz = dlg.locator('[data-aura-wizard]');
 check('the template asks its own questions there', (await wiz.count()) === 1);
 const seen = {};
+const order = {};
+let evccFilled = [];
+let priceStepEvcc = -1;
 for (let i = 0; i < 10; i++) {
     if (await dlg.locator('[data-aura-recipe-phase="preview"]').count()) break;
     await page.evaluate((v) => window.__auraShot.mock(v), values);
@@ -106,12 +109,17 @@ for (let i = 0; i < 10; i++) {
         await dlg.locator('[data-aura-payback-add="cost"]').click();
         await dlg.locator('[data-aura-payback-field="costAmount"]').fill('18000');
     }
+    if (title.startsWith('Daten aus evcc')) {
+        order.evcc = i;
+        await dlg.locator('[data-aura-payback-evcc-apply]').click();
+        await page.waitForTimeout(1500);
+        evccFilled = await dlg
+            .locator('[data-aura-payback-evcc-filled]')
+            .evaluateAll((els) => els.map((e) => e.dataset.auraPaybackEvccFilled));
+    }
     if (title.startsWith('Strompreis')) {
-        const evcc = dlg.locator('[data-aura-payback-evcc-apply]');
-        if (await evcc.count()) {
-            await evcc.click();
-            await page.waitForTimeout(1500);
-        } else await dlg.locator('[data-aura-payback-field="price"]').fill('0,334');
+        priceStepEvcc = await dlg.locator('[data-aura-payback-evcc]').count();
+        if (order.evcc === undefined) await dlg.locator('[data-aura-payback-field="price"]').fill('0,334');
     }
     await page.waitForTimeout(400);
     if (out) await dlg.screenshot({ path: join(out, `wizard-${i}.png`) });
@@ -147,6 +155,18 @@ check(
     prod.join(' '),
 );
 const exp = seen['Einspeisezähler'] ?? [];
+check('evcc: its step comes first', order.evcc === 0, JSON.stringify(order));
+check(
+    'evcc: prices and export taken',
+    evccFilled.includes('price') && evccFilled.includes('export'),
+    evccFilled.join(' '),
+);
+check('evcc: not offered again with the prices', priceStepEvcc === 0, String(priceStepEvcc));
+check(
+    'evcc: export counter ticked in its own step',
+    exp.includes('evcc.0.status.Grid.ReturnEnergy=true'),
+    exp.join(' '),
+);
 check('export: AURA results not offered', !exp.some((c) => c.startsWith('aura.')), exp.join(' '));
 const tiles = await dlg
     .locator('[data-aura-recipe-preview] [data-aura-payback="value"] [data-aura-payback-value]')

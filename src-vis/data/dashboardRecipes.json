@@ -1624,6 +1624,19 @@
             },
             "steps": [
                 {
+                    "id": "evcc",
+                    "adapter": "evcc",
+                    "title": {
+                        "de": "Daten aus evcc",
+                        "en": "Data from evcc"
+                    },
+                    "hint": {
+                        "de": "evcc läuft bei dir. Ein Klick trägt Strompreis und Einspeisevergütung (auch dynamische Tarife) und den Einspeisezähler ein. Die Zähler siehst du danach in ihren Schritten angekreuzt. Ohne evcc einfach weiter.",
+                        "en": "evcc runs here. One click enters the electricity price and the feed-in tariff (dynamic tariffs too) and the export counter. The counters then show ticked in their steps. Without evcc just go on."
+                    },
+                    "form": "payback.evcc"
+                },
+                {
                     "id": "system",
                     "title": {
                         "de": "Anlage und Kosten",
@@ -1682,8 +1695,8 @@
                         "en": "Electricity price and tariff"
                     },
                     "hint": {
-                        "de": "Mit evcc genügt ein Klick. Sonst den Arbeitspreis von der Stromrechnung eintragen; hat er sich geändert, die früheren Preise darunter.",
-                        "en": "With evcc one click is enough. Otherwise enter the price per kWh from the bill; if it changed, the earlier prices below."
+                        "de": "Den Arbeitspreis von der Stromrechnung eintragen; hat er sich geändert, die früheren Preise darunter. Aus evcc übernommene Preise stehen schon hier.",
+                        "en": "Enter the price per kWh from the bill; if it changed, the earlier prices below. Prices taken from evcc are already here."
                     },
                     "form": "payback.prices"
                 },

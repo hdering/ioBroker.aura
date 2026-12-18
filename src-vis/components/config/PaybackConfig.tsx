@@ -634,7 +634,16 @@ export function PaybackSystemFields({
  * "Aus evcc übernehmen": shown when an evcc instance exists. Fills the prices, the export
  * counter and — where evcc's PV meters report energy — the production, and says what it did.
  */
-export function EvccImport({ o, set }: { o: PaybackOptions; set: (patch: Partial<PaybackOptions>) => void }) {
+export function EvccImport({
+    o,
+    set,
+    onApply,
+}: {
+    o: PaybackOptions;
+    set: (patch: Partial<PaybackOptions>) => void;
+    /** Takes the result instead of `set` (the page assistant puts the counters into its slots). */
+    onApply?: (res: EvccPaybackResult) => void;
+}) {
     const t = useT();
     const [instances, setInstances] = useState<string[]>([]);
     const [inst, setInst] = useState('');
@@ -669,7 +678,8 @@ export function EvccImport({ o, set }: { o: PaybackOptions; set: (patch: Partial
                 values[id] = (await getStateDirect(id).catch(() => null))?.val;
             }
             const res = evccPayback(inst, ids, values, o);
-            if (Object.keys(res.patch).length) set(res.patch);
+            if (onApply) onApply(res);
+            else if (Object.keys(res.patch).length) set(res.patch);
             setDone({ ...res, inst });
         } finally {
             setBusy(false);

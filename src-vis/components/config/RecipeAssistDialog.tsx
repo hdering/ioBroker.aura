@@ -1212,7 +1212,8 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
         0,
         pages.findIndex((p) => p.key === active?.key),
     );
-    const innerSteps = (p: PageDef | undefined) => (p?.recipe.wizard ? visibleSteps(p.recipe, answersOf(p)).length : 0);
+    const innerSteps = (p: PageDef | undefined) =>
+        p?.recipe.wizard ? visibleSteps(p.recipe, answersOf(p), ctx).length : 0;
     const goPage = (i: number, atEnd = false) => {
         const p = pages[i];
         if (!p) return;
