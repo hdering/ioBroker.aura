@@ -37,6 +37,7 @@ const {
     PAYBACK_REQUIRED,
     evccPayback,
     evccValueIds,
+    paybackSeries,
 } = await import(pathToFileURL(bundle).href);
 rmSync(bundle, { force: true });
 
@@ -379,6 +380,88 @@ eq(
     [evKeep.patch.producers, evKeep.patch.currency, evKeep.productionMissing],
     [undefined, undefined, false],
 );
+
+// ── History chart: the savings over time ─────────────────────────────────
+{
+    const D = 86_400_000;
+    const so = {
+        startDate: '2020-01-01',
+        costs: [{ id: 'a', amount: 10000 }],
+        producers: [{ id: 'pv', datapoint: 'pv.total' }],
+        exportCounter: { id: 'ex', datapoint: 'grid.export' },
+        price: 0.3,
+        feedIn: 0.1,
+    };
+    const sNow = new Date(2024, 0, 1).getTime();
+    const sRead = { pv: 40000, ex: 20000 };
+    const sr = computePayback({ options: so, readings: sRead, now: sNow });
+    const flat = paybackSeries(so, sr, sRead, {}, sNow);
+    eq('series: starts at 0 on the start day', flat.actual[0], [parseDay('2020-01-01'), 0]);
+    near('series: ends at the widget number', flat.actual.at(-1)[1], sr.savings);
+    eq('series: one point a month (48 + now)', flat.actual.length, 49);
+    near(
+        'series: no history = straight line (half time, half value)',
+        flat.actual[24][1],
+        sr.savings * ((flat.actual[24][0] - flat.actual[0][0]) / (sNow - flat.actual[0][0])),
+        1,
+    );
+    eq('series: no history named', flat.fromHistory, []);
+    eq(
+        'series: forecast runs from now to the payback day',
+        [flat.forecast[0][0], flat.forecast[1][0], flat.forecast[1][1]],
+        [sNow, sr.paybackDate, 10000],
+    );
+    eq('series: break-even = payback day', flat.breakEven, sr.paybackDate);
+    // All energy in the first year (history): the curve reaches its end value after a year.
+    const y1 = new Date(2021, 0, 1).getTime();
+    const hist = {
+        pv: [
+            [y1, 40000],
+            [sNow - D, 40000],
+        ],
+        ex: [
+            [y1, 20000],
+            [sNow - D, 20000],
+        ],
+    };
+    const early = paybackSeries(so, sr, sRead, hist, sNow);
+    near('series: history places the value (all earned in year one)', early.actual[12][1], sr.savings, 1);
+    eq('series: counters with history named', early.fromHistory, ['pv', 'ex']);
+    // Earlier price: the same kWh before the change are worth more → the curve rises faster early.
+    const so2 = { ...so, pricePeriods: [{ id: 'p', until: '2021-12-31', price: 0.6 }] };
+    const sr2 = computePayback({ options: so2, readings: sRead, now: sNow });
+    const priced = paybackSeries(so2, sr2, sRead, {}, sNow);
+    near('series: earlier prices — end still the widget number', priced.actual.at(-1)[1], sr2.savings);
+    eq('series: earlier prices weigh the early years more', priced.actual[24][1] > sr2.savings / 2 + 100, true);
+    // Paid back already: break-even in the past, no forecast.
+    const sr3 = computePayback({ options: { ...so, costs: [{ id: 'a', amount: 3000 }] }, readings: sRead, now: sNow });
+    const paid = paybackSeries({ ...so, costs: [{ id: 'a', amount: 3000 }] }, sr3, sRead, {}, sNow);
+    eq('series: paid back = no forecast', paid.forecast, []);
+    eq('series: break-even inside the curve', paid.breakEven > parseDay('2020-01-01') && paid.breakEven < sNow, true);
+    // Running costs pull the curve down.
+    const so4 = { ...so, yearlyCosts: 100 };
+    const sr4 = computePayback({ options: so4, readings: sRead, now: sNow });
+    near(
+        'series: running costs — end still the widget number',
+        paybackSeries(so4, sr4, sRead, {}, sNow).actual.at(-1)[1],
+        sr4.savings,
+    );
+    eq('series: not ready = null', paybackSeries(so, { ...sr, ready: false }, sRead, {}, sNow), null);
+    // A counter reset in the history (inverter swap) books nothing negative.
+    const reset = {
+        pv: [
+            [y1, 20000],
+            [y1 + 30 * D, 0],
+            [sNow - D, 20000],
+        ],
+    };
+    const rs = paybackSeries(so, sr, sRead, reset, sNow);
+    eq(
+        'series: a counter drop never makes the curve fall',
+        rs.actual.every((p, i) => i === 0 || p[1] >= rs.actual[i - 1][1] - 0.01),
+        true,
+    );
+}
 
 const failed = results.filter((x) => !x.ok);
 for (const x of results) console.log(`${x.ok ? 'ok  ' : 'FAIL'} ${x.name}${x.ok ? '' : ` — ${x.detail}`}`);

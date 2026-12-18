@@ -21799,6 +21799,7 @@
         "card",
         "compact",
         "dial",
+        "history",
         "minimal"
       ],
       "conditionSlots": [],

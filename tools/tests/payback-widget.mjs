@@ -173,6 +173,68 @@ check('dial shows the date', /\d{4}/.test(dialDate), dialDate);
 check('dial ring has its arc segments', (await dials.first().locator('[data-aura-payback-ring] path').count()) >= 2);
 if (SHOTS) await page.screenshot({ path: join(SHOTS, '7-dial.png'), clip: { x: 0, y: 0, width: 1100, height: 520 } });
 
+// ── 7c. History: the savings over the years, investment line, forecast ──────
+await page.evaluate((dp) => {
+    const s = window.__auraShot;
+    s.mockObject({
+        [dp.wr1]: { type: 'state', common: { name: 'WR1', type: 'number', unit: 'Wh' } },
+        [dp.exp]: { type: 'state', common: { name: 'Export', type: 'number', unit: 'Wh' } },
+        [dp.wr2]: {
+            type: 'state',
+            common: { name: 'WR2', type: 'number', unit: 'Wh', custom: { 'history.0': { enabled: true } } },
+        },
+    });
+    // WR2 logged since 2019, rising unevenly (more in summer).
+    const pts = [];
+    const from = new Date(2019, 0, 1).getTime();
+    const now = Date.now();
+    let v = 14000000;
+    for (let t = from; t < now; t += 86_400_000 * 7) {
+        const m = new Date(t).getMonth();
+        v += (m >= 3 && m <= 8 ? 180000 : 60000) * (35326400 / 60000000);
+        pts.push([t, Math.min(v, 35326400)]);
+    }
+    s.mockHistory({ [dp.wr2]: pts });
+}, DP);
+await show([
+    widget('w-hist', 'history', full, { x: 0, y: 0, w: 30, h: 13 }),
+    widget('w-hist-paid', 'history', { ...full, costs: [{ id: 'c', amount: 5000 }] }, { x: 31, y: 0, w: 20, h: 13 }),
+]);
+await page.waitForTimeout(1500);
+const hists = page.locator('[data-aura-payback="history"]');
+check('history layout rendered twice', (await hists.count()) === 2, String(await hists.count()));
+const h1 = hists.first();
+check('history: curve drawn', (await h1.locator('[data-aura-payback-chart-actual]').count()) === 1);
+check('history: investment line', (await h1.locator('[data-aura-payback-chart-invested]').count()) === 1);
+check(
+    'history: forecast dashed to the payback day',
+    (await h1.locator('[data-aura-payback-chart-forecast]').count()) === 1,
+);
+check('history: break-even marked', (await h1.locator('[data-aura-payback-chart-breakeven]').count()) === 1);
+check(
+    'history: partly estimated (only WR2 is logged)',
+    (await h1.locator('[data-aura-payback-chart-estimated]').count()) === 1,
+);
+const h2 = hists.nth(1);
+check('history paid back: no forecast', (await h2.locator('[data-aura-payback-chart-forecast]').count()) === 0);
+check(
+    'history paid back: break-even in the past',
+    (await h2.locator('[data-aura-payback-chart-breakeven]').count()) === 1,
+);
+const box = await h1.locator('[data-aura-payback-chart] svg').boundingBox();
+if (box) await page.mouse.move(box.x + box.width * 0.4, box.y + box.height * 0.5);
+await page.waitForTimeout(300);
+const tip =
+    (await h1
+        .locator('[data-aura-payback-chart-tip]')
+        .textContent()
+        .catch(() => '')) ?? '';
+check('history: hover shows month and amount', /\d{4}/.test(tip) && /€/.test(tip), tip);
+if (SHOTS)
+    await page.screenshot({ path: join(SHOTS, '7c-history.png'), clip: { x: 0, y: 60, width: 1280, height: 330 } });
+await page.mouse.move(0, 0);
+await page.evaluate(() => window.__auraShot.mockHistory(false));
+
 // ── 7. Editor: the settings dialog with its sections and open markers ───────
 await page.evaluate(() =>
     window.__auraShot.showWidgets(

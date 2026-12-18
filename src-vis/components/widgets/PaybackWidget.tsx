@@ -44,6 +44,7 @@ import {
     counterFactor,
     paybackCounters,
     paybackRequired,
+    paybackSeries,
     parseDay,
     type PaybackMissing,
     type PaybackOptions,
@@ -59,6 +60,7 @@ import {
     useHasHeaderItems,
 } from '../layout/HeaderSlotsContext';
 import { ListHeaderBox, LIST_TITLE_CLS } from '../layout/ListHeaderBox';
+import { PaybackHistoryChart, usePaybackHistory } from './PaybackChart';
 import { useScaledPx } from '../../contexts/UiScaleContext';
 import { useT, type TranslationKey } from '../../i18n';
 
@@ -247,7 +249,10 @@ function useTracked(widgetId: string | undefined, on: boolean): PaybackTracked |
  * widget and its editor (the editor's checklist shows the same hints). `widgetId` finds the
  * adapter's recording when the widget records (`track`).
  */
-export function usePayback(o: PaybackOptions, widgetId?: string): PaybackResult & { loading: boolean } {
+export function usePayback(
+    o: PaybackOptions,
+    widgetId?: string,
+): PaybackResult & { loading: boolean; readings: Record<string, number | null>; now: number } {
     const { connected, subscribe } = useIoBroker();
     const tracked = useTracked(widgetId, o.track === true);
     const counters = useMemo(() => paybackCounters(o), [o]);
@@ -312,7 +317,7 @@ export function usePayback(o: PaybackOptions, widgetId?: string): PaybackResult 
             tracked,
             now: minute * 60_000,
         });
-        return { ...result, loading };
+        return { ...result, loading, readings, now: minute * 60_000 };
     }, [counters, values, units, o, minute, tracked]);
 }
 
@@ -435,6 +440,11 @@ export function PaybackWidget({ config }: WidgetProps) {
     const lang = useConfigStore((s) => s.frontend.language) ?? 'de';
     const locale = lang === 'en' ? 'en-GB' : 'de-DE';
     const r = usePayback(o, sourceId ?? config.id);
+    const hist = usePaybackHistory(o, layout === 'history');
+    const series = useMemo(
+        () => (layout === 'history' ? paybackSeries(o, r, r.readings, hist.history, r.now) : null),
+        [layout, o, r, hist.history],
+    );
 
     const showTitle = o.showTitle !== false;
     const showIcon = o.showIcon !== false;
@@ -665,6 +675,51 @@ export function PaybackWidget({ config }: WidgetProps) {
                 </span>
             </div>
         ) : null;
+
+    // ── History: the savings over the years, the investment, the forecast ──
+    if (layout === 'history') {
+        const notReady = r.warnings.find((w) => w.code === 'startFuture' || w.code === 'noValue');
+        const estimated = series !== null && !hist.loading && series.fromHistory.length < paybackCounters(o).length;
+        return (
+            <div className="aura-widget-row flex flex-col h-full min-h-0" data-aura-payback="history">
+                {header}
+                {!r.ready || !series ? (
+                    <div
+                        className="flex-1 flex items-center justify-center text-xs"
+                        style={{ color: 'var(--text-secondary)' }}
+                    >
+                        {notReady ? paybackWarningText(notReady, t, r.price, r.feedIn) : t('payback.waiting')}
+                    </div>
+                ) : (
+                    <>
+                        <PaybackHistoryChart series={series} currency={cur} locale={locale} now={r.now} />
+                        {(showDate || estimated) && (
+                            <div
+                                className="flex items-center gap-2 text-xs pt-1 min-w-0"
+                                style={{ color: 'var(--text-secondary)' }}
+                            >
+                                {showDate && (
+                                    <span className="truncate" data-aura-payback-date>
+                                        {dateLine}
+                                    </span>
+                                )}
+                                {estimated && (
+                                    <span
+                                        className="ml-auto shrink-0"
+                                        title={t('payback.chart.estimatedHint')}
+                                        data-aura-payback-chart-estimated
+                                    >
+                                        {t('payback.chart.estimated')}
+                                    </span>
+                                )}
+                            </div>
+                        )}
+                        {warningBlock}
+                    </>
+                )}
+            </div>
+        );
+    }
 
     // ── Dial: the progress as a ring, the amount in the middle ──────────────
     if (layout === 'dial') {

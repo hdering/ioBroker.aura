@@ -1146,7 +1146,7 @@ console.log('payback page with its wizard (format 3)');
     const page = R.buildRecipePage(payback, res, ctx, grid, { answers });
     const paybacks = page.widgets.filter((w) => w.type === 'payback');
     const main = paybacks.find((w) => !w.options.sourceWidget);
-    eq('one widget holds the details, the others read it', paybacks.filter((w) => w.options.sourceWidget).length, 7);
+    eq('one widget holds the details, the others read it', paybacks.filter((w) => w.options.sourceWidget).length, 8);
     eq(
         'every tile points at that widget',
         paybacks.filter((w) => w.options.sourceWidget).every((w) => w.options.sourceWidget === main.id),

@@ -520,3 +520,128 @@ export function paybackCounterKey(o: PaybackOptions): string {
         ...paybackCounters(o).map((c) => [c.datapoint.trim(), c.unit ?? 'auto', num(c.startReading) ?? 0]),
     ]);
 }
+
+/** A counter's history in kWh, oldest first: [ms, reading]. */
+export type PaybackHistory = Record<string, [number, number][]>;
+
+export interface PaybackSeries {
+    /** Savings so far (net of running costs) at each point, from the start up to now. */
+    actual: [number, number][];
+    /** The forecast from now to the payback day; empty once paid back or when never. */
+    forecast: [number, number][];
+    invested: number;
+    /** The day the savings crossed (or will cross) the investment; null = not foreseeable. */
+    breakEven: number | null;
+    /** Counters whose shape over time came from a history adapter (the rest: a straight line). */
+    fromHistory: string[];
+}
+
+/**
+ * The savings over time, for the history chart: what the system had saved at each month since
+ * the start, and the forecast to the payback day.
+ *
+ * Its end is exactly the widget's number (`result`): the history only says WHEN the value was
+ * earned. Each stretch's energy (from the counters' history, read between the logged points) is
+ * valued with the price of that stretch — earlier prices included — and its share of the whole
+ * places the curve. A counter without history counts as rising evenly from the start (a straight
+ * line), and what the corrections add is spread evenly over the time too.
+ */
+export function paybackSeries(
+    o: PaybackOptions,
+    result: PaybackResult,
+    readings: Record<string, number | null>,
+    history: PaybackHistory,
+    now = Date.now(),
+): PaybackSeries | null {
+    const start = parseDay(o.startDate);
+    if (!result.ready || start === null || now <= start || result.invested === null || result.savings === null) {
+        return null;
+    }
+    const span = now - start;
+    const counters = paybackCounters(o);
+    const fromHistory: string[] = [];
+
+    // Each counter's anchors: its start reading, the logged readings in between, the reading now.
+    const anchors = new Map<string, [number, number][]>();
+    for (const c of counters) {
+        const logged = (history[c.id] ?? [])
+            .filter(([ts, v]) => ts > start && ts < now && Number.isFinite(v))
+            .sort((a, b) => a[0] - b[0]);
+        if (logged.length) fromHistory.push(c.id);
+        anchors.set(c.id, [[start, num(c.startReading) ?? 0], ...logged, [now, num(readings[c.id]) ?? 0]]);
+    }
+    const readingAt = (id: string, t: number): number => {
+        const a = anchors.get(id)!;
+        let i = 1;
+        while (i < a.length - 1 && a[i][0] < t) i++;
+        const [t0, v0] = a[i - 1];
+        const [t1, v1] = a[i];
+        return t1 <= t0 ? v1 : v0 + ((v1 - v0) * (t - t0)) / (t1 - t0);
+    };
+
+    // Points: every month's first day (every week under half a year), and now.
+    const times: number[] = [start];
+    const d = new Date(start);
+    const weekly = span < 183 * DAY_MS;
+    for (;;) {
+        if (weekly) d.setDate(d.getDate() + 7);
+        else d.setMonth(d.getMonth() + 1, 1);
+        if (d.getTime() >= now) break;
+        times.push(d.getTime());
+    }
+    times.push(now);
+
+    const prodCorr = num(o.productionCorrection) ?? 0;
+    const expCorr = num(o.exportCorrection) ?? 0;
+    const energyAt = (t: number) => {
+        const share = (t - start) / span;
+        const r: Record<string, number | null> = {};
+        for (const c of counters) r[c.id] = readingAt(c.id, t);
+        return paybackEnergy({ ...o, productionCorrection: prodCorr * share, exportCorrection: expCorr * share }, r);
+    };
+
+    // What each stretch earned at its own prices; a counter that went down books nothing.
+    const periods = validPeriods(o);
+    const mode = o.feedInMode ?? 'tariff';
+    const price = result.price ?? 0;
+    const feedIn = mode === 'tariff' ? (result.feedIn ?? 0) : 0;
+    const earned: number[] = [0];
+    let prev = energyAt(start);
+    let total = 0;
+    for (let i = 1; i < times.length; i++) {
+        const e = energyAt(times[i]);
+        const p = averagePrice(periods, 'price', price, times[i - 1], times[i]) ?? price;
+        const f = mode === 'tariff' ? (averagePrice(periods, 'feedIn', feedIn, times[i - 1], times[i]) ?? feedIn) : 0;
+        total += Math.max(0, e.self - prev.self) * p + Math.max(0, e.exported - prev.exported) * f;
+        earned.push(total);
+        prev = e;
+    }
+
+    const gross = (result.selfValue ?? 0) + (result.exportValue ?? 0);
+    const yearly = Math.max(0, num(o.yearlyCosts) ?? 0);
+    const actual = times.map((t, i): [number, number] => {
+        const share = total > 0 ? earned[i] / total : (t - start) / span;
+        return [t, gross * share - (yearly * (t - start)) / (YEAR_DAYS * DAY_MS)];
+    });
+    // The last point is the widget's number, exactly.
+    actual[actual.length - 1] = [now, result.savings];
+
+    const invested = result.invested;
+    let breakEven: number | null = null;
+    for (let i = 1; i < actual.length; i++) {
+        const [t0, v0] = actual[i - 1];
+        const [t1, v1] = actual[i];
+        if (v0 < invested && v1 >= invested) {
+            breakEven = t0 + ((invested - v0) / (v1 - v0)) * (t1 - t0);
+            break;
+        }
+    }
+    if (breakEven === null && actual[0][1] >= invested) breakEven = start;
+
+    const forecast: [number, number][] = [];
+    if (breakEven === null && result.paybackDate !== null && result.paybackDate > now) {
+        breakEven = result.paybackDate;
+        forecast.push([now, result.savings], [result.paybackDate, invested]);
+    }
+    return { actual, forecast, invested, breakEven, fromHistory };
+}

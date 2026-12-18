@@ -182,7 +182,7 @@ check(
     check2.sec === 'Energie' && check2.tab === 'Amortisation',
     JSON.stringify(check2),
 );
-check('created: tiles point at the new widget', check2.linkedOk && check2.linked === 7);
+check('created: tiles point at the new widget', check2.linkedOk && check2.linked === 8);
 check(
     'created: counters bound',
     JSON.stringify(check2.producers) === '["sehybrid.0.inverter.acEnergyWh","sehybrid.1.inverter.acEnergyWh"]',

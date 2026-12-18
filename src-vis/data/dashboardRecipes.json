@@ -1919,6 +1919,21 @@
                 "header": false,
                 "slots": [
                     {
+                        "id": "curve",
+                        "label": {
+                            "de": "Amortisationsverlauf",
+                            "en": "Payback over time"
+                        },
+                        "need": {
+                            "kind": "none"
+                        },
+                        "widget": "payback",
+                        "layout": "history",
+                        "sourceSlot": "main",
+                        "span": 6,
+                        "height": 300
+                    },
+                    {
                         "id": "pv-months",
                         "label": {
                             "de": "Erzeugung und Einspeisung pro Monat",
