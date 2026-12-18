@@ -1622,10 +1622,14 @@ function widths(spans: number[], cols: number): number[] {
     const total = spans.reduce((a, b) => a + b, 0);
     const scale = Math.min(BAND_SHARES / total, 1.5);
     const fills = total * scale >= BAND_SHARES - 1e-6;
+    // Round the edges, not each width: the same shares end in the same column in every row
+    // (a 3-share card lines up with two 1.5-share tiles above it, also with an odd column count).
     let used = 0;
+    let shares = 0;
     return spans.map((s, i) => {
         if (fills && i === spans.length - 1) return cols - used;
-        const w = Math.max(2, Math.round(((s * scale) / BAND_SHARES) * cols));
+        shares += s * scale;
+        const w = Math.max(2, Math.round((shares / BAND_SHARES) * cols) - used);
         used += w;
         return w;
     });
