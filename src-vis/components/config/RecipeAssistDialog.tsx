@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
     AlertTriangle,
     BatteryLow,
@@ -291,13 +291,15 @@ function SlotRow({
 }
 
 /** A small status mark: found (green), check it (yellow), missing (orange). */
-function StatusPill({ tone, text, title }: { tone: 'ok' | 'warn' | 'miss'; text: string; title?: string }) {
+function StatusPill({ tone, text, title }: { tone: 'ok' | 'warn' | 'miss' | 'info'; text: string; title?: string }) {
     const color =
-        tone === 'ok'
-            ? 'var(--accent-green, #22c55e)'
-            : tone === 'warn'
-              ? 'var(--accent-yellow, #eab308)'
-              : 'var(--accent-orange, #f59e0b)';
+        tone === 'info'
+            ? 'var(--text-secondary)'
+            : tone === 'ok'
+              ? 'var(--accent-green, #22c55e)'
+              : tone === 'warn'
+                ? 'var(--accent-yellow, #eab308)'
+                : 'var(--accent-orange, #f59e0b)';
     return (
         <span
             className="shrink-0 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium"
@@ -318,12 +320,15 @@ function PageHeader({
     name,
     summary,
     wizard,
+    pills,
 }: {
     icon: LucideIcon;
     over: string;
     name: string;
     summary: Record<'found' | 'ambiguous' | 'missing', number>;
     wizard: boolean;
+    /** Replaces the found/check/missing pills (the preview shows its own). */
+    pills?: ReactNode;
 }) {
     const t = useT();
     return (
@@ -347,18 +352,22 @@ function PageHeader({
                 </div>
             </div>
             <div className="flex-1" />
-            {!wizard && (
-                <div className="flex items-center gap-1.5 flex-wrap justify-end">
-                    {summary.found > 0 && (
-                        <StatusPill tone="ok" text={t('recipeAssist.sumFound', { n: summary.found })} />
-                    )}
-                    {summary.ambiguous > 0 && (
-                        <StatusPill tone="warn" text={t('recipeAssist.sumCheck', { n: summary.ambiguous })} />
-                    )}
-                    {summary.missing > 0 && (
-                        <StatusPill tone="miss" text={t('recipeAssist.sumMissing', { n: summary.missing })} />
-                    )}
-                </div>
+            {pills ? (
+                <div className="flex items-center gap-1.5 flex-wrap justify-end">{pills}</div>
+            ) : (
+                !wizard && (
+                    <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                        {summary.found > 0 && (
+                            <StatusPill tone="ok" text={t('recipeAssist.sumFound', { n: summary.found })} />
+                        )}
+                        {summary.ambiguous > 0 && (
+                            <StatusPill tone="warn" text={t('recipeAssist.sumCheck', { n: summary.ambiguous })} />
+                        )}
+                        {summary.missing > 0 && (
+                            <StatusPill tone="miss" text={t('recipeAssist.sumMissing', { n: summary.missing })} />
+                        )}
+                    </div>
+                )
             )}
         </div>
     );
@@ -1691,40 +1700,109 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
                                     </div>
                                 )}
                                 {phase === 'preview' && (
-                                    <div className="flex flex-col gap-1" style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
+                                    <div className="flex flex-col gap-2" style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
+                                        {active && (
+                                            <PageHeader
+                                                icon={
+                                                    active.recipe.kind === 'room'
+                                                        ? House
+                                                        : (RECIPE_ICON[active.recipe.id] ?? LayoutGrid)
+                                                }
+                                                over={`${t('recipeAssist.pageN', { n: pageIdx + 1, total: pages.length })}${
+                                                    active.recipe.group
+                                                        ? ` · ${recipeText(active.recipe.group.title, lang)}`
+                                                        : ''
+                                                }`}
+                                                name={activePage?.name ?? ''}
+                                                summary={active.resolved.summary}
+                                                wizard={!!active.recipe.wizard}
+                                                pills={
+                                                    <>
+                                                        <StatusPill
+                                                            tone={activePage?.widgets.length ? 'ok' : 'miss'}
+                                                            text={t('recipeAssist.previewWidgets', {
+                                                                n: activePage?.widgets.length ?? 0,
+                                                            })}
+                                                        />
+                                                        <StatusPill
+                                                            tone="info"
+                                                            text={t('recipeAssist.previewGrid', {
+                                                                cols: grid.cols,
+                                                                rows: grid.rows,
+                                                            })}
+                                                            title={t('recipeAssist.preview', {
+                                                                cols: grid.cols,
+                                                                rows: grid.rows,
+                                                            })}
+                                                        />
+                                                        {activePage?.overflow && (
+                                                            <StatusPill
+                                                                tone="warn"
+                                                                text={t('recipeAssist.overflowPill', {
+                                                                    rows: activePage.rowsUsed,
+                                                                })}
+                                                                title={t('recipeAssist.overflow', {
+                                                                    rows: activePage.rowsUsed,
+                                                                })}
+                                                            />
+                                                        )}
+                                                    </>
+                                                }
+                                            />
+                                        )}
                                         <div
-                                            className="text-xs flex items-center gap-2"
-                                            style={{ color: 'var(--text-secondary)' }}
+                                            className="rounded-xl flex flex-col overflow-hidden"
+                                            style={{
+                                                flex: 1,
+                                                minHeight: 0,
+                                                background: 'var(--app-surface)',
+                                                border: '1px solid var(--app-border)',
+                                            }}
+                                            data-aura-recipe-preview-card
                                         >
-                                            {t('recipeAssist.preview', { cols: grid.cols, rows: grid.rows })}
-                                            {activePage?.overflow && (
-                                                <span style={{ color: 'var(--accent-yellow)' }}>
-                                                    {t('recipeAssist.overflow', { rows: activePage.rowsUsed })}
-                                                </span>
-                                            )}
-                                        </div>
-                                        <div
-                                            className="overflow-auto rounded-lg"
-                                            style={{ ...inputStyle, flex: 1, minHeight: 0 }}
-                                        >
-                                            {activePage && active && ctx && !activePage.widgets.length ? (
-                                                <div
-                                                    className="flex flex-col gap-2 p-4 text-xs"
+                                            <div
+                                                className="flex items-center gap-2 px-3 py-2"
+                                                style={{
+                                                    borderBottom: '1px solid var(--app-border)',
+                                                    background: 'var(--app-bg)',
+                                                }}
+                                            >
+                                                <span
+                                                    className="text-[11px] font-semibold uppercase tracking-wide"
                                                     style={{ color: 'var(--text-secondary)' }}
-                                                    data-aura-recipe-empty
                                                 >
-                                                    <span className="text-sm" style={{ color: 'var(--text-primary)' }}>
-                                                        {t('recipeAssist.pageEmpty')}
-                                                    </span>
-                                                    <SearchedFor
-                                                        slots={active.recipe.sections.flatMap((sec) => sec.slots)}
-                                                        ctx={ctx}
-                                                        title={t('recipeAssist.looked.titlePage')}
-                                                    />
-                                                </div>
-                                            ) : (
-                                                activePage && <RecipePagePreview page={activePage} grid={grid} />
-                                            )}
+                                                    {t('recipeAssist.phase.preview')}
+                                                </span>
+                                                <span
+                                                    className="text-[11px] flex-1 truncate"
+                                                    style={{ color: 'var(--text-secondary)' }}
+                                                >
+                                                    {t('recipeAssist.previewHint')}
+                                                </span>
+                                            </div>
+                                            <div className="overflow-auto p-3" style={{ flex: 1, minHeight: 0 }}>
+                                                {activePage && active && ctx && !activePage.widgets.length ? (
+                                                    <div
+                                                        className="flex flex-col gap-2 p-1 text-xs"
+                                                        style={{ color: 'var(--text-secondary)' }}
+                                                        data-aura-recipe-empty
+                                                    >
+                                                        <span
+                                                            className="text-sm"
+                                                            style={{ color: 'var(--text-primary)' }}
+                                                        >
+                                                            {t('recipeAssist.pageEmpty')}
+                                                        </span>
+                                                        <SearchedFor
+                                                            slots={active.recipe.sections.flatMap((sec) => sec.slots)}
+                                                            ctx={ctx}
+                                                            title={t('recipeAssist.looked.titlePage')}
+                                                        />
+                                                    </div>
+                                                ) : (
+                                                    activePage && <RecipePagePreview page={activePage} grid={grid} />
+                                                )}
+                                            </div>
                                         </div>
                                     </div>
                                 )}
