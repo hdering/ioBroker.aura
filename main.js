@@ -753,6 +753,14 @@ function isConfirmedValue(id, state, namespace) {
     return id.startsWith(`${namespace}.`) || id.startsWith('0_userdata.') || id.startsWith('javascript.');
 }
 
+/**
+ * Own datapoints (relative ids) that are settings or data, not commands with a
+ * handler of their own: an unacknowledged write is confirmed as it is. The rest
+ * of Aura's writable states are relays the adapter or a client clears itself.
+ */
+const OWN_ACK_ON_WRITE =
+    /^(?:config\.themeMode\.(?:frontend|adminUi)|admin\.pinHash|timers\.[^.]+\.(?:config|enabled)|clients\.[^.]+\.(?:speech\.(?:muted|volume|lastResult)|info\.userAgent))$/;
+
 /** Upstream must answer the WebSocket upgrade within this; the open socket has no timeout. */
 const WS_HANDSHAKE_TIMEOUT_MS = 15000;
 
@@ -1231,9 +1239,25 @@ class Aura extends utils.Adapter {
     // adapter checks calendar.cache first, falls back to fetching, writes
     // {id, content|error} to calendar.response.
     async onStateChange(id, state) {
+        // Settings and data of Aura's own that a write simply sets (theme mode, timer
+        // config, a device's speech volume …): confirm an unacknowledged write, so the
+        // datapoint does not stand as a command nobody took (Admin health check). The
+        // acknowledged echo comes back here and is processed like before.
+        if (state && !state.ack && id.startsWith(`${this.namespace}.`)) {
+            const rel = id.slice(this.namespace.length + 1);
+            if (OWN_ACK_ON_WRITE.test(rel)) {
+                const done = await this.setForeignStateAsync(id, { val: state.val, ack: true }).then(
+                    () => true,
+                    () => false,
+                );
+                if (done) return;
+            }
+        }
+
         // Client-side error report (timeout after all retries exhausted)
         if (id.endsWith('calendar.clientError') && state && !state.ack && state.val) {
             this.log.warn(`[calendar] client error: ${String(state.val)}`);
+            await this.setStateAsync('calendar.clientError', state.val, true).catch(() => {});
             return;
         }
 
@@ -1586,6 +1610,8 @@ class Aura extends utils.Adapter {
         }
 
         if (!id.endsWith('calendar.request') || !state || state.ack || !state.val) return;
+        // Taken: the request stays readable, now as confirmed (that echo ends at the line above).
+        await this.setStateAsync('calendar.request', state.val, true).catch(() => {});
         let req;
         try {
             req = JSON.parse(String(state.val));

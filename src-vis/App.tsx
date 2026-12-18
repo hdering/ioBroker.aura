@@ -958,7 +958,9 @@ export default function App() {
                 const tab = tabs.find((t) => (t.slug ?? t.id) === val);
                 if (tab) setActiveTabId(tab.id);
             }
-            setStateDirect(clearId, '');
+            // Cleared acknowledged: the command was taken. Left at ack=false it stands
+            // as an unconfirmed command in the Admin health check.
+            setStateDirect(clearId, '', true);
         },
         [tabs, navigate],
     );
@@ -1000,7 +1002,7 @@ export default function App() {
                 fullscreen = payload.fullscreen === true || payload.fullscreen === 'true';
             } catch {
                 console.warn('[aura] popup.open: invalid JSON payload', val);
-                setStateDirect(clearId, '');
+                setStateDirect(clearId, '', true);
                 return;
             }
         }
@@ -1009,7 +1011,7 @@ export default function App() {
             views.find((v) => v.id === viewRef) ?? views.find((v) => v.name.toLowerCase() === viewRef.toLowerCase());
         if (!view) {
             console.warn('[aura] popup.open: unknown popup view', viewRef);
-            setStateDirect(clearId, '');
+            setStateDirect(clearId, '', true);
             return;
         }
         const host = newTriggerHost();
@@ -1028,7 +1030,7 @@ export default function App() {
             },
             action: { kind: 'popup-view', viewId: view.id, dp },
         });
-        setStateDirect(clearId, '');
+        setStateDirect(clearId, '', true);
     }, []);
 
     // popup.close (global + per-client, #861): true closes every open popup on
@@ -1040,7 +1042,7 @@ export default function App() {
         // popups do the same for themselves.
         if (runtime.active) restartIdleState();
         runtime.closeAll();
-        setStateDirect(clearId, false);
+        setStateDirect(clearId, false, true);
     }, []);
 
     // Subscribe to global navigate datapoint (affects all clients)
