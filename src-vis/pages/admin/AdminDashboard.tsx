@@ -17,12 +17,14 @@ import {
     Bot,
     ExternalLink,
     BookOpen,
+    Sparkles,
     X,
     Replace,
 } from 'lucide-react';
 import { useState } from 'react';
 import { useT } from '../../i18n';
 import { useAdminPrefsStore } from '../../store/adminPrefsStore';
+import { useSetupWizardStore } from '../../store/setupWizardStore';
 import { docsUrl } from '../../utils/docsUrl';
 import { copyToClipboard } from '../../utils/clipboard';
 import { useTimerOrphans, type OrphanItem } from '../../hooks/useTimerOrphans';
@@ -484,6 +486,7 @@ function GettingStartedSection() {
     const t = useT();
     const dismissed = useAdminPrefsStore((s) => s.gettingStartedDismissed);
     const setDismissed = useAdminPrefsStore((s) => s.setGettingStartedDismissed);
+    const openWizard = useSetupWizardStore((s) => s.openWizard);
     if (dismissed) return null;
 
     return (
@@ -508,6 +511,17 @@ function GettingStartedSection() {
             <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
                 {t('dashboard.start.description')}
             </p>
+
+            <button
+                type="button"
+                onClick={openWizard}
+                data-aura-action="open-setup-wizard"
+                className="inline-flex items-center gap-1.5 px-3 h-8 rounded-lg text-xs font-medium text-white hover:opacity-90"
+                style={{ background: 'var(--accent)' }}
+            >
+                <Sparkles size={13} />
+                {t('dashboard.start.wizard')}
+            </button>
 
             <ol className="space-y-1.5" data-aura-start-steps>
                 {START_STEPS.map(({ key, to }) => (

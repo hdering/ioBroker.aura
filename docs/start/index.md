@@ -2,6 +2,10 @@
 
 Aura in der richtigen Reihenfolge einrichten – vom Zielgerät bis zum ersten Widget. Jeder Schritt nennt die Admin-Seite, die Empfehlung und die Seite mit allen Details.
 
+::: tip Start-Assistent
+Nach der Installation öffnet sich beim ersten Admin-Aufruf der **Start-Assistent**. Er fragt Zielgerät und Bildschirmgröße, Raster für Tablet und Handy, Design, Schriftgröße und den Namen des ersten Layouts ab, speichert erst am Ende und öffnet dann den Seiten-Assistenten. Später jederzeit über die Karte **Erste Schritte** in der Übersicht → **Start-Assistent öffnen**. Diese Seite erklärt dieselben Schritte ausführlich – und die, die danach kommen.
+:::
+
 | Schritt | Wo | Ergebnis |
 | --- | --- | --- |
 | [Aufrufen und Admin-PIN](#aufrufen-und-admin-pin) | `/#/admin` | Adminbereich erreichbar |

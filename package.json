@@ -340,6 +340,7 @@
     "test:dp-replace": "node tools/tests/dp-replace-logic.mjs",
     "test:dp-replace-ui": "node tools/tests/dp-replace-ui.mjs",
     "test:getting-started": "node tools/tests/admin-getting-started.mjs",
+    "test:setup-wizard": "node tools/tests/setup-wizard.mjs",
     "test:popup-prune": "node tools/tests/popup-builtin-prune.mjs",
     "test:backup-retention": "node tools/tests/backup-retention.mjs",
     "test:sanity": "node test/adapter.test.js",

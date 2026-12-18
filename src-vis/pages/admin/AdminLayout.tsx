@@ -61,6 +61,8 @@ import { usePopupConfigStore } from '../../store/popupConfigStore';
 import { loadConfigUntilComplete, applyRaw } from '../../utils/configLoader';
 import { markAdminConfigLoaded } from '../../utils/adminConfigLoaded';
 import { checkInstallation } from '../../utils/installGuard';
+import { SetupWizard } from '../../components/setup/SetupWizard';
+import { offerSetupWizardIfFresh } from '../../store/setupWizardStore';
 import { useAdminPrefsStore } from '../../store/adminPrefsStore';
 import {
     useIoBroker,
@@ -356,6 +358,10 @@ export function AdminLayout() {
             const result = await loadConfigUntilComplete(true);
             adminConfigLoadedRef.current = true;
             markAdminConfigLoaded();
+            // A fresh installation (seeded layout, no widget, assistant never finished)
+            // gets the start assistant. Only after a complete load — a failed read
+            // looks just like an empty dashboard.
+            if (result.complete) offerSetupWizardIfFresh();
             // The loaded config is the base — nothing before it can be undone …
             resetEditHistory();
             // … except the steps a reload interrupted: they come back from IndexedDB
@@ -753,6 +759,7 @@ export function AdminLayout() {
                     </div>
                     {/* Portal target: inside admin container so portals inherit admin theme CSS vars */}
                     <div ref={setPortalTarget} />
+                    <SetupWizard save={save} />
                 </div>
             </PortalTargetContext.Provider>
         </PortalThemeContext.Provider>

@@ -2015,6 +2015,14 @@ export function AdminEditor() {
     const [showManual, setShowManual] = useState(false);
     const [showDeviceAssist, setShowDeviceAssist] = useState(false);
     const [showRecipeAssist, setShowRecipeAssist] = useState(false);
+    // ?assist=1 — the start assistant hands over to the page assistant. Opened once the
+    // config load has finished, so the dialog sees the real dashboard (#1112 pattern).
+    const assistOpenedRef = useRef(false);
+    useEffect(() => {
+        if (!configLoaded || assistOpenedRef.current || searchParams.get('assist') !== '1') return;
+        assistOpenedRef.current = true;
+        setShowRecipeAssist(true);
+    }, [configLoaded, searchParams]);
     // Hint on the page assistant's button: recipes published since it was last opened (#1089).
     const recipeNews = useRecipeNewsStore((st) => st.news);
     useEffect(() => startRecipeNewsWatch(), []);
