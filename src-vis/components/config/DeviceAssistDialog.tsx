@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+    AlertTriangle,
     ArrowDown,
     ArrowUp,
     Check,
@@ -53,6 +54,7 @@ import { useActiveLayoutId } from '../../contexts/ActiveLayoutContext';
 import { DeviceAssistPreview, isPreviewDefId } from './DeviceAssistPreview';
 import { instantiatePreset, commitPresetGroupDefs } from '../../utils/widgetExportImport';
 import { ConfigModal } from './ConfigModal';
+import { AssistCard, AssistHeader, Segmented, StatusPill } from './AssistUi';
 import { getStateChecked, getStateDirect } from '../../hooks/useIoBroker';
 import { addonConnected } from '../../utils/deviceProfiles';
 import { copyToClipboard } from '../../utils/clipboard';
@@ -605,7 +607,7 @@ export function DeviceAssistDialog({
 
     const footer = (
         <div
-            className="flex items-center justify-end gap-2 px-4 py-3"
+            className="flex items-center gap-2 px-3 py-2 shrink-0"
             style={{ borderTop: '1px solid var(--app-border)' }}
         >
             <span
@@ -621,12 +623,7 @@ export function DeviceAssistDialog({
                         ? t('deviceAssist.result.single')
                         : t('deviceAssist.result.group', { n: tileCount })}
             </span>
-            <button
-                type="button"
-                onClick={onClose}
-                className="px-4 py-2 text-sm rounded-lg hover:opacity-80"
-                style={{ ...inputStyle, color: 'var(--text-secondary)' }}
-            >
+            <button type="button" onClick={onClose} className="px-3 py-1.5 rounded-lg text-sm" style={inputStyle}>
                 {t('common.cancel')}
             </button>
             {markedDevices.length ? (
@@ -635,7 +632,7 @@ export function DeviceAssistDialog({
                     data-aura-device-insert
                     onClick={() => void handleInsertMarked()}
                     disabled={busy}
-                    className="flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white rounded-lg whitespace-nowrap hover:opacity-80 disabled:opacity-40 disabled:cursor-not-allowed"
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium text-white whitespace-nowrap disabled:opacity-40 disabled:cursor-not-allowed"
                     style={{ background: 'var(--accent)' }}
                 >
                     {busy && <Loader2 size={14} className="animate-spin" />}
@@ -647,7 +644,7 @@ export function DeviceAssistDialog({
                     data-aura-device-insert
                     onClick={handleInsert}
                     disabled={!chosen.length}
-                    className="px-4 py-2 text-sm font-medium text-white rounded-lg hover:opacity-80 disabled:opacity-40 disabled:cursor-not-allowed"
+                    className="px-3 py-1.5 rounded-lg text-sm font-medium text-white disabled:opacity-40 disabled:cursor-not-allowed"
                     style={{ background: 'var(--accent)' }}
                 >
                     {shape === 'group' ? t('deviceAssist.insert') : t('deviceAssist.insertSingle')}
@@ -671,14 +668,30 @@ export function DeviceAssistDialog({
               })
             : null;
 
+    const selectClass = 'flex-1 min-w-0 text-xs rounded-lg px-2 py-1.5';
+    const checkStyle: React.CSSProperties = { accentColor: 'var(--accent)' };
+    const fieldLabel = (text: React.ReactNode, reason?: string) => (
+        <div className="text-[11px] font-medium" style={{ color: 'var(--text-secondary)' }}>
+            {text}
+            {reason && (
+                <span className="aura-cfg-unavailable-reason font-normal">
+                    {' – '}
+                    {reason}
+                </span>
+            )}
+        </div>
+    );
+    const selectedPlacement = selected ? placement.get(selected.id) : undefined;
+    const HeaderIcon = (chosen[0] && WIDGET_BY_TYPE[chosen[0].type]?.Icon) || Cpu;
+
     return (
-        <ConfigModal title={t('deviceAssist.title')} maxWidth={1360} storageKey="aura-device-assist" onClose={onClose}>
+        <ConfigModal title={t('deviceAssist.title')} maxWidth={1480} storageKey="aura-device-assist" onClose={onClose}>
             <div data-aura-device-assist className="flex flex-col" style={{ minHeight: 0, height: '100%' }}>
                 <div
                     data-aura-device-beta-notice
-                    className="flex items-start gap-2 px-4 py-2 text-xs shrink-0"
+                    className="flex items-start gap-2 px-3 py-2 text-xs shrink-0"
                     style={{
-                        background: 'color-mix(in srgb, var(--accent-yellow) 12%, transparent)',
+                        background: 'color-mix(in srgb, var(--accent-yellow) 10%, transparent)',
                         borderBottom: '1px solid var(--app-border)',
                         color: 'var(--text-primary)',
                     }}
@@ -688,52 +701,58 @@ export function DeviceAssistDialog({
                 </div>
                 {!objects && !failed && (
                     <div
-                        className="flex items-center gap-2 p-6 text-sm"
+                        className="flex flex-col items-center justify-center gap-2 p-10 text-sm"
                         style={{ color: 'var(--text-secondary)' }}
                         data-aura-device-loading={stage ?? 'objects'}
                     >
-                        <Loader2 size={16} className="animate-spin" />
-                        <span>
-                            {t(stage === 'detect' ? 'deviceAssist.detecting' : 'deviceAssist.loading')}
-                            <span className="block text-xs mt-0.5">{t('deviceAssist.loadingHint')}</span>
-                        </span>
+                        <Loader2 size={18} className="animate-spin" />
+                        {t(stage === 'detect' ? 'deviceAssist.detecting' : 'deviceAssist.loading')}
+                        <span className="text-xs">{t('deviceAssist.loadingHint')}</span>
                     </div>
                 )}
                 {failed && (
-                    <div className="p-6 text-sm" style={{ color: 'var(--text-secondary)' }}>
+                    <div
+                        className="flex flex-col items-center justify-center gap-2 p-10 text-sm"
+                        style={{ color: 'var(--text-secondary)' }}
+                    >
+                        <AlertTriangle size={18} style={{ color: 'var(--accent-red)' }} />
                         {t('deviceAssist.loadFailed')}
+                        <button type="button" onClick={reload} className="px-3 py-1 rounded-lg" style={inputStyle}>
+                            {t('deviceAssist.refresh')}
+                        </button>
                     </div>
                 )}
                 {objects && (
-                    <div className="flex flex-1 min-h-0" style={{ minHeight: 420 }}>
+                    <div className="flex flex-1 gap-3 p-3 min-h-0" style={{ minHeight: 420 }}>
                         {/* ── Device list ─────────────────────────────────────────── */}
                         <div
-                            className="flex flex-col w-80 shrink-0 min-h-0"
-                            style={{ borderRight: '1px solid var(--app-border)' }}
+                            className="flex flex-col w-80 shrink-0 min-h-0 rounded-xl overflow-hidden"
+                            style={{ background: 'var(--app-surface)', border: '1px solid var(--app-border)' }}
                         >
-                            <div className="p-3 space-y-2" style={{ borderBottom: '1px solid var(--app-border)' }}>
-                                <div className="relative">
-                                    <Search
-                                        size={14}
-                                        className="absolute left-2.5 top-1/2 -translate-y-1/2"
-                                        style={{ color: 'var(--text-secondary)' }}
-                                    />
+                            <div
+                                className="p-3 space-y-2 shrink-0"
+                                style={{ borderBottom: '1px solid var(--app-border)' }}
+                            >
+                                <label
+                                    className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm"
+                                    style={inputStyle}
+                                >
+                                    <Search size={13} style={{ color: 'var(--text-secondary)' }} />
                                     <input
                                         data-aura-device-search
                                         value={search}
                                         onChange={(e) => setSearch(e.target.value)}
                                         placeholder={t('deviceAssist.search')}
-                                        className="w-full text-sm rounded-lg pl-8 pr-2 py-1.5"
-                                        style={inputStyle}
+                                        className="flex-1 min-w-0 bg-transparent outline-none"
                                         autoFocus
                                     />
-                                </div>
+                                </label>
                                 <div className="flex gap-2">
                                     <select
                                         data-aura-device-adapter
                                         value={adapter}
                                         onChange={(e) => setAdapter(e.target.value)}
-                                        className="flex-1 min-w-0 text-xs rounded-lg px-2 py-1.5"
+                                        className={selectClass}
                                         style={inputStyle}
                                     >
                                         <option value="">{t('deviceAssist.allAdapters')}</option>
@@ -747,7 +766,7 @@ export function DeviceAssistDialog({
                                         data-aura-device-kind
                                         value={kind}
                                         onChange={(e) => setKind(e.target.value)}
-                                        className="flex-1 min-w-0 text-xs rounded-lg px-2 py-1.5"
+                                        className={selectClass}
                                         style={inputStyle}
                                     >
                                         <option value="">{t('deviceAssist.allKinds')}</option>
@@ -763,7 +782,7 @@ export function DeviceAssistDialog({
                                         data-aura-device-room
                                         value={room}
                                         onChange={(e) => setRoom(e.target.value)}
-                                        className="flex-1 min-w-0 text-xs rounded-lg px-2 py-1.5"
+                                        className={selectClass}
                                         style={inputStyle}
                                     >
                                         <option value="">{t('deviceAssist.allRooms')}</option>
@@ -777,7 +796,7 @@ export function DeviceAssistDialog({
                                         data-aura-device-func
                                         value={func}
                                         onChange={(e) => setFunc(e.target.value)}
-                                        className="flex-1 min-w-0 text-xs rounded-lg px-2 py-1.5"
+                                        className={selectClass}
                                         style={inputStyle}
                                     >
                                         <option value="">{t('deviceAssist.allFuncs')}</option>
@@ -797,6 +816,7 @@ export function DeviceAssistDialog({
                                         data-aura-device-unmatched
                                         checked={showUnmatched}
                                         onChange={(e) => setShowUnmatched(e.target.checked)}
+                                        style={checkStyle}
                                     />
                                     {t('deviceAssist.showUnmatched')}
                                 </label>
@@ -811,6 +831,7 @@ export function DeviceAssistDialog({
                                             data-aura-device-hide-placed
                                             checked={hidePlaced}
                                             onChange={(e) => setHidePlaced(e.target.checked)}
+                                            style={checkStyle}
                                         />
                                         {t('deviceAssist.hidePlaced')}
                                     </label>
@@ -824,11 +845,11 @@ export function DeviceAssistDialog({
                                         }
                                         aria-pressed={pinned}
                                         data-aura-device-pin
-                                        className="flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] shrink-0 transition-colors"
+                                        className="flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] shrink-0 transition-colors"
                                         style={{
                                             background: pinned
                                                 ? 'color-mix(in srgb, var(--accent) 13%, transparent)'
-                                                : 'var(--app-bg)',
+                                                : 'transparent',
                                             color: pinned ? 'var(--accent)' : 'var(--text-secondary)',
                                             border: `1px solid ${pinned ? 'var(--accent)' : 'var(--app-border)'}`,
                                         }}
@@ -837,54 +858,54 @@ export function DeviceAssistDialog({
                                         {pinned ? t('deviceAssist.unpinFilters') : t('deviceAssist.pinFilters')}
                                     </button>
                                 </div>
-                                <label
-                                    className="flex items-center gap-2 text-xs cursor-pointer"
-                                    style={{ color: 'var(--text-secondary)' }}
-                                >
-                                    <input
-                                        type="checkbox"
-                                        data-aura-device-mark-all
-                                        checked={allShownMarked}
-                                        disabled={!selectable.length}
-                                        onChange={(e) =>
-                                            setMarked((prev) => {
-                                                const next = new Set(prev);
-                                                for (const d of selectable) {
-                                                    if (e.target.checked) next.add(d.id);
-                                                    else next.delete(d.id);
-                                                }
-                                                return next;
-                                            })
-                                        }
-                                    />
-                                    {t('deviceAssist.markAll')}
-                                </label>
-                                <div
-                                    className="flex items-center gap-2 text-[11px]"
-                                    style={{ color: 'var(--text-secondary)' }}
-                                >
-                                    <span className="flex-1 min-w-0 truncate" data-aura-device-count>
-                                        {stage
-                                            ? t(stage === 'detect' ? 'deviceAssist.detecting' : 'deviceAssist.loading')
-                                            : `${t('deviceAssist.count', { n: filtered.length })} · ${t('deviceAssist.loadedAt', { time: loadedAt })}`}
-                                    </span>
-                                    <button
-                                        type="button"
-                                        data-aura-device-refresh
-                                        onClick={reload}
-                                        disabled={!!stage}
-                                        title={t('deviceAssist.refreshHint')}
-                                        className="flex items-center gap-1 px-2 py-1 rounded-lg shrink-0 hover:opacity-80 disabled:opacity-40 transition-opacity"
-                                        style={inputStyle}
-                                    >
-                                        <RefreshCw size={11} className={stage ? 'animate-spin' : ''} />
-                                        {t('deviceAssist.refresh')}
-                                    </button>
-                                </div>
                             </div>
-                            <div className="flex-1 overflow-y-auto aura-scroll">
+                            <div
+                                className="flex items-center gap-2 px-3 py-1.5 text-[11px] shrink-0"
+                                style={{
+                                    color: 'var(--text-secondary)',
+                                    background: 'var(--app-bg)',
+                                    borderBottom: '1px solid var(--app-border)',
+                                }}
+                            >
+                                <input
+                                    type="checkbox"
+                                    data-aura-device-mark-all
+                                    checked={allShownMarked}
+                                    disabled={!selectable.length}
+                                    title={t('deviceAssist.markAll')}
+                                    aria-label={t('deviceAssist.markAll')}
+                                    style={checkStyle}
+                                    onChange={(e) =>
+                                        setMarked((prev) => {
+                                            const next = new Set(prev);
+                                            for (const d of selectable) {
+                                                if (e.target.checked) next.add(d.id);
+                                                else next.delete(d.id);
+                                            }
+                                            return next;
+                                        })
+                                    }
+                                />
+                                <span className="flex-1 min-w-0 truncate" data-aura-device-count>
+                                    {stage
+                                        ? t(stage === 'detect' ? 'deviceAssist.detecting' : 'deviceAssist.loading')
+                                        : `${t('deviceAssist.count', { n: filtered.length })} · ${t('deviceAssist.loadedAt', { time: loadedAt })}`}
+                                </span>
+                                <button
+                                    type="button"
+                                    data-aura-device-refresh
+                                    onClick={reload}
+                                    disabled={!!stage}
+                                    title={t('deviceAssist.refreshHint')}
+                                    className="flex items-center gap-1 shrink-0 disabled:opacity-40"
+                                >
+                                    <RefreshCw size={11} className={stage ? 'animate-spin' : ''} />
+                                    {t('deviceAssist.refresh')}
+                                </button>
+                            </div>
+                            <div className="flex-1 overflow-y-auto aura-scroll p-1.5">
                                 {filtered.length === 0 && (
-                                    <p className="p-4 text-sm" style={{ color: 'var(--text-secondary)' }}>
+                                    <p className="p-3 text-xs" style={{ color: 'var(--text-secondary)' }}>
                                         {t('deviceAssist.noDevices')}
                                     </p>
                                 )}
@@ -895,17 +916,19 @@ export function DeviceAssistDialog({
                                     return (
                                         <div
                                             key={d.id}
-                                            className="flex items-start"
+                                            className="flex items-start gap-1 rounded-lg transition-colors"
                                             style={{
-                                                background: active ? 'var(--app-bg)' : 'transparent',
-                                                borderLeft: `3px solid ${active ? 'var(--accent)' : 'transparent'}`,
+                                                background: active
+                                                    ? 'color-mix(in srgb, var(--accent) 14%, transparent)'
+                                                    : 'transparent',
                                                 opacity: unmatched ? 0.45 : 1,
                                             }}
                                         >
                                             <input
                                                 type="checkbox"
                                                 data-aura-device-mark={d.id}
-                                                className="mt-2.5 ml-2 shrink-0"
+                                                className="mt-2.5 ml-1.5 shrink-0"
+                                                style={checkStyle}
                                                 title={t('deviceAssist.mark')}
                                                 aria-label={t('deviceAssist.mark')}
                                                 disabled={unmatched}
@@ -918,16 +941,19 @@ export function DeviceAssistDialog({
                                                 onClick={() => !unmatched && setSelectedId(d.id)}
                                                 disabled={unmatched}
                                                 title={unmatched ? t('deviceAssist.unmatched') : d.id}
-                                                className="flex-1 min-w-0 text-left px-2 py-2 disabled:cursor-not-allowed"
+                                                className="flex-1 min-w-0 text-left px-1.5 py-1.5 disabled:cursor-not-allowed"
                                             >
                                                 <div
-                                                    className="text-sm truncate"
-                                                    style={{ color: 'var(--text-primary)' }}
+                                                    className="text-[13px] truncate"
+                                                    style={{
+                                                        color: active ? 'var(--accent)' : 'var(--text-primary)',
+                                                        fontWeight: active ? 600 : 500,
+                                                    }}
                                                 >
                                                     {d.name}
                                                 </div>
                                                 <div
-                                                    className="text-[11px] truncate font-mono"
+                                                    className="text-[10px] truncate font-mono"
                                                     style={{ color: 'var(--text-secondary)' }}
                                                 >
                                                     {d.id}
@@ -950,10 +976,10 @@ export function DeviceAssistDialog({
                                                         ].map((l) => (
                                                             <span
                                                                 key={l}
-                                                                className="text-[10px] px-1.5 rounded"
+                                                                className="text-[10px] px-1.5 rounded-full"
                                                                 style={{
                                                                     background:
-                                                                        'color-mix(in srgb, var(--accent) 15%, transparent)',
+                                                                        'color-mix(in srgb, var(--accent) 14%, transparent)',
                                                                     color: 'var(--accent)',
                                                                 }}
                                                             >
@@ -964,13 +990,21 @@ export function DeviceAssistDialog({
                                                     {pl && pl.placed > 0 && (
                                                         <span
                                                             data-aura-device-placed={`${pl.placed}/${pl.total}`}
-                                                            className="text-[10px] px-1.5 rounded"
+                                                            className="inline-flex items-center gap-1 text-[10px] px-1.5 rounded-full"
                                                             style={{
                                                                 background:
-                                                                    'color-mix(in srgb, var(--accent-green) 15%, transparent)',
+                                                                    'color-mix(in srgb, var(--accent-green) 14%, transparent)',
                                                                 color: 'var(--accent-green)',
                                                             }}
                                                         >
+                                                            <span
+                                                                className="rounded-full"
+                                                                style={{
+                                                                    width: 5,
+                                                                    height: 5,
+                                                                    background: 'var(--accent-green)',
+                                                                }}
+                                                            />
                                                             {fullyPlaced(pl)
                                                                 ? t('deviceAssist.placed')
                                                                 : t('deviceAssist.placedPartly', pl)}
@@ -979,10 +1013,11 @@ export function DeviceAssistDialog({
                                                     {d.rooms.map((r) => (
                                                         <span
                                                             key={`r-${r}`}
-                                                            className="text-[10px] px-1.5 rounded"
+                                                            className="text-[10px] px-1.5 rounded-full"
                                                             style={{
                                                                 background: 'var(--app-bg)',
                                                                 color: 'var(--text-secondary)',
+                                                                border: '1px solid var(--app-border)',
                                                             }}
                                                         >
                                                             {r}
@@ -997,117 +1032,187 @@ export function DeviceAssistDialog({
                         </div>
 
                         {/* ── Suggestions for the selected device ─────────────────── */}
-                        <div className="flex-1 min-w-0 flex flex-col min-h-0">
+                        <div className="flex-1 min-w-0 flex flex-col gap-3 min-h-0">
                             {!selected ? (
-                                <>
-                                    <p className="flex-1 p-6 text-sm" style={{ color: 'var(--text-secondary)' }}>
+                                <div
+                                    className="flex-1 flex flex-col items-center justify-center gap-3 p-6 rounded-xl text-sm text-center"
+                                    style={{
+                                        background: 'var(--app-surface)',
+                                        border: '1px solid var(--app-border)',
+                                        color: 'var(--text-secondary)',
+                                    }}
+                                >
+                                    <span
+                                        className="flex items-center justify-center rounded-xl"
+                                        style={{
+                                            width: 46,
+                                            height: 46,
+                                            background: 'color-mix(in srgb, var(--accent) 14%, transparent)',
+                                            color: 'var(--accent)',
+                                        }}
+                                    >
+                                        <Cpu size={22} />
+                                    </span>
+                                    <p>
                                         {markedDevices.length
                                             ? t('deviceAssist.pickBatch', { n: markedDevices.length })
                                             : t('deviceAssist.pick')}
                                     </p>
-                                    {!markedDevices.length && adapter && <div className="px-6 pb-6">{reportBox}</div>}
-                                    {markedDevices.length > 0 && footer}
-                                </>
+                                    {!markedDevices.length && adapter && <div className="text-left">{reportBox}</div>}
+                                </div>
                             ) : (
                                 <>
-                                    <div className="flex flex-1 min-h-0">
-                                        <div className="flex-1 min-w-0 overflow-y-auto aura-scroll p-4 space-y-4">
-                                            <div className="space-y-1">
-                                                <label className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                                                    {t(
-                                                        shape === 'group'
-                                                            ? 'deviceAssist.groupTitle'
-                                                            : 'deviceAssist.tileTitle',
-                                                    )}
-                                                </label>
-                                                <input
-                                                    data-aura-device-title
-                                                    value={groupTitle}
-                                                    onChange={(e) => setGroupTitle(e.target.value)}
-                                                    className="w-full text-sm rounded-lg px-2.5 py-1.5"
-                                                    style={inputStyle}
+                                    <AssistHeader
+                                        icon={HeaderIcon}
+                                        over={[deviceInstance(selected.id), ...selected.rooms].join(' · ')}
+                                        name={selected.name}
+                                        data-aura-device-header
+                                        right={
+                                            <>
+                                                {selectedPlacement && selectedPlacement.placed > 0 && (
+                                                    <StatusPill
+                                                        tone={fullyPlaced(selectedPlacement) ? 'ok' : 'warn'}
+                                                        text={
+                                                            fullyPlaced(selectedPlacement)
+                                                                ? t('deviceAssist.placed')
+                                                                : t('deviceAssist.placedPartly', selectedPlacement)
+                                                        }
+                                                    />
+                                                )}
+                                                <StatusPill
+                                                    tone={chosen.length ? 'ok' : 'miss'}
+                                                    text={t('deviceAssist.chosenOf', {
+                                                        n: chosen.length,
+                                                        total: ordered.length,
+                                                    })}
                                                 />
-                                            </div>
-
-                                            <div
-                                                className="space-y-1"
-                                                data-aura-device-mode-box
-                                                style={{ opacity: canChooseMode ? 1 : 0.5 }}
+                                            </>
+                                        }
+                                    />
+                                    <div className="flex flex-1 gap-3 min-h-0">
+                                        <div className="flex-1 min-w-0 overflow-y-auto aura-scroll flex flex-col gap-3">
+                                            <AssistCard
+                                                title={t('deviceAssist.cardSetup')}
+                                                className="shrink-0"
+                                                bodyClassName="p-3 flex flex-col gap-3"
                                             >
-                                                <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                                                    {t('deviceAssist.mode')}
-                                                    {!canChooseMode && (
-                                                        <span className="aura-cfg-unavailable-reason">
-                                                            {' – '}
-                                                            {t('deviceAssist.modeOnlySeveral')}
-                                                        </span>
+                                                <div className="space-y-1">
+                                                    {fieldLabel(
+                                                        t(
+                                                            shape === 'group'
+                                                                ? 'deviceAssist.groupTitle'
+                                                                : 'deviceAssist.tileTitle',
+                                                        ),
                                                     )}
+                                                    <input
+                                                        data-aura-device-title
+                                                        value={groupTitle}
+                                                        onChange={(e) => setGroupTitle(e.target.value)}
+                                                        className="w-full text-sm rounded-lg px-2.5 py-1.5"
+                                                        style={inputStyle}
+                                                    />
                                                 </div>
-                                                <div className="flex gap-2">
-                                                    {(
-                                                        [
-                                                            ['combined', SquareStack, 'deviceAssist.mode.combined'],
-                                                            ['separate', LayoutGrid, 'deviceAssist.mode.separate'],
-                                                        ] as const
-                                                    ).map(([value, Icon, label]) => (
-                                                        <button
-                                                            key={value}
-                                                            type="button"
-                                                            data-aura-device-mode={value}
-                                                            aria-pressed={mode === value}
+                                                <div className="flex flex-wrap gap-x-6 gap-y-3">
+                                                    <div
+                                                        className="space-y-1"
+                                                        data-aura-device-mode-box
+                                                        style={{ opacity: canChooseMode ? 1 : 0.5 }}
+                                                    >
+                                                        {fieldLabel(
+                                                            t('deviceAssist.mode'),
+                                                            canChooseMode
+                                                                ? undefined
+                                                                : t('deviceAssist.modeOnlySeveral'),
+                                                        )}
+                                                        <Segmented
+                                                            attr="data-aura-device-mode"
+                                                            value={mode}
                                                             disabled={!canChooseMode}
-                                                            onClick={() =>
-                                                                selected &&
+                                                            onChange={(value) =>
                                                                 setModeByDevice((prev) => ({
                                                                     ...prev,
                                                                     [selected.id]: value,
                                                                 }))
                                                             }
-                                                            title={t(`${label}.hint`)}
-                                                            className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg"
-                                                            style={{
-                                                                ...inputStyle,
-                                                                borderColor:
-                                                                    mode === value
-                                                                        ? 'var(--accent)'
-                                                                        : 'var(--app-border)',
-                                                                color:
-                                                                    mode === value
-                                                                        ? 'var(--accent)'
-                                                                        : 'var(--text-secondary)',
-                                                            }}
-                                                        >
-                                                            <Icon size={14} /> {t(label)}
-                                                        </button>
-                                                    ))}
+                                                            options={[
+                                                                {
+                                                                    value: 'combined',
+                                                                    icon: SquareStack,
+                                                                    label: t('deviceAssist.mode.combined'),
+                                                                    title: t('deviceAssist.mode.combined.hint'),
+                                                                },
+                                                                {
+                                                                    value: 'separate',
+                                                                    icon: LayoutGrid,
+                                                                    label: t('deviceAssist.mode.separate'),
+                                                                    title: t('deviceAssist.mode.separate.hint'),
+                                                                },
+                                                            ]}
+                                                        />
+                                                    </div>
+                                                    <div
+                                                        className="space-y-1"
+                                                        data-aura-device-orientation-box
+                                                        style={{ opacity: shape === 'group' ? 1 : 0.5 }}
+                                                    >
+                                                        {fieldLabel(
+                                                            t('deviceAssist.orientation'),
+                                                            shape === 'group'
+                                                                ? undefined
+                                                                : t('deviceAssist.orientationOnlyGroup'),
+                                                        )}
+                                                        <Segmented
+                                                            attr="data-aura-device-orientation"
+                                                            value={orientation}
+                                                            disabled={shape !== 'group'}
+                                                            onChange={setOrientation}
+                                                            options={[
+                                                                {
+                                                                    value: 'row',
+                                                                    icon: Columns2,
+                                                                    label: t('deviceAssist.row'),
+                                                                },
+                                                                {
+                                                                    value: 'column',
+                                                                    icon: Rows2,
+                                                                    label: t('deviceAssist.column'),
+                                                                },
+                                                            ]}
+                                                        />
+                                                    </div>
                                                 </div>
-                                            </div>
+                                            </AssistCard>
 
-                                            <div className="space-y-1.5">
-                                                <div
-                                                    className="text-xs font-semibold"
-                                                    style={{ color: 'var(--text-secondary)' }}
-                                                >
-                                                    {t('deviceAssist.widgets')}
-                                                </div>
+                                            <AssistCard
+                                                title={t('deviceAssist.widgets')}
+                                                aside={t('deviceAssist.chosenOf', {
+                                                    n: chosen.length,
+                                                    total: ordered.length,
+                                                })}
+                                                className="shrink-0"
+                                            >
                                                 {ordered.map((s, i) => {
                                                     const reg = WIDGET_BY_TYPE[s.type];
                                                     const Icon = reg?.Icon ?? Cpu;
                                                     const on = isOn(s);
+                                                    const color = reg?.color ?? 'var(--accent)';
                                                     return (
                                                         <div
                                                             key={s.key}
                                                             data-suggestion-key={s.key}
                                                             data-suggestion-type={s.type}
-                                                            className="flex items-center gap-2 rounded-lg px-2.5 py-2"
+                                                            className="flex items-center gap-2.5 px-3 py-1.5"
                                                             style={{
-                                                                ...inputStyle,
-                                                                opacity: on ? 1 : 0.6,
+                                                                minHeight: 50,
+                                                                borderTop:
+                                                                    i === 0 ? undefined : '1px solid var(--app-border)',
                                                             }}
                                                         >
                                                             <input
                                                                 type="checkbox"
                                                                 checked={on}
+                                                                className="shrink-0"
+                                                                style={{ ...checkStyle, width: 15, height: 15 }}
                                                                 onChange={(e) =>
                                                                     setChoices((prev) => ({
                                                                         ...prev,
@@ -1118,18 +1223,31 @@ export function DeviceAssistDialog({
                                                                     }))
                                                                 }
                                                             />
-                                                            <Icon
-                                                                size={16}
-                                                                style={{ color: reg?.color ?? 'var(--accent)' }}
-                                                                className="shrink-0"
-                                                            />
-                                                            <div className="flex-1 min-w-0">
+                                                            <span
+                                                                className="flex items-center justify-center rounded-lg shrink-0"
+                                                                style={{
+                                                                    width: 30,
+                                                                    height: 30,
+                                                                    background: `color-mix(in srgb, ${color} 14%, transparent)`,
+                                                                    color,
+                                                                    opacity: on ? 1 : 0.5,
+                                                                }}
+                                                            >
+                                                                <Icon size={15} />
+                                                            </span>
+                                                            <div
+                                                                className="flex-1 min-w-0"
+                                                                style={{ opacity: on ? 1 : 0.5 }}
+                                                            >
                                                                 <div
-                                                                    className="text-sm truncate"
+                                                                    className="text-[13px] font-medium truncate"
                                                                     style={{ color: 'var(--text-primary)' }}
                                                                 >
                                                                     {suggestionLabel(s)}
-                                                                    <span style={{ color: 'var(--text-secondary)' }}>
+                                                                    <span
+                                                                        className="font-normal"
+                                                                        style={{ color: 'var(--text-secondary)' }}
+                                                                    >
                                                                         {!(
                                                                             s.alternatives && s.alternatives.length > 1
                                                                         ) && ` · ${reg?.label ?? s.type}`}
@@ -1140,7 +1258,7 @@ export function DeviceAssistDialog({
                                                                     </span>
                                                                 </div>
                                                                 <div
-                                                                    className="text-[11px] font-mono truncate"
+                                                                    className="text-[10px] font-mono truncate"
                                                                     style={{ color: 'var(--text-secondary)' }}
                                                                     title={s.datapoint}
                                                                 >
@@ -1162,8 +1280,8 @@ export function DeviceAssistDialog({
                                                                         data-aura-device-history={s.key}
                                                                         checked={s.history === true}
                                                                         disabled={!on}
+                                                                        style={checkStyle}
                                                                         onChange={(e) =>
-                                                                            selected &&
                                                                             setHistoryOn((prev) => ({
                                                                                 ...prev,
                                                                                 [`${selected.id}|${s.key}`]:
@@ -1181,7 +1299,6 @@ export function DeviceAssistDialog({
                                                                     disabled={!on}
                                                                     title={t('deviceAssist.widgetTypeHint')}
                                                                     onChange={(e) =>
-                                                                        selected &&
                                                                         setWidgetTypes((prev) => ({
                                                                             ...prev,
                                                                             [`${selected.id}|${s.key}`]: e.target
@@ -1202,12 +1319,10 @@ export function DeviceAssistDialog({
                                                                 const opts = placementChoices(s, suggestions);
                                                                 if (opts.length < 2)
                                                                     return (
-                                                                        <span
-                                                                            className="text-xs shrink-0 px-1.5"
-                                                                            style={{ color: 'var(--text-secondary)' }}
-                                                                        >
-                                                                            {t(placeLabel('tile', s))}
-                                                                        </span>
+                                                                        <StatusPill
+                                                                            tone="info"
+                                                                            text={t(placeLabel('tile', s))}
+                                                                        />
                                                                     );
                                                                 return (
                                                                     <select
@@ -1216,7 +1331,6 @@ export function DeviceAssistDialog({
                                                                         disabled={!on}
                                                                         title={t('deviceAssist.placeHint')}
                                                                         onChange={(e) =>
-                                                                            selected &&
                                                                             setPlacements((prev) => ({
                                                                                 ...prev,
                                                                                 [placementKey(selected.id, mode, s)]: e
@@ -1234,95 +1348,55 @@ export function DeviceAssistDialog({
                                                                     </select>
                                                                 );
                                                             })()}
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => move(s.key, -1)}
-                                                                disabled={i === 0}
-                                                                title={t('deviceAssist.moveUp')}
-                                                                className="p-1 rounded hover:opacity-70 disabled:opacity-25"
-                                                                style={{ color: 'var(--text-secondary)' }}
+                                                            <div
+                                                                className="flex shrink-0 rounded-lg overflow-hidden"
+                                                                style={{ border: '1px solid var(--app-border)' }}
                                                             >
-                                                                <ArrowUp size={14} />
-                                                            </button>
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => move(s.key, 1)}
-                                                                disabled={i === ordered.length - 1}
-                                                                title={t('deviceAssist.moveDown')}
-                                                                className="p-1 rounded hover:opacity-70 disabled:opacity-25"
-                                                                style={{ color: 'var(--text-secondary)' }}
-                                                            >
-                                                                <ArrowDown size={14} />
-                                                            </button>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => move(s.key, -1)}
+                                                                    disabled={i === 0}
+                                                                    title={t('deviceAssist.moveUp')}
+                                                                    className="p-1 hover:opacity-70 disabled:opacity-25"
+                                                                    style={{ color: 'var(--text-secondary)' }}
+                                                                >
+                                                                    <ArrowUp size={13} />
+                                                                </button>
+                                                                <button
+                                                                    type="button"
+                                                                    onClick={() => move(s.key, 1)}
+                                                                    disabled={i === ordered.length - 1}
+                                                                    title={t('deviceAssist.moveDown')}
+                                                                    className="p-1 hover:opacity-70 disabled:opacity-25"
+                                                                    style={{
+                                                                        color: 'var(--text-secondary)',
+                                                                        borderLeft: '1px solid var(--app-border)',
+                                                                    }}
+                                                                >
+                                                                    <ArrowDown size={13} />
+                                                                </button>
+                                                            </div>
                                                         </div>
                                                     );
                                                 })}
-                                            </div>
+                                            </AssistCard>
 
-                                            <div
-                                                className="space-y-1"
-                                                data-aura-device-orientation-box
-                                                style={{ opacity: shape === 'group' ? 1 : 0.5 }}
-                                            >
-                                                <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                                                    {t('deviceAssist.orientation')}
-                                                    {shape !== 'group' && (
-                                                        <span className="aura-cfg-unavailable-reason">
-                                                            {' – '}
-                                                            {t('deviceAssist.orientationOnlyGroup')}
-                                                        </span>
-                                                    )}
-                                                </div>
-                                                <div className="flex gap-2">
-                                                    {(
-                                                        [
-                                                            ['row', Columns2, 'deviceAssist.row'],
-                                                            ['column', Rows2, 'deviceAssist.column'],
-                                                        ] as const
-                                                    ).map(([value, Icon, label]) => (
-                                                        <button
-                                                            key={value}
-                                                            type="button"
-                                                            data-aura-device-orientation={value}
-                                                            disabled={shape !== 'group'}
-                                                            onClick={() => setOrientation(value)}
-                                                            className="flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-lg"
-                                                            style={{
-                                                                ...inputStyle,
-                                                                borderColor:
-                                                                    orientation === value
-                                                                        ? 'var(--accent)'
-                                                                        : 'var(--app-border)',
-                                                                color:
-                                                                    orientation === value
-                                                                        ? 'var(--accent)'
-                                                                        : 'var(--text-secondary)',
-                                                            }}
-                                                        >
-                                                            <Icon size={14} /> {t(label)}
-                                                        </button>
-                                                    ))}
-                                                </div>
-                                            </div>
-
-                                            <p className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                                            <p className="text-[11px] px-1" style={{ color: 'var(--text-secondary)' }}>
                                                 {t('deviceAssist.note')}
                                             </p>
 
-                                            {reportBox}
+                                            <div className="px-1 pb-1">{reportBox}</div>
                                         </div>
 
                                         {/* ── Live preview ─────────────────────────────────── */}
-                                        <div
-                                            className="shrink-0 overflow-y-auto aura-scroll p-4 space-y-2"
-                                            style={{ width: '44%', borderLeft: '1px solid var(--app-border)' }}
+                                        <AssistCard
+                                            title={t('deviceAssist.preview')}
+                                            className="shrink-0"
+                                            style={{ width: '44%' }}
+                                            bodyClassName="overflow-y-auto aura-scroll p-3 flex flex-col gap-3"
+                                            bodyStyle={{ flex: 1, minHeight: 0 }}
+                                            data-aura-device-preview-card
                                         >
-                                            <div
-                                                className="text-xs font-semibold"
-                                                style={{ color: 'var(--text-secondary)' }}
-                                            >
-                                                {t('deviceAssist.preview')}
-                                            </div>
                                             {previewBuilt ? (
                                                 <DeviceAssistPreview built={previewBuilt} maxHeight={560} />
                                             ) : (
@@ -1333,15 +1407,14 @@ export function DeviceAssistDialog({
                                             <p className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
                                                 {t('deviceAssist.previewHint')}
                                             </p>
-                                        </div>
+                                        </AssistCard>
                                     </div>
-
-                                    {footer}
                                 </>
                             )}
                         </div>
                     </div>
                 )}
+                {objects && (selected || markedDevices.length > 0) && footer}
             </div>
         </ConfigModal>
     );
