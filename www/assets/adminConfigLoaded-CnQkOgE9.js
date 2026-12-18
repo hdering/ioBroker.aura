@@ -1,0 +1,1 @@
+import{r as n}from"./react-okGu5lkI.js";let r=!1;const t=new Set;function s(){r||(r=!0,t.forEach(e=>e()))}function o(e){return t.add(e),()=>t.delete(e)}function d(){return n.useSyncExternalStore(o,()=>r,()=>r)}export{s as m,d as u};
