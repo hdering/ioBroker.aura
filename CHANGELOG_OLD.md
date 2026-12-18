@@ -1,5 +1,8 @@
 # Changelog (older entries)
 
+## 1.19.1 (2026-12-10)
+- 🌟 **New feature:** Settings - new grid option "Every tab fills the width": with the fluid grid on design width Auto, each tab stretches to the full window width on its own, instead of narrower tabs keeping a gap on the right ([#1095](https://github.com/hdering/ioBroker.aura/issues/1095))
+
 ## 1.19.0 (2026-12-10)
 - 🌟 **New feature:** Fill level - charge, discharge and connection status can match an exact value ("equals ..."), e.g. a status datapoint where 1 = charging and 2 = not charging
 - 🐛 **Bug fix:** Admin login behind the web adapter with authentication (Basic, login page, OAuth/OIDC) no longer loops back to the PIN prompt - the session token now travels in its own `X-Aura-Token` header instead of `Authorization` ([#1082](https://github.com/hdering/ioBroker.aura/issues/1082))
