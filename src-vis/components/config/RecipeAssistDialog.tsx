@@ -631,7 +631,7 @@ function RecipePicker({
     if (wide) {
         const totalOn = groups.reduce((a, g) => a + g.items.filter((i) => i.on).length, 0);
         return (
-            <div className="w-full flex flex-col gap-6 pb-2" style={{ maxWidth: 1120 }} data-aura-recipe-cards>
+            <div className="w-full flex flex-col gap-6 pb-2" data-aura-recipe-cards>
                 <div className="flex items-end gap-4 flex-wrap">
                     <div className="flex-1 min-w-[260px]">
                         <h2 className="text-lg font-semibold" style={{ color: 'var(--text-primary)' }}>
@@ -1461,10 +1461,7 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
                                     />
                                 </div>
                                 {phase === 'points' && (
-                                    <div
-                                        className="flex flex-col gap-2"
-                                        style={{ flex: 1, minWidth: 0, maxWidth: 880, minHeight: 0 }}
-                                    >
+                                    <div className="flex flex-col gap-2" style={{ flex: 1, minWidth: 0, minHeight: 0 }}>
                                         {active && (
                                             <PageHeader
                                                 icon={
@@ -1520,156 +1517,176 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
                                                     choose={(slotId, ids) => chooseMany(active.key, slotId, ids)}
                                                 />
                                             )}
-                                            {active &&
-                                                !active.recipe.wizard &&
-                                                active.recipe.sections.map((sec) => {
-                                                    const res = active.resolved.sections.find(
-                                                        (s) => s.sectionId === sec.id,
-                                                    );
-                                                    const rows = sec.slots
-                                                        .map((slot) => ({
-                                                            slot,
-                                                            r: res?.slots.find((s) => s.slotId === slot.id),
-                                                        }))
-                                                        .filter(
-                                                            (x): x is { slot: typeof x.slot; r: SlotResult } => !!x.r,
+                                            {active && !active.recipe.wizard && (
+                                                <div
+                                                    className="grid gap-2 items-start"
+                                                    style={{
+                                                        gridTemplateColumns:
+                                                            'repeat(auto-fill, minmax(min(100%, 460px), 1fr))',
+                                                    }}
+                                                    data-aura-recipe-sections
+                                                >
+                                                    {active.recipe.sections.map((sec) => {
+                                                        const res = active.resolved.sections.find(
+                                                            (s) => s.sectionId === sec.id,
                                                         );
-                                                    const shown = rows.filter((x) => x.r.status !== 'missing');
-                                                    // Rooms list only what the room has; the other pages name what is missing
-                                                    // in one quiet line instead of a row each.
-                                                    const missing =
-                                                        active.recipe.kind === 'room'
-                                                            ? []
-                                                            : rows.filter((x) => x.r.status === 'missing');
-                                                    if (!shown.length && !missing.length) return null;
-                                                    return (
-                                                        <div
-                                                            key={sec.id}
-                                                            className="rounded-xl flex flex-col overflow-hidden shrink-0"
-                                                            style={{
-                                                                background: 'var(--app-surface)',
-                                                                border: '1px solid var(--app-border)',
-                                                            }}
-                                                            data-aura-recipe-section={sec.id}
-                                                        >
+                                                        const rows = sec.slots
+                                                            .map((slot) => ({
+                                                                slot,
+                                                                r: res?.slots.find((s) => s.slotId === slot.id),
+                                                            }))
+                                                            .filter(
+                                                                (x): x is { slot: typeof x.slot; r: SlotResult } =>
+                                                                    !!x.r,
+                                                            );
+                                                        const shown = rows.filter((x) => x.r.status !== 'missing');
+                                                        // Rooms list only what the room has; the other pages name what is missing
+                                                        // in one quiet line instead of a row each.
+                                                        const missing =
+                                                            active.recipe.kind === 'room'
+                                                                ? []
+                                                                : rows.filter((x) => x.r.status === 'missing');
+                                                        if (!shown.length && !missing.length) return null;
+                                                        return (
                                                             <div
-                                                                className="flex items-center gap-2 px-3 py-2"
+                                                                key={sec.id}
+                                                                className="rounded-xl flex flex-col overflow-hidden shrink-0"
                                                                 style={{
-                                                                    borderBottom: '1px solid var(--app-border)',
-                                                                    background: 'var(--app-bg)',
+                                                                    background: 'var(--app-surface)',
+                                                                    border: '1px solid var(--app-border)',
                                                                 }}
+                                                                data-aura-recipe-section={sec.id}
                                                             >
-                                                                <span
-                                                                    className="text-[11px] font-semibold uppercase tracking-wide flex-1"
-                                                                    style={{ color: 'var(--text-secondary)' }}
+                                                                <div
+                                                                    className="flex items-center gap-2 px-3 py-2"
+                                                                    style={{
+                                                                        borderBottom: '1px solid var(--app-border)',
+                                                                        background: 'var(--app-bg)',
+                                                                    }}
                                                                 >
-                                                                    {recipeText(sec.title, lang)}
-                                                                </span>
-                                                                <span
-                                                                    className="text-[11px] tabular-nums"
-                                                                    style={{ color: 'var(--text-secondary)' }}
-                                                                >
-                                                                    {t('recipeAssist.sectionFound', {
-                                                                        n: shown.length,
-                                                                        total: rows.length,
-                                                                    })}
-                                                                </span>
-                                                            </div>
-                                                            <div className="flex flex-col">
-                                                                {shown.map(({ slot, r }, i) => (
-                                                                    <SlotRow
-                                                                        key={slot.id}
-                                                                        slotId={slot.id}
-                                                                        label={recipeText(slot.label, lang)}
-                                                                        many={!!slot.many}
-                                                                        result={r}
-                                                                        off={
-                                                                            slotsOff[active.key]?.has(slot.id) ?? false
-                                                                        }
-                                                                        skip={
-                                                                            activePage?.skipped.find(
-                                                                                (s) => s.slotId === slot.id,
-                                                                            )?.reason
-                                                                        }
-                                                                        first={i === 0}
-                                                                        onToggle={() => toggleSlot(active.key, slot.id)}
-                                                                        onPick={(id) => pick(active.key, slot.id, id)}
-                                                                        onPickOther={
-                                                                            pickable(slot)
-                                                                                ? () =>
-                                                                                      setDpPick({
-                                                                                          key: active.key,
-                                                                                          slotId: slot.id,
-                                                                                          add: slot.many
-                                                                                              ? r.chosen
-                                                                                              : null,
-                                                                                      })
-                                                                                : undefined
-                                                                        }
-                                                                    />
-                                                                ))}
-                                                                {missing.length > 0 && (
-                                                                    <div
-                                                                        className="px-2 py-1.5 text-xs"
-                                                                        style={{
-                                                                            color: 'var(--text-secondary)',
-                                                                            borderTop: shown.length
-                                                                                ? '1px solid var(--app-border)'
-                                                                                : undefined,
-                                                                        }}
-                                                                        data-aura-recipe-missing
+                                                                    <span
+                                                                        className="text-[11px] font-semibold uppercase tracking-wide flex-1"
+                                                                        style={{ color: 'var(--text-secondary)' }}
                                                                     >
-                                                                        {t('recipeAssist.missingList', {
-                                                                            names: missing
-                                                                                .map((x) =>
-                                                                                    recipeText(x.slot.label, lang),
-                                                                                )
-                                                                                .join(', '),
+                                                                        {recipeText(sec.title, lang)}
+                                                                    </span>
+                                                                    <span
+                                                                        className="text-[11px] tabular-nums"
+                                                                        style={{ color: 'var(--text-secondary)' }}
+                                                                    >
+                                                                        {t('recipeAssist.sectionFound', {
+                                                                            n: shown.length,
+                                                                            total: rows.length,
                                                                         })}
-                                                                        <div className="flex flex-wrap gap-1 mt-1">
-                                                                            {missing
-                                                                                .filter((x) => pickable(x.slot))
-                                                                                .map((x) => (
-                                                                                    <button
-                                                                                        key={x.slot.id}
-                                                                                        type="button"
-                                                                                        onClick={() =>
-                                                                                            setDpPick({
-                                                                                                key: active.key,
-                                                                                                slotId: x.slot.id,
-                                                                                                add: x.slot.many
-                                                                                                    ? []
-                                                                                                    : null,
-                                                                                            })
-                                                                                        }
-                                                                                        data-aura-recipe-missing-pick={
-                                                                                            x.slot.id
-                                                                                        }
-                                                                                        className="flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px]"
-                                                                                        style={{
-                                                                                            color: 'var(--accent)',
-                                                                                            border: '1px dashed var(--app-border)',
-                                                                                        }}
-                                                                                    >
-                                                                                        <Database size={11} />
-                                                                                        {recipeText(x.slot.label, lang)}
-                                                                                    </button>
-                                                                                ))}
-                                                                        </div>
-                                                                        {ctx && (
-                                                                            <div className="mt-1">
-                                                                                <SearchedFor
-                                                                                    slots={missing.map((x) => x.slot)}
-                                                                                    ctx={ctx}
-                                                                                />
+                                                                    </span>
+                                                                </div>
+                                                                <div className="flex flex-col">
+                                                                    {shown.map(({ slot, r }, i) => (
+                                                                        <SlotRow
+                                                                            key={slot.id}
+                                                                            slotId={slot.id}
+                                                                            label={recipeText(slot.label, lang)}
+                                                                            many={!!slot.many}
+                                                                            result={r}
+                                                                            off={
+                                                                                slotsOff[active.key]?.has(slot.id) ??
+                                                                                false
+                                                                            }
+                                                                            skip={
+                                                                                activePage?.skipped.find(
+                                                                                    (s) => s.slotId === slot.id,
+                                                                                )?.reason
+                                                                            }
+                                                                            first={i === 0}
+                                                                            onToggle={() =>
+                                                                                toggleSlot(active.key, slot.id)
+                                                                            }
+                                                                            onPick={(id) =>
+                                                                                pick(active.key, slot.id, id)
+                                                                            }
+                                                                            onPickOther={
+                                                                                pickable(slot)
+                                                                                    ? () =>
+                                                                                          setDpPick({
+                                                                                              key: active.key,
+                                                                                              slotId: slot.id,
+                                                                                              add: slot.many
+                                                                                                  ? r.chosen
+                                                                                                  : null,
+                                                                                          })
+                                                                                    : undefined
+                                                                            }
+                                                                        />
+                                                                    ))}
+                                                                    {missing.length > 0 && (
+                                                                        <div
+                                                                            className="px-2 py-1.5 text-xs"
+                                                                            style={{
+                                                                                color: 'var(--text-secondary)',
+                                                                                borderTop: shown.length
+                                                                                    ? '1px solid var(--app-border)'
+                                                                                    : undefined,
+                                                                            }}
+                                                                            data-aura-recipe-missing
+                                                                        >
+                                                                            {t('recipeAssist.missingList', {
+                                                                                names: missing
+                                                                                    .map((x) =>
+                                                                                        recipeText(x.slot.label, lang),
+                                                                                    )
+                                                                                    .join(', '),
+                                                                            })}
+                                                                            <div className="flex flex-wrap gap-1 mt-1">
+                                                                                {missing
+                                                                                    .filter((x) => pickable(x.slot))
+                                                                                    .map((x) => (
+                                                                                        <button
+                                                                                            key={x.slot.id}
+                                                                                            type="button"
+                                                                                            onClick={() =>
+                                                                                                setDpPick({
+                                                                                                    key: active.key,
+                                                                                                    slotId: x.slot.id,
+                                                                                                    add: x.slot.many
+                                                                                                        ? []
+                                                                                                        : null,
+                                                                                                })
+                                                                                            }
+                                                                                            data-aura-recipe-missing-pick={
+                                                                                                x.slot.id
+                                                                                            }
+                                                                                            className="flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px]"
+                                                                                            style={{
+                                                                                                color: 'var(--accent)',
+                                                                                                border: '1px dashed var(--app-border)',
+                                                                                            }}
+                                                                                        >
+                                                                                            <Database size={11} />
+                                                                                            {recipeText(
+                                                                                                x.slot.label,
+                                                                                                lang,
+                                                                                            )}
+                                                                                        </button>
+                                                                                    ))}
                                                                             </div>
-                                                                        )}
-                                                                    </div>
-                                                                )}
+                                                                            {ctx && (
+                                                                                <div className="mt-1">
+                                                                                    <SearchedFor
+                                                                                        slots={missing.map(
+                                                                                            (x) => x.slot,
+                                                                                        )}
+                                                                                        ctx={ctx}
+                                                                                    />
+                                                                                </div>
+                                                                            )}
+                                                                        </div>
+                                                                    )}
+                                                                </div>
                                                             </div>
-                                                        </div>
-                                                    );
-                                                })}
+                                                        );
+                                                    })}
+                                                </div>
+                                            )}
                                         </div>
                                     </div>
                                 )}

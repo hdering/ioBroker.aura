@@ -319,7 +319,11 @@ export function RecipeWizardPanel({
 
     return (
         <div
-            className={embedded ? 'flex flex-col gap-2 min-h-0 rounded-xl p-4' : 'flex flex-col gap-2 min-h-0'}
+            className={
+                embedded
+                    ? 'flex flex-col gap-2 min-h-0 rounded-xl p-4 [&>*]:max-w-[860px]'
+                    : 'flex flex-col gap-2 min-h-0'
+            }
             style={
                 embedded
                     ? { flex: 1, background: 'var(--app-surface)', border: '1px solid var(--app-border)' }
