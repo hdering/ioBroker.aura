@@ -4999,6 +4999,7 @@ export const de = {
     'timer.astro.dawn': 'Morgendämmerung',
     'timer.astro.dusk': 'Abenddämmerung',
     'timer.astro.solarNoon': 'Sonnenhöchststand',
+    'timer.astroTip': '{event} {base} {sign} {min} min = {time}',
     'timer.filter.allDays': 'Alle Tage',
     'timer.filter.noSpecial': 'Ohne Sondertage',
     'timer.filter.onlyHolidays': 'Nur Feiertage',

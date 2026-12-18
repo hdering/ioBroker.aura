@@ -4946,6 +4946,7 @@ export const en: Record<TranslationKey, string> = {
     'timer.astro.dawn': 'Dawn',
     'timer.astro.dusk': 'Dusk',
     'timer.astro.solarNoon': 'Solar noon',
+    'timer.astroTip': '{event} {base} {sign} {min} min = {time}',
     'timer.filter.allDays': 'All days',
     'timer.filter.noSpecial': 'Except special days',
     'timer.filter.onlyHolidays': 'Holidays only',

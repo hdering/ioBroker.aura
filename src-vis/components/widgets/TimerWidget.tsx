@@ -141,11 +141,16 @@ const ASTRO_SUNCALC_KEY: Record<TimerAstroEvent, keyof ReturnType<typeof SunCalc
  * known (system.config lat/lon unset) or SunCalc yields no time (e.g. polar
  * day/night) — the caller then falls back to the symbol-only preview.
  */
-function astroTimeStr(t: Extract<TimerTrigger, { kind: 'astro' }>, lat: number | null, lon: number | null): string {
+function astroTimeStr(
+    t: Extract<TimerTrigger, { kind: 'astro' }>,
+    lat: number | null,
+    lon: number | null,
+    withOffset = true,
+): string {
     if (lat == null || lon == null) return '';
     const base = SunCalc.getTimes(new Date(), lat, lon)[ASTRO_SUNCALC_KEY[t.event]];
     if (!(base instanceof Date) || isNaN(base.getTime())) return '';
-    const d = new Date(base.getTime() + t.offsetMin * 60000);
+    const d = new Date(base.getTime() + (withOffset ? t.offsetMin : 0) * 60000);
     return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
@@ -224,6 +229,9 @@ export function formatTrigger(t: TimerTrigger, astroTime?: string, showSymbol = 
             // Keep the symbol whenever there's no resolved time to show in its
             // place, so hiding it never leaves the row blank.
             const head = showSymbol || !astroTime ? symbol : '';
+            // The resolved time already contains the offset: put the rule in
+            // brackets so "16:39 ☀↓ +15m" is not read as sunset 16:39 plus 15 (#1109).
+            if (astroTime && offsetTxt) return `${astroTime} (${[head, offsetTxt].filter(Boolean).join(' ')})`;
             return [astroTime, head, offsetTxt].filter(Boolean).join(' ');
         }
         case 'once': {
@@ -521,6 +529,21 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
             t.kind === 'astro' ? astroTimeStr(t, sys.latitude, sys.longitude) : undefined,
             showAstroSymbol,
         );
+    // Hover text of an astro trigger: "Sonnenuntergang 16:24 + 15 min = 16:39" (#1109).
+    const triggerTitle = (trg: TimerTrigger): string | undefined => {
+        if (trg.kind !== 'astro') return undefined;
+        const name = t(`timer.astro.${trg.event}` as TranslationKey);
+        const base = astroTimeStr(trg, sys.latitude, sys.longitude, false);
+        if (!base) return name;
+        if (!trg.offsetMin) return `${name} ${base}`;
+        return t('timer.astroTip', {
+            event: name,
+            base,
+            sign: trg.offsetMin > 0 ? '+' : '−',
+            min: Math.abs(trg.offsetMin),
+            time: astroTimeStr(trg, sys.latitude, sys.longitude),
+        });
+    };
 
     // Assign a stable, instance-unique stateBaseId on first mount. Copies / group
     // clones get a fresh path because copyConfig + cloneChildren strip stateBaseId,
@@ -883,7 +906,7 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
                                 style={{ color: 'var(--text-primary)' }}
                             >
                                 <TriggerIcon trigger={ev.trigger} />
-                                {triggerLabel(ev.trigger)}
+                                <span title={triggerTitle(ev.trigger)}>{triggerLabel(ev.trigger)}</span>
                                 {runMarker(ev.id)}
                             </span>
                             {targets.length > 0 && (
@@ -1180,7 +1203,9 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
                             }}
                         />
                         <TriggerIcon trigger={ev.trigger} />
-                        <span className="font-mono">{triggerLabel(ev.trigger)}</span>
+                        <span className="font-mono" title={triggerTitle(ev.trigger)}>
+                            {triggerLabel(ev.trigger)}
+                        </span>
                         {runMarker(ev.id)}
                         {targets.length > 0 && (
                             <ValueBadge
@@ -1304,7 +1329,9 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
                                         }}
                                     />
                                     <TriggerIcon trigger={ev.trigger} />
-                                    <span className="font-mono">{triggerLabel(ev.trigger)}</span>
+                                    <span className="font-mono" title={triggerTitle(ev.trigger)}>
+                                        {triggerLabel(ev.trigger)}
+                                    </span>
                                     {runMarker(ev.id)}
                                     {targets.length > 0 && (
                                         <ValueBadge
