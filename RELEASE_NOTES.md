@@ -14,5 +14,3 @@
 # Long list before a stable release: put a '## Summary' block above an '## All changes' heading
 # (about 10 bullets, same style). The stable release then puts only the summary into the
 # admin news and README; the full list goes to the GitHub release notes. Betas ignore it.
-- feat: Section menu - the sidebar width can now be set freely (previously at least 120 px)
-- feat: Timer - an event skipped for its condition can catch up: it waits for a set time or until a given time and switches as soon as the condition is met; a period can follow its condition and switch off and on again with it (#1107)
