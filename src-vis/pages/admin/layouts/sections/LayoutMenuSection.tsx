@@ -720,14 +720,12 @@ export function LayoutMenuSection({ contextId }: { contextId: string | null }) {
                                             <div className="flex items-center gap-2">
                                                 <input
                                                     type="number"
-                                                    min={120}
-                                                    max={600}
+                                                    min={1}
                                                     value={frontend.layoutDrawerWidth ?? 240}
                                                     onChange={(e) => {
-                                                        const v = Math.min(
-                                                            600,
-                                                            Math.max(120, parseInt(e.target.value) || 240),
-                                                        );
+                                                        // Freely chosen width — no lower/upper clamp besides > 0.
+                                                        const v = parseInt(e.target.value);
+                                                        if (!Number.isFinite(v) || v < 1) return;
                                                         updateFrontend({ layoutDrawerWidth: v });
                                                     }}
                                                     className="w-full text-sm rounded-lg px-2.5 py-1.5 focus:outline-none"
