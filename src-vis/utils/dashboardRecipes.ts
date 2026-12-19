@@ -15,6 +15,7 @@
 
 import { detectDevices, objectName, type DetectedDevice, type DetectObject } from './deviceDetect';
 import { findPresence, type PresenceCandidate } from './presenceDetect';
+import { roomGroupCandidates, roomHasContent, roomRecipeFor } from './roomEnums';
 import {
     findMeters,
     findSitePower,
@@ -41,6 +42,11 @@ export type RecipeNeed =
     | { kind: 'device'; types: string[]; where?: 'outdoor' }
     /** Whether each person is at home (utils/presenceDetect). */
     | { kind: 'presence' }
+    /**
+     * One group of a room page as utils/roomEnums plans it from the room's enums (built by
+     * roomRecipeFor, not written in a recipe file).
+     */
+    | { kind: 'room'; recipe: string; group: string }
     /** The counter of a meter. `flow` only for electricity. */
     | { kind: 'meter'; medium: Medium; flow?: EnergyFlow }
     /** Live power of the site. */
@@ -63,8 +69,15 @@ export interface RecipeSlot {
      * must not count the same energy twice). Default: all.
      */
     manyPick?: 'sameAdapter';
+    /** `columns` sections: always in this column (0 = left); the others then share the rest. */
+    column?: number;
     /** Neighbouring slots with the same key stand one under the other, as one column of the band. */
     stack?: string;
+    /**
+     * Width in room tiles (two tiles per list column, see recipeWidgets): the widget keeps it
+     * on every page width instead of stretching over a short band row.
+     */
+    tileSpan?: number;
     /** Missing → ask for a datapoint instead of dropping the slot. */
     required?: boolean;
     /** Widget type the slot becomes (`clock`, `value`, `chart`, `windowcontact` …). */
@@ -103,8 +116,11 @@ export interface RecipeSlot {
      * (only when it is recorded).
      */
     state?: string;
-    /** Lists: one divider per room, the rows under it (rooms in enum order). */
-    groupBy?: 'room';
+    /**
+     * Lists: one divider per room, the rows under it (rooms in enum order). `group`: one
+     * divider per candidate `group` (room pages: per function), in candidate order.
+     */
+    groupBy?: 'room' | 'group';
     /**
      * Options filled from other slots' choices (a wizard step picks the counters, the widget
      * gets them): option → slot id and shape. `counters`: every chosen state as a counter
@@ -149,7 +165,7 @@ export interface RecipeSection {
     title: RecipeText;
     /** `band`: side by side, full width, one height (default). `columns`: columns, stacked. */
     layout?: 'band' | 'columns';
-    /** `columns`: how many (2–4, default 2). */
+    /** `columns`: how many (1–4); default from the page width (recipeWidgets columnsFor). */
     columns?: number;
     /** Draw a header above the section (default true when the page has several sections). */
     header?: boolean;
@@ -194,6 +210,8 @@ export interface SlotCandidate {
     partType?: string;
     deviceId?: string;
     rooms?: string[];
+    /** Room pages: the heading the row stands under (a function, „Weitere“). */
+    group?: string;
     /** Meter needs: a state next to the counter with the current rate. */
     rateId?: string;
     /** Adapter needs with a `state`: the datapoint found below the instance, and its options. */
@@ -380,6 +398,8 @@ function needCandidates(need: RecipeNeed, ctx: RecipeContext, room: string | und
             }
             return out;
         }
+        case 'room':
+            return room ? roomGroupCandidates(ctx, room, need.recipe, need.group) : [];
         case 'presence':
             return ctx.presence.map((p) => ({ id: p.id, name: p.name, score: p.score, reasons: ['Anwesenheit'] }));
         case 'meter':
@@ -508,14 +528,20 @@ export function resolveRecipe(
 }
 
 /**
- * A room recipe once per room that has at least one detected device the recipe asks
- * for; rooms without one get no page.
+ * A room recipe once per room that has something to show — a detected device or a member
+ * of the room's enums (utils/roomEnums); rooms without get no page. Each result is for the
+ * room's own page recipe (`roomRecipeFor`), which is what the page must be built with.
  */
-export function resolveRoomRecipe(recipe: DashboardRecipe, ctx: RecipeContext): ResolvedRecipe[] {
-    const out: ResolvedRecipe[] = [];
+export function resolveRoomRecipe(
+    recipe: DashboardRecipe,
+    ctx: RecipeContext,
+): (ResolvedRecipe & { recipe: DashboardRecipe })[] {
+    const out: (ResolvedRecipe & { recipe: DashboardRecipe })[] = [];
     for (const room of ctx.rooms) {
-        const r = resolveRecipe(recipe, ctx, { room });
-        if (r.summary.found + r.summary.ambiguous > 0) out.push(r);
+        if (!roomHasContent(recipe, ctx, room)) continue;
+        const page = roomRecipeFor(recipe, ctx, room);
+        const r = resolveRecipe(page, ctx, { room });
+        if (r.summary.found + r.summary.ambiguous > 0) out.push({ ...r, recipe: page });
     }
     return out;
 }

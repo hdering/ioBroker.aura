@@ -52,6 +52,7 @@ import {
     type ResolvedRecipe,
     type SlotResult,
 } from '../../utils/dashboardRecipes';
+import { DEFAULT_ROOM_LAYOUT, ROOM_LAYOUTS, roomRecipeFor, type RoomLayout } from '../../utils/roomEnums';
 import { buildRecipePage, defsOfWidget, type RecipeGrid, type RecipePage } from '../../utils/recipeWidgets';
 import { colsForWidth } from '../../utils/gridColumns';
 import { hostsGroupDef } from '../../utils/groupTypes';
@@ -299,12 +300,15 @@ function PageHeader({
     summary,
     wizard,
     pills,
+    extra,
 }: {
     icon: LucideIcon;
     over: string;
     name: string;
     summary: Record<'found' | 'ambiguous' | 'missing', number>;
     wizard: boolean;
+    /** Shown before the pills (a room page's layout choice). */
+    extra?: ReactNode;
     /** Replaces the found/check/missing pills (the preview shows its own). */
     pills?: ReactNode;
 }) {
@@ -316,22 +320,60 @@ function PageHeader({
             name={name}
             data-aura-recipe-page-title
             right={
-                pills ??
-                (!wizard && (
-                    <>
-                        {summary.found > 0 && (
-                            <StatusPill tone="ok" text={t('recipeAssist.sumFound', { n: summary.found })} />
-                        )}
-                        {summary.ambiguous > 0 && (
-                            <StatusPill tone="warn" text={t('recipeAssist.sumCheck', { n: summary.ambiguous })} />
-                        )}
-                        {summary.missing > 0 && (
-                            <StatusPill tone="miss" text={t('recipeAssist.sumMissing', { n: summary.missing })} />
-                        )}
-                    </>
-                ))
+                <>
+                    {extra}
+                    {pills ??
+                        (!wizard && (
+                            <>
+                                {summary.found > 0 && (
+                                    <StatusPill tone="ok" text={t('recipeAssist.sumFound', { n: summary.found })} />
+                                )}
+                                {summary.ambiguous > 0 && (
+                                    <StatusPill
+                                        tone="warn"
+                                        text={t('recipeAssist.sumCheck', { n: summary.ambiguous })}
+                                    />
+                                )}
+                                {summary.missing > 0 && (
+                                    <StatusPill
+                                        tone="miss"
+                                        text={t('recipeAssist.sumMissing', { n: summary.missing })}
+                                    />
+                                )}
+                            </>
+                        ))}
+                </>
             }
         />
+    );
+}
+
+/** A room page's layout: one button per RoomLayout, the chosen one filled. */
+function RoomLayoutPicker({ value, onChange }: { value: RoomLayout; onChange: (l: RoomLayout) => void }) {
+    const t = useT();
+    return (
+        <div
+            className="flex items-center rounded-lg overflow-hidden text-xs"
+            style={{ border: '1px solid var(--app-border)' }}
+            data-aura-room-layout={value}
+        >
+            {ROOM_LAYOUTS.map((l) => (
+                <button
+                    key={l}
+                    type="button"
+                    className="px-2.5 py-1"
+                    title={t(`recipeAssist.roomLayoutHint.${l}`)}
+                    data-aura-room-layout-btn={l}
+                    onClick={() => onChange(l)}
+                    style={{
+                        background: l === value ? 'var(--accent)' : 'transparent',
+                        color: l === value ? '#fff' : 'var(--text-primary)',
+                    }}
+                >
+                    {t(`recipeAssist.roomLayout.${l}`)}
+                </button>
+            ))}
+        </div>
     );
 }
 
@@ -1084,7 +1126,7 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
         const height = settings.guidelinesHeight ?? 800;
         const cols = sectionCols >= 24 ? sectionCols : colsForWidth(width - SCROLLER_PAD, snapX, gap);
         const rows = Math.max(4, Math.floor((height - SCREEN_CHROME_PX - SCROLLER_PAD + gap) / (rowHeight + gap)));
-        return { cols, rows, rowHeight, gap, fontScale: settings.fontScale ?? 1 };
+        return { cols, rows, rowHeight, gap, fontScale: settings.fontScale ?? 1, width: width - SCROLLER_PAD };
     }, [settings, sectionCols]);
 
     // ── recipes: the published copy, fetched on opening (utils/recipeSource) ────
@@ -1135,6 +1177,16 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
     // ── recipes, rooms, choices ─────────────────────────────────────────────────
     const [chosenRecipes, setChosenRecipes] = useState<Set<string>>(() => new Set());
     const [roomsOff, setRoomsOff] = useState<Set<string>>(() => new Set());
+    /** Layout per room page; the default (localStorage `aura-room-layout` for the preview tool) for the rest. */
+    const [roomLayouts, setRoomLayouts] = useState<Record<string, RoomLayout>>({});
+    const defaultRoomLayout = useMemo<RoomLayout>(() => {
+        const stored = typeof localStorage !== 'undefined' ? localStorage.getItem('aura-room-layout') : null;
+        return ROOM_LAYOUTS.includes(stored as RoomLayout) ? (stored as RoomLayout) : DEFAULT_ROOM_LAYOUT;
+    }, []);
+    const layoutOf = useCallback(
+        (room: string) => roomLayouts[room] ?? defaultRoomLayout,
+        [roomLayouts, defaultRoomLayout],
+    );
     const [picks, setPicks] = useState<Record<string, Record<string, string[]>>>({});
     const [slotsOff, setSlotsOff] = useState<Record<string, Set<string>>>({});
     const [activeKey, setActiveKey] = useState('');
@@ -1162,14 +1214,16 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
                 for (const room of roomPages) {
                     if (roomsOff.has(room)) continue;
                     const key = `room:${room}`;
-                    out.push({ key, recipe, resolved: resolveRecipe(recipe, ctx, { room, picks: picks[key] }) });
+                    // The room's own page recipe: its groups come from its enums (utils/roomEnums).
+                    const page = roomRecipeFor(recipe, ctx, room, layoutOf(room));
+                    out.push({ key, recipe: page, resolved: resolveRecipe(page, ctx, { room, picks: picks[key] }) });
                 }
             } else {
                 out.push({ key: recipe.id, recipe, resolved: resolveRecipe(recipe, ctx, { picks: picks[recipe.id] }) });
             }
         }
         return out;
-    }, [ctx, RECIPES, chosenRecipes, roomPages, roomsOff, picks]);
+    }, [ctx, RECIPES, chosenRecipes, roomPages, roomsOff, picks, layoutOf]);
 
     const built: Record<string, RecipePage> = useMemo(() => {
         if (!ctx) return {};
@@ -1449,6 +1503,19 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
                                                 name={activePage?.name ?? ''}
                                                 summary={active.resolved.summary}
                                                 wizard={!!active.recipe.wizard}
+                                                extra={
+                                                    active.resolved.room ? (
+                                                        <RoomLayoutPicker
+                                                            value={layoutOf(active.resolved.room)}
+                                                            onChange={(l) =>
+                                                                setRoomLayouts((all) => ({
+                                                                    ...all,
+                                                                    [active.resolved.room as string]: l,
+                                                                }))
+                                                            }
+                                                        />
+                                                    ) : undefined
+                                                }
                                             />
                                         )}
                                         <div
@@ -1645,6 +1712,19 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
                                                 name={activePage?.name ?? ''}
                                                 summary={active.resolved.summary}
                                                 wizard={!!active.recipe.wizard}
+                                                extra={
+                                                    active.resolved.room ? (
+                                                        <RoomLayoutPicker
+                                                            value={layoutOf(active.resolved.room)}
+                                                            onChange={(l) =>
+                                                                setRoomLayouts((all) => ({
+                                                                    ...all,
+                                                                    [active.resolved.room as string]: l,
+                                                                }))
+                                                            }
+                                                        />
+                                                    ) : undefined
+                                                }
                                                 pills={
                                                     <>
                                                         <StatusPill

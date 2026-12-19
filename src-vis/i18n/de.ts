@@ -9349,6 +9349,14 @@ export const de = {
     'recipeAssist.noteOpenSection': 'als Tabs im geöffneten Bereich',
     'recipeAssist.noteNewSection': 'als neuer Bereich',
     'recipeAssist.noteRooms': 'neuer Bereich, ein Tab je Raum',
+    'recipeAssist.roomLayout.status': 'Status + Liste',
+    'recipeAssist.roomLayout.lists': 'Listen',
+    'recipeAssist.roomLayout.split': 'Links/Rechts',
+    'recipeAssist.roomLayoutHint.status':
+        'Oben Temperatur, Zustand und Thermostat, darunter eine Liste mit Überschrift je Funktion',
+    'recipeAssist.roomLayoutHint.lists': 'Thermostat oben, darunter eine Liste je Funktion in zwei Spalten',
+    'recipeAssist.roomLayoutHint.split':
+        'Links was der Raum meldet (Thermostat, Fenster, Melder), rechts was man bedient (Licht, Rollläden, Steckdosen)',
     'recipeAssist.missingList': 'Nicht gefunden: {names}',
     'recipeAssist.skipped': 'entfällt',
     'recipeAssist.count': '{n} gefunden',

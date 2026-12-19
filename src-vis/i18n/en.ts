@@ -9262,6 +9262,14 @@ export const en: Record<TranslationKey, string> = {
     'recipeAssist.noteOpenSection': 'as tabs in the open section',
     'recipeAssist.noteNewSection': 'as a new section',
     'recipeAssist.noteRooms': 'new section, one tab per room',
+    'recipeAssist.roomLayout.status': 'State + list',
+    'recipeAssist.roomLayout.lists': 'Lists',
+    'recipeAssist.roomLayout.split': 'Left/right',
+    'recipeAssist.roomLayoutHint.status':
+        'Temperature, state and thermostat on top, then one list with a heading per function',
+    'recipeAssist.roomLayoutHint.lists': 'Thermostat on top, then one list per function in two columns',
+    'recipeAssist.roomLayoutHint.split':
+        'Left what the room reports (thermostat, windows, detectors), right what you operate (lights, shutters, sockets)',
     'recipeAssist.missingList': 'Not found: {names}',
     'recipeAssist.skipped': 'left out',
     'recipeAssist.count': '{n} found',
