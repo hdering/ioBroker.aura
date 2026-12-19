@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { Globe2, LayoutDashboard, Layers } from 'lucide-react';
+import { Globe2, LayoutDashboard, Layers, Wand2 } from 'lucide-react';
+import { useSetupWizardStore } from '../../store/setupWizardStore';
 import { useDashboardStore, type DashboardLayout, type Section } from '../../store/dashboardStore';
 import { useT } from '../../i18n';
 
@@ -104,6 +105,7 @@ export function AdminDesign() {
     const [searchParams, setSearchParams] = useSearchParams();
 
     // ── Resolve the `ctx` param to a scope (global / layout / section) ────────
+    const openWizard = useSetupWizardStore((s) => s.openWizard);
     const ctxParam = searchParams.get('ctx');
     const tabParam = searchParams.get('tab') as SubTab | null;
 
@@ -164,9 +166,21 @@ export function AdminDesign() {
 
     return (
         <div className={ADMIN_PAGE_CLASS}>
-            <div>
-                <AdminPageTitle>{t('design.title')}</AdminPageTitle>
-                <AdminPageSubtitle>{t('design.subtitle')}</AdminPageSubtitle>
+            <div className="flex items-start gap-3 flex-wrap">
+                <div className="flex-1 min-w-0">
+                    <AdminPageTitle>{t('design.title')}</AdminPageTitle>
+                    <AdminPageSubtitle>{t('design.subtitle')}</AdminPageSubtitle>
+                </div>
+                <button
+                    type="button"
+                    data-aura-design-assistant
+                    onClick={() => openWizard('design')}
+                    title={t('design.assistantHint')}
+                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium text-white hover:opacity-90"
+                    style={{ background: 'var(--accent)' }}
+                >
+                    <Wand2 size={15} /> {t('design.assistant')}
+                </button>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-[240px_1fr] gap-4">

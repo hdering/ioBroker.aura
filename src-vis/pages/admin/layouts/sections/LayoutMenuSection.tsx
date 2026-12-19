@@ -249,6 +249,7 @@ export function LayoutMenuSection({ contextId }: { contextId: string | null }) {
         layoutDrawerPlacement: eff('layoutDrawerPlacement')[0],
         layoutDrawerMobilePlacement: eff('layoutDrawerMobilePlacement')[0],
         layoutDrawerTabletPlacement: eff('layoutDrawerTabletPlacement')[0],
+        layoutDrawerSidebarSide: eff('layoutDrawerSidebarSide')[0],
         layoutDrawerWidth: eff('layoutDrawerWidth')[0],
         layoutDrawerTopOffset: eff('layoutDrawerTopOffset')[0],
         layoutDrawerBottomOffset: eff('layoutDrawerBottomOffset')[0],
@@ -671,6 +672,42 @@ export function LayoutMenuSection({ contextId }: { contextId: string | null }) {
                                             {t('settings.frontend.layoutDrawerAutoHideHint')}
                                         </p>
                                     </>
+                                )}
+                                {frontend.layoutDrawerPlacement === 'sidebar' && (
+                                    <OverrideField
+                                        {...mark(
+                                            'layoutDrawerSidebarSide',
+                                            'settings.frontend.layoutDrawerSidebarSide',
+                                            true,
+                                        )}
+                                    >
+                                        <p className="text-xs mb-1.5" style={{ color: 'var(--text-secondary)' }}>
+                                            {t('settings.frontend.layoutDrawerSidebarSide')}
+                                        </p>
+                                        <div className="flex gap-1.5" data-aura-drawer-side>
+                                            {(['left', 'right'] as const).map((v) => {
+                                                const active = (frontend.layoutDrawerSidebarSide ?? 'left') === v;
+                                                return (
+                                                    <button
+                                                        key={v}
+                                                        onClick={() => updateFrontend({ layoutDrawerSidebarSide: v })}
+                                                        className="px-2.5 py-1 rounded-lg text-xs font-medium hover:opacity-80"
+                                                        style={{
+                                                            background: active ? 'var(--accent)' : 'var(--app-bg)',
+                                                            color: active ? '#fff' : 'var(--text-secondary)',
+                                                            border: `1px solid ${active ? 'var(--accent)' : 'var(--app-border)'}`,
+                                                        }}
+                                                    >
+                                                        {t(
+                                                            v === 'left'
+                                                                ? 'settings.frontend.layoutDrawerSidebarLeft'
+                                                                : 'settings.frontend.layoutDrawerSidebarRight',
+                                                        )}
+                                                    </button>
+                                                );
+                                            })}
+                                        </div>
+                                    </OverrideField>
                                 )}
                                 {frontend.layoutDrawerPlacement === 'sidebar' && (
                                     <div className="grid grid-cols-2 gap-3">

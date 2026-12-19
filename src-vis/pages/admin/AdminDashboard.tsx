@@ -514,7 +514,7 @@ function GettingStartedSection() {
 
             <button
                 type="button"
-                onClick={openWizard}
+                onClick={() => openWizard()}
                 data-aura-action="open-setup-wizard"
                 className="inline-flex items-center gap-1.5 px-3 h-8 rounded-lg text-xs font-medium text-white hover:opacity-90"
                 style={{ background: 'var(--accent)' }}

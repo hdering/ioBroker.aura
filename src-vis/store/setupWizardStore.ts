@@ -8,18 +8,24 @@ import { isScreenshotMode } from './persistManager';
  * finished or skipped is `frontend.setupWizardDone` in the app config, so it counts
  * for the installation, not for one browser.
  */
+/** 'start': first setup (language … page assistant). 'design': only the design steps,
+ *  opened from the Frontend-Design page on an installation that is already set up. */
+export type SetupWizardMode = 'start' | 'design';
+
 interface SetupWizardState {
     open: boolean;
+    mode: SetupWizardMode;
     /** Closed with the X in this session: do not offer it again until the next load. */
     closedThisSession: boolean;
-    openWizard: () => void;
+    openWizard: (mode?: SetupWizardMode) => void;
     closeWizard: () => void;
 }
 
 export const useSetupWizardStore = create<SetupWizardState>()((set) => ({
     open: false,
+    mode: 'start',
     closedThisSession: false,
-    openWizard: () => set({ open: true }),
+    openWizard: (mode = 'start') => set({ open: true, mode }),
     closeWizard: () => set({ open: false, closedThisSession: true }),
 }));
 

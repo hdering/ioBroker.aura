@@ -67,6 +67,8 @@ interface LayoutDrawerProps {
     hideMobileScrollbar?: boolean;
     /** Width in px of the docked sidebar (variant='sidebar'). */
     width?: number;
+    /** Docked sidebar: which screen edge it sits on — decides the edge carrying the divider. */
+    side?: 'left' | 'right';
     /** Space in px between the layout list and the element directly above it (title / top items / top edge). */
     topOffset?: number;
     /** Space in px below the layout list (before the bottom items / bottom edge). */
@@ -417,6 +419,7 @@ export function LayoutDrawer({
     barAlignment = 'left',
     hideMobileScrollbar = false,
     width = 240,
+    side = 'left',
     topOffset = 0,
     bottomOffset = 0,
     titleMarginTop = 0,
@@ -986,7 +989,9 @@ export function LayoutDrawer({
                     // Same token as the section and tab bars, so "Navigation → background"
                     // reaches the docked drawer too (#814).
                     background: 'var(--nav-bg, var(--app-surface))',
-                    borderRight: '1px solid var(--app-border)',
+                    ...(side === 'right'
+                        ? { borderLeft: '1px solid var(--app-border)' }
+                        : { borderRight: '1px solid var(--app-border)' }),
                 }}
             >
                 {showTitle && entryStyle !== 'iconOnly' && (

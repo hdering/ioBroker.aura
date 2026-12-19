@@ -11,25 +11,60 @@ import {
     Check,
     Sparkles,
     ExternalLink,
+    Zap,
+    SlidersHorizontal,
 } from 'lucide-react';
 import { ConfigModal } from '../config/ConfigModal';
 import { useConfigStore } from '../../store/configStore';
-import { useThemeStore, normalizeBrightnessSource, type BrightnessSource } from '../../store/themeStore';
+import { useThemeStore, type BrightnessSource } from '../../store/themeStore';
 import { useDashboardStore } from '../../store/dashboardStore';
 import { useAdminPrefsStore } from '../../store/adminPrefsStore';
-import { useSetupWizardStore } from '../../store/setupWizardStore';
+import { useGlobalSettingsStore } from '../../store/globalSettingsStore';
+import { useSetupWizardStore, type SetupWizardMode } from '../../store/setupWizardStore';
 import { historyGroup } from '../../store/editHistory';
 import { THEMES, getTheme, type Theme } from '../../themes';
 import { slugify } from '../../utils/slugify';
 import { docsUrl } from '../../utils/docsUrl';
-import { de, type TranslationKey } from '../../i18n/de';
-import { en } from '../../i18n/en';
+import { deriveHeaderItems } from '../../utils/menuItems';
+import { formatNum } from '../../utils/formatValue';
+import type { TranslationKey } from '../../i18n/de';
+import {
+    defaultLayoutName,
+    initialDraft,
+    makeT,
+    recommendedGrid,
+    type DeviceKind,
+    type Draft,
+    type Lang,
+    type T,
+    type WizardPath,
+} from './setupDraft';
+import { Heading, Label, Hint, ChoiceCard, Pill, choiceStyle, fieldStyle } from './setupUi';
+import { GridStep, HeaderStep, MenuStep, NavStep, NumbersStep, RasterStep, TabBarStep, WidthStep } from './DesignSteps';
 
-type Lang = 'de' | 'en';
-type DeviceKind = 'wall' | 'phone' | 'pc' | 'mixed';
-type StepId = 'welcome' | 'device' | 'grid' | 'look' | 'layout' | 'done';
+type StepId =
+    | 'welcome'
+    | 'device'
+    | 'raster'
+    | 'width'
+    | 'grid'
+    | 'look'
+    | 'header'
+    | 'menu'
+    | 'tabbar'
+    | 'nav'
+    | 'numbers'
+    | 'layout'
+    | 'done';
 
-const STEPS: StepId[] = ['welcome', 'device', 'grid', 'look', 'layout', 'done'];
+/** Design steps of the detailed path, in order: frame first (grid), then the bars, then details. */
+const DESIGN_STEPS: StepId[] = ['raster', 'width', 'grid', 'look', 'header', 'menu', 'tabbar', 'nav', 'numbers'];
+
+function stepsFor(mode: SetupWizardMode, path: WizardPath): StepId[] {
+    if (mode === 'design') return [...DESIGN_STEPS, 'done'];
+    if (path === 'quick') return ['welcome', 'device', 'grid', 'look', 'layout', 'done'];
+    return ['welcome', 'device', ...DESIGN_STEPS, 'layout', 'done'];
+}
 
 /** Sizes in CSS pixels (what the browser reports), not panel pixels. */
 const SIZE_PRESETS: Record<DeviceKind, { w: number; h: number; label: string }[]> = {
@@ -62,99 +97,118 @@ const FONT_SCALES = [
     { v: 1.3, key: 'setup.look.fontLarge' },
 ] as const satisfies readonly { v: number; key: TranslationKey }[];
 
-interface Draft {
-    language: Lang;
-    device: DeviceKind;
-    width: number;
-    height: number;
-    /** 0 = desktop grid on every width above the phone breakpoint. */
-    tabletBreakpoint: number;
-    tabletCols: number;
-    mobileCols: number;
-    themeId: string;
-    brightness: BrightnessSource;
-    lightThemeId: string;
-    darkThemeId: string;
-    fontScale: number;
-    layoutName: string;
-    autoSave: boolean;
-}
-
-/** The wizard speaks the language picked in step 1 before it is applied. */
-function makeT(lang: Lang) {
-    const dict = lang === 'en' ? en : de;
-    return (key: TranslationKey, vars?: Record<string, string | number>) => {
-        const str = dict[key] ?? de[key] ?? key;
-        return vars ? str.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? `{${k}}`)) : str;
-    };
-}
-type T = ReturnType<typeof makeT>;
-
-function defaultLayoutName(device: DeviceKind, t: T): string {
-    return t(`setup.layout.default.${device}` as TranslationKey);
-}
-
-/** The grid behaviour a device kind usually wants (docs: start/#grid-und-breakpoints). */
-function recommendedGrid(device: DeviceKind): Pick<Draft, 'tabletBreakpoint' | 'tabletCols' | 'mobileCols'> {
-    return device === 'mixed'
-        ? { tabletBreakpoint: 1280, tabletCols: 2, mobileCols: 1 }
-        : { tabletBreakpoint: 0, tabletCols: 2, mobileCols: 1 };
-}
-
-function initialDraft(): Draft {
-    const fe = useConfigStore.getState().frontend;
+/**
+ * Writes the draft. Only what differs from the start values is touched where a setting is
+ * more than a plain value (header clock, section menu), so a quick run never rewrites them.
+ */
+function applyDesign(d: Draft, start: Draft): void {
+    const cfg = useConfigStore.getState();
+    const fe = cfg.frontend;
+    cfg.updateFrontend({
+        tabletBreakpoint: d.tabletBreakpoint,
+        tabletCols: d.tabletCols,
+        mobileCols: d.mobileCols,
+        mobileBreakpoint: d.mobileBreakpoint,
+        landscapeCols: d.landscapeCols,
+        flowFill: d.flowFill,
+        gridRowHeight: d.rowHeight,
+        gridSnapX: d.snapX,
+        gridGap: d.gap,
+        widgetPadding: d.padding,
+        gridWidthMode: d.widthMode,
+        gridCenter: d.center,
+        gridHeightMode: d.heightMode,
+        fontScale: d.fontScale,
+        controlScale: d.controlScale,
+        showHeader: d.showHeader,
+        headerTitle: d.headerTitle,
+        showMessageBell: d.showBell,
+        showConnectionBadge: d.showConnection,
+        tabBar: {
+            ...(fe.tabBar ?? {}),
+            position: d.tabPosition,
+            indicatorStyle: d.tabStyle,
+            tabsAlignment: d.tabAlign,
+            height: d.tabHeight,
+        },
+        swipeNavEnabled: d.swipe !== 'off',
+        swipeNavHorizontal: d.swipe === 'off' ? fe.swipeNavHorizontal : d.swipe,
+        idleReturnEnabled: d.idleReturn,
+        idleReturnDelay: d.idleDelay,
+    });
+    if (d.headerClock !== start.headerClock) {
+        const items = deriveHeaderItems(fe);
+        cfg.updateFrontend({
+            headerItems: d.headerClock
+                ? [
+                      ...items,
+                      {
+                          id: `clock-${Date.now().toString(36)}`,
+                          type: 'clock',
+                          position: 'right',
+                          clockDisplay: 'time',
+                      },
+                  ]
+                : items.filter((i) => i.type !== 'clock'),
+        });
+    }
+    if (d.menu !== start.menu) {
+        if (d.menu === 'off') cfg.updateFrontend({ layoutDrawerEnabled: false });
+        else if (d.menu === 'left' || d.menu === 'right')
+            cfg.updateFrontend({
+                layoutDrawerEnabled: true,
+                layoutDrawerPlacement: 'sidebar',
+                layoutDrawerSidebarSide: d.menu,
+            });
+        else if (d.menu === 'button')
+            cfg.updateFrontend({
+                layoutDrawerEnabled: true,
+                // A hamburger in the tab bar is a menu button too — keep it there.
+                layoutDrawerPlacement: fe.layoutDrawerPlacement === 'tabbar' ? 'tabbar' : 'floating',
+            });
+        else cfg.updateFrontend({ layoutDrawerEnabled: true, layoutDrawerPlacement: d.menu });
+    }
+    const gs = useGlobalSettingsStore.getState();
+    gs.setDefaultDecimals(d.decimals);
+    gs.setNumberFormat(d.numberFormat);
     const th = useThemeStore.getState();
-    const lang: Lang = fe.language === 'en' ? 'en' : 'de';
-    return {
-        language: lang,
-        device: 'wall',
-        width: fe.guidelinesWidth || 1280,
-        height: fe.guidelinesHeight || 800,
-        ...recommendedGrid('wall'),
-        themeId: th.themeId,
-        brightness: normalizeBrightnessSource(th.brightnessSource, th.followBrowser),
-        lightThemeId: th.browserLightThemeId,
-        darkThemeId: th.browserDarkThemeId,
-        fontScale: fe.fontScale || 1,
-        layoutName: defaultLayoutName('wall', makeT(lang)),
-        autoSave: true,
-    };
-}
-
-const fieldStyle: React.CSSProperties = {
-    background: 'var(--app-bg)',
-    color: 'var(--text-primary)',
-    border: '1px solid var(--app-border)',
-};
-
-function choiceStyle(active: boolean): React.CSSProperties {
-    return {
-        background: active ? 'color-mix(in srgb, var(--accent) 14%, var(--app-bg))' : 'var(--app-bg)',
-        border: `1px solid ${active ? 'var(--accent)' : 'var(--app-border)'}`,
-        color: 'var(--text-primary)',
-    };
+    if (d.brightness === 'browser') {
+        th.applyThemePreset(d.darkThemeId);
+        th.setBrowserLightThemeId(d.lightThemeId);
+        th.setBrowserDarkThemeId(d.darkThemeId);
+    } else {
+        th.applyThemePreset(d.themeId);
+    }
+    th.setBrightnessSource(d.brightness);
 }
 
 /**
  * Start assistant (first setup): walks through the settings of the docs page
- * "Erste Schritte" and ends in the page assistant. Everything stays a draft until
- * "Übernehmen" — cancelling changes nothing.
+ * "Erste Schritte" and ends in the page assistant — quickly, or through every design
+ * setting with a drawn preview. Opened as the design assistant (Frontend-Design) it shows
+ * only the design steps. Everything stays a draft until "Übernehmen".
  */
 export function SetupWizard({ save }: { save: () => void }) {
     const open = useSetupWizardStore((s) => s.open);
+    const mode = useSetupWizardStore((s) => s.mode);
     if (!open) return null;
-    return <SetupWizardDialog save={save} />;
+    return <SetupWizardDialog key={mode} mode={mode} save={save} />;
 }
 
-function SetupWizardDialog({ save }: { save: () => void }) {
+function SetupWizardDialog({ save, mode }: { save: () => void; mode: SetupWizardMode }) {
     const navigate = useNavigate();
     const closeWizard = useSetupWizardStore((s) => s.closeWizard);
-    const [draft, setDraft] = useState<Draft>(initialDraft);
+    const [start] = useState<Draft>(() => initialDraft(mode));
+    const [draft, setDraft] = useState<Draft>(start);
     const [stepIdx, setStepIdx] = useState(0);
     const [nameTouched, setNameTouched] = useState(false);
     const t = useMemo(() => makeT(draft.language), [draft.language]);
-    const step = STEPS[stepIdx];
+    const steps = stepsFor(mode, draft.path);
+    const step = steps[stepIdx];
     const patch = (p: Partial<Draft>) => setDraft((d) => ({ ...d, ...p }));
+    const design = mode === 'design';
+    const existing = design;
+    const title = design ? t('setup.designTitle') : t('setup.title');
 
     const setLanguage = (language: Lang) =>
         setDraft((d) => ({
@@ -186,8 +240,9 @@ function SetupWizardDialog({ save }: { save: () => void }) {
 
     const apply = () => {
         historyGroup(() => {
-            const fe = useConfigStore.getState();
-            fe.updateFrontend({
+            applyDesign(draft, start);
+            if (design) return;
+            useConfigStore.getState().updateFrontend({
                 language: draft.language,
                 guidelinesEnabled: true,
                 guidelinesWidth: draft.width,
@@ -196,21 +251,8 @@ function SetupWizardDialog({ save }: { save: () => void }) {
                 // on the device; the editor keeps showing the lines.
                 guidelinesShowInFrontend: false,
                 guidelinesShowResolution: false,
-                tabletBreakpoint: draft.tabletBreakpoint,
-                tabletCols: draft.tabletCols,
-                mobileCols: draft.mobileCols,
-                fontScale: draft.fontScale,
                 setupWizardDone: true,
             });
-            const th = useThemeStore.getState();
-            if (draft.brightness === 'browser') {
-                th.applyThemePreset(draft.darkThemeId);
-                th.setBrowserLightThemeId(draft.lightThemeId);
-                th.setBrowserDarkThemeId(draft.darkThemeId);
-            } else {
-                th.applyThemePreset(draft.themeId);
-            }
-            th.setBrightnessSource(draft.brightness);
             const dash = useDashboardStore.getState();
             const layout = dash.layouts[0];
             const name = draft.layoutName.trim();
@@ -218,23 +260,36 @@ function SetupWizardDialog({ save }: { save: () => void }) {
                 dash.renameLayout(layout.id, name);
                 dash.setLayoutSlug(layout.id, slugify(name));
             }
-        }, t('setup.title'));
-        useAdminPrefsStore.getState().setAutoSave(draft.autoSave);
+        }, title);
+        if (!design) useAdminPrefsStore.getState().setAutoSave(draft.autoSave);
         save();
         closeWizard();
-        navigate('/admin/editor?assist=1');
+        if (!design) navigate('/admin/editor?assist=1');
     };
 
     return (
-        <ConfigModal title={t('setup.title')} maxWidth={980} maxHeight={720} onClose={closeWizard}>
-            <div data-aura-setup-wizard className="flex flex-col" style={{ height: '100%', minHeight: 0 }}>
-                <StepBar stepIdx={stepIdx} t={t} onPick={(i) => i < stepIdx && setStepIdx(i)} />
+        <ConfigModal title={title} maxWidth={1080} maxHeight={780} onClose={closeWizard}>
+            <div
+                data-aura-setup-wizard
+                data-aura-setup-mode={mode}
+                data-aura-setup-path={draft.path}
+                className="flex flex-col"
+                style={{ height: '100%', minHeight: 0 }}
+            >
+                <StepBar steps={steps} stepIdx={stepIdx} t={t} onPick={(i) => i < stepIdx && setStepIdx(i)} />
 
                 <div className="aura-scroll flex-1 overflow-y-auto px-6 py-5" style={{ minHeight: 0 }}>
-                    {step === 'welcome' && <WelcomeStep draft={draft} t={t} setLanguage={setLanguage} />}
+                    {step === 'welcome' && <WelcomeStep draft={draft} t={t} setLanguage={setLanguage} patch={patch} />}
                     {step === 'device' && <DeviceStep draft={draft} t={t} patch={patch} setDevice={setDevice} />}
-                    {step === 'grid' && <GridStep draft={draft} t={t} patch={patch} />}
-                    {step === 'look' && <LookStep draft={draft} t={t} patch={patch} />}
+                    {step === 'raster' && <RasterStep draft={draft} t={t} patch={patch} existing={existing} />}
+                    {step === 'width' && <WidthStep draft={draft} t={t} patch={patch} existing={existing} />}
+                    {step === 'grid' && <GridStep draft={draft} t={t} patch={patch} full={draft.path === 'full'} />}
+                    {step === 'look' && <LookStep draft={draft} t={t} patch={patch} full={draft.path === 'full'} />}
+                    {step === 'header' && <HeaderStep draft={draft} t={t} patch={patch} existing={existing} />}
+                    {step === 'menu' && <MenuStep draft={draft} t={t} patch={patch} existing={existing} />}
+                    {step === 'tabbar' && <TabBarStep draft={draft} t={t} patch={patch} existing={existing} />}
+                    {step === 'nav' && <NavStep draft={draft} t={t} patch={patch} existing={existing} />}
+                    {step === 'numbers' && <NumbersStep draft={draft} t={t} patch={patch} existing={existing} />}
                     {step === 'layout' && (
                         <LayoutStep
                             draft={draft}
@@ -246,19 +301,21 @@ function SetupWizardDialog({ save }: { save: () => void }) {
                             patch={patch}
                         />
                     )}
-                    {step === 'done' && <DoneStep draft={draft} t={t} />}
+                    {step === 'done' && <DoneStep draft={draft} t={t} design={design} />}
                 </div>
 
                 <div className="flex items-center gap-2 px-6 py-3" style={{ borderTop: '1px solid var(--app-border)' }}>
-                    <button
-                        data-aura-setup-skip
-                        onClick={skip}
-                        className="text-xs hover:underline"
-                        style={{ color: 'var(--text-secondary)' }}
-                        title={t('setup.skipHint')}
-                    >
-                        {t('setup.skip')}
-                    </button>
+                    {!design && (
+                        <button
+                            data-aura-setup-skip
+                            onClick={skip}
+                            className="text-xs hover:underline"
+                            style={{ color: 'var(--text-secondary)' }}
+                            title={t('setup.skipHint')}
+                        >
+                            {t('setup.skip')}
+                        </button>
+                    )}
                     <div className="flex-1" />
                     {stepIdx > 0 && (
                         <button
@@ -277,7 +334,7 @@ function SetupWizardDialog({ save }: { save: () => void }) {
                             className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-sm font-medium text-white"
                             style={{ background: 'var(--accent)' }}
                         >
-                            <Sparkles size={14} /> {t('setup.apply')}
+                            <Sparkles size={14} /> {design ? t('setup.applyDesign') : t('setup.apply')}
                         </button>
                     ) : (
                         <button
@@ -287,7 +344,7 @@ function SetupWizardDialog({ save }: { save: () => void }) {
                             className="flex items-center gap-1 px-4 py-1.5 rounded-lg text-sm font-medium text-white disabled:opacity-40"
                             style={{ background: 'var(--accent)' }}
                         >
-                            {stepIdx === 0 ? t('setup.start') : t('setup.next')} <ChevronRight size={14} />
+                            {step === 'welcome' ? t('setup.start') : t('setup.next')} <ChevronRight size={14} />
                         </button>
                     )}
                 </div>
@@ -296,12 +353,25 @@ function SetupWizardDialog({ save }: { save: () => void }) {
     );
 }
 
-function StepBar({ stepIdx, t, onPick }: { stepIdx: number; t: T; onPick: (i: number) => void }) {
+function StepBar({
+    steps,
+    stepIdx,
+    t,
+    onPick,
+}: {
+    steps: StepId[];
+    stepIdx: number;
+    t: T;
+    onPick: (i: number) => void;
+}) {
+    // With many steps only the current one carries its name — the row would wrap otherwise.
+    const compact = steps.length > 7;
     return (
         <ol className="flex items-center gap-1 px-6 pt-4 pb-3 flex-wrap" data-aura-setup-steps>
-            {STEPS.map((id, i) => {
+            {steps.map((id, i) => {
                 const done = i < stepIdx;
                 const current = i === stepIdx;
+                const label = t(`setup.step.${id}` as TranslationKey);
                 return (
                     <li key={id} className="flex items-center gap-1">
                         <button
@@ -310,7 +380,8 @@ function StepBar({ stepIdx, t, onPick }: { stepIdx: number; t: T; onPick: (i: nu
                             disabled={!done}
                             data-aura-setup-step={id}
                             aria-current={current ? 'step' : undefined}
-                            className="flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs"
+                            title={label}
+                            className="flex items-center gap-1.5 px-1.5 py-1 rounded-lg text-xs"
                             style={{
                                 color: current || done ? 'var(--text-primary)' : 'var(--text-secondary)',
                                 fontWeight: current ? 600 : 400,
@@ -327,10 +398,13 @@ function StepBar({ stepIdx, t, onPick }: { stepIdx: number; t: T; onPick: (i: nu
                             >
                                 {done ? <Check size={11} /> : i + 1}
                             </span>
-                            {t(`setup.step.${id}` as TranslationKey)}
+                            {(!compact || current) && label}
                         </button>
-                        {i < STEPS.length - 1 && (
-                            <span className="w-4 h-px" style={{ background: 'var(--app-border)' }} />
+                        {i < steps.length - 1 && (
+                            <span
+                                className={compact ? 'w-2 h-px' : 'w-4 h-px'}
+                                style={{ background: 'var(--app-border)' }}
+                            />
                         )}
                     </li>
                 );
@@ -339,39 +413,20 @@ function StepBar({ stepIdx, t, onPick }: { stepIdx: number; t: T; onPick: (i: nu
     );
 }
 
-function Heading({ title, text }: { title: string; text: string }) {
+function WelcomeStep({
+    draft,
+    t,
+    setLanguage,
+    patch,
+}: {
+    draft: Draft;
+    t: T;
+    setLanguage: (l: Lang) => void;
+    patch: (p: Partial<Draft>) => void;
+}) {
     return (
-        <div className="mb-4">
-            <h3 className="text-base font-semibold" style={{ color: 'var(--text-primary)' }}>
-                {title}
-            </h3>
-            <p className="text-sm mt-1" style={{ color: 'var(--text-secondary)' }}>
-                {text}
-            </p>
-        </div>
-    );
-}
-
-function Label({ children }: { children: React.ReactNode }) {
-    return (
-        <div className="text-xs font-medium mt-5 mb-2" style={{ color: 'var(--text-secondary)' }}>
-            {children}
-        </div>
-    );
-}
-
-function WelcomeStep({ draft, t, setLanguage }: { draft: Draft; t: T; setLanguage: (l: Lang) => void }) {
-    return (
-        <div className="max-w-xl">
+        <div className="max-w-2xl">
             <Heading title={t('setup.welcome.title')} text={t('setup.welcome.text')} />
-            <ul className="text-sm space-y-1.5 mb-2" style={{ color: 'var(--text-primary)' }}>
-                {(['device', 'grid', 'look', 'layout', 'done'] as const).map((id) => (
-                    <li key={id} className="flex gap-2">
-                        <Check size={14} className="mt-0.5 shrink-0" style={{ color: 'var(--accent)' }} />
-                        {t(`setup.welcome.item.${id}` as TranslationKey)}
-                    </li>
-                ))}
-            </ul>
             <Label>{t('setup.welcome.language')}</Label>
             <div className="flex gap-2">
                 {(['de', 'en'] as const).map((l) => (
@@ -386,6 +441,36 @@ function WelcomeStep({ draft, t, setLanguage }: { draft: Draft; t: T; setLanguag
                     </button>
                 ))}
             </div>
+            <Label>{t('setup.welcome.path')}</Label>
+            <div className="grid sm:grid-cols-2 gap-2">
+                <ChoiceCard
+                    active={draft.path === 'quick'}
+                    onClick={() => patch({ path: 'quick' })}
+                    picture={<Zap size={20} style={{ color: 'var(--accent)' }} />}
+                    title={t('setup.welcome.quick')}
+                    hint={t('setup.welcome.quickHint')}
+                    data={{ 'data-aura-setup-path-choice': 'quick' }}
+                />
+                <ChoiceCard
+                    active={draft.path === 'full'}
+                    onClick={() => patch({ path: 'full' })}
+                    picture={<SlidersHorizontal size={20} style={{ color: 'var(--accent)' }} />}
+                    title={t('setup.welcome.full')}
+                    hint={t('setup.welcome.fullHint')}
+                    data={{ 'data-aura-setup-path-choice': 'full' }}
+                />
+            </div>
+            <ul className="text-sm space-y-1.5 mt-4" style={{ color: 'var(--text-primary)' }}>
+                {(draft.path === 'quick'
+                    ? (['device', 'grid', 'look', 'layout', 'done'] as const)
+                    : (['device', 'design', 'layout', 'done'] as const)
+                ).map((id) => (
+                    <li key={id} className="flex gap-2">
+                        <Check size={14} className="mt-0.5 shrink-0" style={{ color: 'var(--accent)' }} />
+                        {t(`setup.welcome.item.${id}` as TranslationKey)}
+                    </li>
+                ))}
+            </ul>
             <p className="text-xs mt-6" style={{ color: 'var(--text-secondary)' }}>
                 {t('setup.welcome.later')}
             </p>
@@ -494,73 +579,6 @@ function DeviceStep({
     );
 }
 
-function GridStep({ draft, t, patch }: { draft: Draft; t: T; patch: (p: Partial<Draft>) => void }) {
-    const columns = draft.tabletBreakpoint > 0;
-    return (
-        <div className="max-w-2xl">
-            <Heading title={t('setup.grid.title')} text={t('setup.grid.text')} />
-            <div className="grid md:grid-cols-2 gap-2">
-                <button
-                    data-aura-setup-grid="exact"
-                    onClick={() => patch({ tabletBreakpoint: 0 })}
-                    className="p-3 rounded-xl text-left"
-                    style={choiceStyle(!columns)}
-                >
-                    <div className="text-sm font-medium">{t('setup.grid.exact')}</div>
-                    <div className="text-xs mt-1" style={{ color: 'var(--text-secondary)' }}>
-                        {t('setup.grid.exactHint')}
-                    </div>
-                </button>
-                <button
-                    data-aura-setup-grid="columns"
-                    onClick={() => patch({ tabletBreakpoint: 1280 })}
-                    className="p-3 rounded-xl text-left"
-                    style={choiceStyle(columns)}
-                >
-                    <div className="text-sm font-medium">{t('setup.grid.columns')}</div>
-                    <div className="text-xs mt-1" style={{ color: 'var(--text-secondary)' }}>
-                        {t('setup.grid.columnsHint')}
-                    </div>
-                </button>
-            </div>
-            {columns && (
-                <>
-                    <Label>{t('setup.grid.tabletCols')}</Label>
-                    <div className="flex gap-2">
-                        {[2, 3].map((n) => (
-                            <button
-                                key={n}
-                                onClick={() => patch({ tabletCols: n })}
-                                className="px-3 py-1.5 rounded-lg text-xs"
-                                style={choiceStyle(draft.tabletCols === n)}
-                            >
-                                {t(n === 2 ? 'setup.grid.cols2' : 'setup.grid.cols3')}
-                            </button>
-                        ))}
-                    </div>
-                </>
-            )}
-            <Label>{t('setup.grid.phone')}</Label>
-            <div className="flex gap-2">
-                {[1, 2].map((n) => (
-                    <button
-                        key={n}
-                        data-aura-setup-mobile-cols={n}
-                        onClick={() => patch({ mobileCols: n })}
-                        className="px-3 py-1.5 rounded-lg text-xs"
-                        style={choiceStyle(draft.mobileCols === n)}
-                    >
-                        {t(n === 1 ? 'setup.grid.phone1' : 'setup.grid.phone2')}
-                    </button>
-                ))}
-            </div>
-            <p className="text-xs mt-5" style={{ color: 'var(--text-secondary)' }}>
-                {t('setup.grid.recommended', { device: t(`setup.device.${draft.device}` as TranslationKey) })}
-            </p>
-        </div>
-    );
-}
-
 function ThemeTile({ theme, active, onPick }: { theme: Theme; active: boolean; onPick: () => void }) {
     const v = theme.vars;
     return (
@@ -604,7 +622,17 @@ function ThemeGrid({ themes, value, onPick }: { themes: Theme[]; value: string; 
 }
 
 /** Two sample tiles in the picked theme and font size. */
-function LookPreview({ theme, fontScale, t }: { theme: Theme; fontScale: number; t: T }) {
+function LookPreview({
+    theme,
+    fontScale,
+    controlScale,
+    t,
+}: {
+    theme: Theme;
+    fontScale: number;
+    controlScale: number;
+    t: T;
+}) {
     const v = theme.vars;
     const tile: React.CSSProperties = {
         background: v['--widget-bg'],
@@ -631,8 +659,8 @@ function LookPreview({ theme, fontScale, t }: { theme: Theme; fontScale: number;
                 </span>
                 <span
                     style={{
-                        width: 34 * fontScale,
-                        height: 20 * fontScale,
+                        width: 34 * controlScale,
+                        height: 20 * controlScale,
                         borderRadius: 999,
                         background: v['--accent'],
                         position: 'relative',
@@ -643,8 +671,8 @@ function LookPreview({ theme, fontScale, t }: { theme: Theme; fontScale: number;
                             position: 'absolute',
                             right: 2,
                             top: 2,
-                            width: 16 * fontScale,
-                            height: 16 * fontScale,
+                            width: 16 * controlScale,
+                            height: 16 * controlScale,
                             borderRadius: 999,
                             background: '#fff',
                         }}
@@ -655,7 +683,17 @@ function LookPreview({ theme, fontScale, t }: { theme: Theme; fontScale: number;
     );
 }
 
-function LookStep({ draft, t, patch }: { draft: Draft; t: T; patch: (p: Partial<Draft>) => void }) {
+function LookStep({
+    draft,
+    t,
+    patch,
+    full,
+}: {
+    draft: Draft;
+    t: T;
+    patch: (p: Partial<Draft>) => void;
+    full: boolean;
+}) {
     const auto = draft.brightness === 'browser';
     const previewId = auto ? draft.darkThemeId : draft.themeId;
     const sources: { v: BrightnessSource; key: TranslationKey }[] = [
@@ -720,13 +758,48 @@ function LookStep({ draft, t, patch }: { draft: Draft; t: T; patch: (p: Partial<
                     <p className="text-xs mt-2" style={{ color: 'var(--text-secondary)' }}>
                         {t('setup.look.fontHint')}
                     </p>
+                    {full && (
+                        <>
+                            <Label>{t('setup.look.controls')}</Label>
+                            <div className="flex gap-2 flex-wrap">
+                                <Pill
+                                    active={draft.controlScale === undefined}
+                                    onClick={() => patch({ controlScale: undefined })}
+                                    data={{ 'data-aura-setup-controls': 'follow' }}
+                                >
+                                    {t('setup.look.controlsFollow')}
+                                </Pill>
+                                {FONT_SCALES.map((f) => (
+                                    <Pill
+                                        key={f.v}
+                                        active={draft.controlScale === f.v}
+                                        onClick={() => patch({ controlScale: f.v })}
+                                        data={{ 'data-aura-setup-controls': String(f.v) }}
+                                    >
+                                        {t(f.key)}
+                                    </Pill>
+                                ))}
+                            </div>
+                            <Hint>{t('setup.look.controlsHint')}</Hint>
+                        </>
+                    )}
                 </div>
                 <div>
                     <Label>{t('setup.look.preview')}</Label>
-                    <LookPreview theme={getTheme(previewId)} fontScale={draft.fontScale} t={t} />
+                    <LookPreview
+                        theme={getTheme(previewId)}
+                        fontScale={draft.fontScale}
+                        controlScale={draft.controlScale ?? draft.fontScale}
+                        t={t}
+                    />
                     {auto && (
                         <div className="mt-2">
-                            <LookPreview theme={getTheme(draft.lightThemeId)} fontScale={draft.fontScale} t={t} />
+                            <LookPreview
+                                theme={getTheme(draft.lightThemeId)}
+                                fontScale={draft.fontScale}
+                                controlScale={draft.controlScale ?? draft.fontScale}
+                                t={t}
+                            />
                         </div>
                     )}
                 </div>
@@ -782,30 +855,75 @@ function LayoutStep({
     );
 }
 
-function DoneStep({ draft, t }: { draft: Draft; t: T }) {
+function DoneStep({ draft, t, design }: { draft: Draft; t: T; design: boolean }) {
     const themeName =
         draft.brightness === 'browser'
             ? `${getTheme(draft.lightThemeId).name} / ${getTheme(draft.darkThemeId).name}`
             : getTheme(draft.themeId).name;
     const font = FONT_SCALES.find((f) => f.v === draft.fontScale);
-    const rows: [string, string][] = [
-        [t('setup.welcome.language'), draft.language === 'de' ? 'Deutsch' : 'English'],
-        [
+    const full = draft.path === 'full';
+    const rows: [string, string][] = [];
+    if (!design) {
+        rows.push([t('setup.welcome.language'), draft.language === 'de' ? 'Deutsch' : 'English']);
+        rows.push([
             t('setup.step.device'),
             `${t(`setup.device.${draft.device}` as TranslationKey)} · ${draft.width} × ${draft.height}`,
-        ],
-        [
-            t('setup.step.grid'),
-            `${
-                draft.tabletBreakpoint > 0 ? `${t('setup.grid.columns')} (${draft.tabletCols})` : t('setup.grid.exact')
-            } · ${t(draft.mobileCols === 1 ? 'setup.grid.phone1' : 'setup.grid.phone2')}`,
-        ],
-        [t('setup.step.look'), `${themeName} · ${font ? t(font.key) : draft.fontScale}`],
-        [t('setup.step.layout'), draft.layoutName.trim()],
-    ];
+        ]);
+    }
+    if (full) {
+        rows.push([
+            t('setup.step.raster'),
+            t('setup.done.raster', { row: draft.rowHeight, col: draft.snapX, gap: draft.gap, pad: draft.padding }),
+        ]);
+        rows.push([
+            t('setup.step.width'),
+            draft.widthMode === 'fixed'
+                ? `${t('setup.width.fixed')}${draft.center ? ` · ${t('setup.width.center')}` : ''}`
+                : `${t('setup.width.fluid')} · ${t(`setup.width.height.${draft.heightMode}` as TranslationKey)}`,
+        ]);
+    }
+    rows.push([
+        t('setup.step.grid'),
+        `${
+            draft.tabletBreakpoint > 0 ? `${t('setup.grid.columns')} (${draft.tabletCols})` : t('setup.grid.exact')
+        } · ${t(draft.mobileCols === 1 ? 'setup.grid.phone1' : 'setup.grid.phone2')}`,
+    ]);
+    rows.push([t('setup.step.look'), `${themeName} · ${font ? t(font.key) : draft.fontScale}`]);
+    if (full) {
+        rows.push([
+            t('setup.step.header'),
+            draft.showHeader
+                ? [
+                      draft.headerTitle || 'Aura',
+                      draft.headerClock && t('setup.header.clock'),
+                      draft.showBell && t('setup.header.bell'),
+                  ]
+                      .filter(Boolean)
+                      .join(' · ')
+                : t('setup.header.hide'),
+        ]);
+        rows.push([t('setup.step.menu'), t(`setup.menu.${draft.menu}` as TranslationKey)]);
+        rows.push([
+            t('setup.step.tabbar'),
+            `${t(`setup.tabbar.${draft.tabPosition}` as TranslationKey)} · ${t(
+                `setup.tabbar.style.${draft.tabStyle}` as TranslationKey,
+            )}`,
+        ]);
+        rows.push([
+            t('setup.step.nav'),
+            [
+                t(`setup.nav.swipe.${draft.swipe}` as TranslationKey),
+                draft.idleReturn && t('setup.done.idle', { s: draft.idleDelay }),
+            ]
+                .filter(Boolean)
+                .join(' · '),
+        ]);
+        rows.push([t('setup.step.numbers'), `${formatNum(1234.5678, draft.decimals, draft.numberFormat)} W`]);
+    }
+    if (!design) rows.push([t('setup.step.layout'), draft.layoutName.trim()]);
     return (
         <div className="max-w-2xl">
-            <Heading title={t('setup.done.title')} text={t('setup.done.text')} />
+            <Heading title={t('setup.done.title')} text={design ? t('setup.done.textDesign') : t('setup.done.text')} />
             <table className="text-sm w-full" data-aura-setup-summary>
                 <tbody>
                     {rows.map(([k, v]) => (
@@ -820,12 +938,16 @@ function DoneStep({ draft, t }: { draft: Draft; t: T }) {
                     ))}
                 </tbody>
             </table>
-            <Label>{t('setup.done.later')}</Label>
-            <ul className="text-xs space-y-1" style={{ color: 'var(--text-primary)' }}>
-                {(['devices', 'mobile', 'backup'] as const).map((k) => (
-                    <li key={k}>· {t(`setup.done.later.${k}` as TranslationKey)}</li>
-                ))}
-            </ul>
+            {!design && (
+                <>
+                    <Label>{t('setup.done.later')}</Label>
+                    <ul className="text-xs space-y-1" style={{ color: 'var(--text-primary)' }}>
+                        {(['devices', 'mobile', 'backup'] as const).map((k) => (
+                            <li key={k}>· {t(`setup.done.later.${k}` as TranslationKey)}</li>
+                        ))}
+                    </ul>
+                </>
+            )}
             <a
                 href={docsUrl('start/')}
                 target="_blank"

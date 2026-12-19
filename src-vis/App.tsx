@@ -1520,6 +1520,7 @@ export default function App() {
         (isTabletViewport && (tabletPlacement !== 'auto' || tabletChoice !== desktopPlacement));
     // Docked sidebar: always-visible left menu, works with or without header — overrides overlay placements.
     const drawerSidebar = drawerEnabled && drawerPlacement === 'sidebar';
+    const drawerSidebarRight = (effectiveSettings.layoutDrawerSidebarSide ?? 'left') === 'right';
     const drawerWidth = effectiveSettings.layoutDrawerWidth ?? 240;
     // Docked horizontal section bar (like the tab bar), above or below the dashboard.
     // Works with or without the header — the bar is self-contained (no hamburger).
@@ -1714,9 +1715,13 @@ export default function App() {
                         items={drawerItems}
                     />
                 )}
-                <div className={drawerSidebar ? 'flex-1 min-h-0 flex' : 'contents'}>
+                <div
+                    className={drawerSidebar ? 'flex-1 min-h-0 flex' : 'contents'}
+                    style={drawerSidebar && drawerSidebarRight ? { flexDirection: 'row-reverse' } : undefined}
+                >
                     {drawerSidebar && (
                         <LayoutDrawer
+                            side={drawerSidebarRight ? 'right' : 'left'}
                             activeLayoutId={layout?.id}
                             activeSectionId={section?.id}
                             activeTabId={activeTabId}

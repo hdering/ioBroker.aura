@@ -230,6 +230,7 @@ export interface LayoutSettings {
     layoutDrawerPlacement?: 'floating' | 'tabbar' | 'sidebar' | 'top' | 'bottom';
     layoutDrawerMobilePlacement?: 'auto' | 'floating' | 'tabbar' | 'sidebar' | 'top' | 'bottom';
     layoutDrawerTabletPlacement?: 'auto' | 'floating' | 'tabbar' | 'sidebar' | 'top' | 'bottom';
+    layoutDrawerSidebarSide?: 'left' | 'right';
     layoutDrawerWidth?: number;
     layoutDrawerTopOffset?: number;
     layoutDrawerBottomOffset?: number;

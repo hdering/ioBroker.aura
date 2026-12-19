@@ -76,6 +76,7 @@ const LAYOUT_ONLY_KEYS: (keyof LayoutSettings & keyof FrontendSettings)[] = [
     'layoutDrawerPlacement',
     'layoutDrawerMobilePlacement',
     'layoutDrawerTabletPlacement',
+    'layoutDrawerSidebarSide',
     'layoutDrawerWidth',
     'layoutDrawerTopOffset',
     'layoutDrawerBottomOffset',

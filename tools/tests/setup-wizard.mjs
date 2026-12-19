@@ -178,6 +178,132 @@ try {
         eq('skipping marks it done', (await frontend()).setupWizardDone, true);
         eq('and changes nothing else', (await frontend()).guidelinesWidth ?? 1280, 1280);
     }
+
+    // ── 4. Detailed path: every design step, drawn preview, applied ─────────
+    const shots = new URL('./out/setup-wizard/', import.meta.url);
+    const { mkdirSync } = await import('node:fs');
+    mkdirSync(shots, { recursive: true });
+    const shot = (name) => page.screenshot({ path: new URL(`${name}.png`, shots).pathname.replace(/^\/(\w:)/, '$1') });
+    await boot('');
+    // Two sections, so the section menu has something to show in the frontend afterwards.
+    await page.evaluate((layout) => {
+        const second = { ...layout.sections[0], id: 'sec2', name: 'Garten', slug: 'garten' };
+        window.__auraShot.seed({ layouts: [{ ...layout, sections: [layout.sections[0], second] }] });
+    }, LAYOUT);
+    await page.locator('[data-aura-action="open-setup-wizard"]').click();
+    await wizard.waitFor({ state: 'visible', timeout: 5000 });
+    await page.locator('[data-aura-setup-path-choice="full"]').click();
+    eq('the detailed path has thirteen steps', await page.locator('[data-aura-setup-step]').count(), 13);
+    await shot('01-welcome');
+    const next = () => page.locator('[data-aura-setup-next]').click();
+    await next();
+    await page.locator('[data-aura-setup-device="wall"]').click();
+    await next();
+    // Raster
+    check('the grid is explained with a drawing', await page.locator('[data-aura-setup-raster]').isVisible());
+    check('next to a drawn dashboard', await page.locator('[data-aura-setup-preview]').isVisible());
+    await page.locator('[data-aura-setup-number="gap"]').fill('16');
+    check(
+        'the drawing follows the value at once',
+        (await page.locator('[data-aura-setup-raster]').textContent()).includes('16'),
+    );
+    await shot('02-raster');
+    await next();
+    // Width
+    await page.locator('[data-aura-setup-width-mode="fluid"]').click();
+    await page.locator('[data-aura-setup-height-mode="scale"]').click();
+    check('the width step draws two screens', await page.locator('[data-aura-setup-width-diagram]').isVisible());
+    await shot('03-width');
+    await next();
+    // Tablet & phone
+    await page.locator('[data-aura-setup-grid="columns"]').click();
+    check('the device drawing is shown', await page.locator('[data-aura-setup-devices]').isVisible());
+    await shot('04-grid');
+    await next();
+    // Look
+    await page.locator('[data-aura-setup-controls="1.3"]').click();
+    await shot('05-look');
+    await next();
+    // Header
+    await page.locator('[data-aura-setup-check="clock"]').check();
+    await page.locator('[data-aura-setup-header-title]').fill('Zuhause');
+    await shot('06-header');
+    await next();
+    // Section menu — right edge
+    await page.locator('[data-aura-setup-menu="right"]').click();
+    await shot('07-menu');
+    await next();
+    // Tab bar — bottom, pills
+    await page.locator('[data-aura-setup-tab-position="bottom"]').click();
+    await page.locator('[data-aura-setup-tab-style="pills"]').click();
+    await shot('08-tabbar');
+    await next();
+    await page.locator('[data-aura-setup-swipe="tabs"]').click();
+    await page.locator('[data-aura-setup-check="idle"]').check();
+    await shot('09-nav');
+    await next();
+    await page.locator('[data-aura-setup-number-format="de"]').click();
+    await page.locator('[data-aura-setup-decimals="1"]').click();
+    eq(
+        'the number sample follows the format',
+        (await page.locator('[data-aura-setup-number-sample]').innerText()).includes('1.234,6'),
+        true,
+    );
+    await shot('10-numbers');
+    await next();
+    await next(); // layout
+    await shot('11-done');
+    await page.locator('[data-aura-setup-apply]').click();
+    await wizard.waitFor({ state: 'detached', timeout: 5000 });
+    const fe2 = await frontend();
+    eq('raster applied', fe2.gridGap, 16);
+    eq('width applied', [fe2.gridWidthMode, fe2.gridHeightMode], ['fluid', 'scale']);
+    eq('control size applied', fe2.controlScale, 1.3);
+    eq('header title applied', fe2.headerTitle, 'Zuhause');
+    eq('a clock is added to the header', (fe2.headerItems ?? []).filter((i) => i.type === 'clock').length, 1);
+    eq(
+        'the section menu sits on the right',
+        [fe2.layoutDrawerEnabled, fe2.layoutDrawerPlacement, fe2.layoutDrawerSidebarSide],
+        [true, 'sidebar', 'right'],
+    );
+    eq('tab bar applied', [fe2.tabBar?.position, fe2.tabBar?.indicatorStyle], ['bottom', 'pills']);
+    eq(
+        'navigation applied',
+        [fe2.swipeNavEnabled, fe2.swipeNavHorizontal, fe2.idleReturnEnabled],
+        [true, 'tabs', true],
+    );
+    const gs = await page.evaluate(() => JSON.parse(localStorage.getItem('aura-global-settings') ?? '{}')?.state ?? {});
+    eq('number format applied', [gs.numberFormat, gs.defaultDecimals], ['de', 1]);
+
+    // The frontend draws the docked menu on the right edge.
+    await page.evaluate(() => {
+        window.location.hash = '#/';
+    });
+    const aside = page.locator('aside').first();
+    await aside.waitFor({ state: 'visible', timeout: 15000 });
+    const box = await aside.boundingBox();
+    check('the frontend shows the sidebar on the right', box && box.x > 700, JSON.stringify(box));
+    await shot('12-frontend-right-menu');
+
+    // ── 5. Design assistant from Frontend-Design: only the design steps ─────
+    await page.evaluate(() => {
+        window.location.hash = '#/admin/design';
+    });
+    await page.locator('[data-aura-design-assistant]').click();
+    await wizard.waitFor({ state: 'visible', timeout: 5000 });
+    eq('the design assistant has ten steps', await page.locator('[data-aura-setup-step]').count(), 10);
+    check('and starts with the grid', await page.locator('[data-aura-setup-raster]').isVisible());
+    eq('it starts from the current values', await page.locator('[data-aura-setup-number="gap"]').inputValue(), '16');
+    check('it has no skip link', (await page.locator('[data-aura-setup-skip]').count()) === 0);
+    await page.locator('[data-aura-setup-step]').last().waitFor();
+    for (let i = 0; i < 9; i++) {
+        await next();
+    }
+    await page.locator('[data-aura-setup-apply]').click();
+    await wizard.waitFor({ state: 'detached', timeout: 5000 });
+    check('it stays on the design page', page.url().includes('#/admin/design'), page.url());
+    eq('running through it unchanged keeps the menu', (await frontend()).layoutDrawerSidebarSide, 'right');
+    eq('and keeps one clock', ((await frontend()).headerItems ?? []).filter((i) => i.type === 'clock').length, 1);
 } catch (e) {
     check('test run', false, e.stack ?? String(e));
 } finally {

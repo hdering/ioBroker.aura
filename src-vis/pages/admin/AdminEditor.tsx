@@ -2324,7 +2324,16 @@ export function AdminEditor() {
             <TabBar />
 
             {/* Dashboard preview with edit mode */}
-            <div className="flex-1 flex overflow-hidden" style={{ background: 'var(--app-bg)' }}>
+            <div
+                className="flex-1 flex overflow-hidden"
+                style={{
+                    background: 'var(--app-bg)',
+                    // Docked menu on the right edge (layoutDrawerSidebarSide): mirror it here too.
+                    ...(drawerSidebarPreview && editorSettings.layoutDrawerSidebarSide === 'right'
+                        ? { flexDirection: 'row-reverse' as const }
+                        : {}),
+                }}
+            >
                 {drawerSidebarPreview && (
                     // Greyed, non-interactive preview of the docked sidebar so the design
                     // area matches the frontend. A hint overlay explains why it appears and
@@ -2340,6 +2349,7 @@ export function AdminEditor() {
                                 activeLayoutId={activeLayoutId}
                                 activeSectionId={activeSectionForEditor?.id}
                                 variant="sidebar"
+                                side={editorSettings.layoutDrawerSidebarSide ?? 'left'}
                                 width={drawerWidth}
                                 showTitle={editorSettings.layoutDrawerShowTitle ?? true}
                                 drawerTitle={editorSettings.layoutDrawerTitle ?? ''}

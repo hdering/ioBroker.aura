@@ -128,6 +128,8 @@ export interface FrontendSettings {
      * becomes a hamburger so the column flow gets the width, everything else stays.
      */
     layoutDrawerTabletPlacement: 'auto' | 'floating' | 'tabbar' | 'sidebar' | 'top' | 'bottom';
+    /** Docked sidebar (placement='sidebar'): left (default) or right edge of the screen. */
+    layoutDrawerSidebarSide?: 'left' | 'right';
     /** Width in px of the docked sidebar (placement='sidebar'). */
     layoutDrawerWidth: number;
     /** Top offset in px of the docked sidebar menu content (placement='sidebar'). */
