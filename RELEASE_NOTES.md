@@ -17,3 +17,4 @@
 - feat: Start assistant - new "Detailed" path walks through every design setting (grid size and gaps, fixed or stretching width, tablet and phone columns, header, section menu, tab bar, swipe and idle return, number format), each explained in plain words next to a live drawn preview
 - feat: Frontend design - "Design assistant" button runs the same design steps at any time
 - feat: Section menu - the docked sidebar can now sit on the right edge as well as the left
+- fix: Quick-access chips - active highlight now works with boolean "active status" datapoints; a chip without a value counts as active when the datapoint is true (#1113)
