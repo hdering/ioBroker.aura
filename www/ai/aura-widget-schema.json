@@ -1,7 +1,7 @@
 {
   "$meta": {
     "name": "AURA widget schema",
-    "auraVersion": "1.25.0",
+    "auraVersion": "1.26.1",
     "generator": "tools/schema/gen-widget-schema.mjs",
     "purpose": "Describes every AURA widget type so a JSON widget/tab config can be generated and pasted into the dashboard editor (\"Widget importieren\").",
     "usage": [
@@ -21992,6 +21992,15 @@
         "startDate": {
           "type": "string",
           "description": "Day the system went into operation (YYYY-MM-DD). Savings and the forecast count from here."
+        },
+        "systemUseCorrection": {
+          "type": "number",
+          "description": "Drawn by the system before its counter began, in kWh."
+        },
+        "systemUseCounter": {
+          "type": "object",
+          "ref": "PaybackCounter",
+          "description": "Counter of what the system itself draws and would not be drawn without it (an inverter's or a battery's standby at night, conversion losses the production counter does not already exclude). Optional; valued at the electricity price and subtracted from the savings."
         },
         "titleAlign": {
           "type": "string",
