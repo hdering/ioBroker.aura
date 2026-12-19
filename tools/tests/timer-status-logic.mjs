@@ -154,6 +154,23 @@ eq('latestRun: later skip wins', S.latestRun(ran, skip)?.source, 'skipped');
 eq('latestRun: later write wins', S.latestRun({ ...ran, ts: t(0, 8, 0) }, skip)?.source, 'event');
 eq('latestRun: only lastRun', S.latestRun(ran, null)?.source, 'event');
 eq('format: skipped', S.formatRun(skip, undefined, NOW), '07:00 · übersprungen – Bedingung nicht erfüllt');
+// Catch-up / follow (#1107 step 2): waiting skip, late write, switch by condition.
+const waiting = { ...skip, waitUntil: t(0, 23, 0) };
+eq('parse: waitUntil kept', S.parseTimerRun(JSON.stringify(waiting))?.waitUntil, t(0, 23, 0));
+eq('parse: no waitUntil when absent', 'waitUntil' in S.parseTimerRun(JSON.stringify(skip)), false);
+eq('format: waiting', S.formatRun(waiting, undefined, NOW), '07:00 · wartet auf Bedingung bis 23:00');
+eq('parse: catch-up source', S.parseTimerRun(JSON.stringify({ ...ran, source: 'catch-up' }))?.source, 'catch-up');
+eq('format: caught up', S.formatRun({ ...ran, source: 'catch-up' }, undefined, NOW), '06:00 → Ein · nachgeholt');
+eq(
+    'format: by condition',
+    S.formatRun({ ...ran, value: false, source: 'condition' }, undefined, NOW),
+    '06:00 → Aus · Bedingung geändert',
+);
+eq(
+    'header last: waiting shown with hourglass',
+    S.timerHeaderValue('timer:last', { ...base, lastRun: ran, lastSkip: waiting }),
+    { text: '07:00 wartet', icon: 'lucide:hourglass' },
+);
 eq(
     'format: conditional next',
     S.formatRun({ ...ran, conditional: true }, undefined, NOW),

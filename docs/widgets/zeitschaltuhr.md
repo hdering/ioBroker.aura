@@ -117,6 +117,39 @@ Ein Ereignis kann beim Auslösen etwas ansagen — z. B. täglich 7:00 „Die M�
 | Nur an die Datenpunkte | `announceNoDevices` — „Ansage auf“ wirkt dann nicht |
 | Einstellbar | nur im Widget-Editor, für alle Ereignisse der Uhr gleich |
 
+### Bedingungen
+
+| Option | Standard | |
+| --- | --- | --- |
+| `allowEventConditions` | `false` | Abschnitt **Nur ausführen, wenn …** im Ereignis-Editor — Datenpunkt, Vergleich, UND/ODER, Klammern |
+
+| Fall | Verhalten |
+| --- | --- |
+| Bedingung erfüllt | Ereignis schaltet |
+| nicht erfüllt / Datenpunkt ohne Wert | Ereignis entfällt — „übersprungen – Bedingung nicht erfüllt“ |
+| Zeitraum | geprüft am Anfang; entfällt der Anfang, entfällt auch das Ende |
+| Liste / nächste Schaltung | Filter-Symbol · „nur wenn Bedingung erfüllt“ |
+
+**Nachholen** (im Ereignis-Editor unter der Bedingung):
+
+| Einstellung | Verhalten |
+| --- | --- |
+| Nicht nachholen | Standard — entfällt |
+| Für eine Dauer | wartet N Minuten (Standard 60) und schaltet, sobald die Bedingung erfüllt ist |
+| Bis Uhrzeit | wartet bis zur nächsten angegebenen Uhrzeit, z. B. Sonnenuntergang → `23:00` |
+| Grenze | höchstens bis zur nächsten Schaltung der Uhr bzw. zum Ende des Zeitraums |
+| Anzeige | „wartet auf Bedingung bis 23:00“ ⏳ · danach „nachgeholt“ |
+| Ende | Pause, Ausschalten, Feiertags-/Urlaubswert oder Bearbeiten des Ereignisses beenden das Warten |
+
+**Während des Zeitraums der Bedingung folgen** (nur Zeitraum):
+
+| Fall | Verhalten |
+| --- | --- |
+| Bedingung fällt im Zeitraum weg | Endwert wird geschrieben — „Bedingung geändert“ |
+| wieder erfüllt | Startwert wird geschrieben |
+| Ende des Zeitraums | schaltet nur zurück, was noch an ist |
+| Plan erneut anwenden | schreibt Start- oder Endwert je nach Bedingung |
+
 ### In Popup-Ansicht oder Gerätekarte
 
 | `targetDp` | Verhalten |

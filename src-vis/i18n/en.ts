@@ -5280,6 +5280,17 @@ export const en: Record<TranslationKey, string> = {
     'timer.conditionsHintRange':
         'Checked at the start of the period. If the condition is not met then, start and end are left out. No condition = always switches.',
     'timer.conditionsWith': 'Only if: {text}',
+    'timer.catchUp': 'Catch up',
+    'timer.catchUp.off': "Don't catch up",
+    'timer.catchUp.minutes': 'For a while',
+    'timer.catchUp.until': 'Until a time',
+    'timer.catchUpHint':
+        'If the condition is not met at the moment, the event waits and switches as soon as it is – at most until the next switching of this timer.',
+    'timer.catchUpNeedsCondition': 'Set a condition first.',
+    'timer.catchUpFollows': 'The period follows the condition until its end anyway.',
+    'timer.follow': 'Follow the condition during the period',
+    'timer.followHint':
+        'If the condition stops holding during the period, it switches back; once it holds again, it switches on again. The end only switches back what is still on.',
     'timer.holidays': 'Holidays',
     'timer.special.flagNotice':
         'This datapoint only reports whether <b>today</b> is a {kind} (currently: <b>{state}</b>). It is set by an adapter or script and cannot be edited here.',
@@ -5690,6 +5701,10 @@ export const en: Record<TranslationKey, string> = {
     'timerStatus.reapplied': 're-applied',
     'timerStatus.skipped': 'skipped – condition not met',
     'timerStatus.skippedShort': 'skipped',
+    'timerStatus.waiting': 'waiting for condition until {time}',
+    'timerStatus.waitingShort': 'waiting',
+    'timerStatus.caughtUp': 'caught up',
+    'timerStatus.byCondition': 'condition changed',
     'timerStatus.conditional': 'only if condition is met',
     'timerStatus.rangeEnd': 'end of period',
     'timerStatus.onCount': '{on}/{total} on',

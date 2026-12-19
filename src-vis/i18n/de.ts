@@ -5342,6 +5342,17 @@ export const de = {
     'timer.conditionsHintRange':
         'Geprüft wird am Anfang des Zeitraums. Ist die Bedingung dann nicht erfüllt, entfallen Anfang und Ende. Keine Bedingung = schaltet immer.',
     'timer.conditionsWith': 'Nur wenn: {text}',
+    'timer.catchUp': 'Nachholen',
+    'timer.catchUp.off': 'Nicht nachholen',
+    'timer.catchUp.minutes': 'Für eine Dauer',
+    'timer.catchUp.until': 'Bis Uhrzeit',
+    'timer.catchUpHint':
+        'Ist die Bedingung zum Zeitpunkt nicht erfüllt, wartet das Ereignis und schaltet, sobald sie erfüllt ist – höchstens bis zur nächsten Schaltung dieser Zeitschaltuhr.',
+    'timer.catchUpNeedsCondition': 'Erst eine Bedingung festlegen.',
+    'timer.catchUpFollows': 'Der Zeitraum folgt der Bedingung ohnehin bis zu seinem Ende.',
+    'timer.follow': 'Während des Zeitraums der Bedingung folgen',
+    'timer.followHint':
+        'Fällt die Bedingung im Zeitraum weg, wird zurückgeschaltet; ist sie wieder erfüllt, wird wieder eingeschaltet. Das Ende schaltet nur zurück, was noch an ist.',
     'timer.holidays': 'Feiertage',
     'timer.special.flagNotice':
         'Dieser Datenpunkt meldet nur, ob <b>heute</b> ein {kind} ist (zurzeit: <b>{state}</b>). Er wird von einem Adapter oder Skript gesetzt und lässt sich hier nicht bearbeiten.',
@@ -5753,6 +5764,10 @@ export const de = {
     'timerStatus.reapplied': 'neu angewendet',
     'timerStatus.skipped': 'übersprungen – Bedingung nicht erfüllt',
     'timerStatus.skippedShort': 'übersprungen',
+    'timerStatus.waiting': 'wartet auf Bedingung bis {time}',
+    'timerStatus.waitingShort': 'wartet',
+    'timerStatus.caughtUp': 'nachgeholt',
+    'timerStatus.byCondition': 'Bedingung geändert',
     'timerStatus.conditional': 'nur wenn Bedingung erfüllt',
     'timerStatus.rangeEnd': 'Ende Zeitraum',
     'timerStatus.onCount': '{on}/{total} ein',

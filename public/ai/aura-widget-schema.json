@@ -1,7 +1,7 @@
 {
   "$meta": {
     "name": "AURA widget schema",
-    "auraVersion": "1.26.1",
+    "auraVersion": "1.26.2",
     "generator": "tools/schema/gen-widget-schema.mjs",
     "purpose": "Describes every AURA widget type so a JSON widget/tab config can be generated and pasted into the dashboard editor (\"Widget importieren\").",
     "usage": [
@@ -6686,6 +6686,26 @@
             "OR"
           ],
           "description": "fallback join of clauses without their own `join`, default AND"
+        },
+        "catchUp": {
+          "type": "string",
+          "enum": [
+            "minutes",
+            "until"
+          ],
+          "description": "not met at the moment: the event waits and switches as soon as the condition holds — for catchUpMinutes or until catchUpUntil, never past the timer's next write or the end of a range; unset = no catching up"
+        },
+        "catchUpMinutes": {
+          "type": "number",
+          "description": "catchUp 'minutes': how long the event waits, 1–1440, default 60"
+        },
+        "catchUpUntil": {
+          "type": "string",
+          "description": "catchUp 'until': \"HH:mm\", the first such moment after the event (01:00 after a sunset = that night)"
+        },
+        "follow": {
+          "type": "boolean",
+          "description": "range only: during the range the target follows the condition — end value when it stops holding, start value when it holds again; the range end only switches back what is still on"
         }
       }
     },
@@ -26579,7 +26599,7 @@
             "type": "object",
             "ref": "TimerEvent"
           },
-          "description": "Die Schaltzeiten. Mit allowEventConditions kann jedes Ereignis conditions haben (#1107): { clauses: [{ datapoint, operator, value, valueType?, join?, bracket? }], logic? } — dieselben Klauseln wie bei den Widget-Bedingungen, ohne \"changed\". Der Adapter prüft sie im Moment des Ereignisses; nicht erfüllt (oder Datenpunkt ohne Wert) = das Ereignis entfällt und steht in timers.<id>.lastSkip. Beim Zeitraum gilt die Prüfung am Anfang; entfällt der Anfang, entfällt auch das Ende."
+          "description": "Die Schaltzeiten. Mit allowEventConditions kann jedes Ereignis conditions haben (#1107): { clauses: [{ datapoint, operator, value, valueType?, join?, bracket? }], logic? } — dieselben Klauseln wie bei den Widget-Bedingungen, ohne \"changed\". Der Adapter prüft sie im Moment des Ereignisses; nicht erfüllt (oder Datenpunkt ohne Wert) = das Ereignis entfällt und steht in timers.<id>.lastSkip. Beim Zeitraum gilt die Prüfung am Anfang; entfällt der Anfang, entfällt auch das Ende. Nachholen: conditions.catchUp \"minutes\" (catchUpMinutes) oder \"until\" (catchUpUntil \"HH:mm\") — das Ereignis wartet und schaltet, sobald die Bedingung erfüllt ist, höchstens bis zur nächsten Schaltung der Uhr bzw. zum Ende des Zeitraums (\"Sonnenuntergang an, nur wenn jemand da ist — kommt jemand bis 23 Uhr heim, dann an\"). conditions.follow (nur Zeitraum): der Zeitraum folgt der Bedingung — fällt sie weg, wird zurückgeschaltet, ist sie wieder erfüllt, wieder ein; das Ende schaltet nur zurück, was noch an ist."
         },
         "extraTargetDelays": {
           "type": "array",

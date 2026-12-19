@@ -33,6 +33,7 @@ import {
     Hand,
     ListFilter,
     Ban,
+    Hourglass,
 } from 'lucide-react';
 import type {
     WidgetProps,
@@ -799,10 +800,16 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
     const lastEventId =
         showLastRun &&
         shownLast &&
-        (shownLast.source === 'event' || shownLast.source === 'range-end' || shownLast.source === 'skipped')
+        (shownLast.source === 'event' ||
+            shownLast.source === 'range-end' ||
+            shownLast.source === 'skipped' ||
+            shownLast.source === 'catch-up' ||
+            shownLast.source === 'condition')
             ? shownLast.eventId
             : null;
     const lastSkipped = shownLast?.source === 'skipped';
+    // Still waiting for its condition (catch-up / follow, #1107): an hourglass instead of the ban.
+    const SkipIcon = shownLast?.waitUntil ? Hourglass : Ban;
     const nextEventId =
         nextRun && (nextRun.source === 'event' || nextRun.source === 'range-end') ? nextRun.eventId : null;
     const runMarker = (evId: string) =>
@@ -816,14 +823,14 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
                 <title>{t('timer.nextWith', { text: nextRunText })}</title>
             </ArrowRight>
         ) : evId === lastEventId && lastSkipped ? (
-            <Ban
+            <SkipIcon
                 size={10}
                 className="aura-timer-skip-marker shrink-0"
                 style={{ color: 'var(--text-secondary)' }}
                 aria-label={t('timer.last')}
             >
                 <title>{t('timer.lastWith', { text: lastRunText })}</title>
-            </Ban>
+            </SkipIcon>
         ) : evId === lastEventId ? (
             <Check
                 size={10}
@@ -1177,7 +1184,7 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
                         title={t('timer.lastWith', { text: lastRunText })}
                     >
                         {lastSkipped ? (
-                            <Ban size={10} className="shrink-0" style={{ color: 'var(--text-secondary)' }} />
+                            <SkipIcon size={10} className="shrink-0" style={{ color: 'var(--text-secondary)' }} />
                         ) : (
                             <Check size={10} className="shrink-0" style={{ color: 'var(--accent-green)' }} />
                         )}

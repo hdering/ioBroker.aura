@@ -8,11 +8,19 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Trash2, Clock as ClockIcon, Sunrise, CalendarRange, Calendar, Power, PowerOff } from 'lucide-react';
-import type { TimerEvent, TimerWeekday, TimerTrigger, TimerFilter, TimerAstroEvent } from '../../types';
+import type {
+    TimerEvent,
+    TimerEventConditions,
+    TimerWeekday,
+    TimerTrigger,
+    TimerFilter,
+    TimerAstroEvent,
+} from '../../types';
 import { usePortalTarget, usePortalThemeVars } from '../../contexts/PortalTargetContext';
 import { DateTimeInput } from '../common/DateTimeInput';
 import { useT, type TranslationKey } from '../../i18n';
 import { ClauseList, newClause } from '../config/ConditionEditor';
+import { Unavailable } from '../config/Unavailable';
 import { AuraIcon } from '../common/AuraIcon';
 import { lucidePascalToIconify } from '../../utils/iconifyLoader';
 import { sameRawTimerValue, type EventValueInput } from '../../utils/timerValue';
@@ -109,7 +117,28 @@ function withConditions(ev: TimerEvent, allow: boolean | undefined): TimerEvent 
     const { conditions, ...rest } = ev;
     const clauses = (conditions?.clauses ?? []).filter((c) => c.datapoint.trim() !== '');
     if (!clauses.length) return rest;
-    return { ...rest, conditions: { clauses, logic: conditions?.logic ?? 'AND' } };
+    // Catching up / following only with what they need (#1107); follow only on a range.
+    const follow = conditions?.follow === true && ev.trigger.kind === 'range';
+    const catchUp = follow ? undefined : conditions?.catchUp;
+    return {
+        ...rest,
+        conditions: {
+            clauses,
+            logic: conditions?.logic ?? 'AND',
+            ...(follow ? { follow: true } : {}),
+            ...(catchUp === 'minutes'
+                ? { catchUp, catchUpMinutes: clampCatchUpMinutes(conditions?.catchUpMinutes) }
+                : catchUp === 'until'
+                  ? { catchUp, catchUpUntil: conditions?.catchUpUntil || '23:00' }
+                  : {}),
+        },
+    };
+}
+
+/** Minutes of "catch up for a while": 1–1440, 60 when unset (as lib/timerWatch.js). */
+function clampCatchUpMinutes(n: number | undefined): number {
+    const v = Number(n);
+    return Number.isFinite(v) && v > 0 ? Math.min(1440, Math.round(v)) : 60;
 }
 
 /** The event as saved: an announcement speaks on the device that saved it (#918). */
@@ -145,6 +174,11 @@ export function TimerEventModal({
     }, [onCancel]);
 
     const patch = (p: Partial<TimerEvent>) => setEvent((cur) => ({ ...cur, ...p }));
+    const patchConditions = (p: Partial<TimerEventConditions>) =>
+        setEvent((cur) => ({
+            ...cur,
+            conditions: { clauses: [], logic: 'AND', ...cur.conditions, ...p },
+        }));
 
     const toggleWeekday = (d: TimerWeekday) => {
         const set = new Set(event.weekdays);
@@ -553,7 +587,13 @@ export function TimerEventModal({
                                 clauses={event.conditions?.clauses ?? []}
                                 logic={event.conditions?.logic ?? 'AND'}
                                 onChange={(clauses) =>
-                                    patch({ conditions: { clauses, logic: event.conditions?.logic ?? 'AND' } })
+                                    patch({
+                                        conditions: {
+                                            ...event.conditions,
+                                            clauses,
+                                            logic: event.conditions?.logic ?? 'AND',
+                                        },
+                                    })
                                 }
                                 makeClause={newClause}
                                 addLabel={tr('timer.conditionAdd')}
@@ -561,6 +601,7 @@ export function TimerEventModal({
                             <p className="text-[10px] mt-0.5" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
                                 {t.kind === 'range' ? tr('timer.conditionsHintRange') : tr('timer.conditionsHint')}
                             </p>
+                            <ConditionWatch event={event} patchConditions={patchConditions} />
                         </div>
                     )}
                     {/* Announcement when the event fires (#918) */}
@@ -626,5 +667,99 @@ export function TimerEventModal({
             </div>
         </div>,
         portal,
+    );
+}
+
+/**
+ * After the moment (#1107): a range may follow its condition, any event may catch up
+ * within a window. Greyed out with the reason while there is no condition yet, and
+ * catching up while the range follows its condition anyway.
+ */
+function ConditionWatch({
+    event,
+    patchConditions,
+}: {
+    event: TimerEvent;
+    patchConditions: (p: Partial<TimerEventConditions>) => void;
+}) {
+    const tr = useT();
+    const c = event.conditions;
+    const hasClauses = (c?.clauses ?? []).some((cl) => cl.datapoint.trim() !== '');
+    const isRange = event.trigger.kind === 'range';
+    const follow = isRange && c?.follow === true;
+    const mode = c?.catchUp ?? '';
+    return (
+        <Unavailable reason={hasClauses ? undefined : tr('timer.catchUpNeedsCondition')}>
+            <div className="space-y-2 mt-2" data-testid="timer-event-watch">
+                {isRange && (
+                    <div>
+                        <label className="flex items-center gap-2 text-xs cursor-pointer">
+                            <input
+                                type="checkbox"
+                                checked={follow}
+                                onChange={(e) => patchConditions({ follow: e.target.checked })}
+                                data-testid="timer-event-follow"
+                            />
+                            <span>{tr('timer.follow')}</span>
+                        </label>
+                        <p className="text-[10px] mt-0.5" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
+                            {tr('timer.followHint')}
+                        </p>
+                    </div>
+                )}
+                <Unavailable reason={follow ? tr('timer.catchUpFollows') : undefined}>
+                    <label className={labelCls} style={labelStyle}>
+                        {tr('timer.catchUp')}
+                    </label>
+                    <div className="flex gap-1.5">
+                        <select
+                            value={follow ? '' : mode}
+                            onChange={(e) =>
+                                patchConditions({
+                                    catchUp: (e.target.value || undefined) as TimerEventConditions['catchUp'],
+                                })
+                            }
+                            className={`flex-1 ${inputCls}`}
+                            style={inputStyle}
+                            data-testid="timer-event-catchup"
+                        >
+                            <option value="">{tr('timer.catchUp.off')}</option>
+                            <option value="minutes">{tr('timer.catchUp.minutes')}</option>
+                            <option value="until">{tr('timer.catchUp.until')}</option>
+                        </select>
+                        {!follow && mode === 'minutes' && (
+                            <div className="flex items-center gap-1 shrink-0">
+                                <input
+                                    type="number"
+                                    min={1}
+                                    max={1440}
+                                    value={c?.catchUpMinutes ?? 60}
+                                    onChange={(e) => patchConditions({ catchUpMinutes: Number(e.target.value) || 0 })}
+                                    className={`w-20 ${inputCls}`}
+                                    style={inputStyle}
+                                    data-testid="timer-event-catchup-minutes"
+                                />
+                                <span className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                                    {tr('timer.min')}
+                                </span>
+                            </div>
+                        )}
+                        {!follow && mode === 'until' && (
+                            <DateTimeInput
+                                kind="time"
+                                wrapClassName="w-28 shrink-0"
+                                value={c?.catchUpUntil || '23:00'}
+                                onValue={(v) => patchConditions({ catchUpUntil: v })}
+                                className={inputCls}
+                                style={inputStyle}
+                            />
+                        )}
+                    </div>
+                    <p className="text-[10px] mt-0.5" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
+                        {tr('timer.catchUpHint')}
+                    </p>
+                </Unavailable>
+            </div>
+        </Unavailable>
     );
 }

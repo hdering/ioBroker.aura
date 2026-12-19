@@ -2624,7 +2624,9 @@ export const WIDGET_OPTION_NOTES = {
         events: {
             description:
                 'Die Schaltzeiten. Mit allowEventConditions kann jedes Ereignis conditions haben (#1107): { clauses: [{ datapoint, operator, value, valueType?, join?, bracket? }], logic? } — dieselben Klauseln wie bei den Widget-Bedingungen, ohne "changed". ' +
-                'Der Adapter prüft sie im Moment des Ereignisses; nicht erfüllt (oder Datenpunkt ohne Wert) = das Ereignis entfällt und steht in timers.<id>.lastSkip. Beim Zeitraum gilt die Prüfung am Anfang; entfällt der Anfang, entfällt auch das Ende.',
+                'Der Adapter prüft sie im Moment des Ereignisses; nicht erfüllt (oder Datenpunkt ohne Wert) = das Ereignis entfällt und steht in timers.<id>.lastSkip. Beim Zeitraum gilt die Prüfung am Anfang; entfällt der Anfang, entfällt auch das Ende. ' +
+                'Nachholen: conditions.catchUp "minutes" (catchUpMinutes) oder "until" (catchUpUntil "HH:mm") — das Ereignis wartet und schaltet, sobald die Bedingung erfüllt ist, höchstens bis zur nächsten Schaltung der Uhr bzw. zum Ende des Zeitraums ("Sonnenuntergang an, nur wenn jemand da ist — kommt jemand bis 23 Uhr heim, dann an"). ' +
+                'conditions.follow (nur Zeitraum): der Zeitraum folgt der Bedingung — fällt sie weg, wird zurückgeschaltet, ist sie wieder erfüllt, wieder ein; das Ende schaltet nur zurück, was noch an ist.',
         },
         enabled: { description: 'Ob die Zeitschaltuhr aktiv ist.' },
         targetDp: { description: 'Datenpunkt, den die Schaltzeiten schreiben.' },

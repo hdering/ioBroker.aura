@@ -11,6 +11,7 @@ const { CountdownEngine, COUNTDOWN_STATE_DEFS, countdownAnnouncement } = require
 const auraShared = require('./lib/shared/auraShared');
 const { timerEventAnnouncement, timerHasWork } = require('./lib/timerAnnounce');
 const { nextDueWrite } = require('./lib/timerNext');
+const { watchMode, catchUpWindowEnd, watchEvent, watchStep, parseWatch, triggerSig } = require('./lib/timerWatch');
 const { StaggeredWriter, clampDelay } = require('./lib/staggeredWrite');
 const { StatusLatchEngine, LATCH_CATEGORIES, STATUS_STATE_DEFS } = require('./lib/statusLatch');
 const { WidgetPublishEngine, PUBLISH_STATE_DEFS, collectWidgets } = require('./lib/widgetPublish');
@@ -1276,6 +1277,12 @@ class Aura extends utils.Adapter {
         // A counter or price an Amortisation widget reads (#1093).
         if (confirmed && this._payback && this._paybackSubscribed.has(id)) {
             this._payback.update(id, state || null);
+        }
+        // A condition a timer event is waiting for or following (#1107).
+        if (confirmed && this._timerWatchDps && this._timerWatchDps.size) {
+            for (const [widgetId, dps] of this._timerWatchDps) {
+                if (dps.has(id)) void this._timerWatchRun(widgetId);
+            }
         }
 
         // Announcement rules (#834 phase 4): a datapoint they read (not returned —
@@ -5856,12 +5863,20 @@ class Aura extends utils.Adapter {
         this._timerReapplyEnsured = new Map(); // widgetId → Promise<boolean>: reapply/lastRun/nextRun exist (#872, #1073)
         this._timerNextWritten = new Map(); // widgetId → nextRun value last written (#1073)
         this._timerNextSoon = new Map(); // widgetId → pending nextRun refresh after a config change
+        this._timerWatch = new Map(); // widgetId → events still watching their condition (#1107, lib/timerWatch.js)
+        this._timerWatchDps = new Map(); // widgetId → condition datapoints subscribed for them
         this._timerLastDay = this._currentDayKey();
         await this._loadAstroLocation();
         try {
             const existing = await this.getStatesAsync(`${this.namespace}.timers.*`);
             for (const [fullId, st] of Object.entries(existing || {})) {
                 if (!st) continue;
+                const watch = fullId.match(/\.timers\.([^.]+)\.watch$/);
+                if (watch) {
+                    const list = parseWatch(st.val);
+                    if (list.length) this._timerWatch.set(watch[1], list);
+                    continue;
+                }
                 this._ingestTimerState(fullId, st.val);
             }
             this.log.debug(`[timers] loaded ${this._timerState.size} timer widget(s)`);
@@ -5885,6 +5900,11 @@ class Aura extends utils.Adapter {
             await this._timerReapply(widgetId, 'adapter start').catch((e) =>
                 this.log.warn(`[timers] reapply on start failed (${widgetId}): ${e.message}`),
             );
+        }
+        // Events still waiting for their condition (#1107): subscribe again and catch up
+        // what came true while the adapter was down, if the window is still open.
+        for (const widgetId of [...this._timerWatch.keys()]) {
+            void this._timerWatchRun(widgetId);
         }
         const tickSec = Math.max(5, Math.min(600, Number(this.config.timerTickSeconds) || 30));
         this._timerTickMs = tickSec * 1000;
@@ -6338,7 +6358,7 @@ class Aura extends utils.Adapter {
         await this.extendObjectAsync(base, { common: { name: want } });
         await this.extendObjectAsync(`${base}.config`, { common: { name: `${want} — config` } });
         await this.extendObjectAsync(`${base}.enabled`, { common: { name: `${want} — enabled` } });
-        for (const sub of ['reapply', 'lastRun', 'lastSkip', 'nextRun']) {
+        for (const sub of ['reapply', 'lastRun', 'lastSkip', 'nextRun', 'watch']) {
             if (await this.getObjectAsync(`${base}.${sub}`)) {
                 await this.extendObjectAsync(`${base}.${sub}`, { common: { name: `${want} — ${sub}` } });
             }
@@ -6552,7 +6572,34 @@ class Aura extends utils.Adapter {
         // no stepping back to an older event. The end of a range has no own condition.
         if (!last.invert) {
             const check = await this._timerConditionCheck(payload, last.ev);
-            if (!check.met) {
+            // A range that follows its condition: inside the range the condition decides
+            // between start and end value, and the range keeps following it from here.
+            const toTs = Date.parse(last.ev.trigger?.toIso);
+            if (
+                watchMode(last.ev, auraShared.timerEventHasConditions(last.ev, payload)) === 'follow' &&
+                toTs > now.getTime()
+            ) {
+                await this._timerWatchQueue(() =>
+                    this._timerWatchAdd(widgetId, last.ev, 'follow', last.ts, toTs, {
+                        on: check.met,
+                        announced: true,
+                    }),
+                );
+                if (!check.met) {
+                    this.log.info(
+                        `[timers] ${payload.title || widgetId} (${source}): ${last.ev.label || last.ev.id} — ${this._timerConditionReason(check)}, end value written`,
+                    );
+                    await this._writeTarget(
+                        widgetId,
+                        payload,
+                        last.baseValue,
+                        last.ev,
+                        this._timerWriteValue(last.baseValue, true),
+                        source,
+                    );
+                    return true;
+                }
+            } else if (!check.met) {
                 this.log.info(
                     `[timers] ${payload.title || widgetId} (${source}): ${last.ev.label || last.ev.id} not written — ${this._timerConditionReason(check)}`,
                 );
@@ -6617,10 +6664,202 @@ class Aura extends utils.Adapter {
         try {
             const st = await this.getStateAsync(`timers.${widgetId}.lastSkip`);
             const info = st && st.val ? JSON.parse(String(st.val)) : null;
-            return !!info && info.eventId === ev.id && Number(info.ts) === fromTs;
+            // A start caught up later (#1107) is a start like any other: its end switches back.
+            return !!info && info.eventId === ev.id && Number(info.ts) === fromTs && !info.caughtUp;
         } catch {
             return false;
         }
+    }
+
+    // ── Conditions watched after the event (#1107, lib/timerWatch.js) ──────────
+    // catch-up: an event skipped for its condition waits for it within a window.
+    // follow: a range switches off when its condition stops holding, on when it holds again.
+    // Entries live in this._timerWatch and timers.<id>.watch (survives a restart); every
+    // change goes through _timerWatchQueue, so a condition change and the tick never
+    // edit the same list at once.
+
+    /** Run fn after every watch change queued before it; resolves with its result. */
+    _timerWatchQueue(fn) {
+        const p = (this._timerWatchChain || Promise.resolve()).then(() => fn());
+        this._timerWatchChain = p.catch((e) => this.log.warn(`[timers] condition watch failed: ${e.message}`));
+        return p;
+    }
+
+    /** Check the waiting events of a timer — on a change of a condition datapoint and on every tick. */
+    _timerWatchRun(widgetId) {
+        return this._timerWatchQueue(() => this._timerWatchCheck(widgetId)).catch(() => {});
+    }
+
+    _timerWatchList(widgetId) {
+        return this._timerWatch?.get(widgetId) || [];
+    }
+
+    /** Store the entries of a timer (memory and timers.<id>.watch) and fit the subscriptions. */
+    async _timerWatchSet(widgetId, list) {
+        if (!this._timerWatch) this._timerWatch = new Map();
+        const before = JSON.stringify(this._timerWatchList(widgetId));
+        if (list.length) this._timerWatch.set(widgetId, list);
+        else this._timerWatch.delete(widgetId);
+        if (before !== JSON.stringify(list) && this._timerState.has(widgetId)) {
+            const title = this._timerState.get(widgetId)?.payload?.title;
+            if (await this._ensureTimerReapplyObject(widgetId, title)) {
+                await this.setStateAsync(
+                    `timers.${widgetId}.watch`,
+                    list.length ? JSON.stringify(list) : '',
+                    true,
+                ).catch((e) => this.log.debug(`[timers] watch write failed (${widgetId}): ${e.message}`));
+            }
+        }
+        await this._timerWatchSubscribe(widgetId);
+    }
+
+    /** Subscribe exactly the condition datapoints the timer's entries read. */
+    async _timerWatchSubscribe(widgetId) {
+        if (!this._timerWatchDps) this._timerWatchDps = new Map();
+        const payload = this._timerState.get(widgetId)?.payload;
+        const want = new Set();
+        for (const w of this._timerWatchList(widgetId)) {
+            const ev = Array.isArray(payload?.events) ? payload.events.find((e) => e && e.id === w.eventId) : null;
+            if (!ev) continue;
+            for (const id of auraShared.timerConditionDps(auraShared.timerEventClauses(ev, payload))) want.add(id);
+        }
+        const have = this._timerWatchDps.get(widgetId) || new Set();
+        const owner = `timer:${widgetId}`;
+        for (const id of want) {
+            if (!have.has(id)) await this._foreignSub(id, owner).catch(() => {});
+        }
+        for (const id of have) {
+            if (!want.has(id)) await this._foreignUnsub(id, owner).catch(() => {});
+        }
+        if (want.size) this._timerWatchDps.set(widgetId, want);
+        else this._timerWatchDps.delete(widgetId);
+    }
+
+    /** Start watching an event; an older entry of the same event is replaced. Call inside _timerWatchQueue. */
+    async _timerWatchAdd(widgetId, ev, mode, dueTs, untilTs, extra = {}) {
+        const list = this._timerWatchList(widgetId).filter((w) => w.eventId !== ev.id);
+        list.push({ eventId: ev.id, sig: triggerSig(ev), mode, dueTs, untilTs, ...extra });
+        await this._timerWatchSet(widgetId, list);
+    }
+
+    /**
+     * An entry ends: lastSkip loses its "waiting until", a caught-up start is marked
+     * (its range end then switches back), and a one-shot event that will not run any
+     * more is used up.
+     */
+    async _timerWatchEnded(widgetId, w, { caughtUpTs = 0, useUp = false } = {}) {
+        try {
+            const st = await this.getStateAsync(`timers.${widgetId}.lastSkip`);
+            const info = st && st.val ? JSON.parse(String(st.val)) : null;
+            if (info && info.eventId === w.eventId && Number(info.ts) === w.dueTs && (info.waitUntil || caughtUpTs)) {
+                const { waitUntil: _gone, ...rest } = info;
+                await this._timerSetLastSkip(widgetId, caughtUpTs ? { ...rest, caughtUp: caughtUpTs } : rest);
+            }
+        } catch {
+            // lastSkip unreadable: nothing to tidy
+        }
+        if (useUp && w.mode === 'catchUp') {
+            const ev = this._timerState.get(widgetId)?.payload?.events?.find((e) => e && e.id === w.eventId);
+            if (ev?.trigger?.kind === 'once') await this._disableOnceEvent(widgetId, w.eventId);
+        }
+    }
+
+    /** Stop every entry of a timer — switched off, paused, an exception began. Call inside _timerWatchQueue. */
+    async _timerWatchClear(widgetId, why) {
+        const list = this._timerWatchList(widgetId);
+        if (!list.length) return;
+        const name = this._timerState.get(widgetId)?.payload?.title || widgetId;
+        this.log.info(`[timers] ${name}: stopped watching conditions — ${why}`);
+        for (const w of list) await this._timerWatchEnded(widgetId, w, { useUp: true });
+        await this._timerWatchSet(widgetId, []);
+    }
+
+    /** Take an event's follow entry off the list (its range ended); returns it. Call inside _timerWatchQueue. */
+    async _timerWatchTake(widgetId, ev) {
+        const sig = triggerSig(ev);
+        const list = this._timerWatchList(widgetId);
+        const hit = list.find((w) => w.eventId === ev.id && w.sig === sig && w.mode === 'follow');
+        if (hit) {
+            await this._timerWatchEnded(widgetId, hit);
+            await this._timerWatchSet(
+                widgetId,
+                list.filter((w) => w !== hit),
+            );
+        }
+        return hit || null;
+    }
+
+    /** The timer's next planned write after ts — the latest end of a catch-up window. */
+    _timerNextWriteAfter(payload, ts, holidays, vacation) {
+        const next = nextDueWrite(payload, new Date(ts), holidays, vacation, (event, date, offsetMin) =>
+            this._computeAstroDate(event, date, offsetMin),
+        );
+        return next ? next.ts : null;
+    }
+
+    /** Read the conditions of every watching event of a timer and switch where they say so. Call inside _timerWatchQueue. */
+    async _timerWatchCheck(widgetId) {
+        const list = this._timerWatchList(widgetId);
+        if (!list.length) return;
+        const entry = this._timerState.get(widgetId);
+        const payload = entry?.payload;
+        const nowMs = Date.now();
+        if (!entry || !payload || !Array.isArray(payload.events)) {
+            await this._timerWatchSet(widgetId, []);
+            return;
+        }
+        if (!entry.enabled) return this._timerWatchClear(widgetId, 'timer switched off');
+        if (this._timerPauseEnd(entry, nowMs)) return this._timerWatchClear(widgetId, 'timer paused');
+        const holidays = await this._resolveSpecialDays(payload.holidaysDp);
+        const vacation = await this._resolveSpecialDays(payload.vacationDp);
+        if (activeException(payload, holidays, vacation, this._currentDayKey(new Date(nowMs)))) {
+            return this._timerWatchClear(widgetId, 'holiday / vacation value active');
+        }
+        const has = (ev) => auraShared.timerEventHasConditions(ev, payload);
+        const keep = [];
+        let wrote = false;
+        for (const w of list) {
+            const ev = watchEvent(w, payload, has);
+            if (!ev) {
+                // Edited, switched off or deleted: the waiting ends, nothing is written.
+                await this._timerWatchEnded(widgetId, w);
+                continue;
+            }
+            const name = `${payload.title || widgetId}: ${ev.label || ev.id}`;
+            const check =
+                nowMs < w.untilTs ? await this._timerConditionCheck(payload, ev) : { met: false, missing: [] };
+            const step = watchStep(w, check.met, nowMs);
+            const baseValue = eventBaseValue(ev, payload);
+            if (step.write === 'start') {
+                const source = w.mode === 'catchUp' ? 'catch-up' : 'condition';
+                this.log.info(`[timers] ${name} ${w.mode === 'catchUp' ? 'caught up' : 'on again'} — condition met`);
+                await this._writeTarget(widgetId, payload, baseValue, ev, undefined, source);
+                // The event happens for the first time now: its announcement goes with it (#918).
+                if (!w.announced) {
+                    const plan = timerEventAnnouncement(payload, ev);
+                    if (plan) await this._announceTemplate(plan, `[timers] ${ev.label || ev.id}`);
+                }
+                await this._timerWatchEnded(widgetId, w, { caughtUpTs: Date.now(), useUp: w.mode === 'catchUp' });
+                wrote = true;
+            } else if (step.write === 'end') {
+                this.log.info(`[timers] ${name} switched back — ${this._timerConditionReason(check)}`);
+                await this._writeTarget(
+                    widgetId,
+                    payload,
+                    baseValue,
+                    ev,
+                    this._timerWriteValue(baseValue, true),
+                    'condition',
+                );
+                wrote = true;
+            } else if (step.expired) {
+                if (w.mode === 'catchUp') this.log.info(`[timers] ${name} not caught up — window over`);
+                await this._timerWatchEnded(widgetId, w, { useUp: true });
+            }
+            if (step.keep) keep.push(step.write === 'start' ? { ...step.entry, announced: true } : step.entry);
+        }
+        await this._timerWatchSet(widgetId, keep);
+        if (wrote) this._timerScheduleNextRefresh(widgetId);
     }
 
     /**
@@ -6710,7 +6949,14 @@ class Aura extends utils.Adapter {
                     `timers.${widgetId}.lastSkip`,
                     json(
                         'lastSkip',
-                        "Last event left out because its condition did not hold: { ts, eventId, label, source }, '' when none",
+                        "Last event left out because its condition did not hold: { ts, eventId, label, source, waitUntil? }, '' when none",
+                    ),
+                );
+                await this.setObjectNotExistsAsync(
+                    `timers.${widgetId}.watch`,
+                    json(
+                        'watch',
+                        "Events watching their condition after the moment (catch-up, follow): adapter bookkeeping, '' when none",
                     ),
                 );
                 await this.setObjectNotExistsAsync(
@@ -6900,6 +7146,11 @@ class Aura extends utils.Adapter {
     }
 
     async _timerTickWidget(widgetId, entry, now, dayKey, winStart) {
+        // Events watching their condition (#1107) stop with the timer: switched off,
+        // paused (no catching up later, #1096) or emptied.
+        if (!entry.enabled || this._timerPauseEnd(entry, now.getTime()) || !entry.payload) {
+            if (this._timerWatchList(widgetId).length) await this._timerWatchRun(widgetId);
+        }
         if (!entry.enabled) return;
         // Paused (#1096): nothing at all, not even holiday/vacation values, and no catching up later.
         if (this._timerPauseEnd(entry, now.getTime())) return;
@@ -6967,30 +7218,71 @@ class Aura extends utils.Adapter {
                 }
                 if (!(await this._filterPasses(ev, now, holidays, vacation))) continue;
 
-                // Conditions (#1107): checked at the moment of the event; not met = left out.
+                // Conditions (#1107): checked at the moment of the event; not met = left out,
+                // or waiting for them (catch-up), or the range following them (follow).
+                let followFrom = null;
                 if (auraShared.timerEventHasConditions(ev, payload)) {
                     const name = `${payload.title || widgetId}: ${ev.label || ev.id}`;
+                    const mode = watchMode(ev, true);
                     if (c.invert) {
-                        // The end of a range follows its start.
-                        if (await this._timerRangeStartSkipped(widgetId, ev)) {
+                        // A range following its condition ends as its condition left it.
+                        const follow = await this._timerWatchQueue(() => this._timerWatchTake(widgetId, ev));
+                        if (follow) {
+                            if (!follow.on) {
+                                this._timerFired.add(c.key);
+                                this.log.info(`[timers] ${name} range end left out — off by its condition`);
+                                continue;
+                            }
+                        } else if (await this._timerRangeStartSkipped(widgetId, ev)) {
+                            // The end of a range follows its start.
                             this._timerFired.add(c.key);
                             this.log.info(`[timers] ${name} range end left out — its start was skipped`);
                             continue;
                         }
                     } else {
                         const check = await this._timerConditionCheck(payload, ev);
+                        const untilTs =
+                            mode === 'follow'
+                                ? Date.parse(ev.trigger.toIso)
+                                : mode === 'catchUp'
+                                  ? catchUpWindowEnd(
+                                        ev,
+                                        c.ts,
+                                        this._timerNextWriteAfter(payload, c.ts, holidays, vacation),
+                                    )
+                                  : null;
+                        const watches = Number.isFinite(untilTs) && untilTs > now.getTime();
                         if (!check.met) {
                             this._timerFired.add(c.key);
-                            this.log.info(`[timers] ${name} skipped — ${this._timerConditionReason(check)}`);
+                            this.log.info(
+                                `[timers] ${name} skipped — ${this._timerConditionReason(check)}${
+                                    watches ? `, waiting until ${new Date(untilTs).toLocaleString()}` : ''
+                                }`,
+                            );
                             await this._timerSetLastSkip(widgetId, {
                                 ts: c.ts,
                                 eventId: ev.id ?? null,
                                 label: ev.label || null,
                                 source: 'skipped',
+                                ...(watches ? { waitUntil: untilTs } : {}),
                             });
-                            if (c.isOnce) await this._disableOnceEvent(widgetId, ev.id);
+                            if (watches) {
+                                await this._timerWatchQueue(() =>
+                                    this._timerWatchAdd(
+                                        widgetId,
+                                        ev,
+                                        mode,
+                                        c.ts,
+                                        untilTs,
+                                        mode === 'follow' ? { on: false } : {},
+                                    ),
+                                );
+                            } else if (c.isOnce) {
+                                await this._disableOnceEvent(widgetId, ev.id);
+                            }
                             continue;
                         }
+                        if (mode === 'follow' && watches) followFrom = untilTs;
                     }
                 }
 
@@ -7010,12 +7302,22 @@ class Aura extends utils.Adapter {
                     const plan = timerEventAnnouncement(payload, ev);
                     if (plan) await this._announceTemplate(plan, `[timers] ${ev.label || ev.id}`);
                 }
+                // The range now follows its condition until its end (#1107).
+                if (followFrom !== null) {
+                    await this._timerWatchQueue(() =>
+                        this._timerWatchAdd(widgetId, ev, 'follow', c.ts, followFrom, { on: true, announced: true }),
+                    );
+                }
 
                 if (c.isOnce) {
                     await this._disableOnceEvent(widgetId, ev.id);
                 }
             }
         }
+
+        // Waiting / following events (#1107): an exception, an edit or the end of a window
+        // ends them; a condition change between the ticks was handled on its own.
+        if (this._timerWatchList(widgetId).length) await this._timerWatchRun(widgetId);
     }
 
     // ── Countdown widget (#675) ─────────────────────────────────────────────────
@@ -8631,6 +8933,11 @@ class Aura extends utils.Adapter {
                 const base = `${this.namespace}.timers.${widgetId}`;
                 const localBase = `timers.${widgetId}`;
                 const results = {};
+                // Stop watching its conditions first (#1107): memory and subscriptions.
+                await this._timerWatchQueue(async () => {
+                    this._timerWatch?.delete(widgetId);
+                    await this._timerWatchSubscribe(widgetId);
+                }).catch(() => {});
                 for (const sub of [
                     'config',
                     'enabled',
@@ -8638,6 +8945,7 @@ class Aura extends utils.Adapter {
                     'lastRun',
                     'lastSkip',
                     'nextRun',
+                    'watch',
                     'pausedUntil',
                     'skipNext',
                 ]) {

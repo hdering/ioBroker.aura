@@ -255,6 +255,10 @@ export interface TimerEventConditions {
     /** The clauses, as in the widget conditions; a datapoint without a value fails its clause. */
     clauses: ConditionClause[];
     logic?: 'AND' | 'OR'; // fallback join of clauses without their own `join`, default AND
+    catchUp?: 'minutes' | 'until'; // not met at the moment: the event waits and switches as soon as the condition holds — for catchUpMinutes or until catchUpUntil, never past the timer's next write or the end of a range; unset = no catching up
+    catchUpMinutes?: number; // catchUp 'minutes': how long the event waits, 1–1440, default 60
+    catchUpUntil?: string; // catchUp 'until': "HH:mm", the first such moment after the event (01:00 after a sunset = that night)
+    follow?: boolean; // range only: during the range the target follows the condition — end value when it stops holding, start value when it holds again; the range end only switches back what is still on
 }
 
 /**
