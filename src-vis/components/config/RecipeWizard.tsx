@@ -77,15 +77,32 @@ function PaybackForm({
 }) {
     const o = (p.answers.payback ?? {}) as PaybackOptions;
     const set = (patch: Partial<PaybackOptions>) => p.setAnswer('payback', patch as Record<string, unknown>);
-    const [pick, setPick] = useState<'price' | 'feedIn' | null>(null);
+    const [pick, setPick] = useState<'price' | 'feedIn' | 'systemUse' | null>(null);
     const main = paybackMain(p.page) ?? o;
     return (
         <div className="flex flex-col gap-2.5" data-aura-wizard-form={part}>
             {pick && (
                 <DatapointPicker
-                    currentValue={(pick === 'price' ? o.priceDp : o.feedInDp) ?? ''}
+                    currentValue={
+                        (pick === 'price'
+                            ? o.priceDp
+                            : pick === 'feedIn'
+                              ? o.feedInDp
+                              : o.systemUseCounter?.datapoint) ?? ''
+                    }
                     onSelect={(id) => {
-                        set(pick === 'price' ? { priceDp: id } : { feedInDp: id });
+                        set(
+                            pick === 'price'
+                                ? { priceDp: id }
+                                : pick === 'feedIn'
+                                  ? { feedInDp: id }
+                                  : {
+                                        systemUseCounter: {
+                                            ...(o.systemUseCounter ?? { id: 'systemUse' }),
+                                            datapoint: id,
+                                        },
+                                    },
+                        );
                         setPick(null);
                     }}
                     onClose={() => setPick(null)}

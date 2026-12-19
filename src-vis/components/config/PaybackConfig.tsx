@@ -381,8 +381,9 @@ function PriceField({
 
 /**
  * Startdatum, cost items, running costs, prices and corrections — everything the user has to
- * know about the system rather than pick from ioBroker. `onPickDp` opens the datapoint picker
- * for a price datapoint (left out: price only as a number).
+ * know about the system rather than pick from ioBroker — and the counter of the system's own
+ * draw, which belongs with the corrections. `onPickDp` opens the datapoint picker for a price
+ * datapoint or that counter (left out: price only as a number, the counter typed by hand).
  */
 export function PaybackSystemFields({
     o,
@@ -394,7 +395,7 @@ export function PaybackSystemFields({
     o: PaybackOptions;
     set: (patch: Partial<PaybackOptions>) => void;
     missing: PaybackMissing[];
-    onPickDp?: (which: 'price' | 'feedIn') => void;
+    onPickDp?: (which: 'price' | 'feedIn' | 'systemUse') => void;
     /** Which group to render; default all three. */
     part?: 'system' | 'prices' | 'corrections' | 'mode';
 }) {
@@ -598,6 +599,51 @@ export function PaybackSystemFields({
         </SubGroup>
     );
 
+    const systemUseCounter = o.systemUseCounter;
+    const systemUse = (
+        <SubGroup title={t('payback.cfg.systemUse')}>
+            <p className={hintCls} style={hintStyle}>
+                {t('payback.cfg.systemUseHint')}
+            </p>
+            {systemUseCounter ? (
+                <CounterRow
+                    counter={systemUseCounter}
+                    onChange={(c) => set({ systemUseCounter: c })}
+                    onRemove={() => set({ systemUseCounter: undefined })}
+                    onPick={() => onPickDp?.('systemUse')}
+                    placeholder=""
+                    testId="systemUse"
+                />
+            ) : (
+                <button
+                    type="button"
+                    onClick={() =>
+                        set({
+                            systemUseCounter: {
+                                id: 'systemUse',
+                                datapoint: '',
+                                label: t('payback.cfg.systemUseLabel'),
+                            },
+                        })
+                    }
+                    data-aura-payback-add="systemUse"
+                    className="flex items-center gap-1 text-[11px] px-2 py-1 rounded-lg"
+                    style={{ color: 'var(--accent)', border: '1px dashed var(--app-border)' }}
+                >
+                    <Plus size={12} /> {t('payback.cfg.addSystemUse')}
+                </button>
+            )}
+            <Field label={t('payback.cfg.systemUseCorrection')} hint={t('payback.cfg.systemUseCorrectionHint')}>
+                <NumField
+                    value={o.systemUseCorrection}
+                    onChange={(v) => set({ systemUseCorrection: v })}
+                    placeholder="0"
+                    testId="systemUseCorrection"
+                />
+            </Field>
+        </SubGroup>
+    );
+
     const corrections = (
         <SubGroup title={t('payback.cfg.groupCorrections')}>
             <p className={hintCls} style={hintStyle}>
@@ -614,25 +660,24 @@ export function PaybackSystemFields({
             <Field label={t('payback.cfg.exportCorrection')} hint={t('payback.cfg.exportCorrectionHint')}>
                 <NumField value={o.exportCorrection} onChange={(v) => set({ exportCorrection: v })} placeholder="0" />
             </Field>
-            <Field label={t('payback.cfg.systemUseCorrection')} hint={t('payback.cfg.systemUseCorrectionHint')}>
-                <NumField
-                    value={o.systemUseCorrection}
-                    onChange={(v) => set({ systemUseCorrection: v })}
-                    placeholder="0"
-                    testId="systemUseCorrection"
-                />
-            </Field>
         </SubGroup>
     );
 
     if (part === 'mode') return modeField;
     if (part === 'system') return system;
     if (part === 'prices') return prices;
-    if (part === 'corrections') return corrections;
+    if (part === 'corrections')
+        return (
+            <>
+                {systemUse}
+                {corrections}
+            </>
+        );
     return (
         <>
             {system}
             {prices}
+            {systemUse}
             {corrections}
         </>
     );
@@ -1055,41 +1100,6 @@ function PaybackOwnConfig({
                             )}
                         </SubGroup>
                     )}
-                    <SubGroup title={t('payback.cfg.systemUse')}>
-                        <p className={hintCls} style={hintStyle}>
-                            {t('payback.cfg.systemUseHint')}
-                        </p>
-                        {systemUseCounter ? (
-                            <CounterRow
-                                counter={systemUseCounter}
-                                onChange={(c) => set({ systemUseCounter: c })}
-                                onRemove={() => set({ systemUseCounter: undefined })}
-                                onPick={() =>
-                                    setPick({ kind: 'counter', slot: 'systemUseCounter', id: systemUseCounter.id })
-                                }
-                                placeholder=""
-                                testId="systemUse"
-                            />
-                        ) : (
-                            <button
-                                type="button"
-                                onClick={() =>
-                                    set({
-                                        systemUseCounter: {
-                                            id: 'systemUse',
-                                            datapoint: '',
-                                            label: t('payback.cfg.systemUseLabel'),
-                                        },
-                                    })
-                                }
-                                data-aura-payback-add="systemUse"
-                                className="flex items-center gap-1 text-[11px] px-2 py-1 rounded-lg"
-                                style={{ color: 'var(--accent)', border: '1px dashed var(--app-border)' }}
-                            >
-                                <Plus size={12} /> {t('payback.cfg.addSystemUse')}
-                            </button>
-                        )}
-                    </SubGroup>
                     <SubGroup title={t('payback.cfg.extras')}>
                         <p className={hintCls} style={hintStyle}>
                             {t('payback.cfg.extrasHint')}
@@ -1204,7 +1214,13 @@ function PaybackOwnConfig({
                         o={o}
                         set={set}
                         missing={missing}
-                        onPickDp={(which) => setPick(which === 'price' ? { kind: 'price' } : { kind: 'feedIn' })}
+                        onPickDp={(which) =>
+                            setPick(
+                                which === 'systemUse'
+                                    ? { kind: 'counter', slot: 'systemUseCounter', id: 'systemUse' }
+                                    : { kind: which },
+                            )
+                        }
                     />
                 </ConfigSection>
 

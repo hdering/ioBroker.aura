@@ -1703,12 +1703,12 @@
                 {
                     "id": "extras",
                     "title": {
-                        "de": "Korrekturen und CO₂ (optional)",
-                        "en": "Corrections and CO₂ (optional)"
+                        "de": "Eigenbedarf, Korrekturen und CO₂ (optional)",
+                        "en": "System draw, corrections and CO₂ (optional)"
                     },
                     "hint": {
-                        "de": "Nur nötig, wenn ein Zähler später angefangen hat als die Anlage – z. B. nach einem Wechselrichter-Tausch.",
-                        "en": "Only needed when a counter started later than the system – e.g. after replacing an inverter."
+                        "de": "Zieht die Anlage selbst Strom (z. B. Wechselrichter oder Speicher im Standby), wird er von der Ersparnis abgezogen. Korrekturen sind nur nötig, wenn ein Zähler später angefangen hat als die Anlage – z. B. nach einem Wechselrichter-Tausch.",
+                        "en": "What the system draws itself (e.g. inverter or battery standby) is subtracted from the savings. Corrections are only needed when a counter started later than the system – e.g. after replacing an inverter."
                     },
                     "form": "payback.extras"
                 }

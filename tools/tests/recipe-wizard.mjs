@@ -38,6 +38,7 @@ const values = {
     'evcc.0.status.Grid.ReturnEnergy': 30614.367,
     'evcc.0.status.tariffGrid': 0.334,
     'evcc.0.status.tariffFeedIn': 0.1,
+    'javascript.0.aura_test.payback.standby': 500,
 };
 await page.evaluate((v) => {
     const s = window.__auraShot;
@@ -123,6 +124,11 @@ for (let i = 0; i < 10; i++) {
             .locator('[data-aura-payback-evcc-filled]')
             .evaluateAll((els) => els.map((e) => e.dataset.auraPaybackEvccFilled));
     }
+    if (title.startsWith('Eigenbedarf')) {
+        // The system's own draw is asked with the corrections.
+        await dlg.locator('[data-aura-payback-add="systemUse"]').click();
+        await dlg.locator('[data-aura-payback-field="systemUse-dp"]').fill('javascript.0.aura_test.payback.standby');
+    }
     if (title.startsWith('Strompreis')) {
         priceStepEvcc = await dlg.locator('[data-aura-payback-evcc]').count();
         if (order.evcc === undefined) await dlg.locator('[data-aura-payback-field="price"]').fill('0,334');
@@ -207,6 +213,7 @@ const check2 = await page.evaluate(async () => {
         producers: main[0]?.options.producers?.map((c) => c.datapoint),
         exportCounter: main[0]?.options.exportCounter?.datapoint,
         start: main[0]?.options.startDate,
+        systemUse: main[0]?.options.systemUseCounter?.datapoint,
     };
 });
 check(
@@ -215,6 +222,11 @@ check(
     JSON.stringify(check2),
 );
 check('created: tiles point at the new widget', check2.linkedOk && check2.linked === 8);
+check(
+    'created: system draw counter from the corrections step',
+    check2.systemUse === 'javascript.0.aura_test.payback.standby',
+    String(check2.systemUse),
+);
 check(
     'created: counters bound',
     JSON.stringify(check2.producers) === '["sehybrid.0.inverter.acEnergyWh","sehybrid.1.inverter.acEnergyWh"]',
