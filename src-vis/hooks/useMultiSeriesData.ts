@@ -17,6 +17,7 @@ import {
     FORMULA_RAW_COUNT,
     FORMULA_RAW_MAX_MS,
     integrate,
+    integrateBuckets,
     timeAverage,
     usableInputs,
     type FormulaBucketMode,
@@ -162,6 +163,13 @@ export interface EChartSeriesConfig {
      * in the middle of it — unset there = equal steps over the window, as before.
      */
     deltaBucket?: DeltaBucketSetting;
+    /**
+     * What a `delta` series reads. `meter` (default) = a counter reading: the bars difference it.
+     * `power` = a power value in W: the bars are the area under its curve per bucket, in Wh (with
+     * `valueFactor` 0.001 in kWh) — energy per day or month for a device that only reports its
+     * current power. Read in fine averaged steps, so the bars wait for the periodic refetch.
+     */
+    deltaSource?: 'meter' | 'power';
     /**
      * Where the series gets its points from. `history` (default) queries a history adapter;
      * `json` reads a JSON array straight out of the datapoint's value — for datapoints that
@@ -647,6 +655,25 @@ export function deltaFetchStep(bucket: DeltaBucket, rangeMs: number): number {
     if (bucket === 'hour') return 3_600_000;
     if (rangeMs <= 125 * 86_400_000) return 3_600_000;
     return 86_400_000;
+}
+
+/**
+ * Step a `deltaSource: 'power'` series is read in — fine enough that the area under the averaged
+ * steps matches the area under the readings, coarse enough to stay near 15 000 rows: one minute up
+ * to ten days, five minutes for a month and a half, about half an hour for a year.
+ */
+export function powerFetchStep(rangeMs: number): number {
+    return Math.max(60_000, Math.ceil(rangeMs / 15_000 / 60_000) * 60_000);
+}
+
+/** Run-up a power series is read with before its first bucket: the held value at the edge. */
+export const POWER_RUNUP_MS = 6 * 3_600_000;
+
+/** Starts of the calendar buckets from `first` up to (not including) `end`. */
+export function bucketStartsBetween(first: number, end: number, bucket: DeltaBucket): number[] {
+    const out: number[] = [];
+    for (let b = bucketStart(first, bucket); b < end; b = nextBucketStart(b, bucket)) out.push(b);
+    return out;
 }
 
 /**
@@ -1595,8 +1622,26 @@ async function loadFormulaSeries(
             const step = deltaFetchStep(bucket, rangeMs);
             const qEnd = shift ? Math.min(nextBucketStart(back(end), bucket), now) : back(end);
             const windowStart = bucketStart(qStart, bucket);
+            const power = s.deltaSource === 'power';
+            const powerEnd = Math.min(qEnd, now);
+            const powerStep = powerFetchStep(rangeMs);
+            const powerStarts = power ? bucketStartsBetween(windowStart, powerEnd, bucket) : [];
             const sources = await Promise.all(
                 inputs.map(async (i) => {
+                    if (power) {
+                        // Each input integrated per bucket on its own (W → Wh), then the formula.
+                        const from = windowStart - POWER_RUNUP_MS;
+                        const entries = await getHistoryDirect(i.datapointId, {
+                            instance: instanceOf(i) as string,
+                            start: from,
+                            end: qEnd,
+                            step: powerStep,
+                            aggregate: 'average',
+                            count: Math.min(20_000, Math.ceil((qEnd - from) / powerStep) + 100),
+                            throwOnError: true,
+                        });
+                        return { name: i.name, data: integrateBuckets(toRows(entries), powerStarts, powerEnd) };
+                    }
                     const entries = await getHistoryDirect(i.datapointId, {
                         instance: instanceOf(i) as string,
                         start: prevBucketStart(qStart, bucket),
@@ -2053,17 +2098,23 @@ export function useMultiSeriesData(
                 // values instead of per-bucket averages.
                 const wantRaw = s.aggregate === 'none';
                 const isDelta = s.aggregate === 'delta';
+                // A power value integrated per bucket instead of a counter differenced per bucket.
+                const isPower = isDelta && s.deltaSource === 'power';
                 const bucket = resolveDeltaBucket(s.deltaBucket, rangeMs);
                 // Calendar extremes: fetched finer, then one max/min per calendar bucket.
                 const calBucket = (s.aggregate === 'max' || s.aggregate === 'min') && s.deltaBucket ? bucket : null;
                 const step = calBucket
                     ? calendarExtremeStep(calBucket)
-                    : isDelta
-                      ? deltaFetchStep(bucket, rangeMs)
-                      : wantRaw
-                        ? undefined
-                        : (capStep ??
-                          (hasAbsWindow || isTotal || range === 'custom' ? getStepForMs(rangeMs) : RANGE_STEP[range]));
+                    : isPower
+                      ? powerFetchStep(rangeMs)
+                      : isDelta
+                        ? deltaFetchStep(bucket, rangeMs)
+                        : wantRaw
+                          ? undefined
+                          : (capStep ??
+                            (hasAbsWindow || isTotal || range === 'custom'
+                                ? getStepForMs(rangeMs)
+                                : RANGE_STEP[range]));
                 // Delta needs one bucket of run-up before the window: the first visible bar is the
                 // difference against the reading the counter had when the window opened. A `total`
                 // window has nothing before it — bucketDeltas then differences the first bucket
@@ -2075,7 +2126,13 @@ export function useMultiSeriesData(
                 const qStart = back(start);
                 const qEnd = shift && isDelta ? Math.min(nextBucketStart(back(end), bucket), Date.now()) : back(end);
                 const deltaWindowStart = isDelta ? bucketStart(qStart, bucket) : qStart;
-                const fetchStart = isDelta ? prevBucketStart(qStart, bucket) : qStart;
+                // A power curve needs no previous bucket to difference against, only the value it
+                // held when the first bucket opened.
+                const fetchStart = isPower
+                    ? deltaWindowStart - POWER_RUNUP_MS
+                    : isDelta
+                      ? prevBucketStart(qStart, bucket)
+                      : qStart;
 
                 if (s.periodValue && !isDelta) fetchPeriod(s.periodValue, qStart, qEnd, rangeMs);
 
@@ -2093,20 +2150,24 @@ export function useMultiSeriesData(
                     // narrowing that drops `delta` from the adapter's aggregate union.
                     aggregate:
                         s.aggregate === 'delta'
-                            ? (step ?? 0) >= 86_400_000
-                                ? 'minmax'
-                                : 'max'
+                            ? s.deltaSource === 'power'
+                                ? 'average'
+                                : (step ?? 0) >= 86_400_000
+                                  ? 'minmax'
+                                  : 'max'
                             : step
                               ? // A bucket average of a switch is a duty cycle (0.25, 0.6 …), which
                                 // no 0/1 axis can label — a boolean takes the bucket's `max`
                                 // instead: "was it on at all" (issue #718).
                                 (s.aggregate ?? (isBool ? 'max' : 'average'))
                               : 'none',
-                    count: isDelta
-                        ? deltaFetchCount(step as number, rangeMs)
-                        : calBucket
-                          ? Math.ceil(rangeMs / (step as number)) + 48
-                          : RAW_FETCH_COUNT,
+                    count: isPower
+                        ? Math.min(20_000, Math.ceil((qEnd - fetchStart) / (step as number)) + 100)
+                        : isDelta
+                          ? deltaFetchCount(step as number, rangeMs)
+                          : calBucket
+                            ? Math.ceil(rangeMs / (step as number)) + 48
+                            : RAW_FETCH_COUNT,
                     throwOnError: true,
                 })
                     .then((entries: HistoryEntry[]) => {
@@ -2154,7 +2215,20 @@ export function useMultiSeriesData(
 
                         if (isDelta) {
                             const { sign } = deltaTransform(s);
-                            const res = bucketDeltas(data, bucket, deltaWindowStart);
+                            // Power: the area per bucket, up to now — the open bucket grows with
+                            // the periodic refetch, not with live readings (no counter base).
+                            const powerEnd = Math.min(qEnd, Date.now());
+                            const res = isPower
+                                ? {
+                                      points: integrateBuckets(
+                                          data,
+                                          bucketStartsBetween(deltaWindowStart, powerEnd, bucket),
+                                          powerEnd,
+                                      ),
+                                      lastBucket: null,
+                                      lastBase: null,
+                                  }
+                                : bucketDeltas(data, bucket, deltaWindowStart);
                             const { lastBase } = res;
                             // A shifted bucket start is snapped back onto the bucket grid: a week a
                             // year back does not start on a Monday a year later. The reading at the

@@ -2842,12 +2842,17 @@ export const en: Record<TranslationKey, string> = {
     'echart.aggMax': 'Maximum',
     'echart.aggMin': 'Minimum',
     'echart.aggTotal': 'Total',
-    'echart.aggDelta': 'Consumption/yield (increase — for meters)',
+    'echart.aggDelta': 'Consumption/yield per time unit (meter or power)',
     'echart.aggNone': 'None (raw data, no smoothing)',
     'echart.extremeBucket': 'Per calendar period',
     'echart.extremeSteps': 'equal steps over the range',
     'echart.extremeBucketHint':
         "Per day = the day's high or low, as one point at midday (matches the daily values of a weather series).",
+    'echart.deltaSource': 'Datapoint delivers',
+    'echart.deltaSourceMeter': 'Meter reading (kWh, m³ …)',
+    'echart.deltaSourcePower': 'Power (W) — energy is calculated from it',
+    'echart.deltaSourcePowerHint':
+        'The bars show the energy per time unit, calculated from the power curve (area under the curve). Factor 0.001 turns W into kWh — if the datapoint delivers kW, set the factor to 1. The datapoint must be logged by a history adapter; the bars are slightly less exact than with a real meter.',
     'echart.deltaBucket': 'Time unit',
     'echart.bucketAuto': 'Automatic (from time range)',
     'echart.bucketHour': 'Per hour',

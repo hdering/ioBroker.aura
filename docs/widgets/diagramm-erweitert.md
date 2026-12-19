@@ -350,6 +350,19 @@ Bilder dazu: [Beispiele](#beispiele).
 | bis 1 Jahr   | pro Monat   |
 | darüber      | pro Jahr    |
 
+### Energie aus Leistung (W)
+
+Manche Geräte melden nur die momentane Leistung in W, aber keinen Zählerstand — z. B. ein Speicher, der Lade- und Entladeleistung liefert, oder ein Zwischenstecker. Mit `aggregate: delta` und **Datenpunkt liefert: Leistung** (`deltaSource: power`) zeichnet das Diagramm trotzdem Balken mit der Energie je Stunde, Tag, Woche oder Monat: die Fläche unter der Leistungskurve.
+
+|                  |                                                                                                                                  |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Voraussetzung    | der Datenpunkt wird von einem Verlaufs-Adapter mitgeschrieben                                                                    |
+| Einheit          | W ergibt Wh; beim Umschalten wird Faktor `0.001` und Einheit `kWh` eingetragen (für kW: Faktor `1`)                              |
+| Genauigkeit      | etwas ungenauer als ein echter Zähler — gelesen werden Mittelwerte in feinen Schritten (1 min bis ca. 30 min je nach Zeitraum) |
+| laufender Balken | wächst mit dem regelmäßigen Nachladen, nicht mit jedem Live-Wert                                                                 |
+
+Zusammen mit einer [Formel-Reihe](#formel-reihe) wird jeder Eingang zuerst für sich aufsummiert, dann gerechnet. So entsteht z. B. der Wirkungsgrad eines Speichers je Tag oder Monat: Eingänge `rein` (Ladeleistung) und `raus` (Entladeleistung), Formel `raus / rein * 100`, Einheit `%`.
+
 ### Vorjahresvergleich
 
 Eine Serie kann statt der aktuellen Werte die Werte **von früher** zeigen — eingezeichnet an der Stelle des heutigen Zeitraums. Bei „1 Jahr zurück“ steht neben dem Balken für Januar 2026 der Balken für Januar 2025.

@@ -192,6 +192,38 @@ export function ChartSeriesHistoryPanel({
             {hasDp && s.historyInstance && s.aggregate === 'delta' && (
                 <div className="mt-1.5">
                     <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
+                        {t('echart.deltaSource')}
+                    </label>
+                    <select
+                        value={s.deltaSource ?? 'meter'}
+                        onChange={(e) => {
+                            const power = e.target.value === 'power';
+                            // W → kWh comes along when nothing was converted yet.
+                            const wToKwh = power && s.valueFactor === undefined && (!s.unit || s.unit === 'W');
+                            const back = !power && s.valueFactor === 0.001 && s.unit === 'kWh';
+                            update({
+                                deltaSource: power ? 'power' : undefined,
+                                ...(wToKwh ? { valueFactor: 0.001, unit: 'kWh' } : {}),
+                                ...(back ? { valueFactor: undefined, unit: undefined } : {}),
+                            });
+                        }}
+                        className={inputCls}
+                        style={inputStyle}
+                        data-aura-delta-source
+                    >
+                        <option value="meter">{t('echart.deltaSourceMeter')}</option>
+                        <option value="power">{t('echart.deltaSourcePower')}</option>
+                    </select>
+                    {s.deltaSource === 'power' && (
+                        <p className="text-[10px] mt-1" style={{ color: 'var(--text-secondary)' }}>
+                            {t('echart.deltaSourcePowerHint')}
+                        </p>
+                    )}
+                </div>
+            )}
+            {hasDp && s.historyInstance && s.aggregate === 'delta' && (
+                <div className="mt-1.5">
+                    <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
                         {t('echart.deltaBucket')}
                     </label>
                     <select
@@ -213,9 +245,13 @@ export function ChartSeriesHistoryPanel({
                         <option value="year">{t('echart.bucketYear')}</option>
                     </select>
                     <p className="text-[10px] mt-1" style={{ color: 'var(--text-secondary)' }}>
-                        {s.deltaBucket === 'auto' ? t('echart.bucketAutoHint') : t('echart.deltaHint')}
+                        {s.deltaBucket === 'auto'
+                            ? t('echart.bucketAutoHint')
+                            : s.deltaSource === 'power'
+                              ? ''
+                              : t('echart.deltaHint')}
                     </p>
-                    {isFormula && (
+                    {isFormula && s.deltaSource !== 'power' && (
                         <p className="text-[10px] mt-1" style={{ color: 'var(--text-secondary)' }}>
                             {t('echart.formulaDeltaHint')}
                         </p>

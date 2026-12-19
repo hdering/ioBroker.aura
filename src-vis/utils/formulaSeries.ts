@@ -184,6 +184,22 @@ export function integrate(points: [number, number][], start: number, end: number
     return any ? area / HOUR : null;
 }
 
+/**
+ * Energy per calendar bucket out of a POWER curve (`deltaSource: 'power'`): the area under the
+ * held curve inside each bucket — W in, Wh out. `starts` are the bucket starts in order, the last
+ * bucket runs to `end`. A bucket the curve does not reach yet is left out, not drawn as 0.
+ */
+export function integrateBuckets(points: [number, number][], starts: number[], end: number): [number, number][] {
+    const out: [number, number][] = [];
+    starts.forEach((s, i) => {
+        const e = Math.min(starts[i + 1] ?? end, end);
+        if (e <= s) return;
+        const v = integrate(points, s, e);
+        if (v !== null) out.push([s, v]);
+    });
+    return out;
+}
+
 export type FormulaBucketMode = 'average' | 'min' | 'max' | 'minmax' | 'total';
 
 /**

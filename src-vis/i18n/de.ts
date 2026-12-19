@@ -2881,12 +2881,17 @@ export const de = {
     'echart.aggMax': 'Maximum',
     'echart.aggMin': 'Minimum',
     'echart.aggTotal': 'Summe',
-    'echart.aggDelta': 'Verbrauch/Ertrag (Zuwachs — für Zähler)',
+    'echart.aggDelta': 'Verbrauch/Ertrag je Zeiteinheit (Zähler oder Leistung)',
     'echart.aggNone': 'Keine (Rohdaten, kein Glätten)',
     'echart.extremeBucket': 'Je Kalender-Abschnitt',
     'echart.extremeSteps': 'gleiche Abschnitte über den Zeitraum',
     'echart.extremeBucketHint':
         'Pro Tag = Tageshöchst- bzw. Tagestiefstwert, als ein Punkt in der Tagesmitte (passt zu den Tageswerten einer Wetter-Reihe).',
+    'echart.deltaSource': 'Datenpunkt liefert',
+    'echart.deltaSourceMeter': 'Zählerstand (kWh, m³ …)',
+    'echart.deltaSourcePower': 'Leistung (W) — Energie wird daraus berechnet',
+    'echart.deltaSourcePowerHint':
+        'Die Balken zeigen die Energie je Zeiteinheit, berechnet aus dem Verlauf der Leistung (Fläche unter der Kurve). Aus W werden mit Faktor 0,001 kWh — liefert der Datenpunkt kW, den Faktor auf 1 setzen. Der Datenpunkt muss im History-Adapter mitgeschrieben werden; die Balken sind etwas ungenauer als bei einem echten Zähler.',
     'echart.deltaBucket': 'Zeiteinheit',
     'echart.bucketAuto': 'Automatisch (aus Zeitraum)',
     'echart.bucketHour': 'Pro Stunde',
