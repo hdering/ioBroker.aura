@@ -82,6 +82,12 @@ export interface PaybackTracked {
     selfValue: number;
     /** Value of `exportKwh`, each kWh at the tariff of its moment. */
     exportValue: number;
+    /** The system's own draw since the start, at `since` (kWh); 0 without a counter. */
+    useKwh0?: number;
+    /** The system's own draw recorded after `since` (kWh). */
+    useKwh?: number;
+    /** Cost of `useKwh`, each kWh at the price of its moment. */
+    useValue?: number;
 }
 
 export interface PaybackOptions {
@@ -101,6 +107,14 @@ export interface PaybackOptions {
     productionCorrection?: number;
     /** Fed in before the export counter began, in kWh. */
     exportCorrection?: number;
+    /**
+     * Counter of what the system itself draws and would not be drawn without it (an inverter's or
+     * a battery's standby at night, conversion losses the production counter does not already
+     * exclude). Optional; valued at the electricity price and subtracted from the savings.
+     */
+    systemUseCounter?: PaybackCounter;
+    /** Drawn by the system before its counter began, in kWh. */
+    systemUseCorrection?: number;
     /** Electricity price per kWh (what a kWh from the grid costs, without the base fee). */
     price?: number;
     /** Datapoint holding the price per kWh; takes precedence over `price`. */
@@ -185,7 +199,11 @@ export interface PaybackResult {
     exportValue: number | null;
     /** Running costs so far. */
     runningCosts: number | null;
-    /** selfValue + exportValue − runningCosts. */
+    /** The system's own draw since the start (kWh); null without a counter. */
+    systemUseKwh: number | null;
+    /** What that draw cost at the electricity price; null without a counter. */
+    systemUseCost: number | null;
+    /** selfValue + exportValue − systemUseCost − runningCosts. */
     savings: number | null;
     /** Sum of the cost items. */
     invested: number | null;
@@ -248,11 +266,12 @@ export function parseDay(day: string | undefined): number | null {
 
 const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
-/** The counters the widget has to read: producers, export, self consumption (with a datapoint). */
+/** The counters the widget has to read: producers, export, self consumption, the system's own draw. */
 export function paybackCounters(o: PaybackOptions): PaybackCounter[] {
     const list = [...(o.producers ?? [])];
     if (o.exportCounter && (o.feedInMode ?? 'tariff') !== 'zero') list.push(o.exportCounter);
     if (o.selfCounter) list.push(o.selfCounter);
+    if (o.systemUseCounter) list.push(o.systemUseCounter);
     return list.filter((c) => !!c.datapoint?.trim());
 }
 
@@ -374,6 +393,8 @@ export function computePayback(input: PaybackInput): PaybackResult {
         selfValue: null,
         exportValue: null,
         runningCosts: null,
+        systemUseKwh: null,
+        systemUseCost: null,
         savings: null,
         invested: costSum > 0 ? costSum : null,
         progress: null,
@@ -392,7 +413,8 @@ export function computePayback(input: PaybackInput): PaybackResult {
     }
 
     // Energy since the start: reading minus reading at the start, plus what the counters missed.
-    const { produced, exported, self } = paybackEnergy(o, input.readings);
+    const { produced, exported, self, systemUse } = paybackEnergy(o, input.readings);
+    const hasSystemUse = hasSystemUseInput(o);
 
     const selfShare = produced > 0 ? self / produced : null;
     if (self < 0) warnings.push({ code: 'selfNegative' });
@@ -412,6 +434,15 @@ export function computePayback(input: PaybackInput): PaybackResult {
     // A negative self consumption is a counting error, not a cost: it is not booked.
     let selfValue: number;
     let exportValue: number;
+    // The system's own draw is a cost: each kWh was bought, or could have been used at home.
+    let systemUseCost: number;
+    if (tr) {
+        const use0 = tr.useKwh0 ?? 0;
+        const restUse = systemUse - use0 - (tr.useKwh ?? 0);
+        systemUseCost = Math.max(0, Math.max(0, use0) * avgPrice + (tr.useValue ?? 0) + restUse * price);
+    } else {
+        systemUseCost = Math.max(0, systemUse) * avgPrice;
+    }
     if (tr) {
         const restSelf = self - tr.selfKwh0 - tr.selfKwh;
         const restExport = exported - tr.exportKwh0 - tr.exportKwh;
@@ -429,7 +460,7 @@ export function computePayback(input: PaybackInput): PaybackResult {
     const years = days / YEAR_DAYS;
     const yearly = Math.max(0, num(o.yearlyCosts) ?? 0);
     const runningCosts = yearly * years;
-    const savings = selfValue + exportValue - runningCosts;
+    const savings = selfValue + exportValue - systemUseCost - runningCosts;
     const invested = (o.costs ?? []).reduce((s, c) => s + Math.max(0, num(c.amount) ?? 0), 0);
     const progress = savings / invested;
     const remaining = Math.max(0, invested - savings);
@@ -438,8 +469,14 @@ export function computePayback(input: PaybackInput): PaybackResult {
     // tracking (a dynamic tariff swings by the hour) that is the average of what was recorded.
     const futurePrice = tr && tr.selfKwh > 1 ? tr.selfValue / tr.selfKwh : price;
     const futureFeedIn = mode !== 'tariff' ? 0 : tr && tr.exportKwh > 1 ? tr.exportValue / tr.exportKwh : feedInNow;
+    const futureUsePrice = tr && (tr.useKwh ?? 0) > 1 ? (tr.useValue ?? 0) / (tr.useKwh ?? 1) : price;
     const perYear =
-        ((Math.max(0, self) * futurePrice + Math.max(0, exported) * futureFeedIn) / days) * YEAR_DAYS - yearly;
+        ((Math.max(0, self) * futurePrice +
+            Math.max(0, exported) * futureFeedIn -
+            Math.max(0, systemUse) * futureUsePrice) /
+            days) *
+            YEAR_DAYS -
+        yearly;
     const returnPct = (perYear / invested) * 100;
     if (days < 365) warnings.push({ code: 'uncertain' });
 
@@ -447,7 +484,7 @@ export function computePayback(input: PaybackInput): PaybackResult {
     let paybackDate: number | null = null;
     if (paidBack) {
         // The day the average since the start crossed the investment.
-        const pastPerDay = (selfValue + exportValue) / days - yearly / YEAR_DAYS;
+        const pastPerDay = (selfValue + exportValue - systemUseCost) / days - yearly / YEAR_DAYS;
         paybackDate = pastPerDay > 0 ? Math.min(now, start + (invested / pastPerDay) * DAY_MS) : now;
     } else {
         const perDay = perYear / YEAR_DAYS;
@@ -469,6 +506,8 @@ export function computePayback(input: PaybackInput): PaybackResult {
         selfValue,
         exportValue,
         runningCosts,
+        systemUseKwh: hasSystemUse ? systemUse : null,
+        systemUseCost: hasSystemUse ? systemUseCost : null,
         savings,
         invested,
         progress,
@@ -491,7 +530,7 @@ export function computePayback(input: PaybackInput): PaybackResult {
 export function paybackEnergy(
     o: PaybackOptions,
     readings: Record<string, number | null>,
-): { produced: number; exported: number; self: number } {
+): { produced: number; exported: number; self: number; systemUse: number } {
     const since = (c: PaybackCounter) => (num(readings[c.id]) ?? 0) - (num(c.startReading) ?? 0);
     const producers = (o.producers ?? []).filter((c) => c.datapoint?.trim());
     const zero = (o.feedInMode ?? 'tariff') === 'zero';
@@ -509,7 +548,14 @@ export function paybackEnergy(
         produced = producers.reduce((s, c) => s + since(c), 0) + (num(o.productionCorrection) ?? 0);
         self = produced - exported;
     }
-    return { produced, exported, self };
+    const systemUse =
+        (o.systemUseCounter?.datapoint?.trim() ? since(o.systemUseCounter) : 0) + (num(o.systemUseCorrection) ?? 0);
+    return { produced, exported, self, systemUse };
+}
+
+/** A counter or a correction for the system's own draw is set: the widget shows it as a line. */
+export function hasSystemUseInput(o: PaybackOptions): boolean {
+    return !!o.systemUseCounter?.datapoint?.trim() || (num(o.systemUseCorrection) ?? 0) !== 0;
 }
 
 /** Which counters the energy depends on, as text: tracking starts over when this changes. */
@@ -519,6 +565,7 @@ export function paybackCounterKey(o: PaybackOptions): string {
         o.startDate ?? '',
         num(o.productionCorrection) ?? 0,
         num(o.exportCorrection) ?? 0,
+        num(o.systemUseCorrection) ?? 0,
         ...paybackCounters(o).map((c) => [c.datapoint.trim(), c.unit ?? 'auto', num(c.startReading) ?? 0]),
     ]);
 }
@@ -595,11 +642,20 @@ export function paybackSeries(
 
     const prodCorr = num(o.productionCorrection) ?? 0;
     const expCorr = num(o.exportCorrection) ?? 0;
+    const useCorr = num(o.systemUseCorrection) ?? 0;
     const energyAt = (t: number) => {
         const share = (t - start) / span;
         const r: Record<string, number | null> = {};
         for (const c of counters) r[c.id] = readingAt(c.id, t);
-        return paybackEnergy({ ...o, productionCorrection: prodCorr * share, exportCorrection: expCorr * share }, r);
+        return paybackEnergy(
+            {
+                ...o,
+                productionCorrection: prodCorr * share,
+                exportCorrection: expCorr * share,
+                systemUseCorrection: useCorr * share,
+            },
+            r,
+        );
     };
 
     // What each stretch earned at its own prices; a counter that went down books nothing.
@@ -614,12 +670,15 @@ export function paybackSeries(
         const e = energyAt(times[i]);
         const p = averagePrice(periods, 'price', price, times[i - 1], times[i]) ?? price;
         const f = mode === 'tariff' ? (averagePrice(periods, 'feedIn', feedIn, times[i - 1], times[i]) ?? feedIn) : 0;
-        total += Math.max(0, e.self - prev.self) * p + Math.max(0, e.exported - prev.exported) * f;
+        total +=
+            Math.max(0, e.self - prev.self) * p +
+            Math.max(0, e.exported - prev.exported) * f -
+            Math.max(0, e.systemUse - prev.systemUse) * p;
         earned.push(total);
         prev = e;
     }
 
-    const gross = (result.selfValue ?? 0) + (result.exportValue ?? 0);
+    const gross = (result.selfValue ?? 0) + (result.exportValue ?? 0) - (result.systemUseCost ?? 0);
     const yearly = Math.max(0, num(o.yearlyCosts) ?? 0);
     const actual = times.map((t, i): [number, number] => {
         const share = total > 0 ? earned[i] / total : (t - start) / span;

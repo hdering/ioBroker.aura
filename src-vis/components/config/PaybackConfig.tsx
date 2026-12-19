@@ -193,7 +193,7 @@ function DpInput({
 }
 
 type PickTarget =
-    | { kind: 'counter'; slot: 'producers' | 'exportCounter' | 'selfCounter'; id: string }
+    | { kind: 'counter'; slot: 'producers' | 'exportCounter' | 'selfCounter' | 'systemUseCounter'; id: string }
     | { kind: 'price' }
     | { kind: 'feedIn' }
     | { kind: 'extra'; id: string };
@@ -614,6 +614,14 @@ export function PaybackSystemFields({
             <Field label={t('payback.cfg.exportCorrection')} hint={t('payback.cfg.exportCorrectionHint')}>
                 <NumField value={o.exportCorrection} onChange={(v) => set({ exportCorrection: v })} placeholder="0" />
             </Field>
+            <Field label={t('payback.cfg.systemUseCorrection')} hint={t('payback.cfg.systemUseCorrectionHint')}>
+                <NumField
+                    value={o.systemUseCorrection}
+                    onChange={(v) => set({ systemUseCorrection: v })}
+                    placeholder="0"
+                    testId="systemUseCorrection"
+                />
+            </Field>
         </SubGroup>
     );
 
@@ -913,6 +921,7 @@ function PaybackOwnConfig({
     const setProducer = (c: PaybackCounter) => set({ producers: producers.map((p) => (p.id === c.id ? c : p)) });
     const exportCounter = o.exportCounter ?? { id: 'export', datapoint: '' };
     const selfCounter = o.selfCounter;
+    const systemUseCounter = o.systemUseCounter;
     const mode = o.feedInMode ?? 'tariff';
     const extras = o.extras ?? [];
     const setExtra = (id: string, patch: Partial<PaybackExtra>) =>
@@ -925,6 +934,7 @@ function PaybackOwnConfig({
         if (pick.kind === 'extra') return extras.find((x) => x.id === pick.id)?.datapoint ?? '';
         if (pick.slot === 'producers') return producers.find((p) => p.id === pick.id)?.datapoint ?? '';
         if (pick.slot === 'exportCounter') return exportCounter.datapoint;
+        if (pick.slot === 'systemUseCounter') return systemUseCounter?.datapoint ?? '';
         return selfCounter?.datapoint ?? '';
     })();
     const onPicked = (id: string) => {
@@ -935,6 +945,8 @@ function PaybackOwnConfig({
         else if (pick.slot === 'producers')
             set({ producers: producers.map((p) => (p.id === pick.id ? { ...p, datapoint: id } : p)) });
         else if (pick.slot === 'exportCounter') set({ exportCounter: { ...exportCounter, datapoint: id } });
+        else if (pick.slot === 'systemUseCounter')
+            set({ systemUseCounter: { ...(systemUseCounter ?? { id: 'systemUse' }), datapoint: id } });
         else set({ selfCounter: { ...(selfCounter ?? { id: 'self' }), datapoint: id } });
         setPick(null);
     };
@@ -1043,6 +1055,41 @@ function PaybackOwnConfig({
                             )}
                         </SubGroup>
                     )}
+                    <SubGroup title={t('payback.cfg.systemUse')}>
+                        <p className={hintCls} style={hintStyle}>
+                            {t('payback.cfg.systemUseHint')}
+                        </p>
+                        {systemUseCounter ? (
+                            <CounterRow
+                                counter={systemUseCounter}
+                                onChange={(c) => set({ systemUseCounter: c })}
+                                onRemove={() => set({ systemUseCounter: undefined })}
+                                onPick={() =>
+                                    setPick({ kind: 'counter', slot: 'systemUseCounter', id: systemUseCounter.id })
+                                }
+                                placeholder=""
+                                testId="systemUse"
+                            />
+                        ) : (
+                            <button
+                                type="button"
+                                onClick={() =>
+                                    set({
+                                        systemUseCounter: {
+                                            id: 'systemUse',
+                                            datapoint: '',
+                                            label: t('payback.cfg.systemUseLabel'),
+                                        },
+                                    })
+                                }
+                                data-aura-payback-add="systemUse"
+                                className="flex items-center gap-1 text-[11px] px-2 py-1 rounded-lg"
+                                style={{ color: 'var(--accent)', border: '1px dashed var(--app-border)' }}
+                            >
+                                <Plus size={12} /> {t('payback.cfg.addSystemUse')}
+                            </button>
+                        )}
+                    </SubGroup>
                     <SubGroup title={t('payback.cfg.extras')}>
                         <p className={hintCls} style={hintStyle}>
                             {t('payback.cfg.extrasHint')}

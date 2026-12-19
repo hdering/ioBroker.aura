@@ -142,6 +142,44 @@ test('track: each kWh at the price of its moment', () => {
     assert.strictEqual(last('w1', 'selfValue'), Math.round((10000 * 0.5 + 3.6) * 100) / 100);
 });
 
+test('track: the system draw at the price of its moment, published as a cost', () => {
+    const { engine, advance, last } = makeEngine();
+    engine.setWidgets(
+        widget(
+            options({
+                track: true,
+                publish: true,
+                systemUseCounter: { id: 'use', datapoint: 'wr.0.standby', unit: 'kWh' },
+            }),
+        ),
+    );
+    const feedUse = (total, exp, use, price) => {
+        feed(engine, total, exp, price);
+        engine.update('wr.0.standby', st(use));
+    };
+    feedUse(40000, 30000, 1000, 0.3);
+    engine.tick();
+    assert.strictEqual(JSON.parse(last('w1', 'tracked')).useKwh0, 1000);
+    // A night at 0.40: nothing produced, 1 kWh standby.
+    advance(8 * 60 * 60 * 1000);
+    feedUse(40000, 30000, 1001, 0.4);
+    engine.tick();
+    // A day at 0.20: 10 produced, 4 exported, 0.5 standby.
+    advance(8 * 60 * 60 * 1000);
+    feedUse(40010, 30004, 1001.5, 0.2);
+    engine.tick();
+    const t = engine.tracked.get('w1');
+    assert.ok(Math.abs(t.useKwh - 1.5) < 1e-9);
+    assert.ok(Math.abs(t.useValue - (1 * 0.4 + 0.5 * 0.2)) < 1e-9);
+    assert.strictEqual(last('w1', 'systemUseKwh'), 1001.5);
+    assert.strictEqual(last('w1', 'systemUseCost'), Math.round((1000 * 0.2 + 0.5) * 100) / 100);
+    // A standby counter that went down books nothing.
+    advance(60 * 1000);
+    feedUse(40010, 30004, 0, 0.2);
+    engine.tick();
+    assert.ok(Math.abs(engine.tracked.get('w1').useKwh - 1.5) < 1e-9);
+});
+
 test('track: persisted at most every 5 minutes, all of it on flush', () => {
     const { engine, advance, writes } = makeEngine();
     engine.setWidgets(widget(options({ track: true })));

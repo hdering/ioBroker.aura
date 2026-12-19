@@ -38,6 +38,7 @@ const {
     evccPayback,
     evccValueIds,
     paybackSeries,
+    paybackCounters,
 } = await import(pathToFileURL(bundle).href);
 rmSync(bundle, { force: true });
 
@@ -116,6 +117,48 @@ eq('full: no warnings', codes(r), []);
 const corrected = computePayback({ options: { ...base, productionCorrection: 9000 }, readings, now });
 near('correction: added to production', corrected.producedKwh, 42814.973 + 9000);
 near('correction: added to self consumption', corrected.selfKwh, 12200.606 + 9000);
+
+// The system's own draw (#1093: inverter standby): valued at the price, off the savings.
+{
+    const su = { ...base, systemUseCounter: { id: 'use', datapoint: 'x.0.standby', startReading: 100 } };
+    const ru = computePayback({ options: su, readings: { ...readings, use: 1100 }, now });
+    near('systemUse: kWh since the start', ru.systemUseKwh, 1000);
+    near('systemUse: cost at the price', ru.systemUseCost, 300);
+    near('systemUse: off the savings', ru.savings, r.savings - 300);
+    near('systemUse: self consumption untouched', ru.selfKwh, r.selfKwh);
+    near('systemUse: per year lower', ru.perYear, r.perYear - (1000 * 0.3) / years);
+    eq('systemUse: date later', ru.paybackDate > r.paybackDate, true);
+    eq(
+        'systemUse: counter is read',
+        paybackCounters(su).some((c) => c.id === 'use'),
+        true,
+    );
+    eq('systemUse: no value = not ready', computePayback({ options: su, readings, now }).ready, false);
+    const corr = computePayback({ options: { ...base, systemUseCorrection: 500 }, readings, now });
+    near('systemUse: correction alone counts', corr.systemUseCost, 150);
+    eq('systemUse: none = null', r.systemUseCost, null);
+    eq('systemUse: key changes with the counter', paybackCounterKey(su) !== paybackCounterKey(base), true);
+    // Tracking: the recorded part at its own prices, the rest at today's.
+    const tracked = {
+        since: now - 86_400_000,
+        selfKwh0: r.selfKwh,
+        exportKwh0: r.exportedKwh,
+        selfKwh: 0,
+        exportKwh: 0,
+        selfValue: 0,
+        exportValue: 0,
+        useKwh0: 990,
+        useKwh: 10,
+        useValue: 5,
+    };
+    const rt = computePayback({
+        options: { ...su, track: true },
+        readings: { ...readings, use: 1100 },
+        tracked,
+        now,
+    });
+    near('systemUse tracked: before at the average, recorded as recorded', rt.systemUseCost, 990 * 0.3 + 5);
+}
 
 // Readings at the start are subtracted.
 const startReading = computePayback({
@@ -457,6 +500,13 @@ eq(
             [sNow - D, 20000],
         ],
     };
+    // The system's own draw lowers the curve and its end is still the widget number.
+    const so5 = { ...so, systemUseCounter: { id: 'use', datapoint: 'x.0.use' } };
+    const sRead5 = { ...sRead, use: 2000 };
+    const sr5 = computePayback({ options: so5, readings: sRead5, now: sNow });
+    const s5 = paybackSeries(so5, sr5, sRead5, {}, sNow);
+    near('series: system draw — end still the widget number', s5.actual.at(-1)[1], sr5.savings);
+    eq('series: system draw lowers the end', sr5.savings < sr.savings, true);
     const rs = paybackSeries(so, sr, sRead, reset, sNow);
     eq(
         'series: a counter drop never makes the curve fall',

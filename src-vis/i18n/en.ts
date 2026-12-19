@@ -3521,6 +3521,7 @@ export const en: Record<TranslationKey, string> = {
     'payback.selfUse': 'Self consumption',
     'payback.feedInLabel': 'Feed-in',
     'payback.runningCosts': 'Running costs',
+    'payback.systemUse': 'System draw',
     'payback.produced': 'Produced',
     'payback.selfShare': '{pct} % used at home',
     'payback.perYear': '{value} per year',
@@ -3552,6 +3553,11 @@ export const en: Record<TranslationKey, string> = {
     'payback.cfg.self': 'Self consumption (optional)',
     'payback.cfg.selfHint': 'Only if there is a counter of its own. Otherwise AURA computes production minus feed-in.',
     'payback.cfg.addSelf': 'Add self-consumption counter',
+    'payback.cfg.systemUse': 'System draw (optional)',
+    'payback.cfg.systemUseHint':
+        'Electricity the system uses itself and that would not be used without it, e.g. inverter or battery standby. Valued at the electricity price and subtracted from the savings. If the production counter already measures behind the inverter (AC), its daytime losses are already excluded.',
+    'payback.cfg.addSystemUse': 'Add system draw counter',
+    'payback.cfg.systemUseLabel': 'System draw',
     'payback.cfg.counterName': 'Name, e.g. Inverter 1',
     'payback.cfg.unit': 'Unit',
     'payback.cfg.unitAuto': 'Automatic',
@@ -3586,6 +3592,9 @@ export const en: Record<TranslationKey, string> = {
     'payback.cfg.exportCorrection': 'Feed-in before the counter started (kWh)',
     'payback.cfg.exportCorrectionHint':
         'If the grid meter was replaced: what was fed in through the old meter (grid operator statements).',
+    'payback.cfg.systemUseCorrection': 'System draw before the counter started (kWh)',
+    'payback.cfg.systemUseCorrectionHint':
+        'What the system used before its draw counter ran. An estimate is fine, e.g. 10 W around the clock ≈ 88 kWh per year.',
     'payback.cfg.showDate': 'Date',
     'payback.cfg.showBreakdown': 'Self consumption and feed-in separately',
     'payback.cfg.showEnergy': 'Energy in kWh',

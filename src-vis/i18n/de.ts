@@ -3566,6 +3566,7 @@ export const de = {
     'payback.selfUse': 'Eigenverbrauch',
     'payback.feedInLabel': 'Einspeisung',
     'payback.runningCosts': 'Betriebskosten',
+    'payback.systemUse': 'Eigenbedarf',
     'payback.produced': 'Erzeugt',
     'payback.selfShare': '{pct} % selbst genutzt',
     'payback.perYear': '{value} pro Jahr',
@@ -3600,6 +3601,11 @@ export const de = {
     'payback.cfg.selfHint':
         'Nur wenn es dafür einen eigenen Zähler gibt. Sonst rechnet AURA: Erzeugung minus Einspeisung.',
     'payback.cfg.addSelf': 'Zähler für Eigenverbrauch hinzufügen',
+    'payback.cfg.systemUse': 'Eigenbedarf der Anlage (optional)',
+    'payback.cfg.systemUseHint':
+        'Strom, den die Anlage selbst verbraucht und den es ohne sie nicht gäbe, z. B. Wechselrichter oder Speicher im Standby. Wird mit dem Strompreis bewertet und von der Ersparnis abgezogen. Misst der Erzeugungszähler schon hinter dem Wechselrichter (AC), sind dessen Verluste tagsüber bereits heraus.',
+    'payback.cfg.addSystemUse': 'Zähler für Eigenbedarf hinzufügen',
+    'payback.cfg.systemUseLabel': 'Eigenbedarf',
     'payback.cfg.counterName': 'Name, z. B. WR1',
     'payback.cfg.unit': 'Einheit',
     'payback.cfg.unitAuto': 'Automatisch',
@@ -3634,6 +3640,9 @@ export const de = {
     'payback.cfg.exportCorrection': 'Einspeisung vor dem Zählerstart (kWh)',
     'payback.cfg.exportCorrectionHint':
         'Wurde der Netzzähler getauscht: was über den alten Zähler eingespeist wurde (Abrechnungen des Netzbetreibers).',
+    'payback.cfg.systemUseCorrection': 'Eigenbedarf vor dem Zählerstart (kWh)',
+    'payback.cfg.systemUseCorrectionHint':
+        'Was die Anlage verbraucht hat, bevor der Zähler für den Eigenbedarf lief. Geschätzt reicht, z. B. 10 W rund um die Uhr ≈ 88 kWh pro Jahr.',
     'payback.cfg.showDate': 'Datum',
     'payback.cfg.showBreakdown': 'Eigenverbrauch und Einspeisung getrennt',
     'payback.cfg.showEnergy': 'Energie in kWh',

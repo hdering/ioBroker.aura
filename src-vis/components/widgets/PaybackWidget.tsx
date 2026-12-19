@@ -915,6 +915,12 @@ export function PaybackWidget({ config }: WidgetProps) {
                                     sub={card && showEnergy ? kwh(r.exportedKwh) : undefined}
                                 />
                             )}
+                            {r.systemUseCost !== null && (
+                                <span data-aura-payback-system-use>
+                                    {t('payback.systemUse')} −{money(r.systemUseCost)}
+                                    {card && showEnergy ? ` · ${kwh(r.systemUseKwh)}` : ''}
+                                </span>
+                            )}
                             {(r.runningCosts ?? 0) > 0 && (
                                 <span>
                                     {t('payback.runningCosts')} −{money(r.runningCosts)}

@@ -185,6 +185,7 @@ export const WIDGET_OPTION_OWNERS: Readonly<Record<string, readonly string[]>> =
     subDpTemplate: ['autolist'],
     sumStats: ['autolist', 'list'],
     switchDp: ['dimmer', 'light'],
+    systemUseCounter: ['payback'],
     talkDp: ['camera'],
     targetDatapoint: ['climate'],
     targetDp: ['countdown', 'timer'],

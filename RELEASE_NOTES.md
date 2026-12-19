@@ -14,3 +14,5 @@
 # Long list before a stable release: put a '## Summary' block above an '## All changes' heading
 # (about 10 bullets, same style). The stable release then puts only the summary into the
 # admin news and README; the full list goes to the GitHub release notes. Betas ignore it.
+
+- feat: Payback - optional counter for the system's own draw (inverter or battery standby): valued at the electricity price and subtracted from the savings, also published as `systemUseKwh` / `systemUseCost` (#1093)

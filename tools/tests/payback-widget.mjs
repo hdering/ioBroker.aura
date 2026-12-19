@@ -26,6 +26,7 @@ const DP = {
     wr2: 'javascript.0.aura_test.payback.wr2',
     exp: 'javascript.0.aura_test.payback.export',
     price: 'javascript.0.aura_test.payback.price',
+    use: 'javascript.0.aura_test.payback.standby',
 };
 const counter = (id, dp, label) => ({ id, datapoint: dp, label, unit: 'Wh' });
 const full = {
@@ -59,7 +60,7 @@ await page.goto(`${BASE}/?shot=1`, { waitUntil: 'domcontentloaded' });
 await page.waitForFunction(() => !!window.__auraShot?.ready, { timeout: 20000 });
 // The counters are read with getState ('last'), so the values go in as the server's.
 await page.evaluate((dp) => {
-    const values = { [dp.wr1]: 7488573, [dp.wr2]: 35326400, [dp.exp]: 30614367, [dp.price]: 0.334 };
+    const values = { [dp.wr1]: 7488573, [dp.wr2]: 35326400, [dp.exp]: 30614367, [dp.price]: 0.334, [dp.use]: 1000 };
     window.__auraShot.mockServerState(values);
     window.__auraShot.mock(values);
 }, DP);
@@ -153,6 +154,24 @@ const extra = (await page.locator('[data-aura-payback-extra="x1"]').textContent(
 check('extra value from its datapoint', /0[,.]334\s?€/.test(extra), extra);
 if (SHOTS)
     await page.screenshot({ path: join(SHOTS, '6-modes-extras.png'), clip: { x: 0, y: 0, width: 900, height: 520 } });
+
+// ── 7a. The system's own draw: a line in the breakdown, off the savings ─────
+await show([
+    widget(
+        'w-use',
+        'card',
+        { ...full, systemUseCounter: { id: 'use', datapoint: DP.use, label: 'Standby', unit: 'kWh' } },
+        { x: 0, y: 0, w: 20, h: 12 },
+    ),
+]);
+const useLine = (await page.locator('[data-aura-payback-system-use]').textContent()) ?? '';
+// 1000 kWh × 0,30 = 300 €
+check('system draw shown as a cost', /−\s?300|300[,.]?\d*\s?€/.test(useLine) && /−/.test(useLine), useLine);
+const useSavings = (await page.locator('[data-aura-payback="card"] [data-aura-payback-savings]').textContent()) ?? '';
+// 7 333,9 − 300 = 7 033,9 €
+check('system draw taken off the savings', /7[.\s ]?034/.test(useSavings), useSavings);
+if (SHOTS)
+    await page.screenshot({ path: join(SHOTS, '7a-system-use.png'), clip: { x: 0, y: 0, width: 520, height: 320 } });
 
 // ── 7b. Dial: the ring with percentage and amount ───────────────────────────
 await show([
@@ -292,6 +311,28 @@ if (await evccBox.count()) {
     const exportDp = await page.locator('[data-aura-payback-field="export-dp"]').inputValue();
     check('export counter field filled', exportDp === 'evcc.0.status.Grid.ReturnEnergy', exportDp);
     if (SHOTS) await evccBox.screenshot({ path: join(SHOTS, '8-evcc.png') });
+}
+
+// ── 9. The system's own draw in the dialog: add a counter, it lands in the options ──
+{
+    const add = page.locator('[data-aura-payback-add="systemUse"]');
+    check('system draw: add button in the dialog', (await add.count()) === 1);
+    await add.click();
+    await page.waitForTimeout(300);
+    check(
+        'system draw: counter row appears',
+        (await page.locator('[data-aura-payback-counter="systemUse"]').count()) === 1,
+    );
+    const opts = await page.evaluate(() => window.__auraShot.widgetOptions('w-edit'));
+    check(
+        'system draw: stored as systemUseCounter',
+        opts?.systemUseCounter?.id === 'systemUse',
+        JSON.stringify(opts?.systemUseCounter),
+    );
+    check(
+        'system draw: correction field in the dialog',
+        (await page.locator('[data-aura-payback-field="systemUseCorrection"]').count()) >= 1,
+    );
 }
 
 check('no page errors', pageErrors.length === 0, pageErrors.join(' | '));
