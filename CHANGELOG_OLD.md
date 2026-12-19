@@ -1,5 +1,9 @@
 # Changelog (older entries)
 
+## 1.20.0 (2026-12-10)
+- 🌟 **New feature:** Editor - find & replace datapoints across all widgets: one id or a whole folder (`alias.0.livingroom` → `alias.0.living`), with a preview, per-match selection, a warning for ids that do not exist yet and a single undo step; also available from the overview's missing-datapoints card and as the MCP tool `aura_replace_datapoint` ([#681](https://github.com/hdering/ioBroker.aura/issues/681))
+- 🐛 **Bug fix:** Overview - the check for widgets pointing to missing datapoints now also covers list rows, chart series and `dp` fields ([#681](https://github.com/hdering/ioBroker.aura/issues/681))
+
 ## 1.19.1 (2026-12-10)
 - 🌟 **New feature:** Settings - new grid option "Every tab fills the width": with the fluid grid on design width Auto, each tab stretches to the full window width on its own, instead of narrower tabs keeping a gap on the right ([#1095](https://github.com/hdering/ioBroker.aura/issues/1095))
 

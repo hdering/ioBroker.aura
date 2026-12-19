@@ -171,6 +171,13 @@ So the path of any release is: `-nextN` test build → **Latest** (published, on
 
 _Older releases: see [CHANGELOG_OLD.md](CHANGELOG_OLD.md)._
 
+### 1.26.1 (2026-12-19)
+- 🌟 **New feature:** Start assistant - new "Detailed" path walks through every design setting (grid size and gaps, fixed or stretching width, tablet and phone columns, header, section menu, tab bar, swipe and idle return, number format), each explained in plain words next to a live drawn preview
+- 🌟 **New feature:** Frontend design - "Design assistant" button runs the same design steps at any time
+- 🌟 **New feature:** Section menu - the docked sidebar can now sit on the right edge as well as the left
+- 🐛 **Bug fix:** Quick-access chips - active highlight now works with boolean "active status" datapoints; a chip without a value counts as active when the datapoint is true ([#1113](https://github.com/hdering/ioBroker.aura/issues/1113))
+
+
 ### 1.26.0 (2026-12-18)
 - 🌟 **New feature:** Payback - new widget that works out from lifetime meter readings when a PV system, battery or heat pump has paid for itself: progress bar, savings so far (self consumption and feed-in), expected date and return per year. Several cost items (e.g. a replacement inverter) and corrections for counters that started later; until every required input is there the widget lists what is still missing, and implausible inputs (production below feed-in, a price entered in cent) are pointed out with what to do ([#1093](https://github.com/hdering/ioBroker.aura/issues/1093))
 - 🐛 **Bug fix:** Groups inside PIN-protected tabs or sections no longer lose their content when the AI assistant (MCP) deletes or rewrites something elsewhere, or when the editor saves without the protected content loaded. The MCP answer now names every group definition it tidies away
@@ -306,11 +313,6 @@ _Older releases: see [CHANGELOG_OLD.md](CHANGELOG_OLD.md)._
 - 🌟 **New feature:** List, Dynamic list - font size of the row name and the row value, list-wide (`labelFontSize`, `valueFontSize`) and per row (`fontSize`, `valueFontSize`); the row setting wins
 
 
-### 1.20.0 (2026-12-10)
-- 🌟 **New feature:** Editor - find & replace datapoints across all widgets: one id or a whole folder (`alias.0.livingroom` → `alias.0.living`), with a preview, per-match selection, a warning for ids that do not exist yet and a single undo step; also available from the overview's missing-datapoints card and as the MCP tool `aura_replace_datapoint` ([#681](https://github.com/hdering/ioBroker.aura/issues/681))
-- 🐛 **Bug fix:** Overview - the check for widgets pointing to missing datapoints now also covers list rows, chart series and `dp` fields ([#681](https://github.com/hdering/ioBroker.aura/issues/681))
-
-
 ## License
 
 MIT License
@@ -322,6 +324,7 @@ Permission is hereby granted, free of charge, to any person obtaining a copy of 
 The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
 
 
 
