@@ -437,9 +437,13 @@ export function Dashboard({
         ? (tabs.find((t) => (t.widgets ?? []).some((w) => w.id === widgetFullscreen.widgetId))?.id ?? null)
         : null;
     // A tab mirror leaves it to the page's own dashboard, which shows the overlay
-    // for a widget it cannot find on its tabs anyway.
+    // for a widget it cannot find on its tabs anyway. A section that is kept mounted
+    // in the background stays out too: the overlay is portaled into the page root
+    // (#1114), out of the display:none wrapper that used to hide its copy of a group
+    // child's overlay — every visited section would otherwise stack one on top.
     const showWidgetFullscreen =
         !embedded &&
+        !inactive &&
         widgetFullscreen !== null &&
         (widgetFullscreenTabId === null || widgetFullscreenTabId === activeTabId);
 
