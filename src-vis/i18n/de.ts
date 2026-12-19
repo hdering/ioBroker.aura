@@ -725,6 +725,7 @@ export const de = {
         'Die Kacheln werden so hoch gezogen, dass die Seite bis unten reicht. Kleiner werden sie nie.',
     'setup.grid.pictureCaption': 'PC, Tablet und Handy mit deiner Einstellung',
     'setup.grid.diagDesigned': 'wie gebaut',
+    'setup.grid.diagCol1': '1 Spalte',
     'setup.grid.diagCols': '{n} Spalten',
     'setup.grid.phonePreview': 'Handy und Tablet hochkant',
     'setup.grid.tabletBreak': 'Spalten ab einer Breite unter',
@@ -775,6 +776,8 @@ export const de = {
     'setup.menu.button.hint': 'Ein Knopf ☰ öffnet das Menü nur bei Bedarf.',
     'setup.menu.off': 'Kein Menü',
     'setup.menu.off.hint': 'Für ein Dashboard mit nur einem Bereich.',
+    'setup.menu.later':
+        'Tipp: Das Menü lässt sich später unter Frontend-Design → Bereichs-Menü weiter anpassen – zum Beispiel Breite, Schrift und Symbole, die Tabs als Unterpunkte, und oben oder unten im Menü beliebige Elemente wie Uhr, Datenpunkt, Text oder ganze Widgets.',
     'setup.menu.when':
         'Das Menü erscheint erst, wenn es mindestens zwei Bereiche gibt. Auf Handy und Tablet wird eine Seitenleiste automatisch zum Menü-Knopf.',
     'setup.tabbar.title': 'Tab-Leiste',
@@ -796,6 +799,8 @@ export const de = {
     'setup.tabbar.align.stretch': 'Ganze Breite',
     'setup.tabbar.height': 'Höhe der Leiste',
     'setup.tabbar.heightHint': 'Höhere Tabs sind auf Touch-Geräten leichter zu treffen.',
+    'setup.tabbar.later':
+        'Tipp: Die Tab-Leiste lässt sich später unter Frontend-Design → Tab-Leiste weiter anpassen – zum Beispiel Farben, Schrift- und Symbolgröße, und links oder rechts in der Leiste beliebige Elemente wie Uhr, Datenpunkt, Text oder ganze Widgets.',
     'setup.tabbar.when': 'Die Tab-Leiste erscheint erst, wenn ein Bereich mindestens zwei Tabs hat.',
     'setup.nav.title': 'Bedienung',
     'setup.nav.text': 'Wie man sich auf einem Touch-Gerät bewegt und was passiert, wenn niemand etwas tippt.',

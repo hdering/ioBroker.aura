@@ -16,7 +16,7 @@ export function choiceStyle(active: boolean): CSSProperties {
 
 export function Heading({ title, text }: { title: string; text: string }) {
     return (
-        <div className="mb-4">
+        <div className="mb-3">
             <h3 className="text-base font-semibold" style={{ color: 'var(--text-primary)' }}>
                 {title}
             </h3>
@@ -191,7 +191,7 @@ export function Check({
 /** Settings on the left, the drawings on the right (stacked on narrow screens). */
 export function WithPreview({ children, preview }: { children: ReactNode; preview: ReactNode }) {
     return (
-        <div className="grid md:grid-cols-[1fr_400px] gap-6">
+        <div className="grid md:grid-cols-[1fr_400px] 2xl:grid-cols-[1fr_480px] gap-6">
             <div className="min-w-0">{children}</div>
             <div className="space-y-3" data-aura-setup-pictures>
                 {preview}

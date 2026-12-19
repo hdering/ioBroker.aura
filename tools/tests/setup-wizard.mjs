@@ -183,7 +183,18 @@ try {
     const shots = new URL('./out/setup-wizard/', import.meta.url);
     const { mkdirSync } = await import('node:fs');
     mkdirSync(shots, { recursive: true });
-    const shot = (name) => page.screenshot({ path: new URL(`${name}.png`, shots).pathname.replace(/^\/(\w:)/, '$1') });
+    const scrolling = [];
+    const shot = async (name) => {
+        // Every step has to fit the dialog: a scrollbar hides settings below the fold.
+        const over = await page.evaluate(() => {
+            const el = document.querySelector('[data-aura-setup-wizard] .aura-scroll');
+            return el ? el.scrollHeight - el.clientHeight : 0;
+        });
+        if (over > 1) {
+            scrolling.push(`${name} (+${over}px)`);
+        }
+        await page.screenshot({ path: new URL(`${name}.png`, shots).pathname.replace(/^\/(\w:)/, '$1') });
+    };
     await boot('');
     // Two sections, so the section menu has something to show in the frontend afterwards.
     await page.evaluate((layout) => {
@@ -253,6 +264,7 @@ try {
     await next();
     await next(); // layout
     await shot('11-done');
+    eq('no step of the detailed path needs a scrollbar', scrolling, []);
     await page.locator('[data-aura-setup-apply]').click();
     await wizard.waitFor({ state: 'detached', timeout: 5000 });
     const fe2 = await frontend();
@@ -279,7 +291,8 @@ try {
     await page.evaluate(() => {
         window.location.hash = '#/';
     });
-    const aside = page.locator('aside').first();
+    // The section menu, not the admin's own sidebar that is still unmounting after the route change.
+    const aside = page.locator('aside', { hasText: 'Garten' }).first();
     await aside.waitFor({ state: 'visible', timeout: 15000 });
     const box = await aside.boundingBox();
     check('the frontend shows the sidebar on the right', box && box.x > 700, JSON.stringify(box));

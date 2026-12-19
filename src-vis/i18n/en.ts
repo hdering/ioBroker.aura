@@ -715,6 +715,7 @@ export const en: Record<TranslationKey, string> = {
     'setup.width.height.fill.hint': 'Cards are stretched until the page reaches the bottom. They never shrink.',
     'setup.grid.pictureCaption': 'PC, tablet and phone with your setting',
     'setup.grid.diagDesigned': 'as built',
+    'setup.grid.diagCol1': '1 column',
     'setup.grid.diagCols': '{n} columns',
     'setup.grid.phonePreview': 'Phone and tablet, portrait',
     'setup.grid.tabletBreak': 'Columns below a width of',
@@ -764,6 +765,8 @@ export const en: Record<TranslationKey, string> = {
     'setup.menu.button.hint': 'A ☰ button opens the menu only when needed.',
     'setup.menu.off': 'No menu',
     'setup.menu.off.hint': 'For a dashboard with only one section.',
+    'setup.menu.later':
+        'Tip: the menu can be refined later under Frontend Design → Section menu – for example width, text and icons, the tabs as sub-entries, and any elements above or below the list such as a clock, a datapoint, text or whole widgets.',
     'setup.menu.when':
         'The menu only appears once there are at least two sections. On phones and tablets a sidebar turns into a menu button by itself.',
     'setup.tabbar.title': 'Tab bar',
@@ -785,6 +788,8 @@ export const en: Record<TranslationKey, string> = {
     'setup.tabbar.align.stretch': 'Full width',
     'setup.tabbar.height': 'Bar height',
     'setup.tabbar.heightHint': 'Taller tabs are easier to hit on touch screens.',
+    'setup.tabbar.later':
+        'Tip: the tab bar can be refined later under Frontend Design → Tab bar – for example colours, text and icon size, and any elements on its left or right such as a clock, a datapoint, text or whole widgets.',
     'setup.tabbar.when': 'The tab bar only appears once a section has at least two tabs.',
     'setup.nav.title': 'Navigation',
     'setup.nav.text': 'How you move around on a touch screen, and what happens when nobody touches it.',

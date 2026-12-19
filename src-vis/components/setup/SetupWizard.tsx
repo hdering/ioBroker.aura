@@ -268,7 +268,7 @@ function SetupWizardDialog({ save, mode }: { save: () => void; mode: SetupWizard
     };
 
     return (
-        <ConfigModal title={title} maxWidth={1080} maxHeight={780} onClose={closeWizard}>
+        <ConfigModal title={title} maxWidth={1560} maxHeight={960} onClose={closeWizard}>
             <div
                 data-aura-setup-wizard
                 data-aura-setup-mode={mode}
@@ -278,7 +278,7 @@ function SetupWizardDialog({ save, mode }: { save: () => void; mode: SetupWizard
             >
                 <StepBar steps={steps} stepIdx={stepIdx} t={t} onPick={(i) => i < stepIdx && setStepIdx(i)} />
 
-                <div className="aura-scroll flex-1 overflow-y-auto px-6 py-5" style={{ minHeight: 0 }}>
+                <div className="aura-scroll flex-1 overflow-y-auto px-6 py-4" style={{ minHeight: 0 }}>
                     {step === 'welcome' && <WelcomeStep draft={draft} t={t} setLanguage={setLanguage} patch={patch} />}
                     {step === 'device' && <DeviceStep draft={draft} t={t} patch={patch} setDevice={setDevice} />}
                     {step === 'raster' && <RasterStep draft={draft} t={t} patch={patch} existing={existing} />}
@@ -364,10 +364,10 @@ function StepBar({
     t: T;
     onPick: (i: number) => void;
 }) {
-    // With many steps only the current one carries its name — the row would wrap otherwise.
+    // Every step keeps its name; a long row just packs tighter.
     const compact = steps.length > 7;
     return (
-        <ol className="flex items-center gap-1 px-6 pt-4 pb-3 flex-wrap" data-aura-setup-steps>
+        <ol className="flex items-center gap-x-1 gap-y-1 px-6 pt-4 pb-3 flex-wrap" data-aura-setup-steps>
             {steps.map((id, i) => {
                 const done = i < stepIdx;
                 const current = i === stepIdx;
@@ -381,7 +381,7 @@ function StepBar({
                             data-aura-setup-step={id}
                             aria-current={current ? 'step' : undefined}
                             title={label}
-                            className="flex items-center gap-1.5 px-1.5 py-1 rounded-lg text-xs"
+                            className={`flex items-center rounded-lg text-xs py-1 ${compact ? 'gap-1 px-1' : 'gap-1.5 px-1.5'}`}
                             style={{
                                 color: current || done ? 'var(--text-primary)' : 'var(--text-secondary)',
                                 fontWeight: current ? 600 : 400,
@@ -398,11 +398,11 @@ function StepBar({
                             >
                                 {done ? <Check size={11} /> : i + 1}
                             </span>
-                            {(!compact || current) && label}
+                            {label}
                         </button>
                         {i < steps.length - 1 && (
                             <span
-                                className={compact ? 'w-2 h-px' : 'w-4 h-px'}
+                                className={compact ? 'w-1.5 h-px' : 'w-4 h-px'}
                                 style={{ background: 'var(--app-border)' }}
                             />
                         )}
@@ -425,7 +425,7 @@ function WelcomeStep({
     patch: (p: Partial<Draft>) => void;
 }) {
     return (
-        <div className="max-w-2xl">
+        <div className="max-w-4xl">
             <Heading title={t('setup.welcome.title')} text={t('setup.welcome.text')} />
             <Label>{t('setup.welcome.language')}</Label>
             <div className="flex gap-2">
@@ -569,7 +569,7 @@ function DeviceStep({
                     px
                 </span>
             </div>
-            <p className="text-xs mt-4 max-w-2xl" style={{ color: 'var(--text-secondary)' }}>
+            <p className="text-xs mt-4 max-w-4xl" style={{ color: 'var(--text-secondary)' }}>
                 {t('setup.device.onDevice')}{' '}
                 <code className="px-1 rounded" style={{ background: 'var(--app-bg)' }}>
                     {frontendUrl}
@@ -613,7 +613,7 @@ function ThemeTile({ theme, active, onPick }: { theme: Theme; active: boolean; o
 
 function ThemeGrid({ themes, value, onPick }: { themes: Theme[]; value: string; onPick: (id: string) => void }) {
     return (
-        <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-5 gap-1">
+        <div className="grid grid-cols-3 sm:grid-cols-4 lg:grid-cols-6 gap-1">
             {themes.map((th) => (
                 <ThemeTile key={th.id} theme={th} active={th.id === value} onPick={() => onPick(th.id)} />
             ))}
@@ -704,7 +704,7 @@ function LookStep({
     return (
         <div>
             <Heading title={t('setup.look.title')} text={t('setup.look.text')} />
-            <div className="grid md:grid-cols-[1fr_260px] gap-6">
+            <div className="grid md:grid-cols-[1fr_300px] gap-6">
                 <div>
                     <Label>{t('setup.look.brightness')}</Label>
                     <div className="flex gap-2 flex-wrap">
@@ -741,6 +741,21 @@ function LookStep({
                             <ThemeGrid themes={THEMES} value={draft.themeId} onPick={(themeId) => patch({ themeId })} />
                         </>
                     )}
+                </div>
+                <div>
+                    <Label>{t('setup.look.preview')}</Label>
+                    {/* Light and dark side by side, drawn smaller, so the column stays short. */}
+                    <div className={auto ? 'grid grid-cols-2 gap-2' : ''}>
+                        {(auto ? [draft.lightThemeId, draft.darkThemeId] : [previewId]).map((id) => (
+                            <LookPreview
+                                key={id}
+                                theme={getTheme(id)}
+                                fontScale={draft.fontScale * (auto ? 0.6 : 1)}
+                                controlScale={(draft.controlScale ?? draft.fontScale) * (auto ? 0.6 : 1)}
+                                t={t}
+                            />
+                        ))}
+                    </div>
                     <Label>{t('setup.look.font')}</Label>
                     <div className="flex gap-2">
                         {FONT_SCALES.map((f) => (
@@ -784,25 +799,6 @@ function LookStep({
                         </>
                     )}
                 </div>
-                <div>
-                    <Label>{t('setup.look.preview')}</Label>
-                    <LookPreview
-                        theme={getTheme(previewId)}
-                        fontScale={draft.fontScale}
-                        controlScale={draft.controlScale ?? draft.fontScale}
-                        t={t}
-                    />
-                    {auto && (
-                        <div className="mt-2">
-                            <LookPreview
-                                theme={getTheme(draft.lightThemeId)}
-                                fontScale={draft.fontScale}
-                                controlScale={draft.controlScale ?? draft.fontScale}
-                                t={t}
-                            />
-                        </div>
-                    )}
-                </div>
             </div>
         </div>
     );
@@ -820,14 +816,14 @@ function LayoutStep({
     patch: (p: Partial<Draft>) => void;
 }) {
     return (
-        <div className="max-w-xl">
+        <div className="max-w-4xl">
             <Heading title={t('setup.layout.title')} text={t('setup.layout.text')} />
             <Label>{t('setup.layout.name')}</Label>
             <input
                 data-aura-setup-layout-name
                 value={draft.layoutName}
                 onChange={(e) => setName(e.target.value)}
-                className="w-full px-3 py-2 rounded-lg text-sm"
+                className="w-full max-w-xl px-3 py-2 rounded-lg text-sm"
                 style={fieldStyle}
             />
             <p className="text-xs mt-2" style={{ color: 'var(--text-secondary)' }}>
@@ -922,41 +918,51 @@ function DoneStep({ draft, t, design }: { draft: Draft; t: T; design: boolean })
     }
     if (!design) rows.push([t('setup.step.layout'), draft.layoutName.trim()]);
     return (
-        <div className="max-w-2xl">
-            <Heading title={t('setup.done.title')} text={design ? t('setup.done.textDesign') : t('setup.done.text')} />
-            <table className="text-sm w-full" data-aura-setup-summary>
-                <tbody>
-                    {rows.map(([k, v]) => (
-                        <tr key={k} style={{ borderBottom: '1px solid var(--app-border)' }}>
-                            <td className="py-1.5 pr-4 whitespace-nowrap" style={{ color: 'var(--text-secondary)' }}>
-                                {k}
-                            </td>
-                            <td className="py-1.5" style={{ color: 'var(--text-primary)' }}>
-                                {v}
-                            </td>
-                        </tr>
-                    ))}
-                </tbody>
-            </table>
-            {!design && (
-                <>
-                    <Label>{t('setup.done.later')}</Label>
-                    <ul className="text-xs space-y-1" style={{ color: 'var(--text-primary)' }}>
-                        {(['devices', 'mobile', 'backup'] as const).map((k) => (
-                            <li key={k}>· {t(`setup.done.later.${k}` as TranslationKey)}</li>
+        <div className="grid lg:grid-cols-[minmax(0,1fr)_320px] gap-x-8">
+            <div>
+                <Heading
+                    title={t('setup.done.title')}
+                    text={design ? t('setup.done.textDesign') : t('setup.done.text')}
+                />
+                <table className="text-sm w-full" data-aura-setup-summary>
+                    <tbody>
+                        {rows.map(([k, v]) => (
+                            <tr key={k} style={{ borderBottom: '1px solid var(--app-border)' }}>
+                                <td
+                                    className="py-1.5 pr-4 whitespace-nowrap"
+                                    style={{ color: 'var(--text-secondary)' }}
+                                >
+                                    {k}
+                                </td>
+                                <td className="py-1.5" style={{ color: 'var(--text-primary)' }}>
+                                    {v}
+                                </td>
+                            </tr>
                         ))}
-                    </ul>
-                </>
-            )}
-            <a
-                href={docsUrl('start/')}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1.5 text-xs mt-3 hover:underline"
-                style={{ color: 'var(--accent)' }}
-            >
-                {t('dashboard.start.docs')} <ExternalLink size={12} />
-            </a>
+                    </tbody>
+                </table>
+            </div>
+            <div>
+                {!design && (
+                    <>
+                        <Label>{t('setup.done.later')}</Label>
+                        <ul className="text-xs space-y-1" style={{ color: 'var(--text-primary)' }}>
+                            {(['devices', 'mobile', 'backup'] as const).map((k) => (
+                                <li key={k}>· {t(`setup.done.later.${k}` as TranslationKey)}</li>
+                            ))}
+                        </ul>
+                    </>
+                )}
+                <a
+                    href={docsUrl('start/')}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 text-xs mt-3 hover:underline"
+                    style={{ color: 'var(--accent)' }}
+                >
+                    {t('dashboard.start.docs')} <ExternalLink size={12} />
+                </a>
+            </div>
         </div>
     );
 }

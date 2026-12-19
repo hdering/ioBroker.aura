@@ -9,7 +9,8 @@ export type Highlight = 'grid' | 'raster' | 'width' | 'header' | 'tabbar' | 'men
 
 type Vars = Record<string, string | undefined>;
 
-const PREVIEW_W = 400;
+/** Preview width — larger on wide screens (Tailwind 2xl, matches the column in setupUi). */
+const previewWidth = () => (typeof window !== 'undefined' && window.innerWidth >= 1536 ? 480 : 400);
 /** Wider designs are drawn as if the screen were this wide, or the text would be dust. */
 const MAX_VIRTUAL_W = 1000;
 const HEADER_H = 48;
@@ -311,11 +312,13 @@ function TileBody({ box, d, v, t, hlNumbers }: { box: Box; d: Draft; v: Vars; t:
  * 16 px gap looks like a 16 px gap next to a 20 px cell. `highlight` rings the part the
  * current step explains.
  */
+export { previewWidth };
+
 export function MiniDashboard({
     draft: d,
     t,
     highlight,
-    width = PREVIEW_W,
+    width = previewWidth(),
     screen,
 }: {
     draft: Draft;
@@ -630,7 +633,7 @@ export function RasterDiagram({ draft: d, t }: { draft: Draft; t: T }) {
     const cardH = 3 * rowHeight + 2 * gap;
     const padIn = Math.min(padding, cardW / 2 - 2, cardH / 2 - 2);
     return (
-        <svg data-aura-setup-raster viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', maxHeight: 300 }}>
+        <svg data-aura-setup-raster viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', maxHeight: 215 }}>
             <defs>
                 <marker
                     id="aura-setup-arrow"
@@ -795,7 +798,7 @@ export function WidthDiagram({ draft: d, t }: { draft: Draft; t: T }) {
         return cards.map((c, i) => <Card key={i} x={c.x * fx} y={c.y * fy} w={c.w * fx} h={c.h * fy} />);
     };
     return (
-        <svg data-aura-setup-width-diagram viewBox="0 0 330 140" style={{ width: '100%' }}>
+        <svg data-aura-setup-width-diagram viewBox="0 0 330 140" style={{ width: '100%', maxWidth: 400 }}>
             <Screen x={4} y={4} w={110} h={100} label={t('setup.width.narrow')}>
                 {draw(110, 100)}
                 {d.widthMode === 'fixed' && (
@@ -818,11 +821,15 @@ export function DevicesDiagram({ draft: d, t }: { draft: Draft; t: T }) {
     ];
     let x = 4;
     return (
-        <svg data-aura-setup-devices viewBox="0 0 330 150" style={{ width: '100%' }}>
+        <svg data-aura-setup-devices viewBox="0 0 330 150" style={{ width: '100%', maxWidth: 400 }}>
             {devices.map((dev, i) => {
                 const g = gridModeAt(d, dev.width);
                 const label =
-                    g.mode === 'desktop' ? t('setup.grid.diagDesigned') : t('setup.grid.diagCols', { n: g.cols });
+                    g.mode === 'desktop'
+                        ? t('setup.grid.diagDesigned')
+                        : g.cols === 1
+                          ? t('setup.grid.diagCol1')
+                          : t('setup.grid.diagCols', { n: g.cols });
                 const inner = dev.w - 8;
                 let content: ReactNode;
                 if (g.mode === 'desktop') {

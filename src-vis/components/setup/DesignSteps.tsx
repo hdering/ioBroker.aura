@@ -1,7 +1,14 @@
 import { NUMBER_FORMATS, NUMBER_FORMAT_SAMPLES, formatNum } from '../../utils/formatValue';
 import type { TranslationKey } from '../../i18n/de';
 import { getTheme } from '../../themes';
-import { DevicesDiagram, MenuPictogram, MiniDashboard, RasterDiagram, WidthDiagram } from './DesignPreview';
+import {
+    DevicesDiagram,
+    MenuPictogram,
+    MiniDashboard,
+    RasterDiagram,
+    WidthDiagram,
+    previewWidth,
+} from './DesignPreview';
 import {
     previewThemeId,
     type Draft,
@@ -29,6 +36,23 @@ function PictureCaption({ children }: { children: string }) {
     );
 }
 
+/** "You can do more with this later" — set apart from the plain hints. */
+function LaterNote({ children }: { children: string }) {
+    return (
+        <p
+            data-aura-setup-later
+            className="text-xs mt-4 p-2.5 rounded-lg leading-snug"
+            style={{
+                background: 'color-mix(in srgb, var(--accent) 8%, var(--app-bg))',
+                border: '1px solid color-mix(in srgb, var(--accent) 30%, var(--app-border))',
+                color: 'var(--text-primary)',
+            }}
+        >
+            {children}
+        </p>
+    );
+}
+
 // ── Raster ───────────────────────────────────────────────────────────────────
 
 export function RasterStep({ draft: d, t, patch, existing }: StepProps) {
@@ -44,46 +68,48 @@ export function RasterStep({ draft: d, t, patch, existing }: StepProps) {
             }
         >
             <Heading title={t('setup.raster.title')} text={t('setup.raster.text')} />
-            <NumberPicker
-                label={t('setup.raster.rowHeight')}
-                hint={t('setup.raster.rowHeightHint')}
-                value={d.rowHeight}
-                presets={[10, 20, 30, 40]}
-                min={5}
-                max={200}
-                data="rowHeight"
-                onChange={(rowHeight) => patch({ rowHeight })}
-            />
-            <NumberPicker
-                label={t('setup.raster.snapX')}
-                hint={t('setup.raster.snapXHint')}
-                value={d.snapX}
-                presets={[10, 20, 30, 40]}
-                min={5}
-                max={200}
-                data="snapX"
-                onChange={(snapX) => patch({ snapX })}
-            />
-            <NumberPicker
-                label={t('setup.raster.gap')}
-                hint={t('setup.raster.gapHint')}
-                value={d.gap}
-                presets={[0, 5, 10, 16]}
-                min={0}
-                max={60}
-                data="gap"
-                onChange={(gap) => patch({ gap })}
-            />
-            <NumberPicker
-                label={t('setup.raster.padding')}
-                hint={t('setup.raster.paddingHint')}
-                value={d.padding}
-                presets={[8, 12, 16, 24]}
-                min={0}
-                max={60}
-                data="padding"
-                onChange={(padding) => patch({ padding })}
-            />
+            <div className="grid lg:grid-cols-2 gap-x-6">
+                <NumberPicker
+                    label={t('setup.raster.rowHeight')}
+                    hint={t('setup.raster.rowHeightHint')}
+                    value={d.rowHeight}
+                    presets={[10, 20, 30, 40]}
+                    min={5}
+                    max={200}
+                    data="rowHeight"
+                    onChange={(rowHeight) => patch({ rowHeight })}
+                />
+                <NumberPicker
+                    label={t('setup.raster.snapX')}
+                    hint={t('setup.raster.snapXHint')}
+                    value={d.snapX}
+                    presets={[10, 20, 30, 40]}
+                    min={5}
+                    max={200}
+                    data="snapX"
+                    onChange={(snapX) => patch({ snapX })}
+                />
+                <NumberPicker
+                    label={t('setup.raster.gap')}
+                    hint={t('setup.raster.gapHint')}
+                    value={d.gap}
+                    presets={[0, 5, 10, 16]}
+                    min={0}
+                    max={60}
+                    data="gap"
+                    onChange={(gap) => patch({ gap })}
+                />
+                <NumberPicker
+                    label={t('setup.raster.padding')}
+                    hint={t('setup.raster.paddingHint')}
+                    value={d.padding}
+                    presets={[8, 12, 16, 24]}
+                    min={0}
+                    max={60}
+                    data="padding"
+                    onChange={(padding) => patch({ padding })}
+                />
+            </div>
             {existing && (
                 <p className="text-xs mt-5 p-2 rounded-lg" style={{ ...fieldStyle, color: 'var(--text-secondary)' }}>
                     {t('setup.raster.existingHint')}
@@ -173,14 +199,14 @@ export function GridStep({ draft: d, t, patch, full }: Omit<StepProps, 'existing
                                     draft={d}
                                     t={t}
                                     highlight="grid"
-                                    width={120}
+                                    width={Math.round(previewWidth() * 0.3)}
                                     screen={{ w: 390, h: 844 }}
                                 />
                                 <MiniDashboard
                                     draft={d}
                                     t={t}
                                     highlight="grid"
-                                    width={200}
+                                    width={Math.round(previewWidth() * 0.5)}
                                     screen={{ w: 820, h: 1180 }}
                                 />
                             </div>
@@ -206,15 +232,18 @@ export function GridStep({ draft: d, t, patch, full }: Omit<StepProps, 'existing
                     data={{ 'data-aura-setup-grid': 'columns' }}
                 />
             </div>
+            {/* Pairs side by side so the detailed step fits without scrolling. */}
             {columns && (
-                <>
-                    <Label>{t('setup.grid.tabletCols')}</Label>
-                    <div className="flex gap-2">
-                        {[2, 3].map((n) => (
-                            <Pill key={n} active={d.tabletCols === n} onClick={() => patch({ tabletCols: n })}>
-                                {t(n === 2 ? 'setup.grid.cols2' : 'setup.grid.cols3')}
-                            </Pill>
-                        ))}
+                <div className="grid lg:grid-cols-2 gap-x-6">
+                    <div>
+                        <Label>{t('setup.grid.tabletCols')}</Label>
+                        <div className="flex gap-2">
+                            {[2, 3].map((n) => (
+                                <Pill key={n} active={d.tabletCols === n} onClick={() => patch({ tabletCols: n })}>
+                                    {t(n === 2 ? 'setup.grid.cols2' : 'setup.grid.cols3')}
+                                </Pill>
+                            ))}
+                        </div>
                     </div>
                     {full && (
                         <NumberPicker
@@ -228,23 +257,25 @@ export function GridStep({ draft: d, t, patch, full }: Omit<StepProps, 'existing
                             onChange={(tabletBreakpoint) => patch({ tabletBreakpoint })}
                         />
                     )}
-                </>
+                </div>
             )}
-            <Label>{t('setup.grid.phone', { n: d.mobileBreakpoint })}</Label>
-            <div className="flex gap-2">
-                {[1, 2].map((n) => (
-                    <Pill
-                        key={n}
-                        active={d.mobileCols === n}
-                        onClick={() => patch({ mobileCols: n })}
-                        data={{ 'data-aura-setup-mobile-cols': String(n) }}
-                    >
-                        {t(n === 1 ? 'setup.grid.phone1' : 'setup.grid.phone2')}
-                    </Pill>
-                ))}
-            </div>
-            {full && (
-                <>
+            <div className="grid lg:grid-cols-2 gap-x-6">
+                <div>
+                    <Label>{t('setup.grid.phone', { n: d.mobileBreakpoint })}</Label>
+                    <div className="flex gap-2">
+                        {[1, 2].map((n) => (
+                            <Pill
+                                key={n}
+                                active={d.mobileCols === n}
+                                onClick={() => patch({ mobileCols: n })}
+                                data={{ 'data-aura-setup-mobile-cols': String(n) }}
+                            >
+                                {t(n === 1 ? 'setup.grid.phone1' : 'setup.grid.phone2')}
+                            </Pill>
+                        ))}
+                    </div>
+                </div>
+                {full && (
                     <NumberPicker
                         label={t('setup.grid.mobileBreak')}
                         hint={t('setup.grid.mobileBreakHint')}
@@ -255,25 +286,37 @@ export function GridStep({ draft: d, t, patch, full }: Omit<StepProps, 'existing
                         data="mobileBreakpoint"
                         onChange={(mobileBreakpoint) => patch({ mobileBreakpoint })}
                     />
-                    <Label>{t('setup.grid.landscape')}</Label>
-                    <div className="flex gap-2">
-                        {[0, 2, 3].map((n) => (
-                            <Pill key={n} active={d.landscapeCols === n} onClick={() => patch({ landscapeCols: n })}>
-                                {n === 0 ? t('setup.grid.landscapeOff') : t('setup.grid.diagCols', { n })}
-                            </Pill>
-                        ))}
+                )}
+            </div>
+            {full && (
+                <div className="grid lg:grid-cols-2 gap-x-6">
+                    <div>
+                        <Label>{t('setup.grid.landscape')}</Label>
+                        <div className="flex gap-2">
+                            {[0, 2, 3].map((n) => (
+                                <Pill
+                                    key={n}
+                                    active={d.landscapeCols === n}
+                                    onClick={() => patch({ landscapeCols: n })}
+                                >
+                                    {n === 0 ? t('setup.grid.landscapeOff') : t('setup.grid.diagCols', { n })}
+                                </Pill>
+                            ))}
+                        </div>
+                        <Hint>{t('setup.grid.landscapeHint')}</Hint>
                     </div>
-                    <Hint>{t('setup.grid.landscapeHint')}</Hint>
-                    <Label>{t('setup.grid.flowFill')}</Label>
-                    <div className="flex gap-2 flex-wrap">
-                        {(['count', 'height', 'compact'] as const).map((m) => (
-                            <Pill key={m} active={d.flowFill === m} onClick={() => patch({ flowFill: m })}>
-                                {t(`setup.grid.flowFill.${m}` as TranslationKey)}
-                            </Pill>
-                        ))}
+                    <div>
+                        <Label>{t('setup.grid.flowFill')}</Label>
+                        <div className="flex gap-2 flex-wrap">
+                            {(['count', 'height', 'compact'] as const).map((m) => (
+                                <Pill key={m} active={d.flowFill === m} onClick={() => patch({ flowFill: m })}>
+                                    {t(`setup.grid.flowFill.${m}` as TranslationKey)}
+                                </Pill>
+                            ))}
+                        </div>
+                        <Hint>{t(`setup.grid.flowFill.${d.flowFill}.hint` as TranslationKey)}</Hint>
                     </div>
-                    <Hint>{t(`setup.grid.flowFill.${d.flowFill}.hint` as TranslationKey)}</Hint>
-                </>
+                </div>
             )}
             <p className="text-xs mt-5" style={{ color: 'var(--text-secondary)' }}>
                 {t('setup.grid.recommended', { device: t(`setup.device.${d.device}` as TranslationKey) })}
@@ -363,6 +406,7 @@ export function MenuStep({ draft: d, t, patch }: StepProps) {
                 ))}
             </div>
             <Hint>{t('setup.menu.when')}</Hint>
+            <LaterNote>{t('setup.menu.later')}</LaterNote>
         </WithPreview>
     );
 }
@@ -456,25 +500,30 @@ export function TabBarStep({ draft: d, t, patch }: StepProps) {
                     </button>
                 ))}
             </div>
-            <Label>{t('setup.tabbar.align')}</Label>
-            <div className="flex gap-2 flex-wrap">
-                {aligns.map((a) => (
-                    <Pill key={a} active={d.tabAlign === a} onClick={() => patch({ tabAlign: a })}>
-                        {t(`setup.tabbar.align.${a}` as TranslationKey)}
-                    </Pill>
-                ))}
+            <div className="grid lg:grid-cols-2 gap-x-6">
+                <div>
+                    <Label>{t('setup.tabbar.align')}</Label>
+                    <div className="flex gap-2 flex-wrap">
+                        {aligns.map((a) => (
+                            <Pill key={a} active={d.tabAlign === a} onClick={() => patch({ tabAlign: a })}>
+                                {t(`setup.tabbar.align.${a}` as TranslationKey)}
+                            </Pill>
+                        ))}
+                    </div>
+                </div>
+                <NumberPicker
+                    label={t('setup.tabbar.height')}
+                    hint={t('setup.tabbar.heightHint')}
+                    value={d.tabHeight}
+                    presets={[36, 40, 48, 56]}
+                    min={24}
+                    max={120}
+                    data="tabHeight"
+                    onChange={(tabHeight) => patch({ tabHeight })}
+                />
             </div>
-            <NumberPicker
-                label={t('setup.tabbar.height')}
-                hint={t('setup.tabbar.heightHint')}
-                value={d.tabHeight}
-                presets={[36, 40, 48, 56]}
-                min={24}
-                max={120}
-                data="tabHeight"
-                onChange={(tabHeight) => patch({ tabHeight })}
-            />
             <Hint>{t('setup.tabbar.when')}</Hint>
+            <LaterNote>{t('setup.tabbar.later')}</LaterNote>
         </WithPreview>
     );
 }
