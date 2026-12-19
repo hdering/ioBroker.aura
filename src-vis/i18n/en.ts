@@ -5246,6 +5246,12 @@ export const en: Record<TranslationKey, string> = {
     'timer.trigger.astro': 'Astro',
     'timer.trigger.once': 'Once',
     'timer.trigger.range': 'Period',
+    'timer.trigger.dailyRange': 'Daily',
+    'timer.dailyRangeHint':
+        'Every day from – to. If the end lies before the start, it ends the next day (e.g. sunset to sunrise). The weekdays count for the start.',
+    'timer.dailyRangeToday': 'Today: {from} to {to}',
+    'timer.dailyRangeTodayNext': 'Today: {from} to tomorrow {to}',
+    'timer.point.time': 'Time of day',
     'timer.editEvent': 'Edit event',
     'timer.active': 'Active',
     'timer.inactive': 'Inactive',
@@ -5291,6 +5297,9 @@ export const en: Record<TranslationKey, string> = {
     'timer.follow': 'Follow the condition during the period',
     'timer.followHint':
         'If the condition stops holding during the period, it switches back; once it holds again, it switches on again. The end only switches back what is still on.',
+    'timer.followOff': 'Off delay',
+    'timer.followOffHint':
+        'How long it stays on after the condition stopped holding. If it holds again meanwhile, it stays on. 0 = switch back at once.',
     'timer.holidays': 'Holidays',
     'timer.special.flagNotice':
         'This datapoint only reports whether <b>today</b> is a {kind} (currently: <b>{state}</b>). It is set by an adapter or script and cannot be edited here.',

@@ -7,7 +7,8 @@
  */
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Trash2, Clock as ClockIcon, Sunrise, CalendarRange, Calendar, Power, PowerOff } from 'lucide-react';
+import { X, Trash2, Clock as ClockIcon, Sunrise, CalendarRange, Calendar, Power, PowerOff, Repeat } from 'lucide-react';
+import * as SunCalc from 'suncalc';
 import type {
     TimerEvent,
     TimerEventConditions,
@@ -15,7 +16,9 @@ import type {
     TimerTrigger,
     TimerFilter,
     TimerAstroEvent,
+    TimerDayPoint,
 } from '../../types';
+import { useSystemConfig } from '../../hooks/useSystemConfig';
 import { usePortalTarget, usePortalThemeVars } from '../../contexts/PortalTargetContext';
 import { DateTimeInput } from '../common/DateTimeInput';
 import { useT, type TranslationKey } from '../../i18n';
@@ -74,6 +77,7 @@ const TRIGGER_TABS: { id: TimerTrigger['kind']; label: TranslationKey; Icon: typ
     { id: 'astro', label: 'timer.trigger.astro', Icon: Sunrise },
     { id: 'once', label: 'timer.trigger.once', Icon: Calendar },
     { id: 'range', label: 'timer.trigger.range', Icon: CalendarRange },
+    { id: 'dailyRange', label: 'timer.trigger.dailyRange', Icon: Repeat },
 ];
 
 const inputCls = 'w-full text-xs rounded-lg px-2.5 py-2 focus:outline-none';
@@ -108,7 +112,52 @@ function freshTrigger(kind: TimerTrigger['kind']): TimerTrigger {
     if (kind === 'time') return { kind: 'time', hour: 8, minute: 0 };
     if (kind === 'astro') return { kind: 'astro', event: 'sunset', offsetMin: 0 };
     if (kind === 'once') return { kind: 'once', iso: isoNow };
+    // Daily range (#1117): the usual night — sunset to sunrise.
+    if (kind === 'dailyRange')
+        return {
+            kind: 'dailyRange',
+            from: { kind: 'astro', event: 'sunset', offsetMin: 0 },
+            to: { kind: 'astro', event: 'sunrise', offsetMin: 0 },
+        };
     return { kind: 'range', fromIso: isoNow, toIso: isoEnd };
+}
+
+/** Whether the trigger switches on at its start and back at its end. */
+function isRange(t: TimerTrigger): boolean {
+    return t.kind === 'range' || t.kind === 'dailyRange';
+}
+
+/** A day point as wall-clock minutes on `day`, null without location or sun event. */
+function dayPointDate(p: TimerDayPoint, day: Date, lat: number | null, lon: number | null): Date | null {
+    if (p.kind === 'time') return new Date(day.getFullYear(), day.getMonth(), day.getDate(), p.hour, p.minute);
+    if (lat == null || lon == null) return null;
+    const noon = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 12);
+    const base = SunCalc.getTimes(noon, lat, lon)[p.event];
+    if (!(base instanceof Date) || isNaN(base.getTime())) return null;
+    return new Date(base.getTime() + (p.offsetMin || 0) * 60000);
+}
+
+function hhmm(d: Date): string {
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+}
+
+/** "Heute: 16:39 bis morgen 08:05" — today's daily range as the adapter computes it (lib/timerRange.js). */
+function dailyRangeToday(
+    t: Extract<TimerTrigger, { kind: 'dailyRange' }>,
+    lat: number | null,
+    lon: number | null,
+): { from: string; to: string; nextDay: boolean } | null {
+    const today = new Date();
+    const from = dayPointDate(t.from, today, lat, lon);
+    if (!from) return null;
+    let to = dayPointDate(t.to, today, lat, lon);
+    let nextDay = false;
+    if (!to || to.getTime() <= from.getTime()) {
+        to = dayPointDate(t.to, new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1), lat, lon);
+        nextDay = true;
+    }
+    if (!to || to.getTime() <= from.getTime()) return null;
+    return { from: hhmm(from), to: hhmm(to), nextDay };
 }
 
 /** The event as saved: condition rows without a datapoint are dropped, no rows = no conditions (#1107). */
@@ -118,14 +167,16 @@ function withConditions(ev: TimerEvent, allow: boolean | undefined): TimerEvent 
     const clauses = (conditions?.clauses ?? []).filter((c) => c.datapoint.trim() !== '');
     if (!clauses.length) return rest;
     // Catching up / following only with what they need (#1107); follow only on a range.
-    const follow = conditions?.follow === true && ev.trigger.kind === 'range';
+    const follow = conditions?.follow === true && isRange(ev.trigger);
     const catchUp = follow ? undefined : conditions?.catchUp;
+    const offMin = follow ? clampFollowOffMinutes(conditions?.followOffMin) : 0;
     return {
         ...rest,
         conditions: {
             clauses,
             logic: conditions?.logic ?? 'AND',
             ...(follow ? { follow: true } : {}),
+            ...(offMin ? { followOffMin: offMin } : {}),
             ...(catchUp === 'minutes'
                 ? { catchUp, catchUpMinutes: clampCatchUpMinutes(conditions?.catchUpMinutes) }
                 : catchUp === 'until'
@@ -139,6 +190,12 @@ function withConditions(ev: TimerEvent, allow: boolean | undefined): TimerEvent 
 function clampCatchUpMinutes(n: number | undefined): number {
     const v = Number(n);
     return Number.isFinite(v) && v > 0 ? Math.min(1440, Math.round(v)) : 60;
+}
+
+/** Off delay while following (#1117): 0–1440 minutes, 0 = at once (as lib/timerWatch.js). */
+function clampFollowOffMinutes(n: number | undefined): number {
+    const v = Number(n);
+    return Number.isFinite(v) && v > 0 ? Math.min(1440, Math.round(v)) : 0;
 }
 
 /** The event as saved: an announcement speaks on the device that saved it (#918). */
@@ -387,10 +444,29 @@ export function TimerEventModal({
                                 </p>
                             </div>
                         )}
+
+                        {t.kind === 'dailyRange' && (
+                            <div className="space-y-1.5" data-testid="timer-event-daily-range">
+                                <DayPointInput
+                                    label={tr('timer.from')}
+                                    point={t.from}
+                                    onChange={(from) => patch({ trigger: { ...t, from } })}
+                                />
+                                <DayPointInput
+                                    label={tr('timer.to')}
+                                    point={t.to}
+                                    onChange={(to) => patch({ trigger: { ...t, to } })}
+                                />
+                                <DailyRangeToday trigger={t} />
+                                <p className="text-[10px]" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
+                                    {tr('timer.dailyRangeHint')}
+                                </p>
+                            </div>
+                        )}
                     </div>
 
-                    {/* Weekdays — only for time/astro */}
-                    {(t.kind === 'time' || t.kind === 'astro') && (
+                    {/* Weekdays — for the recurring triggers; a daily range counts its start day */}
+                    {(t.kind === 'time' || t.kind === 'astro' || t.kind === 'dailyRange') && (
                         <div>
                             <label className={labelCls} style={labelStyle}>
                                 {tr('timer.weekdays')}
@@ -599,7 +675,7 @@ export function TimerEventModal({
                                 addLabel={tr('timer.conditionAdd')}
                             />
                             <p className="text-[10px] mt-0.5" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
-                                {t.kind === 'range' ? tr('timer.conditionsHintRange') : tr('timer.conditionsHint')}
+                                {isRange(t) ? tr('timer.conditionsHintRange') : tr('timer.conditionsHint')}
                             </p>
                             <ConditionWatch event={event} patchConditions={patchConditions} />
                         </div>
@@ -685,13 +761,13 @@ function ConditionWatch({
     const tr = useT();
     const c = event.conditions;
     const hasClauses = (c?.clauses ?? []).some((cl) => cl.datapoint.trim() !== '');
-    const isRange = event.trigger.kind === 'range';
-    const follow = isRange && c?.follow === true;
+    const range = isRange(event.trigger);
+    const follow = range && c?.follow === true;
     const mode = c?.catchUp ?? '';
     return (
         <Unavailable reason={hasClauses ? undefined : tr('timer.catchUpNeedsCondition')}>
             <div className="space-y-2 mt-2" data-testid="timer-event-watch">
-                {isRange && (
+                {range && (
                     <div>
                         <label className="flex items-center gap-2 text-xs cursor-pointer">
                             <input
@@ -705,6 +781,34 @@ function ConditionWatch({
                         <p className="text-[10px] mt-0.5" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
                             {tr('timer.followHint')}
                         </p>
+                        {follow && (
+                            <div className="mt-1.5">
+                                <label className={labelCls} style={labelStyle}>
+                                    {tr('timer.followOff')}
+                                </label>
+                                <div className="flex items-center gap-1 w-28">
+                                    <input
+                                        type="number"
+                                        min={0}
+                                        max={1440}
+                                        value={c?.followOffMin ?? 0}
+                                        onChange={(e) => patchConditions({ followOffMin: Number(e.target.value) || 0 })}
+                                        className={`w-20 ${inputCls}`}
+                                        style={inputStyle}
+                                        data-testid="timer-event-follow-off"
+                                    />
+                                    <span className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                                        {tr('timer.min')}
+                                    </span>
+                                </div>
+                                <p
+                                    className="text-[10px] mt-0.5"
+                                    style={{ color: 'var(--text-secondary)', opacity: 0.7 }}
+                                >
+                                    {tr('timer.followOffHint')}
+                                </p>
+                            </div>
+                        )}
                     </div>
                 )}
                 <Unavailable reason={follow ? tr('timer.catchUpFollows') : undefined}>
@@ -761,5 +865,97 @@ function ConditionWatch({
                 </Unavailable>
             </div>
         </Unavailable>
+    );
+}
+
+/**
+ * Start or end of a daily range (#1117): a clock time or a sun event with an offset
+ * in minutes — one select, "Uhrzeit" first, then the sun events.
+ */
+function DayPointInput({
+    label,
+    point,
+    onChange,
+}: {
+    label: string;
+    point: TimerDayPoint;
+    onChange: (p: TimerDayPoint) => void;
+}) {
+    const tr = useT();
+    return (
+        <div>
+            <label className="text-[10px] block mb-0.5" style={{ color: 'var(--text-secondary)' }}>
+                {label}
+            </label>
+            <div className="flex gap-1.5">
+                <select
+                    value={point.kind === 'time' ? 'time' : point.event}
+                    onChange={(e) => {
+                        const v = e.target.value;
+                        if (v === 'time') {
+                            onChange(point.kind === 'time' ? point : { kind: 'time', hour: 22, minute: 0 });
+                        } else {
+                            onChange({
+                                kind: 'astro',
+                                event: v as TimerAstroEvent,
+                                offsetMin: point.kind === 'astro' ? point.offsetMin : 0,
+                            });
+                        }
+                    }}
+                    className={`flex-1 ${inputCls}`}
+                    style={inputStyle}
+                >
+                    <option value="time">{tr('timer.point.time')}</option>
+                    {ASTRO_EVENTS.map((a) => (
+                        <option key={a.id} value={a.id}>
+                            {tr(a.label)}
+                        </option>
+                    ))}
+                </select>
+                {point.kind === 'time' ? (
+                    <DateTimeInput
+                        kind="time"
+                        wrapClassName="w-28 shrink-0"
+                        value={`${String(point.hour).padStart(2, '0')}:${String(point.minute).padStart(2, '0')}`}
+                        onValue={(v) => {
+                            const [h, m] = v.split(':').map((x) => Number(x) || 0);
+                            onChange({ kind: 'time', hour: h, minute: m });
+                        }}
+                        className={inputCls}
+                        style={inputStyle}
+                    />
+                ) : (
+                    <div className="flex items-center gap-1 shrink-0">
+                        <input
+                            type="number"
+                            value={point.offsetMin}
+                            onChange={(e) => onChange({ ...point, offsetMin: Number(e.target.value) || 0 })}
+                            className={`w-16 ${inputCls}`}
+                            style={inputStyle}
+                            placeholder={tr('timer.offsetPlaceholder')}
+                        />
+                        <span className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                            {tr('timer.min')}
+                        </span>
+                    </div>
+                )}
+            </div>
+        </div>
+    );
+}
+
+/** Today's times of a daily range, so "Sonnenuntergang + 15" reads as a time. */
+function DailyRangeToday({ trigger }: { trigger: Extract<TimerTrigger, { kind: 'dailyRange' }> }) {
+    const tr = useT();
+    const sys = useSystemConfig();
+    const today = dailyRangeToday(trigger, sys.latitude, sys.longitude);
+    if (!today) return null;
+    return (
+        <p className="text-[11px]" style={{ color: 'var(--text-primary)' }} data-testid="timer-event-daily-today">
+            {tr(today.nextDay ? 'timer.dailyRangeTodayNext' : 'timer.dailyRangeToday', {
+                from: today.from,
+                to: today.to,
+            })}
+        </p>
     );
 }

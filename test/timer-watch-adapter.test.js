@@ -323,6 +323,119 @@ const json = (v) => (v ? JSON.parse(v) : null);
         assert.deepStrictEqual(ctx.writes, ['10:08 x.0.light=false', '10:10 x.0.light=true']);
     });
 
+    // ── daily range (#1117) ──────────────────────────────────────────────────
+    const daily = (conditions, from, to, weekdays = ALL) => ({
+        id: 'd1',
+        enabled: true,
+        weekdays,
+        trigger: { kind: 'dailyRange', from, to },
+        conditions,
+    });
+    const hm = (hour, minute) => ({ kind: 'time', hour, minute });
+    // Sun stub: sunset 17:00, sunrise 07:30 on every day, plus the offset.
+    const sun = (a) => {
+        a._computeAstroDate = (event, date, offsetMin) => {
+            const d = new RealDate(date.getFullYear(), date.getMonth(), date.getDate(), 0, 0, 0);
+            const base = event === 'sunset' ? [17, 0] : event === 'sunrise' ? [7, 30] : null;
+            if (!base) return null;
+            d.setHours(base[0], base[1] + (offsetMin || 0));
+            return d;
+        };
+    };
+    async function runUntilTs(a, end) {
+        while (clock < end) {
+            clock += 30000;
+            await a._timerTick();
+        }
+    }
+
+    await test('daily range: sunset + 15 until sunrise, across midnight', async () => {
+        clock = at(16, 50);
+        const ctx = makeAdapter({
+            events: [
+                daily(
+                    undefined,
+                    { kind: 'astro', event: 'sunset', offsetMin: 15 },
+                    { kind: 'astro', event: 'sunrise', offsetMin: 0 },
+                ),
+            ],
+        });
+        sun(ctx.a);
+        await runUntilTs(ctx.a, at(7, 40, 15));
+        assert.deepStrictEqual(ctx.writes, ['17:15 x.0.light=true', '07:30 x.0.light=false']);
+    });
+
+    await test('daily range: weekdays count for the start day', async () => {
+        clock = at(16, 50);
+        const day15 = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][new RealDate(at(12, 0, 15)).getDay()];
+        const ctx = makeAdapter({ events: [daily(undefined, hm(22, 0), hm(6, 0), [day15])] });
+        await runUntilTs(ctx.a, at(7, 0, 15));
+        assert.deepStrictEqual(ctx.writes, [], 'the night of the 14th is not one of its days');
+        await runUntilTs(ctx.a, at(7, 0, 16));
+        assert.deepStrictEqual(ctx.writes, ['22:00 x.0.light=true', '06:00 x.0.light=false']);
+    });
+
+    await test('daily range: next write and reapply know the night', async () => {
+        clock = at(18, 0);
+        const ctx = makeAdapter({ events: [daily(undefined, hm(22, 0), hm(6, 0))] });
+        await ctx.a._timerTick();
+        assert.strictEqual(json(ctx.states['timers.w1.nextRun']).ts, at(22, 0));
+        clock = at(2, 0, 15);
+        await ctx.a._timerReapply('w1', 'button');
+        assert.deepStrictEqual(ctx.writes, ['02:00 x.0.light=true'], 'inside the range: on');
+        await ctx.a._timerRefreshNext('w1');
+        const next = json(ctx.states['timers.w1.nextRun']);
+        assert.strictEqual(next.ts, at(6, 0, 15));
+        clock = at(8, 0, 15);
+        await ctx.a._timerReapply('w1', 'button');
+        assert.deepStrictEqual(ctx.writes, ['02:00 x.0.light=true', '08:00 x.0.light=false'], 'after it: off');
+    });
+
+    await test('daily range: follows motion, the off delay keeps it on', async () => {
+        const MOTION = { datapoint: 'x.0.motion', operator: 'true', value: '' };
+        const ctx = makeAdapter(
+            {
+                allowEventConditions: true,
+                events: [daily({ clauses: [MOTION], follow: true, followOffMin: 2 }, hm(10, 5), hm(10, 30))],
+            },
+            { 'x.0.motion': false },
+        );
+        await runUntil(ctx.a, 10, 6);
+        assert.deepStrictEqual(ctx.writes, [], 'no motion at the start');
+        await change(ctx, 'x.0.motion', true, 10, 7);
+        await change(ctx, 'x.0.motion', false, 10, 8);
+        await change(ctx, 'x.0.motion', true, 10, 9); // back within the delay: stays on
+        await change(ctx, 'x.0.motion', false, 10, 11);
+        await runUntil(ctx.a, 10, 20);
+        await change(ctx, 'x.0.motion', true, 10, 25);
+        await runUntil(ctx.a, 10, 40);
+        assert.deepStrictEqual(ctx.writes, [
+            '10:07 x.0.light=true',
+            '10:13 x.0.light=false',
+            '10:25 x.0.light=true',
+            '10:30 x.0.light=false',
+        ]);
+        assert.strictEqual(ctx.a._timerWatchList('w1').length, 0);
+    });
+
+    await test('daily range: follow starts again the next day', async () => {
+        const MOTION = { datapoint: 'x.0.motion', operator: 'true', value: '' };
+        const ctx = makeAdapter(
+            {
+                allowEventConditions: true,
+                events: [daily({ clauses: [MOTION], follow: true }, hm(10, 5), hm(10, 30))],
+            },
+            { 'x.0.motion': true },
+        );
+        await runUntilTs(ctx.a, at(10, 40, 15));
+        assert.deepStrictEqual(ctx.writes, [
+            '10:05 x.0.light=true',
+            '10:30 x.0.light=false',
+            '10:05 x.0.light=true',
+            '10:30 x.0.light=false',
+        ]);
+    });
+
     await test('without catch-up or follow nothing is watched', async () => {
         const ctx = makeAdapter(
             { allowEventConditions: true, events: [event('e1', 10, 5, { clauses: [HOME] })] },

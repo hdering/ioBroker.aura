@@ -205,11 +205,19 @@ export type TimerWeekday = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun'
 
 export type TimerAstroEvent = 'sunrise' | 'sunset' | 'dawn' | 'dusk' | 'solarNoon';
 
+/** A moment of a day: a clock time or a sun event with offset (start / end of a daily range, #1117). */
+export type TimerDayPoint =
+    | { kind: 'time'; hour: number; minute: number }
+    | { kind: 'astro'; event: TimerAstroEvent; offsetMin: number };
+
 export type TimerTrigger =
     | { kind: 'time'; hour: number; minute: number }
     | { kind: 'astro'; event: TimerAstroEvent; offsetMin: number }
     | { kind: 'once'; iso: string } // YYYY-MM-DDTHH:mm — fires once at this moment
-    | { kind: 'range'; fromIso: string; toIso: string }; // fires once at fromIso, once at toIso
+    | { kind: 'range'; fromIso: string; toIso: string } // fires once at fromIso, once at toIso
+    // Every day (weekdays of the start) from `from` to the next `to` — the same or the next day,
+    // e.g. sunset → sunrise (#1117). Start writes the value, end the opposite, as a range.
+    | { kind: 'dailyRange'; from: TimerDayPoint; to: TimerDayPoint };
 
 /**
  * Filter that restricts on which days the trigger may fire.
@@ -259,6 +267,7 @@ export interface TimerEventConditions {
     catchUpMinutes?: number; // catchUp 'minutes': how long the event waits, 1–1440, default 60
     catchUpUntil?: string; // catchUp 'until': "HH:mm", the first such moment after the event (01:00 after a sunset = that night)
     follow?: boolean; // range only: during the range the target follows the condition — end value when it stops holding, start value when it holds again; the range end only switches back what is still on
+    followOffMin?: number; // follow only: minutes the target stays on after the condition stopped holding, cancelled when it holds again (#1117); unset/0 = at once
 }
 
 /**

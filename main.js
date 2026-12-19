@@ -11,7 +11,16 @@ const { CountdownEngine, COUNTDOWN_STATE_DEFS, countdownAnnouncement } = require
 const auraShared = require('./lib/shared/auraShared');
 const { timerEventAnnouncement, timerHasWork } = require('./lib/timerAnnounce');
 const { nextDueWrite } = require('./lib/timerNext');
-const { watchMode, catchUpWindowEnd, watchEvent, watchStep, parseWatch, triggerSig } = require('./lib/timerWatch');
+const {
+    watchMode,
+    followOffDelayMs,
+    catchUpWindowEnd,
+    watchEvent,
+    watchStep,
+    parseWatch,
+    triggerSig,
+} = require('./lib/timerWatch');
+const { rangeOccurrences, rangeEndAfter } = require('./lib/timerRange');
 const { StaggeredWriter, clampDelay } = require('./lib/staggeredWrite');
 const { StatusLatchEngine, LATCH_CATEGORIES, STATUS_STATE_DEFS } = require('./lib/statusLatch');
 const { WidgetPublishEngine, PUBLISH_STATE_DEFS, collectWidgets } = require('./lib/widgetPublish');
@@ -6443,6 +6452,11 @@ class Aura extends utils.Adapter {
         return new Date(base.getTime() + (Number(offsetMin) || 0) * 60000);
     }
 
+    /** The astro resolver the pure timer modules take: (event, date, offsetMin) → Date | null. */
+    _timerAstroAt() {
+        return (event, date, offsetMin) => this._computeAstroDate(event, date, offsetMin);
+    }
+
     async _filterPasses(ev, date, holidays, vacation) {
         return timerFilterPasses(ev, date, holidays, vacation);
     }
@@ -6574,7 +6588,7 @@ class Aura extends utils.Adapter {
             const check = await this._timerConditionCheck(payload, last.ev);
             // A range that follows its condition: inside the range the condition decides
             // between start and end value, and the range keeps following it from here.
-            const toTs = Date.parse(last.ev.trigger?.toIso);
+            const toTs = rangeEndAfter(last.ev, last.ts, this._timerAstroAt());
             if (
                 watchMode(last.ev, auraShared.timerEventHasConditions(last.ev, payload)) === 'follow' &&
                 toTs > now.getTime()
@@ -6658,8 +6672,7 @@ class Aura extends utils.Adapter {
      * end is left out too, or it would switch off what someone switched on by hand.
      * Read from lastSkip, so it holds across an adapter restart.
      */
-    async _timerRangeStartSkipped(widgetId, ev) {
-        const fromTs = Date.parse(ev.trigger.fromIso);
+    async _timerRangeStartSkipped(widgetId, ev, fromTs) {
         if (!Number.isFinite(fromTs)) return false;
         try {
             const st = await this.getStateAsync(`timers.${widgetId}.lastSkip`);
@@ -6828,7 +6841,7 @@ class Aura extends utils.Adapter {
             const name = `${payload.title || widgetId}: ${ev.label || ev.id}`;
             const check =
                 nowMs < w.untilTs ? await this._timerConditionCheck(payload, ev) : { met: false, missing: [] };
-            const step = watchStep(w, check.met, nowMs);
+            const step = watchStep(w, check.met, nowMs, followOffDelayMs(ev));
             const baseValue = eventBaseValue(ev, payload);
             if (step.write === 'start') {
                 const source = w.mode === 'catchUp' ? 'catch-up' : 'condition';
@@ -7202,7 +7215,26 @@ class Aura extends utils.Adapter {
                 const tts = Date.parse(ev.trigger.toIso);
                 if (Number.isFinite(fts)) candidates.push({ ts: fts, key: `${widgetId}:${ev.id}:range:start:${sig}` });
                 if (Number.isFinite(tts))
-                    candidates.push({ ts: tts, key: `${widgetId}:${ev.id}:range:end:${sig}`, invert: true });
+                    candidates.push({
+                        ts: tts,
+                        key: `${widgetId}:${ev.id}:range:end:${sig}`,
+                        invert: true,
+                        fromTs: fts,
+                    });
+            } else if (ev.trigger.kind === 'dailyRange') {
+                // Daily range (#1117): starts today, or started yesterday and ends now.
+                const occs = rangeOccurrences(ev, winStart, now.getTime(), this._timerAstroAt());
+                for (const occ of occs) {
+                    const day = this._currentDayKey(occ.day);
+                    candidates.push({ ts: occ.from, key: `${widgetId}:${ev.id}:drange:start:${day}:${sig}` });
+                    candidates.push({
+                        ts: occ.to,
+                        key: `${widgetId}:${ev.id}:drange:end:${day}:${sig}`,
+                        invert: true,
+                        fromTs: occ.from,
+                        filterAtStart: true,
+                    });
+                }
             }
 
             for (const c of candidates) {
@@ -7216,7 +7248,9 @@ class Aura extends utils.Adapter {
                     await this.setStateAsync(`timers.${widgetId}.skipNext`, '', true).catch(() => {});
                     continue;
                 }
-                if (!(await this._filterPasses(ev, now, holidays, vacation))) continue;
+                // The end of a daily range follows its start: the day filter of the start counts.
+                const filterDate = c.filterAtStart ? new Date(c.fromTs) : now;
+                if (!(await this._filterPasses(ev, filterDate, holidays, vacation))) continue;
 
                 // Conditions (#1107): checked at the moment of the event; not met = left out,
                 // or waiting for them (catch-up), or the range following them (follow).
@@ -7233,7 +7267,7 @@ class Aura extends utils.Adapter {
                                 this.log.info(`[timers] ${name} range end left out — off by its condition`);
                                 continue;
                             }
-                        } else if (await this._timerRangeStartSkipped(widgetId, ev)) {
+                        } else if (await this._timerRangeStartSkipped(widgetId, ev, c.fromTs)) {
                             // The end of a range follows its start.
                             this._timerFired.add(c.key);
                             this.log.info(`[timers] ${name} range end left out — its start was skipped`);
@@ -7243,7 +7277,7 @@ class Aura extends utils.Adapter {
                         const check = await this._timerConditionCheck(payload, ev);
                         const untilTs =
                             mode === 'follow'
-                                ? Date.parse(ev.trigger.toIso)
+                                ? rangeEndAfter(ev, c.ts, this._timerAstroAt())
                                 : mode === 'catchUp'
                                   ? catchUpWindowEnd(
                                         ev,

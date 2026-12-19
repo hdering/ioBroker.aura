@@ -34,6 +34,7 @@ import {
     ListFilter,
     Ban,
     Hourglass,
+    Repeat,
 } from 'lucide-react';
 import type {
     WidgetProps,
@@ -41,6 +42,7 @@ import type {
     TimerWeekday,
     TimerTrigger,
     TimerAstroEvent,
+    TimerDayPoint,
     TimerEventValueOption,
 } from '../../types';
 import { contentPositionClass } from '../../utils/widgetUtils';
@@ -161,7 +163,7 @@ const ASTRO_SUNCALC_KEY: Record<TimerAstroEvent, keyof ReturnType<typeof SunCalc
  * day/night) — the caller then falls back to the symbol-only preview.
  */
 function astroTimeStr(
-    t: Extract<TimerTrigger, { kind: 'astro' }>,
+    t: Extract<TimerDayPoint, { kind: 'astro' }>,
     lat: number | null,
     lon: number | null,
     withOffset = true,
@@ -202,6 +204,9 @@ function eventSortKey(t: TimerTrigger, lat: number | null, lon: number | null): 
             return [1, t.iso ?? ''];
         case 'range':
             return [1, t.fromIso ?? ''];
+        case 'dailyRange':
+            // Recurring like time / astro: by its start (#1117).
+            return t.from ? eventSortKey(t.from, lat, lon) : [0, 0];
         default:
             return [2, 0];
     }
@@ -282,13 +287,26 @@ export function formatTrigger(t: TimerTrigger, astroTime?: string, showSymbol = 
                 return `${t.fromIso}…${t.toIso}`;
             }
         }
+        case 'dailyRange':
+            return `${formatTrigger(t.from, undefined, showSymbol)} – ${formatTrigger(t.to, undefined, showSymbol)}`;
     }
+}
+
+/** A range trigger: switches on at its start and back at its end (#1117). */
+export function isRangeTrigger(t: TimerTrigger | undefined): boolean {
+    return t?.kind === 'range' || t?.kind === 'dailyRange';
+}
+
+/** A recurring trigger: fires on weekdays, so its rows show them. */
+function isWeekdayTrigger(t: TimerTrigger): boolean {
+    return t.kind === 'time' || t.kind === 'astro' || t.kind === 'dailyRange';
 }
 
 function TriggerIcon({ trigger, size = 12 }: { trigger: TimerTrigger; size?: number }) {
     if (trigger.kind === 'time') return <Clock size={size} />;
     if (trigger.kind === 'once') return <CalendarRange size={size} />;
     if (trigger.kind === 'range') return <CalendarRange size={size} />;
+    if (trigger.kind === 'dailyRange') return <Repeat size={size} />;
     // astro
     if (trigger.event === 'sunrise') return <Sunrise size={size} />;
     if (trigger.event === 'sunset') return <Sunset size={size} />;
@@ -598,13 +616,19 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
     // time next to the symbol instead of the icon alone.
     const sys = useSystemConfig();
     const triggerLabel = (t: TimerTrigger): string =>
-        formatTrigger(
-            t,
-            t.kind === 'astro' ? astroTimeStr(t, sys.latitude, sys.longitude) : undefined,
-            showAstroSymbol,
-        );
+        t.kind === 'dailyRange'
+            ? `${triggerLabel(t.from)} – ${triggerLabel(t.to)}`
+            : formatTrigger(
+                  t,
+                  t.kind === 'astro' ? astroTimeStr(t, sys.latitude, sys.longitude) : undefined,
+                  showAstroSymbol,
+              );
     // Hover text of an astro trigger: "Sonnenuntergang 16:24 + 15 min = 16:39" (#1109).
     const triggerTitle = (trg: TimerTrigger): string | undefined => {
+        if (trg.kind === 'dailyRange') {
+            const part = (p: TimerDayPoint) => triggerTitle(p) ?? formatTrigger(p);
+            return `${part(trg.from)} – ${part(trg.to)}`;
+        }
         if (trg.kind !== 'astro') return undefined;
         const name = t(`timer.astro.${trg.event}` as TranslationKey);
         const base = astroTimeStr(trg, sys.latitude, sys.longitude, false);
@@ -980,9 +1004,7 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
                                 className="text-[10px] shrink-0"
                                 style={{ color: 'var(--text-secondary)', minWidth: 48 }}
                             >
-                                {ev.trigger.kind === 'once' || ev.trigger.kind === 'range'
-                                    ? '—'
-                                    : weekdaysText(ev.weekdays)}
+                                {isWeekdayTrigger(ev.trigger) ? weekdaysText(ev.weekdays) : '—'}
                             </span>
                             <span
                                 className="flex items-center gap-1 text-[10px] shrink-0"
@@ -997,7 +1019,7 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
                                     raw={effectiveEventValue(ev.value, targetValue, allowEventValue, allowedValues)}
                                     choices={eventValueList}
                                     meta={targetMeta}
-                                    isRange={ev.trigger.kind === 'range'}
+                                    isRange={isRangeTrigger(ev.trigger)}
                                 />
                             )}
                             {allowEventAnnounce && <AnnounceBadge text={ev.announce} />}
@@ -1298,17 +1320,14 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
                                 raw={effectiveEventValue(ev.value, targetValue, allowEventValue, allowedValues)}
                                 choices={eventValueList}
                                 meta={targetMeta}
-                                isRange={ev.trigger.kind === 'range'}
+                                isRange={isRangeTrigger(ev.trigger)}
                                 iconOnly
                             />
                         )}
                         {allowEventAnnounce && <AnnounceBadge text={ev.announce} iconOnly />}
                         {allowEventConditions && <ConditionBadge ev={ev} />}
                         <span className="flex-1 truncate" style={{ color: 'var(--text-secondary)' }}>
-                            {ev.label ||
-                                (ev.trigger.kind === 'time' || ev.trigger.kind === 'astro'
-                                    ? weekdaysText(ev.weekdays)
-                                    : '')}
+                            {ev.label || (isWeekdayTrigger(ev.trigger) ? weekdaysText(ev.weekdays) : '')}
                         </span>
                     </button>
                 ))}
@@ -1431,17 +1450,14 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
                                             )}
                                             choices={eventValueList}
                                             meta={targetMeta}
-                                            isRange={ev.trigger.kind === 'range'}
+                                            isRange={isRangeTrigger(ev.trigger)}
                                             iconOnly
                                         />
                                     )}
                                     {allowEventAnnounce && <AnnounceBadge text={ev.announce} iconOnly />}
                                     {allowEventConditions && <ConditionBadge ev={ev} />}
                                     <span className="flex-1 truncate" style={{ color: 'var(--text-secondary)' }}>
-                                        {ev.label ||
-                                            (ev.trigger.kind === 'time' || ev.trigger.kind === 'astro'
-                                                ? weekdaysText(ev.weekdays)
-                                                : '')}
+                                        {ev.label || (isWeekdayTrigger(ev.trigger) ? weekdaysText(ev.weekdays) : '')}
                                     </span>
                                 </button>
                             ))}

@@ -5308,6 +5308,12 @@ export const de = {
     'timer.trigger.astro': 'Astro',
     'timer.trigger.once': 'Einmalig',
     'timer.trigger.range': 'Zeitraum',
+    'timer.trigger.dailyRange': 'Täglich',
+    'timer.dailyRangeHint':
+        'Jeden Tag von – bis. Liegt das Ende vor dem Anfang, endet es am nächsten Tag (z. B. Sonnenuntergang bis Sonnenaufgang). Die Wochentage gelten für den Anfang.',
+    'timer.dailyRangeToday': 'Heute: {from} bis {to}',
+    'timer.dailyRangeTodayNext': 'Heute: {from} bis morgen {to}',
+    'timer.point.time': 'Uhrzeit',
     'timer.editEvent': 'Ereignis bearbeiten',
     'timer.active': 'Aktiv',
     'timer.inactive': 'Inaktiv',
@@ -5353,6 +5359,9 @@ export const de = {
     'timer.follow': 'Während des Zeitraums der Bedingung folgen',
     'timer.followHint':
         'Fällt die Bedingung im Zeitraum weg, wird zurückgeschaltet; ist sie wieder erfüllt, wird wieder eingeschaltet. Das Ende schaltet nur zurück, was noch an ist.',
+    'timer.followOff': 'Nachlauf',
+    'timer.followOffHint':
+        'So lange bleibt es nach dem Wegfall der Bedingung noch an. Ist sie in der Zeit wieder erfüllt, bleibt es an. 0 = sofort zurück.',
     'timer.holidays': 'Feiertage',
     'timer.special.flagNotice':
         'Dieser Datenpunkt meldet nur, ob <b>heute</b> ein {kind} ist (zurzeit: <b>{state}</b>). Er wird von einem Adapter oder Skript gesetzt und lässt sich hier nicht bearbeiten.',
