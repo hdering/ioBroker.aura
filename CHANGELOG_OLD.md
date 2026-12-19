@@ -1,5 +1,10 @@
 # Changelog (older entries)
 
+## 1.20.1 (2026-12-10)
+- 🐛 **Bug fix:** Web components from the repository, adapter update offers and Aura's own update check work again with js-controller 8, which keeps the repository content in a file instead of system.repositories
+- 🌟 **New feature:** Chart, Room climate - new option `showMinMaxAsValue` shows the lowest and highest value of the selected time range as numbers; the room climate custom layout gets a matching `minmax` field
+- 🌟 **New feature:** List, Dynamic list - font size of the row name and the row value, list-wide (`labelFontSize`, `valueFontSize`) and per row (`fontSize`, `valueFontSize`); the row setting wins
+
 ## 1.20.0 (2026-12-10)
 - 🌟 **New feature:** Editor - find & replace datapoints across all widgets: one id or a whole folder (`alias.0.livingroom` → `alias.0.living`), with a preview, per-match selection, a warning for ids that do not exist yet and a single undo step; also available from the overview's missing-datapoints card and as the MCP tool `aura_replace_datapoint` ([#681](https://github.com/hdering/ioBroker.aura/issues/681))
 - 🐛 **Bug fix:** Overview - the check for widgets pointing to missing datapoints now also covers list rows, chart series and `dp` fields ([#681](https://github.com/hdering/ioBroker.aura/issues/681))
