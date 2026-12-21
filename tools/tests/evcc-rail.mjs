@@ -1,12 +1,12 @@
-// Layout `flow` of the energy-flow widget: the rail diagram.
+// Layout `rail` of the energy-flow widget ("Fluss mit Verbrauchern").
 //
 //   npm run dev            (or set AURA_BASE)
-//   node tools/tests/evcc-flow-diagram.mjs
+//   node tools/tests/evcc-rail.mjs
 //
-// Pins which nodes appear on which side, the direction of the running dots, the
-// daily-energy lines (Wh and kWh datapoints), that without an evcc instance no
-// loadpoint shows up, that the loadpoint cards can be switched off, and that the
-// nodes never overlap — also with many consumers on one side and in a narrow tile.
+// Pins which nodes appear on which side, the running dots, the state-of-charge
+// rings, that without an evcc instance no loadpoint shows up, that the loadpoint
+// cards can be switched off, that the old `flow` layout is still the old SVG, and
+// that the nodes never overlap — also with many consumers and in a narrow tile.
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 
@@ -61,19 +61,11 @@ async function show(v) {
         [`${PREFIX}.loadpoint.2.status.chargerFeatureHeating`]: true,
         'demo.flow.washer': 800,
         'demo.flow.dryer': 0,
-        'demo.flow.pvToday': 6740,
-        'demo.flow.importToday': 23.46,
-        'demo.flow.exportToday': 0.5,
-        'demo.flow.washerToday': 0.8,
         ...v.extra,
     };
     const id = `flow${++n}`;
     await page.evaluate(
-        ([id, values, dps, prefix, count, opts, w]) => {
-            window.__auraShot.mockObject({
-                'demo.flow.pvToday': { type: 'state', common: { unit: 'Wh' } },
-                'demo.flow.importToday': { type: 'state', common: { unit: 'kWh' } },
-            });
+        ([id, values, dps, prefix, count, opts, w, layout]) => {
             window.__auraShot.mockServerState(values);
             window.__auraShot.mock(values);
             window.__auraShot.showWidgets([
@@ -81,7 +73,7 @@ async function show(v) {
                     id,
                     type: 'evcc',
                     title: 'Energie',
-                    layout: 'flow',
+                    layout,
                     datapoint: '',
                     gridPos: { x: 0, y: 0, w, h: 14 },
                     options: {
@@ -95,13 +87,15 @@ async function show(v) {
                 },
             ]);
         },
-        [id, values, DPS, v.prefix ?? PREFIX, v.count ?? 1, v.opts ?? {}, v.w ?? 16],
+        [id, values, DPS, v.prefix ?? PREFIX, v.count ?? 1, v.opts ?? {}, v.w ?? 16, v.layout ?? 'rail'],
     );
     await page.waitForFunction((id) => !!document.querySelector(`.aura-widget-${id}`), id, { timeout: 10000 });
     await page.evaluate((values) => window.__auraShot.simulateReconnect(values), values);
-    await page.waitForFunction((id) => !!document.querySelector(`.aura-widget-${id} .aura-evcc-flow`), id, {
-        timeout: 10000,
-    });
+    await page.waitForFunction(
+        ([id, sel]) => !!document.querySelector(`.aura-widget-${id} ${sel}`),
+        [id, v.layout === 'flow' ? 'svg' : '.aura-evcc-flow'],
+        { timeout: 10000 },
+    );
     await page.evaluate((values) => window.__auraShot.mock(values), values);
     await page.waitForTimeout(800);
     return id;
@@ -149,10 +143,10 @@ function noOverlap(name, r) {
     check(`${name}: circles inside the diagram`, out.length === 0, out.map((x) => x.key).join(', '));
 }
 
-const shot = (id, name) => page.locator(`.aura-widget-${id}`).screenshot({ path: `${OUT}/evcc-flow-${name}.png` });
+const shot = (id, name) => page.locator(`.aura-widget-${id}`).screenshot({ path: `${OUT}/evcc-rail-${name}.png` });
 const sides = (r) => Object.fromEntries(r.nodes.map((x) => [x.key, x.side]));
 
-// ── evcc noon: defaults, consumers, daily values ────────────────────────────
+// ── evcc noon: fixed sides, consumers, rings ────────────────────────────────
 {
     const id = await show({
         pv: 6000,
@@ -163,18 +157,8 @@ const sides = (r) => Object.fromEntries(r.nodes.map((x) => [x.key, x.side]));
         lp1: 2000,
         opts: {
             barConsumers: [
-                {
-                    id: 'w',
-                    label: 'Waschmaschine',
-                    datapoint: 'demo.flow.washer',
-                    side: 'right',
-                    energyDatapoint: 'demo.flow.washerToday',
-                },
-                { id: 'd', label: 'Trockner', datapoint: 'demo.flow.dryer', side: 'right' },
-            ],
-            flowNodes: [
-                { node: 'pv', energyDatapoint: 'demo.flow.pvToday' },
-                { node: 'grid', energyDatapoint: 'demo.flow.importToday', energy2Datapoint: 'demo.flow.exportToday' },
+                { id: 'w', label: 'Waschmaschine', datapoint: 'demo.flow.washer' },
+                { id: 'd', label: 'Trockner', datapoint: 'demo.flow.dryer' },
             ],
         },
     });
@@ -184,49 +168,17 @@ const sides = (r) => Object.fromEntries(r.nodes.map((x) => [x.key, x.side]));
         grid: 'right',
         battery: 'left',
         lp1: 'bottom',
-        'm:w': 'right',
-        'm:d': 'right',
+        'm:w': 'bottom',
+        'm:d': 'bottom',
     });
     const node = (k) => r.nodes.find((x) => x.key === k);
-    eq('noon: pv energy from Wh', node('pv').lines, ['6.74 kWh']);
-    eq('noon: grid two lines', node('grid').lines, ['Bezug 23.5 kWh', 'Einsp. 0.50 kWh']);
-    eq('noon: battery soc line', node('battery').lines, ['62 %']);
-    eq('noon: battery ring', node('battery').ring, true);
+    eq('noon: battery soc line + ring', [node('battery').lines, node('battery').ring], [['62 %'], true]);
     eq('noon: car soc + ring', [node('lp1').lines, node('lp1').ring], [['71 %'], true]);
-    eq(
-        'noon: consumer',
-        [node('m:w').label, node('m:w').value, node('m:w').lines],
-        ['Waschmaschine', '800 W', ['0.80 kWh']],
-    );
-    eq('noon: idle consumer has no ring/lines', node('m:d').lines, []);
-    // pv, grid (export), battery (charging), lp1, washer → 5 active lines with dots; dryer idle.
-    check('noon: dots on active lines only', r.dots >= 10 && r.dots % 1 === 0, `${r.dots}`);
+    eq('noon: consumer', [node('m:w').label, node('m:w').value], ['Waschmaschine', '800 W']);
+    eq('noon: idle consumer without lines', node('m:d').lines, []);
+    check('noon: dots on the active lines', r.dots >= 10, `${r.dots}`);
     noOverlap('noon', r);
     await shot(id, 'noon');
-}
-
-// ── own sides ───────────────────────────────────────────────────────────────
-{
-    const id = await show({
-        pv: 3000,
-        home: 900,
-        grid: 200,
-        batt: 0,
-        soc: 40,
-        lp1: 0,
-        opts: {
-            flowNodes: [
-                { node: 'pv', side: 'left', label: 'Dach' },
-                { node: 'grid', side: 'bottom' },
-                { node: 'battery', side: 'top' },
-            ],
-        },
-    });
-    const r = await read(id);
-    eq('sides: moved', sides(r), { pv: 'left', grid: 'bottom', battery: 'top', lp1: 'bottom' });
-    eq('sides: own label', r.nodes.find((x) => x.key === 'pv').label, 'Dach');
-    noOverlap('sides', r);
-    await shot(id, 'sides');
 }
 
 // ── without evcc: no loadpoints, no cards ───────────────────────────────────
@@ -247,11 +199,6 @@ const sides = (r) => Object.fromEntries(r.nodes.map((x) => [x.key, x.side]));
         ['pv', 'grid', 'battery'],
     );
     check('no evcc: house derived', /3\.3 kW/.test(r.houseText), r.houseText);
-    const cards = await page.evaluate(
-        (id) => document.querySelectorAll(`.aura-widget-${id} .aura-evcc-flow`).length,
-        id,
-    );
-    eq('no evcc: one diagram', cards, 1);
     await shot(id, 'no-evcc');
 }
 
@@ -259,32 +206,23 @@ const sides = (r) => Object.fromEntries(r.nodes.map((x) => [x.key, x.side]));
 {
     const count = async (id) =>
         page.evaluate((id) => document.querySelector(`.aura-widget-${id} .aura-widget-row`).children.length, id);
-    const onId = await show({ pv: 0, home: 500, grid: 500, batt: 0, soc: 50, lp1: 0 });
-    const on = await count(onId);
-    const offId = await show({
-        pv: 0,
-        home: 500,
-        grid: 500,
-        batt: 0,
-        soc: 50,
-        lp1: 0,
-        opts: { flowLoadpointCards: false },
-    });
-    const off = await count(offId);
+    const on = await count(await show({ pv: 0, home: 500, grid: 500, batt: 0, soc: 50, lp1: 0 }));
+    const off = await count(
+        await show({ pv: 0, home: 500, grid: 500, batt: 0, soc: 50, lp1: 0, opts: { railLoadpointCards: false } }),
+    );
     eq('cards: off removes one card', on - off, 1);
 }
 
-// ── many consumers on one side, narrow tile ─────────────────────────────────
+// ── many consumers, narrow tile ─────────────────────────────────────────────
 const ks = {};
 for (const [w, name] of [
     [16, 'wide'],
     [5, 'narrow'],
 ]) {
-    const consumers = Array.from({ length: 9 }, (_, i) => ({
+    const consumers = Array.from({ length: 7 }, (_, i) => ({
         id: `c${i}`,
         label: `Gerät mit langem Namen ${i + 1}`,
         datapoint: 'demo.flow.washer',
-        side: i < 6 ? 'bottom' : 'right',
     }));
     const id = await show({
         pv: 4000,
@@ -309,56 +247,17 @@ check('many: a narrower tile shrinks the nodes further', ks.narrow < ks.wide && 
     eq('few nodes: no shrinking', (await read(id)).k, 1);
 }
 
-// ── settings: popup of the fixed nodes, consumer editor in layout flow ──────
+// ── the old `flow` layout is untouched ──────────────────────────────────────
 {
-    await page.evaluate(() => window.__auraShot.unfoldSections());
-    const id = await show({
-        pv: 1000,
-        home: 1000,
-        grid: 0,
-        batt: 0,
-        soc: 50,
-        lp1: 0,
-        opts: { barConsumers: [{ id: 'w', label: 'Waschmaschine', datapoint: 'demo.flow.washer' }] },
-    });
-    await page.evaluate(() => window.__auraShot.setEditMode(true));
-    await page.waitForTimeout(500);
-    await page.locator('.aura-edit-chrome button').first().click();
-    await page.locator('button:text-is("Bearbeiten")').click();
-    await page.locator('.aura-evcc-flow-nodes-open').click();
-    const modal = page.locator('.aura-config-modal:has(.aura-evcc-flow-nodes)');
-    eq(
-        'settings: one block per fixed node',
-        await modal
-            .locator('.aura-evcc-flow-node-cfg')
-            .evaluateAll((els) =>
-                els.map((e) => [...e.classList].find((c) => c.startsWith('aura-evcc-flow-node-cfg-')).slice(24)),
-            ),
-        ['pv', 'grid', 'battery', 'home', 'lp1'],
+    const id = await show({ layout: 'flow', pv: 1000, home: 1000, grid: 0, batt: 0, soc: 50, lp1: 0 });
+    const old = await page.evaluate(
+        (id) => [
+            !!document.querySelector(`.aura-widget-${id} svg[viewBox="0 0 220 170"]`),
+            !!document.querySelector(`.aura-widget-${id} .aura-evcc-flow`),
+        ],
+        id,
     );
-    await modal.locator('.aura-evcc-flow-node-cfg-pv .aura-evcc-flow-side').selectOption('bottom');
-    await modal.locator('.aura-evcc-flow-node-cfg-grid .aura-evcc-dp-flow-grid-energy2').fill('demo.flow.exportToday');
-    await modal.screenshot({ path: `${OUT}/evcc-flow-settings.png` });
-    eq('settings: written sparse', await page.evaluate((id) => window.__auraShot.widgetOptions(id).flowNodes, id), [
-        { node: 'pv', side: 'bottom' },
-        { node: 'grid', energy2Datapoint: 'demo.flow.exportToday' },
-    ]);
-    await page.keyboard.press('Escape');
-    await page.waitForTimeout(300);
-    if (!(await page.locator('.aura-evcc-consumers-open').isVisible())) {
-        await page.locator('.aura-edit-chrome button').first().click();
-        await page.locator('button:text-is("Bearbeiten")').click();
-    }
-    await page.locator('.aura-evcc-consumers-open').click();
-    const cons = page.locator('.aura-config-modal:has(.aura-evcc-consumers)');
-    eq('consumers: inHome greyed in flow', await cons.locator('.aura-evcc-consumer-inhome').isDisabled(), true);
-    eq('consumers: side enabled in flow', await cons.locator('.aura-evcc-consumer-side').isDisabled(), false);
-    await cons.locator('.aura-evcc-consumer-side').selectOption('left');
-    eq(
-        'consumers: side written',
-        await page.evaluate((id) => window.__auraShot.widgetOptions(id).barConsumers[0].side, id),
-        'left',
-    );
+    eq('flow: still the old SVG, no rail diagram', old, [true, false]);
 }
 
 check('no page errors', pageErrors.length === 0, pageErrors.join(' | '));

@@ -1,5 +1,5 @@
 /**
- * Geometry of the rail-style energy flow diagram (evcc widget, layout `flow`).
+ * Geometry of the rail-style energy flow diagram (evcc widget, layout `rail`).
  *
  * The house sits in the middle; every other node docks on one of four sides.
  * Each side has a collector rail between its nodes and the house and one trunk

@@ -43,7 +43,7 @@ const LAYOUTS: Record<string, WidgetLayout[]> = {
     slider: ['default', 'custom'],
     thermostat: ['default', 'compact', 'minimal', 'dial', 'circle', 'custom'],
     enum: ['default', 'compact', 'minimal', 'card', 'circle', 'custom'],
-    evcc: ['default', 'compact', 'flow', 'bar', 'battery', 'production', 'consumption', 'loadpoints', 'custom'],
+    evcc: ['default', 'compact', 'flow', 'rail', 'bar', 'battery', 'production', 'consumption', 'loadpoints', 'custom'],
     light: ['light-all', 'light-brightness', 'light-color', 'light-temperature', 'custom'],
     switch: ['default', 'card', 'compact', 'custom'],
     dimmer: ['default', 'compact', 'minimal', 'custom'],
@@ -145,7 +145,7 @@ const LABEL_TEXT: Partial<Record<WidgetLayout, TranslationKey>> = {
 /** The same layout means something else per widget, so the label does too. */
 const LABEL_PER_TYPE: Record<string, Partial<Record<WidgetLayout, TranslationKey>>> = {
     fill: { default: 'widgetLayouts.fillTank', battery: 'widgetLayouts.fillBattery', bar: 'widgetLayouts.fillBar' },
-    evcc: { bar: 'widgetLayouts.evccBar' },
+    evcc: { bar: 'widgetLayouts.evccBar', rail: 'widgetLayouts.evccRail' },
     knob: { default: 'widgetLayouts.knobArc' },
     payback: { minimal: 'payback.layout.value', history: 'payback.layout.history' },
     trashSchedule: { compact: 'wf.edit.layout.compact' },

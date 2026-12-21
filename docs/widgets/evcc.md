@@ -49,27 +49,17 @@ Energiefluss-Zeile (Sonne · Haus · Netz, darunter Batterie) plus Ladepunkt-Kar
 Wie Default — gleicher Aufbau mit Energiefluss-Zeile und Ladepunkten.
 
 ### Flow
-Haus in der Mitte, alle anderen Knoten docken oben, unten, links oder rechts an; die Linien laufen rechtwinklig über eine Sammelschiene ins Haus, Punkte zeigen Richtung und Stärke des Flusses. Speicher und Fahrzeug tragen einen Ladestand-Ring. Darunter optional die Ladepunkt-Karten (nur mit evcc).
+Animiertes Energiefluss-Diagramm als SVG mit Sonne, Netz, Haus, Batterie und Ladepunkten.
 
-![](./assets/evcc/flow.png)
+### Fluss mit Verbrauchern
+Haus in der Mitte, PV oben, Netz rechts, Speicher links, darunter Ladepunkte (nur mit evcc) und die eigenen Verbraucher (**Verbraucher bearbeiten**). Die Linien laufen rechtwinklig über eine Sammelschiene ins Haus, Punkte zeigen Richtung und Stärke des Flusses; Speicher und Fahrzeug tragen einen Ladestand-Ring. Passen die Knoten nicht in die Breite, wird das Diagramm gleichmäßig verkleinert.
 
-| Knoten | Standard-Seite | Tageswerte |
-| --- | --- | --- |
-| PV | oben | Erzeugung |
-| Netz | rechts | Bezug · Einspeisung |
-| Speicher | links | geladen · entladen |
-| Haus | Mitte | Verbrauch |
-| Ladepunkt (nur evcc) | unten | geladen |
-| eigener Verbraucher | unten | Tagesenergie |
-
-Seite, Name und Tageswerte der festen Knoten: **Energiefluss → Anordnung und Tageswerte**. Eigene Verbraucher (Messsteckdosen u. ä.): **Verbraucher bearbeiten**, Reihenfolge auf einer Seite = Reihenfolge der Liste. Tageswerte sind beliebige Zähler-Datenpunkte (`Wh` oder `kWh` aus `common.unit`) — evcc ist dafür nicht nötig. Passen die Knoten einer Seite nicht in die Breite, wird das ganze Diagramm gleichmäßig verkleinert.
+![](./assets/evcc/rail.png)
 
 | Option | Standard | |
 | --- | --- | --- |
-| `flowNodes` | — | `[{ node, side, label, energyDatapoint, energy2Datapoint }]`, `node` = `pv` · `grid` · `battery` · `home` · `lp1`…`lp8` |
-| `barConsumers[].side` | `bottom` | `top` · `bottom` · `left` · `right` |
-| `barConsumers[].energyDatapoint` | — | Tagesenergie des Verbrauchers |
-| `flowLoadpointCards` | `true` | Ladepunkt-Karten unter dem Diagramm |
+| `barConsumers` | — | eigene Verbraucher, wie beim Energiebalken |
+| `railLoadpointCards` | `true` | Ladepunkt-Karten unter dem Diagramm |
 
 ### Energiebalken
 Balken im evcc-Stil: woher die Leistung kommt (Speicher · PV-Eigenverbrauch · PV-Export · Netzbezug), mit Klammern oben für die Quellen („In“) und unten für die Verbraucher („Out“: Haus, Ladepunkte, Speicher laden, Einspeisung). Rechts das Akku-Symbol mit Ladestand (Option *Batterie*). Werte, die nicht in ihre Klammer passen, stehen darüber bzw. darunter.
@@ -90,7 +80,7 @@ Nur die PV-Erzeugung groß, mit Einspeisung und Eigenanteil.
 Nur der Hausverbrauch groß, mit Netzbezug/-einspeisung und Tarif.
 
 ### Custom
-Felder `pvPower`, `gridPower`, `homePower`, `batterySoc`, `batteryPower`, `gridImport`, `gridExport` frei in einer Zellenmatrix platzieren — siehe [Custom-Layout](./custom-layout). Startet auf Wunsch aus dem bisherigen Layout ([Aus Layout übernehmen](./custom-layout#aus-layout-ubernehmen)); dafür die Komponenten `header`, `flow-row`, `flow-diagram`, `energy-bar`, `compact-row`, `battery-view` · `production-view` · `consumption-view`, `loadpoints`, `loadpoints-compact` und `tariff` — sie skalieren wie im Layout.
+Felder `pvPower`, `gridPower`, `homePower`, `batterySoc`, `batteryPower`, `gridImport`, `gridExport` frei in einer Zellenmatrix platzieren — siehe [Custom-Layout](./custom-layout). Startet auf Wunsch aus dem bisherigen Layout ([Aus Layout übernehmen](./custom-layout#aus-layout-ubernehmen)); dafür die Komponenten `header`, `flow-row`, `flow-diagram`, `flow-rail`, `energy-bar`, `compact-row`, `battery-view` · `production-view` · `consumption-view`, `loadpoints`, `loadpoints-compact` und `tariff` — sie skalieren wie im Layout.
 
 ## Einstellungen
 

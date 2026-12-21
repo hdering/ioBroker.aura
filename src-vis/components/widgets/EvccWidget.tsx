@@ -9,14 +9,7 @@ import { findPowerMeters, type MeterObject, type PowerMeter } from '../../utils/
 import { useDatapoint } from '../../hooks/useDatapoint';
 import { useTemplateStates } from '../../hooks/useTemplateValues';
 import { splitDpRef } from '../../utils/dpRef';
-import type {
-    WidgetProps,
-    WidgetConfig,
-    ioBrokerState,
-    EvccBarConsumer,
-    EvccFlowNode,
-    EvccFlowSide,
-} from '../../types';
+import type { WidgetProps, WidgetConfig, ioBrokerState, EvccBarConsumer } from '../../types';
 import { useT } from '../../i18n';
 import { CustomGridView } from './CustomGridView';
 import { EnergyBarView, type EnergyBarConsumer } from './EvccEnergyBar';
@@ -34,7 +27,6 @@ import {
     mapEnergyDatapoints,
     mapEvccDatapoints,
     powerUnitFactor,
-    energyUnitFactor,
     type CandidateState,
     type EnergySlot,
 } from '../../utils/energySources';
@@ -258,11 +250,6 @@ function usePowerFactor(id: string): number {
 
 /** usePowerFactor for a list of datapoints (the energy bar's consumers), by id. */
 function usePowerFactors(ids: string[]): Record<string, number> {
-    return useUnitFactors(ids, powerUnitFactor);
-}
-
-/** Factor per datapoint from its `common.unit`, by id — `toFactor` says what the unit means. */
-function useUnitFactors(ids: string[], toFactor: (unit: string | undefined) => number): Record<string, number> {
     const key = ids.join('\u0000');
     const [factors, setFactors] = useState<Record<string, number>>({});
     useEffect(() => {
@@ -271,15 +258,13 @@ function useUnitFactors(ids: string[], toFactor: (unit: string | undefined) => n
         for (const id of list) {
             getObjectDirect(id)
                 .then((obj) => {
-                    if (!cancelled) setFactors((f) => ({ ...f, [id]: toFactor(obj?.common?.unit) }));
+                    if (!cancelled) setFactors((f) => ({ ...f, [id]: powerUnitFactor(obj?.common?.unit) }));
                 })
                 .catch(() => undefined);
         }
         return () => {
             cancelled = true;
         };
-        // toFactor is a module-level function per caller, never a fresh closure.
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [key]);
     return factors;
 }
@@ -733,6 +718,235 @@ function EnergyFlowRow({ site, showBattery, scale = 1 }: { site: SiteState; show
                 </div>
             )}
         </div>
+    );
+}
+
+// ── Energy flow SVG (flow layout only) ───────────────────────────────────────
+
+function FlowPath({
+    x1,
+    y1,
+    x2,
+    y2,
+    active,
+    color,
+    reverse = false,
+    power = 0,
+}: {
+    x1: number;
+    y1: number;
+    x2: number;
+    y2: number;
+    active: boolean;
+    color: string;
+    reverse?: boolean;
+    power?: number;
+}) {
+    const dur = active ? Math.max(0.6, 2.0 - power / 5000) : 2;
+    const fwd = `M ${x1} ${y1} L ${x2} ${y2}`;
+    const rev = `M ${x2} ${y2} L ${x1} ${y1}`;
+    const animPath = reverse ? rev : fwd;
+    return (
+        <g>
+            <line
+                x1={x1}
+                y1={y1}
+                x2={x2}
+                y2={y2}
+                stroke={active ? color : 'var(--app-border)'}
+                strokeWidth={active ? 2 : 1.5}
+                strokeOpacity={active ? 0.25 : 0.4}
+            />
+            {active &&
+                [0, 0.35, 0.7].map((offset, i) => (
+                    <circle key={i} r={2.8} fill={color} opacity={0.9}>
+                        <animateMotion
+                            dur={`${dur}s`}
+                            begin={`${-offset * dur}s`}
+                            repeatCount="indefinite"
+                            path={animPath}
+                        />
+                    </circle>
+                ))}
+        </g>
+    );
+}
+
+function EnergyFlowSVG({
+    site,
+    loadpoints,
+    showBattery,
+    visibleLpIndices,
+}: {
+    site: SiteState;
+    loadpoints: LoadpointState[];
+    showBattery: boolean;
+    visibleLpIndices: number[];
+}) {
+    const t = useT();
+    const fmtKW = useFmtPower();
+    const hasSolar = site.pvPower > 10;
+    const gridImport = site.gridPower > 10;
+    const gridExport = site.gridPower < -10;
+    const battCharge = site.batteryPower < -10;
+    const battDisch = site.batteryPower > 10;
+    const visLps = visibleLpIndices.map((i) => loadpoints[i]).filter(Boolean);
+    const chargingLps = visLps.filter((lp) => lp.chargePower > 10);
+    const gridColor = gridImport ? '#ef4444' : gridExport ? '#10b981' : 'var(--text-secondary)';
+    const battColor = battCharge ? '#3b82f6' : '#f59e0b';
+    const cx = 110,
+        cy = 75,
+        sx = 35,
+        sy = 35,
+        gx = 185,
+        gy = 35,
+        bx = 35,
+        by = 140;
+    const lpPositions = visLps.map((_, i) => ({ x: 185, y: showBattery ? 105 + i * 40 : 120 + i * 35 }));
+
+    return (
+        <svg viewBox="0 0 220 170" className="w-full h-full" style={{ overflow: 'visible' }}>
+            <FlowPath x1={sx} y1={sy} x2={cx} y2={cy} active={hasSolar} color="#f59e0b" power={site.pvPower} />
+            <FlowPath
+                x1={gx}
+                y1={gy}
+                x2={cx}
+                y2={cy}
+                active={gridImport}
+                color="#ef4444"
+                power={Math.abs(site.gridPower)}
+            />
+            <FlowPath
+                x1={gx}
+                y1={gy}
+                x2={cx}
+                y2={cy}
+                active={gridExport}
+                color="#10b981"
+                reverse
+                power={Math.abs(site.gridPower)}
+            />
+            {showBattery && (
+                <>
+                    <FlowPath
+                        x1={bx}
+                        y1={by}
+                        x2={cx}
+                        y2={cy}
+                        active={battDisch}
+                        color="#f59e0b"
+                        power={Math.abs(site.batteryPower)}
+                    />
+                    <FlowPath
+                        x1={bx}
+                        y1={by}
+                        x2={cx}
+                        y2={cy}
+                        active={battCharge}
+                        color="#3b82f6"
+                        reverse
+                        power={Math.abs(site.batteryPower)}
+                    />
+                </>
+            )}
+            {lpPositions.map((pos, i) => (
+                <FlowPath
+                    key={i}
+                    x1={cx}
+                    y1={cy}
+                    x2={pos.x}
+                    y2={pos.y}
+                    active={chargingLps.includes(visLps[i])}
+                    color={visLps[i].featureHeating ? '#f97316' : '#6366f1'}
+                    power={visLps[i].chargePower}
+                />
+            ))}
+            <circle cx={sx} cy={sy} r={18} fill="#f59e0b22" stroke="#f59e0b" strokeWidth={1.5} />
+            <text x={sx} y={sy + 5} textAnchor="middle" fontSize={14}>
+                ☀️
+            </text>
+            <text x={sx} y={sy + 26} textAnchor="middle" fontSize={8} fill="#f59e0b" fontWeight="bold">
+                {hasSolar ? fmtKW(site.pvPower) : '–'}
+            </text>
+            <text x={sx} y={sy + 35} textAnchor="middle" fontSize={7} fill="var(--text-secondary)">
+                {t('evcc.solar')}
+            </text>
+            <circle cx={gx} cy={gy} r={18} fill={`${gridColor}22`} stroke={gridColor} strokeWidth={1.5} />
+            <text x={gx} y={gy + 5} textAnchor="middle" fontSize={13}>
+                ⚡
+            </text>
+            <text x={gx} y={gy + 26} textAnchor="middle" fontSize={8} fill={gridColor} fontWeight="bold">
+                {fmtKW(Math.abs(site.gridPower))}
+            </text>
+            <text x={gx} y={gy + 35} textAnchor="middle" fontSize={7} fill="var(--text-secondary)">
+                {gridImport ? t('evcc.grid') : gridExport ? t('evcc.feedIn') : t('evcc.gridLabel')}
+            </text>
+            <circle cx={cx} cy={cy} r={22} fill="var(--app-surface)" stroke="var(--app-border)" strokeWidth={2} />
+            <text x={cx} y={cy + 5} textAnchor="middle" fontSize={15}>
+                🏠
+            </text>
+            <text x={cx} y={cy + 20} textAnchor="middle" fontSize={8} fill="var(--text-primary)" fontWeight="bold">
+                {fmtKW(site.homePower)}
+            </text>
+            <text x={cx} y={cy + 30} textAnchor="middle" fontSize={7} fill="var(--text-secondary)">
+                {t('evcc.house')}
+            </text>
+            {showBattery && (
+                <>
+                    <circle cx={bx} cy={by} r={18} fill={`${battColor}22`} stroke={battColor} strokeWidth={1.5} />
+                    <text x={bx} y={by + 5} textAnchor="middle" fontSize={13}>
+                        🔋
+                    </text>
+                    <text x={bx} y={by + 26} textAnchor="middle" fontSize={8} fill={battColor} fontWeight="bold">
+                        {fmtSoc(site.batterySoc)}
+                    </text>
+                    <text x={bx} y={by + 35} textAnchor="middle" fontSize={7} fill="var(--text-secondary)">
+                        {site.batteryPower !== 0 ? fmtKW(Math.abs(site.batteryPower)) : '–'}
+                    </text>
+                </>
+            )}
+            {lpPositions.map((pos, i) => {
+                const lp = visLps[i];
+                const isCharging = lp.chargePower > 10;
+                const isConnected = lp.connected;
+                const isHeat = lp.featureHeating;
+                const baseColor = isHeat ? '#f97316' : '#6366f1';
+                const color = isCharging
+                    ? baseColor
+                    : isConnected
+                      ? isHeat
+                          ? '#fb923c'
+                          : '#818cf8'
+                      : 'var(--text-secondary)';
+                return (
+                    <g key={i}>
+                        <circle
+                            cx={pos.x}
+                            cy={pos.y}
+                            r={16}
+                            fill={`${isConnected || isHeat ? baseColor : 'var(--app-border)'}22`}
+                            stroke={color}
+                            strokeWidth={1.5}
+                        />
+                        <text x={pos.x} y={pos.y + 5} textAnchor="middle" fontSize={12}>
+                            {isHeat ? '🔥' : isConnected ? '🚗' : '🔌'}
+                        </text>
+                        <text x={pos.x} y={pos.y + 24} textAnchor="middle" fontSize={8} fill={color} fontWeight="bold">
+                            {isCharging
+                                ? fmtKW(lp.chargePower)
+                                : !isHeat && lp.vehicleSoc > 0
+                                  ? fmtSoc(lp.vehicleSoc)
+                                  : '–'}
+                        </text>
+                        {isCharging && (
+                            <circle cx={pos.x + 11} cy={pos.y - 11} r={3} fill={baseColor}>
+                                <animate attributeName="opacity" values="1;0.3;1" dur="1.2s" repeatCount="indefinite" />
+                            </circle>
+                        )}
+                    </g>
+                );
+            })}
+        </svg>
     );
 }
 
@@ -1342,37 +1556,12 @@ function EvccWidgetInner({ config }: WidgetProps) {
     const { site: rawSite, loadpoints } = useEvccData(prefix, dataLpCount);
 
     // Metered consumers (smart plugs and the like): their own bracket in the bar,
-    // their own node in the flow diagram. The custom grid may hold either.
-    const usesConsumers = layout === 'bar' || layout === 'flow' || layout === 'custom';
-    const usesFlow = layout === 'flow' || layout === 'custom';
+    // their own node in the rail diagram. The custom grid may hold either.
+    const usesConsumers = layout === 'bar' || layout === 'rail' || layout === 'custom';
     const meterDefs = usesConsumers ? ((o.barConsumers as EvccBarConsumer[] | undefined) ?? []) : [];
     const meterRefs = meterDefs.map((c) => (c.datapoint ?? '').trim()).filter(Boolean);
     const meterStates = useTemplateStates(meterRefs);
     const meterFactors = usePowerFactors(meterRefs.map((ref) => splitDpRef(ref).id));
-
-    // Daily energy of the flow diagram's nodes — plain datapoints, so it works
-    // with any adapter that counts per day, evcc or not.
-    const flowNodeDefs = usesFlow ? ((o.flowNodes as EvccFlowNode[] | undefined) ?? []) : [];
-    const energyRefs = usesFlow
-        ? [
-              ...flowNodeDefs.flatMap((n) => [n.energyDatapoint ?? '', n.energy2Datapoint ?? '']),
-              ...meterDefs.map((c) => c.energyDatapoint ?? ''),
-          ]
-              .map((r) => r.trim())
-              .filter(Boolean)
-        : [];
-    const energyStates = useTemplateStates(energyRefs);
-    const energyFactors = useUnitFactors(
-        energyRefs.map((ref) => splitDpRef(ref).id),
-        energyUnitFactor,
-    );
-    /** Daily energy in kWh for a datapoint ref, null while unknown. */
-    const energyKWh = (ref: string | undefined): number | null => {
-        const r = (ref ?? '').trim();
-        if (!r) return null;
-        const raw = parsePower(energyStates[r]?.val);
-        return raw == null ? null : raw * (energyFactors[splitDpRef(r).id] ?? 1);
-    };
 
     const batteryJson = (() => {
         if (!effectiveBattDp || extSoc == null) return null;
@@ -1469,6 +1658,9 @@ function EvccWidgetInner({ config }: WidgetProps) {
     const visLps = showLoadpoints
         ? visibleLpIndices.map((i) => ({ lp: loadpoints[i], idx: i })).filter(({ lp }) => !!lp)
         : [];
+    const flowLpIndices = showLoadpoints ? visibleLpIndices : [];
+
+    const flowH = (showBattery ? 190 : 160) * flowScale;
     // Layout `bar`: the loadpoints get their own bracket below the bar, cut out of
     // the house like evcc does (evcc's homePower already leaves them out).
     // Loadpoints beyond `loadpointCount` were never pickable in the settings, so
@@ -1538,48 +1730,37 @@ function EvccWidgetInner({ config }: WidgetProps) {
             scale={flowScale}
         />
     );
-    // ── Flow diagram (layout `flow`, custom cell `flow-diagram`) ─────────────
-    const flowDef = (key: EvccFlowNode['node']) => flowNodeDefs.find((n) => n.node === key);
-    const sideOf = (key: EvccFlowNode['node'], fallback: EvccFlowSide): EvccFlowSide => flowDef(key)?.side ?? fallback;
-    const fmtKWh = (v: number) => `${v.toFixed(Math.abs(v) < 10 ? 2 : 1)} kWh`;
-    const energyLine = (ref: string | undefined, prefixText?: string): string[] => {
-        const v = energyKWh(ref);
-        if (v == null) return [];
-        return [prefixText ? `${prefixText} ${fmtKWh(v)}` : fmtKWh(v)];
-    };
+    // ── Rail diagram (layout `rail`, custom cell `flow-rail`) ─────────────────
+    // Fixed arrangement: PV top, grid right, battery left, loadpoints and the
+    // metered consumers below. Loadpoints only with an evcc instance.
     const battSocKnown = !!(effectiveBattDp || batteryJson) && Number.isFinite(site.batterySoc);
-    const gridDef = flowDef('grid');
-    const battDef = flowDef('battery');
-    const flowNodes: FlowNodeView[] = [
+    const railNodes: FlowNodeView[] = [
         {
             key: 'pv',
-            side: sideOf('pv', 'top'),
-            label: flowDef('pv')?.label || t('evcc.solar'),
+            side: 'top',
+            label: t('evcc.solar'),
             icon: 'pv',
             power: Math.max(0, site.pvPower),
             dir: 'in',
             color: '#f59e0b',
-            lines: energyLine(flowDef('pv')?.energyDatapoint),
+            lines: [],
         },
         {
             key: 'grid',
-            side: sideOf('grid', 'right'),
-            label: gridDef?.label || t('evcc.gridLabel'),
+            side: 'right',
+            label: t('evcc.gridLabel'),
             icon: 'grid',
             power: Math.abs(site.gridPower),
             dir: site.gridPower > 0 ? 'in' : site.gridPower < 0 ? 'out' : 'none',
             color: site.gridPower < 0 ? '#10b981' : '#ef4444',
-            lines: [
-                ...energyLine(gridDef?.energyDatapoint, t('evcc.flow.import')),
-                ...energyLine(gridDef?.energy2Datapoint, t('evcc.flow.export')),
-            ],
+            lines: [],
         },
         ...(showBattery
             ? [
                   {
                       key: 'battery',
-                      side: sideOf('battery', 'left'),
-                      label: battDef?.label || t('evcc.bar.battery'),
+                      side: 'left' as const,
+                      label: t('evcc.bar.battery'),
                       icon: 'battery' as const,
                       power: Math.abs(site.batteryPower),
                       dir:
@@ -1590,59 +1771,44 @@ function EvccWidgetInner({ config }: WidgetProps) {
                                 : ('none' as const),
                       color: '#3b82f6',
                       ring: battSocKnown ? site.batterySoc : null,
-                      lines: [
-                          ...(battSocKnown ? [`${Math.round(site.batterySoc)} %`] : []),
-                          ...energyLine(battDef?.energyDatapoint, t('evcc.flow.charged')),
-                          ...energyLine(battDef?.energy2Datapoint, t('evcc.flow.discharged')),
-                      ],
+                      lines: battSocKnown ? [`${Math.round(site.batterySoc)} %`] : [],
                   },
               ]
             : []),
-        // Loadpoints exist only with an evcc instance; without one they stay out.
         ...(prefix
             ? visLps.map(({ lp, idx }): FlowNodeView => {
-                  const key = `lp${idx + 1}` as EvccFlowNode['node'];
-                  const def = flowDef(key);
                   const socShown = !lp.featureHeating && lp.connected && lp.vehicleSoc > 0;
                   return {
-                      key,
-                      side: sideOf(key, 'bottom'),
-                      label: def?.label || lp.title || lp.vehicleTitle || t('evcc.loadpoint', { n: idx + 1 }),
+                      key: `lp${idx + 1}`,
+                      side: 'bottom',
+                      label: lp.title || lp.vehicleTitle || t('evcc.loadpoint', { n: idx + 1 }),
                       icon: lp.featureHeating ? 'heat' : 'car',
                       power: Math.max(0, Number(lp.chargePower) || 0),
                       dir: 'out',
                       color: lp.featureHeating ? '#f97316' : '#6366f1',
                       ring: socShown ? lp.vehicleSoc : null,
-                      lines: [
-                          ...(socShown ? [`${Math.round(lp.vehicleSoc)} %`] : []),
-                          ...energyLine(def?.energyDatapoint),
-                      ],
+                      lines: socShown ? [`${Math.round(lp.vehicleSoc)} %`] : [],
                   };
               })
             : []),
-        ...meterDefs
-            .filter((c) => (c.datapoint ?? '').trim())
-            .map((c): FlowNodeView => {
-                const ref = c.datapoint.trim();
-                const raw = parsePower(meterStates[ref]?.val);
-                const factor = meterFactors[splitDpRef(ref).id] ?? 1;
-                return {
-                    key: `m:${c.id}`,
-                    side: c.side ?? 'bottom',
-                    label: c.label || ref,
-                    icon: 'plug',
-                    customIcon: c.icon,
-                    power: raw != null ? Math.max(0, raw * factor) : 0,
-                    dir: 'out',
-                    color: '#06b6d4',
-                    lines: energyLine(c.energyDatapoint),
-                };
+        ...meterParts.map(
+            (p): FlowNodeView => ({
+                key: p.key,
+                side: 'bottom',
+                label: p.label,
+                icon: 'plug',
+                customIcon: p.customIcon,
+                power: p.w,
+                dir: 'out',
+                color: '#06b6d4',
+                lines: [],
             }),
+        ),
     ];
-    const flowDiagram = (
+    const railDiagram = (
         <EvccFlowDiagram
-            nodes={flowNodes}
-            house={{ power: Math.max(0, site.homePower), lines: energyLine(flowDef('home')?.energyDatapoint) }}
+            nodes={railNodes}
+            house={{ power: Math.max(0, site.homePower), lines: [] }}
             fmt={fmtKW}
             scale={flowScale}
         />
@@ -1669,7 +1835,17 @@ function EvccWidgetInner({ config }: WidgetProps) {
                                 <EnergyFlowRow site={site} showBattery={showBattery} scale={flowScale} />
                             </div>
                         ),
-                        'flow-diagram': <div className="w-full shrink-0">{flowDiagram}</div>,
+                        'flow-diagram': (
+                            <div className="w-full shrink-0" style={{ height: flowH }}>
+                                <EnergyFlowSVG
+                                    site={site}
+                                    loadpoints={loadpoints}
+                                    showBattery={showBattery}
+                                    visibleLpIndices={flowLpIndices}
+                                />
+                            </div>
+                        ),
+                        'flow-rail': <div className="w-full shrink-0">{railDiagram}</div>,
                         'energy-bar': <div className="w-full">{energyBar}</div>,
                         'compact-row': (
                             <div className="w-full">
@@ -1809,6 +1985,24 @@ function EvccWidgetInner({ config }: WidgetProps) {
         );
     }
 
+    if (layout === 'rail') {
+        return (
+            <div
+                ref={boxRef}
+                className="aura-widget-row aura-scroll flex flex-col h-full overflow-auto"
+                style={{ gap: 8 * lpScale }}
+            >
+                {headerEl}
+                <div className="shrink-0">{railDiagram}</div>
+                {prefix &&
+                    o.railLoadpointCards !== false &&
+                    visLps.map(({ lp, idx }) => (
+                        <LoadpointCard key={idx} lp={lp} idx={idx} prefix={prefix} compact={false} scale={lpScale} />
+                    ))}
+            </div>
+        );
+    }
+
     if (layout === 'flow') {
         return (
             <div
@@ -1817,12 +2011,17 @@ function EvccWidgetInner({ config }: WidgetProps) {
                 style={{ gap: 8 * lpScale }}
             >
                 {headerEl}
-                <div className="shrink-0">{flowDiagram}</div>
-                {prefix &&
-                    o.flowLoadpointCards !== false &&
-                    visLps.map(({ lp, idx }) => (
-                        <LoadpointCard key={idx} lp={lp} idx={idx} prefix={prefix} compact={false} scale={lpScale} />
-                    ))}
+                <div className="shrink-0" style={{ height: flowH }}>
+                    <EnergyFlowSVG
+                        site={site}
+                        loadpoints={loadpoints}
+                        showBattery={showBattery}
+                        visibleLpIndices={flowLpIndices}
+                    />
+                </div>
+                {visLps.map(({ lp, idx }) => (
+                    <LoadpointCard key={idx} lp={lp} idx={idx} prefix={prefix} compact={false} scale={lpScale} />
+                ))}
             </div>
         );
     }
@@ -2114,7 +2313,7 @@ function BarConsumersEditor({
 }: {
     value: EvccBarConsumer[];
     onChange: (v: EvccBarConsumer[]) => void;
-    /** Current layout: greys out what it does not read (inHome is bar-only, side and energy flow-only). */
+    /** Current layout: inHome is read by the bar only, so it is greyed out in the rail diagram. */
     layout: string;
     /** The site's own datapoints (PV, house, grid, battery): never offered for import. */
     siteDatapoints: string[];
@@ -2184,7 +2383,7 @@ function BarConsumersEditor({
                             className={inputCls}
                             style={inputSty}
                         />
-                        <Unavailable reason={layout === 'flow' ? t('evcc.bar.onlyBar') : null}>
+                        <Unavailable reason={layout === 'rail' ? t('evcc.bar.onlyBar') : null}>
                             <label
                                 className="flex items-center gap-2 text-[11px] cursor-pointer"
                                 style={{ color: 'var(--text-secondary)' }}
@@ -2197,25 +2396,6 @@ function BarConsumersEditor({
                                 />
                                 {t('evcc.bar.consumerInHome')}
                             </label>
-                        </Unavailable>
-                        <Unavailable reason={layout === 'bar' ? t('evcc.flow.onlyFlow') : null} className="space-y-2">
-                            <FlowSideSelect
-                                value={c.side}
-                                fallback="bottom"
-                                onChange={(side) => patch(c.id, { side })}
-                                className={`aura-evcc-consumer-side ${inputCls}`}
-                                style={inputSty}
-                            />
-                            <DpField
-                                label={t('evcc.flow.energyDay')}
-                                hint={t('evcc.flow.unitEnergy')}
-                                optionKey="consumer-energy"
-                                placeholder={t('cfg.cellEditor.eg', { example: 'shelly.0.plug.energyToday' })}
-                                value={c.energyDatapoint ?? ''}
-                                onChange={(v) => patch(c.id, { energyDatapoint: v || undefined })}
-                                className={inputCls}
-                                style={inputSty}
-                            />
                         </Unavailable>
                     </div>
                 );
@@ -2266,194 +2446,6 @@ function BarConsumersEditor({
                     onClose={() => setIconFor(null)}
                 />
             )}
-        </div>
-    );
-}
-
-const SIDE_KEYS: Record<
-    EvccFlowSide,
-    'evcc.flow.side.top' | 'evcc.flow.side.bottom' | 'evcc.flow.side.left' | 'evcc.flow.side.right'
-> = {
-    top: 'evcc.flow.side.top',
-    bottom: 'evcc.flow.side.bottom',
-    left: 'evcc.flow.side.left',
-    right: 'evcc.flow.side.right',
-};
-
-/** Side of the flow diagram; the empty entry names the default it falls back to. */
-function FlowSideSelect({
-    value,
-    fallback,
-    onChange,
-    className,
-    style,
-}: {
-    value: EvccFlowSide | undefined;
-    fallback: EvccFlowSide;
-    onChange: (v: EvccFlowSide | undefined) => void;
-    className: string;
-    style: React.CSSProperties;
-}) {
-    const t = useT();
-    return (
-        <div>
-            <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                {t('evcc.flow.side')}
-            </label>
-            <select
-                value={value ?? ''}
-                onChange={(e) => onChange((e.target.value || undefined) as EvccFlowSide | undefined)}
-                className={className}
-                style={style}
-            >
-                <option value="">{t('evcc.flow.sideDefault', { side: t(SIDE_KEYS[fallback]) })}</option>
-                {(Object.keys(SIDE_KEYS) as EvccFlowSide[]).map((s) => (
-                    <option key={s} value={s}>
-                        {t(SIDE_KEYS[s])}
-                    </option>
-                ))}
-            </select>
-        </div>
-    );
-}
-
-const FLOW_DEFAULT_SIDE: Record<'pv' | 'grid' | 'battery', EvccFlowSide> = {
-    pv: 'top',
-    grid: 'right',
-    battery: 'left',
-};
-
-/**
- * Popup of the flow diagram's built-in nodes: own name, side and daily energy for
- * PV, grid, battery, the house and each loadpoint. Stored sparse in `flowNodes` —
- * a node with nothing set has no entry.
- */
-function FlowNodesEditor({
-    value,
-    onChange,
-    showBattery,
-    loadpoints,
-    inputCls,
-    inputSty,
-}: {
-    value: EvccFlowNode[];
-    onChange: (v: EvccFlowNode[]) => void;
-    showBattery: boolean;
-    /** 1-based numbers of the loadpoints that are drawn (none without evcc). */
-    loadpoints: number[];
-    inputCls: string;
-    inputSty: React.CSSProperties;
-}) {
-    const t = useT();
-    const get = (node: EvccFlowNode['node']) => value.find((n) => n.node === node);
-    const patch = (node: EvccFlowNode['node'], p: Partial<EvccFlowNode>) => {
-        const next = { ...(get(node) ?? { node }), ...p };
-        const empty = !next.side && !next.label && !next.energyDatapoint && !next.energy2Datapoint;
-        const rest = value.filter((n) => n.node !== node);
-        onChange(empty ? rest : [...rest, next]);
-    };
-    const rows: {
-        node: EvccFlowNode['node'];
-        title: string;
-        fallback?: EvccFlowSide;
-        energy: string;
-        energy2?: string;
-    }[] = [
-        { node: 'pv', title: t('evcc.solar'), fallback: FLOW_DEFAULT_SIDE.pv, energy: t('evcc.flow.energyPv') },
-        {
-            node: 'grid',
-            title: t('evcc.gridLabel'),
-            fallback: FLOW_DEFAULT_SIDE.grid,
-            energy: t('evcc.flow.energyImport'),
-            energy2: t('evcc.flow.energyExport'),
-        },
-        ...(showBattery
-            ? [
-                  {
-                      node: 'battery' as const,
-                      title: t('evcc.bar.battery'),
-                      fallback: FLOW_DEFAULT_SIDE.battery,
-                      energy: t('evcc.flow.energyCharged'),
-                      energy2: t('evcc.flow.energyDischarged'),
-                  },
-              ]
-            : []),
-        { node: 'home', title: t('evcc.house'), energy: t('evcc.flow.energyHome') },
-        ...loadpoints.map((n) => ({
-            node: `lp${n}` as EvccFlowNode['node'],
-            title: t('evcc.loadpoint', { n }),
-            fallback: 'bottom' as EvccFlowSide,
-            energy: t('evcc.flow.energyLoadpoint'),
-        })),
-    ];
-    return (
-        <div className="aura-evcc-flow-nodes space-y-3">
-            <p className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                {t('evcc.flow.nodesHint')}
-            </p>
-            {rows.map((r) => {
-                const cur = get(r.node);
-                return (
-                    <div
-                        key={r.node}
-                        className={`aura-evcc-flow-node-cfg aura-evcc-flow-node-cfg-${r.node} space-y-2 rounded-lg p-2`}
-                        style={{ border: '1px solid var(--app-border)' }}
-                    >
-                        <p className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
-                            {r.title}
-                        </p>
-                        {r.fallback && (
-                            <div className="grid grid-cols-2 gap-2">
-                                <div>
-                                    <label
-                                        className="text-[11px] mb-1 block"
-                                        style={{ color: 'var(--text-secondary)' }}
-                                    >
-                                        {t('evcc.flow.label')}
-                                    </label>
-                                    <input
-                                        type="text"
-                                        value={cur?.label ?? ''}
-                                        onChange={(e) => patch(r.node, { label: e.target.value || undefined })}
-                                        placeholder={r.title}
-                                        className={`aura-evcc-flow-label-input ${inputCls}`}
-                                        style={inputSty}
-                                    />
-                                </div>
-                                <FlowSideSelect
-                                    value={cur?.side}
-                                    fallback={r.fallback}
-                                    onChange={(side) => patch(r.node, { side })}
-                                    className={`aura-evcc-flow-side ${inputCls}`}
-                                    style={inputSty}
-                                />
-                            </div>
-                        )}
-                        <DpField
-                            label={r.energy}
-                            hint={t('evcc.flow.unitEnergy')}
-                            optionKey={`flow-${r.node}-energy`}
-                            placeholder={t('cfg.cellEditor.eg', { example: '0_userdata.0.energy.today' })}
-                            value={cur?.energyDatapoint ?? ''}
-                            onChange={(v) => patch(r.node, { energyDatapoint: v || undefined })}
-                            className={inputCls}
-                            style={inputSty}
-                        />
-                        {r.energy2 && (
-                            <DpField
-                                label={r.energy2}
-                                hint={t('evcc.flow.unitEnergy')}
-                                optionKey={`flow-${r.node}-energy2`}
-                                placeholder={t('cfg.cellEditor.eg', { example: '0_userdata.0.energy.today' })}
-                                value={cur?.energy2Datapoint ?? ''}
-                                onChange={(v) => patch(r.node, { energy2Datapoint: v || undefined })}
-                                className={inputCls}
-                                style={inputSty}
-                            />
-                        )}
-                    </div>
-                );
-            })}
         </div>
     );
 }
@@ -2566,12 +2558,9 @@ export function EvccConfig({
     const groupLps = o.barGroupLoadpoints !== false;
     const barConsumers = (o.barConsumers as EvccBarConsumer[] | undefined) ?? [];
     const [consumersOpen, setConsumersOpen] = useState(false);
-    const flowNodes = (o.flowNodes as EvccFlowNode[] | undefined) ?? [];
-    const [flowNodesOpen, setFlowNodesOpen] = useState(false);
     const layoutName = config.layout ?? 'default';
-    const flowLayout = layoutName === 'flow' || layoutName === 'custom';
-    const consumerLayout = flowLayout || layoutName === 'bar';
-    const lpCards = o.flowLoadpointCards !== false;
+    const consumerLayout = layoutName === 'bar' || layoutName === 'rail' || layoutName === 'custom';
+    const lpCards = o.railLoadpointCards !== false;
 
     const powerUnit = normalizePowerUnit(o.powerUnit);
     const autoScale = o.autoScale !== false;
@@ -2861,9 +2850,26 @@ export function EvccConfig({
                             </button>
                         ))}
                     </div>
+                    <Unavailable reason={layoutName === 'rail' ? null : t('evcc.rail.onlyRail')} className="mt-2">
+                        <div className="flex items-center justify-between gap-2 mt-2">
+                            <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                                {t('evcc.rail.loadpointCards')}
+                            </label>
+                            <button
+                                onClick={() => set({ railLoadpointCards: lpCards ? false : undefined })}
+                                className="aura-evcc-rail-lp-cards relative w-9 h-5 rounded-full transition-colors shrink-0"
+                                style={{ background: lpCards ? 'var(--accent)' : 'var(--app-border)' }}
+                            >
+                                <span
+                                    className="absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform"
+                                    style={{ left: lpCards ? '18px' : '2px' }}
+                                />
+                            </button>
+                        </div>
+                    </Unavailable>
                 </SubGroup>
                 <SubGroup title={t('evcc.bar.consumers')}>
-                    <Unavailable reason={consumerLayout ? null : t('evcc.bar.onlyBarFlow')} className="space-y-2">
+                    <Unavailable reason={consumerLayout ? null : t('evcc.bar.onlyBarRail')} className="space-y-2">
                         <button
                             type="button"
                             onClick={() => setConsumersOpen(true)}
@@ -2895,64 +2901,6 @@ export function EvccConfig({
                                     .filter((x): x is string => typeof x === 'string' && !!x)
                                     .map((x) => splitDpRef(x).id)}
                                 layout={layoutName}
-                                inputCls={inputCls}
-                                inputSty={inputSty}
-                            />
-                        </ConfigModal>
-                    )}
-                </SubGroup>
-                <SubGroup title={t('evcc.flow.section')}>
-                    <Unavailable reason={flowLayout ? null : t('evcc.flow.onlyFlow')} className="space-y-2">
-                        <button
-                            type="button"
-                            onClick={() => setFlowNodesOpen(true)}
-                            className="aura-evcc-flow-nodes-open w-full text-xs px-2.5 py-2 rounded-lg hover:opacity-80 text-left"
-                            style={inputSty}
-                        >
-                            {t('evcc.flow.nodesEdit')}
-                        </button>
-                        <Unavailable
-                            reason={
-                                layoutName !== 'flow'
-                                    ? t('evcc.flow.onlyFlowLayout')
-                                    : !prefix
-                                      ? t('evcc.flow.needsEvcc')
-                                      : null
-                            }
-                        >
-                            <div className="flex items-center justify-between gap-2">
-                                <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                                    {t('evcc.flow.loadpointCards')}
-                                </label>
-                                <button
-                                    onClick={() => set({ flowLoadpointCards: lpCards ? false : undefined })}
-                                    className="aura-evcc-flow-lp-cards relative w-9 h-5 rounded-full transition-colors shrink-0"
-                                    style={{ background: lpCards ? 'var(--accent)' : 'var(--app-border)' }}
-                                >
-                                    <span
-                                        className="absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform"
-                                        style={{ left: lpCards ? '18px' : '2px' }}
-                                    />
-                                </button>
-                            </div>
-                        </Unavailable>
-                    </Unavailable>
-                    {flowNodesOpen && (
-                        <ConfigModal
-                            title={t('evcc.flow.nodes')}
-                            maxWidth={520}
-                            maxHeight={680}
-                            padded
-                            storageKey="aura-evcc-flow-nodes-modal"
-                            onClose={() => setFlowNodesOpen(false)}
-                        >
-                            <FlowNodesEditor
-                                value={flowNodes}
-                                onChange={(v) => set({ flowNodes: v.length ? v : undefined })}
-                                showBattery={showBattery}
-                                loadpoints={
-                                    prefix && o.showLoadpoints !== false ? effectiveVisible.map((i) => i + 1) : []
-                                }
                                 inputCls={inputCls}
                                 inputSty={inputSty}
                             />

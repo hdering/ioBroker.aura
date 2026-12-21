@@ -2876,15 +2876,11 @@ export const WIDGET_OPTION_NOTES = {
         },
         barConsumers: {
             description:
-                'Geräte mit eigener Leistungsmessung (z. B. Messsteckdose). Layout "bar": eigene Klammer unter dem Balken; mit inHome (Standard true) wird ihre Leistung vom Hausverbrauch abgezogen, weil evccs homePower sie schon enthält. Layout "flow" (und Zelle flow-diagram im Layout custom): eigener Knoten auf der Seite `side` (Standard unten), Reihenfolge = Listenreihenfolge, optional Tagesenergie aus energyDatapoint.',
+                'Geräte mit eigener Leistungsmessung (z. B. Messsteckdose). Layout "bar": eigene Klammer unter dem Balken; mit inHome (Standard true) wird ihre Leistung vom Hausverbrauch abgezogen, weil evccs homePower sie schon enthält. Layout "rail" (und Zelle flow-rail im Layout custom): eigener Knoten unter dem Haus, in Listenreihenfolge.',
         },
-        flowNodes: {
+        railLoadpointCards: {
             description:
-                'Nur Layout "flow" und Zelle flow-diagram: Einstellungen der festen Knoten, ein Eintrag je Knoten, nur wo etwas abweicht. node: pv, grid, battery, home, lp1…lp8. side verschiebt den Knoten (Standard pv oben, grid rechts, battery links, Ladepunkte unten; home ist immer die Mitte), label ersetzt den Namen, energyDatapoint/energy2Datapoint sind Tageszähler in Wh oder kWh (grid: Bezug/Einspeisung, battery: geladen/entladen) — von evcc unabhängig.',
-        },
-        flowLoadpointCards: {
-            description:
-                'Nur Layout "flow" mit evcc-Instanz: Ladepunkt-Karten (Lademodus, Ziel-SoC) unter dem Diagramm anzeigen (Standard true). false = nur das Diagramm.',
+                'Nur Layout "rail" mit evcc-Instanz: Ladepunkt-Karten (Lademodus, Ziel-SoC) unter dem Diagramm anzeigen (Standard true). false = nur das Diagramm.',
         },
         showLoadpoints: { description: 'Ladepunkte anzeigen.' },
         showBattery: { description: 'Hausspeicher anzeigen.' },
