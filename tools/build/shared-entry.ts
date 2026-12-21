@@ -52,6 +52,9 @@ export {
     buildBatteryLibIndex,
     batteryDeviceTest,
     deviceModelsAbove,
+    modelStateIds,
+    applyModelStates,
+    resolveBatteryType, // tests only (test/status-discovery.test.js)
 } from '../../src-vis/utils/batteryLogic';
 export { BATTERY_LIBRARY, SNAPSHOT_DATE, SOURCE_VERSION } from '../../src-vis/data/batteryLibrary';
 // Dynamische Liste: the periodic sync runs in the adapter (lib/autoListSync.js, #893).

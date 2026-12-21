@@ -8578,6 +8578,7 @@ class Aura extends utils.Adapter {
                 this._statusDiscovery ??= createStatusDiscovery({
                     getObjectView: (type, startkey, endkey) =>
                         this.getObjectViewAsync('system', type, { startkey, endkey }),
+                    getStates: (ids) => this.getForeignStatesAsync(ids),
                     timers: adapterTimers(this),
                 });
                 const m = msg.message || {};

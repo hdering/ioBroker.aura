@@ -421,6 +421,58 @@ test('batteryExtraPatterns: MQTT datapoints without a battery role come in', asy
     d.stop();
 });
 
+test('X-Sense: the detector channel is the device, its model comes from the type state (#1120)', async () => {
+    const views = {
+        state: [
+            obj('xsense.0.devices.Haus.1549EE50.00000005.batInfo', 'state', {
+                name: 'batInfo',
+                role: 'value.battery',
+                type: 'number',
+                unit: '%',
+            }),
+            obj('xsense.0.devices.Haus.1549EE50.00000006.batInfo', 'state', {
+                name: 'batInfo',
+                role: 'value.battery',
+                type: 'number',
+                unit: '%',
+            }),
+        ],
+        device: [obj('xsense.0.devices.Haus.1549EE50', 'device', { name: 'Basisstation' })],
+        channel: [
+            obj('xsense.0.devices.Haus.1549EE50.00000005', 'channel', { name: 'Rauch' }),
+            obj('xsense.0.devices.Haus.1549EE50.00000006', 'channel', { name: 'CO Keller' }),
+        ],
+    };
+    const asked = [];
+    const d = createStatusDiscovery({
+        getObjectView: async (type, startkey) =>
+            type === 'state' && startkey === 'alias.' ? { rows: [] } : { rows: views[type] ?? [] },
+        getStates: async (ids) => {
+            asked.push(...ids);
+            return {
+                'xsense.0.devices.Haus.1549EE50.type': { val: 'SBS50' },
+                'xsense.0.devices.Haus.1549EE50.00000005.type': { val: 'XS01-M' },
+                'xsense.0.devices.Haus.1549EE50.00000006.type': { val: 'XC01-M' },
+            };
+        },
+    });
+    const res = await d.discover({}, {});
+    const models = new Map(res.devices.map((x) => [x.id, x]));
+    assert.strictEqual(models.get('xsense.0.devices.Haus.1549EE50.00000005')?.model, 'XS01-M');
+    assert.strictEqual(models.get('xsense.0.devices.Haus.1549EE50.00000005')?.manufacturer, 'X-Sense');
+
+    const shared = require('../lib/shared/auraShared');
+    const lib = shared.buildBatteryLibIndex(shared.BATTERY_LIBRARY, shared.SNAPSHOT_DATE, shared.SOURCE_VERSION);
+    const index = new Map(res.devices.map((x) => [x.id, x]));
+    const smoke = shared.resolveBatteryType('xsense.0.devices.Haus.1549EE50.00000005.batInfo', index, lib, {});
+    assert.strictEqual(smoke.deviceId, 'xsense.0.devices.Haus.1549EE50.00000005', 'channel, not the base station');
+    assert.strictEqual(smoke.type, 'CR123A');
+    const co = shared.resolveBatteryType('xsense.0.devices.Haus.1549EE50.00000006.batInfo', index, lib, {});
+    assert.strictEqual(co.deviceId, 'xsense.0.devices.Haus.1549EE50.00000006');
+    assert.strictEqual(co.type, 'CR123A');
+    d.stop();
+});
+
 test('batteryExtraPatterns: text level in %, boolean as LOWBAT', () => {
     const shared = require('../lib/shared/auraShared');
     const opts = { batteryExtraPatterns: 'mqtt.0.' };

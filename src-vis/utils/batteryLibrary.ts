@@ -10,13 +10,15 @@
  * The ~200 KB dataset lives in src-vis/data/batteryLibrary.* and is lazy-imported so it
  * stays out of the main bundle.
  */
-import { getObjectViewDirect, getObjectDirect } from '../hooks/useIoBroker';
+import { getObjectViewDirect, getObjectDirect, getStateDirect } from '../hooks/useIoBroker';
 import type { ioBrokerObject } from '../types';
 import {
     batteryDeviceTest,
     buildBatteryLibIndex,
+    applyModelStates,
     buildDeviceModelIndex,
     extractDeviceModel,
+    modelStateIds,
     resolveName,
     type BatteryLibIndex,
     type BatteryTypeOverride,
@@ -56,6 +58,12 @@ export function loadDeviceModelIndex(force = false): Promise<Map<string, DeviceM
 async function readDeviceModelIndex(): Promise<Map<string, DeviceModel>> {
     const [devices, channels] = await Promise.all([getObjectViewDirect('device'), getObjectViewDirect('channel')]);
     const map = buildDeviceModelIndex(devices.rows, channels.rows);
+    // Models kept in a state rather than in `native` (X-Sense `type`, #1120).
+    const ids = modelStateIds(map);
+    if (ids.length > 0) {
+        const vals = await Promise.all(ids.map((id) => getStateDirect(id).catch(() => null)));
+        applyModelStates(map, Object.fromEntries(ids.map((id, i) => [id, vals[i]?.val])));
+    }
     deviceIndexCache = map;
     return map;
 }
