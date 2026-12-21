@@ -157,6 +157,10 @@ export type WidgetLayout =
     | 'bar'
     /** Status overview: two-line rows (dot, bold name, muted facts) with touch buttons. */
     | 'twoline'
+    /** Status overview: compact rows in columns, one chip per category, lights switch off by tap. */
+    | 'columns'
+    /** Status overview: the number of hints as one big figure. */
+    | 'figure'
     /** Status overview: rows as a table — every row part is a column aligned across all rows. */
     | 'table'
     /** Status overview: the closed hints from the adapter's history ("Zuletzt gewechselt"). */

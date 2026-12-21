@@ -31,7 +31,18 @@ const LAYOUTS: Record<string, WidgetLayout[]> = {
     camera: ['minimal', 'default', 'custom'],
     fill: ['default', 'battery', 'bar', 'segments', 'wave'],
     trashSchedule: ['default', 'list', 'compact'],
-    statusoverview: ['default', 'compact', 'table', 'twoline', 'card', 'minimal', 'count', 'history'],
+    statusoverview: [
+        'default',
+        'compact',
+        'table',
+        'twoline',
+        'columns',
+        'card',
+        'minimal',
+        'count',
+        'figure',
+        'history',
+    ],
     messages: ['default', 'count'],
     chart: ['default', 'card'],
     // Both draw their own canvas — `card`/`compact`/`minimal` were never read.
@@ -140,6 +151,8 @@ const LABEL_TEXT: Partial<Record<WidgetLayout, TranslationKey>> = {
     segments: 'widgetLayouts.segments',
     wave: 'widgetLayouts.wave',
     twoline: 'widgetLayouts.twoline',
+    columns: 'widgetLayouts.columns',
+    figure: 'widgetLayouts.figure',
     table: 'widgetLayouts.table',
     history: 'widgetLayouts.history',
 };

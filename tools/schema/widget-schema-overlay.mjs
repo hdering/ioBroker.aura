@@ -1175,7 +1175,22 @@ export const WIDGET_OPTION_NOTES = {
             'showOkCategories',
             'showAllClear',
             'allClearText',
-        ].map((k) => [k, { onlyLayouts: ['default', 'compact', 'table', 'twoline', 'card', 'minimal', 'count'] }]),
+        ].map((k) => [
+            k,
+            {
+                onlyLayouts: [
+                    'default',
+                    'compact',
+                    'table',
+                    'twoline',
+                    'columns',
+                    'card',
+                    'minimal',
+                    'count',
+                    'figure',
+                ],
+            },
+        ]),
         [
             'markSnoozed',
             {
@@ -1273,7 +1288,17 @@ export const WIDGET_OPTION_NOTES = {
         [
             'sortThen',
             {
-                onlyLayouts: ['default', 'compact', 'table', 'twoline', 'card', 'minimal', 'count'],
+                onlyLayouts: [
+                    'default',
+                    'compact',
+                    'table',
+                    'twoline',
+                    'columns',
+                    'card',
+                    'minimal',
+                    'count',
+                    'figure',
+                ],
                 description:
                     'Zweite Sortierregel bei Gleichstand von sortBy: "name" (Standard), "room" oder "severity". ' +
                     'Typisch sortBy "severity" + sortThen "room": Dringendes oben, darunter nach Raum. Gleich sortBy ' +
@@ -1281,10 +1306,50 @@ export const WIDGET_OPTION_NOTES = {
             },
         ],
         ['tableHeader', { onlyLayouts: ['table'], default: true }],
+        [
+            'lightTapOff',
+            {
+                onlyLayouts: ['columns'],
+                default: true,
+                description:
+                    'Layout "columns": ein Tipp auf eine Licht-Zeile schaltet das Licht aus (Schalter false, ' +
+                    'Dimmer 0), die Kopfzeile bietet „Alle aus“ für alle gefundenen Lichter, auch die von maxRows ' +
+                    'ausgeblendeten. Mit actionPin fragt „Alle aus“ einmal. false: Tippen öffnet das Detail-Popup.',
+            },
+        ],
+        [
+            'showIcon',
+            {
+                description:
+                    'Symbol vor dem Titel (Vorgabe an). Im Widget selbst zeichnen es nur die Layouts "columns" ' +
+                    'und "figure".',
+            },
+        ],
+        [
+            'icon',
+            {
+                description:
+                    'Eigenes Titelsymbol (Lucide-Name) der Layouts "columns" und "figure". Vorgabe: Batterie, ' +
+                    'wenn nur die Kategorie Batterien an ist, sonst Glocke.',
+            },
+        ],
         // Read as `!== false`: the generator cannot see that default.
         [
             'lightIncludeDimmers',
-            { onlyLayouts: ['default', 'compact', 'table', 'twoline', 'card', 'minimal', 'count'], default: true },
+            {
+                onlyLayouts: [
+                    'default',
+                    'compact',
+                    'table',
+                    'twoline',
+                    'columns',
+                    'card',
+                    'minimal',
+                    'count',
+                    'figure',
+                ],
+                default: true,
+            },
         ],
         [
             'catBattery',

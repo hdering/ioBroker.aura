@@ -343,6 +343,9 @@ export interface StatusOverviewOptions extends RowPopupOptions {
     categoryColors?: Partial<Record<CategoryKey, string>>;
     /** Per-category background colour for attention rows/tiles (default: tint of the highlight colour). */
     categoryBgColors?: Partial<Record<CategoryKey, string>>;
+    lightTapOff?: boolean; // layout 'columns': a tap on a light row switches it off and the header offers "Alle aus" (default true)
+    showIcon?: boolean; // layouts 'columns' and 'figure': icon in front of the title (default true)
+    icon?: string; // layouts 'columns' and 'figure': own title icon
     cardMinWidth?: number; // card layout: min tile width in px (default 96)
     cardTextWrap?: boolean; // card layout: long values wrap onto more lines (also inside long words) instead of ending in "…"
     /** Horizontal alignment of the rows/tiles/pills (default 'left'; mainly relevant for the Minimal layout). */

@@ -730,6 +730,17 @@ const COUNTED = [
                     },
                 }),
             },
+            {
+                // Compact rows side by side: one column per 200 px, so the height is a
+                // staircase in rows of columns. At the type's 120 px default width it is
+                // a single column and would say nothing about the layout's point — so it
+                // is measured at 480 px (`cols`), where two columns sit side by side.
+                key: 'columns',
+                layout: 'columns',
+                label: 'Layout "columns" (zwei Spalten ab 480 px)',
+                cols: 24,
+                columns: 2,
+            },
             { key: 'card', layout: 'card', label: 'Layout "card"' },
             { key: 'minimal', layout: 'minimal', label: 'Layout "minimal"' },
             {
@@ -754,8 +765,8 @@ const COUNTED = [
                 mock: () => ({ 'aura.0.status.battery.history': JSON.stringify(historyRows(12)) }),
             },
         ],
-        // „count“ draws the alert count and nothing else — no rows, so no slope.
-        freeLayouts: ['count'],
+        // „count“ and „figure“ draw the alert count and nothing else — no rows, so no slope.
+        freeLayouts: ['count', 'figure'],
         modifiers: [
             {
                 key: 'noCount',

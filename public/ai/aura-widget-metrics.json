@@ -2,7 +2,7 @@
   "$meta": {
     "name": "AURA widget height metrics",
     "generator": "tools/schema/measure-widget-metrics.mjs",
-    "measured": "2026-12-12",
+    "measured": "2026-12-21",
     "reference": {
       "fontScale": 1,
       "widgetPaddingPx": 16
@@ -1322,6 +1322,27 @@
             }
           ]
         },
+        "columns": {
+          "label": "Layout \"columns\" (zwei Spalten ab 480 px)",
+          "basePx": 66,
+          "perItemPx": 16,
+          "columns": 2,
+          "atWidthPx": 480,
+          "fontScalePx": {
+            "basePx": 13.3,
+            "perItemPx": 0
+          },
+          "measured": [
+            {
+              "n": 2,
+              "px": 98
+            },
+            {
+              "n": 8,
+              "px": 194
+            }
+          ]
+        },
         "minimal": {
           "label": "Layout \"minimal\"",
           "basePx": 59,
@@ -1466,7 +1487,8 @@
         }
       ],
       "freeLayouts": [
-        "count"
+        "count",
+        "figure"
       ],
       "moreRow": {
         "px": 20.5,

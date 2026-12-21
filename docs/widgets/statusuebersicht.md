@@ -10,9 +10,11 @@ Zeigt von selbst, was Aufmerksamkeit braucht: offene Fenster und Türen, schwach
 | `compact` | eine Liste, sortiert |
 | `table` | Tabelle: jede Angabe eine Spalte, über alle Zeilen ausgerichtet, Kopfzeile mit Spaltennamen; Überschrift nur bei mehreren Kategorien |
 | `twoline` | Zweizeilig: Punkt in der Farbe der Schwere, Name fett, darunter Messwert und Hinweise, große Knöpfe rechts; Überschrift nur bei mehreren Kategorien |
+| `columns` | Spalten: kompakte Zeilen nebeneinander, je Kategorie ein Zähler; Tippen auf ein Licht schaltet es aus, „Alle aus“ alle (`lightTapOff`) |
 | `card` | Kacheln |
 | `minimal` | Pillen |
 | `count` | nur der Zähler |
+| `figure` | Anzahl der Hinweise als große Zahl mit Text |
 | `history` | Zuletzt gewechselt – geschlossene Hinweise aus dem Adapter-Verlauf, siehe unten |
 
 Knöpfe (Zeilen-Aktionen, „Gewechselt“, „Später“, „Verwerfen“) gibt es in `default`, `compact`, `table` und `twoline`.

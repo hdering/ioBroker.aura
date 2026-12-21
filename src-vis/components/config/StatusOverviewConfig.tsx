@@ -2,7 +2,9 @@ import { ConfigSection, SubGroup } from './ConfigSection';
 import { useT, type TranslationKey } from '../../i18n';
 import { VisibleFieldsSection, type VisibleField } from './VisibleFieldsSection';
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { ChevronDown, Plus, SlidersHorizontal } from 'lucide-react';
+import { BatteryLow, Bell, ChevronDown, Plus, SlidersHorizontal } from 'lucide-react';
+import { getWidgetIcon } from '../../utils/widgetIconMap';
+import { IconPickerModal } from './IconPickerModal';
 import type { WidgetConfig } from '../../types';
 import {
     customDeviceName,
@@ -255,6 +257,7 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
     // `n` re-triggers the blink on a second click of the same chip.
     const [latchFlash, setLatchFlash] = useState<{ cat: CategoryKey; n: number } | null>(null);
     // "+ Datenpunkt" next to a pattern field: the field's value and how to write it back.
+    const [iconPickerOpen, setIconPickerOpen] = useState(false);
     const [pickExtra, setPickExtra] = useState<{ value: string; apply: (next: string) => void } | null>(null);
     useEffect(() => {
         if (!latchFlash) return;
@@ -583,6 +586,9 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
     // ── Dialog "Statusübersicht konfigurieren" ──────────────────────────────────────────
     const catEnabled = (cat: CategoryKey) => isCategoryOn(o, cat);
     const activeCatCount = CATEGORY_ORDER.filter(catEnabled).length;
+    // Same default as the widget's columns/figure header: battery when only that category is on.
+    const batteryOnly = activeCatCount === 1 && catEnabled('battery');
+    const TitleIconPreview = getWidgetIcon(o.icon, batteryOnly ? BatteryLow : Bell);
     const excludedCount = o.excludeIds?.length ?? 0;
     const openConfig = (tab: StatusTab = 'categories') => setCfgTab(tab);
 
@@ -1463,6 +1469,53 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
                                 className={inputCls}
                                 style={inputStyle}
                             />
+                        </div>
+                    )}
+                    {config.layout === 'columns' && (
+                        <div data-status-light-tap-off>
+                            <Toggle
+                                checked={o.lightTapOff !== false}
+                                // On is the default — store nothing for it.
+                                onChange={(v) => set({ lightTapOff: v ? undefined : false })}
+                                label={t('cfg.statusOverview.lightTapOff')}
+                            />
+                            <p className={`${hintCls} mt-1`} style={hintStyle}>
+                                {t('cfg.statusOverview.lightTapOffHint')}
+                            </p>
+                        </div>
+                    )}
+                    {(config.layout === 'columns' || config.layout === 'figure') && (
+                        <div className="flex items-center gap-2" data-status-title-icon>
+                            <div className="flex-1 min-w-0">
+                                <Toggle
+                                    checked={o.showIcon !== false}
+                                    onChange={(v) => set({ showIcon: v ? undefined : false })}
+                                    label={t('cfg.statusOverview.showIcon')}
+                                />
+                            </div>
+                            {o.showIcon !== false && (
+                                <button
+                                    type="button"
+                                    onClick={() => setIconPickerOpen(true)}
+                                    className="w-7 h-7 shrink-0 flex items-center justify-center rounded-lg hover:opacity-80"
+                                    style={inputStyle}
+                                    title={o.icon ?? t('hdr.pickIcon')}
+                                    aria-label={t('hdr.pickIcon')}
+                                    data-status-icon-pick
+                                >
+                                    <TitleIconPreview size={15} />
+                                </button>
+                            )}
+                            {iconPickerOpen && (
+                                <IconPickerModal
+                                    current={o.icon ?? ''}
+                                    onSelect={(name) => {
+                                        set({ icon: name || undefined });
+                                        setIconPickerOpen(false);
+                                    }}
+                                    onClose={() => setIconPickerOpen(false)}
+                                />
+                            )}
                         </div>
                     )}
                     {config.layout === 'card' && (

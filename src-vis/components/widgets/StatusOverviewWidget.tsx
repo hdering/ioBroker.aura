@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import {
+    Bell,
+    Check,
     ShieldCheck,
     TriangleAlert,
     BatteryLow,
@@ -20,7 +22,7 @@ import {
     type LucideIcon,
 } from 'lucide-react';
 import type { WidgetProps, ioBrokerState } from '../../types';
-import { runGuarded, useWidgetPinGate } from '../../hooks/widgetPinGate';
+import { runAsOne, runGuarded, useWidgetPinGate } from '../../hooks/widgetPinGate';
 import {
     useIoBroker,
     setStateDirect,
@@ -118,6 +120,8 @@ import {
 import { useProbeFill, PROBE_FILL_NAME } from '../../utils/probeContext';
 import { headerShowsStatusHints, statusKey, statusSeverityKey } from '../../utils/headerItems';
 import { publishWidgetValues } from '../../store/widgetValuesStore';
+import { ListHeaderBox, LIST_TITLE_CLS } from '../layout/ListHeaderBox';
+import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
 import { formatItemName, finishItemName, hasLiveToken } from '../../utils/nameFilter';
 import { useDpTokenResolver } from './DynamicTitle';
@@ -1849,6 +1853,216 @@ function StatusOverviewLive({ config, editMode }: WidgetProps) {
             </p>
         </div>
     );
+
+    // ── columns / figure: header like the list widgets (icon, title, divider) ────
+    const batteryOnly = enabledCats.length === 1 && enabledCats[0] === 'battery';
+    const TitleIcon = getWidgetIcon(opts.icon, batteryOnly ? BatteryLow : Bell);
+    const boxedHeader = (right: ReactNode) => (
+        <ListHeaderBox spaced={false}>
+            <HeaderGroup>
+                <TitleRow
+                    align={(config.options?.titleAlign as string | undefined) ?? 'left'}
+                    className="flex items-center gap-1.5 shrink-0 min-w-0"
+                >
+                    {opts.showIcon !== false && (
+                        <TitleIcon
+                            className="aura-widget-icon shrink-0"
+                            size={18}
+                            style={{ '--aura-icon-color': 'var(--text-secondary)' } as CSSProperties}
+                        />
+                    )}
+                    {showTitle ? (
+                        <p
+                            className={LIST_TITLE_CLS}
+                            style={{ '--aura-title-color': 'var(--text-secondary)' } as CSSProperties}
+                        >
+                            {config.title}
+                        </p>
+                    ) : (
+                        <span className="flex-1" />
+                    )}
+                    <HeaderSlotsInline />
+                    {right}
+                </TitleRow>
+                <HeaderSlotsRow2 />
+            </HeaderGroup>
+        </ListHeaderBox>
+    );
+    const tint = (color: string, pct = 15) =>
+        `color-mix(in srgb, ${color} ${pct}%, var(--widget-bg, var(--app-surface)))`;
+    const calmPanel = (
+        <div className="flex-1 min-h-0 flex items-center justify-center gap-3 px-2">
+            <span
+                className="flex items-center justify-center rounded-full shrink-0"
+                style={{ width: 44, height: 44, background: tint(SEVERITY_COLOR.ok) }}
+            >
+                <Check size={24} style={{ color: SEVERITY_COLOR.ok }} />
+            </span>
+            <p className="text-sm font-semibold min-w-0" style={{ color: 'var(--text-primary)' }}>
+                {opts.allClearText || t(batteryOnly ? 'statusOverview.allClear.batteries' : 'statusOverview.allClear')}
+            </p>
+        </div>
+    );
+    const quietPanel = showLoading
+        ? loadingBlock
+        : connectionLost
+          ? unknownBlock
+          : opts.showAllClear === false
+            ? null
+            : calmPanel;
+
+    if (layout === 'figure') {
+        const color = hasCrit ? SEVERITY_COLOR.crit : SEVERITY_COLOR.warn;
+        const form = total === 1 ? 'one' : 'other';
+        return (
+            <div ref={measureRef} className={rootCls} {...probeMark}>
+                {boxedHeader(null)}
+                {total === 0 ? (
+                    quietPanel
+                ) : (
+                    <div className="aura-status-figure flex-1 min-h-0 flex items-center justify-center gap-3 px-1">
+                        <span className="font-semibold leading-none tabular-nums" style={{ fontSize: 40, color }}>
+                            {total}
+                        </span>
+                        <span className="text-[13px] leading-snug max-w-[120px]">
+                            {t(
+                                batteryOnly
+                                    ? `statusOverview.figure.battery.${form}`
+                                    : `statusOverview.figure.hints.${form}`,
+                            )}
+                        </span>
+                    </div>
+                )}
+            </div>
+        );
+    }
+
+    if (layout === 'columns') {
+        const tapOff = opts.lightTapOff !== false && !editMode;
+        const lightsOn = allItems.filter((i) => i.category === 'light' && i.severity !== 'ok');
+        // A dimmer gets 0, a switch false — same rule as the row action "Licht aus".
+        const turnOff = (list: StatusItem[]) => {
+            if (list.length === 0) return;
+            // One PIN entry for all: ask on a light the PIN covers, not just on the first one.
+            const gateId = list.find((i) => pinGate?.covers(i.id))?.id ?? list[0].id;
+            runAsOne(pinGate, gateId, () =>
+                list.forEach((i) => {
+                    const dp = candidates.find((c) => c.dp.id === i.id)?.dp;
+                    void runGuarded(pinGate, i.id, () => setStateDirect(i.id, coerceActionValue(false, dp), false));
+                }),
+            );
+        };
+        const catChips = CATEGORY_ORDER.filter((c) => catCounts[c].hints > 0).map((c) => {
+            const n = catCounts[c].hints;
+            const color = opts.categoryColors?.[c] || (catCounts[c].crit ? SEVERITY_COLOR.crit : SEVERITY_COLOR.warn);
+            const text =
+                c === 'window'
+                    ? t('statusOverview.chip.open', { n })
+                    : c === 'light'
+                      ? t(n === 1 ? 'statusOverview.chip.lights.one' : 'statusOverview.chip.lights.other', { n })
+                      : `${n} ${t(CATEGORY_META[c].labelKey)}`;
+            return (
+                <span
+                    key={c}
+                    className="aura-status-chip rounded-full px-2 py-0.5 text-xs font-semibold shrink-0 whitespace-nowrap"
+                    style={{ color, background: tint(color) }}
+                >
+                    {text}
+                </span>
+            );
+        });
+        return (
+            <div ref={measureRef} className={rootCls} {...probeMark}>
+                {boxedHeader(
+                    <>
+                        {showCount && (loading || connectionLost ? chip : catChips)}
+                        {tapOff && lightsOn.length > 0 && (
+                            <button
+                                type="button"
+                                className="aura-status-alloff rounded-md px-2.5 py-1 text-xs font-semibold shrink-0 whitespace-nowrap"
+                                style={{ color: 'var(--accent)', background: tint('var(--accent)', 18) }}
+                                onPointerDown={(e) => e.stopPropagation()}
+                                onClick={(e) => {
+                                    e.stopPropagation();
+                                    turnOff(lightsOn);
+                                }}
+                            >
+                                {t('statusOverview.btn.allOff')}
+                            </button>
+                        )}
+                    </>,
+                )}
+                {rowPopup.node}
+                {items.length === 0 ? (
+                    quietPanel
+                ) : (
+                    <div
+                        className={scrollCls}
+                        style={{
+                            display: 'grid',
+                            gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))',
+                            gridAutoRows: 'minmax(32px, 44px)',
+                            alignContent: 'start',
+                            columnGap: 20,
+                        }}
+                    >
+                        {items.map((item) => {
+                            const color = alertColorFor(item);
+                            const { Icon } = CATEGORY_META[item.category];
+                            const name = labelFor(item);
+                            const isLight = tapOff && item.category === 'light' && item.severity !== 'ok';
+                            const rowProps = isLight ? null : rowPopup.row(item.id, name);
+                            const body = (
+                                <>
+                                    <Icon size={16} className="shrink-0" style={{ color }} />
+                                    <span className="aura-status-name flex-1 min-w-0 truncate text-[13px]" title={name}>
+                                        {name}
+                                    </span>
+                                    <span
+                                        className="rounded-full px-2 py-px text-xs font-semibold shrink-0"
+                                        style={{ color, background: alertBgFor(item) ?? tint(color) }}
+                                    >
+                                        {/* "An · 40 %" → "40 %": the row itself already says "on". */}
+                                        {item.label.split(' · ').pop()}
+                                    </span>
+                                </>
+                            );
+                            const cls =
+                                'aura-status-crow flex items-center gap-2 min-w-0 w-full text-left border-b border-solid';
+                            const style: CSSProperties = {
+                                borderColor: 'var(--widget-border)',
+                                color: 'var(--text-primary)',
+                                cursor: isLight || rowProps ? 'pointer' : undefined,
+                                opacity: isMuted(item) ? 0.65 : undefined,
+                            };
+                            return isLight ? (
+                                <button
+                                    key={item.id}
+                                    type="button"
+                                    className={cls}
+                                    style={style}
+                                    aria-label={t('statusOverview.turnOff', { name })}
+                                    data-no-popup=""
+                                    onPointerDown={(e) => e.stopPropagation()}
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        turnOff([item]);
+                                    }}
+                                >
+                                    {body}
+                                </button>
+                            ) : (
+                                <div key={item.id} className={cls} style={style} {...rowProps}>
+                                    {body}
+                                </div>
+                            );
+                        })}
+                    </div>
+                )}
+                {moreRow}
+            </div>
+        );
+    }
 
     // Card and minimal render a bare item container, so an empty one would show
     // nothing at all — hand those layouts the all-clear (or loading) block instead.
