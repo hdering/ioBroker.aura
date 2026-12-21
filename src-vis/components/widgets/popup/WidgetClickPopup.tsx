@@ -263,6 +263,10 @@ function PopupDialog({ onClose, custom, ...initial }: Props) {
 
     // Auto-close timer, reset on pointer activity inside the popup body.
     const timerRef = useRef<number | null>(null);
+    // The opener passes a fresh onClose arrow on every render. Read through a ref, so a
+    // value update of the widget behind the popup does not start the time over.
+    const onCloseRef = useRef(onClose);
+    onCloseRef.current = onClose;
     // Seeded on mount so the countdown's first paint already shows the full time.
     const deadlineRef = useRef(Date.now() + effectiveAutoCloseSec * 1000);
     const armTimer = () => {
@@ -272,7 +276,7 @@ function PopupDialog({ onClose, custom, ...initial }: Props) {
             timerRef.current = window.setTimeout(() => {
                 // Closing by timeout is no input, but it ends a screensaver cycle (#856).
                 restartIdleState();
-                onClose();
+                onCloseRef.current();
             }, effectiveAutoCloseSec * 1000);
         }
     };
@@ -283,7 +287,7 @@ function PopupDialog({ onClose, custom, ...initial }: Props) {
             if (timerRef.current !== null) window.clearTimeout(timerRef.current);
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [effectiveAutoCloseSec, onClose]);
+    }, [effectiveAutoCloseSec]);
 
     const isIframe = action.kind === 'popup-iframe';
     const hideTitle = !!widget.options?.popupHideTitle;
