@@ -2863,6 +2863,24 @@ export const WIDGET_OPTION_NOTES = {
         autoRotateInterval: { description: 'Wartezeit beim automatischen Weiterblättern in Sekunden.' },
         autoRotateSpeed: { description: 'Dauer des Übergangs beim automatischen Blättern in ms.' },
     },
+    energyflow: {
+        nodes: {
+            description:
+                'Die Knoten rund um das Haus, je ein Leistungs-Datenpunkt. role: source (PV, fließt ins Haus), grid (positiv = Bezug), battery (positiv = Entladen), consumer (fließt hinaus). side: top/bottom/left/right, leer = nach Rolle (source oben, grid rechts, battery links, consumer unten); auf einer Seite gilt die Listenreihenfolge. socDatapoint zeichnet einen Ladestand-Ring, energyDatapoint/energy2Datapoint sind Tageszähler (Wh/kWh). Ohne evcc nutzbar; evcc-Ladepunkte sind consumer mit powerDatapoint <evcc>.loadpoint.N.status.chargePower.',
+        },
+        homePowerDatapoint: {
+            description:
+                'Hausverbrauch in der Mitte (W/kW). Leer = Summe aus source + grid + battery, also alles, was ins Haus fließt.',
+        },
+        homeEnergyDatapoint: { description: 'Tageszähler des Hausverbrauchs (Wh/kWh), unter dem Wert im Haus.' },
+        powerUnit: {
+            type: 'string',
+            enum: ['kW', 'W', 'auto'],
+            default: 'kW',
+            description: 'Einheit aller Leistungswerte: "kW" (Standard), "W" oder "auto" (unter 1000 W in Watt).',
+        },
+        sizeScale: { description: 'Skaliert das ganze Diagramm (Standard 1).' },
+    },
     evcc: {
         evccPrefix: { description: 'Objektpfad der evcc-Instanz, z. B. "evcc.0".' },
         loadpointCount: {

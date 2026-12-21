@@ -1,0 +1,49 @@
+# Energiefluss
+
+Das Haus in der Mitte, rundherum beliebige Knoten – PV, Netz, Speicher, Verbraucher. Jeder Knoten ist ein Leistungs-Datenpunkt; die Linien laufen rechtwinklig über eine Sammelschiene ins Haus, Punkte zeigen Richtung und Stärke des Flusses. Funktioniert mit jedem Adapter, evcc ist nicht nötig.
+
+![](./assets/energyflow/default.png)
+
+## Knoten
+
+**Datenpunkte → Knoten bearbeiten** öffnet die Liste. Reihenfolge auf einer Seite = Reihenfolge der Liste (Pfeile).
+
+![](./assets/energyflow/settings.png)
+
+| Feld | | |
+| --- | --- | --- |
+| `role` | `source` · `grid` · `battery` · `consumer` | Richtung: Erzeuger fließen ins Haus, Verbraucher hinaus; Netz positiv = Bezug, Speicher positiv = Entladen |
+| `side` | `top` · `bottom` · `left` · `right` | leer = nach Rolle: Erzeuger oben, Netz rechts, Speicher links, Verbraucher unten |
+| `label`, `icon` | | Name und Icon; leer = nach Rolle |
+| `powerDatapoint` | W/kW | Einheit aus `common.unit`, JSON-Pfad erlaubt (`…status.battery?power`) |
+| `invert` | | Vorzeichen umkehren |
+| `socDatapoint` | % | Ladestand als Ring (Speicher, Fahrzeug) |
+| `energyDatapoint` | Wh/kWh | Tageswert; Netz: Bezug, Speicher: geladen |
+| `energy2Datapoint` | Wh/kWh | nur Netz (Einspeisung) und Speicher (entladen) |
+| `color` | | Linienfarbe; leer = nach Rolle |
+
+## Übernehmen
+
+| Knopf | Ergebnis |
+| --- | --- |
+| **Aus evcc.0 übernehmen** | PV, Netz, Speicher (Leistung + Ladestand) und jeder Ladepunkt als Verbraucher (Fahrzeug-Ladestand, Wärmepumpe/Heizstab mit Flammen-Icon) |
+| **Aus *Instanz* übernehmen** | PV, Netz, Speicher und Hausverbrauch eines erkannten Energie-Adapters (SMA, Fronius, Kostal, Shelly …) |
+| **Verbraucher aus ioBroker übernehmen** | Messsteckdosen und andere Leistungs-Datenpunkte |
+
+Übernommen wird nur, was noch nicht in der Liste steht.
+
+## Haus
+
+| Option | |
+| --- | --- |
+| `homePowerDatapoint` | Hausverbrauch; leer = Summe aus Erzeugern, Netz und Speicher |
+| `homeEnergyDatapoint` | Tageswert unter der Leistung |
+
+## Optik
+
+| Option | Standard | |
+| --- | --- | --- |
+| `powerUnit` | `kW` | `kW` · `W` · `auto` (unter 1000 W in Watt) |
+| `sizeScale` | `1` | Größe des Diagramms |
+
+Passen die Knoten einer Seite nicht in die Breite, wird das Diagramm gleichmäßig verkleinert; die Höhe folgt der Zahl der Knoten, der Rest scrollt.

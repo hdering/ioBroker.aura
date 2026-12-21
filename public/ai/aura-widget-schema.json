@@ -5923,6 +5923,80 @@
         }
       }
     },
+    "EnergyFlowNode": {
+      "type": "object",
+      "fields": {
+        "id": {
+          "type": "string",
+          "required": true,
+          "description": "unique within the widget"
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "source",
+            "grid",
+            "battery",
+            "consumer"
+          ],
+          "required": true,
+          "description": "source (PV …) flows into the house, consumer out of it; grid: positive = import, battery: positive = discharging"
+        },
+        "label": {
+          "type": "string",
+          "required": true,
+          "description": "name on the chip above the circle"
+        },
+        "icon": {
+          "type": "string",
+          "description": "icon name; empty = by role (sun, pole, battery, plug)"
+        },
+        "side": {
+          "type": "string",
+          "ref": "EnergyFlowSide",
+          "description": "empty = by role: source top, grid right, battery left, consumer bottom. Order on a side = order of the list"
+        },
+        "powerDatapoint": {
+          "type": "string",
+          "required": true,
+          "description": "power, W or kW (read from common.unit); may carry a JSON path (status.battery?power)",
+          "datapoint": true
+        },
+        "invert": {
+          "type": "boolean",
+          "description": "flip the sign of powerDatapoint (a meter that reports the other way round)"
+        },
+        "socDatapoint": {
+          "type": "string",
+          "description": "state of charge in %, drawn as a ring (battery, vehicle)",
+          "datapoint": true
+        },
+        "energyDatapoint": {
+          "type": "string",
+          "description": "daily energy, Wh or kWh (read from common.unit); grid: import, battery: charged",
+          "datapoint": true
+        },
+        "energy2Datapoint": {
+          "type": "string",
+          "description": "second daily value, only grid (feed-in) and battery (discharged)",
+          "datapoint": true
+        },
+        "color": {
+          "type": "string",
+          "description": "line and glow colour while power flows; empty = by role",
+          "color": true
+        }
+      }
+    },
+    "EnergyFlowSide": {
+      "type": "string",
+      "enum": [
+        "top",
+        "bottom",
+        "left",
+        "right"
+      ]
+    },
     "EvccBarConsumer": {
       "type": "object",
       "fields": {
@@ -14744,6 +14818,97 @@
             "ref": "EChartTimeRange"
           },
           "description": "Welche eingebauten Zeiträume der Umschalter anbietet (\"1y\" nur, wenn hier gesetzt). Wirkungslos, sobald rangeChips gesetzt ist."
+        }
+      }
+    },
+    "energyflow": {
+      "label": "Energiefluss",
+      "group": "special",
+      "addMode": "free",
+      "hint": "Haus in der Mitte, PV, Netz, Speicher und beliebige Verbraucher als Knoten rundherum – jede Seite frei wählbar, mit Tageswerten; aus evcc oder jedem anderen Adapter",
+      "defaultSize": {
+        "w": 12,
+        "h": 8
+      },
+      "layouts": [
+        "default"
+      ],
+      "conditionSlots": [
+        "icon",
+        "title"
+      ],
+      "commonOptions": [
+        "actionPin",
+        "badges",
+        "bgImage",
+        "clickAction",
+        "clickActionIcon",
+        "clickActionIconName",
+        "clickActionIconPosition",
+        "collapseGroup",
+        "collapseGroupMode",
+        "collapseInEditor",
+        "collapsePosition",
+        "conditions",
+        "cssClass",
+        "defaultCollapsed",
+        "fullscreenPosition",
+        "fullscreenScreen",
+        "fullscreenWidget",
+        "headerItems",
+        "icon",
+        "iconColor",
+        "iconPlace",
+        "iconSize",
+        "lastChangeDatapoint",
+        "lastChangePosition",
+        "lastChangeSource",
+        "paddingX",
+        "paddingY",
+        "showIcon",
+        "showLastChange",
+        "showTitle",
+        "styleOverride",
+        "textLines",
+        "titleColor",
+        "titleRow",
+        "titleSize",
+        "transparency",
+        "transparent"
+      ],
+      "options": {
+        "homeEnergyDatapoint": {
+          "type": "string",
+          "description": "Tageszähler des Hausverbrauchs (Wh/kWh), unter dem Wert im Haus.",
+          "datapoint": true
+        },
+        "homePowerDatapoint": {
+          "type": "string",
+          "description": "Hausverbrauch in der Mitte (W/kW). Leer = Summe aus source + grid + battery, also alles, was ins Haus fließt.",
+          "datapoint": true
+        },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "ref": "EnergyFlowNode"
+          },
+          "description": "Die Knoten rund um das Haus, je ein Leistungs-Datenpunkt. role: source (PV, fließt ins Haus), grid (positiv = Bezug), battery (positiv = Entladen), consumer (fließt hinaus). side: top/bottom/left/right, leer = nach Rolle (source oben, grid rechts, battery links, consumer unten); auf einer Seite gilt die Listenreihenfolge. socDatapoint zeichnet einen Ladestand-Ring, energyDatapoint/energy2Datapoint sind Tageszähler (Wh/kWh). Ohne evcc nutzbar; evcc-Ladepunkte sind consumer mit powerDatapoint <evcc>.loadpoint.N.status.chargePower."
+        },
+        "powerUnit": {
+          "type": "string",
+          "enum": [
+            "kW",
+            "W",
+            "auto"
+          ],
+          "default": "kW",
+          "description": "Einheit aller Leistungswerte: \"kW\" (Standard), \"W\" oder \"auto\" (unter 1000 W in Watt)."
+        },
+        "sizeScale": {
+          "type": "number",
+          "default": 1,
+          "description": "Skaliert das ganze Diagramm (Standard 1)."
         }
       }
     },

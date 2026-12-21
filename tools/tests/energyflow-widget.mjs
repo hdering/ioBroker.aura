@@ -1,0 +1,288 @@
+// The energy-flow widget (type `energyflow`): generic nodes around the house.
+//
+//   npm run dev            (or set AURA_BASE)
+//   node tools/tests/energyflow-widget.mjs
+//
+// Pins the drawing (sides by role and by choice, list order on a side, flow
+// direction, derived house, SoC ring, daily values in Wh and kWh, empty state)
+// and the settings (node popup: add, role, side, order; taking nodes over from
+// an evcc instance incl. its loadpoints, twice without duplicates).
+import { chromium } from 'playwright';
+import fs from 'node:fs';
+
+const BASE = process.env.AURA_BASE ?? 'http://localhost:5174';
+const OUT = 'tools/tests/out';
+fs.mkdirSync(OUT, { recursive: true });
+
+const results = [];
+const check = (name, ok, detail = '') => {
+    results.push({ name, ok, detail });
+    console.log(`${ok ? '  ok  ' : '  FAIL'} ${name}${detail ? ` — ${detail}` : ''}`);
+};
+const eq = (name, got, want) =>
+    check(
+        name,
+        JSON.stringify(got) === JSON.stringify(want),
+        `got ${JSON.stringify(got)}, want ${JSON.stringify(want)}`,
+    );
+
+const browser = await chromium.launch();
+const ctx = await browser.newContext({ viewport: { width: 1300, height: 1000 }, ignoreHTTPSErrors: true });
+const page = await ctx.newPage();
+const pageErrors = [];
+page.on('pageerror', (e) => pageErrors.push(e.message));
+await page.goto(`${BASE}/?shot=1`, { waitUntil: 'domcontentloaded' });
+await page.waitForFunction(() => !!window.__auraShot?.ready, null, { timeout: 60000 });
+await page.evaluate(() => window.__auraShot.unfoldSections());
+
+const VALUES = {
+    'd.pv': 5200,
+    'd.grid': -800,
+    'd.batt': -1200,
+    'd.soc': 57,
+    'd.wb': 2000,
+    'd.carSoc': 64,
+    'd.wash': 400,
+    'd.pvToday': 12400,
+    'd.importToday': 3.2,
+    'd.exportToday': 7.75,
+    'evcc.0.loadpoint.1.status.title': 'Carport',
+    'evcc.0.loadpoint.2.status.title': 'Wärmepumpe',
+    'evcc.0.loadpoint.2.status.chargerFeatureHeating': true,
+};
+const NODES = [
+    { id: 'pv', role: 'source', label: 'Dach', powerDatapoint: 'd.pv', energyDatapoint: 'd.pvToday' },
+    {
+        id: 'grid',
+        role: 'grid',
+        label: 'Netz',
+        powerDatapoint: 'd.grid',
+        energyDatapoint: 'd.importToday',
+        energy2Datapoint: 'd.exportToday',
+    },
+    { id: 'batt', role: 'battery', label: 'Speicher', powerDatapoint: 'd.batt', socDatapoint: 'd.soc' },
+    { id: 'wash', role: 'consumer', label: 'Waschmaschine', powerDatapoint: 'd.wash', side: 'right' },
+    {
+        id: 'wb',
+        role: 'consumer',
+        label: 'Wallbox',
+        powerDatapoint: 'd.wb',
+        socDatapoint: 'd.carSoc',
+        icon: 'lucide:car',
+    },
+];
+
+let n = 0;
+async function show(options, { edit = false, objectView = null } = {}) {
+    const id = `ef${++n}`;
+    await page.keyboard.press('Escape');
+    await page.evaluate(
+        ([id, values, options, edit, objectView]) => {
+            window.__auraShot.mockObject({
+                'd.pvToday': { type: 'state', common: { unit: 'Wh' } },
+                'd.importToday': { type: 'state', common: { unit: 'kWh' } },
+            });
+            if (objectView) window.__auraShot.mockObjectView(objectView);
+            window.__auraShot.mockServerState(values);
+            window.__auraShot.mock(values);
+            window.__auraShot.showWidgets(
+                [
+                    {
+                        id,
+                        type: 'energyflow',
+                        title: 'Energiefluss',
+                        datapoint: '',
+                        gridPos: { x: 0, y: 0, w: 16, h: 12 },
+                        options,
+                    },
+                ],
+                edit ? { editMode: true } : undefined,
+            );
+            if (edit) window.__auraShot.setEditMode(true);
+        },
+        [id, VALUES, options, edit, objectView],
+    );
+    await page.waitForFunction((id) => !!document.querySelector(`.aura-widget-${id}`), id, { timeout: 10000 });
+    await page.evaluate((values) => window.__auraShot.simulateReconnect(values), VALUES);
+    await page.evaluate((values) => window.__auraShot.mock(values), VALUES);
+    await page.waitForTimeout(800);
+    return id;
+}
+
+const read = (id) =>
+    page.evaluate((id) => {
+        const root = document.querySelector(`.aura-widget-${id}`);
+        return {
+            nodes: [...root.querySelectorAll('.aura-evcc-flow-node')].map((e) => ({
+                key: e.dataset.node,
+                side: [...e.classList].find((c) => /^aura-evcc-flow-(top|bottom|left|right)$/.test(c))?.slice(15),
+                label: e.querySelector('.aura-evcc-flow-label')?.textContent,
+                value: e.querySelector('.aura-evcc-flow-value')?.textContent,
+                lines: [...e.querySelectorAll('.aura-evcc-flow-line')].map((l) => l.textContent),
+                ring: !!e.querySelector('.aura-evcc-flow-ring'),
+                x: Math.round(e.getBoundingClientRect().left),
+                cy: (() => {
+                    const c = e.querySelector('.aura-evcc-flow-node-circle').getBoundingClientRect();
+                    return Math.round(c.top + c.height / 2);
+                })(),
+            })),
+            house: root.querySelector('.aura-evcc-flow-house')?.textContent ?? null,
+            houseCy: (() => {
+                const h = root.querySelector('.aura-evcc-flow-house')?.getBoundingClientRect();
+                return h ? Math.round(h.top + h.height / 2) : null;
+            })(),
+            empty: root.querySelector('.aura-energyflow-empty')?.textContent ?? null,
+            dots: root.querySelectorAll('.aura-evcc-flow circle animateMotion').length,
+        };
+    }, id);
+
+// ── drawing ─────────────────────────────────────────────────────────────────
+{
+    const id = await show({ nodes: NODES, powerUnit: 'auto' });
+    const r = await read(id);
+    const node = (k) => r.nodes.find((x) => x.key === k);
+    eq('sides: by role, consumer moved right', Object.fromEntries(r.nodes.map((x) => [x.key, x.side])), {
+        pv: 'top',
+        grid: 'right',
+        batt: 'left',
+        wash: 'right',
+        wb: 'bottom',
+    });
+    eq('pv: Wh counter in kWh', node('pv').lines, ['12.4 kWh']);
+    eq('grid: import and export', node('grid').lines, ['Bezug 3.20 kWh', 'Einsp. 7.75 kWh']);
+    eq('battery: soc line + ring', [node('batt').lines, node('batt').ring], [['57 %'], true]);
+    eq('wallbox: own icon, soc ring', [node('wb').ring, node('wb').value], [true, '2.0 kW']);
+    // 5200 − 800 − 1200 = 3200 W flow into the house.
+    check('house: derived from what flows in', /3\.2 kW/.test(r.house ?? ''), r.house);
+    check('dots on the active lines', r.dots >= 10, String(r.dots));
+    // A single node on a side lies on the house's centre line: its line runs straight.
+    eq('left: single node on the centre line', node('batt').cy, r.houseCy);
+    eq('right: two nodes symmetric to the centre line', node('grid').cy + node('wash').cy - 2 * r.houseCy, 0);
+    await page.locator(`.aura-widget-${id}`).screenshot({ path: `${OUT}/energyflow-default.png` });
+}
+
+// ── order on a side follows the list ────────────────────────────────────────
+{
+    const two = [
+        { id: 'a', role: 'consumer', label: 'A', powerDatapoint: 'd.wash' },
+        { id: 'b', role: 'consumer', label: 'B', powerDatapoint: 'd.wb' },
+    ];
+    const r1 = await read(await show({ nodes: two }));
+    const r2 = await read(await show({ nodes: [two[1], two[0]] }));
+    const order = (r) => r.nodes.sort((p, q) => p.x - q.x).map((x) => x.key);
+    eq(
+        'order: list order left to right',
+        [order(r1), order(r2)],
+        [
+            ['a', 'b'],
+            ['b', 'a'],
+        ],
+    );
+}
+
+// ── own house datapoint, empty widget ───────────────────────────────────────
+{
+    const r = await read(await show({ nodes: NODES, homePowerDatapoint: 'd.wash' }));
+    check('house: own datapoint wins', /0\.4 kW/.test(r.house ?? ''), r.house);
+    const e = await read(await show({}));
+    check('empty: hint instead of a diagram', !!e.empty && e.house === null, e.empty);
+}
+
+// ── settings: popup, add node, role/side, order ─────────────────────────────
+const openEdit = async () => {
+    await page.locator('.aura-edit-chrome button').first().click();
+    await page.locator('button:text-is("Bearbeiten")').click();
+    await page.locator('.aura-energyflow-open').waitFor({ timeout: 10000 });
+};
+{
+    const id = await show({ nodes: NODES.slice(0, 2) }, { edit: true });
+    await openEdit();
+    await page.locator('.aura-energyflow-open').click();
+    const modal = page.locator('.aura-config-modal:has(.aura-energyflow-nodes)');
+    await modal.locator('.aura-energyflow-add').click();
+    const last = modal.locator('.aura-energyflow-node').last();
+    await last.locator('.aura-energyflow-node-name').fill('Sauna');
+    await last.locator('.aura-energyflow-node-role').selectOption('consumer');
+    await last.locator('.aura-energyflow-node-side').selectOption('left');
+    await last.locator('.aura-evcc-dp-ef-power').fill('d.wash');
+    await last.locator('.aura-energyflow-node-up').click();
+    await modal.screenshot({ path: `${OUT}/energyflow-settings.png` });
+    const nodes = await page.evaluate((id) => window.__auraShot.widgetOptions(id).nodes, id);
+    eq(
+        'settings: new node written, moved up one',
+        nodes.map((x) => [x.label, x.role, x.side ?? null, x.powerDatapoint]),
+        [
+            ['Dach', 'source', null, 'd.pv'],
+            ['Sauna', 'consumer', 'left', 'd.wash'],
+            ['Netz', 'grid', null, 'd.grid'],
+        ],
+    );
+    await page.keyboard.press('Escape');
+}
+
+// ── settings: take over from evcc, twice ────────────────────────────────────
+{
+    const st = (id, common = {}) => ({
+        id,
+        value: { _id: id, type: 'state', common: { type: 'number', read: true, ...common } },
+    });
+    const view = {
+        instance: [{ id: 'system.adapter.evcc.0', value: { type: 'instance', common: { enabled: true } } }],
+        state: [
+            st('evcc.0.status.pvPower', { role: 'value.power', unit: 'W' }),
+            st('evcc.0.status.homePower', { role: 'value.power', unit: 'W' }),
+            st('evcc.0.status.gridPower', { role: 'value.power', unit: 'W' }),
+            st('evcc.0.status.batteryPower', { role: 'value.power', unit: 'W' }),
+            st('evcc.0.status.batterySoc', { role: 'value.battery', unit: '%' }),
+            st('evcc.0.loadpoint.1.status.chargePower', { role: 'value.power', unit: 'W' }),
+            st('evcc.0.loadpoint.1.status.vehicleSoc', { unit: '%' }),
+            st('evcc.0.loadpoint.1.status.title', { type: 'string' }),
+            st('evcc.0.loadpoint.2.status.chargePower', { role: 'value.power', unit: 'W' }),
+            st('evcc.0.loadpoint.2.status.title', { type: 'string' }),
+            st('evcc.0.loadpoint.2.status.chargerFeatureHeating', { type: 'boolean' }),
+        ],
+        enum: [],
+    };
+    const id = await show({}, { edit: true, objectView: view });
+    await openEdit();
+    const take = page.locator('.aura-energyflow-take[data-instance="evcc.0"]');
+    await take.waitFor({ timeout: 10000 });
+    await take.click();
+    await page.locator('.aura-energyflow-report').waitFor({ timeout: 10000 });
+    const nodes = await page.evaluate((id) => window.__auraShot.widgetOptions(id).nodes, id);
+    eq(
+        'evcc: pv, grid, battery and both loadpoints',
+        nodes.map((x) => [x.role, x.label, x.powerDatapoint, x.socDatapoint ?? null, x.icon ?? null]),
+        [
+            ['source', 'Erzeuger', 'evcc.0.status.pvPower', null, null],
+            ['grid', 'Netz', 'evcc.0.status.gridPower', null, null],
+            ['battery', 'Speicher', 'evcc.0.status.batteryPower', 'evcc.0.status.batterySoc', null],
+            [
+                'consumer',
+                'Carport',
+                'evcc.0.loadpoint.1.status.chargePower',
+                'evcc.0.loadpoint.1.status.vehicleSoc',
+                'lucide:car',
+            ],
+            ['consumer', 'Wärmepumpe', 'evcc.0.loadpoint.2.status.chargePower', null, 'lucide:flame'],
+        ],
+    );
+    eq(
+        'evcc: its homePower is not used (it leaves the loadpoints out)',
+        await page.evaluate((id) => window.__auraShot.widgetOptions(id).homePowerDatapoint ?? null, id),
+        null,
+    );
+    await take.click();
+    await page.waitForTimeout(800);
+    eq(
+        'evcc: taking over twice adds nothing',
+        await page.evaluate((id) => window.__auraShot.widgetOptions(id).nodes.length, id),
+        5,
+    );
+}
+
+check('no page errors', pageErrors.length === 0, pageErrors.join(' | '));
+await browser.close();
+const failed = results.filter((r) => !r.ok);
+console.log(`\n${results.length - failed.length}/${results.length} passed`);
+process.exit(failed.length ? 1 : 0);

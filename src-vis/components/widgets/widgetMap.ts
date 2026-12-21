@@ -48,6 +48,7 @@ import { AlarmWidget } from './AlarmWidget';
 import { ChipsWidget } from './ChipsWidget';
 import { EnergiebilanzWidget } from './EnergiebilanzWidget';
 import { PaybackWidget } from './PaybackWidget';
+import { EnergyFlowWidget } from './EnergyFlowWidget';
 import { HttpRequestWidget } from './HttpRequestWidget';
 import { ButtonWidget } from './ButtonWidget';
 import { StatusOverviewWidget } from './StatusOverviewWidget';
@@ -137,6 +138,7 @@ export function getWidgetMap() {
         chips: ChipsWidget,
         energiebilanz: EnergiebilanzWidget,
         payback: PaybackWidget,
+        energyflow: EnergyFlowWidget,
         httpRequest: HttpRequestWidget,
         button: ButtonWidget,
         map: MapWidget,

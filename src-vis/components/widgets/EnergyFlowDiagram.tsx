@@ -5,8 +5,8 @@ import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { BASE_GEOMETRY, layoutFlow, reversePath, type FlowNodeBox, type FlowSide } from '../../utils/energyFlowLayout';
 
 /**
- * Rail-style energy flow (evcc widget, layout `rail` and the custom-grid cell
- * `flow-rail`): the house in the middle, sources and consumers docked on the
+ * Rail-style energy flow (energy-flow widget; evcc widget layout `rail` and the
+ * custom-grid cell `flow-rail`): the house in the middle, sources and consumers docked on the
  * four sides, lines at right angles with running dots in the flow's colour. The
  * geometry is in utils/energyFlowLayout; this file only draws it — SVG for the
  * lines, HTML for the nodes (text truncation and icons come for free there).
@@ -29,11 +29,11 @@ export interface FlowNodeView {
     color: string;
     /** Ring around the circle, % (state of charge); null/undefined = none. */
     ring?: number | null;
-    /** Text lines under the label (state of charge). */
+    /** Text lines under the label (state of charge, daily energy). */
     lines: string[];
 }
 
-export interface EvccFlowDiagramProps {
+export interface EnergyFlowDiagramProps {
     nodes: FlowNodeView[];
     house: { power: number; lines: string[] };
     fmt: (w: number) => string;
@@ -137,7 +137,7 @@ function Ring({ pct, color, size, width }: { pct: number; color: string; size: n
     );
 }
 
-export function EvccFlowDiagram({ nodes, house, fmt, scale = 1 }: EvccFlowDiagramProps) {
+export function EnergyFlowDiagram({ nodes, house, fmt, scale = 1 }: EnergyFlowDiagramProps) {
     const [node, setNode] = useState<HTMLDivElement | null>(null);
     const [width, setWidth] = useState(0);
     useEffect(() => {

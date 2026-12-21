@@ -43,6 +43,8 @@ const LAYOUTS: Record<string, WidgetLayout[]> = {
     slider: ['default', 'custom'],
     thermostat: ['default', 'compact', 'minimal', 'dial', 'circle', 'custom'],
     enum: ['default', 'compact', 'minimal', 'card', 'circle', 'custom'],
+    // Energy flow: one drawing; the arrangement lives in the nodes' sides.
+    energyflow: ['default'],
     evcc: ['default', 'compact', 'flow', 'rail', 'bar', 'battery', 'production', 'consumption', 'loadpoints', 'custom'],
     light: ['light-all', 'light-brightness', 'light-color', 'light-temperature', 'custom'],
     switch: ['default', 'card', 'compact', 'custom'],

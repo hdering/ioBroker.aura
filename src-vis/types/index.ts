@@ -105,6 +105,7 @@ export type WidgetType =
     | 'statusoverview'
     | 'energiebilanz'
     | 'payback'
+    | 'energyflow'
     | 'mirror'
     | 'menu'
     | 'messages'
@@ -1245,6 +1246,24 @@ export interface WidgetHeaderItem {
 // Extra entries of a device widget's status row (next to battery / reach /
 // window / lock, issue #792): a two-state symbol driven by one datapoint,
 // optionally switched by a click on it.
+
+/** Side of the energy-flow diagram a node docks on; the house is always in the middle. */
+export type EnergyFlowSide = 'top' | 'bottom' | 'left' | 'right';
+
+/** One node of the energy-flow widget: a power datapoint drawn as a circle on one side of the house. */
+export interface EnergyFlowNode {
+    id: string; // unique within the widget
+    role: 'source' | 'grid' | 'battery' | 'consumer'; // source (PV …) flows into the house, consumer out of it; grid: positive = import, battery: positive = discharging
+    label: string; // name on the chip above the circle
+    icon?: string; // icon name; empty = by role (sun, pole, battery, plug)
+    side?: EnergyFlowSide; // empty = by role: source top, grid right, battery left, consumer bottom. Order on a side = order of the list
+    powerDatapoint: string; // power, W or kW (read from common.unit); may carry a JSON path (status.battery?power)
+    invert?: boolean; // flip the sign of powerDatapoint (a meter that reports the other way round)
+    socDatapoint?: string; // state of charge in %, drawn as a ring (battery, vehicle)
+    energyDatapoint?: string; // daily energy, Wh or kWh (read from common.unit); grid: import, battery: charged
+    energy2Datapoint?: string; // second daily value, only grid (feed-in) and battery (discharged)
+    color?: string; // line and glow colour while power flows; empty = by role
+}
 
 /** A device with its own power metering, drawn as its own bracket below the evcc energy bar. */
 export interface EvccBarConsumer {

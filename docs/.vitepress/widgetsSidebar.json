@@ -166,6 +166,10 @@
         "link": "/widgets/diashow"
       },
       {
+        "text": "Energiefluss",
+        "link": "/widgets/energyflow"
+      },
+      {
         "text": "Energiefluss (evcc)",
         "link": "/widgets/evcc"
       },

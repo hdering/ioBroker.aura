@@ -13,7 +13,7 @@ import type { WidgetProps, WidgetConfig, ioBrokerState, EvccBarConsumer } from '
 import { useT } from '../../i18n';
 import { CustomGridView } from './CustomGridView';
 import { EnergyBarView, type EnergyBarConsumer } from './EvccEnergyBar';
-import { EvccFlowDiagram, type FlowNodeView } from './EvccFlowDiagram';
+import { EnergyFlowDiagram, type FlowNodeView } from './EnergyFlowDiagram';
 import { DatapointPicker } from '../config/DatapointPicker';
 import { ConfigModal } from '../config/ConfigModal';
 import { IconPickerModal } from '../config/IconPickerModal';
@@ -33,9 +33,9 @@ import {
 
 // ── helpers ───────────────────────────────────────────────────────────────────
 
-type PowerUnit = 'kW' | 'W' | 'auto';
+export type PowerUnit = 'kW' | 'W' | 'auto';
 
-function normalizePowerUnit(v: unknown): PowerUnit {
+export function normalizePowerUnit(v: unknown): PowerUnit {
     return v === 'W' || v === 'auto' ? v : 'kW';
 }
 
@@ -46,7 +46,7 @@ function normalizePowerUnit(v: unknown): PowerUnit {
  * and a locale-grouped "1.234 W" next to "1.2 kW" would read as the same number.
  * `auto` compares the rounded value, so 999.6 W shows "1.0 kW", not "1000 W".
  */
-function formatPower(w: number, unit: PowerUnit): string {
+export function formatPower(w: number, unit: PowerUnit): string {
     const rounded = Math.round(w);
     if (unit === 'W' || (unit === 'auto' && Math.abs(rounded) < 1000)) {
         return `${rounded} W`;
@@ -82,7 +82,7 @@ function fmtSoc(v: number): string {
 // only as JSON objects like {"power":-9.2,...}. Extract the numeric power from a
 // value that may be a plain number, a JSON object string, or a numeric string.
 // Since adapter 0.2.9 the JSON keys are capitalized (`Power`), so accept both.
-function parsePower(raw: unknown): number | null {
+export function parsePower(raw: unknown): number | null {
     if (raw == null) return null;
     if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
     const str = String(raw).trim();
@@ -145,7 +145,7 @@ export interface EnergyInstance {
  * One query for all instances, filtered here: a query per candidate adapter would
  * be twenty round-trips for a list that is usually two entries long.
  */
-function useEnergyInstances(): EnergyInstance[] | null {
+export function useEnergyInstances(): EnergyInstance[] | null {
     const [instances, setInstances] = useState<EnergyInstance[] | null>(null);
 
     useEffect(() => {
@@ -192,7 +192,7 @@ function useEnergyInstances(): EnergyInstance[] | null {
  * type, because evcc keeps some values as JSON strings. One object-view range query
  * over the instance; the caller narrows it down to numbers for the scoring.
  */
-async function readInstanceObjects(instance: string): Promise<CandidateState[]> {
+export async function readInstanceObjects(instance: string): Promise<CandidateState[]> {
     const res = await getObjectViewDirect('state', `${instance}.`, `${instance}.${KEY_END}`);
     return (res.rows ?? [])
         .filter((row) => String(row.id ?? '').startsWith(`${instance}.`))
@@ -249,7 +249,7 @@ function usePowerFactor(id: string): number {
 }
 
 /** usePowerFactor for a list of datapoints (the energy bar's consumers), by id. */
-function usePowerFactors(ids: string[]): Record<string, number> {
+export function usePowerFactors(ids: string[]): Record<string, number> {
     const key = ids.join('\u0000');
     const [factors, setFactors] = useState<Record<string, number>>({});
     useEffect(() => {
@@ -280,7 +280,7 @@ function usePowerFactors(ids: string[]): Record<string, number> {
  * App.tsx writes into a scoped <style> — and the theme epoch is what tells us the
  * variables in the DOM have changed (see store/themeEpoch).
  */
-function useCssFontScale(node: HTMLElement | null): number {
+export function useCssFontScale(node: HTMLElement | null): number {
     const epoch = useThemeEpoch();
     const [scale, setScale] = useState(1);
 
@@ -1806,7 +1806,7 @@ function EvccWidgetInner({ config }: WidgetProps) {
         ),
     ];
     const railDiagram = (
-        <EvccFlowDiagram
+        <EnergyFlowDiagram
             nodes={railNodes}
             house={{ power: Math.max(0, site.homePower), lines: [] }}
             fmt={fmtKW}
@@ -2057,7 +2057,7 @@ function EvccWidgetInner({ config }: WidgetProps) {
  * and rebuilds it on each keystroke — the field loses focus and only the first
  * character ever arrives.
  */
-function DpField({
+export function DpField({
     label,
     hint,
     optionKey,
@@ -2130,7 +2130,7 @@ type ImportRow = PowerMeter & { w: number | null };
  * or unit W/kW), largest current draw first — the washing machine that is running
  * right now is the one you recognise.
  */
-function BarConsumerImport({
+export function BarConsumerImport({
     exclude,
     onImport,
     onClose,
@@ -2454,7 +2454,7 @@ function BarConsumersEditor({
  * The five datapoints for `instance`, as option values. evcc by its known paths,
  * everything else — and whatever evcc left open — by scoring what it publishes.
  */
-async function findDatapoints(instance: string): Promise<Partial<Record<EnergySlot, string>>> {
+export async function findDatapoints(instance: string): Promise<Partial<Record<EnergySlot, string>>> {
     const all = await readInstanceObjects(instance);
     const evcc = isEvccInstance(instance);
     const out: Partial<Record<EnergySlot, string>> = evcc

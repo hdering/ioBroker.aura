@@ -330,6 +330,7 @@
     "test:evcc-dps": "node tools/tests/evcc-datapoints.mjs",
     "test:evcc-energy-bar": "node tools/tests/evcc-energy-bar.mjs",
     "test:evcc-rail": "node tools/tests/evcc-rail.mjs",
+    "test:energyflow": "node tools/tests/energyflow-widget.mjs",
     "test:evcc-source": "node tools/tests/evcc-source-picker.mjs",
     "test:energy-sources": "node tools/tests/energy-sources.mjs",
     "test:boot-splash": "node tools/tests/boot-splash-offline.mjs",

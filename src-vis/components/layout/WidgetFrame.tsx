@@ -302,6 +302,7 @@ import {
 } from '../widgets/CalendarWidget';
 import { EChartConfig } from '../config/EChartConfig';
 import { EvccConfig } from '../widgets/EvccWidget';
+import { EnergyFlowConfig } from '../config/EnergyFlowConfig';
 
 import { customOptionsFromLayout, hasCustomGridPreset } from '../../utils/customGridPresets';
 import { hasStatusBadges } from '../../utils/customGridPresets/common';
@@ -583,6 +584,7 @@ const SECTIONED_EDIT_TYPES = new Set<WidgetType>([
     'echart',
     'energiebilanz',
     'payback',
+    'energyflow',
     'evcc',
     'historytable',
     'scenes',
@@ -622,6 +624,7 @@ const NO_MAIN_DP_TYPES = new Set<WidgetType>([
     'devicecard',
     'button',
     'evcc',
+    'energyflow',
     'echart',
     'weather',
     'camera',
@@ -12881,6 +12884,9 @@ function WidgetFrameInner({
                                 <PaybackConfig config={config} onConfigChange={onConfigChange} />
                             )}
                             {config.type === 'evcc' && <EvccConfig config={config} onConfigChange={onConfigChange} />}
+                            {config.type === 'energyflow' && (
+                                <EnergyFlowConfig config={config} onConfigChange={onConfigChange} />
+                            )}
 
                             {config.type === 'alarm' && <AlarmConfig config={config} onConfigChange={onConfigChange} />}
 

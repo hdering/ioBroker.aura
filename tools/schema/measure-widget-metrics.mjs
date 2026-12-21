@@ -1330,6 +1330,7 @@ const SKIP = {
     trash: 'Zeilen entstehen erst zur Laufzeit',
     trashSchedule: 'Zeilen entstehen erst zur Laufzeit',
     evcc: 'Inhalt kommt aus einer evcc-Instanz',
+    energyflow: 'Höhe folgt der Zahl der Knoten je Seite (links/rechts gestapelt); bei zu wenig Breite wird gleichmäßig verkleinert, der Rest scrollt',
     echartsPreset: 'rendert ein gespeichertes eCharts-Preset',
     timer: 'Zeilen entstehen erst zur Laufzeit',
     alarm: 'Zeilen entstehen erst zur Laufzeit',

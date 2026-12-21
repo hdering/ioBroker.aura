@@ -158,9 +158,16 @@ export function layoutFlow(nodes: FlowNodeBox[], width: number, base: FlowGeomet
     const topH = top.length ? topAbove + 2 * g.r + maxOf(top, (n) => n.below * k) : 0;
     const bottomAbove = maxOf(bottom, (n) => n.above * k);
     const bottomH = bottom.length ? bottomAbove + 2 * g.r + maxOf(bottom, (n) => n.below * k) : 0;
-    const stack = (list: FlowNodeBox[]) =>
-        list.reduce((s, n) => s + cellH(n), 0) + Math.max(0, list.length - 1) * g.gap;
-    const middleH = Math.max(stack(left), stack(right), 2 * g.houseR + 2 * g.busGap);
+    // Left and right columns are laid out around the house's centre line: the
+    // circles sit at an even pitch, symmetric to it, so a single node lies exactly
+    // on it and its line runs straight — centring the whole cell (text above and
+    // below differ) put a small jog into the line.
+    const pitch = (list: FlowNodeBox[]) => maxOf(list, cellH) + g.gap;
+    const halfSpan = (list: FlowNodeBox[]) =>
+        list.length
+            ? ((list.length - 1) / 2) * pitch(list) + g.r + maxOf(list, (n) => Math.max(n.above, n.below) * k)
+            : 0;
+    const middleH = Math.max(2 * halfSpan(left), 2 * halfSpan(right), 2 * g.houseR + 2 * g.busGap);
 
     const mTop = top.length ? topH + 2 * g.busGap : 0;
     const mBottom = mTop + middleH;
@@ -211,14 +218,9 @@ export function layoutFlow(nodes: FlowNodeBox[], width: number, base: FlowGeomet
 
     // Left and right: stacked, spread evenly over the middle band.
     const column = (list: FlowNodeBox[], x: number, busX: number, dir: 1 | -1) => {
-        // Nodes differ in height (one or two value lines): stack them, and share
-        // whatever the band has left over evenly around them.
-        const free = middleH - list.reduce((s, n) => s + cellH(n), 0);
-        const space = free / Math.max(1, list.length);
-        let cursor = mTop + space / 2;
-        list.forEach((n) => {
-            const y = cursor + n.above * k + g.r;
-            cursor += cellH(n) + space;
+        const step = pitch(list);
+        list.forEach((n, i) => {
+            const y = cy + (i - (list.length - 1) / 2) * step;
             add(n, x, y, [
                 [x + dir * g.r, y],
                 [busX, y],
