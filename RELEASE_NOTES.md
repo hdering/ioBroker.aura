@@ -20,3 +20,4 @@
 - feat: Fill tab - new option "Keep edge margin": the widget keeps the margin the other tabs have around their widgets instead of running edge to edge up to the menu, adjustable in px; also in fullscreen popups (#1119)
 - fix: Timer, countdown and announcement actions are now logged at debug level instead of info, so routine switching no longer fills the log
 - fix: Batteries - X-Sense detectors (xsense adapter) are now recognised by their model, so their battery type is filled in automatically; each detector is its own device instead of all of them being grouped under the base station (#1120)
+- feat: Map - a track from the history can now come from two separate datapoints for latitude and longitude (places, Life360, vehicle adapters), no helper script needed; values written within 2 s make one point, and a value that did not change keeps its last reading (#1121)

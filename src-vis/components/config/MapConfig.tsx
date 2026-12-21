@@ -39,9 +39,12 @@ interface Props {
     onPickMarkerDp: (idx: number, field: 'jsonDp' | 'latDp' | 'lonDp') => void;
     /** Opens the shared datapoint picker for a quick-access chip's lat/lon/json field. */
     onPickQuickViewDp: (idx: number, field: 'jsonDp' | 'latDp' | 'lonDp') => void;
-    /** Opens the shared datapoint picker for a line's datapoint. */
-    onPickLineDp: (idx: number) => void;
+    /** Opens the shared datapoint picker for a line's datapoint (or its lat/lon DP, #1121). */
+    onPickLineDp: (idx: number, field?: 'dp' | 'latDp' | 'lonDp') => void;
 }
+
+/** History line on separate latitude/longitude DPs (#1121) — also while one of them is still empty. */
+const lineSplit = (l: MapLine) => l.latDp !== undefined || l.lonDp !== undefined;
 
 const LINE_SOURCES: { value: MapLineSource; labelKey: TranslationKey }[] = [
     { value: 'route', labelKey: 'cfg.map.line.route' },
@@ -841,66 +844,136 @@ export function MapConfig({ config, onConfigChange, onPickMarkerDp, onPickQuickV
 
                                                     {(l.source === 'json' || l.source === 'history') && (
                                                         <>
-                                                            <DpField
-                                                                value={l.dp ?? ''}
-                                                                placeholder={
-                                                                    l.source === 'json'
-                                                                        ? t('cfg.map.lineJsonDpPh')
-                                                                        : t('cfg.map.lineHistoryDpPh')
-                                                                }
-                                                                onChange={(v) => patchLine(idx, { dp: v || undefined })}
-                                                                onPick={() => onPickLineDp(idx)}
-                                                            />
-                                                            <p
-                                                                className="text-[10px]"
-                                                                style={{ color: 'var(--text-secondary)', opacity: 0.6 }}
-                                                            >
-                                                                {l.source === 'json'
-                                                                    ? t('cfg.map.lineJsonHint', {
-                                                                          v: '{ "lat", "lon", "timestamp", "speed", "accuracy" }',
-                                                                      })
-                                                                    : t('cfg.map.lineHistoryHint')}
-                                                            </p>
-                                                            {l.source === 'json' && (
-                                                                <input
-                                                                    type="text"
-                                                                    value={l.pointsPath ?? ''}
+                                                            {l.source === 'history' && (
+                                                                <select
+                                                                    value={lineSplit(l) ? 'latlon' : 'json'}
                                                                     onChange={(e) =>
-                                                                        patchLine(idx, {
-                                                                            pointsPath: e.target.value || undefined,
-                                                                        })
+                                                                        patchLine(
+                                                                            idx,
+                                                                            e.target.value === 'latlon'
+                                                                                ? {
+                                                                                      latDp: l.latDp ?? '',
+                                                                                      lonDp: l.lonDp ?? '',
+                                                                                  }
+                                                                                : {
+                                                                                      latDp: undefined,
+                                                                                      lonDp: undefined,
+                                                                                  },
+                                                                        )
                                                                     }
-                                                                    placeholder={t('cfg.map.pointsPathPh')}
-                                                                    className={`${iCls} font-mono`}
+                                                                    className={iCls}
                                                                     style={iSty}
-                                                                />
+                                                                >
+                                                                    <option value="json">
+                                                                        {t('cfg.map.mode.json')}
+                                                                    </option>
+                                                                    <option value="latlon">
+                                                                        {t('cfg.map.mode.latlon')}
+                                                                    </option>
+                                                                </select>
                                                             )}
-                                                            <div className="grid grid-cols-2 gap-1">
-                                                                <input
-                                                                    type="text"
-                                                                    value={l.latPath ?? ''}
-                                                                    onChange={(e) =>
-                                                                        patchLine(idx, {
-                                                                            latPath: e.target.value || undefined,
-                                                                        })
-                                                                    }
-                                                                    placeholder={t('cfg.map.latPathPh')}
-                                                                    className={`${iCls} font-mono`}
-                                                                    style={iSty}
-                                                                />
-                                                                <input
-                                                                    type="text"
-                                                                    value={l.lonPath ?? ''}
-                                                                    onChange={(e) =>
-                                                                        patchLine(idx, {
-                                                                            lonPath: e.target.value || undefined,
-                                                                        })
-                                                                    }
-                                                                    placeholder={t('cfg.map.lonPathPh')}
-                                                                    className={`${iCls} font-mono`}
-                                                                    style={iSty}
-                                                                />
-                                                            </div>
+                                                            {l.source === 'history' && lineSplit(l) ? (
+                                                                <>
+                                                                    <div className="grid grid-cols-1 gap-1">
+                                                                        <DpField
+                                                                            value={l.latDp ?? ''}
+                                                                            placeholder={t('cfg.map.latDpPh')}
+                                                                            onChange={(v) =>
+                                                                                patchLine(idx, { latDp: v })
+                                                                            }
+                                                                            onPick={() => onPickLineDp(idx, 'latDp')}
+                                                                        />
+                                                                        <DpField
+                                                                            value={l.lonDp ?? ''}
+                                                                            placeholder={t('cfg.map.lonDpPh')}
+                                                                            onChange={(v) =>
+                                                                                patchLine(idx, { lonDp: v })
+                                                                            }
+                                                                            onPick={() => onPickLineDp(idx, 'lonDp')}
+                                                                        />
+                                                                    </div>
+                                                                    <p
+                                                                        className="text-[10px]"
+                                                                        style={{
+                                                                            color: 'var(--text-secondary)',
+                                                                            opacity: 0.6,
+                                                                        }}
+                                                                    >
+                                                                        {t('cfg.map.lineHistoryLatLonHint')}
+                                                                    </p>
+                                                                </>
+                                                            ) : (
+                                                                <>
+                                                                    <DpField
+                                                                        value={l.dp ?? ''}
+                                                                        placeholder={
+                                                                            l.source === 'json'
+                                                                                ? t('cfg.map.lineJsonDpPh')
+                                                                                : t('cfg.map.lineHistoryDpPh')
+                                                                        }
+                                                                        onChange={(v) =>
+                                                                            patchLine(idx, { dp: v || undefined })
+                                                                        }
+                                                                        onPick={() => onPickLineDp(idx)}
+                                                                    />
+                                                                    <p
+                                                                        className="text-[10px]"
+                                                                        style={{
+                                                                            color: 'var(--text-secondary)',
+                                                                            opacity: 0.6,
+                                                                        }}
+                                                                    >
+                                                                        {l.source === 'json'
+                                                                            ? t('cfg.map.lineJsonHint', {
+                                                                                  v: '{ "lat", "lon", "timestamp", "speed", "accuracy" }',
+                                                                              })
+                                                                            : t('cfg.map.lineHistoryHint')}
+                                                                    </p>
+                                                                    {l.source === 'json' && (
+                                                                        <input
+                                                                            type="text"
+                                                                            value={l.pointsPath ?? ''}
+                                                                            onChange={(e) =>
+                                                                                patchLine(idx, {
+                                                                                    pointsPath:
+                                                                                        e.target.value || undefined,
+                                                                                })
+                                                                            }
+                                                                            placeholder={t('cfg.map.pointsPathPh')}
+                                                                            className={`${iCls} font-mono`}
+                                                                            style={iSty}
+                                                                        />
+                                                                    )}
+                                                                    <div className="grid grid-cols-2 gap-1">
+                                                                        <input
+                                                                            type="text"
+                                                                            value={l.latPath ?? ''}
+                                                                            onChange={(e) =>
+                                                                                patchLine(idx, {
+                                                                                    latPath:
+                                                                                        e.target.value || undefined,
+                                                                                })
+                                                                            }
+                                                                            placeholder={t('cfg.map.latPathPh')}
+                                                                            className={`${iCls} font-mono`}
+                                                                            style={iSty}
+                                                                        />
+                                                                        <input
+                                                                            type="text"
+                                                                            value={l.lonPath ?? ''}
+                                                                            onChange={(e) =>
+                                                                                patchLine(idx, {
+                                                                                    lonPath:
+                                                                                        e.target.value || undefined,
+                                                                                })
+                                                                            }
+                                                                            placeholder={t('cfg.map.lonPathPh')}
+                                                                            className={`${iCls} font-mono`}
+                                                                            style={iSty}
+                                                                        />
+                                                                    </div>
+                                                                </>
+                                                            )}
                                                             {l.source === 'history' && (
                                                                 <>
                                                                     <div className="grid grid-cols-2 gap-1">

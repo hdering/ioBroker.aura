@@ -227,6 +227,58 @@ const markers = [
     await page.evaluate(() => window.__auraShot.mockHistory(false));
 }
 
+// ── 5b. Track from separate latitude / longitude DPs (#1121) ────────────────
+{
+    const now = Date.now();
+    const min = 60_000;
+    // Written a few hundred ms apart like places does; before the window one start value each.
+    const lat = [
+        [now - 180 * min, 48.0],
+        [now - 50 * min, 48.1],
+        [now - 40 * min, 48.13],
+        [now - 30 * min, 48.15], // only the latitude changed
+    ];
+    const lon = [
+        [now - 180 * min + 400, 11.4],
+        [now - 50 * min + 600, 11.5],
+        [now - 40 * min + 300, 11.52],
+    ];
+    await page.evaluate(
+        ([la, lo]) => {
+            window.__auraShot.mockObject({
+                'test.0.lat': { common: { custom: { 'history.0': { enabled: true } } } },
+                'test.0.lon': { common: { custom: { 'history.0': { enabled: true } } } },
+            });
+            window.__auraShot.mockHistory({ 'test.0.lat': la, 'test.0.lon': lo });
+        },
+        [lat, lon],
+    );
+    await render(
+        {
+            lines: [
+                {
+                    id: 'll',
+                    source: 'history',
+                    latDp: 'test.0.lat',
+                    lonDp: 'test.0.lon',
+                    historyHours: 2,
+                    showPoints: true,
+                },
+            ],
+        },
+        { 'test.0.lat': 48.2, 'test.0.lon': 11.6 },
+    );
+    await linePath('ll').waitFor({ timeout: 8000 });
+    await page.waitForTimeout(300);
+    // Start position + three fixes (no mixed new-lat/old-lon points) + the live value.
+    check(
+        'lat/lon track: one point per fix + start + live',
+        (await vertexCount('ll')) === 5,
+        String(await vertexCount('ll')),
+    );
+    await page.evaluate(() => window.__auraShot.mockHistory(false));
+}
+
 // ── 6. Info box can be moved or hidden ──────────────────────────────────────
 {
     await render(
@@ -536,6 +588,16 @@ const markers = [
         'history fields appear',
         (await modal.locator('input[placeholder="Positions-DP mit Verlauf"]').count()) === 1 &&
             (await modal.locator('input[placeholder="24"]').count()) === 1,
+    );
+    const splitSel = modal.locator('select').filter({ hasText: 'Zwei DPs (Lat + Lon)' });
+    await splitSel.last().selectOption('latlon');
+    const split = await page.evaluate((wid) => window.__auraShot.widgetOptions(wid), id);
+    check(
+        'history line switches to separate lat/lon DPs (#1121)',
+        split?.lines?.[0]?.latDp === '' &&
+            (await modal.locator('input[placeholder="Latitude-DP"]').count()) >= 1 &&
+            (await modal.locator('input[placeholder="Positions-DP mit Verlauf"]').count()) === 0,
+        JSON.stringify(split?.lines?.[0]),
     );
     check('no tile-server fields for preset maps', (await modal.locator('[data-aura-map-custom-tiles]').count()) === 0);
     await page.keyboard.press('Escape');

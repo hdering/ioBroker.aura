@@ -7052,6 +7052,7 @@ function WidgetFrameInner({
         field: 'latDp',
     });
     const [mapLinePickerIdx, setMapLinePickerIdx] = useState(0);
+    const [mapLinePickerField, setMapLinePickerField] = useState<'dp' | 'latDp' | 'lonDp'>('dp');
     const [mapQuickViewPicker, setMapQuickViewPicker] = useState<{ idx: number; field: 'jsonDp' | 'latDp' | 'lonDp' }>({
         idx: 0,
         field: 'latDp',
@@ -13930,8 +13931,9 @@ function WidgetFrameInner({
                                         setMapQuickViewPicker({ idx, field });
                                         setPickerTarget('map_quickview');
                                     }}
-                                    onPickLineDp={(idx) => {
+                                    onPickLineDp={(idx, field = 'dp') => {
                                         setMapLinePickerIdx(idx);
+                                        setMapLinePickerField(field);
                                         setPickerTarget('map_line');
                                     }}
                                 />
@@ -22368,7 +22370,11 @@ function WidgetFrameInner({
                                     ] as string) ?? ''
                                 );
                             case 'map_line':
-                                return at<{ dp?: string }>('lines', mapLinePickerIdx)?.dp ?? '';
+                                return (
+                                    (at<Record<string, unknown>>('lines', mapLinePickerIdx)?.[
+                                        mapLinePickerField
+                                    ] as string) ?? ''
+                                );
                             case 'weather_adapterPath':
                                 return (opts.adapterLocationPath as string) ?? '';
                             case 'mp_dp':
@@ -22639,7 +22645,7 @@ function WidgetFrameInner({
                         } else if (pickerTarget === 'map_line') {
                             const ln = [...((config.options?.lines as Array<Record<string, unknown>>) ?? [])];
                             if (ln[mapLinePickerIdx]) {
-                                ln[mapLinePickerIdx] = { ...ln[mapLinePickerIdx], dp: id };
+                                ln[mapLinePickerIdx] = { ...ln[mapLinePickerIdx], [mapLinePickerField]: id };
                                 onConfigChange({ ...config, options: { ...config.options, lines: ln } });
                             }
                         } else if (pickerTarget === 'sl_action') {

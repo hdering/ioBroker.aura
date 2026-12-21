@@ -7419,6 +7419,8 @@ export const de = {
     'cfg.map.lineHistoryDpPh': 'Positions-DP mit Verlauf',
     'cfg.map.lineHistoryHint':
         'DP mit Position als JSON-Objekt oder "lat,lon" und aktivem History-/InfluxDB-/SQL-Adapter.',
+    'cfg.map.lineHistoryLatLonHint':
+        'Beide DPs brauchen einen aktiven History-/InfluxDB-/SQL-Adapter. Werte, die innerhalb von 2 s geschrieben werden, ergeben einen Punkt.',
     'cfg.map.lineInfo': 'Infokasten mit Länge',
     'cfg.map.lineInfoOff': 'Ausblenden',
     'cfg.map.lineJsonDpPh': 'DP mit Punkteliste (JSON)',

@@ -7345,6 +7345,8 @@ export const en: Record<TranslationKey, string> = {
     'cfg.map.lineHistoryDpPh': 'Position DP with history',
     'cfg.map.lineHistoryHint':
         'DP with the position as JSON object or "lat,lon" and an active history/InfluxDB/SQL adapter.',
+    'cfg.map.lineHistoryLatLonHint':
+        'Both DPs need an active history/InfluxDB/SQL adapter. Values written within 2 s of each other make one point.',
     'cfg.map.lineInfo': 'Info box with length',
     'cfg.map.lineInfoOff': 'Hide',
     'cfg.map.lineJsonDpPh': 'DP with point list (JSON)',

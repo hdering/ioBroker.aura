@@ -14,7 +14,13 @@ import {
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { useDatapoint } from '../../hooks/useDatapoint';
-import { getHistoryDirect, getObjectDirect, isHistoryStubbed, useIoBroker } from '../../hooks/useIoBroker';
+import {
+    getHistoryDirect,
+    getObjectDirect,
+    isHistoryStubbed,
+    useIoBroker,
+    type HistoryEntry,
+} from '../../hooks/useIoBroker';
 import { detectHistoryAdapters } from '../../hooks/useChartHistory';
 import { useChartNav } from '../../hooks/useChartNav';
 import { useT, type Language, type TranslationKey } from '../../i18n';
@@ -49,6 +55,8 @@ import {
     fetchRoute,
     formatDuration,
     historyToTrack,
+    liveLatLonPoint,
+    mergeLatLonHistory,
     parseTrack,
     routeKey,
     simplifyTrack,
@@ -111,6 +119,11 @@ export interface MapLine {
     profile?: RouteProfile;
     /** json: DP holding the points list; history: the position DP whose history is drawn. */
     dp?: string;
+    /** history: separate latitude / longitude DPs instead of `dp` (places, Life360, …; #1121).
+     *  Readings within 2 s of each other form one point; a coordinate missing from a fix keeps
+     *  its last value. Both set → `dp` is ignored. */
+    latDp?: string;
+    lonDp?: string;
     /** json: path to the points array inside the DP value (auto-detected when empty). */
     pointsPath?: string;
     /** json/history: key of the latitude inside each point (auto-detected when empty). */
@@ -542,15 +555,26 @@ function historyChunks(start: number, end: number): NavWindow[] {
     return out;
 }
 
+/** Last reading before a window is looked for this far back (split lat/lon DPs, #1121). */
+const LATLON_LOOKBACK_MS = 30 * 86_400_000;
+
 /** History of a position DP as track points, plus the live value appended. With a
  *  window from the range chips / paging bar that window is read (a day at a time when it is
- *  longer); the live value only belongs to a window that reaches now. */
+ *  longer); the live value only belongs to a window that reaches now. With `latDp`/`lonDp`
+ *  instead of `dp` both histories are read and merged into fixes (#1121). */
 function useHistoryTrack(line: MapLine, enabled: boolean, win: TrackWindow | null): TrackPoint[] {
     const { connected: socketConnected } = useIoBroker();
     // A stubbed history (screenshot harness) counts as connected, like the history table.
     const connected = socketConnected || isHistoryStubbed();
-    const dp = enabled ? (line.dp ?? '').trim() : '';
+    const latDp = enabled ? (line.latDp ?? '').trim() : '';
+    const lonDp = enabled ? (line.lonDp ?? '').trim() : '';
+    const split = !!latDp && !!lonDp;
+    const dp = enabled && !split ? (line.dp ?? '').trim() : '';
+    /** The DP the logging adapter is detected on and the refresh hangs on. */
+    const mainDp = split ? latDp : dp;
     const live = useDatapoint(dp);
+    const liveLat = useDatapoint(latDp);
+    const liveLon = useDatapoint(lonDp);
     const [detected, setDetected] = useState<string | undefined>();
     const [rows, setRows] = useState<TrackPoint[]>([]);
     const [tick, setTick] = useState(0);
@@ -563,11 +587,12 @@ function useHistoryTrack(line: MapLine, enabled: boolean, win: TrackWindow | nul
     const isLive = fixedEnd === undefined || fixedEnd > Date.now();
     // Whole past days do not change — re-reading a live week only fetches today again.
     const dayCache = useRef(new Map<string, TrackPoint[]>());
+    const rawCache = useRef(new Map<string, HistoryEntry[]>());
 
     useEffect(() => {
-        if (!dp || line.historyInstance) return;
+        if (!mainDp || line.historyInstance) return;
         let cancelled = false;
-        void getObjectDirect(dp).then((obj) => {
+        void getObjectDirect(mainDp).then((obj) => {
             if (cancelled) return;
             const custom = obj?.common?.custom as Record<string, { enabled?: boolean }> | undefined;
             setDetected(custom ? detectHistoryAdapters(custom)[0]?.instance : undefined);
@@ -575,17 +600,17 @@ function useHistoryTrack(line: MapLine, enabled: boolean, win: TrackWindow | nul
         return () => {
             cancelled = true;
         };
-    }, [dp, line.historyInstance]);
+    }, [mainDp, line.historyInstance]);
 
     useEffect(() => {
         // A past day is complete — only a live window needs re-reading.
-        if (!dp || !isLive) return;
+        if (!mainDp || !isLive) return;
         const id = globalThis.setInterval(() => setTick((n) => n + 1), HISTORY_REFRESH_MS);
         return () => clearInterval(id);
-    }, [dp, isLive]);
+    }, [mainDp, isLive]);
 
     useEffect(() => {
-        if (!dp || !instance || !connected) {
+        if (!mainDp || !instance || !connected) {
             setRows([]);
             return;
         }
@@ -597,14 +622,9 @@ function useHistoryTrack(line: MapLine, enabled: boolean, win: TrackWindow | nul
             start: now - hours * 3_600_000,
             end: now,
         };
-        const cache = dayCache.current;
-        const keyOf = (c: NavWindow) =>
-            `${dp}|${instance}|${line.latPath ?? ''}|${line.lonPath ?? ''}|${c.start}|${c.end}`;
-        const read = async (c: NavWindow): Promise<TrackPoint[]> => {
-            const key = keyOf(c);
-            const hit = cache.get(key);
-            if (hit) return hit;
-            const entries = await getHistoryDirect(dp, {
+        const complete = (c: NavWindow) => c.end - c.start >= 23 * 3_600_000 && c.end <= now;
+        const query = (id: string, c: NavWindow) =>
+            getHistoryDirect(id, {
                 instance,
                 start: c.start,
                 end: c.end,
@@ -613,36 +633,106 @@ function useHistoryTrack(line: MapLine, enabled: boolean, win: TrackWindow | nul
                 returnNewestEntries: true,
                 removeBorderValues: true,
             });
-            const pts = historyToTrack(entries, line.latPath, line.lonPath);
+        const cache = dayCache.current;
+        const raw = rawCache.current;
+        const keyOf = (c: NavWindow) =>
+            `${dp}|${instance}|${line.latPath ?? ''}|${line.lonPath ?? ''}|${c.start}|${c.end}`;
+        const read = async (c: NavWindow): Promise<TrackPoint[]> => {
+            const key = keyOf(c);
+            const hit = cache.get(key);
+            if (hit) return hit;
+            const pts = historyToTrack(await query(dp, c), line.latPath, line.lonPath);
             // Only a whole day that is over can be kept; today's keeps growing.
-            if (c.end - c.start >= 23 * 3_600_000 && c.end <= now) cache.set(key, pts);
+            if (complete(c)) cache.set(key, pts);
             return pts;
         };
+        // Split DPs: raw readings per DP and day — a fix can span midnight, so they are
+        // merged over the whole window, not day by day.
+        const readRaw = async (id: string, c: NavWindow): Promise<HistoryEntry[]> => {
+            const key = `${id}|${instance}|${c.start}|${c.end}`;
+            const hit = raw.get(key);
+            if (hit) return hit;
+            const entries = await query(id, c);
+            if (complete(c)) raw.set(key, entries);
+            return entries;
+        };
+        // The last reading of a DP before the window, so the first point has both coordinates.
+        const before = (id: string) =>
+            getHistoryDirect(id, {
+                instance,
+                start: w.start - LATLON_LOOKBACK_MS,
+                end: w.start,
+                count: 1,
+                aggregate: 'none',
+                returnNewestEntries: true,
+                removeBorderValues: true,
+            });
         void (async () => {
             const chunks = historyChunks(w.start, w.end);
+            const jobs: (() => Promise<unknown>)[] = [];
             const parts: TrackPoint[][] = new Array(chunks.length);
+            const latParts: HistoryEntry[][] = new Array(chunks.length + 1);
+            const lonParts: HistoryEntry[][] = new Array(chunks.length + 1);
+            if (split) {
+                jobs.push(async () => (latParts[0] = await before(latDp)));
+                jobs.push(async () => (lonParts[0] = await before(lonDp)));
+                chunks.forEach((c, i) => {
+                    jobs.push(async () => (latParts[i + 1] = await readRaw(latDp, c)));
+                    jobs.push(async () => (lonParts[i + 1] = await readRaw(lonDp, c)));
+                });
+            } else {
+                chunks.forEach((c, i) => jobs.push(async () => (parts[i] = await read(c))));
+            }
             let next = 0;
             const worker = async () => {
-                while (!cancelled && next < chunks.length) {
-                    const i = next++;
-                    parts[i] = await read(chunks[i]);
-                }
+                while (!cancelled && next < jobs.length) await jobs[next++]();
             };
-            await Promise.all(Array.from({ length: Math.min(HISTORY_PARALLEL, chunks.length) }, worker));
-            if (!cancelled) setRows(parts.length === 1 ? parts[0] : parts.flat());
+            await Promise.all(Array.from({ length: Math.min(HISTORY_PARALLEL, jobs.length) }, worker));
+            if (cancelled) return;
+            if (split) {
+                // Of the readings before the window only the position at its start is kept.
+                const merged = mergeLatLonHistory(latParts.flat(), lonParts.flat());
+                const first = merged.findIndex((p) => p.ts === undefined || p.ts >= w.start);
+                const from = first < 0 ? merged.length - 1 : Math.max(0, first - 1);
+                setRows(from > 0 ? merged.slice(from) : merged);
+            } else setRows(parts.length === 1 ? parts[0] : parts.flat());
         })();
         return () => {
             cancelled = true;
         };
-    }, [dp, instance, connected, hours, line.latPath, line.lonPath, tick, fixedStart, fixedEnd, spanValue, spanUnit]);
+    }, [
+        dp,
+        split,
+        latDp,
+        lonDp,
+        mainDp,
+        instance,
+        connected,
+        hours,
+        line.latPath,
+        line.lonPath,
+        tick,
+        fixedStart,
+        fixedEnd,
+        spanValue,
+        spanUnit,
+    ]);
 
     const liveVal = live.state?.val;
     const liveTs = live.state?.ts;
+    const latVal = liveLat.state?.val;
+    const latTs = liveLat.state?.ts;
+    const lonVal = liveLon.state?.val;
+    const lonTs = liveLon.state?.ts;
     return useMemo(() => {
-        if (liveVal == null || !isLive) return rows;
+        if (!isLive) return rows;
+        if (split) {
+            return appendLivePoint(rows, liveLatLonPoint({ ts: latTs, val: latVal }, { ts: lonTs, val: lonVal }));
+        }
+        if (liveVal == null) return rows;
         const [p] = historyToTrack([{ ts: liveTs ?? Date.now(), val: liveVal }], line.latPath, line.lonPath);
         return appendLivePoint(rows, p ?? null);
-    }, [rows, liveVal, liveTs, isLive, line.latPath, line.lonPath]);
+    }, [rows, split, liveVal, liveTs, latVal, latTs, lonVal, lonTs, isLive, line.latPath, line.lonPath]);
 }
 
 function sameInfo(a: LineInfo | undefined, b: LineInfo): boolean {

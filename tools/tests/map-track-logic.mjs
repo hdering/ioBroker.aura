@@ -114,6 +114,77 @@ const check = (name, ok, detail = '') => {
     check('older point not appended', m.appendLivePoint(t, { pos: [9, 9], ts: 10 }).length === 4);
 }
 
+// ── mergeLatLonHistory: separate lat/lon DPs (#1121) ──────────────────────────
+{
+    // Start values from before the window, then three fixes written a few hundred ms apart.
+    const lat = [
+        { ts: 0, val: 50.0 },
+        { ts: 10_000, val: 50.1 },
+        { ts: 20_000, val: 50.2 },
+        { ts: 40_000, val: 50.4 }, // only the latitude changed (recorded on change)
+    ];
+    const lon = [
+        { ts: 500, val: 8.0 },
+        { ts: 10_800, val: 8.1 },
+        { ts: 21_500, val: '8,2' },
+    ];
+    const t = m.mergeLatLonHistory(lat, lon);
+    const pos = t.map((p) => p.pos.join('/')).join(' ');
+    check('lat/lon written apart become one fix each, no mixed point', pos === '50/8 50.1/8.1 50.2/8.2 50.4/8.2', pos);
+    check(
+        'fix carries the time of its last reading',
+        t[1].ts === 10_800 && t[2].ts === 21_500,
+        `${t[1].ts}/${t[2].ts}`,
+    );
+    check('only latitude changed: longitude keeps its last value', t[3].pos[1] === 8.2 && t[3].ts === 40_000);
+
+    // The same coordinate twice inside the window closes the fix (the other did not change).
+    const fast = m.mergeLatLonHistory(
+        [
+            { ts: 0, val: 1 },
+            { ts: 900, val: 2 },
+        ],
+        [{ ts: 100, val: 10 }],
+    );
+    check('repeated coordinate inside the window starts a new fix', fast.length === 2, JSON.stringify(fast));
+
+    // Nothing before both are known.
+    const late = m.mergeLatLonHistory(
+        [
+            { ts: 0, val: 1 },
+            { ts: 5000, val: 2 },
+        ],
+        [{ ts: 9000, val: 3 }],
+    );
+    check('no point until both coordinates are known', late.length === 1 && late[0].pos.join() === '2,3');
+
+    const bad = m.mergeLatLonHistory(
+        [
+            { ts: 0, val: null },
+            { ts: 1, val: 999 },
+            { ts: 2, val: 'x' },
+        ],
+        [{ ts: 0, val: 8 }],
+    );
+    check('invalid and out-of-range readings dropped', bad.length === 0);
+
+    const parked = m.mergeLatLonHistory(
+        [0, 60_000, 120_000, 180_000].map((ts) => ({ ts, val: 50 })),
+        [0, 60_000, 120_000, 180_000].map((ts) => ({ ts: ts + 300, val: 8 })),
+    );
+    check('parked: run kept as its two ends', parked.length === 2 && parked[1].ts === 180_300, JSON.stringify(parked));
+
+    // Live point from the current values.
+    const now = 100_000;
+    const ok = m.liveLatLonPoint({ ts: 99_000, val: 50.5 }, { ts: 99_400, val: 8.5 }, now);
+    check('live point from both DPs', ok && ok.pos.join() === '50.5,8.5' && ok.ts === 99_400);
+    const pending = m.liveLatLonPoint({ ts: 99_900, val: 50.6 }, { ts: 60_000, val: 8.5 }, now);
+    check('live point waits while the other coordinate is still due', pending === null);
+    const settled = m.liveLatLonPoint({ ts: 90_000, val: 50.6 }, { ts: 60_000, val: 8.5 }, now);
+    check('live point after the window keeps the unchanged coordinate', settled && settled.pos.join() === '50.6,8.5');
+    check('live point needs both values', m.liveLatLonPoint({ ts: 1, val: 50 }, { ts: 1, val: null }, now) === null);
+}
+
 // ── day window ──────────────────────────────────────────────────────────────
 {
     const now = new Date(2026, 8, 8, 15, 30).getTime();
