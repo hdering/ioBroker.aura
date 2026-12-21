@@ -7498,6 +7498,14 @@
         "valueOffset": {
           "type": "number",
           "description": "Added after valueFactor (see there). Cancels out with 'delta'/'consumption'."
+        },
+        "signPart": {
+          "type": "string",
+          "enum": [
+            "positive",
+            "negative"
+          ],
+          "description": "Only one direction of a signed power datapoint: 'positive' keeps the part above 0, 'negative' the part below 0 as a positive number, everything else counts 0. Splits one grid or battery reading into import/export or discharge/charge without a script. Applied to each reading (after valueFactor), so 'sum'/'average' over a range work too; meters ('delta'/'consumption') ignore it."
         }
       }
     },

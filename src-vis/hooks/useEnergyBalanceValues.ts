@@ -58,6 +58,14 @@ export interface EnergyEntry {
     valueFactor?: number;
     /** Added after valueFactor (see there). Cancels out with 'delta'/'consumption'. */
     valueOffset?: number;
+    /**
+     * Only one direction of a signed power datapoint: 'positive' keeps the part above 0, 'negative'
+     * the part below 0 as a positive number, everything else counts 0. Splits one grid or battery
+     * reading into import/export or discharge/charge without a script. Applied to each reading
+     * (after valueFactor), so 'sum'/'average' over a range work too; meters ('delta'/'consumption')
+     * ignore it.
+     */
+    signPart?: 'positive' | 'negative';
 }
 
 /**
@@ -67,7 +75,9 @@ export interface EnergyEntry {
  */
 function entryReading(e: EnergyEntry, raw: number, counter: boolean): number {
     const factor = counter ? transformMagnitude(e.valueFactor) : e.valueFactor;
-    return applyValueTransform(raw, factor, e.valueOffset) as number;
+    const v = applyValueTransform(raw, factor, e.valueOffset) as number;
+    if (counter || !e.signPart) return v;
+    return e.signPart === 'negative' ? Math.max(0, -v) : Math.max(0, v);
 }
 
 /**
@@ -179,6 +189,7 @@ export function useEnergyBalanceValues(
             e.aggregate ?? 'last',
             e.valueFactor,
             e.valueOffset,
+            e.signPart,
         ]),
     );
     const rangeMs =

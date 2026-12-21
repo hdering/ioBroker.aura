@@ -7224,6 +7224,10 @@ export const en: Record<TranslationKey, string> = {
     'cfg.energy.bindingsHint':
         'Group title, label and remainder label understand bindings like the HTML widget, e.g. a date from a datapoint:',
     'cfg.energy.bindingsTitle': 'Bindings allowed, e.g. {0_userdata.0.Datum;date(DD.MM.)}',
+    'cfg.energy.signPart': 'Sign',
+    'cfg.energy.signPartAll': 'whole value',
+    'cfg.energy.signPartPositive': 'positive part only (e.g. import)',
+    'cfg.energy.signPartNegative': 'negative part only (e.g. export)',
     'cfg.energy.consumptionHint':
         "Sums up the meter's increase over the period. Works for running meters as well as for daily meters that reset to 0 at midnight — “Difference” returns a negative value there.",
     'cfg.energy.dirDown': 'First entry on top (remainder at the bottom)',

@@ -7296,6 +7296,10 @@ export const de = {
     'cfg.energy.bindingsHint':
         'Gruppentitel, Bezeichnung und Rest-Bezeichnung verstehen Bindings wie das HTML-Widget, z. B. ein Datum aus einem Datenpunkt:',
     'cfg.energy.bindingsTitle': 'Bindings erlaubt, z. B. {0_userdata.0.Datum;date(DD.MM.)}',
+    'cfg.energy.signPart': 'Vorzeichen',
+    'cfg.energy.signPartAll': 'ganzer Wert',
+    'cfg.energy.signPartPositive': 'nur positiver Teil (z. B. Bezug)',
+    'cfg.energy.signPartNegative': 'nur negativer Teil (z. B. Einspeisung)',
     'cfg.energy.consumptionHint':
         'Summiert den Zuwachs des Zählers im Zeitraum. Passt für fortlaufende Zähler ebenso wie für Tageszähler, die um Mitternacht auf 0 zurückspringen — „Differenz“ liefert dort einen negativen Wert.',
     'cfg.energy.dirDown': 'Erster Eintrag oben (Rest unten)',
