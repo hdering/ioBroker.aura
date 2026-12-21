@@ -5,6 +5,7 @@ import type { WidgetProps } from '../../types';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
 import { useScaledPx } from '../../contexts/UiScaleContext';
+import { useViewVisible } from '../../contexts/ViewVisibleContext';
 import { useT } from '../../i18n';
 
 function getIoBrokerBase(): string {
@@ -30,6 +31,13 @@ export function EChartsPresetWidget({ config, editMode, onNeedsActionButton }: W
     const iconSize = useScaledPx((opts.iconSize as number) || 20);
     const titleAlign = (opts.titleAlign as string) ?? 'left';
     const WidgetIcon = getWidgetIcon(opts.icon as string | undefined, BarChart2);
+    const keepAlive = (opts.keepAlive as boolean) ?? false;
+    // Visited tabs/sections stay mounted while hidden, and the chart page keeps its
+    // render loop running inside the frame. Without keepAlive the frame is dropped
+    // while out of sight and loads fresh when its view shows again — same rule as
+    // the iframe widget (#65).
+    const viewVisible = useViewVisible();
+    const unloaded = !keepAlive && !viewVisible;
 
     const [autoBase] = useState(getIoBrokerBase);
     const [fullscreen, setFullscreen] = useState(false);
@@ -131,13 +139,15 @@ export function EChartsPresetWidget({ config, editMode, onNeedsActionButton }: W
                     className="aura-widget-value flex-1 overflow-hidden relative min-h-0"
                     style={{ borderRadius: 'inherit' }}
                 >
-                    <iframe
-                        src={url}
-                        title={config.title || 'eCharts'}
-                        className="aura-frame-neutral"
-                        style={{ width: '100%', height: '100%', border: 'none', display: 'block' }}
-                        allow="fullscreen"
-                    />
+                    {!unloaded && (
+                        <iframe
+                            src={url}
+                            title={config.title || 'eCharts'}
+                            className="aura-frame-neutral"
+                            style={{ width: '100%', height: '100%', border: 'none', display: 'block' }}
+                            allow="fullscreen"
+                        />
+                    )}
                     {!editMode && (
                         <button
                             onClick={(e) => {

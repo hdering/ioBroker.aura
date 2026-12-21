@@ -14470,6 +14470,11 @@
           "type": "boolean",
           "default": true
         },
+        "keepAlive": {
+          "type": "boolean",
+          "default": false,
+          "description": "Diagramm beim Tab- und Bereichswechsel geladen lassen. Aus: verborgen wird der Rahmen verworfen und beim Zurückkehren frisch geladen - sonst läuft das Diagramm auf jedem besuchten Tab weiter."
+        },
         "presetId": {
           "type": "string",
           "default": ""

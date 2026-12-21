@@ -2043,6 +2043,12 @@ export const WIDGET_OPTION_NOTES = {
                 'Einheit hinter jedem Wert und der Summe; ein Eintrag kann sie mit eigener unit überschreiben.',
         },
     },
+    echartsPreset: {
+        keepAlive: {
+            description:
+                'Diagramm beim Tab- und Bereichswechsel geladen lassen. Aus: verborgen wird der Rahmen verworfen und beim Zurückkehren frisch geladen - sonst läuft das Diagramm auf jedem besuchten Tab weiter.',
+        },
+    },
     echart: {
         echartMode: {
             description:
