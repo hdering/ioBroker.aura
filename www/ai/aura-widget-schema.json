@@ -5948,7 +5948,69 @@
         },
         "inHome": {
           "type": "boolean",
-          "description": "part of the house consumption (default true): taken out of the house bracket"
+          "description": "part of the house consumption (default true): taken out of the house bracket. Layout bar only"
+        },
+        "side": {
+          "type": "string",
+          "ref": "EvccFlowSide",
+          "description": "layout flow: side of the diagram the device docks on; empty = bottom. Order on a side = order of the list"
+        },
+        "energyDatapoint": {
+          "type": "string",
+          "description": "layout flow: daily energy shown under the device, Wh or kWh (read from common.unit)",
+          "datapoint": true
+        }
+      }
+    },
+    "EvccFlowSide": {
+      "type": "string",
+      "enum": [
+        "top",
+        "bottom",
+        "left",
+        "right"
+      ]
+    },
+    "EvccFlowNode": {
+      "type": "object",
+      "fields": {
+        "node": {
+          "type": "string",
+          "enum": [
+            "pv",
+            "grid",
+            "battery",
+            "home",
+            "lp1",
+            "lp2",
+            "lp3",
+            "lp4",
+            "lp5",
+            "lp6",
+            "lp7",
+            "lp8"
+          ],
+          "required": true,
+          "description": "which node; lpN = evcc loadpoint N"
+        },
+        "side": {
+          "type": "string",
+          "ref": "EvccFlowSide",
+          "description": "empty = default: pv top, grid right, battery left, loadpoints bottom. Ignored for home (always the middle)"
+        },
+        "label": {
+          "type": "string",
+          "description": "own name instead of the default (Solar, Netz, Speicher, the loadpoint title)"
+        },
+        "energyDatapoint": {
+          "type": "string",
+          "description": "daily energy, Wh or kWh (read from common.unit): pv = production, grid = import, battery = charged, home = consumption, loadpoint = charged",
+          "datapoint": true
+        },
+        "energy2Datapoint": {
+          "type": "string",
+          "description": "second daily value, only grid (feed-in) and battery (discharged)",
+          "datapoint": true
         }
       }
     },
@@ -7186,6 +7248,15 @@
           "description": "json: DP holding the points list; history: the position DP whose history is drawn.",
           "datapoint": true
         },
+        "latDp": {
+          "type": "string",
+          "description": "history: separate latitude / longitude DPs instead of `dp` (places, Life360, …; #1121). Readings within 2 s of each other form one point; a coordinate missing from a fix keeps its last value. Both set → `dp` is ignored.",
+          "datapoint": true
+        },
+        "lonDp": {
+          "type": "string",
+          "datapoint": true
+        },
         "pointsPath": {
           "type": "string",
           "description": "json: path to the points array inside the DP value (auto-detected when empty)."
@@ -7489,6 +7560,14 @@
         "valueOffset": {
           "type": "number",
           "description": "Added after valueFactor (see there). Cancels out with 'delta'/'consumption'."
+        },
+        "signPart": {
+          "type": "string",
+          "enum": [
+            "positive",
+            "negative"
+          ],
+          "description": "Only one direction of a signed power datapoint: 'positive' keeps the part above 0, 'negative' the part below 0 as a positive number, everything else counts 0. Splits one grid or battery reading into import/export or discharge/charge without a script. Applied to each reading (after valueFactor), so 'sum'/'average' over a range work too; meters ('delta'/'consumption') ignore it."
         }
       }
     },
@@ -15892,7 +15971,7 @@
             "type": "object",
             "ref": "EvccBarConsumer"
           },
-          "description": "Nur Layout \"bar\": Geräte mit eigener Leistungsmessung (z. B. Messsteckdose) als eigene Klammer unter dem Balken. Mit inHome (Standard true) wird ihre Leistung vom Hausverbrauch abgezogen, weil evccs homePower sie schon enthält."
+          "description": "Geräte mit eigener Leistungsmessung (z. B. Messsteckdose). Layout \"bar\": eigene Klammer unter dem Balken; mit inHome (Standard true) wird ihre Leistung vom Hausverbrauch abgezogen, weil evccs homePower sie schon enthält. Layout \"flow\" (und Zelle flow-diagram im Layout custom): eigener Knoten auf der Seite `side` (Standard unten), Reihenfolge = Listenreihenfolge, optional Tagesenergie aus energyDatapoint."
         },
         "barGroupLoadpoints": {
           "type": "boolean",
@@ -15940,6 +16019,19 @@
           "default": "evcc.0",
           "description": "Objektpfad der evcc-Instanz, z. B. \"evcc.0\"."
         },
+        "flowLoadpointCards": {
+          "type": "boolean",
+          "default": true,
+          "description": "Nur Layout \"flow\" mit evcc-Instanz: Ladepunkt-Karten (Lademodus, Ziel-SoC) unter dem Diagramm anzeigen (Standard true). false = nur das Diagramm."
+        },
+        "flowNodes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "ref": "EvccFlowNode"
+          },
+          "description": "Nur Layout \"flow\" und Zelle flow-diagram: Einstellungen der festen Knoten, ein Eintrag je Knoten, nur wo etwas abweicht. node: pv, grid, battery, home, lp1…lp8. side verschiebt den Knoten (Standard pv oben, grid rechts, battery links, Ladepunkte unten; home ist immer die Mitte), label ersetzt den Namen, energyDatapoint/energy2Datapoint sind Tageszähler in Wh oder kWh (grid: Bezug/Einspeisung, battery: geladen/entladen) — von evcc unabhängig."
+        },
         "flowScale": {
           "type": "number",
           "default": 1,
@@ -15959,7 +16051,7 @@
         "homePowerDatapoint": {
           "type": "string",
           "default": "",
-          "description": "Datenpunkt des Hausverbrauchs; ueberschreibt die Datenquelle (Watt).",
+          "description": "Datenpunkt des Hausverbrauchs; ueberschreibt die Datenquelle (Watt). Leer und keine evcc-Instanz mit homePower: das Widget rechnet PV + Netz + Batterie − Ladepunkte (z. B. Shelly 3EM, der nur das Netz misst).",
           "datapoint": true
         },
         "loadpointCount": {
@@ -20072,6 +20164,14 @@
           "type": "number",
           "description": "Breite des Zeilen-Popups in px."
         },
+        "rowStyle": {
+          "type": "string",
+          "enum": [
+            "plain",
+            "boxed"
+          ],
+          "description": "Look of the rows in the standard layout. 'boxed' draws every row as a rounded box of its own with the icon in a circle, and the boxes share the height the widget has — a short status panel (energy manager, optimiser, battery) instead of a table. Default 'plain'."
+        },
         "showCount": {
           "type": "boolean",
           "default": true,
@@ -20812,7 +20912,7 @@
             "type": "object",
             "ref": "MapLine"
           },
-          "description": "Linien auf der Karte: [{id, source, label?, color?, width?, …}]. source \"route\" = Route entlang der Straßen zwischen zwei Markierungen (fromMarkerId, toMarkerId, profile car|bike|foot; OSRM, Länge + Fahrzeit). source \"json\" = aufgezeichnete Strecke aus einem DP mit Punkteliste (dp, pointsPath?, latPath?, lonPath?; auch GeoJSON; \"name\"/\"lineColor\" im Wert werden übernommen). source \"history\" = Verlauf eines Positions-DPs (dp, historyInstance?, historyHours? Std. Standard 24 – gilt nur ohne rangeChips/dayNav/navGroup/navRangeDp). maxPoints? (json/history, Standard 2000) = höchstens so viele Punkte zeichnen; längere Strecken werden per Douglas-Peucker über den ganzen Zeitraum vereinfacht (Länge und Zeitleiste rechnen mit allen Punkten). Lange Zeiträume liest die Karte tageweise. showPoints zeigt bei json/history einen Punkt je Messung mit Zeit/Tempo/Genauigkeit. markerId (Id aus markers) koppelt eine Markierung an die Linie: mit lineChips blendet der Chip Linie und Markierung gemeinsam aus."
+          "description": "Linien auf der Karte: [{id, source, label?, color?, width?, …}]. source \"route\" = Route entlang der Straßen zwischen zwei Markierungen (fromMarkerId, toMarkerId, profile car|bike|foot; OSRM, Länge + Fahrzeit). source \"json\" = aufgezeichnete Strecke aus einem DP mit Punkteliste (dp, pointsPath?, latPath?, lonPath?; auch GeoJSON; \"name\"/\"lineColor\" im Wert werden übernommen). source \"history\" = Verlauf eines Positions-DPs (dp, historyInstance?, historyHours? Std. Standard 24 – gilt nur ohne rangeChips/dayNav/navGroup/navRangeDp); statt dp auch latDp + lonDp = zwei getrennte Zahl-DPs für Breite und Länge (places, Life360, Fahrzeug-Adapter), beide mit History-Aufzeichnung – Werte innerhalb von 2 s ergeben einen Punkt, fehlt einer, gilt sein letzter Wert. maxPoints? (json/history, Standard 2000) = höchstens so viele Punkte zeichnen; längere Strecken werden per Douglas-Peucker über den ganzen Zeitraum vereinfacht (Länge und Zeitleiste rechnen mit allen Punkten). Lange Zeiträume liest die Karte tageweise. showPoints zeigt bei json/history einen Punkt je Messung mit Zeit/Tempo/Genauigkeit. markerId (Id aus markers) koppelt eine Markierung an die Linie: mit lineChips blendet der Chip Linie und Markierung gemeinsam aus."
         },
         "mapStyle": {
           "type": "string",
