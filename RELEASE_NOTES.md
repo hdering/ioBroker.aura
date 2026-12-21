@@ -18,3 +18,4 @@
 - feat: Chart (advanced) - energy bars from a power value: with the consumption aggregation a series can read a datapoint in W and shows kWh per hour, day, week or month; works in formula series too, e.g. battery efficiency per month (#1093)
 - fix: Automation hub - the dialogs of a timer or countdown edited in the hub (new event, special days, duration) opened behind the editor and could not be used (#1118)
 - feat: Fill tab - new option "Keep edge margin": the widget keeps the margin the other tabs have around their widgets instead of running edge to edge up to the menu, adjustable in px; also in fullscreen popups (#1119)
+- fix: Timer, countdown and announcement actions are now logged at debug level instead of info, so routine switching no longer fills the log

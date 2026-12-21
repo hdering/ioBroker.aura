@@ -1343,7 +1343,7 @@ class Aura extends utils.Adapter {
                             : `[timers] ${name}: pause ended`,
                     );
                 } else if (val) {
-                    this.log.info(`[timers] ${name}: next write skipped`);
+                    this.log.debug(`[timers] ${name}: next write skipped`);
                 }
                 this._ingestTimerState(id, val);
                 return;
@@ -6509,7 +6509,7 @@ class Aura extends utils.Adapter {
         const write = async (id) => {
             try {
                 await this.setForeignStateAsync(id, val, false);
-                this.log.info(`[timers] fired ${name}: ${id} ← ${JSON.stringify(val)}`);
+                this.log.debug(`[timers] fired ${name}: ${id} ← ${JSON.stringify(val)}`);
             } catch (e) {
                 this.log.warn(`[timers] write failed (${id}): ${e.message}`);
             }
@@ -6568,7 +6568,7 @@ class Aura extends utils.Adapter {
             return;
         }
         if (!(await this._writeLastDue(widgetId, payload, now, holidays, vacation, 'restore'))) {
-            this.log.info(`[timers] ${this._exceptionLabel(prev.split(':')[0])} ended — no regular event to restore`);
+            this.log.debug(`[timers] ${this._exceptionLabel(prev.split(':')[0])} ended — no regular event to restore`);
         }
     }
 
@@ -6782,7 +6782,7 @@ class Aura extends utils.Adapter {
         const list = this._timerWatchList(widgetId);
         if (!list.length) return;
         const name = this._timerState.get(widgetId)?.payload?.title || widgetId;
-        this.log.info(`[timers] ${name}: stopped watching conditions — ${why}`);
+        this.log.debug(`[timers] ${name}: stopped watching conditions — ${why}`);
         for (const w of list) await this._timerWatchEnded(widgetId, w, { useUp: true });
         await this._timerWatchSet(widgetId, []);
     }
@@ -6845,7 +6845,7 @@ class Aura extends utils.Adapter {
             const baseValue = eventBaseValue(ev, payload);
             if (step.write === 'start') {
                 const source = w.mode === 'catchUp' ? 'catch-up' : 'condition';
-                this.log.info(`[timers] ${name} ${w.mode === 'catchUp' ? 'caught up' : 'on again'} — condition met`);
+                this.log.debug(`[timers] ${name} ${w.mode === 'catchUp' ? 'caught up' : 'on again'} — condition met`);
                 await this._writeTarget(widgetId, payload, baseValue, ev, undefined, source);
                 // The event happens for the first time now: its announcement goes with it (#918).
                 if (!w.announced) {
@@ -6855,7 +6855,7 @@ class Aura extends utils.Adapter {
                 await this._timerWatchEnded(widgetId, w, { caughtUpTs: Date.now(), useUp: w.mode === 'catchUp' });
                 wrote = true;
             } else if (step.write === 'end') {
-                this.log.info(`[timers] ${name} switched back — ${this._timerConditionReason(check)}`);
+                this.log.debug(`[timers] ${name} switched back — ${this._timerConditionReason(check)}`);
                 await this._writeTarget(
                     widgetId,
                     payload,
@@ -6866,7 +6866,7 @@ class Aura extends utils.Adapter {
                 );
                 wrote = true;
             } else if (step.expired) {
-                if (w.mode === 'catchUp') this.log.info(`[timers] ${name} not caught up — window over`);
+                if (w.mode === 'catchUp') this.log.debug(`[timers] ${name} not caught up — window over`);
                 await this._timerWatchEnded(widgetId, w, { useUp: true });
             }
             if (step.keep) keep.push(step.write === 'start' ? { ...step.entry, announced: true } : step.entry);
@@ -6885,11 +6885,11 @@ class Aura extends utils.Adapter {
         const payload = entry?.payload;
         const name = payload?.title || widgetId;
         if (!payload || !Array.isArray(payload.events)) {
-            this.log.info(`[timers] reapply ${name} (${reason}): no schedule`);
+            this.log.debug(`[timers] reapply ${name} (${reason}): no schedule`);
             return;
         }
         if (!entry.enabled) {
-            this.log.info(`[timers] reapply ${name} (${reason}): timer is switched off`);
+            this.log.debug(`[timers] reapply ${name} (${reason}): timer is switched off`);
             return;
         }
         if (this._timerTargets(payload).length === 0) return;
@@ -6899,7 +6899,7 @@ class Aura extends utils.Adapter {
         const exc = activeException(payload, holidays, vacation, this._currentDayKey(now));
         // The next tick must not write the same exception (or the same restore) again.
         this._timerException.set(widgetId, exc ? `${exc.kind}:${exc.value}` : null);
-        this.log.info(`[timers] reapply ${name} (${reason})`);
+        this.log.debug(`[timers] reapply ${name} (${reason})`);
         if (exc) {
             await this._writeTarget(
                 widgetId,
@@ -6912,7 +6912,7 @@ class Aura extends utils.Adapter {
             return;
         }
         if (!(await this._writeLastDue(widgetId, payload, now, holidays, vacation, 'reapply'))) {
-            this.log.info(`[timers] reapply ${name}: no regular event due in the last days`);
+            this.log.debug(`[timers] reapply ${name}: no regular event due in the last days`);
         }
     }
 
@@ -7034,7 +7034,7 @@ class Aura extends utils.Adapter {
 
         // The global pause ran out (#1096): every timer writes again.
         if (globalPauseExpired(this._automationPause, nowMs)) {
-            this.log.info('[timers] pause of all timers ended');
+            this.log.debug('[timers] pause of all timers ended');
             await this._writeAutomationPause(false, 0);
         }
 
@@ -7064,7 +7064,7 @@ class Aura extends utils.Adapter {
     async _timerHousekeeping(widgetId, entry, nowMs) {
         if (entry.pausedUntil && entry.pausedUntil <= nowMs) {
             entry.pausedUntil = 0;
-            this.log.info(`[timers] ${entry.payload?.title || widgetId}: pause ended`);
+            this.log.debug(`[timers] ${entry.payload?.title || widgetId}: pause ended`);
             await this.setStateAsync(`timers.${widgetId}.pausedUntil`, 0, true).catch(() => {});
             this._timerScheduleNextRefresh(widgetId);
         }
@@ -7244,7 +7244,7 @@ class Aura extends utils.Adapter {
                 if (skipMatches(entry.skip, ev.id, c.ts, c.invert)) {
                     this._timerFired.add(c.key);
                     entry.skip = null;
-                    this.log.info(`[timers] ${payload.title || widgetId}: ${ev.label || ev.id} skipped`);
+                    this.log.debug(`[timers] ${payload.title || widgetId}: ${ev.label || ev.id} skipped`);
                     await this.setStateAsync(`timers.${widgetId}.skipNext`, '', true).catch(() => {});
                     continue;
                 }
@@ -7264,13 +7264,13 @@ class Aura extends utils.Adapter {
                         if (follow) {
                             if (!follow.on) {
                                 this._timerFired.add(c.key);
-                                this.log.info(`[timers] ${name} range end left out — off by its condition`);
+                                this.log.debug(`[timers] ${name} range end left out — off by its condition`);
                                 continue;
                             }
                         } else if (await this._timerRangeStartSkipped(widgetId, ev, c.fromTs)) {
                             // The end of a range follows its start.
                             this._timerFired.add(c.key);
-                            this.log.info(`[timers] ${name} range end left out — its start was skipped`);
+                            this.log.debug(`[timers] ${name} range end left out — its start was skipped`);
                             continue;
                         }
                     } else {
@@ -7547,7 +7547,7 @@ class Aura extends utils.Adapter {
         const val = this._parseValue(raw);
         try {
             await this.setForeignStateAsync(targetDp, val, false);
-            this.log.info(`[countdowns] ${why}: ${targetDp} ← ${JSON.stringify(val)}`);
+            this.log.debug(`[countdowns] ${why}: ${targetDp} ← ${JSON.stringify(val)}`);
         } catch (e) {
             this.log.warn(`[countdowns] write failed (${targetDp}): ${e.message}`);
         }
