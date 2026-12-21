@@ -4187,6 +4187,8 @@ export const en: Record<TranslationKey, string> = {
     'cfg.fillTabMargin': 'Keep edge margin',
     'cfg.fillTabMarginHint': 'Leaves the margin the other tabs keep around their widgets',
     'cfg.fillTabMarginOff': 'Only together with "Fill tab"',
+    'cfg.fillTabMarginPx': 'Margin (px)',
+    'cfg.fillTabMarginPxOff': 'Only with "Keep edge margin"',
 
     // ── Slider Widget ─────────────────────────────────────────────────────────────
     'sl.fields.value': 'Value',

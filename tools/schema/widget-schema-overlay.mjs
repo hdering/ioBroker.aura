@@ -3086,6 +3086,12 @@ const FILL_TAB_OPTION = {
             '(Abstand zu Menü/Seitenleiste und Bildschirmrand). Im Vollbild-Popup statt randlos mit Popup-Innenabstand und Kartenrahmen. ' +
             'Ohne: randlos über die ganze Fläche (Standard, z. B. für eingebettete Apps).',
     },
+    fillTabMarginPx: {
+        type: 'number',
+        description:
+            'Nur mit fillTab + fillTabMargin: Abstand rundum in px (0 = randlos, aber mit Kartenrahmen). ' +
+            'Leer = Rand wie ein Raster-Tab (8 px, ab sm 16 px); im Popup ersetzt der Wert den Popup-Innenabstand.',
+    },
 };
 const HTML_INTERACTION_MODE_OPTION = {
     interactionMode: {

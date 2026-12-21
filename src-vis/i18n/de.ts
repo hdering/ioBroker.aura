@@ -4239,6 +4239,8 @@ export const de = {
     'cfg.fillTabMargin': 'Abstand zum Rand',
     'cfg.fillTabMarginHint': 'Lässt den Rand frei, den auch die anderen Tabs um ihre Widgets haben',
     'cfg.fillTabMarginOff': 'Nur zusammen mit „Tab ausfüllen“',
+    'cfg.fillTabMarginPx': 'Abstand (px)',
+    'cfg.fillTabMarginPxOff': 'Nur mit „Abstand zum Rand“',
 
     // ── Slider Widget ─────────────────────────────────────────────────────────────
     'sl.fields.value': 'Wert',

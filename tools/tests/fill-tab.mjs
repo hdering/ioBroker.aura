@@ -4,7 +4,8 @@
 // im Raster — seine Kachel ist so groß wie der Tab-Bereich.
 // Editor: Der Schalter steht bei allen drei Typen unter „Optik“, ist im Tab mit
 // nur diesem Widget bedienbar, mit weiteren Widgets gesperrt.
-// Rand (#1119): Mit fillTabMargin lässt das Overlay den Rand eines Raster-Tabs frei.
+// Rand (#1119): Mit fillTabMargin lässt das Overlay den Rand eines Raster-Tabs frei,
+// fillTabMarginPx setzt ihn in px; das Feld zeigt den Standard, Zurücksetzen erst nach Änderung.
 //
 //   AURA_IOBROKER_URL=http://127.0.0.1:9 npx vite --port 5199
 //   AURA_BASE=http://localhost:5199 node tools/tests/fill-tab.mjs
@@ -54,6 +55,19 @@ const LAYOUT = {
                     slug: type,
                     widgets: [widget(`w-${type}`, type, { ...options, fillTab: true })],
                 })),
+                {
+                    id: 't-margin-px',
+                    name: 'margin px',
+                    slug: 'margin-px',
+                    widgets: [
+                        widget('w-margin-px', 'html', {
+                            htmlContent: '<b>Rand</b>',
+                            fillTab: true,
+                            fillTabMargin: true,
+                            fillTabMarginPx: 30,
+                        }),
+                    ],
+                },
                 {
                     id: 't-margin',
                     name: 'margin',
@@ -135,6 +149,13 @@ for (const { type } of TYPES) {
         !!m && m.ow > 900 && [m.l, m.t, m.r, m.b].every((v) => Math.abs(v - 16) < 1.5),
         JSON.stringify(m),
     );
+    await goto('margin-px');
+    const px = await page.evaluate(() => {
+        const el = document.querySelector('.aura-widget-w-margin-px');
+        const o = el?.closest('[data-aura-fill-tab-overlay]')?.getBoundingClientRect();
+        return o ? [el.getBoundingClientRect().left - o.left, o.bottom - el.getBoundingClientRect().bottom] : null;
+    });
+    check('Rand in px: 30 px', !!px && px.every((v) => Math.abs(v - 30) < 1.5), JSON.stringify(px));
     await goto('html');
     const none = await page.evaluate(() => {
         const el = document.querySelector('.aura-widget-w-html');
@@ -216,6 +237,23 @@ for (const { type } of TYPES) {
             `${type}: Rand-Schalter setzt fillTabMargin`,
             opts2?.fillTab === true && opts2?.fillTabMargin === true,
             JSON.stringify(opts2),
+        );
+        const pxInput = page.locator('[data-aura-fill-tab-margin-px] input').first();
+        const reset = page.locator('[data-aura-fill-tab-margin-reset]').first();
+        check(`${type}: Feld zeigt Standard 16`, (await pxInput.inputValue()) === '16', await pxInput.inputValue());
+        check(`${type}: Zurücksetzen verborgen bei Standard`, !(await reset.isVisible()));
+        await pxInput.fill('24');
+        await page.waitForTimeout(200);
+        const opts3 = await page.evaluate((id) => window.__auraShot.widgetOptions(id), `w-${type}`);
+        check(`${type}: Feld setzt fillTabMarginPx`, opts3?.fillTabMarginPx === 24, JSON.stringify(opts3));
+        check(`${type}: Zurücksetzen sichtbar nach Änderung`, await reset.isVisible());
+        await reset.click();
+        await page.waitForTimeout(200);
+        const opts4 = await page.evaluate((id) => window.__auraShot.widgetOptions(id), `w-${type}`);
+        check(
+            `${type}: Zurücksetzen entfernt fillTabMarginPx`,
+            opts4?.fillTabMarginPx === undefined && (await pxInput.inputValue()) === '16',
+            JSON.stringify(opts4),
         );
     }
     await closeModal();

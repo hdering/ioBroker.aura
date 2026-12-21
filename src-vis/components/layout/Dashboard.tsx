@@ -661,27 +661,32 @@ export function Dashboard({
         (tab.id !== activeTabId ||
             (tab.widgets ?? []).some((w) => !reflowHiddenIds.has(rid(w.id)) && !fillTabIds.has(w.id)));
     // `fillTabMargin` (#1119): the overlay keeps the scroller's own padding, so the
-    // widget stands as far from the menu and the edges as the tiles of a grid tab.
+    // widget stands as far from the menu and the edges as the tiles of a grid tab;
+    // `fillTabMarginPx` sets that edge in px instead.
     const renderFillTabOverlays = (marginClass: string) =>
-        fillTabOverlays.map(({ widget, tabId, isActive }) => (
-            <div
-                key={widget.id}
-                className={`absolute inset-0 ${(widget.options as Record<string, unknown>)?.fillTabMargin ? marginClass : ''}`}
-                data-aura-fill-tab-overlay=""
-                style={{ zIndex: 10, display: isActive ? undefined : 'none' }}
-            >
-                <TabChainProvider tabId={tabId}>
-                    <ViewVisibleContext.Provider value={!inactive && isActive}>
-                        <WidgetFrame
-                            config={widget}
-                            editMode={editMode}
-                            onRemove={removeWidget}
-                            onConfigChange={handleConfigChange}
-                        />
-                    </ViewVisibleContext.Provider>
-                </TabChainProvider>
-            </div>
-        ));
+        fillTabOverlays.map(({ widget, tabId, isActive }) => {
+            const o = widget.options as Record<string, unknown> | undefined;
+            const px = o?.fillTabMargin && typeof o.fillTabMarginPx === 'number' ? o.fillTabMarginPx : undefined;
+            return (
+                <div
+                    key={widget.id}
+                    className={`absolute inset-0 ${o?.fillTabMargin && px === undefined ? marginClass : ''}`}
+                    data-aura-fill-tab-overlay=""
+                    style={{ zIndex: 10, display: isActive ? undefined : 'none', padding: px }}
+                >
+                    <TabChainProvider tabId={tabId}>
+                        <ViewVisibleContext.Provider value={!inactive && isActive}>
+                            <WidgetFrame
+                                config={widget}
+                                editMode={editMode}
+                                onRemove={removeWidget}
+                                onConfigChange={handleConfigChange}
+                            />
+                        </ViewVisibleContext.Provider>
+                    </TabChainProvider>
+                </div>
+            );
+        });
 
     // A widget dragged out of a group / panels lands on the active tab: appended
     // at the bottom, where the grid's compaction places it, and removed from its

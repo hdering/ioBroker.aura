@@ -338,9 +338,12 @@ export function TabEmbedBody({
     if (fillOrig) {
         const w = widgets[0];
         const rows = w.gridPos.h ?? 3;
-        // Fullscreen runs edge to edge unless the widget keeps its margin (#1119).
-        const bare = edgeToEdge && !fillOrig.options?.fillTabMargin;
-        const pad = bare ? 0 : padding;
+        // Fullscreen runs edge to edge unless the widget keeps its margin (#1119);
+        // a margin set in px replaces the popup padding.
+        const keepsMargin = !!fillOrig.options?.fillTabMargin;
+        const marginPx = keepsMargin ? (fillOrig.options?.fillTabMarginPx as number | undefined) : undefined;
+        const bare = edgeToEdge && !keepsMargin;
+        const pad = bare ? 0 : typeof marginPx === 'number' ? marginPx : padding;
         const designedH = rows * cellSize + (rows - 1) * MARGIN + 2 * pad;
         return (
             <SharedTemplateContext.Provider value="instance">
