@@ -20089,6 +20089,14 @@
           "type": "number",
           "description": "Breite des Zeilen-Popups in px."
         },
+        "rowStyle": {
+          "type": "string",
+          "enum": [
+            "plain",
+            "boxed"
+          ],
+          "description": "Look of the rows in the standard layout. 'boxed' draws every row as a rounded box of its own with the icon in a circle, and the boxes share the height the widget has — a short status panel (energy manager, optimiser, battery) instead of a table. Default 'plain'."
+        },
         "showCount": {
           "type": "boolean",
           "default": true,

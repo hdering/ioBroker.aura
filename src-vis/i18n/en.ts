@@ -7962,6 +7962,7 @@ export const en: Record<TranslationKey, string> = {
     'cfg.list.main.headingColor': 'Heading – text colour',
     'cfg.list.main.headingBg': 'Heading – background',
     'cfg.list.main.wrapText': 'Wrap long texts',
+    'cfg.list.main.rowBoxed': 'Rows as boxes (icon in a circle)',
     'cfg.list.main.labelMinWidth': 'Label minimum width',
     'cfg.list.main.cardMinWidth': 'Tile minimum width (px)',
     'cfg.list.main.cardMinWidthHint': 'Minimum width per tile – larger values = fewer columns',

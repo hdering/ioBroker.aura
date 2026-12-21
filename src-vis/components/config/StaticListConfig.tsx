@@ -548,6 +548,25 @@ export function StaticListConfig({ config, onConfigChange }: Props) {
                         value={opts.rowDensity}
                         onChange={(v) => setOpts({ rowDensity: v })}
                     />
+                    {(!config.layout || config.layout === 'default') && (
+                        <div className="flex items-center justify-between">
+                            <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                                {t('cfg.list.main.rowBoxed')}
+                            </label>
+                            <button
+                                onClick={() => setOpts({ rowStyle: opts.rowStyle === 'boxed' ? undefined : 'boxed' })}
+                                className="relative w-9 h-5 rounded-full transition-colors"
+                                style={{
+                                    background: opts.rowStyle === 'boxed' ? 'var(--accent)' : 'var(--app-border)',
+                                }}
+                            >
+                                <span
+                                    className="absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-all"
+                                    style={{ left: opts.rowStyle === 'boxed' ? '18px' : '2px' }}
+                                />
+                            </button>
+                        </div>
+                    )}
                     <ListFontSizeFields
                         heading="cfg.list.font.heading"
                         name={opts.labelFontSize}

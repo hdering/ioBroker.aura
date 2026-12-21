@@ -220,6 +220,12 @@ export interface StaticListOptions
     headerDivider?: boolean; // divider under the header row (default on)
     /** Row spacing in the standard/compact layouts, independent of the text size (#890). Default 'normal'. */
     rowDensity?: ListRowDensity;
+    /**
+     * Look of the rows in the standard layout. 'boxed' draws every row as a rounded box of its own
+     * with the icon in a circle, and the boxes share the height the widget has — a short status
+     * panel (energy manager, optimiser, battery) instead of a table. Default 'plain'.
+     */
+    rowStyle?: 'plain' | 'boxed';
     /** Hide the frontend filter chip in the widget header. Default false. */
     hideFilterButton?: boolean;
     /** Wrap long entry labels AND text values onto multiple lines instead of truncating / overflowing. Default false. */
@@ -1871,13 +1877,19 @@ export function ListWidget({ config, editMode }: WidgetProps) {
     }
 
     // ── STANDARD (default) — full-width rows ───────────────────────────────────
+    // 'boxed': every row is a rounded box with the icon in a circle; the boxes grow to share
+    // the widget's height (and scroll like plain rows once they no longer fit).
+    const boxed = opts.rowStyle === 'boxed';
     return (
         <div ref={measureRef} className={`relative flex flex-col ${rootHCls}`}>
             {header}
             {empty}
             {rowPopup.node}
             {visibleEntries.length > 0 && (
-                <div className={fillClsY}>
+                <div
+                    className={boxed ? `${fillClsY} flex flex-col pt-2` : fillClsY}
+                    style={boxed ? { gap: 8 } : undefined}
+                >
                     {visibleEntries.map((entry, i) => {
                         // A separator is a row like any other - it just renders as a rule.
                         if (isDivider(entry))
@@ -1911,28 +1923,54 @@ export function ListWidget({ config, editMode }: WidgetProps) {
                             entry.popupTitle,
                             entry.popupHideTitle,
                         );
+                        const iconEl = EntryIcon && (
+                            <EntryIcon
+                                size={boxed ? Math.max(entryIconSize, scalePx(16, uiScale)) : entryIconSize}
+                                className={boxed ? 'shrink-0' : 'shrink-0 mt-0.5'}
+                                style={{
+                                    color: cIcon.iconColor ?? cIcon.color ?? 'var(--text-secondary)',
+                                    ...condFx(cIcon),
+                                }}
+                            />
+                        );
                         return (
                             <div
                                 key={`${entry.id}#${i}`}
-                                {...condDisabledProps(rowDisabled(rc), `flex flex-col gap-1 px-3 ${rowPadY}`)}
+                                {...condDisabledProps(
+                                    rowDisabled(rc),
+                                    boxed
+                                        ? `flex flex-col justify-center gap-1 px-3 ${rowPadY} rounded-xl`
+                                        : `flex flex-col gap-1 px-3 ${rowPadY}`,
+                                )}
                                 style={{
-                                    background: stateBg,
+                                    background: boxed ? (stateBg ?? 'var(--app-bg)') : stateBg,
                                     ...condFx(rc?.row),
-                                    borderBottom: showDividers ? '1px solid var(--widget-border)' : undefined,
+                                    ...(boxed
+                                        ? { border: '1px solid var(--widget-border)', flex: '1 0 auto' }
+                                        : {
+                                              borderBottom: showDividers ? '1px solid var(--widget-border)' : undefined,
+                                          }),
                                     cursor: rowProps ? 'pointer' : undefined,
                                 }}
                                 {...rowProps}
                             >
-                                <div className={`flex gap-2 ${wrap ? 'items-start' : 'items-center'}`}>
-                                    {EntryIcon && (
-                                        <EntryIcon
-                                            size={entryIconSize}
-                                            className="shrink-0 mt-0.5"
+                                <div
+                                    className={`flex ${boxed ? 'gap-3' : 'gap-2'} ${wrap ? 'items-start' : 'items-center'}`}
+                                >
+                                    {boxed && iconEl ? (
+                                        <span
+                                            className="shrink-0 rounded-full flex items-center justify-center"
                                             style={{
-                                                color: cIcon.iconColor ?? cIcon.color ?? 'var(--text-secondary)',
-                                                ...condFx(cIcon),
+                                                width: scalePx(36, uiScale),
+                                                height: scalePx(36, uiScale),
+                                                background: 'var(--widget-bg)',
+                                                border: '1px solid var(--widget-border)',
                                             }}
-                                        />
+                                        >
+                                            {iconEl}
+                                        </span>
+                                    ) : (
+                                        iconEl
                                     )}
                                     <div className="flex-1 min-w-0" style={labelContainerStyle}>
                                         <div
@@ -1940,7 +1978,7 @@ export function ListWidget({ config, editMode }: WidgetProps) {
                                             style={{
                                                 color: cName.color ?? 'var(--text-primary)',
                                                 fontSize: cName.fontSize ?? entryFontSize ?? undefined,
-                                                fontWeight: cName.bold ? 700 : undefined,
+                                                fontWeight: cName.bold ? 700 : boxed ? 600 : undefined,
                                                 fontStyle: cName.italic ? 'italic' : undefined,
                                                 ...condFx(cName),
                                             }}

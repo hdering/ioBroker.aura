@@ -8043,6 +8043,7 @@ export const de = {
     'cfg.list.main.headingColor': 'Überschrift – Textfarbe',
     'cfg.list.main.headingBg': 'Überschrift – Hintergrund',
     'cfg.list.main.wrapText': 'Lange Texte umbrechen',
+    'cfg.list.main.rowBoxed': 'Zeilen als Kästen (Symbol im Kreis)',
     'cfg.list.main.labelMinWidth': 'Label-Mindestbreite',
     'cfg.list.main.cardMinWidth': 'Kachel-Mindestbreite (px)',
     'cfg.list.main.cardMinWidthHint': 'Mindestbreite je Kachel – größere Werte = weniger Spalten',
