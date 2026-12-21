@@ -1,7 +1,7 @@
 {
   "$meta": {
     "name": "AURA widget schema",
-    "auraVersion": "1.26.2",
+    "auraVersion": "1.26.3",
     "generator": "tools/schema/gen-widget-schema.mjs",
     "purpose": "Describes every AURA widget type so a JSON widget/tab config can be generated and pasted into the dashboard editor (\"Widget importieren\").",
     "usage": [
@@ -3027,6 +3027,14 @@
           "type": "string",
           "ref": "DeltaBucketSetting",
           "description": "Calendar bucket the `delta` aggregation differences over (default `hour`; also `quarter`). `auto` derives it from the active window instead — up to 1 day hourly, 45 days daily, 180 days weekly, 3 years monthly, 10 years quarterly, beyond that yearly. A range chip with `/…` or the widget's `intervalChips` override it in the frontend. With `aggregate` `max` or `min` it makes the extremes calendar ones: one point per bucket (the day's high and low of a temperature), drawn in the middle of it — unset there = equal steps over the window, as before."
+        },
+        "deltaSource": {
+          "type": "string",
+          "enum": [
+            "meter",
+            "power"
+          ],
+          "description": "What a `delta` series reads. `meter` (default) = a counter reading: the bars difference it. `power` = a power value in W: the bars are the area under its curve per bucket, in Wh (with `valueFactor` 0.001 in kWh) — energy per day or month for a device that only reports its current power. Read in fine averaged steps, so the bars wait for the periodic refetch."
         },
         "source": {
           "type": "string",
@@ -6602,6 +6610,39 @@
         "solarNoon"
       ]
     },
+    "TimerDayPoint": {
+      "type": "object",
+      "discriminator": "kind",
+      "variants": [
+        {
+          "value": "time",
+          "fields": {
+            "hour": {
+              "type": "number",
+              "required": true
+            },
+            "minute": {
+              "type": "number",
+              "required": true
+            }
+          }
+        },
+        {
+          "value": "astro",
+          "fields": {
+            "event": {
+              "type": "string",
+              "ref": "TimerAstroEvent",
+              "required": true
+            },
+            "offsetMin": {
+              "type": "number",
+              "required": true
+            }
+          }
+        }
+      ]
+    },
     "TimerTrigger": {
       "type": "object",
       "discriminator": "kind",
@@ -6651,6 +6692,21 @@
             },
             "toIso": {
               "type": "string",
+              "required": true
+            }
+          }
+        },
+        {
+          "value": "dailyRange",
+          "fields": {
+            "from": {
+              "type": "object",
+              "ref": "TimerDayPoint",
+              "required": true
+            },
+            "to": {
+              "type": "object",
+              "ref": "TimerDayPoint",
               "required": true
             }
           }
@@ -6706,6 +6762,10 @@
         "follow": {
           "type": "boolean",
           "description": "range only: during the range the target follows the condition — end value when it stops holding, start value when it holds again; the range end only switches back what is still on"
+        },
+        "followOffMin": {
+          "type": "number",
+          "description": "follow only: minutes the target stays on after the condition stopped holding, cancelled when it holds again (#1117); unset/0 = at once"
         }
       }
     },
@@ -26599,7 +26659,7 @@
             "type": "object",
             "ref": "TimerEvent"
           },
-          "description": "Die Schaltzeiten. Mit allowEventConditions kann jedes Ereignis conditions haben (#1107): { clauses: [{ datapoint, operator, value, valueType?, join?, bracket? }], logic? } — dieselben Klauseln wie bei den Widget-Bedingungen, ohne \"changed\". Der Adapter prüft sie im Moment des Ereignisses; nicht erfüllt (oder Datenpunkt ohne Wert) = das Ereignis entfällt und steht in timers.<id>.lastSkip. Beim Zeitraum gilt die Prüfung am Anfang; entfällt der Anfang, entfällt auch das Ende. Nachholen: conditions.catchUp \"minutes\" (catchUpMinutes) oder \"until\" (catchUpUntil \"HH:mm\") — das Ereignis wartet und schaltet, sobald die Bedingung erfüllt ist, höchstens bis zur nächsten Schaltung der Uhr bzw. zum Ende des Zeitraums (\"Sonnenuntergang an, nur wenn jemand da ist — kommt jemand bis 23 Uhr heim, dann an\"). conditions.follow (nur Zeitraum): der Zeitraum folgt der Bedingung — fällt sie weg, wird zurückgeschaltet, ist sie wieder erfüllt, wieder ein; das Ende schaltet nur zurück, was noch an ist."
+          "description": "Die Schaltzeiten. Mit allowEventConditions kann jedes Ereignis conditions haben (#1107): { clauses: [{ datapoint, operator, value, valueType?, join?, bracket? }], logic? } — dieselben Klauseln wie bei den Widget-Bedingungen, ohne \"changed\". Der Adapter prüft sie im Moment des Ereignisses; nicht erfüllt (oder Datenpunkt ohne Wert) = das Ereignis entfällt und steht in timers.<id>.lastSkip. Beim Zeitraum gilt die Prüfung am Anfang; entfällt der Anfang, entfällt auch das Ende. Nachholen: conditions.catchUp \"minutes\" (catchUpMinutes) oder \"until\" (catchUpUntil \"HH:mm\") — das Ereignis wartet und schaltet, sobald die Bedingung erfüllt ist, höchstens bis zur nächsten Schaltung der Uhr bzw. zum Ende des Zeitraums (\"Sonnenuntergang an, nur wenn jemand da ist — kommt jemand bis 23 Uhr heim, dann an\"). conditions.follow (nur Zeitraum): der Zeitraum folgt der Bedingung — fällt sie weg, wird zurückgeschaltet, ist sie wieder erfüllt, wieder ein; das Ende schaltet nur zurück, was noch an ist. conditions.followOffMin (mit follow, #1117): Nachlauf in Minuten — fällt die Bedingung weg, bleibt es so lange an und schaltet nur zurück, wenn sie in der Zeit nicht wieder erfüllt ist (\"Licht bei Bewegung, 2 min nach der letzten aus\"). Täglicher Zeitraum (#1117): trigger { kind: \"dailyRange\", from, to } — from/to je { kind: \"time\", hour, minute } oder { kind: \"astro\", event, offsetMin }; jeden Tag (weekdays zählen für den Anfang) von from bis zum nächsten to, also z. B. Sonnenuntergang bis Sonnenaufgang am nächsten Morgen. Anfang schreibt den Wert, Ende das Gegenteil, wie beim Zeitraum."
         },
         "extraTargetDelays": {
           "type": "array",
