@@ -3501,6 +3501,10 @@ export const en: Record<TranslationKey, string> = {
 
     // ── Payback / Amortisation (#1093) ───────────────────────────────────────
     'widget.payback': 'Payback',
+    'wreg.energyflow.label': 'Energy flow',
+    'wreg.energyflow.shortLabel': 'Energy flow',
+    'wreg.energyflow.hint':
+        'The house in the middle and any number of nodes (PV, grid, battery, consumers) on the sides of your choice, with state of charge and daily values, for any adapter.',
     'wreg.payback.label': 'Payback',
     'wreg.payback.shortLabel': 'Payback',
     'wreg.payback.hint':

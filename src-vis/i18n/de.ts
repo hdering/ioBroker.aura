@@ -3546,6 +3546,10 @@ export const de = {
 
     // ── Payback / Amortisation (#1093) ───────────────────────────────────────
     'widget.payback': 'Amortisation',
+    'wreg.energyflow.label': 'Energiefluss',
+    'wreg.energyflow.shortLabel': 'Energiefluss',
+    'wreg.energyflow.hint':
+        'Haus in der Mitte, beliebig viele Knoten (PV, Netz, Speicher, Verbraucher) frei auf den Seiten – mit Ladestand und Tageswerten, für jeden Adapter.',
     'wreg.payback.label': 'Amortisation',
     'wreg.payback.shortLabel': 'Amortisation',
     'wreg.payback.hint':
