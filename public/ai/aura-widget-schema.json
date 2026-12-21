@@ -11035,6 +11035,11 @@
           "default": false,
           "description": "Widget füllt den ganzen Tab-Bereich (Overlay statt Rasterplatz, gridPos wird ignoriert). Nur sinnvoll als einziges Widget des Tabs - der Editor sperrt den Schalter sonst. In einer Popup-View (einziges Widget der View) füllt es das Popup: bei popupFullscreen den Bildschirm, bei popupWidth/popupHeight diese Größe, sonst bleibt die entworfene Größe. Bei popupFullscreen füllt ein einzelnes Widget ohne Inhaltshöhe (iFrame, Kamera, Diagramm, Bild …) den Bildschirm auch ohne fillTab (auch per popup-widget); Listen u. ä. behalten ihre Größe."
         },
+        "fillTabMargin": {
+          "type": "boolean",
+          "default": false,
+          "description": "Nur mit fillTab: das Widget lässt den Rand frei, den ein Raster-Tab um seine Widgets hat (Abstand zu Menü/Seitenleiste und Bildschirmrand). Im Vollbild-Popup statt randlos mit Popup-Innenabstand und Kartenrahmen. Ohne: randlos über die ganze Fläche (Standard, z. B. für eingebettete Apps)."
+        },
         "fitMode": {
           "type": "string",
           "enum": [
@@ -17390,6 +17395,11 @@
           "default": false,
           "description": "Widget füllt den ganzen Tab-Bereich (Overlay statt Rasterplatz, gridPos wird ignoriert). Nur sinnvoll als einziges Widget des Tabs - der Editor sperrt den Schalter sonst. In einer Popup-View (einziges Widget der View) füllt es das Popup: bei popupFullscreen den Bildschirm, bei popupWidth/popupHeight diese Größe, sonst bleibt die entworfene Größe. Bei popupFullscreen füllt ein einzelnes Widget ohne Inhaltshöhe (iFrame, Kamera, Diagramm, Bild …) den Bildschirm auch ohne fillTab (auch per popup-widget); Listen u. ä. behalten ihre Größe."
         },
+        "fillTabMargin": {
+          "type": "boolean",
+          "default": false,
+          "description": "Nur mit fillTab: das Widget lässt den Rand frei, den ein Raster-Tab um seine Widgets hat (Abstand zu Menü/Seitenleiste und Bildschirmrand). Im Vollbild-Popup statt randlos mit Popup-Innenabstand und Kartenrahmen. Ohne: randlos über die ganze Fläche (Standard, z. B. für eingebettete Apps)."
+        },
         "htmlApi": {
           "type": "boolean",
           "default": true,
@@ -17759,6 +17769,11 @@
           "default": false,
           "description": "Widget füllt den ganzen Tab-Bereich (Overlay statt Rasterplatz, gridPos wird ignoriert). Nur sinnvoll als einziges Widget des Tabs - der Editor sperrt den Schalter sonst. In einer Popup-View (einziges Widget der View) füllt es das Popup: bei popupFullscreen den Bildschirm, bei popupWidth/popupHeight diese Größe, sonst bleibt die entworfene Größe. Bei popupFullscreen füllt ein einzelnes Widget ohne Inhaltshöhe (iFrame, Kamera, Diagramm, Bild …) den Bildschirm auch ohne fillTab (auch per popup-widget); Listen u. ä. behalten ihre Größe."
         },
+        "fillTabMargin": {
+          "type": "boolean",
+          "default": false,
+          "description": "Nur mit fillTab: das Widget lässt den Rand frei, den ein Raster-Tab um seine Widgets hat (Abstand zu Menü/Seitenleiste und Bildschirmrand). Im Vollbild-Popup statt randlos mit Popup-Innenabstand und Kartenrahmen. Ohne: randlos über die ganze Fläche (Standard, z. B. für eingebettete Apps)."
+        },
         "iframeColorScheme": {
           "type": "string",
           "enum": [
@@ -17930,6 +17945,11 @@
           "type": "boolean",
           "default": false,
           "description": "Widget füllt den ganzen Tab-Bereich (Overlay statt Rasterplatz, gridPos wird ignoriert). Nur sinnvoll als einziges Widget des Tabs - der Editor sperrt den Schalter sonst. In einer Popup-View (einziges Widget der View) füllt es das Popup: bei popupFullscreen den Bildschirm, bei popupWidth/popupHeight diese Größe, sonst bleibt die entworfene Größe. Bei popupFullscreen füllt ein einzelnes Widget ohne Inhaltshöhe (iFrame, Kamera, Diagramm, Bild …) den Bildschirm auch ohne fillTab (auch per popup-widget); Listen u. ä. behalten ihre Größe."
+        },
+        "fillTabMargin": {
+          "type": "boolean",
+          "default": false,
+          "description": "Nur mit fillTab: das Widget lässt den Rand frei, den ein Raster-Tab um seine Widgets hat (Abstand zu Menü/Seitenleiste und Bildschirmrand). Im Vollbild-Popup statt randlos mit Popup-Innenabstand und Kartenrahmen. Ohne: randlos über die ganze Fläche (Standard, z. B. für eingebettete Apps)."
         },
         "fit": {
           "type": "string",
@@ -23551,6 +23571,11 @@
           "type": "boolean",
           "default": false,
           "description": "Widget füllt den ganzen Tab-Bereich (Overlay statt Rasterplatz, gridPos wird ignoriert). Nur sinnvoll als einziges Widget des Tabs - der Editor sperrt den Schalter sonst. In einer Popup-View (einziges Widget der View) füllt es das Popup: bei popupFullscreen den Bildschirm, bei popupWidth/popupHeight diese Größe, sonst bleibt die entworfene Größe. Bei popupFullscreen füllt ein einzelnes Widget ohne Inhaltshöhe (iFrame, Kamera, Diagramm, Bild …) den Bildschirm auch ohne fillTab (auch per popup-widget); Listen u. ä. behalten ihre Größe."
+        },
+        "fillTabMargin": {
+          "type": "boolean",
+          "default": false,
+          "description": "Nur mit fillTab: das Widget lässt den Rand frei, den ein Raster-Tab um seine Widgets hat (Abstand zu Menü/Seitenleiste und Bildschirmrand). Im Vollbild-Popup statt randlos mit Popup-Innenabstand und Kartenrahmen. Ohne: randlos über die ganze Fläche (Standard, z. B. für eingebettete Apps)."
         },
         "fit": {
           "type": "string",

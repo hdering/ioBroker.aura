@@ -660,11 +660,14 @@ export function Dashboard({
         mountedTabIds.has(tab.id) &&
         (tab.id !== activeTabId ||
             (tab.widgets ?? []).some((w) => !reflowHiddenIds.has(rid(w.id)) && !fillTabIds.has(w.id)));
-    const renderFillTabOverlays = () =>
+    // `fillTabMargin` (#1119): the overlay keeps the scroller's own padding, so the
+    // widget stands as far from the menu and the edges as the tiles of a grid tab.
+    const renderFillTabOverlays = (marginClass: string) =>
         fillTabOverlays.map(({ widget, tabId, isActive }) => (
             <div
                 key={widget.id}
-                className="absolute inset-0"
+                className={`absolute inset-0 ${(widget.options as Record<string, unknown>)?.fillTabMargin ? marginClass : ''}`}
+                data-aura-fill-tab-overlay=""
                 style={{ zIndex: 10, display: isActive ? undefined : 'none' }}
             >
                 <TabChainProvider tabId={tabId}>
@@ -784,7 +787,7 @@ export function Dashboard({
                         <ActiveLayoutContext.Provider value={effectiveLayoutId}>
                             <ActiveSectionContext.Provider value={section?.id}>
                                 <div className="flex-1 min-h-0 relative">
-                                    {renderFillTabOverlays()}
+                                    {renderFillTabOverlays('p-2')}
                                     <div
                                         ref={containerRefCallback}
                                         className="aura-scroll aura-scroll-touch absolute inset-0 overflow-auto p-2"
@@ -1029,7 +1032,7 @@ export function Dashboard({
             <ActiveLayoutContext.Provider value={effectiveLayoutId}>
                 <ActiveSectionContext.Provider value={section?.id}>
                     <div className="flex-1 min-h-0 relative">
-                        {renderFillTabOverlays()}
+                        {renderFillTabOverlays(embedded ? 'p-2' : 'p-2 sm:p-4')}
                         <div
                             ref={containerRefCallback}
                             className={`aura-scroll aura-scroll-touch absolute inset-0 overflow-auto ${embedded ? 'p-2' : 'p-2 sm:p-4'}`}

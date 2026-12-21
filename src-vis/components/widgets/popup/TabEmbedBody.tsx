@@ -338,7 +338,9 @@ export function TabEmbedBody({
     if (fillOrig) {
         const w = widgets[0];
         const rows = w.gridPos.h ?? 3;
-        const pad = edgeToEdge ? 0 : padding;
+        // Fullscreen runs edge to edge unless the widget keeps its margin (#1119).
+        const bare = edgeToEdge && !fillOrig.options?.fillTabMargin;
+        const pad = bare ? 0 : padding;
         const designedH = rows * cellSize + (rows - 1) * MARGIN + 2 * pad;
         return (
             <SharedTemplateContext.Provider value="instance">
@@ -354,7 +356,7 @@ export function TabEmbedBody({
                         <ContentAutoHeightBlockedContext.Provider value={true}>
                             <PopupWidgetCell
                                 w={w}
-                                bare={edgeToEdge}
+                                bare={bare}
                                 onConfigChange={(next) => {
                                     const patch = mergedOptionsPatch(fillOrig, w, next);
                                     if (patch) updateWidgetInView(view.id, fillOrig.id, { options: patch });

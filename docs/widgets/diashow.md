@@ -125,6 +125,7 @@ Die Diashow merkt sich das zuletzt gezeigte Bild und macht beim nächsten Ruhezu
 | `transitionMs` | `800` | Dauer des Übergangs |
 | `controls` | `true` | Wischen / Tippen |
 | `fillTab` | `false` | Tab ausfüllen: Diashow füllt den ganzen Tab bzw. das Popup (nur als einziges Widget) |
+| `fillTabMargin` | `false` | mit `fillTab`: Rand der anderen Tabs bleibt frei |
 | `fit` | `contain` | `contain` = ganzes Bild · `cover` = Fläche füllen (beschnitten) |
 | `background` | `#000000` | Fläche neben dem Bild, Farbe der Schwarzblende |
 | `blurBackground` | `false` | bei `contain`: Bild unscharf als Hintergrund |

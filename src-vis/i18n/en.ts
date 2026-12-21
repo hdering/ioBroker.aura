@@ -4184,6 +4184,9 @@ export const en: Record<TranslationKey, string> = {
     'cfg.fillTabBlocked': 'Remove the other widgets from this tab first ({n})',
     'cfg.fillTabHintPopup': 'The widget fills the whole popup – the screen in fullscreen, otherwise the set popup size',
     'cfg.fillTabBlockedPopup': 'Remove the other widgets from this popup view first ({n})',
+    'cfg.fillTabMargin': 'Keep edge margin',
+    'cfg.fillTabMarginHint': 'Leaves the margin the other tabs keep around their widgets',
+    'cfg.fillTabMarginOff': 'Only together with "Fill tab"',
 
     // ── Slider Widget ─────────────────────────────────────────────────────────────
     'sl.fields.value': 'Value',

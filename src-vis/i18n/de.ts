@@ -4236,6 +4236,9 @@ export const de = {
     'cfg.fillTabHintPopup':
         'Das Widget füllt das ganze Popup – bei Vollbild den Bildschirm, sonst die eingestellte Popup-Größe',
     'cfg.fillTabBlockedPopup': 'Entferne zuerst die anderen Widgets aus dieser Popup-View ({n})',
+    'cfg.fillTabMargin': 'Abstand zum Rand',
+    'cfg.fillTabMarginHint': 'Lässt den Rand frei, den auch die anderen Tabs um ihre Widgets haben',
+    'cfg.fillTabMarginOff': 'Nur zusammen mit „Tab ausfüllen“',
 
     // ── Slider Widget ─────────────────────────────────────────────────────────────
     'sl.fields.value': 'Wert',

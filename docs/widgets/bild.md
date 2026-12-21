@@ -56,6 +56,7 @@ Alle Optionen werden im Editor unter **Widget bearbeiten** gesetzt.
 | `fit`             | `contain` | `none` · `contain` · `width` · `height`               |
 | `imageBackground` | —         | Hintergrundfarbe hinter dem Bild (leer = transparent) |
 | `fillTab`         | `false`   | Tab ausfüllen: Bild füllt den ganzen Tab bzw. das Popup (nur als einziges Widget) |
+| `fillTabMargin`   | `false`   | mit `fillTab`: Rand der anderen Tabs bleibt frei |
 
 ### Anzeige
 

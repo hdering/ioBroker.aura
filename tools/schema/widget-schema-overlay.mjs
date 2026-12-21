@@ -3078,6 +3078,14 @@ const FILL_TAB_OPTION = {
             'Bei popupFullscreen füllt ein einzelnes Widget ohne Inhaltshöhe (iFrame, Kamera, Diagramm, Bild …) ' +
             'den Bildschirm auch ohne fillTab (auch per popup-widget); Listen u. ä. behalten ihre Größe.',
     },
+    fillTabMargin: {
+        type: 'boolean',
+        default: false,
+        description:
+            'Nur mit fillTab: das Widget lässt den Rand frei, den ein Raster-Tab um seine Widgets hat ' +
+            '(Abstand zu Menü/Seitenleiste und Bildschirmrand). Im Vollbild-Popup statt randlos mit Popup-Innenabstand und Kartenrahmen. ' +
+            'Ohne: randlos über die ganze Fläche (Standard, z. B. für eingebettete Apps).',
+    },
 };
 const HTML_INTERACTION_MODE_OPTION = {
     interactionMode: {
