@@ -3,8 +3,8 @@
  * The list can be filled from an energy instance (evcc incl. its loadpoints, or any
  * adapter the source scoring recognises) and from the power meters ioBroker has.
  */
-import { useState, type CSSProperties } from 'react';
-import { ArrowDown, ArrowUp, Plus, Trash2, Database, Sparkles } from 'lucide-react';
+import { useMemo, useState, type CSSProperties } from 'react';
+import { ArrowDown, ArrowUp, ChevronDown, Plus, Trash2, Sparkles } from 'lucide-react';
 import type { EnergyFlowNode, EnergyFlowSide, WidgetConfig } from '../../types';
 import { useT } from '../../i18n';
 import { ConfigSection, SubGroup } from './ConfigSection';
@@ -13,15 +13,11 @@ import { IconPickerModal } from './IconPickerModal';
 import { Unavailable } from './Unavailable';
 import { getStateDirect } from '../../hooks/useIoBroker';
 import { splitDpRef } from '../../utils/dpRef';
+import { isPowerState } from '../../utils/powerMeters';
+import type { DatapointEntry } from '../../hooks/useDatapointList';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { instanceLabel, isEvccInstance } from '../../utils/energySources';
-import {
-    BarConsumerImport,
-    DpField,
-    findDatapoints,
-    readInstanceObjects,
-    useEnergyInstances,
-} from '../widgets/EvccWidget';
+import { DpField, findDatapoints, readInstanceObjects, useEnergyInstances } from '../widgets/EvccWidget';
 import { ENERGY_FLOW_DEFAULT_SIDE } from '../widgets/EnergyFlowWidget';
 
 const inputCls = 'w-full text-xs rounded-lg px-2.5 py-2 focus:outline-none';
@@ -100,91 +96,169 @@ async function nodesFromInstance(
     return { nodes, home: evcc ? undefined : found.home };
 }
 
-function NodesEditor({
-    value,
-    onChange,
-    onImportMeters,
-}: {
-    value: EnergyFlowNode[];
-    onChange: (v: EnergyFlowNode[]) => void;
-    onImportMeters: () => void;
-}) {
+/** Tint per role in the editor list (the diagram itself colours grid/battery by direction). */
+const ROLE_TINT: Record<EnergyFlowNode['role'], string> = {
+    source: '#f59e0b',
+    grid: '#64748b',
+    battery: '#3b82f6',
+    consumer: '#06b6d4',
+};
+/** Order of the side groups: as one reads the diagram, top to bottom. */
+const SIDE_ORDER: EnergyFlowSide[] = ['top', 'left', 'right', 'bottom'];
+const sideOf = (n: EnergyFlowNode): EnergyFlowSide => n.side ?? ENERGY_FLOW_DEFAULT_SIDE[n.role];
+
+/** Small house with the one side marked, as the group header's glyph. */
+function SideGlyph({ side }: { side: EnergyFlowSide }) {
+    const bar = {
+        top: { x: 3, y: 0, w: 10, h: 2 },
+        bottom: { x: 3, y: 14, w: 10, h: 2 },
+        left: { x: 0, y: 3, w: 2, h: 10 },
+        right: { x: 14, y: 3, w: 2, h: 10 },
+    }[side];
+    return (
+        <svg width={14} height={14} viewBox="0 0 16 16" aria-hidden className="shrink-0">
+            <rect x={4} y={4} width={8} height={8} rx={2} fill="none" stroke="currentColor" strokeWidth={1.3} />
+            <rect {...{ x: bar.x, y: bar.y, width: bar.w, height: bar.h }} rx={1} fill="var(--accent)" />
+        </svg>
+    );
+}
+
+function NodesEditor({ value, onChange }: { value: EnergyFlowNode[]; onChange: (v: EnergyFlowNode[]) => void }) {
     const t = useT();
     const [iconFor, setIconFor] = useState<string | null>(null);
     const [openId, setOpenId] = useState<string | null>(null);
     const patch = (id: string, p: Partial<EnergyFlowNode>) =>
         onChange(value.map((n) => (n.id === id ? { ...n, ...p } : n)));
-    const move = (i: number, d: -1 | 1) => {
-        const j = i + d;
-        if (j < 0 || j >= value.length) return;
-        const next = [...value];
-        [next[i], next[j]] = [next[j], next[i]];
+    /** Order only counts within a side: step past the neighbour on the same side. */
+    const move = (id: string, d: -1 | 1) => {
+        const i = value.findIndex((n) => n.id === id);
+        const side = sideOf(value[i]);
+        const same = value.map((n, k) => (sideOf(n) === side ? k : -1)).filter((k) => k >= 0);
+        const j = same[same.indexOf(i) + d];
+        if (j === undefined) return;
+        // Move past the neighbour only; nodes on other sides keep their places.
+        const next = value.filter((_, k) => k !== i);
+        next.splice(j, 0, value[i]);
         onChange(next);
     };
     const editing = value.find((n) => n.id === iconFor);
-    return (
-        <div className="aura-energyflow-nodes space-y-2">
-            <p className="text-[11px]" style={labelSty}>
-                {t('energyflow.nodesHint')}
-            </p>
-            {value.map((n, i) => {
-                const Icon = getWidgetIcon(n.icon || ROLE_ICON[n.role], null);
-                const open = openId === n.id;
-                const twoValues = n.role === 'grid' || n.role === 'battery';
-                return (
-                    <div
-                        key={n.id}
-                        className="aura-energyflow-node space-y-2 rounded-lg p-2"
-                        data-node={n.id}
-                        style={{ border: '1px solid var(--app-border)' }}
+    const powerOnly = useMemo(
+        () => ({
+            label: t('energyflow.powerOnly'),
+            test: (dp: DatapointEntry) =>
+                isPowerState({ _id: dp.id, common: { role: dp.role, unit: dp.unit, type: dp.type } }),
+        }),
+        [t],
+    );
+    const iconBtn = 'w-7 h-7 rounded-md flex items-center justify-center shrink-0 hover:opacity-80 disabled:opacity-25';
+    const groups = SIDE_ORDER.map((side) => ({ side, nodes: value.filter((n) => sideOf(n) === side) })).filter(
+        (g) => g.nodes.length,
+    );
+
+    const renderNode = (n: EnergyFlowNode, idx: number, count: number) => {
+        const Icon = getWidgetIcon(n.icon || ROLE_ICON[n.role], null);
+        const open = openId === n.id;
+        const twoValues = n.role === 'grid' || n.role === 'battery';
+        const tint = n.color || ROLE_TINT[n.role];
+        const dp = splitDpRef(n.powerDatapoint).id;
+        return (
+            <div
+                key={n.id}
+                className="aura-energyflow-node rounded-lg overflow-hidden"
+                data-node={n.id}
+                data-open={open ? 'true' : undefined}
+                style={{
+                    border: `1px solid ${open ? 'var(--accent)' : 'var(--app-border)'}`,
+                    background: 'var(--app-surface)',
+                }}
+            >
+                <div className="flex items-center gap-2 px-2 py-1.5">
+                    <button
+                        type="button"
+                        onClick={() => setIconFor(n.id)}
+                        className="aura-energyflow-node-icon w-8 h-8 rounded-full flex items-center justify-center shrink-0 hover:opacity-80"
+                        style={{ background: `color-mix(in srgb, ${tint} 16%, transparent)`, color: tint }}
+                        title={t('energyflow.icon')}
                     >
-                        <div className="flex gap-1 items-center">
-                            <button
-                                type="button"
-                                onClick={() => setIconFor(n.id)}
-                                className="aura-energyflow-node-icon w-8 h-8 rounded-lg flex items-center justify-center shrink-0 hover:opacity-80"
-                                style={inputSty}
-                                title={t('energyflow.icon')}
-                            >
-                                <Icon size={15} />
-                            </button>
+                        <Icon size={15} />
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setOpenId(open ? null : n.id)}
+                        className="aura-energyflow-node-toggle flex-1 min-w-0 text-left"
+                    >
+                        <span
+                            className="block text-xs font-medium truncate"
+                            style={{ color: n.label ? 'var(--text-primary)' : 'var(--text-secondary)' }}
+                        >
+                            {n.label || t(`energyflow.role.${n.role}`)}
+                        </span>
+                        <span className="block text-[11px] truncate" style={labelSty}>
+                            {t(`energyflow.role.${n.role}`)}
+                            {' · '}
+                            <span className="font-mono" style={dp ? undefined : { color: '#ef4444' }}>
+                                {dp || t('energyflow.noDp')}
+                            </span>
+                        </span>
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => move(n.id, -1)}
+                        disabled={idx === 0}
+                        className={`aura-energyflow-node-up ${iconBtn}`}
+                        style={{ color: 'var(--text-secondary)' }}
+                        title={t('energyflow.up')}
+                    >
+                        <ArrowUp size={14} />
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => move(n.id, 1)}
+                        disabled={idx === count - 1}
+                        className={`aura-energyflow-node-down ${iconBtn}`}
+                        style={{ color: 'var(--text-secondary)' }}
+                        title={t('energyflow.down')}
+                    >
+                        <ArrowDown size={14} />
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => onChange(value.filter((x) => x.id !== n.id))}
+                        className={`aura-energyflow-node-remove ${iconBtn}`}
+                        style={{ color: 'var(--text-secondary)' }}
+                        title={t('energyflow.remove')}
+                    >
+                        <Trash2 size={14} />
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => setOpenId(open ? null : n.id)}
+                        className={iconBtn}
+                        style={{ color: 'var(--text-secondary)' }}
+                    >
+                        <ChevronDown
+                            size={15}
+                            style={{ transform: open ? 'rotate(180deg)' : undefined, transition: 'transform .15s' }}
+                        />
+                    </button>
+                </div>
+                {open && (
+                    <div
+                        className="aura-energyflow-node-body space-y-3 px-3 pt-3 pb-3"
+                        style={{ borderTop: '1px solid var(--app-border)' }}
+                    >
+                        <div>
+                            <label className={labelCls} style={labelSty}>
+                                {t('energyflow.name')}
+                            </label>
                             <input
                                 type="text"
                                 value={n.label}
                                 onChange={(e) => patch(n.id, { label: e.target.value })}
                                 placeholder={t(`energyflow.role.${n.role}`)}
-                                className={`aura-energyflow-node-name ${inputCls} flex-1 min-w-0`}
+                                className={`aura-energyflow-node-name ${inputCls}`}
                                 style={inputSty}
                             />
-                            <button
-                                type="button"
-                                onClick={() => move(i, -1)}
-                                disabled={i === 0}
-                                className="aura-energyflow-node-up w-7 h-8 rounded-lg flex items-center justify-center shrink-0 hover:opacity-80 disabled:opacity-30"
-                                style={{ ...inputSty, color: 'var(--text-secondary)' }}
-                                title={t('energyflow.up')}
-                            >
-                                <ArrowUp size={13} />
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => move(i, 1)}
-                                disabled={i === value.length - 1}
-                                className="aura-energyflow-node-down w-7 h-8 rounded-lg flex items-center justify-center shrink-0 hover:opacity-80 disabled:opacity-30"
-                                style={{ ...inputSty, color: 'var(--text-secondary)' }}
-                                title={t('energyflow.down')}
-                            >
-                                <ArrowDown size={13} />
-                            </button>
-                            <button
-                                type="button"
-                                onClick={() => onChange(value.filter((x) => x.id !== n.id))}
-                                className="aura-energyflow-node-remove w-7 h-8 rounded-lg flex items-center justify-center shrink-0 hover:opacity-80"
-                                style={{ ...inputSty, color: 'var(--text-secondary)' }}
-                                title={t('energyflow.remove')}
-                            >
-                                <Trash2 size={13} />
-                            </button>
                         </div>
                         <div className="grid grid-cols-2 gap-2">
                             <div>
@@ -235,97 +309,107 @@ function NodesEditor({
                             label={t('energyflow.power')}
                             hint={t(`energyflow.powerHint.${n.role}`)}
                             optionKey="ef-power"
+                            presetFilter={powerOnly}
                             placeholder={t('cfg.cellEditor.eg', { example: 'shelly.0.plug.power' })}
                             value={n.powerDatapoint}
                             onChange={(v) => patch(n.id, { powerDatapoint: v ?? '' })}
                             className={inputCls}
                             style={inputSty}
                         />
-                        <button
-                            type="button"
-                            onClick={() => setOpenId(open ? null : n.id)}
-                            className="aura-energyflow-node-more text-[11px] hover:opacity-80"
-                            style={{ color: 'var(--accent)' }}
-                        >
-                            {open ? t('energyflow.less') : t('energyflow.more')}
-                        </button>
-                        {open && (
-                            <div className="space-y-2">
-                                <label className="flex items-center gap-2 text-[11px] cursor-pointer" style={labelSty}>
-                                    <input
-                                        type="checkbox"
-                                        className="aura-energyflow-node-invert"
-                                        checked={!!n.invert}
-                                        onChange={(e) => patch(n.id, { invert: e.target.checked || undefined })}
-                                    />
-                                    {t('energyflow.invert')}
-                                </label>
-                                <DpField
-                                    label={t('energyflow.soc')}
-                                    hint="(%)"
-                                    optionKey="ef-soc"
-                                    placeholder={t('cfg.cellEditor.eg', { example: 'sma.0.battery.soc' })}
-                                    value={n.socDatapoint ?? ''}
-                                    onChange={(v) => patch(n.id, { socDatapoint: v || undefined })}
-                                    className={inputCls}
-                                    style={inputSty}
-                                />
+                        <label className="flex items-center gap-2 text-[11px] cursor-pointer" style={labelSty}>
+                            <input
+                                type="checkbox"
+                                className="aura-energyflow-node-invert"
+                                checked={!!n.invert}
+                                onChange={(e) => patch(n.id, { invert: e.target.checked || undefined })}
+                            />
+                            {t('energyflow.invert')}
+                        </label>
+                        <div className="space-y-2 pt-2" style={{ borderTop: '1px dashed var(--app-border)' }}>
+                            <div
+                                className="text-[10px] font-semibold uppercase tracking-wide"
+                                style={{ color: 'var(--text-secondary)' }}
+                            >
+                                {t('energyflow.more')}
+                            </div>
+                            <DpField
+                                label={t('energyflow.soc')}
+                                hint="(%)"
+                                optionKey="ef-soc"
+                                placeholder={t('cfg.cellEditor.eg', { example: 'sma.0.battery.soc' })}
+                                value={n.socDatapoint ?? ''}
+                                onChange={(v) => patch(n.id, { socDatapoint: v || undefined })}
+                                className={inputCls}
+                                style={inputSty}
+                            />
+                            <DpField
+                                label={t(
+                                    n.role === 'grid'
+                                        ? 'energyflow.energyImport'
+                                        : n.role === 'battery'
+                                          ? 'energyflow.energyCharged'
+                                          : 'energyflow.energy',
+                                )}
+                                hint="(Wh/kWh)"
+                                optionKey="ef-energy"
+                                placeholder={t('cfg.cellEditor.eg', { example: '0_userdata.0.energy.today' })}
+                                value={n.energyDatapoint ?? ''}
+                                onChange={(v) => patch(n.id, { energyDatapoint: v || undefined })}
+                                className={inputCls}
+                                style={inputSty}
+                            />
+                            <Unavailable reason={twoValues ? null : t('energyflow.energy2Only')}>
                                 <DpField
                                     label={t(
-                                        n.role === 'grid'
-                                            ? 'energyflow.energyImport'
-                                            : n.role === 'battery'
-                                              ? 'energyflow.energyCharged'
-                                              : 'energyflow.energy',
+                                        n.role === 'battery'
+                                            ? 'energyflow.energyDischarged'
+                                            : 'energyflow.energyExport',
                                     )}
                                     hint="(Wh/kWh)"
-                                    optionKey="ef-energy"
+                                    optionKey="ef-energy2"
                                     placeholder={t('cfg.cellEditor.eg', { example: '0_userdata.0.energy.today' })}
-                                    value={n.energyDatapoint ?? ''}
-                                    onChange={(v) => patch(n.id, { energyDatapoint: v || undefined })}
+                                    value={n.energy2Datapoint ?? ''}
+                                    onChange={(v) => patch(n.id, { energy2Datapoint: v || undefined })}
                                     className={inputCls}
                                     style={inputSty}
                                 />
-                                <Unavailable reason={twoValues ? null : t('energyflow.energy2Only')}>
-                                    <DpField
-                                        label={t(
-                                            n.role === 'battery'
-                                                ? 'energyflow.energyDischarged'
-                                                : 'energyflow.energyExport',
-                                        )}
-                                        hint="(Wh/kWh)"
-                                        optionKey="ef-energy2"
-                                        placeholder={t('cfg.cellEditor.eg', { example: '0_userdata.0.energy.today' })}
-                                        value={n.energy2Datapoint ?? ''}
-                                        onChange={(v) => patch(n.id, { energy2Datapoint: v || undefined })}
-                                        className={inputCls}
-                                        style={inputSty}
-                                    />
-                                </Unavailable>
-                            </div>
-                        )}
+                            </Unavailable>
+                        </div>
                     </div>
-                );
-            })}
+                )}
+            </div>
+        );
+    };
+
+    return (
+        <div className="aura-energyflow-nodes space-y-4">
+            <p className="text-[11px]" style={labelSty}>
+                {t('energyflow.nodesHint')}
+            </p>
+            {groups.map((g) => (
+                <div key={g.side} className="aura-energyflow-group space-y-1.5" data-side={g.side}>
+                    <div
+                        className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide"
+                        style={{ color: 'var(--text-secondary)' }}
+                    >
+                        <SideGlyph side={g.side} />
+                        {t(`energyflow.side.${g.side}`)}
+                        <span className="font-normal opacity-70">· {g.nodes.length}</span>
+                    </div>
+                    {g.nodes.map((n, i) => renderNode(n, i, g.nodes.length))}
+                </div>
+            ))}
             <button
                 type="button"
                 onClick={() => {
                     const id = newId();
                     onChange([...value, { id, role: 'consumer', label: '', powerDatapoint: '' }]);
-                    setOpenId(null);
+                    setOpenId(id);
                 }}
-                className="aura-energyflow-add w-full flex items-center justify-center gap-1 text-xs py-2 rounded-lg hover:opacity-80"
-                style={{ ...inputSty, color: 'var(--accent)' }}
+                className="aura-energyflow-add w-full flex items-center justify-center gap-1.5 text-xs py-2 rounded-lg hover:opacity-80"
+                style={{ border: '1px dashed var(--accent)', color: 'var(--accent)' }}
             >
                 <Plus size={13} /> {t('energyflow.add')}
-            </button>
-            <button
-                type="button"
-                onClick={onImportMeters}
-                className="aura-energyflow-import-meters w-full flex items-center justify-center gap-1 text-xs py-2 rounded-lg hover:opacity-80"
-                style={{ ...inputSty, color: 'var(--accent)' }}
-            >
-                <Database size={13} /> {t('energyflow.importMeters')}
             </button>
             {editing && (
                 <IconPickerModal
@@ -355,12 +439,9 @@ export function EnergyFlowConfig({
     const setNodes = (v: EnergyFlowNode[]) => set({ nodes: v.length ? v : undefined });
     const instances = useEnergyInstances();
     const [open, setOpen] = useState(false);
-    const [importingMeters, setImportingMeters] = useState(false);
     const [busy, setBusy] = useState<string | null>(null);
     const [report, setReport] = useState<string | null>(null);
     const sizeScale = (o.sizeScale as number) ?? 1;
-
-    const usedIds = nodes.map((n) => splitDpRef(n.powerDatapoint).id).filter(Boolean);
 
     const takeFrom = async (instance: string) => {
         setBusy(instance);
@@ -501,31 +582,8 @@ export function EnergyFlowConfig({
                     storageKey="aura-energyflow-nodes-modal"
                     onClose={() => setOpen(false)}
                 >
-                    <NodesEditor value={nodes} onChange={setNodes} onImportMeters={() => setImportingMeters(true)} />
+                    <NodesEditor value={nodes} onChange={setNodes} />
                 </ConfigModal>
-            )}
-            {importingMeters && (
-                <BarConsumerImport
-                    exclude={[...usedIds, (o.homePowerDatapoint as string) ?? ''].filter(Boolean)}
-                    onImport={(meters) => {
-                        setNodes([
-                            ...nodes,
-                            ...meters.map(
-                                (m): EnergyFlowNode => ({
-                                    id: newId(),
-                                    role: 'consumer',
-                                    label: m.name,
-                                    powerDatapoint: m.id,
-                                    ...(m.icon ? { icon: m.icon } : {}),
-                                }),
-                            ),
-                        ]);
-                        setImportingMeters(false);
-                    }}
-                    onClose={() => setImportingMeters(false)}
-                    inputCls={inputCls}
-                    inputSty={inputSty}
-                />
             )}
         </>
     );

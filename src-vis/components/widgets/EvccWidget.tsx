@@ -15,6 +15,7 @@ import { CustomGridView } from './CustomGridView';
 import { EnergyBarView, type EnergyBarConsumer } from './EvccEnergyBar';
 import { EnergyFlowDiagram, type FlowNodeView } from './EnergyFlowDiagram';
 import { DatapointPicker } from '../config/DatapointPicker';
+import type { DatapointEntry } from '../../hooks/useDatapointList';
 import { ConfigModal } from '../config/ConfigModal';
 import { IconPickerModal } from '../config/IconPickerModal';
 import { Unavailable } from '../config/Unavailable';
@@ -2066,10 +2067,13 @@ export function DpField({
     onChange,
     className,
     style,
+    presetFilter,
 }: {
     label: string;
     hint?: string;
     optionKey: string;
+    /** Preset filter for the picker, switchable off there (see DatapointPicker). */
+    presetFilter?: { label: string; test: (dp: DatapointEntry) => boolean };
     placeholder: string;
     value: string;
     onChange: (v: string | undefined) => void;
@@ -2105,6 +2109,7 @@ export function DpField({
             {picking && (
                 <DatapointPicker
                     currentValue={value}
+                    presetFilter={presetFilter}
                     onSelect={(id) => {
                         onChange(id || undefined);
                         setPicking(false);
@@ -2130,7 +2135,7 @@ type ImportRow = PowerMeter & { w: number | null };
  * or unit W/kW), largest current draw first — the washing machine that is running
  * right now is the one you recognise.
  */
-export function BarConsumerImport({
+function BarConsumerImport({
     exclude,
     onImport,
     onClose,

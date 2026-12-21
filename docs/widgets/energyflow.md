@@ -28,7 +28,7 @@ Das Haus in der Mitte, rundherum beliebige Knoten – PV, Netz, Speicher, Verbra
 | --- | --- |
 | **Aus evcc.0 übernehmen** | PV, Netz, Speicher (Leistung + Ladestand) und jeder Ladepunkt als Verbraucher (Fahrzeug-Ladestand, Wärmepumpe/Heizstab mit Flammen-Icon) |
 | **Aus *Instanz* übernehmen** | PV, Netz, Speicher und Hausverbrauch eines erkannten Energie-Adapters (SMA, Fronius, Kostal, Shelly …) |
-| **Verbraucher aus ioBroker übernehmen** | Messsteckdosen und andere Leistungs-Datenpunkte |
+| **Knoten hinzufügen** | Neuer Verbraucher; die Datenpunktauswahl zeigt nur Leistungs-Datenpunkte (abschaltbar über „Nur Leistung“) |
 
 Übernommen wird nur, was noch nicht in der Liste steht.
 

@@ -195,26 +195,50 @@ const openEdit = async () => {
     await page.locator('.aura-energyflow-open').waitFor({ timeout: 10000 });
 };
 {
-    const id = await show({ nodes: NODES.slice(0, 2) }, { edit: true });
+    const id = await show({ nodes: NODES.slice(0, 4) }, { edit: true });
     await openEdit();
     await page.locator('.aura-energyflow-open').click();
     const modal = page.locator('.aura-config-modal:has(.aura-energyflow-nodes)');
     await modal.locator('.aura-energyflow-add').click();
-    const last = modal.locator('.aura-energyflow-node').last();
-    await last.locator('.aura-energyflow-node-name').fill('Sauna');
-    await last.locator('.aura-energyflow-node-role').selectOption('consumer');
-    await last.locator('.aura-energyflow-node-side').selectOption('left');
-    await last.locator('.aura-evcc-dp-ef-power').fill('d.wash');
-    await last.locator('.aura-energyflow-node-up').click();
+    // A new node opens on its own; side "left" moves it into the left group, after the battery.
+    const fresh = modal.locator('.aura-energyflow-node[data-open="true"]');
+    await fresh.locator('.aura-energyflow-node-name').fill('Sauna');
+    await fresh.locator('.aura-energyflow-node-role').selectOption('consumer');
+    await fresh.locator('.aura-energyflow-node-side').selectOption('left');
+    await fresh.locator('.aura-evcc-dp-ef-power').fill('d.wash2');
+    check(
+        'settings: up only within the side (first of a side cannot go up)',
+        await modal.locator('.aura-energyflow-group[data-side="left"] .aura-energyflow-node-up').first().isDisabled(),
+    );
+    await fresh.locator('.aura-energyflow-node-up').click();
+    check(
+        'settings: groups follow the sides',
+        JSON.stringify(
+            await modal.locator('.aura-energyflow-group').evaluateAll((g) => g.map((x) => x.dataset.side)),
+        ) === JSON.stringify(['top', 'left', 'right']),
+    );
     await modal.screenshot({ path: `${OUT}/energyflow-settings.png` });
+    // The power picker opens with "power only" on; the chip switches it off.
+    await fresh.locator('.aura-evcc-pick-ef-power').click();
+    const chip = page.locator('.aura-dp-preset');
+    await chip.waitFor({ timeout: 10000 });
+    const before = await chip.getAttribute('aria-pressed');
+    await chip.click();
+    check(
+        'picker: power-only preset on, switchable off',
+        before === 'true' && (await chip.getAttribute('aria-pressed')) === 'false',
+    );
+    await page.keyboard.press('Escape');
     const nodes = await page.evaluate((id) => window.__auraShot.widgetOptions(id).nodes, id);
     eq(
         'settings: new node written, moved up one',
         nodes.map((x) => [x.label, x.role, x.side ?? null, x.powerDatapoint]),
         [
             ['Dach', 'source', null, 'd.pv'],
-            ['Sauna', 'consumer', 'left', 'd.wash'],
             ['Netz', 'grid', null, 'd.grid'],
+            ['Sauna', 'consumer', 'left', 'd.wash2'],
+            ['Speicher', 'battery', null, 'd.batt'],
+            ['Waschmaschine', 'consumer', 'right', 'd.wash'],
         ],
     );
     await page.keyboard.press('Escape');

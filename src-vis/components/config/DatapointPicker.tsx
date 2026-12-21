@@ -42,6 +42,11 @@ interface DatapointPickerProps {
     allowedTypes?: string[];
     /** Only offer datapoints this returns true for (e.g. a widget's allow-list). */
     idFilter?: (id: string) => boolean;
+    /**
+     * A preset filter the user can switch off (e.g. "power only"): on when the picker
+     * opens, a chip in the filter bar turns it off for datapoints it misses.
+     */
+    presetFilter?: { label: string; test: (dp: DatapointEntry) => boolean };
     /** Which modes to offer: ['dp'] = DP only (default), ['files'] = files only, ['dp','files'] = both */
     modes?: ('dp' | 'files')[];
     defaultMode?: 'dp' | 'files';
@@ -347,6 +352,7 @@ function DpModeBody({
     loading,
     loaded,
     datapoints,
+    preset,
 }: {
     currentValue: string;
     onSelect: (id: string, unit?: string, name?: string, role?: string, dpType?: string) => void;
@@ -357,6 +363,7 @@ function DpModeBody({
     loading: boolean;
     loaded: boolean;
     datapoints: DatapointEntry[];
+    preset?: { label: string; on: boolean; toggle: () => void };
 }) {
     const t = useT();
     const [search, setSearch] = useState(() => currentValue ?? '');
@@ -607,7 +614,8 @@ function DpModeBody({
         allowedTypes?.length === 1 ||
         units.length > 1 ||
         hasHistory ||
-        hasInactive;
+        hasInactive ||
+        !!preset;
 
     return (
         <div className="flex flex-col flex-1 min-h-0">
@@ -786,6 +794,22 @@ function DpModeBody({
                                     </option>
                                 ))}
                             </select>
+                        )}
+                        {preset && (
+                            <button
+                                onClick={preset.toggle}
+                                aria-pressed={preset.on}
+                                className="aura-dp-preset rounded-lg px-3 py-1.5 text-xs shrink-0 transition-colors"
+                                style={{
+                                    background: preset.on
+                                        ? 'color-mix(in srgb, var(--accent) 13%, transparent)'
+                                        : 'var(--app-bg)',
+                                    color: preset.on ? 'var(--accent)' : 'var(--text-secondary)',
+                                    border: `1px solid ${preset.on ? 'var(--accent)' : 'var(--app-border)'}`,
+                                }}
+                            >
+                                {preset.label}
+                            </button>
                         )}
                         {hasHistory && (
                             <button
@@ -1551,6 +1575,7 @@ export function DatapointPicker({
     onMultiSelect,
     allowedTypes,
     idFilter,
+    presetFilter,
     modes = ['dp'],
     defaultMode,
     acceptMime,
@@ -1559,10 +1584,12 @@ export function DatapointPicker({
     const t = useT();
     const themeVars = usePortalThemeVars();
     const { datapoints: allDatapoints, loading, loaded, load } = useDatapointList();
-    const datapoints = useMemo(
-        () => (idFilter ? allDatapoints.filter((dp) => idFilter(dp.id)) : allDatapoints),
-        [allDatapoints, idFilter],
-    );
+    const [presetOn, setPresetOn] = useState(true);
+    const datapoints = useMemo(() => {
+        let list = idFilter ? allDatapoints.filter((dp) => idFilter(dp.id)) : allDatapoints;
+        if (presetFilter && presetOn) list = list.filter(presetFilter.test);
+        return list;
+    }, [allDatapoints, idFilter, presetFilter, presetOn]);
 
     // The picker is always the topmost layer, so Escape closes it — and nothing
     // else. Without the shared stack the dialog underneath closed instead.
@@ -1741,6 +1768,11 @@ export function DatapointPicker({
                         loading={loading}
                         loaded={loaded}
                         datapoints={datapoints}
+                        preset={
+                            presetFilter
+                                ? { label: presetFilter.label, on: presetOn, toggle: () => setPresetOn((v) => !v) }
+                                : undefined
+                        }
                     />
                 ) : (
                     <FileModeBody
