@@ -1250,7 +1250,21 @@ export interface EvccBarConsumer {
     label: string; // name in the tooltip
     datapoint: string; // power datapoint; W or kW (read from common.unit), may carry a JSON path
     icon?: string; // icon name; default a plug
-    inHome?: boolean; // part of the house consumption (default true): taken out of the house bracket
+    inHome?: boolean; // part of the house consumption (default true): taken out of the house bracket. Layout bar only
+    side?: EvccFlowSide; // layout flow: side of the diagram the device docks on; empty = bottom. Order on a side = order of the list
+    energyDatapoint?: string; // layout flow: daily energy shown under the device, Wh or kWh (read from common.unit)
+}
+
+/** Side of the evcc flow diagram (layout flow) a node docks on; the house is always in the middle. */
+export type EvccFlowSide = 'top' | 'bottom' | 'left' | 'right';
+
+/** A built-in node of the evcc flow diagram (layout flow): where it sits and what it shows besides its power. */
+export interface EvccFlowNode {
+    node: 'pv' | 'grid' | 'battery' | 'home' | 'lp1' | 'lp2' | 'lp3' | 'lp4' | 'lp5' | 'lp6' | 'lp7' | 'lp8'; // which node; lpN = evcc loadpoint N
+    side?: EvccFlowSide; // empty = default: pv top, grid right, battery left, loadpoints bottom. Ignored for home (always the middle)
+    label?: string; // own name instead of the default (Solar, Netz, Speicher, the loadpoint title)
+    energyDatapoint?: string; // daily energy, Wh or kWh (read from common.unit): pv = production, grid = import, battery = charged, home = consumption, loadpoint = charged
+    energy2Datapoint?: string; // second daily value, only grid (feed-in) and battery (discharged)
 }
 
 /** Corner of the widget the status row sits in (standard layouts; the custom grid places it as a cell). */

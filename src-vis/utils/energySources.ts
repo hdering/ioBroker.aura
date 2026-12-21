@@ -96,6 +96,18 @@ export function powerUnitFactor(unit: string | undefined): number {
     return 1;
 }
 
+/**
+ * What to multiply an energy datapoint's value by to get kWh — the daily values of
+ * the flow diagram come as Wh from one adapter and kWh from the next. Unknown or
+ * missing unit: 1 (taken as kWh), the same reasoning as powerUnitFactor.
+ */
+export function energyUnitFactor(unit: string | undefined): number {
+    const u = (unit ?? '').trim().toLowerCase();
+    if (u === 'wh') return 0.001;
+    if (u === 'mwh') return 1000;
+    return 1;
+}
+
 // ── scoring ───────────────────────────────────────────────────────────────────
 
 /** The bits of an ioBroker state object the scoring looks at. */

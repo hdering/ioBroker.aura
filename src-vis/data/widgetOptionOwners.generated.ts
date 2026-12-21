@@ -82,6 +82,7 @@ export const WIDGET_OPTION_OWNERS: Readonly<Record<string, readonly string[]>> =
     feedInDp: ['payback'],
     feeds: ['feed'],
     filterPresets: ['autolist', 'list'],
+    flowNodes: ['evcc'],
     folderDp: ['slideshow'],
     gDp: ['light'],
     gridPowerDatapoint: ['evcc'],

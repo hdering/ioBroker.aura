@@ -49,7 +49,27 @@ Energiefluss-Zeile (Sonne · Haus · Netz, darunter Batterie) plus Ladepunkt-Kar
 Wie Default — gleicher Aufbau mit Energiefluss-Zeile und Ladepunkten.
 
 ### Flow
-Animiertes Energiefluss-Diagramm als SVG mit Sonne, Netz, Haus, Batterie und Ladepunkten.
+Haus in der Mitte, alle anderen Knoten docken oben, unten, links oder rechts an; die Linien laufen rechtwinklig über eine Sammelschiene ins Haus, Punkte zeigen Richtung und Stärke des Flusses. Speicher und Fahrzeug tragen einen Ladestand-Ring. Darunter optional die Ladepunkt-Karten (nur mit evcc).
+
+![](./assets/evcc/flow.png)
+
+| Knoten | Standard-Seite | Tageswerte |
+| --- | --- | --- |
+| PV | oben | Erzeugung |
+| Netz | rechts | Bezug · Einspeisung |
+| Speicher | links | geladen · entladen |
+| Haus | Mitte | Verbrauch |
+| Ladepunkt (nur evcc) | unten | geladen |
+| eigener Verbraucher | unten | Tagesenergie |
+
+Seite, Name und Tageswerte der festen Knoten: **Energiefluss → Anordnung und Tageswerte**. Eigene Verbraucher (Messsteckdosen u. ä.): **Verbraucher bearbeiten**, Reihenfolge auf einer Seite = Reihenfolge der Liste. Tageswerte sind beliebige Zähler-Datenpunkte (`Wh` oder `kWh` aus `common.unit`) — evcc ist dafür nicht nötig. Passen die Knoten einer Seite nicht in die Breite, wird das ganze Diagramm gleichmäßig verkleinert.
+
+| Option | Standard | |
+| --- | --- | --- |
+| `flowNodes` | — | `[{ node, side, label, energyDatapoint, energy2Datapoint }]`, `node` = `pv` · `grid` · `battery` · `home` · `lp1`…`lp8` |
+| `barConsumers[].side` | `bottom` | `top` · `bottom` · `left` · `right` |
+| `barConsumers[].energyDatapoint` | — | Tagesenergie des Verbrauchers |
+| `flowLoadpointCards` | `true` | Ladepunkt-Karten unter dem Diagramm |
 
 ### Energiebalken
 Balken im evcc-Stil: woher die Leistung kommt (Speicher · PV-Eigenverbrauch · PV-Export · Netzbezug), mit Klammern oben für die Quellen („In“) und unten für die Verbraucher („Out“: Haus, Ladepunkte, Speicher laden, Einspeisung). Rechts das Akku-Symbol mit Ladestand (Option *Batterie*). Werte, die nicht in ihre Klammer passen, stehen darüber bzw. darunter.
