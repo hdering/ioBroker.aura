@@ -501,6 +501,25 @@ check(
     saved?.items?.length === 2 && saved.items[0].id === 'free-1' && saved.items[1].title === 'Gießen',
     JSON.stringify(saved?.items?.map((i) => i.title)),
 );
+// #1118: the timer's own event dialog must open ABOVE the editor (ConfigModal, z 10000),
+// not behind its backdrop.
+await page.locator('[data-testid="automation-editor-widget"] button[title="Neues Ereignis"]').click();
+const eventDialog = page.locator('div.fixed.inset-0', { hasText: 'Auslöser' }).last();
+await eventDialog.waitFor({ timeout: 5000 }).catch(() => {});
+const eventOnTop = await eventDialog
+    .evaluate((root) => {
+        const panel = root.firstElementChild;
+        const r = panel.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + 20);
+        return !!hit && panel.contains(hit);
+    })
+    .catch((e) => String(e));
+check('timer event dialog opens above the editor (#1118)', eventOnTop === true, String(eventOnTop));
+await page.keyboard.press('Escape');
+await page.waitForTimeout(200);
+if (await eventDialog.isVisible().catch(() => false)) {
+    await eventDialog.locator('button').first().click();
+}
 await page.keyboard.press('Escape');
 await editor.waitFor({ state: 'detached', timeout: 5000 }).catch(() => {});
 await page.evaluate(() => window.__auraShot.writes(true));

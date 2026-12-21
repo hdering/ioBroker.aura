@@ -9,6 +9,7 @@ import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { usePortalTarget, usePortalThemeVars } from '../../contexts/PortalTargetContext';
+import { useWidgetDialogZ } from '../../contexts/OverlayZContext';
 import { useT } from '../../i18n';
 import { useEscapeLayer } from '../../utils/escapeStack';
 import {
@@ -48,6 +49,7 @@ export function AutomationPauseDialog({ title, subtitle, actions = [], allowInde
     const t = useT();
     const portal = usePortalTarget();
     const themeVars = usePortalThemeVars();
+    const dialogZ = useWidgetDialogZ();
     useEscapeLayer(onClose);
     const [custom, setCustom] = useState(() => toLocalInput(pausePresetEnd('morning', Date.now())));
     const customTs = fromLocalInput(custom);
@@ -59,8 +61,8 @@ export function AutomationPauseDialog({ title, subtitle, actions = [], allowInde
     return createPortal(
         <div
             data-aura-app="frontend"
-            className="aura-automation-dialog fixed inset-0 z-[9000] flex items-center justify-center"
-            style={{ background: 'rgba(0,0,0,0.5)', color: 'var(--text-primary)', ...themeVars }}
+            className="aura-automation-dialog fixed inset-0 flex items-center justify-center"
+            style={{ zIndex: dialogZ, background: 'rgba(0,0,0,0.5)', color: 'var(--text-primary)', ...themeVars }}
             onClick={onClose}
             data-testid="automation-dialog"
         >

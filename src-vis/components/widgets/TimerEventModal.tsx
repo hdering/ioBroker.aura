@@ -20,6 +20,7 @@ import type {
 } from '../../types';
 import { useSystemConfig } from '../../hooks/useSystemConfig';
 import { usePortalTarget, usePortalThemeVars } from '../../contexts/PortalTargetContext';
+import { useWidgetDialogZ } from '../../contexts/OverlayZContext';
 import { DateTimeInput } from '../common/DateTimeInput';
 import { useT, type TranslationKey } from '../../i18n';
 import { ClauseList, newClause } from '../config/ConditionEditor';
@@ -247,6 +248,7 @@ export function TimerEventModal({
     const t = event.trigger;
     const portal = usePortalTarget();
     const themeVars = usePortalThemeVars();
+    const dialogZ = useWidgetDialogZ();
     // Without valueInput (older callers) the popup keeps on/off + free text.
     const choices = valueInput?.choices ?? [
         { value: 'true', builtin: 'on' as const },
@@ -270,8 +272,8 @@ export function TimerEventModal({
     return createPortal(
         <div
             data-aura-app="frontend"
-            className="fixed inset-0 z-[9000] flex items-center justify-center"
-            style={{ background: 'rgba(0,0,0,0.5)', color: 'var(--text-primary)', ...themeVars }}
+            className="fixed inset-0 flex items-center justify-center"
+            style={{ zIndex: dialogZ, background: 'rgba(0,0,0,0.5)', color: 'var(--text-primary)', ...themeVars }}
         >
             <div
                 // The condition rows need room: datapoint, operator and value on one line (#1107).

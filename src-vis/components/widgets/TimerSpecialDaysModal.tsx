@@ -12,6 +12,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Trash2, Plus, CalendarOff, Plane, PartyPopper, Info } from 'lucide-react';
 import { usePortalTarget, usePortalThemeVars } from '../../contexts/PortalTargetContext';
+import { useWidgetDialogZ } from '../../contexts/OverlayZContext';
 import { useDatapoint } from '../../hooks/useDatapoint';
 import { useIoBroker } from '../../hooks/useIoBroker';
 import { useEscapeLayer } from '../../utils/escapeStack';
@@ -311,6 +312,7 @@ export function TimerSpecialDaysModal({ sources, onClose }: Props) {
     const current = sources.find((s) => s.kind === active) ?? sources[0];
     const portal = usePortalTarget();
     const themeVars = usePortalThemeVars();
+    const dialogZ = useWidgetDialogZ();
     useEscapeLayer(onClose);
 
     if (!current) return null;
@@ -319,8 +321,8 @@ export function TimerSpecialDaysModal({ sources, onClose }: Props) {
     return createPortal(
         <div
             data-aura-app="frontend"
-            className="fixed inset-0 z-[9000] flex items-center justify-center p-3"
-            style={{ background: 'rgba(0,0,0,0.5)', color: 'var(--text-primary)', ...themeVars }}
+            className="fixed inset-0 flex items-center justify-center p-3"
+            style={{ zIndex: dialogZ, background: 'rgba(0,0,0,0.5)', color: 'var(--text-primary)', ...themeVars }}
             onClick={(e) => {
                 if (e.target === e.currentTarget) onClose();
             }}

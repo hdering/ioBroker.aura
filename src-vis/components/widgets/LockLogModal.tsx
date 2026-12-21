@@ -7,6 +7,7 @@
 import { createPortal } from 'react-dom';
 import { DoorClosed, DoorOpen, Lock, LockOpen, TriangleAlert, X, type LucideIcon } from 'lucide-react';
 import { usePortalTarget, usePortalThemeVars } from '../../contexts/PortalTargetContext';
+import { useWidgetDialogZ } from '../../contexts/OverlayZContext';
 import { useT } from '../../i18n';
 import type { TranslationKey } from '../../i18n';
 import { useEscapeLayer } from '../../utils/escapeStack';
@@ -41,6 +42,7 @@ export function LockLogModal({ title, entries, onClose }: Props) {
     const t = useT();
     const portal = usePortalTarget();
     const themeVars = usePortalThemeVars();
+    const dialogZ = useWidgetDialogZ();
     useEscapeLayer(onClose);
     const locale = t('echart.dateLocale');
     const dayFmt = new Intl.DateTimeFormat(locale, { weekday: 'short', day: '2-digit', month: '2-digit' });
@@ -50,8 +52,8 @@ export function LockLogModal({ title, entries, onClose }: Props) {
     return createPortal(
         <div
             data-aura-app="frontend"
-            className="aura-lock-log-modal fixed inset-0 z-[9000] flex items-center justify-center p-4"
-            style={{ background: 'rgba(0,0,0,0.5)', color: 'var(--text-primary)', ...themeVars }}
+            className="aura-lock-log-modal fixed inset-0 flex items-center justify-center p-4"
+            style={{ zIndex: dialogZ, background: 'rgba(0,0,0,0.5)', color: 'var(--text-primary)', ...themeVars }}
             onClick={onClose}
         >
             <div

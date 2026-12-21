@@ -11,6 +11,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, KeyRound, X } from 'lucide-react';
 import { usePortalTarget, usePortalThemeVars } from '../../contexts/PortalTargetContext';
+import { useWidgetDialogZ } from '../../contexts/OverlayZContext';
 import { useT } from '../../i18n';
 import { useEscapeLayer } from '../../utils/escapeStack';
 import { NumericKeypad, PinDots } from '../common/NumericKeypad';
@@ -32,6 +33,7 @@ export function AlarmKeypadModal({ title, wrongPin, errorText, onSubmit, onCance
     const t = useT();
     const portal = usePortalTarget();
     const themeVars = usePortalThemeVars();
+    const dialogZ = useWidgetDialogZ();
     const [entry, setEntry] = useState('');
     const entryRef = useRef(entry);
     entryRef.current = entry;
@@ -66,8 +68,8 @@ export function AlarmKeypadModal({ title, wrongPin, errorText, onSubmit, onCance
     return createPortal(
         <div
             data-aura-app="frontend"
-            className="aura-alarm-keypad fixed inset-0 z-[9000] flex items-center justify-center p-4"
-            style={{ background: 'rgba(0,0,0,0.5)', color: 'var(--text-primary)', ...themeVars }}
+            className="aura-alarm-keypad fixed inset-0 flex items-center justify-center p-4"
+            style={{ zIndex: dialogZ, background: 'rgba(0,0,0,0.5)', color: 'var(--text-primary)', ...themeVars }}
             onClick={onCancel}
         >
             <div
