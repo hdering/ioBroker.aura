@@ -5949,68 +5949,6 @@
         "inHome": {
           "type": "boolean",
           "description": "part of the house consumption (default true): taken out of the house bracket. Layout bar only"
-        },
-        "side": {
-          "type": "string",
-          "ref": "EvccFlowSide",
-          "description": "layout flow: side of the diagram the device docks on; empty = bottom. Order on a side = order of the list"
-        },
-        "energyDatapoint": {
-          "type": "string",
-          "description": "layout flow: daily energy shown under the device, Wh or kWh (read from common.unit)",
-          "datapoint": true
-        }
-      }
-    },
-    "EvccFlowSide": {
-      "type": "string",
-      "enum": [
-        "top",
-        "bottom",
-        "left",
-        "right"
-      ]
-    },
-    "EvccFlowNode": {
-      "type": "object",
-      "fields": {
-        "node": {
-          "type": "string",
-          "enum": [
-            "pv",
-            "grid",
-            "battery",
-            "home",
-            "lp1",
-            "lp2",
-            "lp3",
-            "lp4",
-            "lp5",
-            "lp6",
-            "lp7",
-            "lp8"
-          ],
-          "required": true,
-          "description": "which node; lpN = evcc loadpoint N"
-        },
-        "side": {
-          "type": "string",
-          "ref": "EvccFlowSide",
-          "description": "empty = default: pv top, grid right, battery left, loadpoints bottom. Ignored for home (always the middle)"
-        },
-        "label": {
-          "type": "string",
-          "description": "own name instead of the default (Solar, Netz, Speicher, the loadpoint title)"
-        },
-        "energyDatapoint": {
-          "type": "string",
-          "description": "daily energy, Wh or kWh (read from common.unit): pv = production, grid = import, battery = charged, home = consumption, loadpoint = charged",
-          "datapoint": true
-        },
-        "energy2Datapoint": {
-          "type": "string",
-          "description": "second daily value, only grid (feed-in) and battery (discharged)",
-          "datapoint": true
         }
       }
     },
@@ -15607,6 +15545,7 @@
         "default",
         "compact",
         "flow",
+        "rail",
         "bar",
         "battery",
         "production",
@@ -15720,6 +15659,48 @@
             {
               "type": "component",
               "componentKey": "flow-diagram",
+              "align": "left",
+              "valign": "top",
+              "allowOverflow": true
+            },
+            {
+              "type": "empty"
+            },
+            {
+              "type": "component",
+              "componentKey": "loadpoints",
+              "align": "left",
+              "valign": "top"
+            },
+            {
+              "type": "empty"
+            }
+          ],
+          "rowSizes": [
+            "auto",
+            "0px",
+            "auto",
+            "0px",
+            "auto",
+            "1fr"
+          ]
+        },
+        "rail": {
+          "cols": 1,
+          "rows": 6,
+          "cells": [
+            {
+              "type": "component",
+              "componentKey": "header",
+              "align": "left",
+              "valign": "top"
+            },
+            {
+              "type": "empty"
+            },
+            {
+              "type": "component",
+              "componentKey": "flow-rail",
               "align": "left",
               "valign": "top",
               "allowOverflow": true
@@ -15879,6 +15860,7 @@
         "consumption-view",
         "energy-bar",
         "flow-diagram",
+        "flow-rail",
         "flow-row",
         "header",
         "loadpoints",
@@ -15971,7 +15953,7 @@
             "type": "object",
             "ref": "EvccBarConsumer"
           },
-          "description": "Geräte mit eigener Leistungsmessung (z. B. Messsteckdose). Layout \"bar\": eigene Klammer unter dem Balken; mit inHome (Standard true) wird ihre Leistung vom Hausverbrauch abgezogen, weil evccs homePower sie schon enthält. Layout \"flow\" (und Zelle flow-diagram im Layout custom): eigener Knoten auf der Seite `side` (Standard unten), Reihenfolge = Listenreihenfolge, optional Tagesenergie aus energyDatapoint."
+          "description": "Geräte mit eigener Leistungsmessung (z. B. Messsteckdose). Layout \"bar\": eigene Klammer unter dem Balken; mit inHome (Standard true) wird ihre Leistung vom Hausverbrauch abgezogen, weil evccs homePower sie schon enthält. Layout \"rail\" (und Zelle flow-rail im Layout custom): eigener Knoten unter dem Haus, in Listenreihenfolge."
         },
         "barGroupLoadpoints": {
           "type": "boolean",
@@ -16018,19 +16000,6 @@
           "type": "string",
           "default": "evcc.0",
           "description": "Objektpfad der evcc-Instanz, z. B. \"evcc.0\"."
-        },
-        "flowLoadpointCards": {
-          "type": "boolean",
-          "default": true,
-          "description": "Nur Layout \"flow\" mit evcc-Instanz: Ladepunkt-Karten (Lademodus, Ziel-SoC) unter dem Diagramm anzeigen (Standard true). false = nur das Diagramm."
-        },
-        "flowNodes": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "ref": "EvccFlowNode"
-          },
-          "description": "Nur Layout \"flow\" und Zelle flow-diagram: Einstellungen der festen Knoten, ein Eintrag je Knoten, nur wo etwas abweicht. node: pv, grid, battery, home, lp1…lp8. side verschiebt den Knoten (Standard pv oben, grid rechts, battery links, Ladepunkte unten; home ist immer die Mitte), label ersetzt den Namen, energyDatapoint/energy2Datapoint sind Tageszähler in Wh oder kWh (grid: Bezug/Einspeisung, battery: geladen/entladen) — von evcc unabhängig."
         },
         "flowScale": {
           "type": "number",
@@ -16084,6 +16053,11 @@
           "default": "",
           "description": "Datenpunkt der PV-Erzeugung; ueberschreibt die Datenquelle (Watt).",
           "datapoint": true
+        },
+        "railLoadpointCards": {
+          "type": "boolean",
+          "default": true,
+          "description": "Nur Layout \"rail\" mit evcc-Instanz: Ladepunkt-Karten (Lademodus, Ziel-SoC) unter dem Diagramm anzeigen (Standard true). false = nur das Diagramm."
         },
         "reachColor": {
           "type": "string",
