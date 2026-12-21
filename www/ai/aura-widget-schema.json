@@ -24471,9 +24471,11 @@
         "compact",
         "table",
         "twoline",
+        "columns",
         "card",
         "minimal",
         "count",
+        "figure",
         "history"
       ],
       "conditionSlots": [
@@ -24530,9 +24532,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "batteryExtraPatterns": {
@@ -24551,9 +24555,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "batteryThreshold": {
@@ -24564,9 +24570,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "batteryTypeEnabled": {
@@ -24577,9 +24585,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "batteryVoltThreshold": {
@@ -24590,9 +24600,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "batteryVoltThreshold1Cell": {
@@ -24603,9 +24615,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "cardMinWidth": {
@@ -24630,9 +24644,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "catUnreach": {
@@ -24649,9 +24665,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "categoryBgColors": {
@@ -24683,9 +24701,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "categoryColors": {
@@ -24717,9 +24737,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "categoryCount": {
@@ -24749,9 +24771,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "deviceNames": {
@@ -24783,6 +24807,10 @@
           "description": "Auf diese Räume einschränken, kommagetrennte Raumnamen. Leer = alle.",
           "default": false
         },
+        "icon": {
+          "type": "string",
+          "description": "Eigenes Titelsymbol (Lucide-Name) der Layouts \"columns\" und \"figure\". Vorgabe: Batterie, wenn nur die Kategorie Batterien an ist, sonst Glocke."
+        },
         "includeLowbatBoolean": {
           "type": "boolean",
           "description": "also match boolean LOWBAT-style DPs (default true)",
@@ -24791,9 +24819,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "latchActionColors": {
@@ -24818,9 +24848,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "latchAlarm": {
@@ -24831,9 +24863,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "latchAutoClose": {
@@ -24844,9 +24878,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "latchBattery": {
@@ -24857,9 +24893,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "latchConfirm": {
@@ -24870,9 +24908,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "latchIgnore": {
@@ -24883,9 +24923,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "latchRecheckDays": {
@@ -24896,9 +24938,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "latchSnoozeDays": {
@@ -24909,9 +24953,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "latchUnreach": {
@@ -24922,9 +24968,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "lightExtraPatterns": {
@@ -24939,9 +24987,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ],
           "default": true
         },
@@ -24957,10 +25007,20 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
+        },
+        "lightTapOff": {
+          "type": "boolean",
+          "description": "Layout \"columns\": ein Tipp auf eine Licht-Zeile schaltet das Licht aus (Schalter false, Dimmer 0), die Kopfzeile bietet „Alle aus“ für alle gefundenen Lichter, auch die von maxRows ausgeblendeten. Mit actionPin fragt „Alle aus“ einmal. false: Tippen öffnet das Detail-Popup.",
+          "onlyLayouts": [
+            "columns"
+          ],
+          "default": true
         },
         "lightsOnlyFunction": {
           "type": "boolean",
@@ -24970,9 +25030,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "markSnoozed": {
@@ -25029,9 +25091,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "rowClickAction": {
@@ -25114,9 +25178,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "showCount": {
@@ -25132,6 +25198,10 @@
             "history"
           ]
         },
+        "showIcon": {
+          "type": "boolean",
+          "description": "Symbol vor dem Titel (Vorgabe an). Im Widget selbst zeichnen es nur die Layouts \"columns\" und \"figure\"."
+        },
         "showIgnored": {
           "type": "boolean",
           "description": "Also list the ignored datapoints of this widget, muted, with \"Aufnehmen\" to take the ignore back (default false).",
@@ -25140,9 +25210,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "showLifetime": {
@@ -25166,9 +25238,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "showReason": {
@@ -25192,9 +25266,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "sinceCategories": {
@@ -25209,9 +25285,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "sortBy": {
@@ -25226,9 +25304,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "sortThen": {
@@ -25240,9 +25320,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "tableHeader": {
@@ -25261,9 +25343,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "updateExtraPatterns": {
@@ -25282,9 +25366,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "windowExtraPatterns": {
