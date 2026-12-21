@@ -15968,7 +15968,7 @@
         "homePowerDatapoint": {
           "type": "string",
           "default": "",
-          "description": "Datenpunkt des Hausverbrauchs; ueberschreibt die Datenquelle (Watt).",
+          "description": "Datenpunkt des Hausverbrauchs; ueberschreibt die Datenquelle (Watt). Leer und keine evcc-Instanz mit homePower: das Widget rechnet PV + Netz + Batterie − Ladepunkte (z. B. Shelly 3EM, der nur das Netz misst).",
           "datapoint": true
         },
         "loadpointCount": {

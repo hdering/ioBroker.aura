@@ -2881,7 +2881,7 @@ export const WIDGET_OPTION_NOTES = {
         showLoadpoints: { description: 'Ladepunkte anzeigen.' },
         showBattery: { description: 'Hausspeicher anzeigen.' },
         pvPowerDatapoint: { description: 'Datenpunkt der PV-Erzeugung; ueberschreibt die Datenquelle (Watt).' },
-        homePowerDatapoint: { description: 'Datenpunkt des Hausverbrauchs; ueberschreibt die Datenquelle (Watt).' },
+        homePowerDatapoint: { description: 'Datenpunkt des Hausverbrauchs; ueberschreibt die Datenquelle (Watt). Leer und keine evcc-Instanz mit homePower: das Widget rechnet PV + Netz + Batterie − Ladepunkte (z. B. Shelly 3EM, der nur das Netz misst).' },
         gridPowerDatapoint: {
             description: 'Datenpunkt der Netzleistung; ueberschreibt die Datenquelle (Watt, positiv = Bezug).',
         },

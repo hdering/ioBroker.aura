@@ -4114,6 +4114,7 @@ export const en: Record<TranslationKey, string> = {
     'evcc.pvPowerDp': 'Production (PV)',
     'evcc.homePowerDp': 'House consumption',
     'evcc.unitWatt': '(W or kW – detected)',
+    'evcc.homePowerDpHint': '(W or kW – empty: calculated from PV + grid + battery)',
     'evcc.batterySocDp': 'Battery charge level',
     'evcc.batterySocDpHint': '(percent or JSON {soc,power})',
     'evcc.batteryPowerDp': 'Battery power',

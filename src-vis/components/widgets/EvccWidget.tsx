@@ -1525,6 +1525,9 @@ function EvccWidgetInner({ config }: WidgetProps) {
     const homePowerDp = (o.homePowerDatapoint as string) ?? '';
     const { value: pvManual } = useDatapoint(pvPowerDp);
     const { value: homeManual } = useDatapoint(homePowerDp);
+    // Does an evcc instance publish the house consumption? Decides below whether
+    // the widget has to work it out from the balance.
+    const { value: evccHomeRaw } = useDatapoint(prefix ? `${prefix}.status.homePower` : '');
     // Adapters publish W or kW as they please, so normalise by the datapoint's own
     // unit — without it a 4.2 kW reading renders as "0.00 kW" and the flow line
     // stays dead, which looks exactly like a wrong datapoint.
@@ -1568,7 +1571,7 @@ function EvccWidgetInner({ config }: WidgetProps) {
         }
     })();
 
-    const site: SiteState = {
+    const siteWithOverrides: SiteState = {
         ...rawSite,
         ...(pvPowerOverride != null ? { pvPower: pvPowerOverride } : {}),
         ...(homePowerOverride != null ? { homePower: homePowerOverride } : {}),
@@ -1585,6 +1588,26 @@ function EvccWidgetInner({ config }: WidgetProps) {
                       : {}),
               }),
     };
+
+    // Without evcc most sources have no house consumption of their own: a Shelly 3EM
+    // measures only the grid, an inverter only PV and battery. The house is then the
+    // balance — what comes from PV, grid and battery, minus what goes to the cars (#629).
+    // Only when no datapoint is set AND no evcc instance publishes homePower, so an
+    // evcc setup keeps evcc's own number.
+    const deriveHome =
+        !homePowerDp && !!(pvPowerDp || gridPowerDp || batteryPowerDp) && parsePower(evccHomeRaw) == null;
+    const site: SiteState = deriveHome
+        ? {
+              ...siteWithOverrides,
+              homePower: Math.max(
+                  0,
+                  (siteWithOverrides.pvPower || 0) +
+                      (siteWithOverrides.gridPower || 0) +
+                      (siteWithOverrides.batteryPower || 0) -
+                      loadpoints.reduce((n, lp) => n + Math.max(0, lp.chargePower || 0), 0),
+              ),
+          }
+        : siteWithOverrides;
 
     // ── shared header element ────────────────────────────────────────────────
     const headerIcon = Math.max(10, Math.round(((o.iconSize as number) || 20) * headerScale));
@@ -2624,7 +2647,7 @@ export function EvccConfig({
                         />
                         <DpField
                             label={t('evcc.homePowerDp')}
-                            hint={t('evcc.unitWatt')}
+                            hint={t('evcc.homePowerDpHint')}
                             optionKey="homePowerDatapoint"
                             placeholder={t('cfg.cellEditor.eg', { example: 'shelly.0.em.power' })}
                             value={(o.homePowerDatapoint as string) ?? ''}

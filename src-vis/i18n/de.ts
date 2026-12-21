@@ -4165,6 +4165,7 @@ export const de = {
     'evcc.pvPowerDp': 'Erzeugung (PV)',
     'evcc.homePowerDp': 'Hausverbrauch',
     'evcc.unitWatt': '(W oder kW – wird erkannt)',
+    'evcc.homePowerDpHint': '(W oder kW – leer: aus PV + Netz + Batterie berechnet)',
     'evcc.batterySocDp': 'Batterie-Ladestand',
     'evcc.batterySocDpHint': '(Prozent oder JSON {soc,power})',
     'evcc.batteryPowerDp': 'Batterie-Leistung',
