@@ -354,5 +354,24 @@ console.log('Widget-Liste kopieren');
     check('originals untouched', list[1].options.clickAction.widgetId === 'a');
 }
 
+// ── 9) Amortisation set: followers follow the copied master ──────────────────
+
+console.log('Amortisations-Satz kopieren');
+{
+    const set = [
+        widget('pb-master', { type: 'payback', options: { price: 1000 } }),
+        widget('pb-follow', { type: 'payback', options: { sourceWidget: 'pb-master', show: 'perYear' } }),
+    ];
+    const copies = copyWidgets(set);
+    check(
+        'follower points at the copied master',
+        copies[1].options.sourceWidget === copies[0].id,
+        copies[1].options.sourceWidget,
+    );
+    check('originals untouched', set[1].options.sourceWidget === 'pb-master');
+    const single = copyWidget(set[1]);
+    check('lone follower keeps its master', single.options.sourceWidget === 'pb-master');
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail === 0 ? 0 : 1);

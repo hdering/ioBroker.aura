@@ -30,7 +30,7 @@ export function freshWidgetId(sourceId?: string): string {
 }
 
 /**
- * Deep-rewrite every `widgetId` reference found in `value` that points at one of
+ * Deep-rewrite every widget-id reference (`REF_KEYS`) found in `value` that points at one of
  * the copied widgets. Click actions carry them (`popup-widget`, `link-widget`)
  * and they sit at many depths — widget options, list entries, carousel items —
  * so the walk is generic instead of enumerating the shapes. Unknown ids (a
@@ -41,6 +41,13 @@ export function remapWidgetRefs<T>(value: T, idMap: Map<string, string>): T {
     if (idMap.size === 0) return value;
     return walkRefs(value, idMap) as T;
 }
+
+/**
+ * Keys holding a widget id: click actions (`widgetId`) and the Amortisation tile that
+ * reads another tile's settings (`sourceWidget`) — copied together, the followers must
+ * follow the copied master, not the original.
+ */
+const REF_KEYS = new Set(['widgetId', 'sourceWidget']);
 
 function walkRefs(value: unknown, idMap: Map<string, string>): unknown {
     if (Array.isArray(value)) {
@@ -57,7 +64,7 @@ function walkRefs(value: unknown, idMap: Map<string, string>): unknown {
         const next: Record<string, unknown> = {};
         let changed = false;
         for (const [key, val] of Object.entries(src)) {
-            if (key === 'widgetId' && typeof val === 'string' && idMap.has(val)) {
+            if (REF_KEYS.has(key) && typeof val === 'string' && idMap.has(val)) {
                 next[key] = idMap.get(val)!;
                 changed = true;
                 continue;
