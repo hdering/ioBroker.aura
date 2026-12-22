@@ -115,6 +115,37 @@ test('syncRemove drops vanished sync-only entries, keeps own settings', async ()
     assert.ok(ids.includes('zigbee.0.mine'));
 });
 
+test('syncRemove drops the last entry too, once nothing matches any more', async () => {
+    const entries = [{ id: 'parcel.0.gone.status', rooms: [], role: 'text' }];
+    const options = { filterRoles: '', filterAdapters: 'parcel.0', syncRemove: true, entries };
+    const s = setup({ dashboard: dashboard([autolist('w1', options)]) });
+    s.clock.t = 10 * 60 * 1000;
+    await s.sync.tick();
+    assert.deepStrictEqual(s.widget('dashboard', 'w1').options.entries, []);
+});
+
+test('an empty object view removes nothing', async () => {
+    const entries = [{ id: 'zigbee.0.a.state', rooms: [], role: 'switch' }];
+    for (const [type, options] of [
+        ['state', {}],
+        ['enum', { filterRooms: 'Flur' }],
+    ]) {
+        const kept = OBJECTS[type];
+        const keptAlias = OBJECTS.alias;
+        OBJECTS[type] = [];
+        OBJECTS.alias = [];
+        try {
+            const s = setup({ dashboard: dashboard([autolist('w1', { ...options, syncRemove: true, entries })]) });
+            s.clock.t = 10 * 60 * 1000;
+            await s.sync.tick();
+            assert.deepStrictEqual(s.writes, [], type);
+        } finally {
+            OBJECTS[type] = kept;
+            OBJECTS.alias = keptAlias;
+        }
+    }
+});
+
 test('lists in group-defs and popup-config are written there', async () => {
     const groupDefs = JSON.stringify({
         state: { defs: { g1: [autolist('gw', { filterRoles: 'value.temperature' })] } },

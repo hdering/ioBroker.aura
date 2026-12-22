@@ -60,13 +60,15 @@ export function isSyncOnlyEntry(e: SyncEntry): boolean {
 
 /**
  * Adds the found datapoints that are not in the list yet and, with `remove`, drops
- * sync-only entries the filters no longer find. An empty search result never removes
- * anything — a lost connection or an empty object view must not wipe the list.
+ * sync-only entries the filters no longer find. An empty search result removes nothing
+ * unless `searched` says the objects were really read — a lost connection or an empty
+ * object view must not wipe the list, but the last entry has to go like any other.
  */
 export function syncEntries<E extends SyncEntry>(
     entries: E[],
     found: FoundDp[],
     remove: boolean,
+    searched = false,
 ): { entries: E[]; added: number; removed: number } {
     const existing = new Set(entries.map((e) => e.id));
     const added = found
@@ -83,7 +85,7 @@ export function syncEntries<E extends SyncEntry>(
                 }) as unknown as E,
         );
     let kept = entries;
-    if (remove && found.length > 0) {
+    if (remove && (found.length > 0 || searched)) {
         const foundIds = new Set(found.map((d) => d.id));
         kept = entries.filter((e) => foundIds.has(e.id) || !isSyncOnlyEntry(e));
     }
@@ -105,10 +107,12 @@ interface SyncOptions {
  * One whole sync round over what the filters found: drops the leaked list-wide display
  * (#886), adds the new hits and — with `syncRemove` — takes out the vanished ones.
  * `changed` false = nothing to write. Shared by the widget and the adapter (#893).
+ * `searched`: the objects behind `found` were read (see `rowsSearched`).
  */
 export function autoListSyncRound<E extends SyncEntry>(
     opts: SyncOptions,
     found: (FoundDp & { isRelevant?: boolean })[],
+    searched = false,
 ): { entries: E[]; added: number; removed: number; cleaned: number; changed: boolean } {
     const filtered = (opts.filterRelevant ?? true) ? found.filter((d) => d.isRelevant) : found;
     // The stored entries, not the rendered ones: those carry the list-wide display folded
@@ -117,7 +121,7 @@ export function autoListSyncRound<E extends SyncEntry>(
         ((opts.entries ?? []) as E[]).filter((e) => !!e?.id),
         opts.entryDisplay as Record<string, unknown> | undefined,
     );
-    const next = syncEntries(stored.entries, filtered, opts.syncRemove === true);
+    const next = syncEntries(stored.entries, filtered, opts.syncRemove === true, searched);
     return {
         ...next,
         cleaned: stored.cleaned,

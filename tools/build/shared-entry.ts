@@ -58,7 +58,7 @@ export {
 } from '../../src-vis/utils/batteryLogic';
 export { BATTERY_LIBRARY, SNAPSHOT_DATE, SOURCE_VERSION } from '../../src-vis/data/batteryLibrary';
 // Dynamische Liste: the periodic sync runs in the adapter (lib/autoListSync.js, #893).
-export { discoverFromRows, hasDiscoveryFilter } from '../../src-vis/utils/autoListDiscovery';
+export { discoverFromRows, hasDiscoveryFilter, rowsSearched } from '../../src-vis/utils/autoListDiscovery';
 export { autoListSyncRound } from '../../src-vis/utils/autoListSync';
 export { findDpHits, applyDpHits, remapPublished, widgetStrings, normalizeQuery } from '../../src-vis/utils/dpReplace';
 // Where the dashboards use states, for admin's object browser (lib/stateUsages.js, message getStateUsages).
