@@ -4,7 +4,19 @@
  * the item list below. See utils/headerItems for slots, sources and visibility.
  */
 import { Fragment, useState, type ReactNode } from 'react';
-import { ArrowDown, ArrowUp, Database, Plus, Shapes, Trash2, type LucideIcon } from 'lucide-react';
+import {
+    ArrowDown,
+    ArrowUp,
+    ChevronDown,
+    Database,
+    Gauge,
+    MousePointerClick,
+    Plus,
+    Shapes,
+    Trash2,
+    Type,
+    type LucideIcon,
+} from 'lucide-react';
 import { DatapointPicker } from './DatapointPicker';
 import { IconPickerModal } from './IconPickerModal';
 import { ClauseList, ColorField } from './ConditionEditor';
@@ -44,13 +56,60 @@ const SHOWS: WidgetHeaderShow[] = ['always', 'collapsed', 'expanded'];
 
 const slotKey = (s: WidgetHeaderSlot) => `hdr.slot.${s}` as TranslationKey;
 
+const SLOT_ALIGN: Record<WidgetHeaderSlot, 'left' | 'center' | 'right'> = {
+    'r1-left': 'left',
+    'r1-center': 'center',
+    'r1-right': 'right',
+    'r2-left': 'left',
+    'r2-center': 'center',
+    'r2-right': 'right',
+};
+
+/** Tint and symbol per source in the item list and the map — like the roles of the energy flow nodes. */
+export const SOURCE_TINT: Record<WidgetHeaderSource, string> = {
+    dp: '#3b82f6',
+    widget: '#8b5cf6',
+    text: '#f59e0b',
+    action: '#64748b',
+};
+const SOURCE_ICON: Record<WidgetHeaderSource, LucideIcon> = {
+    dp: Database,
+    widget: Gauge,
+    text: Type,
+    action: MousePointerClick,
+};
+
+/** The header as a 3 × 2 grid with the one slot marked, as the group heading's glyph. */
+function SlotGlyph({ slot }: { slot: WidgetHeaderSlot }) {
+    const col = { left: 0, center: 1, right: 2 }[SLOT_ALIGN[slot]];
+    const row = slot.startsWith('r2-') ? 1 : 0;
+    return (
+        <svg width={18} height={12} viewBox="0 0 18 12" aria-hidden className="shrink-0">
+            <rect
+                x={0.6}
+                y={0.6}
+                width={16.8}
+                height={10.8}
+                rx={2}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={1.1}
+            />
+            <line x1={0.6} y1={6} x2={17.4} y2={6} stroke="currentColor" strokeWidth={0.6} opacity={0.5} />
+            <rect x={1.6 + col * 5} y={1.6 + row * 5} width={4.8} height={3.8} rx={1} fill="var(--accent)" />
+        </svg>
+    );
+}
+
 /** One-line summary of an item for the slot map. */
 function itemSummary(item: WidgetHeaderItem, t: ReturnType<typeof useT>, config: WidgetConfig): string {
     if (item.source === 'dp') return item.dp?.split('.').pop() || t('hdr.src.dp');
     if (item.source === 'text') return item.text || t('hdr.src.text');
     if (item.source === 'action') return t('hdr.src.action');
     const opt = widgetValueOptions(config).find((o) => o.key === item.widgetValue);
-    return opt ? (opt.detail ? `${t(opt.labelKey)} ${opt.detail}` : t(opt.labelKey)) : t('hdr.src.widget');
+    // The explanation in brackets helps in the picker; on the card and the map it is noise.
+    const label = opt ? t(opt.labelKey).replace(/\s*\([^)]*\)\s*$/, '') : '';
+    return opt ? (opt.detail ? `${label} ${opt.detail}` : label) : t('hdr.src.widget');
 }
 
 /**
@@ -343,6 +402,8 @@ function ItemRow({
     titleCentered,
     index,
     count,
+    open,
+    onToggle,
     onChange,
     onDelete,
     onMove,
@@ -352,8 +413,12 @@ function ItemRow({
     hasClickAction: boolean;
     /** titleAlign 'center': a centre item picks its side of the title. */
     titleCentered: boolean;
+    /** Position within its slot — the arrows order inside one slot. */
     index: number;
     count: number;
+    /** The card shows its settings. */
+    open: boolean;
+    onToggle: () => void;
     onChange: (item: WidgetHeaderItem) => void;
     onDelete: () => void;
     onMove: (dir: -1 | 1) => void;
@@ -391,357 +456,422 @@ function ItemRow({
         />
     );
 
+    const tint = item.color || item.iconColor || SOURCE_TINT[item.source];
+    const SrcIcon = SOURCE_ICON[item.source];
+    const showKey = `hdr.show.${item.show ?? 'always'}` as TranslationKey;
+    const iconBtn = 'w-7 h-7 rounded-md flex items-center justify-center shrink-0 hover:opacity-80 disabled:opacity-25';
+
     return (
         <div
-            className="rounded-xl p-2.5 space-y-2"
-            style={{ background: 'var(--app-surface)', border: '1px solid var(--app-border)' }}
+            className="aura-header-item-card rounded-lg overflow-hidden"
+            style={{
+                background: 'var(--app-surface)',
+                border: `1px solid ${open ? 'var(--accent)' : 'var(--app-border)'}`,
+            }}
             data-header-item-row={item.id}
+            data-open={open ? 'true' : undefined}
         >
-            <div className="flex items-center gap-1.5 flex-wrap">
-                <select
-                    value={item.source}
-                    onChange={(e) => update({ source: e.target.value as WidgetHeaderSource })}
-                    className={cls}
-                    style={inputStyle}
-                    data-header-item-source=""
-                >
-                    {SOURCES.map((s) => (
-                        <option
-                            key={s}
-                            value={s}
-                            disabled={(s === 'widget' && !valueOptions.length) || (s === 'action' && !hasClickAction)}
-                        >
-                            {t(`hdr.src.${s}` as TranslationKey)}
-                        </option>
-                    ))}
-                </select>
-                <select
-                    value={item.slot}
-                    onChange={(e) => update({ slot: e.target.value as WidgetHeaderSlot })}
-                    className={cls}
-                    style={inputStyle}
-                    data-header-item-slot=""
-                >
-                    {HEADER_SLOTS.map((s) => (
-                        <option key={s} value={s}>
-                            {t(slotKey(s))}
-                        </option>
-                    ))}
-                </select>
-                {titleCentered && (item.slot === 'r1-center' || item.slot === 'r2-center') && (
-                    // Below the title is the second row's centre — one place, so height and
-                    // aura_measure keep counting it as row 2.
-                    <select
-                        value={item.slot === 'r2-center' ? 'below' : (item.titleSide ?? 'after')}
-                        onChange={(e) => {
-                            const v = e.target.value;
-                            update(
-                                v === 'below'
-                                    ? { slot: 'r2-center', titleSide: undefined }
-                                    : { slot: 'r1-center', titleSide: v === 'before' ? 'before' : undefined },
-                            );
-                        }}
-                        className={cls}
-                        style={inputStyle}
-                        title={t('hdr.titleSide')}
-                        data-header-item-title-side=""
-                    >
-                        <option value="before">{t('hdr.titleSide.before')}</option>
-                        <option value="after">{t('hdr.titleSide.after')}</option>
-                        <option value="below">{t('hdr.titleSide.below')}</option>
-                    </select>
-                )}
-                <select
-                    value={item.show ?? 'always'}
-                    onChange={(e) => {
-                        const v = e.target.value as WidgetHeaderShow;
-                        update({ show: v === 'always' ? undefined : v });
-                    }}
-                    className={cls}
-                    style={inputStyle}
-                    data-header-item-show=""
-                >
-                    {SHOWS.map((s) => (
-                        <option key={s} value={s}>
-                            {t(`hdr.show.${s}` as TranslationKey)}
-                        </option>
-                    ))}
-                </select>
-                <div className="flex-1" />
+            <div className="flex items-center gap-2 px-2 py-1.5">
                 <button
+                    type="button"
+                    onClick={onToggle}
+                    className="w-8 h-8 rounded-full flex items-center justify-center shrink-0 hover:opacity-80"
+                    style={{ background: `color-mix(in srgb, ${tint} 16%, transparent)`, color: tint }}
+                    title={t(`hdr.src.${item.source}` as TranslationKey)}
+                    data-header-item-tint={item.source}
+                >
+                    {item.icon && item.source !== 'action' ? (
+                        <AuraIcon icon={item.icon} width={15} height={15} />
+                    ) : (
+                        <SrcIcon size={15} />
+                    )}
+                </button>
+                <button
+                    type="button"
+                    onClick={onToggle}
+                    className="flex-1 min-w-0 text-left"
+                    data-header-item-toggle=""
+                >
+                    <span className="block text-xs font-medium truncate" style={{ color: 'var(--text-primary)' }}>
+                        {itemSummary(item, t, config)}
+                    </span>
+                    <span className="block text-[11px] truncate" style={{ color: 'var(--text-secondary)' }}>
+                        {t(`hdr.src.${item.source}` as TranslationKey)}
+                        {' · '}
+                        {t(showKey)}
+                        {item.chip ? ` · ${t('hdr.chip')}` : ''}
+                        {Array.isArray(item.clauses) ? ` · ${t('hdr.cond')}` : ''}
+                    </span>
+                </button>
+                <button
+                    type="button"
                     onClick={() => onMove(-1)}
                     disabled={index === 0}
-                    className="p-1 rounded hover:opacity-70 disabled:opacity-30"
+                    className={iconBtn}
                     style={{ color: 'var(--text-secondary)' }}
                     title={t('hdr.moveUp')}
                 >
-                    <ArrowUp size={12} />
+                    <ArrowUp size={14} />
                 </button>
                 <button
+                    type="button"
                     onClick={() => onMove(1)}
                     disabled={index === count - 1}
-                    className="p-1 rounded hover:opacity-70 disabled:opacity-30"
+                    className={iconBtn}
                     style={{ color: 'var(--text-secondary)' }}
                     title={t('hdr.moveDown')}
                 >
-                    <ArrowDown size={12} />
+                    <ArrowDown size={14} />
                 </button>
                 <button
+                    type="button"
                     onClick={onDelete}
-                    className="p-1 rounded hover:opacity-70"
-                    style={{ color: 'var(--accent-red, #ef4444)' }}
+                    className={iconBtn}
+                    style={{ color: 'var(--text-secondary)' }}
                     title={t('common.delete')}
                     data-header-item-delete=""
                 >
-                    <Trash2 size={12} />
+                    <Trash2 size={14} />
+                </button>
+                <button type="button" onClick={onToggle} className={iconBtn} style={{ color: 'var(--text-secondary)' }}>
+                    <ChevronDown
+                        size={15}
+                        style={{ transform: open ? 'rotate(180deg)' : undefined, transition: 'transform .15s' }}
+                    />
                 </button>
             </div>
-
-            {item.source === 'dp' && (
-                <div className="flex items-center gap-1.5">
-                    <label className={labelCls} style={{ color: 'var(--text-secondary)' }}>
-                        {t('hdr.src.dp')}
-                    </label>
-                    <input
-                        type="text"
-                        value={item.dp ?? ''}
-                        onChange={(e) => update({ dp: e.target.value || undefined })}
-                        placeholder={t('cond.datapointId')}
-                        className={`${cls} flex-1 min-w-0 font-mono`}
-                        style={inputStyle}
-                        data-header-item-dp=""
-                    />
-                    <button
-                        onClick={() => setPickerFor('dp')}
-                        className="px-1.5 h-[30px] rounded-lg hover:opacity-80 shrink-0"
-                        style={inputStyle}
-                        title={t('hdr.pickDp')}
-                    >
-                        <Database size={11} />
-                    </button>
-                    {numberField}
-                    {unitField}
-                </div>
-            )}
-
-            {item.source === 'widget' && (
-                <div className="flex items-center gap-1.5">
-                    <label className={labelCls} style={{ color: 'var(--text-secondary)' }}>
-                        {t('hdr.value')}
-                    </label>
-                    <select
-                        value={item.widgetValue ?? ''}
-                        onChange={(e) => update({ widgetValue: e.target.value || undefined })}
-                        className={`${cls} flex-1 min-w-0`}
-                        style={inputStyle}
-                        data-header-item-value=""
-                    >
-                        <option value="">{t('hdr.valuePick')}</option>
-                        {valueOptions.map((o) => (
-                            <option key={o.key} value={o.key}>
-                                {o.detail ? `${t(o.labelKey)} ${o.detail}` : t(o.labelKey)}
-                            </option>
-                        ))}
-                    </select>
-                    {item.widgetValue !== 'list:count' &&
-                        item.widgetValue !== 'list:active' &&
-                        !(item.widgetValue ?? '').startsWith('status:') &&
-                        numberField}
-                    {unitField}
-                </div>
-            )}
-
-            {item.source === 'text' && (
-                <div className="space-y-1">
-                    <div className="flex items-center gap-1.5">
-                        <label className={labelCls} style={{ color: 'var(--text-secondary)' }}>
-                            {t('hdr.src.text')}
-                        </label>
-                        <input
-                            type="text"
-                            value={item.text ?? ''}
-                            onChange={(e) => update({ text: e.target.value || undefined })}
-                            placeholder={t('hdr.textPlaceholder')}
-                            className={`${cls} flex-1 min-w-0`}
+            {open && (
+                <div className="space-y-2 px-3 pt-3 pb-3" style={{ borderTop: '1px solid var(--app-border)' }}>
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                        <select
+                            value={item.source}
+                            onChange={(e) => update({ source: e.target.value as WidgetHeaderSource })}
+                            className={cls}
                             style={inputStyle}
-                            data-header-item-text=""
-                        />
-                        {/* Appends a `{id}` binding instead of replacing the text. */}
-                        <button
-                            onClick={() => setPickerFor('text')}
-                            className="px-1.5 h-[30px] rounded-lg hover:opacity-80 shrink-0"
-                            style={inputStyle}
-                            title={t('hdr.insertDp')}
+                            data-header-item-source=""
                         >
-                            <Database size={11} />
-                        </button>
+                            {SOURCES.map((s) => (
+                                <option
+                                    key={s}
+                                    value={s}
+                                    disabled={
+                                        (s === 'widget' && !valueOptions.length) || (s === 'action' && !hasClickAction)
+                                    }
+                                >
+                                    {t(`hdr.src.${s}` as TranslationKey)}
+                                </option>
+                            ))}
+                        </select>
+                        <select
+                            value={item.slot}
+                            onChange={(e) => update({ slot: e.target.value as WidgetHeaderSlot })}
+                            className={cls}
+                            style={inputStyle}
+                            data-header-item-slot=""
+                        >
+                            {HEADER_SLOTS.map((s) => (
+                                <option key={s} value={s}>
+                                    {t(slotKey(s))}
+                                </option>
+                            ))}
+                        </select>
+                        {titleCentered && (item.slot === 'r1-center' || item.slot === 'r2-center') && (
+                            // Below the title is the second row's centre — one place, so height and
+                            // aura_measure keep counting it as row 2.
+                            <select
+                                value={item.slot === 'r2-center' ? 'below' : (item.titleSide ?? 'after')}
+                                onChange={(e) => {
+                                    const v = e.target.value;
+                                    update(
+                                        v === 'below'
+                                            ? { slot: 'r2-center', titleSide: undefined }
+                                            : { slot: 'r1-center', titleSide: v === 'before' ? 'before' : undefined },
+                                    );
+                                }}
+                                className={cls}
+                                style={inputStyle}
+                                title={t('hdr.titleSide')}
+                                data-header-item-title-side=""
+                            >
+                                <option value="before">{t('hdr.titleSide.before')}</option>
+                                <option value="after">{t('hdr.titleSide.after')}</option>
+                                <option value="below">{t('hdr.titleSide.below')}</option>
+                            </select>
+                        )}
+                        <select
+                            value={item.show ?? 'always'}
+                            onChange={(e) => {
+                                const v = e.target.value as WidgetHeaderShow;
+                                update({ show: v === 'always' ? undefined : v });
+                            }}
+                            className={cls}
+                            style={inputStyle}
+                            data-header-item-show=""
+                        >
+                            {SHOWS.map((s) => (
+                                <option key={s} value={s}>
+                                    {t(`hdr.show.${s}` as TranslationKey)}
+                                </option>
+                            ))}
+                        </select>
                     </div>
-                    <p className="text-[9px] pl-[72px]" style={{ color: 'var(--text-secondary)' }}>
-                        {isList
-                            ? t('hdr.textHintList')
-                            : hasStatusValues(config)
-                              ? t('hdr.textHintStatus')
-                              : config.type === 'timer'
-                                ? t('hdr.textHintTimer')
-                                : t('hdr.textHint')}
-                    </p>
-                </div>
-            )}
 
-            {item.source === 'action' && (
-                <p className="text-[10px]" style={{ color: 'var(--text-secondary)' }}>
-                    {hasClickAction ? t('hdr.actionHint') : t('hdr.actionNone')}
-                </p>
-            )}
+                    {item.source === 'dp' && (
+                        <div className="flex items-center gap-1.5">
+                            <label className={labelCls} style={{ color: 'var(--text-secondary)' }}>
+                                {t('hdr.src.dp')}
+                            </label>
+                            <input
+                                type="text"
+                                value={item.dp ?? ''}
+                                onChange={(e) => update({ dp: e.target.value || undefined })}
+                                placeholder={t('cond.datapointId')}
+                                className={`${cls} flex-1 min-w-0 font-mono`}
+                                style={inputStyle}
+                                data-header-item-dp=""
+                            />
+                            <button
+                                onClick={() => setPickerFor('dp')}
+                                className="px-1.5 h-[30px] rounded-lg hover:opacity-80 shrink-0"
+                                style={inputStyle}
+                                title={t('hdr.pickDp')}
+                            >
+                                <Database size={11} />
+                            </button>
+                            {numberField}
+                            {unitField}
+                        </div>
+                    )}
 
-            {item.source === 'action' ? (
-                <SettingsLine
-                    label={t('hdr.icon')}
-                    colorCell={
-                        <ColorField label={t('hdr.color')} value={item.color} onChange={(v) => update({ color: v })} />
-                    }
-                />
-            ) : (
-                <>
-                    {/* Icon and text each take their own colour and size; an unset icon
+                    {item.source === 'widget' && (
+                        <div className="flex items-center gap-1.5">
+                            <label className={labelCls} style={{ color: 'var(--text-secondary)' }}>
+                                {t('hdr.value')}
+                            </label>
+                            <select
+                                value={item.widgetValue ?? ''}
+                                onChange={(e) => update({ widgetValue: e.target.value || undefined })}
+                                className={`${cls} flex-1 min-w-0`}
+                                style={inputStyle}
+                                data-header-item-value=""
+                            >
+                                <option value="">{t('hdr.valuePick')}</option>
+                                {valueOptions.map((o) => (
+                                    <option key={o.key} value={o.key}>
+                                        {o.detail ? `${t(o.labelKey)} ${o.detail}` : t(o.labelKey)}
+                                    </option>
+                                ))}
+                            </select>
+                            {item.widgetValue !== 'list:count' &&
+                                item.widgetValue !== 'list:active' &&
+                                !(item.widgetValue ?? '').startsWith('status:') &&
+                                numberField}
+                            {unitField}
+                        </div>
+                    )}
+
+                    {item.source === 'text' && (
+                        <div className="space-y-1">
+                            <div className="flex items-center gap-1.5">
+                                <label className={labelCls} style={{ color: 'var(--text-secondary)' }}>
+                                    {t('hdr.src.text')}
+                                </label>
+                                <input
+                                    type="text"
+                                    value={item.text ?? ''}
+                                    onChange={(e) => update({ text: e.target.value || undefined })}
+                                    placeholder={t('hdr.textPlaceholder')}
+                                    className={`${cls} flex-1 min-w-0`}
+                                    style={inputStyle}
+                                    data-header-item-text=""
+                                />
+                                {/* Appends a `{id}` binding instead of replacing the text. */}
+                                <button
+                                    onClick={() => setPickerFor('text')}
+                                    className="px-1.5 h-[30px] rounded-lg hover:opacity-80 shrink-0"
+                                    style={inputStyle}
+                                    title={t('hdr.insertDp')}
+                                >
+                                    <Database size={11} />
+                                </button>
+                            </div>
+                            <p className="text-[9px] pl-[72px]" style={{ color: 'var(--text-secondary)' }}>
+                                {isList
+                                    ? t('hdr.textHintList')
+                                    : hasStatusValues(config)
+                                      ? t('hdr.textHintStatus')
+                                      : config.type === 'timer'
+                                        ? t('hdr.textHintTimer')
+                                        : t('hdr.textHint')}
+                            </p>
+                        </div>
+                    )}
+
+                    {item.source === 'action' && (
+                        <p className="text-[10px]" style={{ color: 'var(--text-secondary)' }}>
+                            {hasClickAction ? t('hdr.actionHint') : t('hdr.actionNone')}
+                        </p>
+                    )}
+
+                    {item.source === 'action' ? (
+                        <SettingsLine
+                            label={t('hdr.icon')}
+                            colorCell={
+                                <ColorField
+                                    label={t('hdr.color')}
+                                    value={item.color}
+                                    onChange={(v) => update({ color: v })}
+                                />
+                            }
+                        />
+                    ) : (
+                        <>
+                            {/* Icon and text each take their own colour and size; an unset icon
                         colour follows the text colour. Same order as the widget's own
                         icon and title above. */}
-                    <SettingsLine
-                        data-header-item-icon-row=""
-                        label={t('hdr.icon')}
-                        symbol={
-                            <>
-                                <button
-                                    onClick={() => setIconOpen(true)}
-                                    className="w-7 h-7 shrink-0 rounded-lg hover:opacity-80 flex items-center justify-center"
-                                    style={inputStyle}
-                                    data-header-item-icon=""
-                                >
-                                    {item.icon ? (
-                                        <AuraIcon icon={item.icon} width={13} height={13} />
-                                    ) : (
-                                        <Plus size={11} />
-                                    )}
-                                </button>
-                                {item.icon && (
-                                    <button
-                                        onClick={() =>
-                                            update({ icon: undefined, iconSize: undefined, iconColor: undefined })
-                                        }
-                                        className="hover:opacity-60"
-                                        style={{ color: 'var(--text-secondary)' }}
-                                    >
-                                        <Trash2 size={11} />
-                                    </button>
-                                )}
-                            </>
-                        }
-                        colorCell={
-                            item.icon && (
-                                <ColorField
-                                    label={t('hdr.iconColor')}
-                                    value={item.iconColor}
-                                    onChange={(v) => update({ iconColor: v })}
-                                />
-                            )
-                        }
-                        sizeCell={
-                            item.icon && (
-                                <SizeSlider
-                                    label={t('hdr.iconSize')}
-                                    value={item.iconSize}
-                                    fallback={13}
-                                    min={8}
-                                    max={64}
-                                    onChange={(v) => update({ iconSize: v })}
-                                    testId="icon"
-                                />
-                            )
-                        }
-                    />
-                    <SettingsLine
-                        data-header-item-text-row=""
-                        label={t('hdr.src.text')}
-                        colorCell={
-                            <ColorField
-                                label={t('hdr.iconColor')}
-                                value={item.color}
-                                onChange={(v) => update({ color: v })}
-                            />
-                        }
-                        sizeCell={
-                            <SizeSlider
-                                label={t('hdr.iconSize')}
-                                value={item.textSize}
-                                fallback={12}
-                                min={8}
-                                max={40}
-                                onChange={(v) => update({ textSize: v })}
-                                testId="text"
-                            />
-                        }
-                    />
-                    <label className="flex items-center gap-2 cursor-pointer select-none">
-                        <input
-                            type="checkbox"
-                            checked={!!item.chip}
-                            onChange={(e) => update({ chip: e.target.checked || undefined })}
-                            data-header-item-chip=""
-                        />
-                        <span className="text-xs" style={{ color: 'var(--text-primary)' }}>
-                            {t('hdr.chip')}
-                        </span>
-                        <span className="text-[10px]" style={{ color: 'var(--text-secondary)' }}>
-                            {hasStatusValues(config) ? t('hdr.chipHintStatus') : t('hdr.chipHint')}
-                        </span>
-                    </label>
-                </>
-            )}
-
-            {/* Condition (step 4): the item only shows while its clauses hold — same
-                clause editor and value sources as markers (own datapoint, list tokens). */}
-            {(() => {
-                const condOn = Array.isArray(item.clauses);
-                const sourceCtx = headerSourceCtx(config);
-                return (
-                    <div className="space-y-1.5">
-                        <label className="flex items-center gap-2 cursor-pointer select-none">
-                            <input
-                                type="checkbox"
-                                checked={condOn}
-                                onChange={(e) =>
-                                    update(
-                                        e.target.checked
-                                            ? { clauses: [], logic: item.logic }
-                                            : { clauses: undefined, logic: undefined },
+                            <SettingsLine
+                                data-header-item-icon-row=""
+                                label={t('hdr.icon')}
+                                symbol={
+                                    <>
+                                        <button
+                                            onClick={() => setIconOpen(true)}
+                                            className="w-7 h-7 shrink-0 rounded-lg hover:opacity-80 flex items-center justify-center"
+                                            style={inputStyle}
+                                            data-header-item-icon=""
+                                        >
+                                            {item.icon ? (
+                                                <AuraIcon icon={item.icon} width={13} height={13} />
+                                            ) : (
+                                                <Plus size={11} />
+                                            )}
+                                        </button>
+                                        {item.icon && (
+                                            <button
+                                                onClick={() =>
+                                                    update({
+                                                        icon: undefined,
+                                                        iconSize: undefined,
+                                                        iconColor: undefined,
+                                                    })
+                                                }
+                                                className="hover:opacity-60"
+                                                style={{ color: 'var(--text-secondary)' }}
+                                            >
+                                                <Trash2 size={11} />
+                                            </button>
+                                        )}
+                                    </>
+                                }
+                                colorCell={
+                                    item.icon && (
+                                        <ColorField
+                                            label={t('hdr.iconColor')}
+                                            value={item.iconColor}
+                                            onChange={(v) => update({ iconColor: v })}
+                                        />
                                     )
                                 }
-                                data-header-item-cond=""
+                                sizeCell={
+                                    item.icon && (
+                                        <SizeSlider
+                                            label={t('hdr.iconSize')}
+                                            value={item.iconSize}
+                                            fallback={13}
+                                            min={8}
+                                            max={64}
+                                            onChange={(v) => update({ iconSize: v })}
+                                            testId="icon"
+                                        />
+                                    )
+                                }
                             />
-                            <span className="text-[11px]" style={{ color: 'var(--text-primary)' }}>
-                                {t('hdr.cond')}
-                            </span>
-                        </label>
-                        {condOn && (
-                            <div
-                                className="space-y-1.5 pl-3 border-l-2"
-                                style={{ borderColor: 'color-mix(in srgb, var(--accent) 27%, transparent)' }}
-                            >
-                                <p className="text-[9px]" style={{ color: 'var(--text-secondary)' }}>
-                                    {sourceCtx.ownDp ? t('badge.visConditionHint') : t('badge.visConditionHintNoMain')}
-                                </p>
-                                <ClauseList
-                                    clauses={item.clauses ?? []}
-                                    logic={item.logic ?? 'AND'}
-                                    onChange={(next) => update({ clauses: next })}
-                                    sourceCtx={sourceCtx}
+                            <SettingsLine
+                                data-header-item-text-row=""
+                                label={t('hdr.src.text')}
+                                colorCell={
+                                    <ColorField
+                                        label={t('hdr.iconColor')}
+                                        value={item.color}
+                                        onChange={(v) => update({ color: v })}
+                                    />
+                                }
+                                sizeCell={
+                                    <SizeSlider
+                                        label={t('hdr.iconSize')}
+                                        value={item.textSize}
+                                        fallback={12}
+                                        min={8}
+                                        max={40}
+                                        onChange={(v) => update({ textSize: v })}
+                                        testId="text"
+                                    />
+                                }
+                            />
+                            <label className="flex items-center gap-2 cursor-pointer select-none">
+                                <input
+                                    type="checkbox"
+                                    checked={!!item.chip}
+                                    onChange={(e) => update({ chip: e.target.checked || undefined })}
+                                    data-header-item-chip=""
                                 />
-                            </div>
-                        )}
-                    </div>
-                );
-            })()}
+                                <span className="text-xs" style={{ color: 'var(--text-primary)' }}>
+                                    {t('hdr.chip')}
+                                </span>
+                                <span className="text-[10px]" style={{ color: 'var(--text-secondary)' }}>
+                                    {hasStatusValues(config) ? t('hdr.chipHintStatus') : t('hdr.chipHint')}
+                                </span>
+                            </label>
+                        </>
+                    )}
 
+                    {/* Condition (step 4): the item only shows while its clauses hold — same
+                clause editor and value sources as markers (own datapoint, list tokens). */}
+                    {(() => {
+                        const condOn = Array.isArray(item.clauses);
+                        const sourceCtx = headerSourceCtx(config);
+                        return (
+                            <div className="space-y-1.5">
+                                <label className="flex items-center gap-2 cursor-pointer select-none">
+                                    <input
+                                        type="checkbox"
+                                        checked={condOn}
+                                        onChange={(e) =>
+                                            update(
+                                                e.target.checked
+                                                    ? { clauses: [], logic: item.logic }
+                                                    : { clauses: undefined, logic: undefined },
+                                            )
+                                        }
+                                        data-header-item-cond=""
+                                    />
+                                    <span className="text-[11px]" style={{ color: 'var(--text-primary)' }}>
+                                        {t('hdr.cond')}
+                                    </span>
+                                </label>
+                                {condOn && (
+                                    <div
+                                        className="space-y-1.5 pl-3 border-l-2"
+                                        style={{ borderColor: 'color-mix(in srgb, var(--accent) 27%, transparent)' }}
+                                    >
+                                        <p className="text-[9px]" style={{ color: 'var(--text-secondary)' }}>
+                                            {sourceCtx.ownDp
+                                                ? t('badge.visConditionHint')
+                                                : t('badge.visConditionHintNoMain')}
+                                        </p>
+                                        <ClauseList
+                                            clauses={item.clauses ?? []}
+                                            logic={item.logic ?? 'AND'}
+                                            onChange={(next) => update({ clauses: next })}
+                                            sourceCtx={sourceCtx}
+                                        />
+                                    </div>
+                                )}
+                            </div>
+                        );
+                    })()}
+                </div>
+            )}
             {pickerFor && (
                 <DatapointPicker
                     currentValue={(pickerFor === 'dp' ? item.dp : '') ?? ''}
@@ -776,14 +906,6 @@ export interface HeaderLayoutPatch {
 
 type Picked = 'title' | 'icon' | null;
 type IconPlaceKey = IconPlace;
-const SLOT_ALIGN: Record<WidgetHeaderSlot, 'left' | 'center' | 'right'> = {
-    'r1-left': 'left',
-    'r1-center': 'center',
-    'r1-right': 'right',
-    'r2-left': 'left',
-    'r2-center': 'center',
-    'r2-right': 'right',
-};
 
 export function HeaderItemsEditor({
     items,
@@ -812,21 +934,29 @@ export function HeaderItemsEditor({
     const t = useT();
     const bySlot = groupBySlot(items);
     const hasValues = widgetValueOptions(config).length > 0;
+    const [openId, setOpenId] = useState<string | null>(null);
     const add = () => {
         const item = newHeaderItem(DEFAULT_HEADER_SLOT, hasValues ? 'widget' : 'dp');
         if (hasValues) item.widgetValue = widgetValueOptions(config)[0].key;
         onChange([...items, item]);
+        setOpenId(item.id);
     };
     // Time switch (#1075): the two status entries in one go, when none are there.
     const offerTimerStatus = config.type === 'timer' && !items.some(itemUsesTimer);
     const addTimerStatus = () => onChange([...items, ...timerStatusItems(items)]);
-    const move = (i: number, dir: -1 | 1) => {
-        const j = i + dir;
-        if (j < 0 || j >= items.length) return;
+    /** Order only counts within a slot: swap with the neighbour on the same slot. */
+    const move = (id: string, dir: -1 | 1) => {
+        const i = items.findIndex((x) => x.id === id);
+        const same = items.map((x, k) => (x.slot === items[i].slot ? k : -1)).filter((k) => k >= 0);
+        const j = same[same.indexOf(i) + dir];
+        if (j === undefined) return;
         const next = [...items];
         [next[i], next[j]] = [next[j], next[i]];
         onChange(next);
     };
+    const groups = HEADER_SLOTS.map((slot) => ({ slot, list: items.filter((x) => x.slot === slot) })).filter(
+        (g) => g.list.length,
+    );
 
     // A centred title stands in the middle of the row and the r1-center items right
     // behind it (TitleRow) — the map shows the row that way.
@@ -853,9 +983,20 @@ export function HeaderItemsEditor({
         setPicked(null);
     };
 
+    // Each item as a dot in its source's colour plus its name — the same colour as its card below.
     const summary = (list: WidgetHeaderItem[]) =>
         list.length ? (
-            <span className="truncate">{list.map((it) => itemSummary(it, t, config)).join(' · ')}</span>
+            <span className="flex items-center gap-1.5 min-w-0 overflow-hidden">
+                {list.map((it) => (
+                    <span key={it.id} className="inline-flex items-center gap-1 min-w-0 shrink" data-map-item={it.id}>
+                        <span
+                            className="w-1.5 h-1.5 rounded-full shrink-0"
+                            style={{ background: it.color || it.iconColor || SOURCE_TINT[it.source] }}
+                        />
+                        <span className="truncate">{itemSummary(it, t, config)}</span>
+                    </span>
+                ))}
+            </span>
         ) : null;
 
     const chip = (kind: 'title' | 'icon') => {
@@ -1069,19 +1210,33 @@ export function HeaderItemsEditor({
                 </p>
             )}
 
-            {items.map((item, i) => (
-                <ItemRow
-                    key={item.id}
-                    item={item}
-                    config={config}
-                    hasClickAction={hasClickAction}
-                    titleCentered={titleCentered}
-                    index={i}
-                    count={items.length}
-                    onChange={(next) => onChange(items.map((x) => (x.id === next.id ? next : x)))}
-                    onDelete={() => onChange(items.filter((x) => x.id !== item.id))}
-                    onMove={(dir) => move(i, dir)}
-                />
+            {groups.map((g) => (
+                <div key={g.slot} className="aura-header-item-group space-y-1.5" data-header-group={g.slot}>
+                    <div
+                        className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide"
+                        style={{ color: 'var(--text-secondary)' }}
+                    >
+                        <SlotGlyph slot={g.slot} />
+                        {t(slotKey(g.slot))}
+                        <span className="font-normal opacity-70">· {g.list.length}</span>
+                    </div>
+                    {g.list.map((item, i) => (
+                        <ItemRow
+                            key={item.id}
+                            item={item}
+                            config={config}
+                            hasClickAction={hasClickAction}
+                            titleCentered={titleCentered}
+                            index={i}
+                            count={g.list.length}
+                            open={openId === item.id}
+                            onToggle={() => setOpenId(openId === item.id ? null : item.id)}
+                            onChange={(next) => onChange(items.map((x) => (x.id === next.id ? next : x)))}
+                            onDelete={() => onChange(items.filter((x) => x.id !== item.id))}
+                            onMove={(dir) => move(item.id, dir)}
+                        />
+                    ))}
+                </div>
             ))}
 
             <button
