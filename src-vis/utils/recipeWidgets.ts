@@ -33,6 +33,7 @@ import { adapterState, recipeText } from './dashboardRecipes';
 import { buildDeviceInsert, suggestWidgets } from './deviceWidgetMap';
 import type { DetectedDevice, DetectedPart } from './deviceDetect';
 import { hostsGroupDef } from './groupTypes';
+import type { SitePower } from './meterDetect';
 
 export interface RecipeGrid {
     /** Columns of the full width the page is designed for. */
@@ -956,6 +957,363 @@ function powerChartPiece(
     };
 }
 
+/** Merged power slots that become one widget of their own instead of a chart series each. */
+const POWER_MERGE = new Set(['chart', 'energyflow', 'energyLive', 'energyBar']);
+
+/** The chosen state of each site power source (`pv` → its id). */
+function powerBySource(items: { res: SlotResult; source: string }[]): Partial<Record<SitePower, string>> {
+    const out: Partial<Record<SitePower, string>> = {};
+    for (const { res, source } of items)
+        if (res.chosen[0] && !out[source as SitePower]) out[source as SitePower] = res.chosen[0];
+    return out;
+}
+
+/** The evcc instance one of these states belongs to (`evcc.0`), else the first one running. */
+function evccInstance(ctx: RecipeContext, ids: (string | undefined)[]): string | undefined {
+    for (const id of ids) {
+        const m = id ? /^(evcc\.\d+)\./.exec(id) : null;
+        if (m) return m[1];
+    }
+    return ctx.instances.get('evcc')?.[0];
+}
+
+/**
+ * State of charge next to a battery's power: evcc's own, else a % state in the same channel
+ * whose id or name says SoC / Ladezustand.
+ */
+function batterySoc(ctx: RecipeContext, batteryId: string | undefined): string | undefined {
+    if (!batteryId) return undefined;
+    const evcc = /^(evcc\.\d+)\./.exec(batteryId);
+    if (evcc)
+        for (const p of ['status.Battery.Soc', 'status.batterySoc'])
+            if (ctx.objects[`${evcc[1]}.${p}`]) return `${evcc[1]}.${p}`;
+    const parent = batteryId.slice(0, batteryId.lastIndexOf('.'));
+    for (const [id, o] of Object.entries(ctx.objects)) {
+        if (o.type !== 'state' || id.slice(0, id.lastIndexOf('.')) !== parent) continue;
+        if (String(o.common?.unit ?? '').trim() !== '%') continue;
+        const name = typeof o.common?.name === 'string' ? o.common.name : JSON.stringify(o.common?.name ?? '');
+        if (/soc|ladezustand|state.?of.?charge/i.test(`${id.slice(parent.length)} ${name}`)) return id;
+    }
+    return undefined;
+}
+
+/** evcc's loadpoints with a power state, in number order: power and (vehicle) SoC. */
+function evccLoadpoints(ctx: RecipeContext, prefix: string): { n: number; power: string; soc?: string }[] {
+    const out: { n: number; power: string; soc?: string }[] = [];
+    for (let n = 1; n <= 10; n++) {
+        const power = `${prefix}.loadpoint.${n}.status.chargePower`;
+        if (!ctx.objects[power]) continue;
+        const soc = `${prefix}.loadpoint.${n}.status.vehicleSoc`;
+        out.push({ n, power, soc: ctx.objects[soc] ? soc : undefined });
+    }
+    return out;
+}
+
+/**
+ * Energy flow (#1089): the house in the middle, PV above, battery left, grid right, evcc's
+ * loadpoints below — from whatever adapter delivers the power, evcc only for the loadpoints.
+ */
+function energyFlowPiece(
+    items: { slot: RecipeSlot; res: SlotResult; source: string }[],
+    ctx: RecipeContext,
+    lang: string,
+): Piece {
+    const de = lang === 'de';
+    const by = powerBySource(items);
+    const nodes: Record<string, unknown>[] = [];
+    if (by.pv) nodes.push({ id: 'pv', role: 'source', label: 'PV', powerDatapoint: by.pv });
+    if (by.battery) {
+        const soc = batterySoc(ctx, by.battery);
+        nodes.push({
+            id: 'battery',
+            role: 'battery',
+            label: de ? 'Speicher' : 'Battery',
+            powerDatapoint: by.battery,
+            ...(soc ? { socDatapoint: soc } : {}),
+        });
+    }
+    if (by.grid) nodes.push({ id: 'grid', role: 'grid', label: de ? 'Netz' : 'Grid', powerDatapoint: by.grid });
+    const evcc = evccInstance(ctx, Object.values(by));
+    // evcc tells a heater from a car only by values, which the builder does not have: the ring
+    // goes to the first loadpoint with a vehicle state (the car card's), not to every one.
+    const lps = evcc ? evccLoadpoints(ctx, evcc) : [];
+    const carLp = lps.find((l) => l.soc)?.n;
+    for (const lp of lps)
+        nodes.push({
+            id: `lp${lp.n}`,
+            role: 'consumer',
+            label: de ? `Ladepunkt ${lp.n}` : `Loadpoint ${lp.n}`,
+            icon: 'mdi:ev-station',
+            powerDatapoint: lp.power,
+            ...(lp.soc && lp.n === carLp ? { socDatapoint: lp.soc } : {}),
+        });
+    return {
+        widget: {
+            type: 'energyflow' as WidgetType,
+            title: recipeText(items[0].slot.label, lang),
+            datapoint: '',
+            layout: 'default',
+            options: {
+                showTitle: false,
+                showIcon: false,
+                powerUnit: 'auto',
+                sizeScale: 1.2,
+                nodes,
+                ...(by.home ? { homePowerDatapoint: by.home } : {}),
+            },
+        },
+        span: 3,
+        px: 400,
+    };
+}
+
+/**
+ * „Aktuelle Daten“: production and consumption now as two bars. Production = PV, split into
+ * feed-in, battery charging and the rest used at once; consumption = the house, split into
+ * grid, battery and the rest straight from PV. Grid positive = import, battery positive =
+ * discharging (evcc's signs); the bars take the part of the sign they need (signPart).
+ */
+function energyLivePiece(
+    items: { slot: RecipeSlot; res: SlotResult; source: string }[],
+    ctx: RecipeContext,
+    lang: string,
+): Piece {
+    const de = lang === 'de';
+    const by = powerBySource(items);
+    const unit = unitOf(ctx, by.pv ?? by.home ?? by.grid ?? '') ?? 'W';
+    const entry = (
+        id: string,
+        dp: string,
+        sign: 'positive' | 'negative',
+        label: string,
+        icon: string,
+        color: string,
+    ) => ({
+        id,
+        datapointId: dp,
+        signPart: sign,
+        label,
+        icon,
+        color,
+        aggregate: 'last',
+    });
+    const prodEntries: Record<string, unknown>[] = [];
+    const useEntries: Record<string, unknown>[] = [];
+    if (by.grid) {
+        prodEntries.push(
+            entry(
+                'e-export',
+                by.grid,
+                'negative',
+                de ? 'Einspeisung' : 'Feed-in',
+                'mdi:transmission-tower-import',
+                'var(--accent-green)',
+            ),
+        );
+        useEntries.push(
+            entry(
+                'e-import',
+                by.grid,
+                'positive',
+                de ? 'Netz' : 'Grid',
+                'mdi:transmission-tower-export',
+                'var(--accent-red)',
+            ),
+        );
+    }
+    if (by.battery) {
+        prodEntries.push(
+            entry(
+                'e-charge',
+                by.battery,
+                'negative',
+                de ? 'Batterie laden' : 'Battery charging',
+                'mdi:battery-charging',
+                'var(--accent)',
+            ),
+        );
+        useEntries.push(
+            entry(
+                'e-discharge',
+                by.battery,
+                'positive',
+                de ? 'Batterie' : 'Battery',
+                'mdi:battery-arrow-down',
+                'var(--accent)',
+            ),
+        );
+    }
+    const bars: Record<string, unknown>[] = [];
+    if (by.pv)
+        bars.push({
+            id: 'g-prod',
+            title: de ? 'Produktion' : 'Production',
+            legendSide: 'left',
+            totalDatapoint: by.pv,
+            showRest: true,
+            restLabel: de ? 'Eigenverbrauch' : 'Self-use',
+            restColor: 'var(--accent-yellow)',
+            entries: prodEntries,
+        });
+    bars.push({
+        id: 'g-use',
+        title: de ? 'Verbrauch' : 'Consumption',
+        legendSide: 'right',
+        ...(by.home ? { totalDatapoint: by.home, showRest: true } : {}),
+        restLabel: de ? 'PV direkt' : 'PV direct',
+        restColor: 'var(--accent-yellow)',
+        entries: useEntries,
+    });
+    return {
+        widget: {
+            type: 'energiebilanz',
+            title: recipeText(items[0].slot.label, lang),
+            datapoint: '',
+            layout: 'default',
+            options: {
+                icon: 'mdi:flash',
+                lockRange: true,
+                unit,
+                decimals: /^kw$/i.test(unit) ? 2 : 0,
+                chartStyle: 'bars',
+                showTotals: true,
+                showPercent: true,
+                legendFormat: 'icon-value',
+                bars,
+            },
+        },
+        span: 1.5,
+        px: PX.energiebilanz as number,
+    };
+}
+
+/** The evcc energy bar on the found power states — with an evcc instance its loadpoints too. */
+function energyBarPiece(
+    items: { slot: RecipeSlot; res: SlotResult; source: string }[],
+    ctx: RecipeContext,
+    lang: string,
+): Piece {
+    const by = powerBySource(items);
+    const evcc = evccInstance(ctx, Object.values(by));
+    const soc = batterySoc(ctx, by.battery);
+    return {
+        widget: {
+            type: 'evcc',
+            title: recipeText(items[0].slot.label, lang),
+            datapoint: '',
+            layout: 'bar',
+            options: {
+                ...(evcc ? { evccPrefix: evcc } : {}),
+                powerUnit: 'auto',
+                showBattery: !!by.battery,
+                showLoadpoints: !!evcc,
+                showTitle: false,
+                ...(by.pv ? { pvPowerDatapoint: by.pv } : {}),
+                ...(by.grid ? { gridPowerDatapoint: by.grid } : {}),
+                ...(by.home ? { homePowerDatapoint: by.home } : {}),
+                ...(by.battery ? { batteryPowerDatapoint: by.battery } : {}),
+                ...(soc ? { batterySocDatapoint: soc } : {}),
+            },
+        },
+        span: 6,
+        px: 150,
+    };
+}
+
+/** A drawn electric car, side view, for the car card (no file to fetch). */
+const CAR_SVG =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 140"><defs><linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e2e8f0"/><stop offset="1" stop-color="#94a3b8"/></linearGradient><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#334155"/><stop offset="1" stop-color="#0f172a"/></linearGradient><radialGradient id="s" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#000" stop-opacity="0.45"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs><ellipse cx="160" cy="122" rx="150" ry="12" fill="url(#s)"/><path d="M22 98 C20 84 26 74 44 70 L92 62 C110 42 132 30 168 30 L206 30 C232 30 252 44 270 62 L292 68 C304 71 308 80 306 92 L304 100 C303 104 300 106 296 106 L28 106 C24 106 22 103 22 98 Z" fill="url(#b)"/><path d="M104 64 C118 46 136 38 164 38 L168 38 L168 64 Z" fill="url(#g)"/><path d="M176 38 L204 38 C226 38 242 48 256 64 L176 64 Z" fill="url(#g)"/><path d="M30 84 L300 84" stroke="#64748b" stroke-width="1.5" opacity="0.6"/><rect x="140" y="72" width="16" height="3" rx="1.5" fill="#475569"/><rect x="210" y="72" width="16" height="3" rx="1.5" fill="#475569"/><path d="M292 76 L304 78 L303 86 L294 85 Z" fill="#fef08a"/><path d="M24 80 L34 78 L34 88 L24 89 Z" fill="#f87171"/><path d="M190 88 l-8 12 h6 l-3 9 l10 -14 h-6 l3 -7 z" fill="#22c55e" opacity="0.9"/><circle cx="84" cy="106" r="22" fill="#0f172a"/><circle cx="84" cy="106" r="13" fill="#475569"/><circle cx="84" cy="106" r="5" fill="#cbd5e1"/><circle cx="244" cy="106" r="22" fill="#0f172a"/><circle cx="244" cy="106" r="13" fill="#475569"/><circle cx="244" cy="106" r="5" fill="#cbd5e1"/></svg>';
+
+/**
+ * The car at evcc's first loadpoint with a vehicle: a picture, its name, the charge as a bar
+ * (red below 20 %) and the range, the loadpoint's mode buttons below. Null: no loadpoint
+ * reports a vehicle.
+ */
+function evccCarPiece(ctx: RecipeContext, prefix: string, title: string, lang: string): Piece | null {
+    const lp = evccLoadpoints(ctx, prefix).find((l) => l.soc);
+    if (!lp) return null;
+    const base = `${prefix}.loadpoint.${lp.n}.status.`;
+    const has = (s: string) => !!ctx.objects[base + s];
+    const cells: Record<string, unknown>[] = [
+        {
+            type: 'image',
+            imageUrl: `data:image/svg+xml,${encodeURIComponent(CAR_SVG)}`,
+            objectFit: 'contain',
+            rowSpan: 3,
+            align: 'center',
+            valign: 'middle',
+        },
+        has('vehicleTitle')
+            ? { type: 'dp', dpId: `${base}vehicleTitle`, fontSize: 18, bold: true, align: 'left', valign: 'bottom' }
+            : { type: 'text', text: title, fontSize: 18, bold: true, align: 'left', valign: 'bottom' },
+        { type: 'empty' },
+        {
+            type: 'progress',
+            dpId: `${base}vehicleSoc`,
+            min: 0,
+            max: 100,
+            barSize: 100,
+            showValue: true,
+            suffix: ' %',
+            decimals: 0,
+            color: 'var(--accent-green)',
+            fontSize: 13,
+            bold: true,
+            align: 'left',
+            valign: 'middle',
+            conditions: [
+                {
+                    id: 'soc-low',
+                    label: lang === 'de' ? 'Akku unter 20 %' : 'Battery below 20 %',
+                    clauses: [{ datapoint: '', operator: '<', value: '20' }],
+                    color: 'var(--accent-red)',
+                },
+            ],
+        },
+        { type: 'empty' },
+        has('vehicleRange')
+            ? {
+                  type: 'dp',
+                  dpId: `${base}vehicleRange`,
+                  prefix: lang === 'de' ? 'Reichweite ' : 'Range ',
+                  suffix: ' km',
+                  decimals: 0,
+                  fontSize: 14,
+                  color: 'var(--text-secondary)',
+                  align: 'left',
+                  valign: 'top',
+              }
+            : { type: 'empty' },
+        { type: 'component', componentKey: 'loadpoints', colSpan: 2, align: 'left', valign: 'top' },
+        { type: 'empty' },
+    ];
+    return {
+        widget: {
+            type: 'evcc',
+            title,
+            datapoint: '',
+            layout: 'custom',
+            options: {
+                evccPrefix: prefix,
+                powerUnit: 'auto',
+                showLoadpoints: true,
+                visibleLoadpoints: [lp.n - 1],
+                showTitle: false,
+                showIcon: false,
+                customGrid: {
+                    cols: 2,
+                    rows: 4,
+                    colSizes: ['45%', '1fr'],
+                    rowSizes: ['1fr', '28px', '1fr', 'auto'],
+                    cells,
+                },
+            },
+        },
+        span: 3,
+        px: PX.echart as number,
+    };
+}
+
 /**
  * The weather page's charts (#1089), as on a hand-built one: the forecast of the place
  * (series source `weather`) next to what the outside sensor measured. `hourly`: temperature
@@ -1302,7 +1660,7 @@ function sectionPieces(
             const mergeable =
                 (meter && slot.derive && slot.derive !== 'rate') ||
                 slot.widget === 'statusoverview' ||
-                (powerNeed && slot.widget === 'chart');
+                (powerNeed && POWER_MERGE.has(slot.widget));
             if (slot.merge && mergeable) {
                 let m = merged.get(slot.merge);
                 if (!m) {
@@ -1690,6 +2048,12 @@ function sectionPieces(
                         span: slot.span ?? (SPAN.weather as number),
                         px: PX.weather as number,
                     });
+                } else if (slot.widget === 'evccCar') {
+                    const car = evccCarPiece(ctx, id, title, lang);
+                    if (car) {
+                        if (slot.span) car.span = slot.span;
+                        pieces.push(car);
+                    } else skip(slot.id, 'no-source');
                 } else if (slot.widget === 'evcc') {
                     pieces.push({
                         widget: {
@@ -1724,8 +2088,18 @@ function sectionPieces(
         if (m.states.length) p = stateChartPiece(m.states, ctx, lang);
         else if (m.status.length) p = statusPiece(m.status, room, lang);
         else if (m.power.length) {
-            p = powerChartPiece(m.power, ctx, lang);
+            const kind = m.power[0].slot.widget;
+            p =
+                kind === 'energyflow'
+                    ? energyFlowPiece(m.power, ctx, lang)
+                    : kind === 'energyLive'
+                      ? energyLivePiece(m.power, ctx, lang)
+                      : kind === 'energyBar'
+                        ? energyBarPiece(m.power, ctx, lang)
+                        : powerChartPiece(m.power, ctx, lang);
             if (m.power[0].slot.span) p.span = m.power[0].slot.span;
+            if (m.power[0].slot.height) p.px = m.power[0].slot.height;
+            if (m.power[0].slot.stack) p.stack = m.power[0].slot.stack;
             p.link = m.power[0].slot.link;
         } else if (m.meters.length) {
             p =
@@ -1865,7 +2239,10 @@ export function buildRecipePage(
         slots: sec.slots.map((res) => {
             const slot = index.get(res.slotId)?.slot;
             const from = slot?.same ? index.get(slot.same)?.res : undefined;
-            return from ? { ...res, status: from.status, chosen: from.chosen, candidates: from.candidates } : res;
+            if (!from) return res;
+            // The slot it follows is switched off: so is this one (the assistant does not list it).
+            if (options.off?.has(slot!.same!)) return { ...res, status: 'missing' as const, chosen: [] };
+            return { ...res, status: from.status, chosen: from.chosen, candidates: from.candidates };
         }),
     }));
 

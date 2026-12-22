@@ -1569,7 +1569,9 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
                                                         const res = active.resolved.sections.find(
                                                             (s) => s.sectionId === sec.id,
                                                         );
+                                                        // A slot with `same` takes another slot's choice: asked once, there.
                                                         const rows = sec.slots
+                                                            .filter((slot) => !slot.same)
                                                             .map((slot) => ({
                                                                 slot,
                                                                 r: res?.slots.find((s) => s.slotId === slot.id),

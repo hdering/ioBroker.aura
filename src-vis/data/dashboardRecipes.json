@@ -705,6 +705,339 @@
         ]
     },
     {
+        "id": "energyflow",
+        "format": 4,
+        "kind": "topic",
+        "group": {
+            "id": "energy",
+            "title": {
+                "de": "Energie",
+                "en": "Energy"
+            },
+            "icon": "Zap"
+        },
+        "title": {
+            "de": "Energiefluss",
+            "en": "Energy flow"
+        },
+        "description": {
+            "de": "Leistung jetzt als Balken und Energiefluss rund ums Haus, Produktion und Verbrauch, die Bilanz des Tages, der Verlauf und – mit evcc – das E-Auto. Geht mit jedem Adapter, der PV, Netz und Haus liefert (evcc, Shelly 3EM, Wechselrichter …).",
+            "en": "Power now as a bar and as an energy flow around the house, production and consumption, the day’s balance, the curve and – with evcc – the electric car. Works with any adapter that delivers PV, grid and house (evcc, Shelly 3EM, inverters …)."
+        },
+        "sections": [
+            {
+                "id": "power",
+                "title": {
+                    "de": "Leistung",
+                    "en": "Power"
+                },
+                "header": false,
+                "slots": [
+                    {
+                        "id": "bar-pv",
+                        "label": {
+                            "de": "PV",
+                            "en": "PV"
+                        },
+                        "need": {
+                            "kind": "power",
+                            "source": "pv"
+                        },
+                        "widget": "energyBar",
+                        "merge": "bar"
+                    },
+                    {
+                        "id": "bar-home",
+                        "label": {
+                            "de": "Haus",
+                            "en": "House"
+                        },
+                        "need": {
+                            "kind": "power",
+                            "source": "home"
+                        },
+                        "widget": "energyBar",
+                        "merge": "bar"
+                    },
+                    {
+                        "id": "bar-grid",
+                        "label": {
+                            "de": "Netz",
+                            "en": "Grid"
+                        },
+                        "need": {
+                            "kind": "power",
+                            "source": "grid"
+                        },
+                        "widget": "energyBar",
+                        "merge": "bar"
+                    },
+                    {
+                        "id": "bar-battery",
+                        "label": {
+                            "de": "Batterie",
+                            "en": "Battery"
+                        },
+                        "need": {
+                            "kind": "power",
+                            "source": "battery"
+                        },
+                        "widget": "energyBar",
+                        "merge": "bar"
+                    }
+                ]
+            },
+            {
+                "id": "now",
+                "title": {
+                    "de": "Jetzt",
+                    "en": "Now"
+                },
+                "header": false,
+                "slots": [
+                    {
+                        "id": "live-pv",
+                        "label": {
+                            "de": "Aktuelle Daten",
+                            "en": "Current data"
+                        },
+                        "need": {
+                            "kind": "power",
+                            "source": "pv"
+                        },
+                        "same": "bar-pv",
+                        "widget": "energyLive",
+                        "merge": "live"
+                    },
+                    {
+                        "id": "live-home",
+                        "label": {
+                            "de": "Haus",
+                            "en": "House"
+                        },
+                        "need": {
+                            "kind": "power",
+                            "source": "home"
+                        },
+                        "same": "bar-home",
+                        "widget": "energyLive",
+                        "merge": "live"
+                    },
+                    {
+                        "id": "live-grid",
+                        "label": {
+                            "de": "Netz",
+                            "en": "Grid"
+                        },
+                        "need": {
+                            "kind": "power",
+                            "source": "grid"
+                        },
+                        "same": "bar-grid",
+                        "widget": "energyLive",
+                        "merge": "live"
+                    },
+                    {
+                        "id": "live-battery",
+                        "label": {
+                            "de": "Batterie",
+                            "en": "Battery"
+                        },
+                        "need": {
+                            "kind": "power",
+                            "source": "battery"
+                        },
+                        "same": "bar-battery",
+                        "widget": "energyLive",
+                        "merge": "live"
+                    },
+                    {
+                        "id": "today-pv",
+                        "label": {
+                            "de": "Energiebilanz",
+                            "en": "Energy balance"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "electricity",
+                            "flow": "pv"
+                        },
+                        "derive": "delta:today",
+                        "widget": "value",
+                        "merge": "today",
+                        "span": 1.5
+                    },
+                    {
+                        "id": "today-import",
+                        "label": {
+                            "de": "Bezug",
+                            "en": "Import"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "electricity",
+                            "flow": "import"
+                        },
+                        "derive": "delta:today",
+                        "widget": "value",
+                        "merge": "today"
+                    },
+                    {
+                        "id": "today-export",
+                        "label": {
+                            "de": "Einspeisung",
+                            "en": "Feed-in"
+                        },
+                        "need": {
+                            "kind": "meter",
+                            "medium": "electricity",
+                            "flow": "export"
+                        },
+                        "derive": "delta:today",
+                        "widget": "value",
+                        "merge": "today"
+                    },
+                    {
+                        "id": "flow-pv",
+                        "label": {
+                            "de": "Energiefluss",
+                            "en": "Energy flow"
+                        },
+                        "need": {
+                            "kind": "power",
+                            "source": "pv"
+                        },
+                        "same": "bar-pv",
+                        "widget": "energyflow",
+                        "merge": "flow"
+                    },
+                    {
+                        "id": "flow-home",
+                        "label": {
+                            "de": "Haus",
+                            "en": "House"
+                        },
+                        "need": {
+                            "kind": "power",
+                            "source": "home"
+                        },
+                        "same": "bar-home",
+                        "widget": "energyflow",
+                        "merge": "flow"
+                    },
+                    {
+                        "id": "flow-grid",
+                        "label": {
+                            "de": "Netz",
+                            "en": "Grid"
+                        },
+                        "need": {
+                            "kind": "power",
+                            "source": "grid"
+                        },
+                        "same": "bar-grid",
+                        "widget": "energyflow",
+                        "merge": "flow"
+                    },
+                    {
+                        "id": "flow-battery",
+                        "label": {
+                            "de": "Batterie",
+                            "en": "Battery"
+                        },
+                        "need": {
+                            "kind": "power",
+                            "source": "battery"
+                        },
+                        "same": "bar-battery",
+                        "widget": "energyflow",
+                        "merge": "flow"
+                    }
+                ]
+            },
+            {
+                "id": "history",
+                "title": {
+                    "de": "Verlauf",
+                    "en": "History"
+                },
+                "header": false,
+                "slots": [
+                    {
+                        "id": "curve-pv",
+                        "label": {
+                            "de": "Produktion/Verbrauch",
+                            "en": "Production/consumption"
+                        },
+                        "need": {
+                            "kind": "power",
+                            "source": "pv"
+                        },
+                        "same": "bar-pv",
+                        "widget": "chart",
+                        "merge": "curve",
+                        "span": 3
+                    },
+                    {
+                        "id": "curve-home",
+                        "label": {
+                            "de": "Haus",
+                            "en": "House"
+                        },
+                        "need": {
+                            "kind": "power",
+                            "source": "home"
+                        },
+                        "same": "bar-home",
+                        "widget": "chart",
+                        "merge": "curve"
+                    },
+                    {
+                        "id": "curve-grid",
+                        "label": {
+                            "de": "Netz",
+                            "en": "Grid"
+                        },
+                        "need": {
+                            "kind": "power",
+                            "source": "grid"
+                        },
+                        "same": "bar-grid",
+                        "widget": "chart",
+                        "merge": "curve"
+                    },
+                    {
+                        "id": "curve-battery",
+                        "label": {
+                            "de": "Batterie",
+                            "en": "Battery"
+                        },
+                        "need": {
+                            "kind": "power",
+                            "source": "battery"
+                        },
+                        "same": "bar-battery",
+                        "widget": "chart",
+                        "merge": "curve"
+                    },
+                    {
+                        "id": "car",
+                        "label": {
+                            "de": "E-Auto",
+                            "en": "Electric car"
+                        },
+                        "need": {
+                            "kind": "adapter",
+                            "adapters": ["evcc"]
+                        },
+                        "widget": "evccCar",
+                        "span": 3
+                    }
+                ]
+            }
+        ]
+    },
+    {
         "id": "electricity",
         "kind": "topic",
         "group": {

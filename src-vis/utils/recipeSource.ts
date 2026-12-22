@@ -28,8 +28,10 @@ import { checkRecipe, type DashboardRecipe } from './dashboardRecipes';
  * 3: `wizard` (steps with forms and slot choices), slot fields `bind`, `answers`,
  *    `sourceSlot`, `same`, `manyPick`, widgets payback and input (a slot that only collects
  *    datapoints).
+ * 4: widgets energyflow, energyLive, energyBar (merged power slots) and evccCar; slots with
+ *    `same` are no longer listed in the assistant.
  */
-export const RECIPE_FORMAT = 3;
+export const RECIPE_FORMAT = 4;
 
 export const REMOTE_RECIPES_URL =
     'https://raw.githubusercontent.com/hdering/ioBroker.aura/main/dashboard-recipes/recipes.json';
@@ -64,6 +66,10 @@ const ALLOWED_WIDGETS = new Set([
     'messages',
     'payback',
     'input',
+    'energyflow',
+    'energyLive',
+    'energyBar',
+    'evccCar',
 ]);
 
 /** Option keys a remote recipe may not set: anything that loads, links or runs. */
