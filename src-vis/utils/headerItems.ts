@@ -14,7 +14,13 @@
  *
  * Pure logic, testable without a browser (tools/tests/header-items-logic.mjs).
  */
-import type { WidgetHeaderItem, WidgetHeaderSource, WidgetHeaderSlot, WidgetConfig } from '../types';
+import type {
+    WidgetHeaderButton,
+    WidgetHeaderItem,
+    WidgetHeaderSource,
+    WidgetHeaderSlot,
+    WidgetConfig,
+} from '../types';
 import type { TranslationKey } from '../i18n';
 import { extractTemplateDpRefs } from './htmlTemplate';
 import { computeListStats } from './listStats';
@@ -39,7 +45,7 @@ export const HEADER_SLOTS: readonly WidgetHeaderSlot[] = [
     'r2-right',
 ];
 export const DEFAULT_HEADER_SLOT: WidgetHeaderSlot = 'r1-right';
-const SOURCES: readonly WidgetHeaderSource[] = ['dp', 'widget', 'text', 'action'];
+const SOURCES: readonly WidgetHeaderSource[] = ['dp', 'widget', 'text', 'action', 'button'];
 
 /** The stored items, with anything malformed dropped and an unknown slot moved right. */
 export function headerItems(options: Record<string, unknown> | undefined): WidgetHeaderItem[] {
@@ -345,6 +351,8 @@ const STATUS_TEXT_VAR_RE = new RegExp(`\\{(?:(?:${STATUS_CATS.join('|')})_)?(?:h
 /** True when an item shows a status count (as widget value or text variable). */
 export function itemUsesStatus(item: WidgetHeaderItem): boolean {
     if (item.source === 'widget') return (item.widgetValue ?? '').startsWith('status:');
+    // "Alle aus" shows only while lights are on — it reads the light count.
+    if (item.source === 'button') return item.button === 'lightsOff';
     if (item.source === 'text') return STATUS_TEXT_VAR_RE.test(item.text ?? '');
     return false;
 }
@@ -398,8 +406,15 @@ export const STATUS_COLUMNS_SEEDED = 'statusColumnsSeeded';
 
 /** Short text of a category: 'status:light:summary' → "5 Lichter an"; nothing at 0. */
 export const statusSummaryKey = (cat: StatusCat) => `status:${cat}:summary`;
-/** The "Alle aus" button: switches off every light the widget found. */
+/** Key of the "Alle aus" handler the status overview body offers (store/widgetActionsStore). */
 export const STATUS_LIGHTS_OFF = 'status:light:allOff';
+
+/** The buttons a widget offers to its header (source 'button'). */
+export function headerButtonOptions(config: WidgetConfig): WidgetHeaderButton[] {
+    return config.type === 'statusoverview' && config.layout === 'columns' && statusCats(config).includes('light')
+        ? ['lightsOff']
+        : [];
+}
 
 const SUMMARY_RE = new RegExp(`^status:(${STATUS_CATS.join('|')}):summary$`);
 
@@ -429,8 +444,8 @@ export function statusColumnsItems(config: WidgetConfig, existing: WidgetHeaderI
     if (cats.includes('light')) {
         out.push({
             id: freeId('hi-status-lights-off'),
-            source: 'widget',
-            widgetValue: STATUS_LIGHTS_OFF,
+            source: 'button',
+            button: 'lightsOff',
             slot: 'r1-right',
         });
     }
@@ -486,8 +501,6 @@ export function widgetValueOptions(config: WidgetConfig): WidgetValueOption[] {
             out.push({ key: statusKey('devices', c), labelKey: `hdr.val.status.${c}.devices` as TranslationKey });
             out.push({ key: statusSummaryKey(c), labelKey: `hdr.val.status.${c}.summary` as TranslationKey });
         }
-        if (statusCats(config).includes('light'))
-            out.push({ key: STATUS_LIGHTS_OFF, labelKey: 'hdr.val.statusLightsOff' });
     }
     if (config.type === 'timer') {
         for (const key of TIMER_HEADER_KEYS) {

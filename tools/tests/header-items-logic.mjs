@@ -350,13 +350,26 @@ eq(
     ['status:update:hints', 'status:update:devices', 'status:update:summary'],
 );
 eq(
-    'status: "Alle aus" only with the light category',
-    [
-        m.widgetValueOptions({ ...so, options: {} }).some((o) => o.key === m.STATUS_LIGHTS_OFF),
-        m.widgetValueOptions(so).some((o) => o.key === m.STATUS_LIGHTS_OFF),
-    ],
-    [true, false],
+    'status: "Alle aus" is no widget value',
+    m.widgetValueOptions({ ...so, options: {} }).some((o) => o.key === m.STATUS_LIGHTS_OFF),
+    false,
 );
+eq(
+    'button: "Alle aus" only for columns with the light category',
+    [
+        m.headerButtonOptions({ ...so, layout: 'columns', options: {} }),
+        m.headerButtonOptions({ ...so, layout: 'columns' }),
+        m.headerButtonOptions({ ...so, options: {} }),
+        m.headerButtonOptions({ id: 'v', type: 'value', options: {} }),
+    ],
+    [['lightsOff'], [], [], []],
+);
+eq(
+    'button: a stored button item survives the filter',
+    m.headerItems({ headerItems: [{ id: 'b', source: 'button', button: 'lightsOff', slot: 'r1-right' }] }).length,
+    1,
+);
+eq('button: reads the status counts', m.itemUsesStatus({ id: 'b', source: 'button', button: 'lightsOff' }), true);
 eq(
     'status: summary colour follows the category severity',
     m.statusSeverityFor({ id: 'x', source: 'widget', widgetValue: 'status:light:summary' }),
@@ -364,7 +377,7 @@ eq(
 );
 eq(
     'status: the button has no severity colour',
-    m.statusSeverityFor({ id: 'x', source: 'widget', widgetValue: m.STATUS_LIGHTS_OFF }),
+    m.statusSeverityFor({ id: 'x', source: 'button', button: 'lightsOff' }),
     null,
 );
 
@@ -373,13 +386,13 @@ const cols = { id: 'c', type: 'statusoverview', layout: 'columns', options: { ca
 const seeded = m.withStatusColumnsItems(cols);
 eq(
     'columns: one short text per enabled category, then "Alle aus"',
-    seeded.options.headerItems.map((i) => i.widgetValue),
+    seeded.options.headerItems.map((i) => i.widgetValue ?? `${i.source}:${i.button}`),
     [
         'status:battery:summary',
         'status:window:summary',
         'status:light:summary',
         'status:unreach:summary',
-        'status:light:allOff',
+        'button:lightsOff',
     ],
 );
 eq(

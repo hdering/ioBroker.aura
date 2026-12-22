@@ -1212,7 +1212,7 @@ export const WIDGET_OPTION_NOTES = {
                     'bereit: source "widget" mit widgetValue "status:hints" | "status:devices" | ' +
                     '"status:<battery|window|light|unreach|alarm|update>:hints|devices", den Kurztext ' +
                     '"status:<kategorie>:summary" („5 Lichter an“, „2 offen“, bei 0 unsichtbar, Farbe nach Schwere) ' +
-                    'und den Knopf "status:light:allOff" („Alle aus“, nur Layout columns mit lightTapOff, solange ' +
+                    'und den Knopf: headerItem source "button" mit button "lightsOff" („Alle aus“, nur Layout columns mit lightTapOff, solange ' +
                     'Lichter an sind). Das Layout columns bekommt Kurztexte und Knopf beim Wählen einmal als ' +
                     'headerItems (Marker statusColumnsSeeded) – danach frei verschieb- und löschbar. Oder als Text-Platzhalter ' +
                     '{hints} {devices} {battery_hints} {battery_devices} … Zeigt ein headerItem "status:hints" bzw. {hints}, ' +
@@ -1317,7 +1317,7 @@ export const WIDGET_OPTION_NOTES = {
                 default: true,
                 description:
                     'Layout "columns": ein Tipp auf eine Licht-Zeile schaltet das Licht aus (Schalter false, ' +
-                    'Dimmer 0); das headerItem widgetValue "status:light:allOff" (Knopf „Alle aus“) schaltet alle ' +
+                    'Dimmer 0); das headerItem source "button", button "lightsOff" (Knopf „Alle aus“, Beschriftung in text) schaltet alle ' +
                     'gefundenen Lichter aus, auch die von maxRows ausgeblendeten. Mit actionPin fragt „Alle aus“ ' +
                     'einmal, mit confirmAction kommt vorher eine Sicherheitsabfrage. false: Tippen öffnet das ' +
                     'Detail-Popup, der Knopf verschwindet.',

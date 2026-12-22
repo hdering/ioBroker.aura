@@ -1207,13 +1207,15 @@ export interface ClimateMetric {
 
 /** Where a header item sits. Row 1 left belongs to the title; row 2 only appears when used. */
 export type WidgetHeaderSlot = 'r1-left' | 'r1-center' | 'r1-right' | 'r2-left' | 'r2-center' | 'r2-right';
-export type WidgetHeaderSource = 'dp' | 'widget' | 'text' | 'action';
+export type WidgetHeaderSource = 'dp' | 'widget' | 'text' | 'action' | 'button';
+/** What a 'button' header item does — status overview "Spalten": switch every light found off. */
+export type WidgetHeaderButton = 'lightsOff';
 /** 'always' (default), only while the widget is folded, or only while unfolded. */
 export type WidgetHeaderShow = 'always' | 'collapsed' | 'expanded';
 
 export interface WidgetHeaderItem {
     id: string;
-    source: WidgetHeaderSource; // 'dp' = datapoint below, 'widget' = widgetValue, 'text' = text with bindings, 'action' = the click-action icon (replaces the corner button)
+    source: WidgetHeaderSource; // 'dp' = datapoint below, 'widget' = widgetValue, 'text' = text with bindings, 'action' = the click-action icon (replaces the corner button), 'button' = a labelled button the widget offers (see button)
     slot: WidgetHeaderSlot; // 'r1-left' (left end of the title row) | 'r1-center' | 'r1-right' | 'r2-left' | 'r2-center' | 'r2-right'
     show?: WidgetHeaderShow; // default 'always'
     titleSide?: 'before' | 'after'; // slot 'r1-center' with a centred title (titleAlign 'center'): left or right of the title; default 'after'. Below the title = slot 'r2-center'
@@ -1227,9 +1229,12 @@ export interface WidgetHeaderItem {
      *  (readings with a datapoint); layout 'custom': 'cell:<index>' (row-major cell with dpId);
      *  status overview (live layouts): 'status:hints' | 'status:devices' overall and
      *  'status:<battery|window|light|unreach|alarm>:hints|devices' per category, the short text
-     *  'status:<category>:summary' ("5 Lichter an", hidden at 0) and the button 'status:light:allOff' — counted by the
+     *  'status:<category>:summary' ("5 Lichter an", hidden at 0) — counted by the
      *  widget body, so a widget folded since loading shows them only after it was opened once. */
     widgetValue?: string;
+    /** source 'button': which button. 'lightsOff' = status overview layout 'columns' with lightTapOff, "Alle aus";
+     *  shown only while lights are on and the widget is open. The label is `text`, default "Alle aus". */
+    button?: WidgetHeaderButton;
     /** source 'text': free text with the same bindings as a marker label — '{0_userdata.0.pv;round(0)} W',
      *  '{dp}' for the widget's own value, '{{ a + b }}'; list widgets also offer {sum} {avg} {min} {max}
      *  {count} {active}; the status overview {hints} {devices} and {<category>_hints} {<category>_devices}. HTML is supported (sanitised), e.g. '<img src="/moon/{0_userdata.0.moon}.png">'. */

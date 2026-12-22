@@ -1557,7 +1557,7 @@
           "type": "string",
           "ref": "WidgetHeaderSource",
           "required": true,
-          "description": "'dp' = datapoint below, 'widget' = widgetValue, 'text' = text with bindings, 'action' = the click-action icon (replaces the corner button)"
+          "description": "'dp' = datapoint below, 'widget' = widgetValue, 'text' = text with bindings, 'action' = the click-action icon (replaces the corner button), 'button' = a labelled button the widget offers (see button)"
         },
         "slot": {
           "type": "string",
@@ -1593,7 +1593,12 @@
         },
         "widgetValue": {
           "type": "string",
-          "description": "source 'widget': 'main' (the widget's own datapoint, with its unit, decimals and value factor); static/dynamic list: 'list:sum' | 'list:avg' | 'list:min' | 'list:max' | 'list:count' | 'list:active' over all entries; thermostat: 'thermo:actual'; room climate: 'climate:target' | 'climate:humidity' | 'climate:pressure' | 'metric:<metrics[].id>' (readings with a datapoint); layout 'custom': 'cell:<index>' (row-major cell with dpId); status overview (live layouts): 'status:hints' | 'status:devices' overall and 'status:<battery|window|light|unreach|alarm>:hints|devices' per category, the short text 'status:<category>:summary' (\"5 Lichter an\", hidden at 0) and the button 'status:light:allOff' — counted by the widget body, so a widget folded since loading shows them only after it was opened once."
+          "description": "source 'widget': 'main' (the widget's own datapoint, with its unit, decimals and value factor); static/dynamic list: 'list:sum' | 'list:avg' | 'list:min' | 'list:max' | 'list:count' | 'list:active' over all entries; thermostat: 'thermo:actual'; room climate: 'climate:target' | 'climate:humidity' | 'climate:pressure' | 'metric:<metrics[].id>' (readings with a datapoint); layout 'custom': 'cell:<index>' (row-major cell with dpId); status overview (live layouts): 'status:hints' | 'status:devices' overall and 'status:<battery|window|light|unreach|alarm>:hints|devices' per category, the short text 'status:<category>:summary' (\"5 Lichter an\", hidden at 0) — counted by the widget body, so a widget folded since loading shows them only after it was opened once."
+        },
+        "button": {
+          "type": "string",
+          "ref": "WidgetHeaderButton",
+          "description": "source 'button': which button. 'lightsOff' = status overview layout 'columns' with lightTapOff, \"Alle aus\"; shown only while lights are on and the widget is open. The label is `text`, default \"Alle aus\"."
         },
         "text": {
           "type": "string",
@@ -1649,7 +1654,8 @@
         "dp",
         "widget",
         "text",
-        "action"
+        "action",
+        "button"
       ]
     },
     "WidgetHeaderSlot": {
@@ -1669,6 +1675,12 @@
         "always",
         "collapsed",
         "expanded"
+      ]
+    },
+    "WidgetHeaderButton": {
+      "type": "string",
+      "enum": [
+        "lightsOff"
       ]
     },
     "CustomGridDef": {
@@ -24802,7 +24814,7 @@
             "devices",
             "both"
           ],
-          "description": "Zahl neben einer Kategorie-Überschrift („Batterien 3“): \"hints\" (Standard) = Hinweise der Kategorie, \"devices\" = überwachte Geräte der Kategorie, \"both\" = „3 / 10“. Überschriften gibt es im Layout default sowie table/twoline ab zwei Kategorien. Dieselben Zahlen stehen als headerItems bereit: source \"widget\" mit widgetValue \"status:hints\" | \"status:devices\" | \"status:<battery|window|light|unreach|alarm|update>:hints|devices\", den Kurztext \"status:<kategorie>:summary\" („5 Lichter an“, „2 offen“, bei 0 unsichtbar, Farbe nach Schwere) und den Knopf \"status:light:allOff\" („Alle aus“, nur Layout columns mit lightTapOff, solange Lichter an sind). Das Layout columns bekommt Kurztexte und Knopf beim Wählen einmal als headerItems (Marker statusColumnsSeeded) – danach frei verschieb- und löschbar. Oder als Text-Platzhalter {hints} {devices} {battery_hints} {battery_devices} … Zeigt ein headerItem \"status:hints\" bzw. {hints}, entfällt der eigene Zähler-Chip (showCount) von selbst – nicht doppelt anlegen.",
+          "description": "Zahl neben einer Kategorie-Überschrift („Batterien 3“): \"hints\" (Standard) = Hinweise der Kategorie, \"devices\" = überwachte Geräte der Kategorie, \"both\" = „3 / 10“. Überschriften gibt es im Layout default sowie table/twoline ab zwei Kategorien. Dieselben Zahlen stehen als headerItems bereit: source \"widget\" mit widgetValue \"status:hints\" | \"status:devices\" | \"status:<battery|window|light|unreach|alarm|update>:hints|devices\", den Kurztext \"status:<kategorie>:summary\" („5 Lichter an“, „2 offen“, bei 0 unsichtbar, Farbe nach Schwere) und den Knopf: headerItem source \"button\" mit button \"lightsOff\" („Alle aus“, nur Layout columns mit lightTapOff, solange Lichter an sind). Das Layout columns bekommt Kurztexte und Knopf beim Wählen einmal als headerItems (Marker statusColumnsSeeded) – danach frei verschieb- und löschbar. Oder als Text-Platzhalter {hints} {devices} {battery_hints} {battery_devices} … Zeigt ein headerItem \"status:hints\" bzw. {hints}, entfällt der eigene Zähler-Chip (showCount) von selbst – nicht doppelt anlegen.",
           "onlyLayouts": [
             "default",
             "table",
@@ -25087,7 +25099,7 @@
         },
         "lightTapOff": {
           "type": "boolean",
-          "description": "Layout \"columns\": ein Tipp auf eine Licht-Zeile schaltet das Licht aus (Schalter false, Dimmer 0); das headerItem widgetValue \"status:light:allOff\" (Knopf „Alle aus“) schaltet alle gefundenen Lichter aus, auch die von maxRows ausgeblendeten. Mit actionPin fragt „Alle aus“ einmal, mit confirmAction kommt vorher eine Sicherheitsabfrage. false: Tippen öffnet das Detail-Popup, der Knopf verschwindet.",
+          "description": "Layout \"columns\": ein Tipp auf eine Licht-Zeile schaltet das Licht aus (Schalter false, Dimmer 0); das headerItem source \"button\", button \"lightsOff\" (Knopf „Alle aus“, Beschriftung in text) schaltet alle gefundenen Lichter aus, auch die von maxRows ausgeblendeten. Mit actionPin fragt „Alle aus“ einmal, mit confirmAction kommt vorher eine Sicherheitsabfrage. false: Tippen öffnet das Detail-Popup, der Knopf verschwindet.",
           "onlyLayouts": [
             "columns"
           ],

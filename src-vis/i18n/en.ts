@@ -4844,6 +4844,14 @@ export const en: Record<TranslationKey, string> = {
     'hdr.src.widget': 'Widget value',
     'hdr.src.text': 'Text',
     'hdr.src.action': 'Click action',
+    'hdr.src.button': 'Button',
+    'hdr.buttonKind': 'Button',
+    'hdr.buttonLabel': 'Label (empty = "All off")',
+    'hdr.button.lightsOff': 'All lights off',
+    'hdr.buttonHint.lightsOff':
+        'Switches off every light found. Shows only while lights are on and "Tap switches lights off" is on; asks first when the confirmation is on.',
+    'hdr.buttonNone':
+        'This widget offers no button here (only the status overview in layout "Columns") — the item stays invisible.',
     'hdr.actionHint': 'The click-action icon sits on this slot instead of the card corner; a tap runs the action.',
     'hdr.actionNone': 'No click action set up — the item stays invisible.',
     'hdr.show.always': 'always',
@@ -4885,7 +4893,6 @@ export const en: Record<TranslationKey, string> = {
     'hdr.val.status.unreach.summary': 'Reachability: short text (hidden at 0)',
     'hdr.val.status.alarm.summary': 'Alarm: short text (hidden at 0)',
     'hdr.val.status.update.summary': 'Firmware updates: short text (hidden at 0)',
-    'hdr.val.statusLightsOff': '"All off" button (only while lights are on)',
     'hdr.val.timer.target': 'Timer: target state',
     'hdr.val.timer.next': 'Timer: next switching',
     'hdr.val.timer.last': 'Timer: last switching',

@@ -10,6 +10,7 @@ import {
     ChevronDown,
     Database,
     Gauge,
+    Power,
     MousePointerClick,
     Plus,
     Shapes,
@@ -25,6 +26,7 @@ import {
     HEADER_SLOTS,
     groupBySlot,
     hasStatusValues,
+    headerButtonOptions,
     headerSourceCtx,
     newHeaderItem,
     itemUsesTimer,
@@ -51,7 +53,7 @@ const inputStyle: React.CSSProperties = {
 const cls = 'text-xs rounded-lg px-2 py-1.5 focus:outline-none';
 const labelCls = 'text-[10px] w-16 shrink-0';
 
-const SOURCES: WidgetHeaderSource[] = ['dp', 'widget', 'text', 'action'];
+const SOURCES: WidgetHeaderSource[] = ['dp', 'widget', 'text', 'action', 'button'];
 const SHOWS: WidgetHeaderShow[] = ['always', 'collapsed', 'expanded'];
 
 const slotKey = (s: WidgetHeaderSlot) => `hdr.slot.${s}` as TranslationKey;
@@ -71,12 +73,14 @@ export const SOURCE_TINT: Record<WidgetHeaderSource, string> = {
     widget: '#8b5cf6',
     text: '#f59e0b',
     action: '#64748b',
+    button: '#10b981',
 };
 const SOURCE_ICON: Record<WidgetHeaderSource, LucideIcon> = {
     dp: Database,
     widget: Gauge,
     text: Type,
     action: MousePointerClick,
+    button: Power,
 };
 
 /** The header as a 3 × 2 grid with the one slot marked, as the group heading's glyph. */
@@ -106,6 +110,8 @@ function itemSummary(item: WidgetHeaderItem, t: ReturnType<typeof useT>, config:
     if (item.source === 'dp') return item.dp?.split('.').pop() || t('hdr.src.dp');
     if (item.source === 'text') return item.text || t('hdr.src.text');
     if (item.source === 'action') return t('hdr.src.action');
+    if (item.source === 'button')
+        return item.button ? t(`hdr.button.${item.button}` as TranslationKey) : t('hdr.src.button');
     const opt = widgetValueOptions(config).find((o) => o.key === item.widgetValue);
     // The explanation in brackets helps in the picker; on the card and the map it is noise.
     const label = opt ? t(opt.labelKey).replace(/\s*\([^)]*\)\s*$/, '') : '';
@@ -428,6 +434,7 @@ function ItemRow({
     const [iconOpen, setIconOpen] = useState(false);
     const update = (patch: Partial<WidgetHeaderItem>) => onChange({ ...item, ...patch });
     const valueOptions = widgetValueOptions(config);
+    const buttonOptions = headerButtonOptions(config);
     const isList = config.type === 'list' || config.type === 'autolist';
 
     const numberField = (
@@ -545,7 +552,15 @@ function ItemRow({
                     <div className="flex items-center gap-1.5 flex-wrap">
                         <select
                             value={item.source}
-                            onChange={(e) => update({ source: e.target.value as WidgetHeaderSource })}
+                            onChange={(e) => {
+                                const source = e.target.value as WidgetHeaderSource;
+                                // A button needs its kind — the first the widget offers.
+                                update(
+                                    source === 'button'
+                                        ? { source, button: item.button ?? buttonOptions[0] }
+                                        : { source, button: undefined },
+                                );
+                            }}
                             className={cls}
                             style={inputStyle}
                             data-header-item-source=""
@@ -555,7 +570,9 @@ function ItemRow({
                                     key={s}
                                     value={s}
                                     disabled={
-                                        (s === 'widget' && !valueOptions.length) || (s === 'action' && !hasClickAction)
+                                        (s === 'widget' && !valueOptions.length) ||
+                                        (s === 'action' && !hasClickAction) ||
+                                        (s === 'button' && !buttonOptions.length && item.source !== 'button')
                                     }
                                 >
                                     {t(`hdr.src.${s}` as TranslationKey)}
@@ -713,6 +730,47 @@ function ItemRow({
                         </p>
                     )}
 
+                    {item.source === 'button' && (
+                        <div className="space-y-1">
+                            <div className="flex items-center gap-1.5">
+                                <label className={labelCls} style={{ color: 'var(--text-secondary)' }}>
+                                    {t('hdr.buttonKind')}
+                                </label>
+                                <select
+                                    value={item.button ?? ''}
+                                    onChange={(e) =>
+                                        update({ button: (e.target.value || undefined) as WidgetHeaderItem['button'] })
+                                    }
+                                    className={`${cls} flex-1 min-w-0`}
+                                    style={inputStyle}
+                                    data-header-item-button=""
+                                >
+                                    {!item.button && <option value="">{t('hdr.valuePick')}</option>}
+                                    {[...new Set([...buttonOptions, ...(item.button ? [item.button] : [])])].map(
+                                        (b) => (
+                                            <option key={b} value={b}>
+                                                {t(`hdr.button.${b}` as TranslationKey)}
+                                            </option>
+                                        ),
+                                    )}
+                                </select>
+                                <input
+                                    type="text"
+                                    value={item.text ?? ''}
+                                    onChange={(e) => update({ text: e.target.value || undefined })}
+                                    placeholder={t('statusOverview.btn.allOff')}
+                                    className={`${cls} w-32 shrink-0`}
+                                    style={inputStyle}
+                                    title={t('hdr.buttonLabel')}
+                                    data-header-item-button-label=""
+                                />
+                            </div>
+                            <p className="text-[9px] pl-[72px]" style={{ color: 'var(--text-secondary)' }}>
+                                {buttonOptions.length ? t('hdr.buttonHint.lightsOff') : t('hdr.buttonNone')}
+                            </p>
+                        </div>
+                    )}
+
                     {item.source === 'action' ? (
                         <SettingsLine
                             label={t('hdr.icon')}
@@ -808,20 +866,22 @@ function ItemRow({
                                     />
                                 }
                             />
-                            <label className="flex items-center gap-2 cursor-pointer select-none">
-                                <input
-                                    type="checkbox"
-                                    checked={!!item.chip}
-                                    onChange={(e) => update({ chip: e.target.checked || undefined })}
-                                    data-header-item-chip=""
-                                />
-                                <span className="text-xs" style={{ color: 'var(--text-primary)' }}>
-                                    {t('hdr.chip')}
-                                </span>
-                                <span className="text-[10px]" style={{ color: 'var(--text-secondary)' }}>
-                                    {hasStatusValues(config) ? t('hdr.chipHintStatus') : t('hdr.chipHint')}
-                                </span>
-                            </label>
+                            {item.source !== 'button' && (
+                                <label className="flex items-center gap-2 cursor-pointer select-none">
+                                    <input
+                                        type="checkbox"
+                                        checked={!!item.chip}
+                                        onChange={(e) => update({ chip: e.target.checked || undefined })}
+                                        data-header-item-chip=""
+                                    />
+                                    <span className="text-xs" style={{ color: 'var(--text-primary)' }}>
+                                        {t('hdr.chip')}
+                                    </span>
+                                    <span className="text-[10px]" style={{ color: 'var(--text-secondary)' }}>
+                                        {hasStatusValues(config) ? t('hdr.chipHintStatus') : t('hdr.chipHint')}
+                                    </span>
+                                </label>
+                            )}
                         </>
                     )}
 

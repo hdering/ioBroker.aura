@@ -144,10 +144,7 @@ export function useHeaderItems(
     const usesStatus = useMemo(() => items.some(itemUsesStatus), [items]);
     const status = useWidgetValues(config.id, usesStatus);
     // "Alle aus" only while the body offers it (mounted, tap-off on).
-    const usesLightsOff = useMemo(
-        () => items.some((i) => i.source === 'widget' && i.widgetValue === STATUS_LIGHTS_OFF),
-        [items],
-    );
+    const usesLightsOff = useMemo(() => items.some((i) => i.source === 'button' && i.button === 'lightsOff'), [items]);
     const lightsOff = useWidgetAction(config.id, STATUS_LIGHTS_OFF, usesLightsOff);
     const timerMeta = useTimerTargetMeta(usesTimer ? (timerTargets(config.options)[0] ?? '') : '', usesTimer);
 
@@ -239,9 +236,9 @@ export function useHeaderItems(
             // Automatic colour and symbol of a time-switch value; the item's own win.
             let autoColor: string | undefined;
             let autoIcon: string | undefined;
-            if (item.source === 'widget' && item.widgetValue === STATUS_LIGHTS_OFF) {
+            if (item.source === 'button') {
                 const on = status?.['status:light:hints'];
-                if (!lightsOff || typeof on !== 'number' || on <= 0) continue;
+                if (item.button !== 'lightsOff' || !lightsOff || typeof on !== 'number' || on <= 0) continue;
                 out.push({
                     id: item.id,
                     slot: item.slot,

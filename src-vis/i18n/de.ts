@@ -4899,6 +4899,14 @@ export const de = {
     'hdr.src.widget': 'Widget-Wert',
     'hdr.src.text': 'Text',
     'hdr.src.action': 'Klick-Aktion',
+    'hdr.src.button': 'Schaltknopf',
+    'hdr.buttonKind': 'Knopf',
+    'hdr.buttonLabel': 'Beschriftung (leer = „Alle aus“)',
+    'hdr.button.lightsOff': 'Alle Lichter aus',
+    'hdr.buttonHint.lightsOff':
+        'Schaltet alle gefundenen Lichter aus. Erscheint nur, solange Lichter an sind und „Tippen schaltet Lichter aus“ eingeschaltet ist; fragt nach, wenn die Sicherheitsabfrage an ist.',
+    'hdr.buttonNone':
+        'Dieses Widget bietet hier keinen Knopf an (nur Statusübersicht im Layout „Spalten“) – das Element bleibt unsichtbar.',
     'hdr.actionHint':
         'Das Symbol der Klick-Aktion steht auf diesem Platz statt in der Kartenecke; ein Tipp führt die Aktion aus.',
     'hdr.actionNone': 'Keine Klick-Aktion eingerichtet — das Element bleibt unsichtbar.',
@@ -4941,7 +4949,6 @@ export const de = {
     'hdr.val.status.unreach.summary': 'Erreichbarkeit: Kurztext (bei 0 ausgeblendet)',
     'hdr.val.status.alarm.summary': 'Alarm: Kurztext (bei 0 ausgeblendet)',
     'hdr.val.status.update.summary': 'Firmware-Updates: Kurztext (bei 0 ausgeblendet)',
-    'hdr.val.statusLightsOff': 'Knopf „Alle aus“ (nur solange Lichter an sind)',
     'hdr.val.timer.target': 'Zeitschaltuhr: Zustand des Ziels',
     'hdr.val.timer.next': 'Zeitschaltuhr: nächste Schaltung',
     'hdr.val.timer.last': 'Zeitschaltuhr: letzte Schaltung',
