@@ -721,15 +721,15 @@
             "en": "Energy flow"
         },
         "description": {
-            "de": "Leistung jetzt als Balken und Energiefluss rund ums Haus, Produktion und Verbrauch, die Bilanz des Tages, der Verlauf und – mit evcc – das E-Auto. Geht mit jedem Adapter, der PV, Netz und Haus liefert (evcc, Shelly 3EM, Wechselrichter …).",
-            "en": "Power now as a bar and as an energy flow around the house, production and consumption, the day’s balance, the curve and – with evcc – the electric car. Works with any adapter that delivers PV, grid and house (evcc, Shelly 3EM, inverters …)."
+            "de": "Wie die Energie-Übersicht aus dem Forum: links Leistungsbalken, Produktion und Verbrauch jetzt, die Bilanz des Tages und der Verlauf; rechts der Energiefluss rund ums Haus und – mit evcc – das E-Auto, Optimierung und Hausbatterie. Geht mit jedem Adapter, der PV, Netz und Haus liefert (evcc, Shelly 3EM, Wechselrichter …).",
+            "en": "Like the energy overview from the forum: on the left the power bar, production and consumption now, the day’s balance and the curve; on the right the energy flow around the house and – with evcc – the car, optimisation and home battery. Works with any adapter that delivers PV, grid and house (evcc, Shelly 3EM, inverters …)."
         },
         "sections": [
             {
-                "id": "power",
+                "id": "main",
                 "title": {
-                    "de": "Leistung",
-                    "en": "Power"
+                    "de": "Energie",
+                    "en": "Energy"
                 },
                 "header": false,
                 "slots": [
@@ -744,7 +744,9 @@
                             "source": "pv"
                         },
                         "widget": "energyBar",
-                        "merge": "bar"
+                        "merge": "bar",
+                        "stack": "left",
+                        "span": 3
                     },
                     {
                         "id": "bar-home",
@@ -757,7 +759,8 @@
                             "source": "home"
                         },
                         "widget": "energyBar",
-                        "merge": "bar"
+                        "merge": "bar",
+                        "stack": "left"
                     },
                     {
                         "id": "bar-grid",
@@ -770,7 +773,8 @@
                             "source": "grid"
                         },
                         "widget": "energyBar",
-                        "merge": "bar"
+                        "merge": "bar",
+                        "stack": "left"
                     },
                     {
                         "id": "bar-battery",
@@ -783,18 +787,9 @@
                             "source": "battery"
                         },
                         "widget": "energyBar",
-                        "merge": "bar"
-                    }
-                ]
-            },
-            {
-                "id": "now",
-                "title": {
-                    "de": "Jetzt",
-                    "en": "Now"
-                },
-                "header": false,
-                "slots": [
+                        "merge": "bar",
+                        "stack": "left"
+                    },
                     {
                         "id": "live-pv",
                         "label": {
@@ -807,7 +802,10 @@
                         },
                         "same": "bar-pv",
                         "widget": "energyLive",
-                        "merge": "live"
+                        "merge": "live",
+                        "stack": "left",
+                        "row": "now",
+                        "span": 1.5
                     },
                     {
                         "id": "live-home",
@@ -821,7 +819,9 @@
                         },
                         "same": "bar-home",
                         "widget": "energyLive",
-                        "merge": "live"
+                        "merge": "live",
+                        "stack": "left",
+                        "row": "now"
                     },
                     {
                         "id": "live-grid",
@@ -835,7 +835,9 @@
                         },
                         "same": "bar-grid",
                         "widget": "energyLive",
-                        "merge": "live"
+                        "merge": "live",
+                        "stack": "left",
+                        "row": "now"
                     },
                     {
                         "id": "live-battery",
@@ -849,7 +851,9 @@
                         },
                         "same": "bar-battery",
                         "widget": "energyLive",
-                        "merge": "live"
+                        "merge": "live",
+                        "stack": "left",
+                        "row": "now"
                     },
                     {
                         "id": "today-pv",
@@ -865,7 +869,9 @@
                         "derive": "delta:today",
                         "widget": "value",
                         "merge": "today",
-                        "span": 1.5
+                        "span": 1.5,
+                        "stack": "left",
+                        "row": "now"
                     },
                     {
                         "id": "today-import",
@@ -880,7 +886,9 @@
                         },
                         "derive": "delta:today",
                         "widget": "value",
-                        "merge": "today"
+                        "merge": "today",
+                        "stack": "left",
+                        "row": "now"
                     },
                     {
                         "id": "today-export",
@@ -895,74 +903,10 @@
                         },
                         "derive": "delta:today",
                         "widget": "value",
-                        "merge": "today"
+                        "merge": "today",
+                        "stack": "left",
+                        "row": "now"
                     },
-                    {
-                        "id": "flow-pv",
-                        "label": {
-                            "de": "Energiefluss",
-                            "en": "Energy flow"
-                        },
-                        "need": {
-                            "kind": "power",
-                            "source": "pv"
-                        },
-                        "same": "bar-pv",
-                        "widget": "energyflow",
-                        "merge": "flow"
-                    },
-                    {
-                        "id": "flow-home",
-                        "label": {
-                            "de": "Haus",
-                            "en": "House"
-                        },
-                        "need": {
-                            "kind": "power",
-                            "source": "home"
-                        },
-                        "same": "bar-home",
-                        "widget": "energyflow",
-                        "merge": "flow"
-                    },
-                    {
-                        "id": "flow-grid",
-                        "label": {
-                            "de": "Netz",
-                            "en": "Grid"
-                        },
-                        "need": {
-                            "kind": "power",
-                            "source": "grid"
-                        },
-                        "same": "bar-grid",
-                        "widget": "energyflow",
-                        "merge": "flow"
-                    },
-                    {
-                        "id": "flow-battery",
-                        "label": {
-                            "de": "Batterie",
-                            "en": "Battery"
-                        },
-                        "need": {
-                            "kind": "power",
-                            "source": "battery"
-                        },
-                        "same": "bar-battery",
-                        "widget": "energyflow",
-                        "merge": "flow"
-                    }
-                ]
-            },
-            {
-                "id": "history",
-                "title": {
-                    "de": "Verlauf",
-                    "en": "History"
-                },
-                "header": false,
-                "slots": [
                     {
                         "id": "curve-pv",
                         "label": {
@@ -976,6 +920,7 @@
                         "same": "bar-pv",
                         "widget": "chart",
                         "merge": "curve",
+                        "stack": "left",
                         "span": 3
                     },
                     {
@@ -990,7 +935,8 @@
                         },
                         "same": "bar-home",
                         "widget": "chart",
-                        "merge": "curve"
+                        "merge": "curve",
+                        "stack": "left"
                     },
                     {
                         "id": "curve-grid",
@@ -1004,7 +950,8 @@
                         },
                         "same": "bar-grid",
                         "widget": "chart",
-                        "merge": "curve"
+                        "merge": "curve",
+                        "stack": "left"
                     },
                     {
                         "id": "curve-battery",
@@ -1018,7 +965,69 @@
                         },
                         "same": "bar-battery",
                         "widget": "chart",
-                        "merge": "curve"
+                        "merge": "curve",
+                        "stack": "left"
+                    },
+                    {
+                        "id": "flow-pv",
+                        "label": {
+                            "de": "Energiefluss",
+                            "en": "Energy flow"
+                        },
+                        "need": {
+                            "kind": "power",
+                            "source": "pv"
+                        },
+                        "same": "bar-pv",
+                        "widget": "energyflow",
+                        "merge": "flow",
+                        "stack": "right",
+                        "span": 3
+                    },
+                    {
+                        "id": "flow-home",
+                        "label": {
+                            "de": "Haus",
+                            "en": "House"
+                        },
+                        "need": {
+                            "kind": "power",
+                            "source": "home"
+                        },
+                        "same": "bar-home",
+                        "widget": "energyflow",
+                        "merge": "flow",
+                        "stack": "right"
+                    },
+                    {
+                        "id": "flow-grid",
+                        "label": {
+                            "de": "Netz",
+                            "en": "Grid"
+                        },
+                        "need": {
+                            "kind": "power",
+                            "source": "grid"
+                        },
+                        "same": "bar-grid",
+                        "widget": "energyflow",
+                        "merge": "flow",
+                        "stack": "right"
+                    },
+                    {
+                        "id": "flow-battery",
+                        "label": {
+                            "de": "Batterie",
+                            "en": "Battery"
+                        },
+                        "need": {
+                            "kind": "power",
+                            "source": "battery"
+                        },
+                        "same": "bar-battery",
+                        "widget": "energyflow",
+                        "merge": "flow",
+                        "stack": "right"
                     },
                     {
                         "id": "car",
@@ -1031,7 +1040,24 @@
                             "adapters": ["evcc"]
                         },
                         "widget": "evccCar",
-                        "span": 3
+                        "span": 1.7,
+                        "stack": "right",
+                        "row": "car"
+                    },
+                    {
+                        "id": "status",
+                        "label": {
+                            "de": "Optimierung und Batterie",
+                            "en": "Optimisation and battery"
+                        },
+                        "need": {
+                            "kind": "adapter",
+                            "adapters": ["evcc"]
+                        },
+                        "widget": "evccStatus",
+                        "span": 1.3,
+                        "stack": "right",
+                        "row": "car"
                     }
                 ]
             }

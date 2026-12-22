@@ -73,6 +73,10 @@ const evcc = {
     'evcc.0.loadpoint.1.status.vehicleSoc': state('vehicleSoc', '%'),
     'evcc.0.loadpoint.1.status.vehicleTitle': { type: 'state', common: { name: 'vehicleTitle', type: 'string' } },
     'evcc.0.loadpoint.1.status.vehicleRange': state('vehicleRange', 'km'),
+    'evcc.0.loadpoint.1.status.smartCostActive': {
+        type: 'state',
+        common: { name: 'smartCostActive', type: 'boolean' },
+    },
     'evcc.0.loadpoint.2.status.chargePower': state('chargePower', 'W'),
     'evcc.0.loadpoint.2.status.vehicleSoc': state('vehicleSoc', '%'),
 };
@@ -82,7 +86,7 @@ const page = R.buildRecipePage(recipe, res, ctx, grid);
 eq(
     'evcc: widgets of the page',
     page.widgets.map((w) => w.type),
-    ['evcc', 'energiebilanz', 'energiebilanz', 'energyflow', 'echart', 'evcc'],
+    ['evcc', 'energiebilanz', 'energiebilanz', 'echart', 'energyflow', 'evcc', 'list'],
 );
 eq('evcc: nothing skipped', page.skipped, []);
 
@@ -165,6 +169,45 @@ eq(
     [false, true],
 );
 
+// Two columns as on the hand-built tab: bar, current data + balance side by side, curve on
+// the left; flow, car + status box side by side on the right.
+const flowW = byType(page, 'energyflow')[0];
+const curve = byType(page, 'echart')[0];
+const box = byType(page, 'list')[0];
+eq('layout: bar only over the left column', bar.gridPos.x + bar.gridPos.w, flowW.gridPos.x);
+eq(
+    'layout: current data and balance share the row under the bar',
+    [
+        live.gridPos.y === balance.gridPos.y,
+        live.gridPos.y === bar.gridPos.y + bar.gridPos.h,
+        live.gridPos.x + live.gridPos.w === balance.gridPos.x,
+        balance.gridPos.x + balance.gridPos.w === bar.gridPos.x + bar.gridPos.w,
+    ],
+    [true, true, true, true],
+);
+eq(
+    'layout: curve under them, flow at the top right',
+    [curve.gridPos.y === live.gridPos.y + live.gridPos.h, flowW.gridPos.y === bar.gridPos.y],
+    [true, true],
+);
+eq(
+    'layout: car and status box side by side under the flow',
+    [
+        car.gridPos.y === flowW.gridPos.y + flowW.gridPos.h,
+        box.gridPos.y === car.gridPos.y,
+        car.gridPos.x + car.gridPos.w === box.gridPos.x,
+        box.gridPos.x + box.gridPos.w === grid.cols,
+    ],
+    [true, true, true, true],
+);
+eq('layout: both columns end on the same row', curve.gridPos.y + curve.gridPos.h, box.gridPos.y + box.gridPos.h);
+
+eq(
+    'status: boxes for optimisation and battery',
+    [box.options.rowStyle, box.options.entries.map((e) => e.id)],
+    ['boxed', ['evcc.0.loadpoint.1.status.smartCostActive', 'evcc.0.status.Battery.Soc']],
+);
+
 // ── switching a source off takes it out of every widget ─────────────────────
 const noBattery = R.buildRecipePage(recipe, res, ctx, { ...grid }, { off: new Set(['bar-battery']) });
 eq(
@@ -186,7 +229,7 @@ const spage = R.buildRecipePage(recipe, R.resolveRecipe(recipe, sctx), sctx, gri
 eq(
     'no evcc: bar, current data, flow, curve — no car',
     spage.widgets.map((w) => w.type),
-    ['evcc', 'energiebilanz', 'energyflow', 'echart'],
+    ['evcc', 'energiebilanz', 'echart', 'energyflow'],
 );
 const sbar = byType(spage, 'evcc')[0];
 eq(

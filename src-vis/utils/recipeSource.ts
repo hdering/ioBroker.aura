@@ -28,8 +28,9 @@ import { checkRecipe, type DashboardRecipe } from './dashboardRecipes';
  * 3: `wizard` (steps with forms and slot choices), slot fields `bind`, `answers`,
  *    `sourceSlot`, `same`, `manyPick`, widgets payback and input (a slot that only collects
  *    datapoints).
- * 4: widgets energyflow, energyLive, energyBar (merged power slots) and evccCar; slots with
- *    `same` are no longer listed in the assistant.
+ * 4: widgets energyflow, energyLive, energyBar (merged power slots), evccCar and evccStatus;
+ *    slot field `row` (side by side inside a stack); slots with `same` are no longer listed
+ *    in the assistant.
  */
 export const RECIPE_FORMAT = 4;
 
@@ -70,6 +71,7 @@ const ALLOWED_WIDGETS = new Set([
     'energyLive',
     'energyBar',
     'evccCar',
+    'evccStatus',
 ]);
 
 /** Option keys a remote recipe may not set: anything that loads, links or runs. */

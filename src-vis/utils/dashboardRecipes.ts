@@ -74,6 +74,11 @@ export interface RecipeSlot {
     /** Neighbouring slots with the same key stand one under the other, as one column of the band. */
     stack?: string;
     /**
+     * Inside a stack: neighbouring slots with the same key share one row of the column, side by
+     * side by their spans (current data next to the day's balance under the energy bar).
+     */
+    row?: string;
+    /**
      * Width in room tiles (two tiles per list column, see recipeWidgets): the widget keeps it
      * on every page width instead of stretching over a short band row.
      */

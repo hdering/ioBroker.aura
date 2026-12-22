@@ -109,6 +109,8 @@ interface Piece {
     column?: number;
     /** Slot's `stack` key: pieces with the same key stand in one column of the band. */
     stack?: string;
+    /** Slot's `row` key: inside a stack, pieces with the same key stand side by side. */
+    row?: string;
     /** A tile: a short row keeps its width (see widths). */
     keepSpan?: boolean;
     /** The slot that made it (for `sourceSlot`). */
@@ -140,15 +142,30 @@ function stackPieces(pieces: Piece[], grid: RecipeGrid): Piece[] {
     const out: Piece[] = [];
     for (const p of pieces) {
         const last = out[out.length - 1];
-        if (p.stack && last?.children && last.stack === p.stack) {
-            last.children.push(p);
-            last.span = Math.max(last.span, p.span);
-            last.px += p.px + grid.gap;
-        } else if (p.stack)
+        if (p.stack && last?.children && last.stack === p.stack) last.children.push(p);
+        else if (p.stack)
             out.push({ widget: p.widget, span: p.span, px: p.px, stack: p.stack, keepSpan: p.keepSpan, children: [p] });
         else out.push(p);
     }
+    for (const s of out) {
+        if (!s.children) continue;
+        // Rows of the column: a row is as wide as its pieces together, as tall as its tallest.
+        const rows = stackRows(s.children);
+        s.span = Math.max(...rows.map((r) => r.reduce((n, c) => n + c.span, 0)));
+        s.px = rows.reduce((n, r) => n + Math.max(...r.map((c) => c.px)), 0) + grid.gap * (rows.length - 1);
+    }
     return out.map((p) => (p.children?.length === 1 ? p.children[0] : p));
+}
+
+/** A stack's pieces by row: neighbours with the same `row` key share one. */
+function stackRows(children: Piece[]): Piece[][] {
+    const rows: Piece[][] = [];
+    for (const c of children) {
+        const last = rows[rows.length - 1];
+        if (c.row && last && last[0].row === c.row) last.push(c);
+        else rows.push([c]);
+    }
+    return rows;
 }
 
 /** Natural height in px per widget type, as on real dashboards (rows of 20 px + 8 px gap). */
@@ -1315,6 +1332,92 @@ function evccCarPiece(ctx: RecipeContext, prefix: string, title: string, lang: s
 }
 
 /**
+ * evcc's state as boxes: whether the cheap-tariff optimisation is on and the home battery's
+ * charge with its mode. Null: the instance has neither.
+ */
+function evccStatusPiece(ctx: RecipeContext, prefix: string, title: string, lang: string): Piece | null {
+    const de = lang === 'de';
+    const lp = evccLoadpoints(ctx, prefix).find((l) => l.soc) ?? evccLoadpoints(ctx, prefix)[0];
+    const entries: Record<string, unknown>[] = [];
+    const smart = lp ? `${prefix}.loadpoint.${lp.n}.status.smartCostActive` : '';
+    if (smart && ctx.objects[smart])
+        entries.push({
+            id: smart,
+            label: de ? 'Optimierung' : 'Optimisation',
+            icon: 'mdi:creation',
+            displayType: 'states',
+            states: [
+                {
+                    value: 'true',
+                    label: de ? 'Günstig' : 'Cheap',
+                    icon: 'mdi:circle-medium',
+                    color: 'var(--accent-green)',
+                },
+                {
+                    value: 'false',
+                    label: de ? 'Aus' : 'Off',
+                    icon: 'mdi:circle-medium',
+                    color: 'var(--text-secondary)',
+                },
+            ],
+        });
+    const soc = batterySoc(ctx, `${prefix}.status.Battery.Power`);
+    if (soc) {
+        const mode = `${prefix}.status.batteryMode`;
+        entries.push({
+            id: soc,
+            label: de ? 'Batterie' : 'Battery',
+            icon: 'mdi:home-battery-outline',
+            displayType: 'value',
+            unit: '%',
+            decimals: 0,
+            colorThresholds: [
+                [20, 'var(--accent-red)'],
+                [50, 'var(--accent-yellow)'],
+                [100, 'var(--accent-green)'],
+            ],
+            ...(ctx.objects[mode]
+                ? {
+                      subDps: [
+                          {
+                              id: mode,
+                              align: 'right',
+                              states: [
+                                  { value: 'normal', label: 'Normal' },
+                                  { value: 'hold', label: de ? 'Halten' : 'Hold' },
+                                  { value: 'holddischarge', label: de ? 'Halten' : 'Hold' },
+                                  { value: 'charge', label: de ? 'Netzladen' : 'Grid charging' },
+                                  { value: 'unknown', label: '' },
+                              ],
+                          },
+                      ],
+                  }
+                : {}),
+        });
+    }
+    if (!entries.length) return null;
+    return {
+        widget: {
+            type: 'list',
+            title,
+            datapoint: '',
+            layout: 'default',
+            options: {
+                showTitle: false,
+                showIcon: false,
+                rowStyle: 'boxed',
+                showDividers: false,
+                labelFontSize: 15,
+                valueFontSize: 14,
+                entries,
+            },
+        },
+        span: 1,
+        px: 200,
+    };
+}
+
+/**
  * The weather page's charts (#1089), as on a hand-built one: the forecast of the place
  * (series source `weather`) next to what the outside sensor measured. `hourly`: temperature
  * forecast (the day before's for the past) and measured, rain risk, precipitation forecast and
@@ -2048,6 +2151,12 @@ function sectionPieces(
                         span: slot.span ?? (SPAN.weather as number),
                         px: PX.weather as number,
                     });
+                } else if (slot.widget === 'evccStatus') {
+                    const box = evccStatusPiece(ctx, id, title, lang);
+                    if (box) {
+                        if (slot.span) box.span = slot.span;
+                        pieces.push(box);
+                    } else skip(slot.id, 'no-source');
                 } else if (slot.widget === 'evccCar') {
                     const car = evccCarPiece(ctx, id, title, lang);
                     if (car) {
@@ -2074,6 +2183,7 @@ function sectionPieces(
             for (let i = from; i < pieces.length; i++) {
                 const piece = pieces[i];
                 if (piece && slot.stack) piece.stack = slot.stack;
+                if (piece && slot.row) piece.row = slot.row;
                 if (piece && slot.column !== undefined) piece.column = slot.column;
                 if (piece && slot.tileSpan) {
                     piece.span = slot.tileSpan * tileSpan(grid);
@@ -2100,6 +2210,7 @@ function sectionPieces(
             if (m.power[0].slot.span) p.span = m.power[0].slot.span;
             if (m.power[0].slot.height) p.px = m.power[0].slot.height;
             if (m.power[0].slot.stack) p.stack = m.power[0].slot.stack;
+            if (m.power[0].slot.row) p.row = m.power[0].slot.row;
             p.link = m.power[0].slot.link;
         } else if (m.meters.length) {
             p =
@@ -2109,6 +2220,10 @@ function sectionPieces(
             if (m.meters[0].slot.span) p.span = m.meters[0].slot.span;
             p.link = m.meters[0].slot.link;
         }
+        // A merged widget stands in its column and row like the slot it starts with.
+        const first = (m.states[0] ?? m.status[0] ?? m.power[0] ?? m.meters[0])?.slot;
+        if (p && first?.stack) p.stack = first.stack;
+        if (p && first?.row) p.row = first.row;
         pieces[m.at] = p;
     }
     return pieces.filter((p): p is Piece => !!p);
@@ -2248,12 +2363,22 @@ export function buildRecipePage(
 
     const place = (p: Piece, x: number, py: number, w: number, h: number): void => {
         if (p.children) {
-            // A stack: each at its own height, the last one takes what the band has left.
+            // A stack: each row at its own height, the last one takes what the band has left;
+            // the pieces of a row share the width by their spans.
+            const rows = stackRows(p.children);
             let cy = py;
-            p.children.forEach((c, i) => {
-                const last = i === p.children!.length - 1;
-                const ch = last ? Math.max(1, py + h - cy) : rowsFor(c.px, grid);
-                place(c, x, cy, w, ch);
+            rows.forEach((row, i) => {
+                const last = i === rows.length - 1;
+                const ch = last ? Math.max(1, py + h - cy) : rowsFor(Math.max(...row.map((c) => c.px)), grid);
+                const total = row.reduce((n, c) => n + c.span, 0);
+                let used = 0;
+                let shares = 0;
+                row.forEach((c, j) => {
+                    shares += c.span;
+                    const end = j === row.length - 1 ? w : Math.round((w * shares) / total);
+                    place(c, x + used, cy, end - used, ch);
+                    used = end;
+                });
                 cy += ch;
             });
             return;
