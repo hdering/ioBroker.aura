@@ -2122,6 +2122,27 @@ function sectionPieces(
             // one per chosen part. An adapter instance found instead: the widget on that instance.
             for (const id of res.chosen) {
                 const c = res.candidates.find((x) => x.id === id);
+                // A camera of the cameras adapter: its stream (or snapshot) URL, no device.
+                if (c?.camera) {
+                    pieces.push({
+                        widget: {
+                            type: 'camera',
+                            title: res.chosen.length > 1 ? c.name : title,
+                            datapoint: '',
+                            layout: 'default',
+                            options: {
+                                icon: 'Camera',
+                                streamUrl: c.camera.url,
+                                refreshInterval: c.camera.live ? 0 : 5,
+                                fitMode: 'cover',
+                                ...slot.options,
+                            },
+                        },
+                        span: slot.span ?? 2,
+                        px: slot.height ?? 420,
+                    });
+                    continue;
+                }
                 if (c?.deviceId) {
                     // On a room page the device's own (short) name tells them apart; elsewhere the slot names it.
                     const own = room || res.chosen.length > 1 ? shortName(c.name, room) : title;

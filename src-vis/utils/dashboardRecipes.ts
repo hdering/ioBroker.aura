@@ -15,6 +15,7 @@
 
 import { detectDevices, objectName, type DetectedDevice, type DetectObject } from './deviceDetect';
 import { findPresence, type PresenceCandidate } from './presenceDetect';
+import { findAdapterCameras, type AdapterCamera } from './cameraDetect';
 import { roomGroupCandidates, roomHasContent, roomRecipeFor } from './roomEnums';
 import {
     findMeters,
@@ -227,6 +228,8 @@ export interface SlotCandidate {
     /** Adapter needs with a `state`: the datapoint found below the instance, and its options. */
     stateId?: string;
     options?: Record<string, unknown>;
+    /** A camera of the cameras adapter (no device, no state): the URL its widget shows. */
+    camera?: { url: string; live: boolean };
 }
 
 export type SlotStatus = 'found' | 'ambiguous' | 'missing';
@@ -271,6 +274,8 @@ export interface RecipeContext {
     rooms: string[];
     /** Per-person presence states. */
     presence: PresenceCandidate[];
+    /** Cameras of the cameras adapter, configured in its instance (utils/cameraDetect). */
+    cameras: AdapterCamera[];
 }
 
 /** A candidate this far ahead of the next one is taken without asking. */
@@ -285,7 +290,7 @@ export function recipeText(text: RecipeText | undefined, lang = 'de'): string {
 /** Everything the resolver reads, built once per installation. */
 export function buildRecipeContext(
     objects: Record<string, DetectObject>,
-    options: { lang?: string; devices?: DetectedDevice[] } = {},
+    options: { lang?: string; devices?: DetectedDevice[]; host?: string } = {},
 ): RecipeContext {
     const lang = options.lang ?? 'de';
     const instances = new Map<string, string[]>();
@@ -313,6 +318,10 @@ export function buildRecipeContext(
         instances,
         rooms,
         presence: findPresence(objects, lang),
+        cameras: findAdapterCameras(
+            objects,
+            options.host ?? (globalThis as { location?: { hostname?: string } }).location?.hostname ?? 'localhost',
+        ),
     };
 }
 
@@ -403,6 +412,22 @@ function needCandidates(need: RecipeNeed, ctx: RecipeContext, room: string | und
                         partType: p.type,
                         deviceId: d.id,
                         rooms: d.rooms,
+                    });
+                }
+            }
+            // The cameras adapter's cameras are no devices (instance configuration). One that
+            // only relays a camera the eusec adapter already shows (type eufy) is left out then.
+            if (need.types.includes('camera') && !room && !need.where) {
+                const eusec = out.some((c) => c.partType === 'camera' && c.deviceId?.startsWith('eusec.'));
+                for (const cam of ctx.cameras) {
+                    if (cam.type === 'eufy' && eusec) continue;
+                    out.push({
+                        id: cam.id,
+                        name: cam.label,
+                        score: 10,
+                        reasons: [`Kamera im Adapter ${cam.instance}`],
+                        partType: 'camera',
+                        camera: { url: cam.url, live: cam.live },
                     });
                 }
             }

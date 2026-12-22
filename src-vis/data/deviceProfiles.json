@@ -160,6 +160,12 @@
             "name": "eufy Security",
             "ignore": ["."],
             "parts": [
+                {
+                    "kind": "camera",
+                    "type": "camera",
+                    "states": { "URL": "livestream" },
+                    "options": { "wakeUpDp": "{root}.start_stream", "wakeUpMode": "onClick", "streamTimeout": 90 }
+                },
                 { "kind": "motion", "type": "motion", "states": { "ACTUAL": "motion_detected", "BATTERY": "battery" } },
                 { "kind": "person", "type": "motion", "states": { "ACTUAL": "person_detected" }, "optional": true },
                 { "kind": "cameraEnabled", "type": "socket", "states": { "SET": "enabled" }, "optional": true }
