@@ -273,32 +273,37 @@ export function EnergyFlowDiagram({ nodes, house, fmt, scale = 1, align = 'stret
                     </span>
                 ));
                 const d = 2 * g.r;
+                // The SOC ring is a sibling of the bordered circle inside an unbordered box of the
+                // same size: as a child of the circle it would be placed inside the border (padding
+                // box) and sit shifted right and down by the border width.
                 const circle = (
-                    <div
-                        className="aura-evcc-flow-node-circle relative shrink-0 flex flex-col items-center justify-center"
-                        style={{
-                            width: d,
-                            height: d,
-                            borderRadius: '50%',
-                            background: 'var(--app-surface)',
-                            border: `${1.5 * k}px solid ${active ? n.color : 'var(--app-border)'}`,
-                            boxShadow: active
-                                ? `0 0 ${10 * k}px color-mix(in srgb, ${n.color} 45%, transparent)`
-                                : undefined,
-                            color: active ? n.color : 'var(--text-secondary)',
-                            boxSizing: 'border-box',
-                        }}
-                    >
+                    <div className="aura-evcc-flow-node-ring-box relative shrink-0" style={{ width: d, height: d }}>
+                        <div
+                            className="aura-evcc-flow-node-circle relative shrink-0 flex flex-col items-center justify-center"
+                            style={{
+                                width: d,
+                                height: d,
+                                borderRadius: '50%',
+                                background: 'var(--app-surface)',
+                                border: `${1.5 * k}px solid ${active ? n.color : 'var(--app-border)'}`,
+                                boxShadow: active
+                                    ? `0 0 ${10 * k}px color-mix(in srgb, ${n.color} 45%, transparent)`
+                                    : undefined,
+                                color: active ? n.color : 'var(--text-secondary)',
+                                boxSizing: 'border-box',
+                            }}
+                        >
+                            <NodeIcon kind={n.icon} custom={n.customIcon} size={Math.round(15 * k)} />
+                            <span
+                                className="aura-evcc-flow-value"
+                                style={{ fontSize: 9 * k, lineHeight: 1.15, fontWeight: 700, whiteSpace: 'nowrap' }}
+                            >
+                                {fmt(n.power)}
+                            </span>
+                        </div>
                         {n.ring != null && Number.isFinite(n.ring) && (
                             <Ring pct={n.ring} color={n.color} size={d} width={3 * k} />
                         )}
-                        <NodeIcon kind={n.icon} custom={n.customIcon} size={Math.round(15 * k)} />
-                        <span
-                            className="aura-evcc-flow-value"
-                            style={{ fontSize: 9 * k, lineHeight: 1.15, fontWeight: 700, whiteSpace: 'nowrap' }}
-                        >
-                            {fmt(n.power)}
-                        </span>
                     </div>
                 );
                 const textGap = TEXT_GAP * k;
