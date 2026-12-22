@@ -18,7 +18,7 @@ Nicht nur das Default-Layout verwenden: jedes Widget kann in **allen** unten gel
 | [Füllstandsanzeige](./fuellstandsanzeige) | `fill` | `default` · `battery` · `bar` · `segments` · `wave` | 9×9 |
 | [Drehregler](./drehregler) | `knob` | `default` · `knob-scale` · `knob-endless` · `custom` | 8×8 |
 | [Fenster-/Türkontakt](./fensterkontakt) | `windowcontact` | `default` · `card` · `compact` · `minimal` · `custom` | 11×5 |
-| [Türschloss](./tuerschloss) | `lock` | `default` · `compact` | 11×5 |
+| [Türschloss](./tuerschloss) | `lock` | `default` · `card` · `compact` | 11×5 |
 | [Binärsensor](./binaersensor) | `binarysensor` | `default` · `card` · `compact` · `minimal` · `custom` | 11×5 |
 | [Raumklima](./raumklima) | `climate` | `default` · `custom` | 12×7 |
 | [Datumswähler](./datumswaehler) | `datepicker` | `default` · `card` · `compact` · `minimal` | 11×5 |
@@ -44,9 +44,10 @@ Nicht nur das Default-Layout verwenden: jedes Widget kann in **allen** unten gel
 | Widget | `type` | Layouts | Default-Grid (w×h) |
 | --- | --- | --- | --- |
 | [Uhrzeit](./uhrzeit) | `clock` | `default` · `card` · `minimal` · `custom` | 11×6 |
-| [Wetter](./wetter) | `weather` | `default` · `compact` · `minimal` · `custom` | 12×6 |
+| [Wetter](./wetter) | `weather` | `default` · `compact` · `minimal` · `outlook` · `stats` · `custom` | 12×6 |
 | [Kalender](./kalender) | `calendar` | `default` · `card` · `compact` · `minimal` · `agenda` · `custom` | 12×6 |
-| [Energiefluss (evcc)](./evcc) | `evcc` | `default` · `compact` · `flow` · `bar` · `battery` · `production` · `consumption` · `loadpoints` · `custom` | 12×6 |
+| [evcc – Laden & Energie](./evcc) | `evcc` | `default` · `compact` · `flow` · `rail` · `bar` · `battery` · `production` · `consumption` · `loadpoints` · `custom` | 12×6 |
+| [Energiefluss](./energyflow) | `energyflow` | `default` | 12×6 |
 | [Kamera](./kamera) | `camera` | `minimal` · `default` · `custom` | 12×6 |
 | [Bild](./bild) | `image` | `default` · `custom` | 12×6 |
 | [Diashow](./diashow) | `slideshow` | `default` · `viewer` | 12×8 |

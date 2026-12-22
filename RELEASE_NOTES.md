@@ -28,3 +28,5 @@
 - feat: New widget "Energy flow" - the house in the middle and any number of nodes around it (PV, grid, battery, consumers), each a power datapoint on a side of your choice, ordered by the list, with state-of-charge rings and optional daily values; works with any adapter and can take its nodes over from evcc (incl. charging points) or another detected energy adapter
 - feat: Status overview - new layout "Columns": compact rows side by side, one counter per category; tapping a light switches it off, "All off" switches off all of them
 - feat: Status overview - new layout "Big figure": the number of hints as one large figure, e.g. for weak batteries
+
+- feat: The evcc widget is now called "evcc - Charging & energy" in the widget catalog, so it no longer mixes up with the new "Energy flow" widget

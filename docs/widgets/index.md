@@ -48,7 +48,7 @@
 | [Bild](./bild) | Statisches Bild, lokale Datei oder URL anzeigen. |
 | [Diashow](./diashow) | Fotos und Videos aus einem Ordner als Diashow – nach Aufnahmedatum oder zufällig, als Kachel oder Bildschirmschoner. |
 | [Energiefluss](./energyflow) | Haus in der Mitte, PV, Netz, Speicher und beliebige Verbraucher als Knoten rundherum – Seite und Reihenfolge frei wählbar, mit Tageswerten; aus evcc oder jedem anderen Adapter. |
-| [Energiefluss (evcc)](./evcc) | PV-Erzeugung, Haus, Netz und Hausbatterie als Flussgrafik – aus einer evcc-Instanz, samt Ladepunkt-Steuerung. |
+| [evcc – Laden & Energie](./evcc) | PV-Erzeugung, Haus, Netz und Hausbatterie als Flussgrafik – aus einer evcc-Instanz, samt Ladepunkt-Steuerung. |
 | [HTML](./html) | Beliebigen HTML/CSS-Code frei einbetten. |
 | [iFrame](./iframe) | Externe Webseite oder lokale URL einbetten. |
 | [Nachrichten (RSS)](./nachrichten) | RSS-/Atom-Feeds oder den rssfeed-Adapter anzeigen – als Liste, Karten, Laufschrift oder wechselnde Schlagzeile. |

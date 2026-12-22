@@ -62,6 +62,6 @@ Bei **Auswahl** mit Anzeige „Wert“ steht der Text des aktuellen Werts in der
 
 Der Assistent **Gerät hinzufügen** legt solche Einträge selbst an: Einstellungen eines Geräts, die keine eigene Funktion sind (Laufzeiten wie `countdown`, Werte mit fester Auswahl), werden nicht angehakt angeboten und landen bei „Ein Widget“ in der Statuszeile.
 
-Widgets: Schalter, Dimmer, Füllstandsanzeige, RGB-Licht, Thermostat, Raumklima, Rollladen, Fensterkontakt, Binärsensor, Zustandsbild, Wert, Schieberegler, Drehknopf, Auswahl, Datumswähler, Mediaplayer, Klimasteuerung, Alarmanlage, Button, Kamera, Gauge, Energiefluss (evcc), Kalender, Müllabfuhr, Müllabfuhr-Zeitplan, Karte, HTML, Universal-Widget.
+Widgets: Schalter, Dimmer, Füllstandsanzeige, RGB-Licht, Thermostat, Raumklima, Rollladen, Fensterkontakt, Binärsensor, Zustandsbild, Wert, Schieberegler, Drehknopf, Auswahl, Datumswähler, Mediaplayer, Klimasteuerung, Alarmanlage, Button, Kamera, Gauge, evcc – Laden & Energie, Kalender, Müllabfuhr, Müllabfuhr-Zeitplan, Karte, HTML, Universal-Widget.
 
 Bei den letzten zwölf sitzt die Statuszeile immer auf der Karte, auch im Custom-Layout.

@@ -1,7 +1,7 @@
 {
   "version": 1,
   "generatedFrom": "tools/screenshots/widgets-meta.mjs",
-  "generatedAt": "2026-12-10",
+  "generatedAt": "2026-12-22",
   "note": "SSoT for Aura widgets. Options are seeded semi-automatically (see build-widget-catalog.mjs).",
   "groups": [
     {
@@ -620,6 +620,7 @@
       },
       "layouts": [
         "default",
+        "card",
         "compact"
       ],
       "options": [],
@@ -1537,6 +1538,8 @@
         "default",
         "compact",
         "minimal",
+        "outlook",
+        "stats",
         "custom"
       ],
       "options": [],
@@ -1606,7 +1609,7 @@
     {
       "type": "evcc",
       "slug": "evcc",
-      "label": "Energiefluss (evcc)",
+      "label": "evcc – Laden & Energie",
       "group": "special",
       "hint": "PV-Erzeugung, Haus, Netz und Hausbatterie als Flussgrafik – aus einer evcc-Instanz, samt Ladepunkt-Steuerung.",
       "defaultGrid": {
@@ -1617,6 +1620,7 @@
         "default",
         "compact",
         "flow",
+        "rail",
         "bar",
         "battery",
         "production",
@@ -1631,6 +1635,7 @@
           "header",
           "flow-row",
           "flow-diagram",
+          "flow-rail",
           "energy-bar",
           "compact-row",
           "battery-view",
@@ -1653,6 +1658,28 @@
       "screenshots": {
         "hero": "assets/evcc/runtime.png",
         "config": "assets/evcc/config.png",
+        "shots": {}
+      }
+    },
+    {
+      "type": "energyflow",
+      "slug": "energyflow",
+      "label": "Energiefluss",
+      "group": "special",
+      "hint": "Haus in der Mitte, PV, Netz, Speicher und Verbraucher als Knoten rundherum – Seite und Reihenfolge frei, mit Tageswerten; für jeden Adapter.",
+      "defaultGrid": {
+        "w": 12,
+        "h": 6
+      },
+      "layouts": [
+        "default"
+      ],
+      "options": [],
+      "crosscutting": [],
+      "customComponentKeys": null,
+      "screenshots": {
+        "hero": "assets/energyflow/runtime.png",
+        "config": "assets/energyflow/config.png",
         "shots": {}
       }
     },
@@ -1960,28 +1987,6 @@
       "screenshots": {
         "hero": "assets/skript-status/runtime.png",
         "config": "assets/skript-status/config.png",
-        "shots": {}
-      }
-    },
-    {
-      "type": "automation",
-      "slug": "schaltzentrale",
-      "label": "Schaltzentrale",
-      "group": "special",
-      "hint": "Alle Zeitschaltuhren und Countdowns des Dashboards an einem Ort – nächste Schaltung, ein/aus, Countdowns bedienen.",
-      "defaultGrid": {
-        "w": 10,
-        "h": 10
-      },
-      "layouts": [
-        "default"
-      ],
-      "options": [],
-      "crosscutting": [],
-      "customComponentKeys": null,
-      "screenshots": {
-        "hero": "assets/schaltzentrale/runtime.png",
-        "config": null,
         "shots": {}
       }
     },

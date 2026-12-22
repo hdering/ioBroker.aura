@@ -1,4 +1,4 @@
-# Energiefluss (evcc)
+# evcc – Laden & Energie
 
 PV-Erzeugung, Hausverbrauch, Netz und Hausbatterie als Energiefluss-Grafik. Die Werte kommen aus einer [evcc](https://evcc.io)-Instanz oder aus frei gewählten Datenpunkten — damit ist das Widget auch ohne evcc für jede PV-Anlage nutzbar. Mit evcc zusätzlich bis zu acht Ladepunkte, pro Ladepunkt Lademodus und Ziel-SoC direkt umschaltbar.
 

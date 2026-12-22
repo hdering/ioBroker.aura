@@ -15698,7 +15698,7 @@
       }
     },
     "evcc": {
-      "label": "Energiefluss (evcc)",
+      "label": "evcc – Laden & Energie",
       "group": "special",
       "addMode": "free",
       "hint": "PV-Erzeugung, Haus, Netz und Hausbatterie als Flussgrafik – aus einer evcc-Instanz, samt Ladepunkt-Steuerung",

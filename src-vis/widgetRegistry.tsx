@@ -404,7 +404,7 @@ export const WIDGET_REGISTRY: WidgetMeta[] = [
     },
     {
         type: 'evcc',
-        label: 'Energiefluss (evcc)',
+        label: 'evcc – Laden & Energie',
         shortLabel: 'Energiefluss',
         Icon: Zap,
         iconName: 'Zap',
