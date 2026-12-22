@@ -147,6 +147,56 @@ function searchLines(hints: SearchHint[], t: ReturnType<typeof useT>): string[] 
     });
 }
 
+/**
+ * What a slot expects, in one short sentence under its name: the recipe's own `hint`, else
+ * built from its needs — a power value with its signs, a counter and what AURA computes from
+ * it, the kind of device, the adapter.
+ */
+function slotExpectation(slot: RecipeSlot, t: ReturnType<typeof useT>, lang: string): string {
+    if (slot.hint) return recipeText(slot.hint, lang);
+    const part = (type: string) => t(`deviceAssist.part.${type}` as TranslationKey);
+    const needs = Array.isArray(slot.need) ? slot.need : [slot.need];
+    const texts = needs.flatMap((n): string[] => {
+        switch (n.kind) {
+            case 'power':
+                return [t(`recipeAssist.expect.power.${n.source}` as TranslationKey)];
+            case 'meter': {
+                const medium = t(`recipeAssist.looked.medium.${n.medium}` as TranslationKey);
+                const what = n.flow
+                    ? `${medium} (${t(`recipeAssist.looked.flow.${n.flow}` as TranslationKey)})`
+                    : medium;
+                const d = slot.derive ? (slot.derive === 'rate' ? 'rate' : slot.derive.slice(6)) : 'none';
+                return [
+                    t('recipeAssist.expect.meter', {
+                        what,
+                        derive: t(`recipeAssist.expect.derive.${d}` as TranslationKey),
+                    }),
+                ];
+            }
+            case 'device': {
+                const types = [...new Set(n.types.map(part))].join(', ');
+                const key = n.where === 'outdoor' ? 'devicesOutdoor' : slot.many ? 'devicesMany' : 'devices';
+                return [t(`recipeAssist.expect.${key}` as TranslationKey, { types })];
+            }
+            case 'adapter': {
+                // Several adapters that would do (weather services): one sentence naming them all.
+                const state = n.state ?? slot.state;
+                const name = n.adapters.join(', ');
+                return [
+                    state
+                        ? t('recipeAssist.expect.adapterState', { name, state })
+                        : t('recipeAssist.expect.adapter', { name }),
+                ];
+            }
+            case 'presence':
+                return [t('recipeAssist.expect.presence')];
+            default:
+                return [];
+        }
+    });
+    return [...new Set(texts)].join(t('recipeAssist.expect.or'));
+}
+
 /** "Searched for: …" under what was not found, so an empty result does not look like a broken dialog. */
 function SearchedFor({ slots, ctx, title }: { slots: RecipeSlot[]; ctx: RecipeContext; title?: string }) {
     const t = useT();
@@ -172,6 +222,7 @@ function SearchedFor({ slots, ctx, title }: { slots: RecipeSlot[]; ctx: RecipeCo
 function SlotRow({
     slotId,
     label,
+    expect,
     many,
     result: r,
     off,
@@ -183,6 +234,8 @@ function SlotRow({
 }: {
     slotId: string;
     label: string;
+    /** What the slot expects, one short sentence. */
+    expect?: string;
     many: boolean;
     result: SlotResult;
     off: boolean;
@@ -240,6 +293,15 @@ function SlotRow({
                         title={many ? r.chosen.join('\n') : r.chosen[0]}
                     >
                         {many ? t('recipeAssist.count', { n: r.chosen.length }) : (chosen?.name ?? '')}
+                    </span>
+                )}
+                {expect && (
+                    <span
+                        className="text-[11px] leading-snug"
+                        style={{ color: 'var(--text-secondary)', opacity: 0.8 }}
+                        data-aura-recipe-slot-expect
+                    >
+                        {expect}
                     </span>
                 )}
             </div>
@@ -1604,6 +1666,7 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
                                                                         key={slot.id}
                                                                         slotId={slot.id}
                                                                         label={recipeText(slot.label, lang)}
+                                                                        expect={slotExpectation(slot, t, lang)}
                                                                         many={!!slot.many}
                                                                         result={r}
                                                                         off={

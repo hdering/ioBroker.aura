@@ -1035,6 +1035,10 @@
                             "de": "E-Auto",
                             "en": "Electric car"
                         },
+                        "hint": {
+                            "de": "Eine evcc-Instanz mit einem Ladepunkt, der ein Fahrzeug meldet – Name, Ladestand und Reichweite kommen von dort",
+                            "en": "An evcc instance with a loadpoint that reports a vehicle – name, charge level and range come from there"
+                        },
                         "need": {
                             "kind": "adapter",
                             "adapters": ["evcc"]
@@ -1049,6 +1053,10 @@
                         "label": {
                             "de": "Optimierung und Batterie",
                             "en": "Optimisation and battery"
+                        },
+                        "hint": {
+                            "de": "Eine evcc-Instanz: ob die Optimierung (günstig laden) läuft und der Ladestand der Hausbatterie",
+                            "en": "An evcc instance: whether the optimisation (cheap charging) is on, and the charge level of the home battery"
                         },
                         "need": {
                             "kind": "adapter",

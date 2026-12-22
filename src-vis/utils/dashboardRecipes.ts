@@ -87,6 +87,11 @@ export interface RecipeSlot {
     required?: boolean;
     /** Widget type the slot becomes (`clock`, `value`, `chart`, `windowcontact` …). */
     widget: string;
+    /**
+     * What the slot expects, shown under it in the assistant. Default: built from `need` and
+     * `derive` (a power value and its signs, a counter and what AURA computes from it …).
+     */
+    hint?: RecipeText;
     /** Share of a band's width (a value tile is 1, six of them fill the width). Default per widget type. */
     span?: number;
     /**
