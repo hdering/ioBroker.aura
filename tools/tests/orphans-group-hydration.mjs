@@ -4,6 +4,9 @@
 // "Aufräumen" would have deleted its datapoints. Now the check waits for the
 // group defs and counts their children.
 //
+// #1127: a timer created in the Schaltzentrale lives in config.automations, not on a
+// tab — it must not be listed either.
+//
 //   npm run dev            (or set AURA_BASE)
 //   node tools/tests/orphans-group-hydration.mjs
 //
@@ -92,11 +95,26 @@ try {
                     items: [
                         { id: 't-in-group', name: 'Zeitschaltuhr 1' },
                         { id: 't-orphan', name: 'Alt' },
+                        { id: 't-free', name: 'Schaltzentrale' },
                     ],
                 },
                 listLists: { ok: true, items: [] },
                 listPanels: { ok: true, items: [] },
                 checkDps: { ok: true, missing: [] },
+            });
+            window.__auraShot.mockServerState({
+                'aura.0.config.automations': JSON.stringify({
+                    items: [
+                        {
+                            id: 'free-1',
+                            type: 'timer',
+                            title: 'Schaltzentrale',
+                            datapoint: '',
+                            gridPos: { x: 0, y: 0, w: 8, h: 8 },
+                            options: { stateBaseId: 'aura.0.timers.t-free' },
+                        },
+                    ],
+                }),
             });
             window.__auraShot.mockObjectView({
                 instance: [{ id: 'system.adapter.aura.0', value: { native: { mcpEnabled: false } } }],
@@ -129,6 +147,7 @@ try {
         after.length === 1 && after[0].includes('t-orphan'),
         JSON.stringify(after),
     );
+    check('the Schaltzentrale timer is not (#1127)', !after.some((t) => t.includes('t-free')), JSON.stringify(after));
     check('the timer inside the group is not', !after.some((t) => t.includes('t-in-group')), JSON.stringify(after));
 
     check('no page errors', pageErrors.length === 0, pageErrors.join(' | '));

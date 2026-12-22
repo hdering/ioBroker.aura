@@ -4,8 +4,9 @@ import { useGroupDefsStore } from '../store/groupDefsStore';
 import { usePopupConfigStore } from '../store/popupConfigStore';
 import { isDirty, subscribeDirty } from '../store/persistManager';
 import { healthChecksSuppressed } from './healthChecks';
-import { sendToDirect } from './useIoBroker';
+import { getStateChecked, sendToDirect } from './useIoBroker';
 import { timerBackendKey } from '../utils/publishTimerConfig';
+import { FREE_ITEMS_STATE, parseFreeItems } from '../utils/automationFreeItems';
 import { instanceBase } from '../utils/templateInstanceKey';
 import { NS } from '../utils/namespace';
 import type { WidgetConfig } from '../types';
@@ -26,6 +27,20 @@ function visitAllWidgets(visit: (w: WidgetConfig) => void): void {
 export interface OrphanItem {
     id: string;
     name: string;
+}
+
+/** Timers created in the Schaltzentrale (#1096) live in config.automations, not on a
+ *  tab — without them every such timer looks orphaned and "Aufräumen" would delete its
+ *  schedule (#1127). Null when the read failed: then nothing may count as orphaned. */
+async function readFreeTimerKeys(): Promise<Set<string> | null> {
+    const r = await getStateChecked(FREE_ITEMS_STATE);
+    if (!r.ok) return null;
+    const keys = new Set<string>();
+    for (const w of parseFreeItems(r.state?.val)) {
+        const k = timerBackendKey(w);
+        if (k) keys.add(k);
+    }
+    return keys;
 }
 
 async function fetchRemoteItems(command: 'listTimers' | 'listLists' | 'listPanels'): Promise<OrphanItem[]> {
@@ -69,10 +84,11 @@ export function useTimerOrphans(): OrphansState {
         if (!useGroupDefsStore.getState().hydrated) return;
         setLoading(true);
         try {
-            const [remoteTimer, remoteList, remotePanel] = await Promise.all([
+            const [remoteTimer, remoteList, remotePanel, freeTimer] = await Promise.all([
                 fetchRemoteItems('listTimers'),
                 fetchRemoteItems('listLists'),
                 fetchRemoteItems('listPanels'),
+                readFreeTimerKeys(),
             ]);
             // Collected after the fetch, so a config load that landed meanwhile counts.
             const knownTimer = new Set<string>();
@@ -86,7 +102,8 @@ export function useTimerOrphans(): OrphansState {
                 if (w.type === 'panels') knownPanel.add(w.id);
             });
             // Per-device schedules of a shared popup / device card timer (#778) belong to their base.
-            setTimer(remoteTimer.filter((it) => !knownTimer.has(instanceBase(it.id))));
+            for (const k of freeTimer ?? []) knownTimer.add(k);
+            setTimer(freeTimer ? remoteTimer.filter((it) => !knownTimer.has(instanceBase(it.id))) : []);
             setList(remoteList.filter((it) => !knownList.has(it.id)));
             setPanel(remotePanel.filter((it) => !knownPanel.has(it.id)));
         } finally {
