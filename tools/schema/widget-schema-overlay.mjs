@@ -3611,6 +3611,14 @@ export const UNIVERSAL_OPTIONS = {
             'Eigener Innenabstand der Karte links und rechts in px (0–64). Leer = Innenabstand des Layouts. ' +
             'Ändert die Höhe nicht, nur die nutzbare Breite. Wirkungslos bei denselben Typen wie paddingY.',
     },
+    textScale: {
+        ts: 'number',
+        description:
+            'Eigene Schriftgröße dieses Widgets in Prozent (50–200), zusätzlich zur Schriftskalierung von ' +
+            'Layout/Bereich. Leer = 100. Skaliert alle Texte der Karte samt Titel; Symbole, Schalter und ' +
+            'Innenabstand bleiben gleich. Für ein Widget, dessen Text zu groß oder zu klein ist, ohne die ' +
+            'Schrift global zu ändern. aura_measure rechnet sie mit. Auf einer Gruppe gilt sie für alle Kinder.',
+    },
     styleOverride: {
         ts: 'Record<string, string>',
         description: 'CSS-Variablen nur für dieses Widget, z. B. { "--accent": "#f00" }.',

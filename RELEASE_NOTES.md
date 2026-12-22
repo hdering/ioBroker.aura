@@ -23,3 +23,4 @@
 - fix: Status overview - layout "Columns" and "Big figure": the separate "Icon in front of the title" switch is gone; the icon follows the header settings (icon, size, on/off)
 - fix: Header items - a widget whose header item only appears later (e.g. by a condition) no longer reloads its content when the item shows up
 - feat: Header editor - the header items are now grouped by their place (row 1/2, left/centre/right) as compact cards that open for editing, with a colour per kind (datapoint, widget value, text, click action, button) that also marks them in the place overview; the arrows order the items within their place
+- feat: Widgets - new setting "Text size (%)" under "Advanced": scales all texts of a single widget (title, values, rows) on top of the layout's font size, without changing other widgets; controls keep their size

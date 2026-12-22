@@ -80,6 +80,8 @@ const EXTRA_STYLE_KEYS = new Set([
     // The card's own padding (#928) — `paddingY` misses the `…Padding` suffix
     'paddingY',
     'paddingX',
+    // The card's own text size
+    'textScale',
     'colorThresholds',
     // The on/off twin of `fullscreenPosition`, which the suffix list already catches
     'fullscreenWidget',
@@ -181,6 +183,7 @@ const FRAME_STYLE_KEYS = [
     'bgImage',
     'paddingY',
     'paddingX',
+    'textScale',
     'fullscreenWidget',
     'fullscreenPosition',
     'fullscreenScreen',

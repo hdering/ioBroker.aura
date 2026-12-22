@@ -1916,6 +1916,9 @@ export const de = {
     'wf.edit.style.paddingY': 'Innenabstand oben/unten (px)',
     'wf.edit.style.paddingX': 'Innenabstand links/rechts (px)',
     'wf.edit.style.paddingHint': 'Leer = Innenabstand des Layouts ({n} px).',
+    'wf.edit.style.textScale': 'Schriftgröße (%)',
+    'wf.edit.style.textScaleHint':
+        'Nur dieses Widget, zusätzlich zur Schriftgröße des Layouts. Leer = 100 %, erlaubt {min}–{max} %. Bedienelemente bleiben gleich groß.',
     'wf.edit.cssClass.label': 'Eigene CSS-Klassen',
     'wf.edit.cssClass.placeholder': 'z. B. kachel-gross wichtig',
     'wf.edit.cssClass.invalid': 'Kein gültiger Klassenname, wird ignoriert: {names}',

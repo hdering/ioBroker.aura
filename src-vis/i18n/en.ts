@@ -1890,6 +1890,9 @@ export const en: Record<TranslationKey, string> = {
     'wf.edit.style.paddingY': 'Padding top/bottom (px)',
     'wf.edit.style.paddingX': 'Padding left/right (px)',
     'wf.edit.style.paddingHint': "Empty = the layout's padding ({n} px).",
+    'wf.edit.style.textScale': 'Text size (%)',
+    'wf.edit.style.textScaleHint':
+        "This widget only, on top of the layout's font size. Empty = 100 %, allowed {min}–{max} %. Controls keep their size.",
     'wf.edit.cssClass.label': 'Own CSS classes',
     'wf.edit.cssClass.placeholder': 'e.g. tile-large important',
     'wf.edit.cssClass.invalid': 'Not a valid class name, ignored: {names}',

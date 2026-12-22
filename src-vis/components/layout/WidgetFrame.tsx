@@ -57,6 +57,8 @@ import { setDragBridge, getTabDropAccept } from '../../utils/dragBridge';
 import { verticalCompact } from '../../utils/gridCompact';
 import { groupRows, isFramelessGroup, withContentHeights } from '../../utils/groupLayout';
 import { CARD_PAD_MAX, cardPadding } from '../../utils/cardPadding';
+import { TEXT_SCALE_MAX, TEXT_SCALE_MIN, ownTextFactor } from '../../utils/textScale';
+import { FontScaleContext, useFontScale, useUiScale } from '../../contexts/UiScaleContext';
 import { invalidCssClasses, parseCssClasses } from '../../utils/cssClassOption';
 import { useAutoHeightStore } from '../../store/autoHeightStore';
 import {
@@ -7411,7 +7413,16 @@ function WidgetFrameInner({
     ]
         .filter(Boolean)
         .join(' ');
+    // The widget's own text size (textScale, percent): the dashboard's font scale times
+    // this factor for everything inside the card. --ui-scale is pinned to its current
+    // value, because unset it follows --font-scale and the controls would shrink too.
+    const baseFontScale = useFontScale();
+    const baseUiScale = useUiScale();
+    const ownTextScale = ownTextFactor(config.options?.textScale);
+    const cardFontScale = ownTextScale ? baseFontScale * ownTextScale : baseFontScale;
     const ownVars: Record<string, string | undefined> = {
+        '--font-scale': ownTextScale ? String(cardFontScale) : undefined,
+        '--ui-scale': ownTextScale ? String(baseUiScale) : undefined,
         '--own-title-color': ownTitleColor,
         // Scaled by the global font scale like every other explicit px size.
         '--own-title-size': ownTitleSize ? `calc(${ownTitleSize}px * var(--font-scale, 1))` : undefined,
@@ -9105,73 +9116,55 @@ function WidgetFrameInner({
                         <WidgetWriteLockContext.Provider value={writeLock}>
                             <WidgetPinGateContext.Provider value={pinGate}>
                                 <HeaderSlotsContext.Provider value={headerSlots}>
-                                    {(() => {
-                                        const body = (
-                                            <ProfiledWidget
-                                                widgetKey={config.id}
-                                                label={config.title ? `${config.type} · ${config.title}` : config.type}
-                                                enabled={!editMode && isWidgetTrackingEnabled()}
-                                            >
-                                                {/* A group lays its children out on its own pitch and
+                                    <FontScaleContext.Provider value={cardFontScale}>
+                                        {(() => {
+                                            const body = (
+                                                <ProfiledWidget
+                                                    widgetKey={config.id}
+                                                    label={
+                                                        config.title ? `${config.type} · ${config.title}` : config.type
+                                                    }
+                                                    enabled={!editMode && isWidgetTrackingEnabled()}
+                                                >
+                                                    {/* A group lays its children out on its own pitch and
                                                 never reads a measured content height. */}
-                                                <ContentAutoHeightBlockedContext.Provider value={autoHeightBlocked}>
-                                                    <Widget
-                                                        key={`r${refreshNonce}`}
-                                                        config={renderConfig}
-                                                        editMode={editMode}
-                                                        onConfigChange={onBodyConfigChange}
-                                                        onLastChange={setLastChangedTs}
-                                                        onNeedsActionButton={requestActionButton}
-                                                    />
-                                                </ContentAutoHeightBlockedContext.Provider>
-                                            </ProfiledWidget>
-                                        );
-                                        // Decided by the stored items, not by the ones showing right
-                                        // now: an item that appears later (a status short text once
-                                        // the counts are in, a condition turning true) would otherwise
-                                        // move the body into this wrapper and remount it.
-                                        if (!expandedHeaderItems.length && !hasExpandedHeaderItems(headCfg.options))
-                                            return body;
-                                        // Header items (issue #676) in rows the widget did not
-                                        // draw itself. Row 1 lies over the FIRST line of the body,
-                                        // one title row high — in line with the widget's own title
-                                        // (custom grids, card layouts), instead of a line of its own
-                                        // that pushed the title down. Row 2 goes below the body: it
-                                        // cannot sit under a title the frame does not know.
-                                        const stripStyle = { color: 'var(--text-secondary)' };
-                                        const firstLinePx = Math.max(20, Number(config.options?.iconSize) || 20);
-                                        const rowOneAbove = stripRowOne && !!titleLine?.tile;
-                                        return (
-                                            <div className="flex flex-col h-full w-full min-h-0" data-header-host="">
-                                                {rowOneAbove && (
-                                                    <div
-                                                        className="shrink-0 mb-2 min-w-0"
-                                                        style={stripStyle}
-                                                        data-header-strip="above"
-                                                    >
-                                                        <HeaderRowOne
-                                                            items={expandedHeaderItems}
-                                                            onAction={onHeaderAction}
+                                                    <ContentAutoHeightBlockedContext.Provider value={autoHeightBlocked}>
+                                                        <Widget
+                                                            key={`r${refreshNonce}`}
+                                                            config={renderConfig}
+                                                            editMode={editMode}
+                                                            onConfigChange={onBodyConfigChange}
+                                                            onLastChange={setLastChangedTs}
+                                                            onNeedsActionButton={requestActionButton}
                                                         />
-                                                    </div>
-                                                )}
-                                                <div ref={headerBodyEl} className="relative flex-1 min-h-0 w-full">
-                                                    {body}
-                                                    {stripRowOne && !rowOneAbove && (
+                                                    </ContentAutoHeightBlockedContext.Provider>
+                                                </ProfiledWidget>
+                                            );
+                                            // Decided by the stored items, not by the ones showing right
+                                            // now: an item that appears later (a status short text once
+                                            // the counts are in, a condition turning true) would otherwise
+                                            // move the body into this wrapper and remount it.
+                                            if (!expandedHeaderItems.length && !hasExpandedHeaderItems(headCfg.options))
+                                                return body;
+                                            // Header items (issue #676) in rows the widget did not
+                                            // draw itself. Row 1 lies over the FIRST line of the body,
+                                            // one title row high — in line with the widget's own title
+                                            // (custom grids, card layouts), instead of a line of its own
+                                            // that pushed the title down. Row 2 goes below the body: it
+                                            // cannot sit under a title the frame does not know.
+                                            const stripStyle = { color: 'var(--text-secondary)' };
+                                            const firstLinePx = Math.max(20, Number(config.options?.iconSize) || 20);
+                                            const rowOneAbove = stripRowOne && !!titleLine?.tile;
+                                            return (
+                                                <div
+                                                    className="flex flex-col h-full w-full min-h-0"
+                                                    data-header-host=""
+                                                >
+                                                    {rowOneAbove && (
                                                         <div
-                                                            className="absolute left-0 right-0 flex items-center min-w-0 pointer-events-none"
-                                                            style={{
-                                                                ...stripStyle,
-                                                                top: titleLine?.top ?? 0,
-                                                                height: Math.max(titleLine?.height ?? 0, firstLinePx),
-                                                                // Centre on the title's line when it is lower than the row.
-                                                                marginTop:
-                                                                    titleLine && titleLine.height < firstLinePx
-                                                                        ? (titleLine.height - firstLinePx) / 2
-                                                                        : 0,
-                                                                zIndex: 3,
-                                                            }}
-                                                            data-header-strip=""
+                                                            className="shrink-0 mb-2 min-w-0"
+                                                            style={stripStyle}
+                                                            data-header-strip="above"
                                                         >
                                                             <HeaderRowOne
                                                                 items={expandedHeaderItems}
@@ -9179,28 +9172,58 @@ function WidgetFrameInner({
                                                             />
                                                         </div>
                                                     )}
-                                                </div>
-                                                {stripRowTwo && (
-                                                    <div
-                                                        className="shrink-0 mt-1 min-w-0"
-                                                        style={stripStyle}
-                                                        data-header-strip=""
-                                                    >
-                                                        <HeaderRowTwo
-                                                            items={expandedHeaderItems}
-                                                            onAction={onHeaderAction}
-                                                        />
+                                                    <div ref={headerBodyEl} className="relative flex-1 min-h-0 w-full">
+                                                        {body}
+                                                        {stripRowOne && !rowOneAbove && (
+                                                            <div
+                                                                className="absolute left-0 right-0 flex items-center min-w-0 pointer-events-none"
+                                                                style={{
+                                                                    ...stripStyle,
+                                                                    top: titleLine?.top ?? 0,
+                                                                    height: Math.max(
+                                                                        titleLine?.height ?? 0,
+                                                                        firstLinePx,
+                                                                    ),
+                                                                    // Centre on the title's line when it is lower than the row.
+                                                                    marginTop:
+                                                                        titleLine && titleLine.height < firstLinePx
+                                                                            ? (titleLine.height - firstLinePx) / 2
+                                                                            : 0,
+                                                                    zIndex: 3,
+                                                                }}
+                                                                data-header-strip=""
+                                                            >
+                                                                <HeaderRowOne
+                                                                    items={expandedHeaderItems}
+                                                                    onAction={onHeaderAction}
+                                                                />
+                                                            </div>
+                                                        )}
                                                     </div>
-                                                )}
-                                            </div>
-                                        );
-                                    })()}
-                                    {/* Types without a status row of their own get it on the card (#792). */}
-                                    {STATUS_ROW_FRAME_TYPES.has(config.type) && (
-                                        <StatusBadges config={renderConfig} anchor="card" />
-                                    )}
-                                    {/* A mirror draws its source's body only — the card row of such a source comes from here (#927). */}
-                                    {mirrorStatusSource && <StatusBadges config={mirrorStatusSource} anchor="card" />}
+                                                    {stripRowTwo && (
+                                                        <div
+                                                            className="shrink-0 mt-1 min-w-0"
+                                                            style={stripStyle}
+                                                            data-header-strip=""
+                                                        >
+                                                            <HeaderRowTwo
+                                                                items={expandedHeaderItems}
+                                                                onAction={onHeaderAction}
+                                                            />
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            );
+                                        })()}
+                                        {/* Types without a status row of their own get it on the card (#792). */}
+                                        {STATUS_ROW_FRAME_TYPES.has(config.type) && (
+                                            <StatusBadges config={renderConfig} anchor="card" />
+                                        )}
+                                        {/* A mirror draws its source's body only — the card row of such a source comes from here (#927). */}
+                                        {mirrorStatusSource && (
+                                            <StatusBadges config={mirrorStatusSource} anchor="card" />
+                                        )}
+                                    </FontScaleContext.Provider>
                                 </HeaderSlotsContext.Provider>
                             </WidgetPinGateContext.Provider>
                         </WidgetWriteLockContext.Provider>
@@ -10982,7 +11005,8 @@ function WidgetFrameInner({
                                     {((overrides && Object.keys(overrides).length > 0) ||
                                         !!activeBgImage(config.options?.bgImage) ||
                                         config.options?.paddingY !== undefined ||
-                                        config.options?.paddingX !== undefined) && (
+                                        config.options?.paddingX !== undefined ||
+                                        config.options?.textScale !== undefined) && (
                                         <button
                                             onClick={(e) => {
                                                 e.preventDefault();
@@ -10991,6 +11015,7 @@ function WidgetFrameInner({
                                                     bgImage: _img,
                                                     paddingY: _py,
                                                     paddingX: _px,
+                                                    textScale: _ts,
                                                     ...rest
                                                 } = config.options ?? {};
                                                 onConfigChange({ ...config, options: rest });
@@ -11147,6 +11172,61 @@ function WidgetFrameInner({
                                     {t('wf.edit.style.paddingHint', { n: widgetPadding })}
                                 </p>
                             </Unavailable>
+                            {/* Own text size: scales every text in this card on top of the
+                                dashboard's font scale, without touching the layout. */}
+                            <div className="mt-2.5" data-text-scale-field="">
+                                <label className="text-[10px] block mb-0.5" style={{ color: 'var(--text-secondary)' }}>
+                                    {t('wf.edit.style.textScale')}
+                                </label>
+                                <input
+                                    type="number"
+                                    min={TEXT_SCALE_MIN}
+                                    max={TEXT_SCALE_MAX}
+                                    step={5}
+                                    value={
+                                        typeof config.options?.textScale === 'number' ? config.options.textScale : ''
+                                    }
+                                    onChange={(e) => {
+                                        const raw = e.target.value;
+                                        const n = Number(raw);
+                                        onConfigChange({
+                                            ...config,
+                                            options: {
+                                                ...config.options,
+                                                textScale:
+                                                    raw === '' || !Number.isFinite(n) || n <= 0
+                                                        ? undefined
+                                                        : Math.round(n),
+                                            },
+                                        });
+                                    }}
+                                    onBlur={() => {
+                                        // Clamp once the user is done typing — "8" on the way to "85" must stay.
+                                        const v = config.options?.textScale;
+                                        if (typeof v !== 'number') return;
+                                        const c = Math.max(TEXT_SCALE_MIN, Math.min(TEXT_SCALE_MAX, v));
+                                        if (c !== v || c === 100)
+                                            onConfigChange({
+                                                ...config,
+                                                options: { ...config.options, textScale: c === 100 ? undefined : c },
+                                            });
+                                    }}
+                                    placeholder="100"
+                                    className="w-full text-[10px] rounded px-1.5 py-1 focus:outline-none font-mono"
+                                    style={{
+                                        background: 'var(--app-bg)',
+                                        color: 'var(--text-primary)',
+                                        border: '1px solid var(--app-border)',
+                                    }}
+                                    data-text-scale-input=""
+                                />
+                                <p
+                                    className="text-[10px] mt-1"
+                                    style={{ color: 'var(--text-secondary)', opacity: 0.7 }}
+                                >
+                                    {t('wf.edit.style.textScaleHint', { min: TEXT_SCALE_MIN, max: TEXT_SCALE_MAX })}
+                                </p>
+                            </div>
                             {/* Not for the bare section title — it draws no card to put an image on. */}
                             {!(config.type === 'header' && (config.layout ?? 'default') !== 'framed') && (
                                 <div className="mt-2.5">
