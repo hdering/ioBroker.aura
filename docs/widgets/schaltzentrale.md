@@ -10,7 +10,8 @@ Alle Zeitschaltuhren und Countdowns des Dashboards in einer Liste, egal auf welc
 
 | Eintrag | Anzeige | Bedienung |
 | --- | --- | --- |
-| Zeitschaltuhr | nächste Schaltung, „Aus“ oder „Pausiert bis …“ | Schalter = Hauptschalter der Zeitschaltuhr; **⋯** = überspringen / pausieren |
+| Zeitschaltuhr | ✓ letzte und → nächste Schaltung mit Wert und Grund, „Aus“ oder „Pausiert bis …“ | Schalter = Hauptschalter der Zeitschaltuhr; **⋯** = überspringen / pausieren |
+| ● Ein / Aus / Wert rechts | Zustand des geschalteten Datenpunkts, ✋ = von Hand geändert | |
 | Countdown | Zustand und Restzeit | Start / Pause / Weiter, **+** (5 Minuten länger), Stopp |
 | Skript | läuft / gestoppt | Schalter startet bzw. stoppt das Skript |
 | Ort (z. B. „Wohnen“) | Tab, Popup, Gerätekarte | antippen springt zum Tab |
@@ -53,6 +54,11 @@ Bedienung schützen: Aktions-PIN des Widgets oder PIN von Bereich/Tab.
 | `groupBy` | `kind` | `kind` = Art, `room` = Raum des geschalteten Datenpunkts, `location` = Tab/Popup, `none` = eine Liste |
 | `filterMode` | `all` | Filter beim Öffnen: `all` oder `active` |
 | `showFilter` | `true` | Chips „Alle“ / „Aktiv“ |
+| `showKindIcon` | `true` | Symbol der Art vor jeder Zeile |
+| `showTargetState` | `true` | Zustand des geschalteten Datenpunkts |
+| `showLastRun` | `true` | letzte Schaltung |
+| `showNextRun` | `true` | nächste Schaltung |
+| `showRunReason` | `true` | Grund hinter der Schaltung („Ende Zeitraum“ …) |
 | `showLocation` | `true` | Ort in der zweiten Zeile |
 | `showUnpublished` | `true` | noch nicht aktive Zeitschaltuhren mitlisten |
 | `allowPause` | `true` | ⋯ je Zeitschaltuhr und „Alle pausieren“ |

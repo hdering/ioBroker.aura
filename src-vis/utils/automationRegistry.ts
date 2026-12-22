@@ -158,14 +158,31 @@ export function groupItems(
     }));
 }
 
+/** Which optional fields a row shows (#1122) — each needs its own states. */
+export interface AutomationLiveFields {
+    /** The value of the switched datapoint(s). */
+    targetState?: boolean;
+    /** The timer's last write (and the event its condition left out). */
+    lastRun?: boolean;
+}
+
 /** State ids an entry's row shows live. */
-export function liveIds(ns: string, item: AutomationItem): string[] {
+export function liveIds(ns: string, item: AutomationItem, fields: AutomationLiveFields = {}): string[] {
     if (!item.published) return [];
     // A script's own state mirrors common.enabled (javascript adapter).
     if (item.kind === 'script') return [item.key];
-    if (item.kind === 'timer')
-        return ['enabled', 'nextRun', 'pausedUntil', 'skipNext'].map((s) => `${ns}.timers.${item.key}.${s}`);
-    return ['state', 'endTs', 'remainingMs', 'durationMs'].map((s) => `${ns}.countdowns.${item.key}.${s}`);
+    const targets = fields.targetState && !item.protected ? item.targets : [];
+    if (item.kind === 'timer') {
+        const subs = ['enabled', 'nextRun', 'pausedUntil', 'skipNext'];
+        // lastRun also tells the target chip whether the value was set by hand (TimerWidget).
+        if (fields.lastRun || fields.targetState) subs.push('lastRun');
+        if (fields.lastRun) subs.push('lastSkip');
+        return [...subs.map((s) => `${ns}.timers.${item.key}.${s}`), ...targets];
+    }
+    return [
+        ...['state', 'endTs', 'remainingMs', 'durationMs'].map((s) => `${ns}.countdowns.${item.key}.${s}`),
+        ...targets,
+    ];
 }
 
 /** Truthy enabled value as the adapter reads it (main.js _ingestTimerState); missing = on. */

@@ -31,3 +31,4 @@
 
 - feat: The evcc widget is now called "evcc - Charging & energy" in the widget catalog, so it no longer mixes up with the new "Energy flow" widget
 - fix: Timer - times are now computed in a configurable time zone (instance settings "Time zone"); a server running in UTC (e.g. Docker) ended a range "until 23:00" at midnight local time. The event dialog warns when the adapter and the device use different time zones and adopts the device's zone with one click (#1124)
+- feat: Control center - timer rows now show the last and the next switching with value and reason, plus the current state of the switched datapoint; every field (type icon, state, last/next switching, reason, place) can be switched on or off (#1122)

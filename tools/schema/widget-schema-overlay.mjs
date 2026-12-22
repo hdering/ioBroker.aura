@@ -1858,6 +1858,27 @@ export const WIDGET_OPTION_NOTES = {
                 'Filter beim Öffnen: "all" (Standard) oder "active" (eingeschaltete Zeitschaltuhren, laufende/pausierte Countdowns).',
         },
         showFilter: { description: 'Filterchips „Alle“ / „Aktiv“ über der Liste.' },
+        showKindIcon: {
+            description: 'Symbol der Art (Uhr, Sanduhr, Skript) vor jeder Zeile (Standard an). Geschützte Einträge zeigen ihr Schloss immer.',
+        },
+        showTargetState: {
+            description:
+                'Aktueller Wert des geschalteten Datenpunkts rechts in der Zeile (Standard an, Zeitschaltuhren und Countdowns): Punkt + "Ein"/"Aus", ' +
+                'bei Zahlen Wert mit Einheit bzw. Text aus common.states, bei mehreren Zielen "2/3 ein"; Hand, wenn nach der letzten Schaltung von Hand geändert.',
+        },
+        showLastRun: {
+            description:
+                'Letzte Schaltung einer Zeitschaltuhr in der zweiten Zeile ("✓ 20:12 → Aus", Standard an). Quelle: timers.<key>.lastRun bzw. .lastSkip.',
+        },
+        showNextRun: {
+            description:
+                'Nächste Schaltung einer Zeitschaltuhr in der zweiten Zeile ("→ morgen 08:28 → Aus", Standard an). Quelle: timers.<key>.nextRun. ' +
+                'Aus = nur „Aus“ / „Pausiert bis …“, solange die Uhr nicht läuft.',
+        },
+        showRunReason: {
+            description:
+                'Grund hinter letzter/nächster Schaltung ("· Ende Zeitraum", "· Bedingung geändert", "· Urlaub", Standard an). Aus = nur Zeit und Wert.',
+        },
         showLocation: {
             description: 'Ort des Widgets (Tab, Popup, Gerätekarte) in der zweiten Zeile; antippen springt zum Tab.',
         },

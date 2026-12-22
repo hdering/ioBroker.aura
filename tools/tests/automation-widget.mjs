@@ -10,6 +10,7 @@
 // entry has no name and no control; a never-published timer is greyed out with a hint;
 // the "Aktiv" filter; groupBy room; kinds narrows the list; the timer widget takes an
 // enabled value written from outside into its options instead of writing its own back;
+// optional row fields (#1122): last run with reason, target state, kind icon — each can be switched off;
 // only the scripts released in the widget (options.scripts) with their own name; allowAdd:
 // "+" creates a timer in config.automations, the pencil edits and deletes it.
 // Registry and live values come from the harness, writes are captured (captureWrites).
@@ -89,6 +90,14 @@ const serverState = {
     [`${NS}.automations.pauseSnapshot`]: '[]',
     [`${NS}.timers.k1.enabled`]: false,
     [`${NS}.timers.k1.nextRun`]: nextRun,
+    [`${NS}.timers.k1.lastRun`]: JSON.stringify({
+        ts: now - 60_000,
+        eventId: 'e2',
+        label: 'Morgens',
+        value: false,
+        source: 'range-end',
+    }),
+    'demo.light': true,
     [`${NS}.timers.s1.enabled`]: true,
     [`${NS}.timers.s1.nextRun`]: nextRun,
     [`${NS}.countdowns.c1.state`]: 'running',
@@ -162,7 +171,31 @@ check(
     'protected entry: no name, no switch',
     (await protectedRow.count()) === 1 && (await protectedRow.locator('[role="switch"]').count()) === 0,
 );
-check('protected entry still shows its next run', (await protectedRow.textContent()).includes('Nächste'));
+check(
+    'protected entry still shows its next run',
+    (await protectedRow.locator('[data-testid="automation-next"]').count()) === 1,
+);
+check(
+    'protected entry has no target state',
+    (await protectedRow.locator('[data-testid="automation-target-state"]').count()) === 0,
+);
+
+// ── Optional fields (#1122) ──────────────────────────────────────────────
+const k1Last = k1.locator('[data-testid="automation-last"]');
+check(
+    'timer row shows its last run with value and reason',
+    (await k1Last.count()) === 1 && /→ Aus · Ende Zeitraum/.test(await k1Last.textContent()),
+    (await k1Last.count()) ? await k1Last.textContent() : 'missing',
+);
+const k1State = k1.locator('[data-testid="automation-target-state"]');
+check(
+    'timer row shows the state of its target',
+    (await k1State.count()) === 1 &&
+        (await k1State.getAttribute('data-state')) === 'on' &&
+        (await k1State.textContent()).includes('Ein'),
+    (await k1State.count()) ? await k1State.textContent() : 'missing',
+);
+check('kind icon shown by default', (await k1.locator('svg.lucide-clock').count()) === 1);
 
 const garden = rows.filter({ hasText: 'Garten' });
 check(
@@ -233,6 +266,37 @@ check(
     'showLocation false hides the place',
     !(await rows.filter({ hasText: 'Flurlicht' }).textContent()).includes('Wohnen'),
 );
+
+await show([automation({ showRunReason: false })]);
+{
+    const last = rows.filter({ hasText: 'Flurlicht' }).locator('[data-testid="automation-last"]');
+    const text = (await last.count()) ? await last.textContent() : '';
+    check('showRunReason false drops the reason', /→ Aus/.test(text) && !text.includes('Ende Zeitraum'), text);
+}
+await show([
+    automation({
+        showKindIcon: false,
+        showTargetState: false,
+        showLastRun: false,
+        showNextRun: false,
+    }),
+]);
+{
+    const flur = rows.filter({ hasText: 'Flurlicht' });
+    const prot = rows.filter({ hasText: 'Geschützter Bereich' });
+    check(
+        'all optional fields can be switched off',
+        (await flur.locator('[data-testid="automation-last"]').count()) === 0 &&
+            (await page.locator('[data-testid="automation-target-state"]').count()) === 0 &&
+            (await prot.locator('[data-testid="automation-next"]').count()) === 0 &&
+            (await flur.locator('svg.lucide-clock').count()) === 0,
+        await flur.textContent(),
+    );
+    check(
+        'protected entry keeps its lock without the kind icon',
+        (await prot.locator('svg.lucide-lock').count()) === 1,
+    );
+}
 
 await show([automation({ kinds: ['countdown'], showUnpublished: false, showFilter: false })]);
 check(

@@ -490,6 +490,15 @@ const visFieldsPerType = (): Partial<Record<WidgetType, VisibleField[]>> => ({
         },
     ],
     automation: [
+        { key: 'showKindIcon', label: t('automation.vis.kindIcon'), hint: t('automation.vis.kindIconHint') },
+        {
+            key: 'showTargetState',
+            label: t('cfg.timer.show.targetState'),
+            hint: t('automation.vis.targetStateHint'),
+        },
+        { key: 'showLastRun', label: t('cfg.timer.show.lastRun'), hint: t('automation.vis.lastRunHint') },
+        { key: 'showNextRun', label: t('cfg.timer.show.nextRun'), hint: t('automation.vis.nextRunHint') },
+        { key: 'showRunReason', label: t('automation.vis.runReason'), hint: t('automation.vis.runReasonHint') },
         { key: 'showFilter', label: t('wf.frame.vis.filterButtons'), hint: t('automation.vis.filterHint') },
         { key: 'showLocation', label: t('automation.vis.location'), hint: t('automation.vis.locationHint') },
         {

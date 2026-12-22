@@ -19,7 +19,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
+    ArrowRight,
+    Ban,
+    Check,
     Clock,
+    Hand,
     Hourglass,
     Lock,
     MoreHorizontal,
@@ -50,7 +54,18 @@ import type { WidgetConfig, WidgetProps } from '../../types';
 import { NS } from '../../utils/namespace';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { formatCountdown } from '../../utils/countdownFormat';
-import { formatRunShort, formatRunTime, parseTimerRun } from '../../utils/timerStatus';
+import {
+    formatRun,
+    formatRunShort,
+    formatRunTime,
+    isManualOverride,
+    latestRun,
+    parseTimerRun,
+    summarizeTargets,
+    type TargetMeta,
+    type TimerRun,
+} from '../../utils/timerStatus';
+import { useTimerTargetMetas } from '../../hooks/useTimerTargetMeta';
 import {
     AUTOMATION_KINDS,
     enabledValue,
@@ -142,6 +157,12 @@ export function AutomationWidget({ config, editMode }: WidgetProps) {
     const showFilter = o.showFilter !== false;
     const showLocation = o.showLocation !== false;
     const showUnpublished = o.showUnpublished !== false;
+    // Optional fields of a row (#1122), all on by default — as in the timer widget.
+    const showKindIcon = o.showKindIcon !== false;
+    const showTargetState = o.showTargetState !== false;
+    const showLastRun = o.showLastRun !== false;
+    const showNextRun = o.showNextRun !== false;
+    const showRunReason = o.showRunReason !== false;
     const allowPause = o.allowPause !== false;
     const allowAdd = o.allowAdd === true;
     // Scripts are released per widget; the registry holds those of every widget.
@@ -172,10 +193,21 @@ export function AutomationWidget({ config, editMode }: WidgetProps) {
         [registry, kinds, showUnpublished, ownScripts],
     );
     const ids = useMemo(
-        () => [PAUSE_ALL_ID, PAUSE_UNTIL_ID, PAUSE_SNAPSHOT_ID, ...all.flatMap((it) => liveIds(NS, it))],
-        [all],
+        () => [
+            PAUSE_ALL_ID,
+            PAUSE_UNTIL_ID,
+            PAUSE_SNAPSHOT_ID,
+            ...all.flatMap((it) => liveIds(NS, it, { targetState: showTargetState, lastRun: showLastRun })),
+        ],
+        [all, showTargetState, showLastRun],
     );
     const live = useTemplateStates(ids);
+    // Unit and value labels of each entry's main target: "21 °C" / "Komfort" instead of a bare number.
+    const metas = useTimerTargetMetas(
+        showTargetState || showLastRun || showNextRun
+            ? all.filter((it) => it.kind !== 'script' && it.published && !it.protected).map((it) => it.targets[0] ?? '')
+            : [],
+    );
 
     // A running countdown counts down once a second; nothing else needs a clock.
     const anyRunning = all.some(
@@ -204,6 +236,8 @@ export function AutomationWidget({ config, editMode }: WidgetProps) {
         nextRun: `${NS}.timers.${key}.nextRun`,
         pausedUntil: `${NS}.timers.${key}.pausedUntil`,
         skipNext: `${NS}.timers.${key}.skipNext`,
+        lastRun: `${NS}.timers.${key}.lastRun`,
+        lastSkip: `${NS}.timers.${key}.lastSkip`,
     });
     /** End of a timer's pause in ms, Infinity = until resumed, 0 = not paused. */
     const pausedEnd = (key: string): number => {
@@ -391,11 +425,75 @@ export function AutomationWidget({ config, editMode }: WidgetProps) {
         </button>
     );
 
+    const runText = (run: TimerRun, meta: TargetMeta | undefined) =>
+        showRunReason ? formatRun(run, meta, now, t) : formatRunShort(run, meta, now, t);
+    const s10 = scalePx(10, uiScale);
+    /** One piece of the second line: icon + truncating text. */
+    const runPart = (key: string, icon: React.ReactNode, text: string, title: string) => (
+        <span key={key} className="inline-flex items-center gap-0.5 min-w-0 shrink" title={title} data-testid={key}>
+            {icon}
+            <span className="truncate">{text}</span>
+        </span>
+    );
+    /** What the switched datapoint holds now (#1122): dot + "Ein" / "Aus" / value, a hand when set by hand. */
+    const targetChip = (it: AutomationItem, meta: TargetMeta | undefined): React.ReactNode => {
+        if (!showTargetState || !it.published || it.protected || it.kind === 'script' || !it.targets.length)
+            return null;
+        const values = it.targets.map((id) => live[id]?.val);
+        if (!values.some((v) => v !== undefined && v !== null)) return null;
+        const sum = summarizeTargets(values, meta, t);
+        if (!sum) return null;
+        const primary = it.targets[0];
+        const manual =
+            it.kind === 'timer' &&
+            isManualOverride(parseTimerRun(live[timerIds(it.key).lastRun]?.val), live[primary]?.val, live[primary]?.lc);
+        return (
+            <span
+                className="aura-automation-state inline-flex items-center gap-1 text-xs shrink min-w-0 max-w-[35%]"
+                data-state={sum.kind}
+                title={it.targets.join('\n')}
+                data-testid="automation-target-state"
+            >
+                <span
+                    className="rounded-full shrink-0"
+                    style={{
+                        width: scalePx(8, uiScale),
+                        height: scalePx(8, uiScale),
+                        background:
+                            sum.kind === 'on'
+                                ? 'var(--accent-green)'
+                                : sum.kind === 'other'
+                                  ? 'var(--accent)'
+                                  : 'var(--text-secondary)',
+                        opacity: sum.kind === 'off' || sum.kind === 'unknown' ? 0.5 : 1,
+                    }}
+                />
+                <span
+                    className="truncate"
+                    style={{ color: sum.kind === 'on' ? 'var(--accent-green)' : 'var(--text-secondary)' }}
+                >
+                    {sum.text}
+                </span>
+                {manual && (
+                    <Hand
+                        size={s10}
+                        className="shrink-0"
+                        style={{ color: 'var(--accent-yellow, var(--accent))' }}
+                        aria-label={t('timer.manual')}
+                    />
+                )}
+            </span>
+        );
+    };
+
     const row = (it: AutomationItem) => {
         const KindIcon = it.protected ? Lock : KIND_ICON[it.kind];
         const place = showLocation ? locationText(it.location, t('automation.popup'), t('automation.free')) : '';
         const route = tabRoute(it.location);
+        const meta = it.protected ? undefined : metas[it.targets[0] ?? ''];
         let sub = '';
+        /** Last / next switching of a timer (#1122), in place of `sub`. */
+        const parts: React.ReactNode[] = [];
         let control: React.ReactNode = null;
         let on = false;
         if (!it.published) {
@@ -415,16 +513,58 @@ export function AutomationWidget({ config, editMode }: WidgetProps) {
             const enabled = enabledValue(live[tid.enabled]?.val);
             const end = enabled ? pausedEnd(it.key) : 0;
             on = enabled && !end;
-            const next = on ? parseTimerRun(live[tid.nextRun]?.val) : null;
+            const next = on && showNextRun ? parseTimerRun(live[tid.nextRun]?.val) : null;
             const skipped = hasSkip(live[tid.skipNext]?.val);
-            sub = !enabled
-                ? t('automation.off')
-                : end
-                  ? untilText(end)
-                  : next
-                    ? t('automation.next', { text: formatRunShort(next, undefined, now, t) }) +
-                      (skipped ? ` · ${t('automation.oneSkipped')}` : '')
-                    : t('automation.noNext');
+            // Last switching: what the adapter wrote, or the event its condition left out (#1107).
+            const last = showLastRun
+                ? latestRun(parseTimerRun(live[tid.lastRun]?.val), parseTimerRun(live[tid.lastSkip]?.val))
+                : null;
+            if (last) {
+                const text = runText(last, meta);
+                const LastIcon = last.source === 'skipped' ? (last.waitUntil ? Hourglass : Ban) : Check;
+                parts.push(
+                    runPart(
+                        'automation-last',
+                        <LastIcon
+                            size={s10}
+                            className="shrink-0"
+                            style={{
+                                color: last.source === 'skipped' ? 'var(--text-secondary)' : 'var(--accent-green)',
+                            }}
+                        />,
+                        text,
+                        t('timer.lastWith', { text }),
+                    ),
+                );
+            }
+            if (!enabled)
+                parts.push(
+                    <span key="off" className="shrink-0">
+                        {t('automation.off')}
+                    </span>,
+                );
+            else if (end)
+                parts.push(
+                    <span key="paused" className="min-w-0 truncate">
+                        {untilText(end)}
+                    </span>,
+                );
+            else if (next) {
+                const text = runText(next, meta) + (skipped ? ` · ${t('automation.oneSkipped')}` : '');
+                parts.push(
+                    runPart(
+                        'automation-next',
+                        <ArrowRight size={s10} className="shrink-0" style={{ color: 'var(--accent)' }} />,
+                        text,
+                        t('timer.nextWith', { text }),
+                    ),
+                );
+            } else if (showNextRun)
+                parts.push(
+                    <span key="none" className="min-w-0 truncate">
+                        {t('automation.noNext')}
+                    </span>,
+                );
             if (!it.protected)
                 control = (
                     <span className="flex items-center gap-1 shrink-0">
@@ -502,36 +642,46 @@ export function AutomationWidget({ config, editMode }: WidgetProps) {
                 data-published={it.published ? undefined : 'false'}
                 data-testid="automation-row"
             >
-                <KindIcon
-                    size={scalePx(16, uiScale)}
-                    className="shrink-0"
-                    style={{ color: on ? 'var(--accent)' : 'var(--text-secondary)' }}
-                />
+                {(showKindIcon || it.protected) && (
+                    <KindIcon
+                        size={scalePx(16, uiScale)}
+                        className="shrink-0"
+                        style={{ color: on ? 'var(--accent)' : 'var(--text-secondary)' }}
+                    />
+                )}
                 <div className="flex-1 min-w-0">
                     <div className="text-sm leading-tight truncate" style={{ color: 'var(--text-primary)' }}>
                         {title}
                     </div>
-                    <div className="text-xs leading-tight truncate" style={{ color: 'var(--text-secondary)' }}>
-                        {sub}
-                        {place && (
-                            <>
-                                {' · '}
-                                {route && !editMode ? (
-                                    <button
-                                        onClick={() => goTo(it)}
-                                        className="underline decoration-dotted hover:opacity-70"
-                                        title={t('automation.goTo')}
-                                        data-testid="automation-goto"
-                                    >
-                                        {place}
-                                    </button>
-                                ) : (
-                                    <span>{place}</span>
-                                )}
-                            </>
-                        )}
-                    </div>
+                    {(sub || parts.length > 0 || place) && (
+                        <div
+                            className="aura-automation-sub text-xs leading-tight flex items-center gap-2 min-w-0 overflow-hidden whitespace-nowrap"
+                            style={{ color: 'var(--text-secondary)' }}
+                        >
+                            {sub && <span className="min-w-0 truncate">{sub}</span>}
+                            {parts}
+                            {place && (
+                                // The place stays readable: the switching texts give way first.
+                                <span className="shrink-0 max-w-[45%] truncate">
+                                    {(sub || parts.length > 0) && '· '}
+                                    {route && !editMode ? (
+                                        <button
+                                            onClick={() => goTo(it)}
+                                            className="underline decoration-dotted hover:opacity-70"
+                                            title={t('automation.goTo')}
+                                            data-testid="automation-goto"
+                                        >
+                                            {place}
+                                        </button>
+                                    ) : (
+                                        <span>{place}</span>
+                                    )}
+                                </span>
+                            )}
+                        </div>
+                    )}
                 </div>
+                {targetChip(it, meta)}
                 {canEdit &&
                     it.location?.free &&
                     it.kind !== 'script' &&
