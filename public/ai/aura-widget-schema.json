@@ -1,7 +1,7 @@
 {
   "$meta": {
     "name": "AURA widget schema",
-    "auraVersion": "1.26.3",
+    "auraVersion": "1.27.0",
     "generator": "tools/schema/gen-widget-schema.mjs",
     "purpose": "Describes every AURA widget type so a JSON widget/tab config can be generated and pasted into the dashboard editor (\"Widget importieren\").",
     "usage": [
@@ -14494,6 +14494,11 @@
         "darkMode": {
           "type": "boolean",
           "default": true
+        },
+        "keepAlive": {
+          "type": "boolean",
+          "default": false,
+          "description": "Diagramm beim Tab- und Bereichswechsel geladen lassen. Aus: verborgen wird der Rahmen verworfen und beim Zurückkehren frisch geladen - sonst läuft das Diagramm auf jedem besuchten Tab weiter."
         },
         "presetId": {
           "type": "string",

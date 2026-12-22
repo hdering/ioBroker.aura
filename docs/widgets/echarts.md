@@ -27,6 +27,7 @@ Alle Optionen werden im Editor unter **Widget bearbeiten** gesetzt.
 | `presetId` | — | Preset-ID; per Auswahlliste aus dem `echarts`-Adapter oder manuell |
 | `baseUrl` | automatisch | Basis-URL des ioBroker-Servers; leer = aktuelle Origin |
 | `darkMode` | `true` | dunkles eCharts-Theme |
+| `keepAlive` | `false` | Diagramm bleibt beim Tab-/Bereichswechsel geladen; aus: verborgen verworfen, beim Zurückkehren frisch geladen |
 
 ### Anzeige
 

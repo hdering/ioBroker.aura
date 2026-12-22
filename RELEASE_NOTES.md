@@ -16,3 +16,4 @@
 # admin news and README; the full list goes to the GitHub release notes. Betas ignore it.
 - fix: Popups - the auto-close time no longer starts over whenever the widget that opened the popup gets a new value, so a popup of a frequently updated widget now closes on time
 - fix: Dynamic list - with "Remove entries no longer found" the last entry is now removed as well once nothing matches any more; it used to stay in the list as a row with raw placeholders
+- feat: eCharts - a chart on a hidden tab or section no longer keeps running in the background: its frame is unloaded and the chart reloads when you return; the new option "Keep alive (no reload)" keeps it loaded as before
