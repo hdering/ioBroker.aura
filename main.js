@@ -77,6 +77,7 @@ const { createAdapterIcons, ioBrokerIconSource } = require('./lib/adapterIcons')
 const { createCustomIcons, CUSTOM_ICON_DIR } = require('./lib/customIcons');
 const { createConfigGuard, CONFIG_KEYS } = require('./lib/configGuard');
 const { runBackendCheck: buildBackendReport, resolveTarget, listBackends } = require('./lib/backendCheck');
+const { applyTimeZone, isValidTimeZone, timeZoneOffsetMin, formatOffset } = require('./lib/timeZone');
 const { createSceneService, SCENE_COMMANDS } = require('./lib/scenes');
 const { createSayitBridge, SAYIT_PREFIX } = require('./lib/sayitBridge');
 const { createAnnouncements, writeAnnouncementOutputs } = require('./lib/announcements');
@@ -2318,6 +2319,24 @@ class Aura extends utils.Adapter {
     }
 
     /**
+     * Applies native.timeZone to the process (see lib/timeZone.js) and publishes the
+     * zone in effect to info.timeZone, where the timer editor compares it with the
+     * browser's zone.
+     */
+    _applyTimeZone() {
+        const res = applyTimeZone(this.config.timeZone);
+        if (res.invalid) {
+            this.log.warn(`aura: unknown time zone "${res.invalid}" in the instance settings - using ${res.tz}`);
+        }
+        const label = `${res.tz} (${formatOffset(timeZoneOffsetMin(res.tz))})`;
+        this.log.info(`aura: timers compute in ${label}${res.source === 'server' ? ', the server time zone' : ''}`);
+        this._timeZone = res.tz;
+        this.setStateAsync('info.timeZone', res.tz, true).catch(() => {
+            /* the state may not exist yet on a very old instance */
+        });
+    }
+
+    /**
      * Run the backend self-check and publish the verdict: the full report goes to
      * `info.backendCheck` (and into the config dialog on demand), every finding
      * that is not `ok` goes to the log with its hint. A misconfigured backend is
@@ -2370,7 +2389,13 @@ class Aura extends utils.Adapter {
             },
             probe: (at) => this.probeBackend(at),
             ownReact: !!reactEsmFile('/lib/esm/react-19.js'),
-            meta: { version, checkedAt: new Date().toISOString().replace('T', ' ').slice(0, 19) },
+            meta: {
+                version,
+                checkedAt: new Date().toISOString().replace('T', ' ').slice(0, 19),
+                timeZone: this._timeZone
+                    ? `${this._timeZone} (${formatOffset(timeZoneOffsetMin(this._timeZone))})`
+                    : '',
+            },
         });
 
         try {
@@ -5122,6 +5147,10 @@ class Aura extends utils.Adapter {
 
     async onReady() {
         this.log.debug('aura adapter started');
+
+        // The time zone before anything computes a date: timers, day keys and special
+        // days all use local time, and a container often runs in UTC (#1124).
+        this._applyTimeZone();
 
         // The PIN vault first: a pending "reset admin PIN" runs there, and the one
         // write below then clears its flag together with everything else.
@@ -8834,6 +8863,24 @@ class Aura extends utils.Adapter {
                 await this.extendForeignObjectAsync(objId, { common: { enabled: true } });
                 this.log.info(`[adapter-status] restart ${id} (was ${wasEnabled ? 'enabled' : 'disabled'})`);
                 reply({ ok: true });
+                return;
+            }
+
+            // Timer editor → "adopt this browser's time zone" (#1124). Written to the instance
+            // config; js-controller restarts the instance, which applies it in onReady.
+            if (msg.command === 'setTimeZone') {
+                const tz = String(msg.message?.timeZone ?? '').trim();
+                if (tz && !isValidTimeZone(tz)) {
+                    reply({ ok: false, error: `Unknown time zone: ${tz}` });
+                    return;
+                }
+                if (tz === String(this.config.timeZone || '').trim()) {
+                    reply({ ok: true, timeZone: this._timeZone, restart: false });
+                    return;
+                }
+                await this.extendForeignObjectAsync(`system.adapter.${this.namespace}`, { native: { timeZone: tz } });
+                this.log.info(`aura: time zone set to ${tz || 'the server time zone'} - restarting`);
+                reply({ ok: true, timeZone: tz, restart: true });
                 return;
             }
 

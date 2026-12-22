@@ -302,6 +302,8 @@ Sieben Toggle-Chips (Mo–So) bei Zeit- und Astro-Auslösern. Kein Wochentag aus
 
 Der Backend-Scheduler läuft im `iobroker.aura`-Adapter-Prozess. Tick-Intervall ist in den Instanz-Einstellungen einstellbar (`timerTickSeconds`, 5–600 s, Standard 30 s). Jeder Tick prüft alle Ereignisse aller Timer-Widgets gegen das aktuelle Tick-Fenster und schreibt fällige Werte mit `ack=false`.
 
+Uhrzeiten rechnet der Scheduler in der Zeitzone aus den Instanz-Einstellungen (`timeZone`, z. B. `Europe/Berlin`; leer = Zeitzone des Servers, in Docker oft UTC). Die aktive Zeitzone steht in `aura.0.info.timeZone`. Weicht sie von der des Geräts ab, zeigt der Ereignis-Dialog einen Hinweis mit Knopf zum Übernehmen (die Instanz startet neu).
+
 Logzeilen im Adapter:
 
 ```

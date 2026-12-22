@@ -5348,6 +5348,11 @@ export const en: Record<TranslationKey, string> = {
     'timer.defaultValue': 'Default: {value}',
     'timer.valuePlaceholder': 'custom value: 50 / text',
     'timer.valueHint': 'Pick On/Off or enter a custom value (number / text). Empty = default value{def}.',
+    'timer.tz.differs':
+        'The adapter computes times in {server}, this device shows {local}. The timers therefore switch at other times than entered.',
+    'timer.tz.adopt': 'Use {tz}',
+    'timer.tz.done': 'Time zone {tz} set - the adapter restarts.',
+    'timer.tz.error': 'Could not set it. Enter the time zone in the instance settings.',
     'timer.valueHintChoices': 'Pick a value. Empty = default value{def}.',
     'timer.valueHintChoicesFree': 'Pick a value or enter your own. Empty = default value{def}.',
     'timer.valueHintNumber': 'Enter a number. Empty = default value{def}.',

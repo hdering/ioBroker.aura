@@ -28,6 +28,7 @@ import { Unavailable } from '../config/Unavailable';
 import { AuraIcon } from '../common/AuraIcon';
 import { lucidePascalToIconify } from '../../utils/iconifyLoader';
 import { sameRawTimerValue, type EventValueInput } from '../../utils/timerValue';
+import { TimerTimeZoneHint } from './TimerTimeZoneHint';
 
 interface Props {
     initial: TimerEvent;
@@ -300,6 +301,7 @@ export function TimerEventModal({
 
                 {/* Body */}
                 <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
+                    <TimerTimeZoneHint />
                     {/* Enabled + Label */}
                     <div className="flex items-center gap-2">
                         <button

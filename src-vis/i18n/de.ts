@@ -5410,6 +5410,11 @@ export const de = {
     'timer.defaultValue': 'Standard: {value}',
     'timer.valuePlaceholder': 'eigener Wert: 50 / Text',
     'timer.valueHint': 'Ein/Aus wählen oder eigenen Wert (Zahl / Text) eingeben. Leer = Standardwert{def}.',
+    'timer.tz.differs':
+        'Der Adapter rechnet die Uhrzeiten in {server}, dieses Gerät zeigt {local}. Die Zeitschaltuhren schalten dadurch zu anderen Uhrzeiten als eingetragen.',
+    'timer.tz.adopt': '{tz} übernehmen',
+    'timer.tz.done': 'Zeitzone {tz} übernommen – der Adapter startet neu.',
+    'timer.tz.error': 'Übernehmen fehlgeschlagen. Zeitzone in den Instanz-Einstellungen eintragen.',
     'timer.valueHintChoices': 'Wert wählen. Leer = Standardwert{def}.',
     'timer.valueHintChoicesFree': 'Wert wählen oder eigenen eingeben. Leer = Standardwert{def}.',
     'timer.valueHintNumber': 'Zahl eingeben. Leer = Standardwert{def}.',

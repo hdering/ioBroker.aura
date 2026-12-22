@@ -1023,6 +1023,41 @@
       "lg": 4,
       "xl": 4
     },
+    "timeZone": {
+      "type": "text",
+      "label": {
+        "en": "Time zone",
+        "de": "Zeitzone",
+        "ru": "Часовой пояс",
+        "pt": "Fuso horário",
+        "nl": "Tijdzone",
+        "fr": "Fuseau horaire",
+        "it": "Fuso orario",
+        "es": "Zona horaria",
+        "pl": "Strefa czasowa",
+        "uk": "Часовий пояс",
+        "zh-cn": "时区"
+      },
+      "placeholder": "Europe/Berlin",
+      "help": {
+        "en": "Time zone the timers compute their times in, e.g. Europe/Berlin. Empty = the server's time zone (often UTC in Docker). The instance restarts on change.",
+        "de": "Zeitzone, in der die Zeitschaltuhren ihre Uhrzeiten rechnen, z. B. Europe/Berlin. Leer = Zeitzone des Servers (in Docker oft UTC). Die Instanz startet bei Änderung neu.",
+        "ru": "Часовой пояс, в котором таймеры вычисляют время, например Europe/Berlin. Пусто = часовой пояс сервера (в Docker часто UTC). При изменении экземпляр перезапускается.",
+        "pt": "Fuso horário em que os temporizadores calculam os horários, por exemplo Europe/Berlin. Vazio = fuso horário do servidor (geralmente UTC no Docker). A instância reinicia ao alterar.",
+        "nl": "Tijdzone waarin de timers hun tijden berekenen, bijv. Europe/Berlin. Leeg = tijdzone van de server (in Docker vaak UTC). De instantie herstart bij wijziging.",
+        "fr": "Fuseau horaire dans lequel les minuteries calculent leurs heures, p. ex. Europe/Berlin. Vide = fuseau du serveur (souvent UTC sous Docker). L'instance redémarre en cas de modification.",
+        "it": "Fuso orario in cui i timer calcolano gli orari, ad es. Europe/Berlin. Vuoto = fuso orario del server (spesso UTC in Docker). L'istanza si riavvia alla modifica.",
+        "es": "Zona horaria en la que los temporizadores calculan sus horas, p. ej. Europe/Berlin. Vacío = zona horaria del servidor (a menudo UTC en Docker). La instancia se reinicia al cambiarla.",
+        "pl": "Strefa czasowa, w której timery obliczają godziny, np. Europe/Berlin. Puste = strefa czasowa serwera (w Dockerze często UTC). Instancja uruchamia się ponownie po zmianie.",
+        "uk": "Часовий пояс, у якому таймери обчислюють час, напр. Europe/Berlin. Порожньо = часовий пояс сервера (у Docker часто UTC). Після зміни екземпляр перезапускається.",
+        "zh-cn": "定时器计算时间所用的时区，例如 Europe/Berlin。留空 = 服务器时区（Docker 中通常为 UTC）。更改后实例将重启。"
+      },
+      "xs": 12,
+      "sm": 12,
+      "md": 6,
+      "lg": 4,
+      "xl": 4
+    },
     "_messagesHeader": {
       "type": "header",
       "text": {

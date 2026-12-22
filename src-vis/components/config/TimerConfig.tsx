@@ -18,6 +18,7 @@ import { VisibleFieldsSection } from './VisibleFieldsSection';
 import { Unavailable } from './Unavailable';
 import { AnnouncementOutputsEditor } from './AnnouncementOutputsEditor';
 import { TimerValueListEditor } from './TimerValueListEditor';
+import { TimerTimeZoneHint } from '../widgets/TimerTimeZoneHint';
 import type { AnnouncementOutput } from '../../utils/announcements';
 
 /** A translation whose <b>…</b> parts render bold. */
@@ -266,6 +267,7 @@ export function TimerConfig({ config, onConfigChange }: Props) {
             )}
 
             <div className="space-y-2.5">
+                <TimerTimeZoneHint />
                 <VisibleFieldsSection
                     values={o}
                     onChange={setOpts}

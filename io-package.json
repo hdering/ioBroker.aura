@@ -288,6 +288,7 @@
       }
     ],
     "timerTickSeconds": 30,
+    "timeZone": "",
     "perfTracking": true,
     "perfWidgetTracking": false,
     "resetAdminPin": false,
@@ -373,6 +374,19 @@
       "type": "state",
       "common": {
         "name": "Result of the last backend check",
+        "type": "string",
+        "role": "text",
+        "read": true,
+        "write": false,
+        "def": ""
+      },
+      "native": {}
+    },
+    {
+      "_id": "info.timeZone",
+      "type": "state",
+      "common": {
+        "name": "Time zone the timers compute in",
         "type": "string",
         "role": "text",
         "read": true,
