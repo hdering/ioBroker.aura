@@ -1358,6 +1358,9 @@ class Aura extends utils.Adapter {
             }
             this._ingestTimerState(id, state.val);
             if (id.endsWith('.config')) this._automationRegistry?.schedule();
+            // Created, edited or switched on during a range that follows its condition (#1122).
+            const live = id.match(/\.timers\.([^.]+)\.(config|enabled)$/);
+            if (live) this._timerScheduleAdopt(live[1]);
             return;
         }
 
@@ -5901,6 +5904,8 @@ class Aura extends utils.Adapter {
         this._timerReapplyEnsured = new Map(); // widgetId → Promise<boolean>: reapply/lastRun/nextRun exist (#872, #1073)
         this._timerNextWritten = new Map(); // widgetId → nextRun value last written (#1073)
         this._timerNextSoon = new Map(); // widgetId → pending nextRun refresh after a config change
+        this._timerAdoptSoon = new Map(); // widgetId → pending take-over of running ranges after a change (#1122)
+        this._timerSkippedStarts = new Set(); // `${widgetId}:${eventId}:${ts}` range starts skipped by skipNext (#1122)
         this._timerWatch = new Map(); // widgetId → events still watching their condition (#1107, lib/timerWatch.js)
         this._timerWatchDps = new Map(); // widgetId → condition datapoints subscribed for them
         this._timerLastDay = this._currentDayKey();
@@ -6320,6 +6325,70 @@ class Aura extends utils.Adapter {
                 );
             }, 1000),
         );
+    }
+
+    /**
+     * Take over running ranges after a change (#1122), debounced like the nextRun
+     * refresh: the widget republishes its config on every edit.
+     */
+    _timerScheduleAdopt(widgetId) {
+        if (!this._timerAdoptSoon) return;
+        const timers = adapterTimers(this);
+        timers.clearTimeout(this._timerAdoptSoon.get(widgetId));
+        this._timerAdoptSoon.set(
+            widgetId,
+            timers.setTimeout(() => {
+                this._timerAdoptSoon.delete(widgetId);
+                this._timerAdoptRunningRanges(widgetId).catch((e) =>
+                    this.log.warn(`[timers] running range not taken over (${widgetId}): ${e.message}`),
+                );
+            }, 1500),
+        );
+    }
+
+    /**
+     * A range that follows its condition (#1107) and runs right now, but nobody follows
+     * it: the event was created or edited after its start, or the timer was switched
+     * on during it (#1122). The scheduler only acts on a start inside its tick window,
+     * so such a range used to wait for its next start — "sunset to sunrise" created at
+     * 18:00 did nothing until the next evening. It now follows from here, as if its
+     * start had found the condition not met: met now = switched on, else nothing written.
+     * A start left out with "skip next write" stays left out.
+     */
+    async _timerAdoptRunningRanges(widgetId) {
+        const entry = this._timerState.get(widgetId);
+        const payload = entry?.payload;
+        if (!entry || !entry.enabled || !payload || !Array.isArray(payload.events)) return;
+        const nowMs = Date.now();
+        if (this._timerPauseEnd(entry, nowMs)) return;
+        if (!timerHasWork(payload, this._timerTargets(payload))) return;
+        const holidays = await this._resolveSpecialDays(payload.holidaysDp);
+        const vacation = await this._resolveSpecialDays(payload.vacationDp);
+        const exc = activeException(payload, holidays, vacation, this._currentDayKey(new Date(nowMs)));
+        const astroAt = this._timerAstroAt();
+        let adopted = 0;
+        for (const ev of payload.events) {
+            if (!ev || !ev.enabled || !ev.trigger) continue;
+            if (ev.trigger.kind !== 'range' && ev.trigger.kind !== 'dailyRange') continue;
+            if (suppressedByException(ev, exc)) continue;
+            if (watchMode(ev, auraShared.timerEventHasConditions(ev, payload)) !== 'follow') continue;
+            const sig = triggerSig(ev);
+            if (this._timerWatchList(widgetId).some((w) => w.eventId === ev.id && w.sig === sig)) continue;
+            // The event's own last write: its start (range running) or its end (range over).
+            const last = lastDueWrite({ ...payload, events: [ev] }, new Date(nowMs), holidays, vacation, astroAt);
+            if (!last || last.invert) continue;
+            const toTs = rangeEndAfter(ev, last.ts, astroAt);
+            if (!(toTs > nowMs)) continue;
+            if (this._timerSkippedStarts?.has(`${widgetId}:${ev.id}:${last.ts}`)) continue;
+            this.log.debug(
+                `[timers] ${payload.title || widgetId}: ${ev.label || ev.id} — range running, follows its condition from now`,
+            );
+            await this._timerWatchQueue(() =>
+                this._timerWatchAdd(widgetId, ev, 'follow', last.ts, toTs, { on: false }),
+            );
+            adopted++;
+        }
+        if (adopted) await this._timerWatchRun(widgetId);
     }
 
     /**
@@ -7049,6 +7118,10 @@ class Aura extends utils.Adapter {
         if (dayKey !== this._timerLastDay) {
             this._timerFired.clear();
             this._timerLastDay = dayKey;
+            // Kept across midnight — a range runs into the next day — but not for ever.
+            for (const k of this._timerSkippedStarts || []) {
+                if (Number(k.split(':').pop()) < now.getTime() - 8 * 86400000) this._timerSkippedStarts.delete(k);
+            }
         }
         // The window starts where the previous tick ended: setInterval drifts a few ms
         // per tick (more under load), and a fixed now - tick window left those ms
@@ -7272,6 +7345,8 @@ class Aura extends utils.Adapter {
                 // "Skip next write" of the Schaltzentrale (#1096): this one is left out, once.
                 if (skipMatches(entry.skip, ev.id, c.ts, c.invert)) {
                     this._timerFired.add(c.key);
+                    // A skipped range start is not taken over later either (#1122).
+                    if (!c.invert) this._timerSkippedStarts?.add(`${widgetId}:${ev.id}:${c.ts}`);
                     entry.skip = null;
                     this.log.debug(`[timers] ${payload.title || widgetId}: ${ev.label || ev.id} skipped`);
                     await this.setStateAsync(`timers.${widgetId}.skipNext`, '', true).catch(() => {});
@@ -9050,6 +9125,8 @@ class Aura extends utils.Adapter {
                 this._timerNextWritten?.delete(widgetId);
                 adapterTimers(this).clearTimeout(this._timerNextSoon?.get(widgetId));
                 this._timerNextSoon?.delete(widgetId);
+                adapterTimers(this).clearTimeout(this._timerAdoptSoon?.get(widgetId));
+                this._timerAdoptSoon?.delete(widgetId);
                 this._staggerWriter?.cancel(`timer:${widgetId}`);
                 this.log.info(`[timers] deleteTimer ${base} → ${JSON.stringify(results)}`);
                 reply({ ok: true, results });

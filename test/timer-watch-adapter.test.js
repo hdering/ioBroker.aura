@@ -436,6 +436,74 @@ const json = (v) => (v ? JSON.parse(v) : null);
         ]);
     });
 
+    // ── a range created or switched on while it runs (#1122) ──────────────────
+    const SUNSET = { kind: 'astro', event: 'sunset', offsetMin: 0 };
+    const SUNRISE = { kind: 'astro', event: 'sunrise', offsetMin: 0 };
+    const nightCtx = (home) => {
+        const ctx = makeAdapter(
+            { allowEventConditions: true, events: [daily({ clauses: [HOME], follow: true }, SUNSET, SUNRISE)] },
+            { 'x.0.home': home },
+        );
+        sun(ctx.a);
+        ctx.a._timerSkippedStarts = new Set();
+        return ctx;
+    };
+
+    await test('created after sunset: follows its condition from now, the end switches back', async () => {
+        clock = at(20, 0);
+        const ctx = nightCtx(true);
+        await ctx.a._timerAdoptRunningRanges('w1');
+        await ctx.a._timerWatchChain;
+        assert.deepStrictEqual(ctx.writes, ['20:00 x.0.light=true'], 'on at once, not at the next sunset');
+        await runUntilTs(ctx.a, at(7, 40, 15));
+        assert.deepStrictEqual(ctx.writes, ['20:00 x.0.light=true', '07:30 x.0.light=false']);
+    });
+
+    await test('created after sunset, condition not met: waits for it within the range', async () => {
+        clock = at(20, 0);
+        const ctx = nightCtx(false);
+        await ctx.a._timerAdoptRunningRanges('w1');
+        await ctx.a._timerWatchChain;
+        assert.deepStrictEqual(ctx.writes, []);
+        await change(ctx, 'x.0.home', true, 21, 0);
+        assert.deepStrictEqual(ctx.writes, ['21:00 x.0.light=true']);
+    });
+
+    await test('outside the range, already followed or switched off: nothing taken over', async () => {
+        clock = at(12, 0);
+        let ctx = nightCtx(true);
+        await ctx.a._timerAdoptRunningRanges('w1');
+        assert.strictEqual(ctx.a._timerWatchList('w1').length, 0, 'not running at noon');
+
+        clock = at(16, 59);
+        ctx = nightCtx(true);
+        await runUntilTs(ctx.a, at(17, 1));
+        await ctx.a._timerAdoptRunningRanges('w1');
+        await ctx.a._timerWatchChain;
+        assert.deepStrictEqual(ctx.writes, ['17:00 x.0.light=true'], 'started normally: no second write');
+        assert.strictEqual(ctx.a._timerWatchList('w1').length, 1);
+
+        clock = at(20, 0);
+        ctx = nightCtx(true);
+        ctx.a._ingestTimerState('aura.0.timers.w1.enabled', false);
+        await ctx.a._timerAdoptRunningRanges('w1');
+        assert.deepStrictEqual(ctx.writes, [], 'timer switched off');
+    });
+
+    await test('a start skipped with "skip next write" is not taken over', async () => {
+        clock = at(16, 59);
+        const ctx = nightCtx(true);
+        ctx.a._ingestTimerState(
+            'aura.0.timers.w1.skipNext',
+            JSON.stringify({ eventId: 'd1', ts: at(17, 0), source: 'event' }),
+        );
+        await runUntilTs(ctx.a, at(20, 0));
+        await ctx.a._timerAdoptRunningRanges('w1');
+        await ctx.a._timerWatchChain;
+        assert.deepStrictEqual(ctx.writes, []);
+        assert.strictEqual(ctx.a._timerWatchList('w1').length, 0);
+    });
+
     await test('without catch-up or follow nothing is watched', async () => {
         const ctx = makeAdapter(
             { allowEventConditions: true, events: [event('e1', 10, 5, { clauses: [HOME] })] },
