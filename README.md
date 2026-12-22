@@ -171,6 +171,29 @@ So the path of any release is: `-nextN` test build → **Latest** (published, on
 
 _Older releases: see [CHANGELOG_OLD.md](CHANGELOG_OLD.md)._
 
+### 1.27.0 (2026-12-22)
+- 🌟 **New feature:** Timer - daily period from a time or sun event to a time or sun event, e.g. sunset to sunrise; a period that follows its condition can keep the target on for an off delay (light on motion at night) ([#1117](https://github.com/hdering/ioBroker.aura/issues/1117))
+- 🌟 **New feature:** Chart (advanced) - energy bars from a power value: with the consumption aggregation a series can read a datapoint in W and shows kWh per hour, day, week or month; works in formula series too, e.g. battery efficiency per month ([#1093](https://github.com/hdering/ioBroker.aura/issues/1093))
+- 🐛 **Bug fix:** Automation hub - the dialogs of a timer or countdown edited in the hub (new event, special days, duration) opened behind the editor and could not be used ([#1118](https://github.com/hdering/ioBroker.aura/issues/1118))
+- 🌟 **New feature:** Fill tab - new option "Keep edge margin": the widget keeps the margin the other tabs have around their widgets instead of running edge to edge up to the menu, adjustable in px; also in fullscreen popups ([#1119](https://github.com/hdering/ioBroker.aura/issues/1119))
+- 🐛 **Bug fix:** Timer, countdown and announcement actions are now logged at debug level instead of info, so routine switching no longer fills the log
+- 🐛 **Bug fix:** Batteries - X-Sense detectors (xsense adapter) are now recognised by their model, so their battery type is filled in automatically; each detector is its own device instead of all of them being grouped under the base station ([#1120](https://github.com/hdering/ioBroker.aura/issues/1120))
+- 🌟 **New feature:** Map - a track from the history can now come from two separate datapoints for latitude and longitude (places, Life360, vehicle adapters), no helper script needed; values written within 2 s make one point, and a value that did not change keeps its last reading ([#1121](https://github.com/hdering/ioBroker.aura/issues/1121))
+- 🌟 **New feature:** Energy flow (evcc) - works without evcc from any meter: with no house consumption datapoint the widget calculates it from PV, grid and battery minus the charging points, e.g. for a Shelly 3EM that only measures the grid ([#629](https://github.com/hdering/ioBroker.aura/issues/629))
+- 🌟 **New feature:** Distribution chart (energiebilanz) - new entry option Sign: only the positive or only the negative part of a signed power value, so one grid or battery datapoint gives import and export or discharge and charge as separate segments
+- 🌟 **New feature:** List - new option "Rows as boxes" for the standard layout: every row becomes a rounded box with its icon in a circle, and the boxes share the widget's height - a compact status panel like energy manager / optimiser / battery
+- 🌟 **New feature:** Energy flow (evcc) - new layout "Flow with consumers": the house in the middle, PV, grid and battery around it, charging points and your own metered consumers below, with running dots and state-of-charge rings; the charging point cards below can be switched off. The "Flow only" layout stays as it was
+- 🌟 **New feature:** New widget "Energy flow" - the house in the middle and any number of nodes around it (PV, grid, battery, consumers), each a power datapoint on a side of your choice, ordered by the list, with state-of-charge rings and optional daily values; works with any adapter and can take its nodes over from evcc (incl. charging points) or another detected energy adapter; the diagram can be placed at the top, centre or bottom of the tile and left, centre or right (or spread over the full width)
+- 🌟 **New feature:** Status overview - new layout "Columns": compact rows side by side, one counter per category; tapping a light switches it off, "All off" switches off all of them
+- 🌟 **New feature:** Status overview - new layout "Big figure": the number of hints as one large figure, e.g. for weak batteries
+- 🌟 **New feature:** The evcc widget is now called "evcc - Charging & energy" in the widget catalog, so it no longer mixes up with the new "Energy flow" widget
+- 🐛 **Bug fix:** Timer - times are now computed in a configurable time zone (instance settings "Time zone"); a server running in UTC (e.g. Docker) ended a range "until 23:00" at midnight local time. The event dialog warns when the adapter and the device use different time zones and adopts the device's zone with one click ([#1124](https://github.com/hdering/ioBroker.aura/issues/1124))
+- 🌟 **New feature:** Control center - timer rows now show the last and the next switching with value and reason, plus the current state of the switched datapoint; every field (type icon, state, last/next switching, reason, place) can be switched on or off ([#1122](https://github.com/hdering/ioBroker.aura/issues/1122))
+- 🐛 **Bug fix:** Timer - a range that follows its condition (e.g. sunset to sunrise) now takes effect at once when it is created, edited or switched on while it is running, instead of waiting for its next start ([#1122](https://github.com/hdering/ioBroker.aura/issues/1122))
+- 🌟 **New feature:** Page assistant - new template "Energy flow" in the Energy group, laid out like the energy overview from the forum: on the left the power bar over current production/consumption and today's balance, the power curve below; on the right the energy flow around the house and - with evcc - a car card (picture, charge level, range) next to boxes for optimisation and home battery; it takes PV, grid, house and battery from any adapter (evcc, Shelly 3EM, inverter scripts), each asked only once ([#1089](https://github.com/hdering/ioBroker.aura/issues/1089))
+- 🌟 **New feature:** Page assistant - every datapoint in step 2 now has a short line saying what it should be: a power value with its unit and signs (grid + import / - feed-in, battery + discharging / - charging), a meter reading that only counts up and what AURA computes from it, the kind of device or the adapter; templates can give their own text ([#1089](https://github.com/hdering/ioBroker.aura/issues/1089))
+
+
 ### 1.26.3 (2026-12-19)
 - 🌟 **New feature:** Section menu - the sidebar width can now be set freely (previously at least 120 px)
 - 🌟 **New feature:** Timer - an event skipped for its condition can catch up: it waits for a set time or until a given time and switches as soon as the condition is met; a period can follow its condition and switch off and on again with it ([#1107](https://github.com/hdering/ioBroker.aura/issues/1107))
@@ -306,13 +329,6 @@ _Older releases: see [CHANGELOG_OLD.md](CHANGELOG_OLD.md)._
 - 🌟 **New feature:** The ioBroker admin shows where the dashboards use a state - in the object browser and before it is deleted (message `getStateUsages`)
 
 
-### 1.22.0 (2026-12-11)
-- 🌟 **New feature:** Editor - new "Add device" assistant (beta, detection still in progress - feedback in ): pick a device from ioBroker (filter by room, function or name), Aura detects what it can do from the roles of its datapoints (ioBroker type-detector) and inserts it as one finished tile with all datapoints filled in - side values such as humidity go into the header, a window contact becomes the window badge; readings can also go into the header and further switches into the status row ("One widget"), or every part becomes a tile of its own ("Separate widgets"); devices with several equal functions (e.g. two relays) start as a group. The device list is cached for the session and reloaded with "Refresh". Homematic devices are recognised by their channel types: floor heating valves show as read-only sensors named after their channel, window handles and water sensors are found, the CCU virtual keys and service values are left out ([#1098](https://github.com/hdering/ioBroker.aura/issues/1098), [#1089](https://github.com/hdering/ioBroker.aura/issues/1089))
-- 🐛 **Bug fix:** Overview - "widget references to missing DPs" no longer lists separator rows of a list (`divider:1`), and a URL typed into a datapoint field (e.g. a chip's write DP) is shown as "URL instead of a datapoint" rather than as a missing datapoint
-- 🐛 **Bug fix:** Datapoint picker - when a search only matches states of inactive instances (adapter disabled or not marked enabled), the empty list now says how many matches are hidden and in which instances, with a button to show them, instead of just "No results"
-- 🌟 **New feature:** Door lock - new preset "Nuki (nuki-extended)": "Detect device" fills in lock state, commands (`_ACTION`), battery level, last action and, if a Nuki door sensor is paired, the door contact; the "last action" line now shows the name of a numeric value (e.g. "Open" instead of "3"), and battery percentages found by the detection now warn when low ([#1092](https://github.com/hdering/ioBroker.aura/issues/1092))
-
-
 ## License
 
 MIT License
@@ -324,6 +340,7 @@ Permission is hereby granted, free of charge, to any person obtaining a copy of 
 The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
 
 
 
