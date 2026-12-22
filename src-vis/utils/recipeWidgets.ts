@@ -1075,6 +1075,7 @@ function energyFlowPiece(
                 showIcon: false,
                 powerUnit: 'auto',
                 sizeScale: 1.2,
+                diagramVAlign: 'center',
                 nodes,
                 ...(by.home ? { homePowerDatapoint: by.home } : {}),
             },

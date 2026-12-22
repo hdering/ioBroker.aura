@@ -111,6 +111,7 @@ eq(
     ],
 );
 eq('flow: house from its own state', flow.options.homePowerDatapoint, 'evcc.0.status.homePower');
+eq('flow: diagram in the middle of the tile', flow.options.diagramVAlign, 'center');
 
 const [live, balance] = byType(page, 'energiebilanz');
 eq('live: titles', [live.title, balance.title], ['Aktuelle Daten', 'Energiebilanz']);
