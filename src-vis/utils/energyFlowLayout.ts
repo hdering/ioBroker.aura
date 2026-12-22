@@ -136,6 +136,13 @@ export function reversePath(points: [number, number][], r: number): string {
  * Places `nodes` around the house in a box `width` wide. The text heights in the
  * boxes are at k = 1; the renderer multiplies them by the returned `k`.
  */
+/** Width the diagram needs at k = 1: wider only spreads the nodes, narrower shrinks it. */
+export function flowNaturalWidth(nodes: Pick<FlowNodeBox, 'side'>[], base: FlowGeometry = BASE_GEOMETRY): number {
+    const count = (side: FlowSide) => nodes.filter((n) => n.side === side).length;
+    const sideW = count('left') || count('right') ? base.cellW + 2 * base.busGap : base.busGap;
+    return Math.max(count('top') * base.cellW, count('bottom') * base.cellW, 2 * (base.houseR + sideW), 1);
+}
+
 export function layoutFlow(nodes: FlowNodeBox[], width: number, base: FlowGeometry = BASE_GEOMETRY): FlowLayout {
     const by = (side: FlowSide) => nodes.filter((n) => n.side === side);
     const top = by('top');
@@ -144,8 +151,7 @@ export function layoutFlow(nodes: FlowNodeBox[], width: number, base: FlowGeomet
     const right = by('right');
 
     // ── how wide it has to be at k = 1 ──
-    const sideW = left.length || right.length ? base.cellW + 2 * base.busGap : base.busGap;
-    const need = Math.max(top.length * base.cellW, bottom.length * base.cellW, 2 * (base.houseR + sideW), 1);
+    const need = flowNaturalWidth(nodes, base);
     const W = Math.max(1, width);
     const k = Math.min(1, W / need);
     const g = scaleGeometry(base, k);

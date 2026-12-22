@@ -14902,6 +14902,27 @@
         "transparent"
       ],
       "options": {
+        "diagramHAlign": {
+          "type": "string",
+          "enum": [
+            "stretch",
+            "left",
+            "center",
+            "right"
+          ],
+          "default": "stretch",
+          "description": "Horizontale Position: \"stretch\" (Standard) verteilt die Knoten über die ganze Breite; left/center/right halten das Diagramm auf seiner natürlichen Breite und setzen es links, mittig oder rechts."
+        },
+        "diagramVAlign": {
+          "type": "string",
+          "enum": [
+            "top",
+            "center",
+            "bottom"
+          ],
+          "default": "top",
+          "description": "Vertikale Position des Diagramms in einer Kachel, die höher ist als das Diagramm: oben (Standard), mittig oder unten."
+        },
         "homeEnergyDatapoint": {
           "type": "string",
           "description": "Tageszähler des Hausverbrauchs (Wh/kWh), unter dem Wert im Haus.",

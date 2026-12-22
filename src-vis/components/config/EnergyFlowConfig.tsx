@@ -571,6 +571,43 @@ export function EnergyFlowConfig({
                             className="aura-energyflow-size w-full"
                         />
                     </div>
+                    <div className="grid grid-cols-2 gap-2">
+                        <div>
+                            <label className={labelCls} style={labelSty}>
+                                {t('energyflow.vAlign')}
+                            </label>
+                            <select
+                                value={(o.diagramVAlign as string) ?? 'top'}
+                                onChange={(e) =>
+                                    set({ diagramVAlign: e.target.value === 'top' ? undefined : e.target.value })
+                                }
+                                className={`aura-energyflow-valign ${inputCls}`}
+                                style={inputSty}
+                            >
+                                <option value="top">{t('energyflow.align.top')}</option>
+                                <option value="center">{t('energyflow.align.center')}</option>
+                                <option value="bottom">{t('energyflow.align.bottom')}</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label className={labelCls} style={labelSty}>
+                                {t('energyflow.hAlign')}
+                            </label>
+                            <select
+                                value={(o.diagramHAlign as string) ?? 'stretch'}
+                                onChange={(e) =>
+                                    set({ diagramHAlign: e.target.value === 'stretch' ? undefined : e.target.value })
+                                }
+                                className={`aura-energyflow-halign ${inputCls}`}
+                                style={inputSty}
+                            >
+                                <option value="stretch">{t('energyflow.align.stretch')}</option>
+                                <option value="left">{t('energyflow.align.left')}</option>
+                                <option value="center">{t('energyflow.align.center')}</option>
+                                <option value="right">{t('energyflow.align.right')}</option>
+                            </select>
+                        </div>
+                    </div>
                 </div>
             </ConfigSection>
             {open && (

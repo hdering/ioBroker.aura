@@ -188,6 +188,44 @@ const read = (id) =>
     check('empty: hint instead of a diagram', !!e.empty && e.house === null, e.empty);
 }
 
+// ── position of the diagram in the tile ─────────────────────────────────────
+{
+    const small = [
+        { id: 'pv', role: 'source', label: 'PV', powerDatapoint: 'd.pv' },
+        { id: 'grid', role: 'grid', label: 'Netz', powerDatapoint: 'd.grid' },
+    ];
+    // Free room around the diagram: left/right/top/bottom gap to the widget's content box.
+    const place = (id) =>
+        page.evaluate((id) => {
+            // Inner box: the scroller keeps a scrollbar gutter on the right.
+            const el = document.querySelector(`.aura-widget-${id} .aura-widget-row`);
+            const o = el.getBoundingClientRect();
+            const left = o.left + el.clientLeft;
+            const box = {
+                left,
+                right: left + el.clientWidth,
+                top: o.top,
+                bottom: o.top + el.clientTop + el.clientHeight,
+            };
+            const d = document.querySelector(`.aura-widget-${id} .aura-evcc-flow`).getBoundingClientRect();
+            return {
+                l: Math.round(d.left - box.left),
+                r: Math.round(box.right - d.right),
+                t: Math.round(d.top - box.top),
+                b: Math.round(box.bottom - d.bottom),
+            };
+        }, id);
+    const def = await place(await show({ nodes: small }));
+    check('position default: full width', def.l <= 1 && def.r <= 1, JSON.stringify(def));
+    check('position default: top', def.b > 50 && def.t < def.b, JSON.stringify(def));
+    const bl = await place(await show({ nodes: small, diagramVAlign: 'bottom', diagramHAlign: 'left' }));
+    check('position bottom-left', bl.b <= 1 && bl.l <= 1 && bl.r > 50 && bl.t > 50, JSON.stringify(bl));
+    const cc = await place(await show({ nodes: small, diagramVAlign: 'center', diagramHAlign: 'center' }));
+    check('position centre', Math.abs(cc.l - cc.r) <= 2 && cc.l > 50 && cc.t > 20 && cc.b > 20, JSON.stringify(cc));
+    const tr = await place(await show({ nodes: small, diagramHAlign: 'right' }));
+    check('position right', tr.r <= 1 && tr.l > 50, JSON.stringify(tr));
+}
+
 // ── settings: popup, add node, role/side, order ─────────────────────────────
 const openEdit = async () => {
     await page.locator('.aura-edit-chrome button').first().click();

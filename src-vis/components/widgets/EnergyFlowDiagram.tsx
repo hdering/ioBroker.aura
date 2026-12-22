@@ -2,7 +2,14 @@ import { useEffect, useMemo, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { BatteryMedium, Car, Flame, Home, Plug, Sun, UtilityPole } from 'lucide-react';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
-import { BASE_GEOMETRY, layoutFlow, reversePath, type FlowNodeBox, type FlowSide } from '../../utils/energyFlowLayout';
+import {
+    BASE_GEOMETRY,
+    flowNaturalWidth,
+    layoutFlow,
+    reversePath,
+    type FlowNodeBox,
+    type FlowSide,
+} from '../../utils/energyFlowLayout';
 
 /**
  * Rail-style energy flow (energy-flow widget; evcc widget layout `rail` and the
@@ -39,6 +46,11 @@ export interface EnergyFlowDiagramProps {
     fmt: (w: number) => string;
     /** Size factor (flowScale × auto scale × font scale). */
     scale?: number;
+    /**
+     * Horizontal place: 'stretch' (default) spreads the nodes over the full width;
+     * left/center/right keep the diagram at its natural width and place it.
+     */
+    align?: 'stretch' | 'left' | 'center' | 'right';
 }
 
 // Text metrics at scale 1 — the layout reserves exactly this much room.
@@ -137,7 +149,7 @@ function Ring({ pct, color, size, width }: { pct: number; color: string; size: n
     );
 }
 
-export function EnergyFlowDiagram({ nodes, house, fmt, scale = 1 }: EnergyFlowDiagramProps) {
+export function EnergyFlowDiagram({ nodes, house, fmt, scale = 1, align = 'stretch' }: EnergyFlowDiagramProps) {
     const [node, setNode] = useState<HTMLDivElement | null>(null);
     const [width, setWidth] = useState(0);
     useEffect(() => {
@@ -168,6 +180,16 @@ export function EnergyFlowDiagram({ nodes, house, fmt, scale = 1 }: EnergyFlowDi
         return layoutFlow(boxes, width || 280, base);
     }, [nodes, width, s]);
 
+    const placed: CSSProperties =
+        align === 'stretch'
+            ? {}
+            : {
+                  // The geometry is linear in s, so is the width it needs.
+                  maxWidth: Math.ceil(flowNaturalWidth(nodes) * s),
+                  marginLeft: align === 'left' ? undefined : 'auto',
+                  marginRight: align === 'right' ? undefined : 'auto',
+              };
+
     const k = layout.k * s; // every text size and stroke below
     const g = layout.geometry;
     const byKey = new Map(layout.nodes.map((p) => [p.key, p]));
@@ -176,7 +198,7 @@ export function EnergyFlowDiagram({ nodes, house, fmt, scale = 1 }: EnergyFlowDi
         <div
             ref={setNode}
             className="aura-evcc-flow relative w-full"
-            style={{ height: layout.height, minWidth: 0 }}
+            style={{ height: layout.height, minWidth: 0, ...placed }}
             data-flow-k={layout.k.toFixed(3)}
         >
             <svg

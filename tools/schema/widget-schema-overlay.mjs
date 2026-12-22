@@ -2966,6 +2966,20 @@ export const WIDGET_OPTION_NOTES = {
             description: 'Einheit aller Leistungswerte: "kW" (Standard), "W" oder "auto" (unter 1000 W in Watt).',
         },
         sizeScale: { description: 'Skaliert das ganze Diagramm (Standard 1).' },
+        diagramVAlign: {
+            type: 'string',
+            enum: ['top', 'center', 'bottom'],
+            default: 'top',
+            description:
+                'Vertikale Position des Diagramms in einer Kachel, die höher ist als das Diagramm: oben (Standard), mittig oder unten.',
+        },
+        diagramHAlign: {
+            type: 'string',
+            enum: ['stretch', 'left', 'center', 'right'],
+            default: 'stretch',
+            description:
+                'Horizontale Position: "stretch" (Standard) verteilt die Knoten über die ganze Breite; left/center/right halten das Diagramm auf seiner natürlichen Breite und setzen es links, mittig oder rechts.',
+        },
     },
     evcc: {
         evccPrefix: { description: 'Objektpfad der evcc-Instanz, z. B. "evcc.0".' },

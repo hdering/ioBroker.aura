@@ -70,6 +70,8 @@ export function EnergyFlowWidget({ config }: WidgetProps) {
     const fmt = (w: number) => formatPower(w, unit);
     const homeDp = trimRef(o.homePowerDatapoint as string | undefined);
     const homeEnergyDp = trimRef(o.homeEnergyDatapoint as string | undefined);
+    const vAlign = (o.diagramVAlign as 'top' | 'center' | 'bottom' | undefined) ?? 'top';
+    const hAlign = (o.diagramHAlign as 'stretch' | 'left' | 'center' | 'right' | undefined) ?? 'stretch';
 
     const [box, setBox] = useState<HTMLDivElement | null>(null);
     const scale = ((o.sizeScale as number) ?? 1) * useCssFontScale(box);
@@ -196,12 +198,21 @@ export function EnergyFlowWidget({ config }: WidgetProps) {
                     {t('energyflow.empty')}
                 </p>
             ) : (
-                <div className="shrink-0">
+                // Auto margins, not justify-content: a diagram taller than the tile
+                // still scrolls from its top instead of being cut off above.
+                <div
+                    className="aura-energyflow-diagram shrink-0"
+                    style={{
+                        marginTop: vAlign === 'top' ? undefined : 'auto',
+                        marginBottom: vAlign === 'bottom' ? undefined : 'auto',
+                    }}
+                >
                     <EnergyFlowDiagram
                         nodes={views}
                         house={{ power: Math.max(0, homeW), lines: energyLine(homeEnergyDp) }}
                         fmt={fmt}
                         scale={scale}
+                        align={hAlign}
                     />
                 </div>
             )}
