@@ -323,6 +323,7 @@ import { TrashScheduleConfig } from '../widgets/TrashScheduleWidget';
 import { getWidgetMap } from '../widgets/widgetMap';
 import { PROBE_SKIP_TYPES, ProbeBox, useIsProbe } from '../../utils/probeContext';
 import { MirrorConfig } from '../config/MirrorConfig';
+import { PaybackLinkMarker } from '../widgets/PaybackLinkMarker';
 import { WidgetSizeSection } from '../config/WidgetSizeSection';
 import { BackgroundImageField } from '../config/BackgroundImageField';
 import { BackgroundImageLayer, BG_IMAGE_HOST_STYLE } from '../common/BackgroundImageLayer';
@@ -9072,6 +9073,9 @@ function WidgetFrameInner({
                     <span className="truncate">{mirrorBadgeText}</span>
                 </div>
             )}
+
+            {/* Editor-only: which Amortisation tile is the data source and which read from it. */}
+            {editMode && config.type === 'payback' && <PaybackLinkMarker config={config} />}
 
             {isCollapsed ? (
                 // Folded (issue #676): only icon + title, mirroring the group's header

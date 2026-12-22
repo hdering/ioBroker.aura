@@ -67,6 +67,8 @@ Ein Tab mit dem Slug `active` bekäme über `.aura-tab-<slug>` ebenfalls `.aura-
 | `.aura-textwrap` | Karte mit aktivem Textumbruch (Option „Textumbruch") |
 | `.aura-devicecard-link` | Editor: farbiger Rahmen verknüpfter [Gerätekarten](../widgets/geraetekarte) |
 | `.aura-devicecard-badge` | Editor: Hinweis „Aufbau geteilt mit …“ auf dem Rahmen einer Gerätekarte |
+| `.aura-payback-link` | Editor: farbiger Rahmen eines Amortisations-Sets (durchgezogen = Datenquelle, gestrichelt = liest davon) |
+| `.aura-payback-badge` | Editor: Hinweis „Datenquelle für …“ bzw. „Daten von: …“ auf dem Rahmen |
 
 ## Kopfzeile des Widgets
 

@@ -3712,6 +3712,11 @@ export const de = {
     'payback.chart.estimated': 'teils geschätzt',
     'payback.chart.estimatedHint':
         'Nicht jeder Zähler wird in ioBroker aufgezeichnet (History, InfluxDB, SQL). Für diese Zähler ist die Kurve gleichmäßig verteilt; der Wert heute stimmt trotzdem.',
+    'payback.link.master': 'Datenquelle für {count} Kacheln',
+    'payback.link.masterOne': 'Datenquelle für 1 Kachel',
+    'payback.link.follower': 'Daten von: {title}',
+    'payback.link.untitled': 'Amortisation',
+    'payback.link.missing': 'Datenquelle fehlt',
     'payback.sourceMissing': 'Das Amortisations-Widget mit den Angaben wurde nicht gefunden.',
     'payback.kpi.start': 'Start',
     'payback.kpi.progress': 'Fortschritt',

@@ -3664,6 +3664,11 @@ export const en: Record<TranslationKey, string> = {
     'payback.chart.estimated': 'partly estimated',
     'payback.chart.estimatedHint':
         "Not every counter is recorded in ioBroker (History, InfluxDB, SQL). For those the curve is spread evenly; today's value is exact anyway.",
+    'payback.link.master': 'Data source for {count} tiles',
+    'payback.link.masterOne': 'Data source for 1 tile',
+    'payback.link.follower': 'Data from: {title}',
+    'payback.link.untitled': 'Amortisation',
+    'payback.link.missing': 'Data source missing',
     'payback.sourceMissing': 'The Amortisation widget with the details was not found.',
     'payback.kpi.start': 'Start',
     'payback.kpi.progress': 'Progress',
