@@ -1,7 +1,7 @@
 {
   "$meta": {
     "name": "AURA widget schema",
-    "auraVersion": "1.26.3",
+    "auraVersion": "1.27.0",
     "generator": "tools/schema/gen-widget-schema.mjs",
     "purpose": "Describes every AURA widget type so a JSON widget/tab config can be generated and pasted into the dashboard editor (\"Widget importieren\").",
     "usage": [
@@ -367,6 +367,10 @@
       "type": "number",
       "description": "Eigener Innenabstand der Karte links und rechts in px (0–64). Leer = Innenabstand des Layouts. Ändert die Höhe nicht, nur die nutzbare Breite. Wirkungslos bei denselben Typen wie paddingY."
     },
+    "textSize": {
+      "type": "number",
+      "description": "Eigene Schriftgröße dieses Widgets in px (8–28): Größe des normalen Texts, alle anderen Texte der Karte samt Titel und Werten wachsen/schrumpfen im selben Verhältnis (12 = alles um 12/14 kleiner). Leer = 14. Die Schriftskalierung von Layout/Bereich wirkt zusätzlich; Symbole, Schalter und Innenabstand bleiben gleich. Für ein Widget, dessen Text zu groß oder zu klein ist, ohne die Schrift global zu ändern. aura_measure rechnet sie mit. Auf einer Gruppe gilt sie für alle Kinder. Nicht bei payback: das hat eigene Größen je Element (percentFontSize, valueFontSize, totalFontSize, dateFontSize, detailFontSize, labelFontSize)."
+    },
     "styleOverride": {
       "type": "object",
       "description": "CSS-Variablen nur für dieses Widget, z. B. { \"--accent\": \"#f00\" }."
@@ -532,6 +536,10 @@
       "type": "string",
       "ref": "NumberFormat",
       "description": "Tausender-/Dezimaltrennzeichen. Ohne Angabe gilt die globale Einstellung."
+    },
+    "valueFontSize": {
+      "type": "number",
+      "description": "Schriftgröße des Werts in px. 0 = automatisch."
     },
     "batteryLowValues": {
       "type": "string",
@@ -1557,7 +1565,7 @@
           "type": "string",
           "ref": "WidgetHeaderSource",
           "required": true,
-          "description": "'dp' = datapoint below, 'widget' = widgetValue, 'text' = text with bindings, 'action' = the click-action icon (replaces the corner button)"
+          "description": "'dp' = datapoint below, 'widget' = widgetValue, 'text' = text with bindings, 'action' = the click-action icon (replaces the corner button), 'button' = a labelled button the widget offers (see button)"
         },
         "slot": {
           "type": "string",
@@ -1593,7 +1601,12 @@
         },
         "widgetValue": {
           "type": "string",
-          "description": "source 'widget': 'main' (the widget's own datapoint, with its unit, decimals and value factor); static/dynamic list: 'list:sum' | 'list:avg' | 'list:min' | 'list:max' | 'list:count' | 'list:active' over all entries; thermostat: 'thermo:actual'; room climate: 'climate:target' | 'climate:humidity' | 'climate:pressure' | 'metric:<metrics[].id>' (readings with a datapoint); layout 'custom': 'cell:<index>' (row-major cell with dpId); status overview (live layouts): 'status:hints' | 'status:devices' overall and 'status:<battery|window|light|unreach|alarm>:hints|devices' per category — counted by the widget body, so a widget folded since loading shows them only after it was opened once."
+          "description": "source 'widget': 'main' (the widget's own datapoint, with its unit, decimals and value factor); static/dynamic list: 'list:sum' | 'list:avg' | 'list:min' | 'list:max' | 'list:count' | 'list:active' over all entries; thermostat: 'thermo:actual'; room climate: 'climate:target' | 'climate:humidity' | 'climate:pressure' | 'metric:<metrics[].id>' (readings with a datapoint); layout 'custom': 'cell:<index>' (row-major cell with dpId); status overview (live layouts): 'status:hints' | 'status:devices' overall and 'status:<battery|window|light|unreach|alarm>:hints|devices' per category, the short text 'status:<category>:summary' (\"5 Lichter an\", hidden at 0) — counted by the widget body, so a widget folded since loading shows them only after it was opened once."
+        },
+        "button": {
+          "type": "string",
+          "ref": "WidgetHeaderButton",
+          "description": "source 'button': which button. 'lightsOff' = status overview layout 'columns' with lightTapOff, \"Alle aus\"; shown only while lights are on and the widget is open. The label is `text`, default \"Alle aus\"."
         },
         "text": {
           "type": "string",
@@ -1649,7 +1662,8 @@
         "dp",
         "widget",
         "text",
-        "action"
+        "action",
+        "button"
       ]
     },
     "WidgetHeaderSlot": {
@@ -1669,6 +1683,12 @@
         "always",
         "collapsed",
         "expanded"
+      ]
+    },
+    "WidgetHeaderButton": {
+      "type": "string",
+      "enum": [
+        "lightsOff"
       ]
     },
     "CustomGridDef": {
@@ -8130,6 +8150,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleColor",
         "titleRow",
         "titleSize",
@@ -8260,6 +8281,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleColor",
         "titleRow",
         "titleSize",
@@ -8404,6 +8426,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -8644,6 +8667,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleColor",
         "titleRow",
         "titleSize",
@@ -9009,6 +9033,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleColor",
         "titleRow",
         "titleSize",
@@ -9126,6 +9151,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -9753,6 +9779,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleColor",
         "titleRow",
         "titleSize",
@@ -10281,6 +10308,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -10469,6 +10497,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -10849,6 +10878,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -11103,6 +11133,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -11328,6 +11359,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -11498,6 +11530,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -11757,6 +11790,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -12057,6 +12091,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -12587,6 +12622,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -12849,6 +12885,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -13072,6 +13109,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -13190,6 +13228,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -13880,6 +13919,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -14050,6 +14090,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -14480,6 +14521,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -14494,6 +14536,11 @@
         "darkMode": {
           "type": "boolean",
           "default": true
+        },
+        "keepAlive": {
+          "type": "boolean",
+          "default": false,
+          "description": "Diagramm beim Tab- und Bereichswechsel geladen lassen. Aus: verborgen wird der Rahmen verworfen und beim Zurückkehren frisch geladen - sonst läuft das Diagramm auf jedem besuchten Tab weiter."
         },
         "presetId": {
           "type": "string",
@@ -14551,6 +14598,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleColor",
         "titleRow",
         "titleSize",
@@ -14895,6 +14943,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleColor",
         "titleRow",
         "titleSize",
@@ -15625,6 +15674,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -16132,6 +16182,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -16366,6 +16417,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -16553,6 +16605,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -16897,6 +16950,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -16905,6 +16959,7 @@
         "transparent",
         "unreachDp",
         "valueFactor",
+        "valueFontSize",
         "valueOffset",
         "windowDp",
         "windowOpenValues"
@@ -17043,10 +17098,6 @@
           "default": "",
           "description": "Einheit hinter dem Wert, z. B. \"°C\", \"%\", \"kWh\"."
         },
-        "valueFontSize": {
-          "type": "number",
-          "description": "Schriftgröße des Werts in px. 0 = automatisch."
-        },
         "windowColor": {
           "type": "string",
           "description": "Farbe des Fenster-Badges bei offenem Fenster. Leer = var(--badge-warn) (orange).",
@@ -17140,6 +17191,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -17302,6 +17354,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -17407,6 +17460,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -17641,6 +17695,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -17942,6 +17997,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -18041,6 +18097,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -18222,6 +18279,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -18424,6 +18482,7 @@
         "statusDp",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -18568,6 +18627,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -19088,6 +19148,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleColor",
         "titleRow",
         "titleSize",
@@ -19873,6 +19934,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -20089,6 +20151,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -20579,6 +20642,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleColor",
         "titleRow",
         "titleSize",
@@ -20708,6 +20772,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -21013,6 +21078,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleColor",
         "titleRow",
         "titleSize",
@@ -21494,6 +21560,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleColor",
         "titleRow",
         "titleSize",
@@ -21757,6 +21824,7 @@
         "showLastChange",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -21947,6 +22015,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleColor",
         "titleRow",
         "titleSize",
@@ -22065,6 +22134,7 @@
         "showLastChange",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleColor",
         "titleRow",
         "titleSize",
@@ -22155,6 +22225,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -22257,6 +22328,7 @@
         "showLastChange",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleColor",
         "titleRow",
         "titleSize",
@@ -22279,6 +22351,14 @@
         "currency": {
           "type": "string",
           "description": "Currency symbol. Default €."
+        },
+        "dateFontSize": {
+          "type": "number",
+          "description": "Schriftgröße der Datumszeile („bezahlt ca. …“, Jahr im Layout compact) in px (default/card/compact/history: 12; dial: wächst mit dem Ring). Leer = Größe des Layouts."
+        },
+        "detailFontSize": {
+          "type": "number",
+          "description": "Schriftgröße der Detailzeilen (Aufteilung, Energie, Rendite, Restbetrag, Extras) in px, Layouts default und card. Leer = 12."
         },
         "exportCorrection": {
           "type": "number",
@@ -22314,6 +22394,14 @@
         "headerDivider": {
           "type": "boolean",
           "description": "Trennlinie unter der Kopfzeile (Listen, Müllabfuhr, Kalender). Standard an; false blendet sie aus, der Platz bleibt."
+        },
+        "labelFontSize": {
+          "type": "number",
+          "description": "Schriftgröße der Beschriftungen und der Fußzeile im Layout minimal in px. Leer = 12."
+        },
+        "percentFontSize": {
+          "type": "number",
+          "description": "Schriftgröße der Prozentangabe in px (Layouts default, card, compact: Standard 14; dial: wächst mit dem Ring). Leer = Größe des Layouts."
         },
         "price": {
           "type": "number",
@@ -22407,9 +22495,17 @@
           "type": "string",
           "description": "Ausrichtung des Titels: left, center oder right."
         },
+        "totalFontSize": {
+          "type": "number",
+          "description": "Schriftgröße der Gesamtzeile „von … €“ in px (default/card: 12; dial: wächst mit dem Ring). Leer = Größe des Layouts."
+        },
         "track": {
           "type": "boolean",
           "description": "The adapter values every new kWh with the price of its moment (dynamic tariffs)."
+        },
+        "valueFontSize": {
+          "type": "number",
+          "description": "Schriftgröße des Betrags in px: bisher gespart (default/card: 24; dial: Zeile unter der Prozentzahl) bzw. der Einzelwert im Layout minimal (30). Leer = Größe des Layouts."
         },
         "yearlyCosts": {
           "type": "number",
@@ -22468,6 +22564,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleColor",
         "titleRow",
         "titleSize",
@@ -22562,6 +22659,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleColor",
         "titleRow",
         "titleSize",
@@ -23250,6 +23348,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -23687,6 +23786,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -23845,6 +23945,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -24405,6 +24506,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -24559,6 +24661,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -24797,11 +24900,26 @@
             "devices",
             "both"
           ],
-          "description": "Zahl neben einer Kategorie-Überschrift („Batterien 3“): \"hints\" (Standard) = Hinweise der Kategorie, \"devices\" = überwachte Geräte der Kategorie, \"both\" = „3 / 10“. Überschriften gibt es im Layout default sowie table/twoline ab zwei Kategorien. Dieselben Zahlen stehen als headerItems bereit: source \"widget\" mit widgetValue \"status:hints\" | \"status:devices\" | \"status:<battery|window|light|unreach|alarm|update>:hints|devices\", oder als Text-Platzhalter {hints} {devices} {battery_hints} {battery_devices} … Zeigt ein headerItem \"status:hints\" bzw. {hints}, entfällt der eigene Zähler-Chip (showCount) von selbst – nicht doppelt anlegen.",
+          "description": "Zahl neben einer Kategorie-Überschrift („Batterien 3“): \"hints\" (Standard) = Hinweise der Kategorie, \"devices\" = überwachte Geräte der Kategorie, \"both\" = „3 / 10“. Überschriften gibt es im Layout default sowie table/twoline ab zwei Kategorien. Dieselben Zahlen stehen als headerItems bereit: source \"widget\" mit widgetValue \"status:hints\" | \"status:devices\" | \"status:<battery|window|light|unreach|alarm|update>:hints|devices\", den Kurztext \"status:<kategorie>:summary\" („5 Lichter an“, „2 offen“, bei 0 unsichtbar, Farbe nach Schwere) und den Knopf: headerItem source \"button\" mit button \"lightsOff\" („Alle aus“, nur Layout columns mit lightTapOff, solange Lichter an sind). Das Layout columns bekommt Kurztexte und Knopf beim Wählen einmal als headerItems (Marker statusColumnsSeeded) – danach frei verschieb- und löschbar. Oder als Text-Platzhalter {hints} {devices} {battery_hints} {battery_devices} … Zeigt ein headerItem \"status:hints\" bzw. {hints}, entfällt der eigene Zähler-Chip (showCount) von selbst – nicht doppelt anlegen.",
           "onlyLayouts": [
             "default",
             "table",
             "twoline"
+          ]
+        },
+        "confirmAction": {
+          "type": "boolean",
+          "description": "Layout \"columns\": vor dem Ausschalten nachfragen – beim Tipp auf ein Licht und bei „Alle aus“ (Standard false). Wirkt nur mit lightTapOff. Mit actionPin entfällt die Abfrage, die PIN bestätigt schon.",
+          "onlyLayouts": [
+            "columns"
+          ],
+          "default": false
+        },
+        "confirmText": {
+          "type": "string",
+          "description": "Frage der Sicherheitsabfrage (confirmAction); leer = die allgemeine.",
+          "onlyLayouts": [
+            "columns"
           ]
         },
         "contentAlign": {
@@ -24855,7 +24973,12 @@
         },
         "icon": {
           "type": "string",
-          "description": "Eigenes Titelsymbol (Lucide-Name) der Layouts \"columns\" und \"figure\". Vorgabe: Batterie, wenn nur die Kategorie Batterien an ist, sonst Glocke."
+          "description": "Kopfzeilen-Einstellung: eigenes Titelsymbol (Lucide-Name) der Layouts \"columns\" und \"figure\". Vorgabe: Batterie, wenn nur die Kategorie Batterien an ist, sonst Glocke."
+        },
+        "iconSize": {
+          "type": "number",
+          "default": 18,
+          "description": "Icongröße in px."
         },
         "includeLowbatBoolean": {
           "type": "boolean",
@@ -25062,7 +25185,7 @@
         },
         "lightTapOff": {
           "type": "boolean",
-          "description": "Layout \"columns\": ein Tipp auf eine Licht-Zeile schaltet das Licht aus (Schalter false, Dimmer 0), die Kopfzeile bietet „Alle aus“ für alle gefundenen Lichter, auch die von maxRows ausgeblendeten. Mit actionPin fragt „Alle aus“ einmal. false: Tippen öffnet das Detail-Popup.",
+          "description": "Layout \"columns\": ein Tipp auf eine Licht-Zeile schaltet das Licht aus (Schalter false, Dimmer 0); das headerItem source \"button\", button \"lightsOff\" (Knopf „Alle aus“, Beschriftung in text) schaltet alle gefundenen Lichter aus, auch die von maxRows ausgeblendeten. Mit actionPin fragt „Alle aus“ einmal, mit confirmAction kommt vorher eine Sicherheitsabfrage. false: Tippen öffnet das Detail-Popup, der Knopf verschwindet.",
           "onlyLayouts": [
             "columns"
           ],
@@ -25246,7 +25369,7 @@
         },
         "showIcon": {
           "type": "boolean",
-          "description": "Symbol vor dem Titel (Vorgabe an). Im Widget selbst zeichnen es nur die Layouts \"columns\" und \"figure\"."
+          "description": "Kopfzeilen-Einstellung: Symbol vor dem Titel (Vorgabe an). Im Widget selbst zeichnen es nur die Layouts \"columns\" und \"figure\", in der Größe iconSize."
         },
         "showIgnored": {
           "type": "boolean",
@@ -25788,6 +25911,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -26653,6 +26777,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -26997,6 +27122,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -27252,6 +27378,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -27367,6 +27494,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -27548,6 +27676,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -28147,6 +28276,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -28358,6 +28488,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -28544,6 +28675,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -29030,6 +29162,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
