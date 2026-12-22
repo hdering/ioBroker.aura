@@ -57,7 +57,14 @@ import { setDragBridge, getTabDropAccept } from '../../utils/dragBridge';
 import { verticalCompact } from '../../utils/gridCompact';
 import { groupRows, isFramelessGroup, withContentHeights } from '../../utils/groupLayout';
 import { CARD_PAD_MAX, cardPadding } from '../../utils/cardPadding';
-import { TEXT_SCALE_MAX, TEXT_SCALE_MIN, ownTextFactor } from '../../utils/textScale';
+import { PaybackFontFields } from '../config/PaybackFontFields';
+import {
+    OWN_ELEMENT_FONT_TYPES,
+    TEXT_SIZE_BASE,
+    TEXT_SIZE_MAX,
+    TEXT_SIZE_MIN,
+    ownTextFactor,
+} from '../../utils/textSize';
 import { FontScaleContext, useFontScale, useUiScale } from '../../contexts/UiScaleContext';
 import { invalidCssClasses, parseCssClasses } from '../../utils/cssClassOption';
 import { useAutoHeightStore } from '../../store/autoHeightStore';
@@ -1540,6 +1547,57 @@ const STYLE_FIELDS: { key: string; labelKey: string; type: 'color' | 'text' }[] 
     { key: 'textPrimary', labelKey: 'wf.edit.style.text', type: 'color' },
     { key: 'textSecondary', labelKey: 'wf.edit.style.textSec', type: 'color' },
 ];
+
+// ── Own text size (textSize) ──────────────────────────────────────────────────
+/** The widget's own text size in px (its normal text; the rest follows), scaled by the layout's font scale. */
+function TextScaleField({
+    config,
+    onConfigChange,
+}: {
+    config: WidgetConfig;
+    onConfigChange: (c: WidgetConfig) => void;
+}) {
+    const t = useT();
+    const v = config.options?.textSize;
+    const write = (next: number | undefined) =>
+        onConfigChange({ ...config, options: { ...config.options, textSize: next } });
+    return (
+        <div data-text-scale-field="">
+            <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
+                {t('wf.edit.style.textSize')}
+            </label>
+            <input
+                type="number"
+                min={TEXT_SIZE_MIN}
+                max={TEXT_SIZE_MAX}
+                step={1}
+                value={typeof v === 'number' ? v : ''}
+                onChange={(e) => {
+                    const raw = e.target.value;
+                    const n = Number(raw);
+                    write(raw === '' || !Number.isFinite(n) || n <= 0 ? undefined : Math.round(n));
+                }}
+                onBlur={() => {
+                    // Clamp once the user is done typing — "1" on the way to "12" must stay.
+                    if (typeof v !== 'number') return;
+                    const c = Math.max(TEXT_SIZE_MIN, Math.min(TEXT_SIZE_MAX, v));
+                    if (c !== v || c === TEXT_SIZE_BASE) write(c === TEXT_SIZE_BASE ? undefined : c);
+                }}
+                placeholder={String(TEXT_SIZE_BASE)}
+                className="w-full text-xs rounded-lg px-2.5 py-2 focus:outline-none"
+                style={{
+                    background: 'var(--app-bg)',
+                    color: 'var(--text-primary)',
+                    border: '1px solid var(--app-border)',
+                }}
+                data-text-scale-input=""
+            />
+            <p className="text-[10px] mt-1" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
+                {t('wf.edit.style.textSizeHint', { base: TEXT_SIZE_BASE, min: TEXT_SIZE_MIN, max: TEXT_SIZE_MAX })}
+            </p>
+        </div>
+    );
+}
 
 // ── ChartHistoryConfig ────────────────────────────────────────────────────────
 const CHART_RANGES: ChartTimeRange[] = ['1h', '6h', '24h', '7d', '30d', 'custom'];
@@ -7413,12 +7471,12 @@ function WidgetFrameInner({
     ]
         .filter(Boolean)
         .join(' ');
-    // The widget's own text size (textScale, percent): the dashboard's font scale times
-    // this factor for everything inside the card. --ui-scale is pinned to its current
+    // The widget's own text size (textSize, px of its normal text): the dashboard's font
+    // scale times textSize / 14 for everything inside the card. --ui-scale is pinned to its current
     // value, because unset it follows --font-scale and the controls would shrink too.
     const baseFontScale = useFontScale();
     const baseUiScale = useUiScale();
-    const ownTextScale = ownTextFactor(config.options?.textScale);
+    const ownTextScale = OWN_ELEMENT_FONT_TYPES.has(config.type) ? undefined : ownTextFactor(config.options?.textSize);
     const cardFontScale = ownTextScale ? baseFontScale * ownTextScale : baseFontScale;
     const ownVars: Record<string, string | undefined> = {
         '--font-scale': ownTextScale ? String(cardFontScale) : undefined,
@@ -11005,8 +11063,7 @@ function WidgetFrameInner({
                                     {((overrides && Object.keys(overrides).length > 0) ||
                                         !!activeBgImage(config.options?.bgImage) ||
                                         config.options?.paddingY !== undefined ||
-                                        config.options?.paddingX !== undefined ||
-                                        config.options?.textScale !== undefined) && (
+                                        config.options?.paddingX !== undefined) && (
                                         <button
                                             onClick={(e) => {
                                                 e.preventDefault();
@@ -11015,7 +11072,6 @@ function WidgetFrameInner({
                                                     bgImage: _img,
                                                     paddingY: _py,
                                                     paddingX: _px,
-                                                    textScale: _ts,
                                                     ...rest
                                                 } = config.options ?? {};
                                                 onConfigChange({ ...config, options: rest });
@@ -11172,61 +11228,6 @@ function WidgetFrameInner({
                                     {t('wf.edit.style.paddingHint', { n: widgetPadding })}
                                 </p>
                             </Unavailable>
-                            {/* Own text size: scales every text in this card on top of the
-                                dashboard's font scale, without touching the layout. */}
-                            <div className="mt-2.5" data-text-scale-field="">
-                                <label className="text-[10px] block mb-0.5" style={{ color: 'var(--text-secondary)' }}>
-                                    {t('wf.edit.style.textScale')}
-                                </label>
-                                <input
-                                    type="number"
-                                    min={TEXT_SCALE_MIN}
-                                    max={TEXT_SCALE_MAX}
-                                    step={5}
-                                    value={
-                                        typeof config.options?.textScale === 'number' ? config.options.textScale : ''
-                                    }
-                                    onChange={(e) => {
-                                        const raw = e.target.value;
-                                        const n = Number(raw);
-                                        onConfigChange({
-                                            ...config,
-                                            options: {
-                                                ...config.options,
-                                                textScale:
-                                                    raw === '' || !Number.isFinite(n) || n <= 0
-                                                        ? undefined
-                                                        : Math.round(n),
-                                            },
-                                        });
-                                    }}
-                                    onBlur={() => {
-                                        // Clamp once the user is done typing — "8" on the way to "85" must stay.
-                                        const v = config.options?.textScale;
-                                        if (typeof v !== 'number') return;
-                                        const c = Math.max(TEXT_SCALE_MIN, Math.min(TEXT_SCALE_MAX, v));
-                                        if (c !== v || c === 100)
-                                            onConfigChange({
-                                                ...config,
-                                                options: { ...config.options, textScale: c === 100 ? undefined : c },
-                                            });
-                                    }}
-                                    placeholder="100"
-                                    className="w-full text-[10px] rounded px-1.5 py-1 focus:outline-none font-mono"
-                                    style={{
-                                        background: 'var(--app-bg)',
-                                        color: 'var(--text-primary)',
-                                        border: '1px solid var(--app-border)',
-                                    }}
-                                    data-text-scale-input=""
-                                />
-                                <p
-                                    className="text-[10px] mt-1"
-                                    style={{ color: 'var(--text-secondary)', opacity: 0.7 }}
-                                >
-                                    {t('wf.edit.style.textScaleHint', { min: TEXT_SCALE_MIN, max: TEXT_SCALE_MAX })}
-                                </p>
-                            </div>
                             {/* Not for the bare section title — it draws no card to put an image on. */}
                             {!(config.type === 'header' && (config.layout ?? 'default') !== 'framed') && (
                                 <div className="mt-2.5">
@@ -22427,6 +22428,7 @@ function WidgetFrameInner({
                             "Optik" section, where the iFrame keeps it (#1050). */}
                         {config.type === 'html' && (
                             <ConfigSection title={t('cfg.section.look')} sectionKey="look">
+                                <TextScaleField config={config} onConfigChange={onConfigChange} />
                                 <FillTabToggle
                                     config={config}
                                     set={(patch) =>
@@ -22436,6 +22438,17 @@ function WidgetFrameInner({
                                         })
                                     }
                                 />
+                            </ConfigSection>
+                        )}
+                        {/* The widget's own text size — every type, below its own settings
+                            (the HTML widget has it in its Optik section above). */}
+                        {config.type !== 'html' && (
+                            <ConfigSection title={t('cfg.section.look')} sectionKey="frame-look">
+                                {config.type === 'payback' ? (
+                                    <PaybackFontFields config={config} onConfigChange={onConfigChange} />
+                                ) : (
+                                    <TextScaleField config={config} onConfigChange={onConfigChange} />
+                                )}
                             </ConfigSection>
                         )}
                         {/* Status datapoints close the dialog for every widget — the widget's own settings come first. */}

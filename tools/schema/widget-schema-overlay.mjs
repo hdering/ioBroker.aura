@@ -2969,6 +2969,33 @@ export const WIDGET_OPTION_NOTES = {
                 'Vertikale Position der Einträge im Layout compact, wenn das Widget höher ist als die Liste: top, middle (Standard) oder bottom.',
         },
     },
+    payback: {
+        // Eigene Schriftgrößen je Element (px, mit der Schriftskalierung skaliert). Leer = Größe des
+        // Layouts. Im Layout dial (Ring) wachsen die Texte ohne eigene Größe mit dem Widget.
+        percentFontSize: {
+            description:
+                'Schriftgröße der Prozentangabe in px (Layouts default, card, compact: Standard 14; dial: wächst mit dem Ring). Leer = Größe des Layouts.',
+        },
+        valueFontSize: {
+            description:
+                'Schriftgröße des Betrags in px: bisher gespart (default/card: 24; dial: Zeile unter der Prozentzahl) bzw. der Einzelwert im Layout minimal (30). Leer = Größe des Layouts.',
+        },
+        totalFontSize: {
+            description:
+                'Schriftgröße der Gesamtzeile „von … €“ in px (default/card: 12; dial: wächst mit dem Ring). Leer = Größe des Layouts.',
+        },
+        dateFontSize: {
+            description:
+                'Schriftgröße der Datumszeile („bezahlt ca. …“, Jahr im Layout compact) in px (default/card/compact/history: 12; dial: wächst mit dem Ring). Leer = Größe des Layouts.',
+        },
+        detailFontSize: {
+            description:
+                'Schriftgröße der Detailzeilen (Aufteilung, Energie, Rendite, Restbetrag, Extras) in px, Layouts default und card. Leer = 12.',
+        },
+        labelFontSize: {
+            description: 'Schriftgröße der Beschriftungen und der Fußzeile im Layout minimal in px. Leer = 12.',
+        },
+    },
     carousel: {
         items: { description: 'Die Elemente des Karussells.' },
         mode: { description: 'Was das Karussell zeigt.' },
@@ -3611,13 +3638,15 @@ export const UNIVERSAL_OPTIONS = {
             'Eigener Innenabstand der Karte links und rechts in px (0–64). Leer = Innenabstand des Layouts. ' +
             'Ändert die Höhe nicht, nur die nutzbare Breite. Wirkungslos bei denselben Typen wie paddingY.',
     },
-    textScale: {
+    textSize: {
         ts: 'number',
         description:
-            'Eigene Schriftgröße dieses Widgets in Prozent (50–200), zusätzlich zur Schriftskalierung von ' +
-            'Layout/Bereich. Leer = 100. Skaliert alle Texte der Karte samt Titel; Symbole, Schalter und ' +
+            'Eigene Schriftgröße dieses Widgets in px (8–28): Größe des normalen Texts, alle anderen Texte der ' +
+            'Karte samt Titel und Werten wachsen/schrumpfen im selben Verhältnis (12 = alles um 12/14 kleiner). ' +
+            'Leer = 14. Die Schriftskalierung von Layout/Bereich wirkt zusätzlich; Symbole, Schalter und ' +
             'Innenabstand bleiben gleich. Für ein Widget, dessen Text zu groß oder zu klein ist, ohne die ' +
-            'Schrift global zu ändern. aura_measure rechnet sie mit. Auf einer Gruppe gilt sie für alle Kinder.',
+            'Schrift global zu ändern. aura_measure rechnet sie mit. Auf einer Gruppe gilt sie für alle Kinder. Nicht bei payback: das hat eigene ' +
+            'Größen je Element (percentFontSize, valueFontSize, totalFontSize, dateFontSize, detailFontSize, labelFontSize).',
     },
     styleOverride: {
         ts: 'Record<string, string>',

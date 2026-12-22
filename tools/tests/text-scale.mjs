@@ -1,4 +1,4 @@
-// Schriftgröße je Widget: options.textScale (Prozent) skaliert die Texte einer
+// Schriftgröße je Widget: options.textSize (px des normalen Texts) skaliert die Texte einer
 // Karte zusätzlich zur Schriftskalierung des Layouts, ohne die anderen Widgets.
 //
 //   npm run dev            (oder AURA_BASE setzen)
@@ -6,7 +6,7 @@
 //
 // Geprüft: Titel und Wert schrumpfen um den Faktor, ein Widget ohne Option bleibt
 // gleich, --ui-scale bleibt (Bedienelemente wachsen/schrumpfen nicht mit), und das
-// Feld im Abschnitt „Erweitert" schreibt die Option bzw. löscht sie bei leerer Eingabe.
+// Feld im Abschnitt „Optik" unter den Einstellungen schreibt die Option bzw. löscht sie bei leerer Eingabe.
 import { chromium } from 'playwright';
 
 const BASE = process.env.AURA_BASE ?? 'http://localhost:5173';
@@ -35,7 +35,7 @@ const widgets = [
         title: 'Klein',
         datapoint: '0_userdata.0.x',
         gridPos: { x: 0, y: 0, w: 4, h: 3 },
-        options: { textScale: 80 },
+        options: { textSize: 12 },
     },
     {
         id: 'w-def',
@@ -66,13 +66,14 @@ const look = (id) =>
 
 const small = await look('w-small');
 const def = await look('w-def');
-check(small.fs === '0.8', 'own --font-scale on the card', JSON.stringify(small));
+const F = 12 / 14;
+check(Math.abs(parseFloat(small.fs) - F) < 1e-6, 'own --font-scale = textSize / 14', JSON.stringify(small));
 check(small.ui === '1', '--ui-scale pinned, controls keep their size', JSON.stringify(small));
-check(def.fs !== '0.8', 'a widget without the option keeps the layout scale', JSON.stringify(def));
+check(def.fs === '1', 'a widget without the option keeps the layout scale', JSON.stringify(def));
 const maxSmall = Math.max(...small.sizes);
 const maxDef = Math.max(...def.sizes);
 check(
-    small.sizes.length > 0 && Math.abs(maxSmall / maxDef - 0.8) < 0.06,
+    small.sizes.length > 0 && Math.abs(maxSmall / maxDef - F) < 0.06,
     'texts shrink by the factor',
     `${maxSmall} vs ${maxDef}`,
 );
@@ -86,16 +87,21 @@ await page.locator('button:text-is("Bearbeiten")').click();
 await settle();
 const dlg = page.locator('.aura-widget-edit-modal');
 const input = dlg.locator('[data-text-scale-input]');
-check((await input.count()) === 1, 'Erweitert offers the text size field');
+check((await input.count()) === 1, 'the Optik section offers the text size field');
+check((await input.getAttribute('placeholder')) === '14', 'placeholder shows the base size');
+const inOptik = await input.evaluate((e) =>
+    e.closest('[data-aura-config-section]')?.getAttribute('data-aura-config-section'),
+);
+check(inOptik === 'frame-look', 'field sits in the bottom Optik section', String(inOptik));
 await input.evaluate((e) => e.closest('details')?.setAttribute('open', ''));
-await input.fill('120');
+await input.fill('16');
 await settle();
 let opts = await page.evaluate(() => window.__auraShot.widgetOptions('w-def'));
-check(opts?.textScale === 120, 'typing writes options.textScale', JSON.stringify(opts));
+check(opts?.textSize === 16, 'typing writes options.textSize', JSON.stringify(opts));
 await input.fill('');
 await settle();
 opts = await page.evaluate(() => window.__auraShot.widgetOptions('w-def'));
-check(opts?.textScale === undefined, 'emptying removes the option', JSON.stringify(opts));
+check(opts?.textSize === undefined, 'emptying removes the option', JSON.stringify(opts));
 
 check(pageErrors.length === 0, 'no page errors', pageErrors.join(' | '));
 await browser.close();

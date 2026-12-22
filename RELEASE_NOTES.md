@@ -23,5 +23,6 @@
 - fix: Status overview - layout "Columns" and "Big figure": the separate "Icon in front of the title" switch is gone; the icon follows the header settings (icon, size, on/off)
 - fix: Header items - a widget whose header item only appears later (e.g. by a condition) no longer reloads its content when the item shows up
 - feat: Header editor - the header items are now grouped by their place (row 1/2, left/centre/right) as compact cards that open for editing, with a colour per kind (datapoint, widget value, text, click action, button) that also marks them in the place overview; the arrows order the items within their place
-- feat: Widgets - new setting "Text size (%)" under "Advanced": scales all texts of a single widget (title, values, rows) on top of the layout's font size, without changing other widgets; controls keep their size
+- feat: Widgets - new setting "Text size (px)" in the "Look" section at the bottom of the widget settings: sets the normal text size of a single widget, all its other texts (title, values, rows) follow in proportion, on top of the layout's font size; controls keep their size
+- feat: Payback - own font size in px for every element it shows (percentage, amount, total, date, detail rows, labels); the elements the current layout does not draw are greyed out, and in the dial layout the texts keep their size however large the widget is
 - fix: Overview - timers created in the Schaltzentrale (automation widget) are no longer listed as orphaned datapoints, and "Clean up" no longer deletes their schedules (#1127)

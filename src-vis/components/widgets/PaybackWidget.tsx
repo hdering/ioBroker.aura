@@ -61,7 +61,8 @@ import {
 } from '../layout/HeaderSlotsContext';
 import { ListHeaderBox, LIST_TITLE_CLS } from '../layout/ListHeaderBox';
 import { PaybackHistoryChart, usePaybackHistory } from './PaybackChart';
-import { useScaledPx } from '../../contexts/UiScaleContext';
+import { useFontScale, useScaledPx } from '../../contexts/UiScaleContext';
+import { PAYBACK_FONT_DEFS, paybackFontPx, type PaybackFontKey } from '../../utils/paybackFontSizes';
 import { useT, type TranslationKey } from '../../i18n';
 
 type TFn = ReturnType<typeof useT>;
@@ -116,6 +117,7 @@ const DISPLAY_KEYS = [
     'headerDivider',
     'show',
     'sourceWidget',
+    ...PAYBACK_FONT_DEFS.map((d) => d.key),
 ] as const;
 
 /**
@@ -198,6 +200,41 @@ export interface PaybackWidgetOptions extends PaybackOptions {
     icon?: string;
     titleAlign?: string;
     headerDivider?: boolean;
+    /** Own font size of the percentage in px (default, card, compact, dial). Empty = the layout's. */
+    percentFontSize?: number;
+    /** Own font size of the main amount (saved so far; the single value of minimal) in px. */
+    valueFontSize?: number;
+    /** Own font size of the "of X €" total line in px (default, card, dial). */
+    totalFontSize?: number;
+    /** Own font size of the payback date line in px (default, card, compact, dial, history). */
+    dateFontSize?: number;
+    /** Own font size of the detail rows (breakdown, energy, return, extras) in px (default, card). */
+    detailFontSize?: number;
+    /** Own font size of the labels and the foot line of minimal in px. */
+    labelFontSize?: number;
+}
+
+/** Inline font size for an own px size (scaled by the font scale); nothing without one. */
+function fontCss(px: number | undefined, lineHeight = 1.25): CSSProperties {
+    return px ? { fontSize: `calc(${px}px * var(--font-scale, 1))`, lineHeight } : {};
+}
+
+/** px per viewBox unit of the dial's svg, measured; 0 until it is laid out. */
+function useSvgUnitPx(node: SVGSVGElement | null, vbW: number, vbH: number): number {
+    const [unit, setUnit] = useState(0);
+    useEffect(() => {
+        if (!node) return;
+        const measure = () => {
+            const r = node.getBoundingClientRect();
+            const next = r.width > 0 && r.height > 0 ? Math.min(r.width / vbW, r.height / vbH) : 0;
+            setUnit((prev) => (Math.abs(prev - next) < 0.001 ? prev : next));
+        };
+        measure();
+        const ro = new ResizeObserver(measure);
+        ro.observe(node);
+        return () => ro.disconnect();
+    }, [node, vbW, vbH]);
+    return unit;
 }
 
 /** The text of a plausibility hint. */
@@ -478,6 +515,15 @@ export function PaybackWidget({ config }: WidgetProps) {
     );
     const paysFeedIn = (o.feedInMode ?? 'tariff') === 'tariff';
     const extras = usePaybackExtras(o.extras);
+    const fpx = (k: PaybackFontKey) => paybackFontPx(o[k]);
+    const fontScale = useFontScale();
+    const [ringEl, setRingEl] = useState<SVGSVGElement | null>(null);
+    const unitPx = useSvgUnitPx(ringEl, 100, 92);
+    /** A dial text's size in viewBox units: the own px size converted, else the drawn default. */
+    const ringFont = (k: PaybackFontKey, def: number) => {
+        const px = fpx(k);
+        return px && unitPx > 0 ? (px * fontScale) / unitPx : def;
+    };
 
     const header = (
         <ListHeaderBox divider={o.headerDivider !== false} show={showTitle || showIcon || hasHeaderItems}>
@@ -574,24 +620,30 @@ export function PaybackWidget({ config }: WidgetProps) {
                 ) : show === 'split' ? (
                     <div className="flex-1 min-h-0 grid grid-cols-2 gap-2 items-end pb-1">
                         <div className="min-w-0">
-                            <p className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
+                            <p
+                                className="text-xs font-medium"
+                                style={{ color: 'var(--text-secondary)', ...fontCss(fpx('labelFontSize')) }}
+                            >
                                 {t('payback.kpi.saving')}
                             </p>
                             <p
                                 className="text-xl font-semibold tabular-nums truncate"
-                                style={{ color: 'var(--text-primary)' }}
+                                style={{ color: 'var(--text-primary)', ...fontCss(fpx('valueFontSize')) }}
                                 data-aura-payback-value
                             >
                                 {r.ready ? money2(r.selfValue) : '–'}
                             </p>
                         </div>
                         <div className="min-w-0">
-                            <p className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
+                            <p
+                                className="text-xs font-medium"
+                                style={{ color: 'var(--text-secondary)', ...fontCss(fpx('labelFontSize')) }}
+                            >
                                 {paysFeedIn ? t('payback.kpi.feedIn') : t('payback.produced')}
                             </p>
                             <p
                                 className="text-xl font-semibold tabular-nums truncate"
-                                style={{ color: 'var(--text-primary)' }}
+                                style={{ color: 'var(--text-primary)', ...fontCss(fpx('valueFontSize')) }}
                             >
                                 {!r.ready ? '–' : paysFeedIn ? money2(r.exportValue) : kwh(r.producedKwh)}
                             </p>
@@ -607,6 +659,7 @@ export function PaybackWidget({ config }: WidgetProps) {
                                         show === 'progress' && r.paidBack
                                             ? 'var(--accent-green, #22c55e)'
                                             : 'var(--text-primary)',
+                                    ...fontCss(fpx('valueFontSize'), 1),
                                 }}
                                 data-aura-payback-value
                             >
@@ -621,7 +674,7 @@ export function PaybackWidget({ config }: WidgetProps) {
                         {foot && (
                             <div
                                 className="flex items-center justify-between gap-2 text-xs"
-                                style={{ color: 'var(--text-secondary)' }}
+                                style={{ color: 'var(--text-secondary)', ...fontCss(fpx('labelFontSize')) }}
                             >
                                 <span className="truncate">{foot[0]}</span>
                                 <span className="tabular-nums shrink-0">{foot[1]}</span>
@@ -697,7 +750,7 @@ export function PaybackWidget({ config }: WidgetProps) {
                         {(showDate || estimated) && (
                             <div
                                 className="flex items-center gap-2 text-xs pt-1 min-w-0"
-                                style={{ color: 'var(--text-secondary)' }}
+                                style={{ color: 'var(--text-secondary)', ...fontCss(fpx('dateFontSize')) }}
                             >
                                 {showDate && (
                                     <span className="truncate" data-aura-payback-date>
@@ -755,6 +808,7 @@ export function PaybackWidget({ config }: WidgetProps) {
                 {header}
                 <div className="flex-1 min-h-0 flex flex-col items-center justify-center gap-1 pt-1">
                     <svg
+                        ref={setRingEl}
                         viewBox="0 0 100 92"
                         className="flex-1 min-h-0 w-full"
                         preserveAspectRatio="xMidYMid meet"
@@ -780,17 +834,29 @@ export function PaybackWidget({ config }: WidgetProps) {
                             x={50}
                             y={50}
                             textAnchor="middle"
-                            fontSize={17}
+                            fontSize={ringFont('percentFontSize', 17)}
                             fontWeight={600}
                             fill={r.paidBack ? 'var(--accent-green, #22c55e)' : 'var(--text-primary)'}
                             data-aura-payback-savings
                         >
                             {r.ready ? pct : '…'}
                         </text>
-                        <text x={50} y={63} textAnchor="middle" fontSize={7.5} fill="var(--text-secondary)">
+                        <text
+                            x={50}
+                            y={63}
+                            textAnchor="middle"
+                            fontSize={ringFont('valueFontSize', 7.5)}
+                            fill="var(--text-secondary)"
+                        >
                             {r.ready ? money(r.savings) : ''}
                         </text>
-                        <text x={50} y={72} textAnchor="middle" fontSize={5.5} fill="var(--text-secondary)">
+                        <text
+                            x={50}
+                            y={72}
+                            textAnchor="middle"
+                            fontSize={ringFont('totalFontSize', 5.5)}
+                            fill="var(--text-secondary)"
+                        >
                             {r.ready ? t('payback.ofTotal', { total: money(r.invested) }) : ''}
                         </text>
                         {showDate && (
@@ -798,7 +864,7 @@ export function PaybackWidget({ config }: WidgetProps) {
                                 x={50}
                                 y={90}
                                 textAnchor="middle"
-                                fontSize={6.5}
+                                fontSize={ringFont('dateFontSize', 6.5)}
                                 fill="var(--text-secondary)"
                                 data-aura-payback-date
                             >
@@ -835,11 +901,17 @@ export function PaybackWidget({ config }: WidgetProps) {
                 <div className="flex-1 min-w-[40px]">
                     <ProgressBar r={r} breakdown={showBreakdown && paysFeedIn} height={8} />
                 </div>
-                <span className="text-sm font-semibold tabular-nums shrink-0" style={{ color: 'var(--text-primary)' }}>
+                <span
+                    className="text-sm font-semibold tabular-nums shrink-0"
+                    style={{ color: 'var(--text-primary)', ...fontCss(fpx('percentFontSize')) }}
+                >
                     {r.ready ? pct : '…'}
                 </span>
                 {showDate && r.ready && r.paybackDate !== null && (
-                    <span className="text-xs tabular-nums shrink-0" style={{ color: 'var(--text-secondary)' }}>
+                    <span
+                        className="text-xs tabular-nums shrink-0"
+                        style={{ color: 'var(--text-secondary)', ...fontCss(fpx('dateFontSize')) }}
+                    >
                         {new Date(r.paybackDate).getFullYear()}
                     </span>
                 )}
@@ -870,17 +942,23 @@ export function PaybackWidget({ config }: WidgetProps) {
                     <div className="flex items-baseline gap-2 min-w-0">
                         <span
                             className="text-2xl font-semibold tabular-nums leading-none"
-                            style={{ color: 'var(--text-primary)' }}
+                            style={{ color: 'var(--text-primary)', ...fontCss(fpx('valueFontSize'), 1) }}
                             data-aura-payback-savings
                         >
                             {money(r.savings)}
                         </span>
-                        <span className="text-xs truncate" style={{ color: 'var(--text-secondary)' }}>
+                        <span
+                            className="text-xs truncate"
+                            style={{ color: 'var(--text-secondary)', ...fontCss(fpx('totalFontSize')) }}
+                        >
                             {t('payback.ofInvested', { total: money(r.invested) })}
                         </span>
                         <span
                             className="ml-auto text-sm font-semibold tabular-nums"
-                            style={{ color: r.paidBack ? 'var(--accent-green, #22c55e)' : 'var(--text-primary)' }}
+                            style={{
+                                color: r.paidBack ? 'var(--accent-green, #22c55e)' : 'var(--text-primary)',
+                                ...fontCss(fpx('percentFontSize')),
+                            }}
                         >
                             {pct}
                         </span>
@@ -889,7 +967,7 @@ export function PaybackWidget({ config }: WidgetProps) {
                     {showDate && (
                         <p
                             className="text-xs truncate"
-                            style={{ color: 'var(--text-secondary)' }}
+                            style={{ color: 'var(--text-secondary)', ...fontCss(fpx('dateFontSize')) }}
                             data-aura-payback-date
                         >
                             {dateLine}
@@ -899,7 +977,7 @@ export function PaybackWidget({ config }: WidgetProps) {
                     {showBreakdown && (
                         <div
                             className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs"
-                            style={{ color: 'var(--text-secondary)' }}
+                            style={{ color: 'var(--text-secondary)', ...fontCss(fpx('detailFontSize')) }}
                         >
                             <LegendItem
                                 color={PAYBACK_SELF_COLOR}
@@ -931,7 +1009,7 @@ export function PaybackWidget({ config }: WidgetProps) {
                     {card && (
                         <div
                             className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs"
-                            style={{ color: 'var(--text-secondary)' }}
+                            style={{ color: 'var(--text-secondary)', ...fontCss(fpx('detailFontSize')) }}
                         >
                             {showEnergy && (
                                 <span>
@@ -957,7 +1035,7 @@ export function PaybackWidget({ config }: WidgetProps) {
                     {(r.co2Kg !== null || extras.length > 0) && (
                         <div
                             className="flex flex-wrap gap-x-3 gap-y-0.5 text-xs"
-                            style={{ color: 'var(--text-secondary)' }}
+                            style={{ color: 'var(--text-secondary)', ...fontCss(fpx('detailFontSize')) }}
                             data-aura-payback-extras
                         >
                             {r.co2Kg !== null && (
