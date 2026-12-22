@@ -1,5 +1,9 @@
 # Changelog (older entries)
 
+## 1.22.2 (2026-12-11)
+- 🐛 **Bug fix:** Editor - "Add device" assistant: a Shelly relay with an add-on temperature/humidity sensor is one switch with both values in its header (was a climate tile with the switch in its status row); device profiles now refine single models - the Shelly add-on readings are ticked only when the sensor reports a current value, and the device's own temperature is left out ([#1098](https://github.com/hdering/ioBroker.aura/issues/1098))
+- 🌟 **New feature:** Door lock - nuki-extended: log of who operated the lock, when and how (app, Nuki Web, keypad code, fingerprint, keypad button, button on the lock, automatic), failed attempts in red; the "last action" line shows the newest entry and opens the log on click. "Detect device" sets the log datapoint ([#1092](https://github.com/hdering/ioBroker.aura/issues/1092))
+
 ## 1.22.1 (2026-12-11)
 - 🌟 **New feature:** The ioBroker admin shows where the dashboards use a state - in the object browser and before it is deleted (message `getStateUsages`)
 

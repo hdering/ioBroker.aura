@@ -171,6 +171,10 @@ So the path of any release is: `-nextN` test build → **Latest** (published, on
 
 _Older releases: see [CHANGELOG_OLD.md](CHANGELOG_OLD.md)._
 
+### 1.27.2 (2026-12-22)
+- 🐛 **Bug fix:** Settings - widgets with their own "Look" section no longer show it twice; the text size field now sits at the end of that section ([#1128](https://github.com/hdering/ioBroker.aura/issues/1128))
+
+
 ### 1.27.1 (2026-12-22)
 - 🐛 **Bug fix:** Popups - the auto-close time no longer starts over whenever the widget that opened the popup gets a new value, so a popup of a frequently updated widget now closes on time
 - 🐛 **Bug fix:** Dynamic list - with "Remove entries no longer found" the last entry is now removed as well once nothing matches any more; it used to stay in the list as a row with raw placeholders
@@ -336,11 +340,6 @@ _Older releases: see [CHANGELOG_OLD.md](CHANGELOG_OLD.md)._
 - 🌟 **New feature:** Editor - "Add device" assistant: "Suggestion wrong?" prepares a feedback text for issue to copy - adapter, model, channel types, roles and the current choice, without serial numbers or names; nothing is sent ([#1098](https://github.com/hdering/ioBroker.aura/issues/1098))
 
 
-### 1.22.2 (2026-12-11)
-- 🐛 **Bug fix:** Editor - "Add device" assistant: a Shelly relay with an add-on temperature/humidity sensor is one switch with both values in its header (was a climate tile with the switch in its status row); device profiles now refine single models - the Shelly add-on readings are ticked only when the sensor reports a current value, and the device's own temperature is left out ([#1098](https://github.com/hdering/ioBroker.aura/issues/1098))
-- 🌟 **New feature:** Door lock - nuki-extended: log of who operated the lock, when and how (app, Nuki Web, keypad code, fingerprint, keypad button, button on the lock, automatic), failed attempts in red; the "last action" line shows the newest entry and opens the log on click. "Detect device" sets the log datapoint ([#1092](https://github.com/hdering/ioBroker.aura/issues/1092))
-
-
 ## License
 
 MIT License
@@ -352,6 +351,7 @@ Permission is hereby granted, free of charge, to any person obtaining a copy of 
 The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
 
 
 
