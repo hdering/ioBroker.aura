@@ -103,7 +103,14 @@ import { useEscapeLayer } from '../../utils/escapeStack';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { type ColorThreshold } from '../../utils/colorThresholds';
 import { ToggleRow as VisToggleRow, VisibleFieldsSection, type VisibleField } from '../config/VisibleFieldsSection';
-import { ConfigSection, SECTION_TITLE_CLS, SettingsSection, SubGroup } from '../config/ConfigSection';
+import {
+    ConfigSection,
+    LookExtraProvider,
+    LookFallbackSection,
+    SECTION_TITLE_CLS,
+    SettingsSection,
+    SubGroup,
+} from '../config/ConfigSection';
 import { ColorThresholdsEditor } from '../config/ColorThresholdsEditor';
 import { FillLimitsSection } from '../config/FillLimitsEditor';
 import { FillStatusSection } from '../config/FillStatusSection';
@@ -2534,6 +2541,7 @@ function CenteredModal({
     onClose,
     wide,
     storageKey,
+    lookExtra,
     children,
 }: {
     title: React.ReactNode;
@@ -2541,6 +2549,8 @@ function CenteredModal({
     wide?: boolean;
     /** When set, modal becomes resizable and width/height are persisted in localStorage. */
     storageKey?: string;
+    /** Widget edit dialog: frame-level fields for the first "Optik" section inside (#1128). */
+    lookExtra?: React.ReactNode;
     children: React.ReactNode;
 }) {
     const portalTarget = usePortalTarget();
@@ -2653,7 +2663,13 @@ function CenteredModal({
                         <X size={15} />
                     </button>
                 </div>
-                <div className="aura-scroll overflow-y-auto flex-1 p-4 space-y-2.5">{children}</div>
+                <div className="aura-scroll overflow-y-auto flex-1 p-4 space-y-2.5">
+                    {lookExtra !== undefined ? (
+                        <LookExtraProvider extra={lookExtra}>{children}</LookExtraProvider>
+                    ) : (
+                        children
+                    )}
+                </div>
                 {storageKey && (
                     <div
                         onMouseDown={onResizeMouseDown}
@@ -9936,6 +9952,13 @@ function WidgetFrameInner({
                         config.type === 'statusoverview'
                     }
                     storageKey="aura.widget.editModalSize"
+                    lookExtra={
+                        config.type === 'payback' ? (
+                            <PaybackFontFields config={config} onConfigChange={onConfigChange} />
+                        ) : (
+                            <TextScaleField config={config} onConfigChange={onConfigChange} />
+                        )
+                    }
                     onClose={() => openPanelFor(null)}
                 >
                     {/* ─── 1. Widget-Typ · Name · Layout ─────────────────────────────── */}
@@ -22432,7 +22455,6 @@ function WidgetFrameInner({
                             "Optik" section, where the iFrame keeps it (#1050). */}
                         {config.type === 'html' && (
                             <ConfigSection title={t('cfg.section.look')} sectionKey="look">
-                                <TextScaleField config={config} onConfigChange={onConfigChange} />
                                 <FillTabToggle
                                     config={config}
                                     set={(patch) =>
@@ -22444,17 +22466,10 @@ function WidgetFrameInner({
                                 />
                             </ConfigSection>
                         )}
-                        {/* The widget's own text size — every type, below its own settings
-                            (the HTML widget has it in its Optik section above). */}
-                        {config.type !== 'html' && (
-                            <ConfigSection title={t('cfg.section.look')} sectionKey="frame-look">
-                                {config.type === 'payback' ? (
-                                    <PaybackFontFields config={config} onConfigChange={onConfigChange} />
-                                ) : (
-                                    <TextScaleField config={config} onConfigChange={onConfigChange} />
-                                )}
-                            </ConfigSection>
-                        )}
+                        {/* The widget's own text size — every type. A type with its own "Optik"
+                            section shows it at that section's end (CenteredModal lookExtra); this
+                            section only appears for types without one (#1128). */}
+                        <LookFallbackSection title={t('cfg.section.look')} sectionKey="frame-look" />
                         {/* Status datapoints close the dialog for every widget — the widget's own settings come first. */}
                         {renderStatusSection()}
                     </div>

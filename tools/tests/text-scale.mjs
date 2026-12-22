@@ -6,7 +6,8 @@
 //
 // Geprüft: Titel und Wert schrumpfen um den Faktor, ein Widget ohne Option bleibt
 // gleich, --ui-scale bleibt (Bedienelemente wachsen/schrumpfen nicht mit), und das
-// Feld im Abschnitt „Optik" unter den Einstellungen schreibt die Option bzw. löscht sie bei leerer Eingabe.
+// Feld im Abschnitt „Optik" schreibt die Option bzw. löscht sie bei leerer Eingabe; hat der Typ
+// schon einen eigenen „Optik"-Abschnitt, steht es dort und es gibt keinen zweiten (#1128).
 import { chromium } from 'playwright';
 
 const BASE = process.env.AURA_BASE ?? 'http://localhost:5173';
@@ -43,6 +44,14 @@ const widgets = [
         title: 'Standard',
         datapoint: '0_userdata.0.x',
         gridPos: { x: 4, y: 0, w: 4, h: 3 },
+        options: {},
+    },
+    {
+        id: 'w-lock',
+        type: 'lock',
+        title: 'Schloss',
+        datapoint: '0_userdata.0.x',
+        gridPos: { x: 8, y: 0, w: 4, h: 3 },
         options: {},
     },
 ];
@@ -92,7 +101,8 @@ check((await input.getAttribute('placeholder')) === '14', 'placeholder shows the
 const inOptik = await input.evaluate((e) =>
     e.closest('[data-aura-config-section]')?.getAttribute('data-aura-config-section'),
 );
-check(inOptik === 'frame-look', 'field sits in the bottom Optik section', String(inOptik));
+// The value widget has an Optik section of its own — the field joins it (#1128).
+check(inOptik === 'look', "field sits in the value widget's Optik section", String(inOptik));
 await input.evaluate((e) => e.closest('details')?.setAttribute('open', ''));
 await input.fill('16');
 await settle();
@@ -102,6 +112,24 @@ await input.fill('');
 await settle();
 opts = await page.evaluate(() => window.__auraShot.widgetOptions('w-def'));
 check(opts?.textSize === undefined, 'emptying removes the option', JSON.stringify(opts));
+
+// ── A type with its own "Optik" section: the field joins it, no second "Optik" (#1128) ──
+await page.keyboard.press('Escape');
+await settle();
+await card('w-lock').hover();
+await card('w-lock').locator('.aura-edit-chrome button').first().click();
+await page.locator('button:text-is("Bearbeiten")').click();
+await settle();
+const optikTitles = await dlg
+    .locator('[data-aura-config-section] > summary')
+    .evaluateAll((els) => els.filter((e) => e.textContent.trim().toLowerCase().startsWith('optik')).length);
+check(optikTitles === 1, 'only one Optik section', String(optikTitles));
+const lockInput = dlg.locator('[data-text-scale-input]');
+check((await lockInput.count()) === 1, 'the text size field is there once');
+const lockSection = await lockInput.evaluate((e) =>
+    e.closest('[data-aura-config-section]')?.getAttribute('data-aura-config-section'),
+);
+check(lockSection === 'look', "field sits in the type's own Optik section", String(lockSection));
 
 check(pageErrors.length === 0, 'no page errors', pageErrors.join(' | '));
 await browser.close();
