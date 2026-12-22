@@ -10,7 +10,7 @@ Zeigt von selbst, was Aufmerksamkeit braucht: offene Fenster und Türen, schwach
 | `compact` | eine Liste, sortiert |
 | `table` | Tabelle: jede Angabe eine Spalte, über alle Zeilen ausgerichtet, Kopfzeile mit Spaltennamen; Überschrift nur bei mehreren Kategorien |
 | `twoline` | Zweizeilig: Punkt in der Farbe der Schwere, Name fett, darunter Messwert und Hinweise, große Knöpfe rechts; Überschrift nur bei mehreren Kategorien |
-| `columns` | Spalten: kompakte Zeilen nebeneinander, je Kategorie ein Zähler; Tippen auf ein Licht schaltet es aus, „Alle aus“ alle (`lightTapOff`) |
+| `columns` | Spalten: kompakte Zeilen nebeneinander; Tippen auf ein Licht schaltet es aus (`lightTapOff`, optional mit Sicherheitsabfrage `confirmAction`). Die Kurztexte je Kategorie („5 Lichter an“) und der Knopf „Alle aus“ kommen beim Wählen als Kopfzeilen-Einträge dazu und lassen sich dort verschieben, umgestalten oder löschen |
 | `card` | Kacheln |
 | `minimal` | Pillen |
 | `count` | nur der Zähler |

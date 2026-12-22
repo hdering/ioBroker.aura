@@ -1593,7 +1593,7 @@
         },
         "widgetValue": {
           "type": "string",
-          "description": "source 'widget': 'main' (the widget's own datapoint, with its unit, decimals and value factor); static/dynamic list: 'list:sum' | 'list:avg' | 'list:min' | 'list:max' | 'list:count' | 'list:active' over all entries; thermostat: 'thermo:actual'; room climate: 'climate:target' | 'climate:humidity' | 'climate:pressure' | 'metric:<metrics[].id>' (readings with a datapoint); layout 'custom': 'cell:<index>' (row-major cell with dpId); status overview (live layouts): 'status:hints' | 'status:devices' overall and 'status:<battery|window|light|unreach|alarm>:hints|devices' per category — counted by the widget body, so a widget folded since loading shows them only after it was opened once."
+          "description": "source 'widget': 'main' (the widget's own datapoint, with its unit, decimals and value factor); static/dynamic list: 'list:sum' | 'list:avg' | 'list:min' | 'list:max' | 'list:count' | 'list:active' over all entries; thermostat: 'thermo:actual'; room climate: 'climate:target' | 'climate:humidity' | 'climate:pressure' | 'metric:<metrics[].id>' (readings with a datapoint); layout 'custom': 'cell:<index>' (row-major cell with dpId); status overview (live layouts): 'status:hints' | 'status:devices' overall and 'status:<battery|window|light|unreach|alarm>:hints|devices' per category, the short text 'status:<category>:summary' (\"5 Lichter an\", hidden at 0) and the button 'status:light:allOff' — counted by the widget body, so a widget folded since loading shows them only after it was opened once."
         },
         "text": {
           "type": "string",
@@ -24802,11 +24802,26 @@
             "devices",
             "both"
           ],
-          "description": "Zahl neben einer Kategorie-Überschrift („Batterien 3“): \"hints\" (Standard) = Hinweise der Kategorie, \"devices\" = überwachte Geräte der Kategorie, \"both\" = „3 / 10“. Überschriften gibt es im Layout default sowie table/twoline ab zwei Kategorien. Dieselben Zahlen stehen als headerItems bereit: source \"widget\" mit widgetValue \"status:hints\" | \"status:devices\" | \"status:<battery|window|light|unreach|alarm|update>:hints|devices\", oder als Text-Platzhalter {hints} {devices} {battery_hints} {battery_devices} … Zeigt ein headerItem \"status:hints\" bzw. {hints}, entfällt der eigene Zähler-Chip (showCount) von selbst – nicht doppelt anlegen.",
+          "description": "Zahl neben einer Kategorie-Überschrift („Batterien 3“): \"hints\" (Standard) = Hinweise der Kategorie, \"devices\" = überwachte Geräte der Kategorie, \"both\" = „3 / 10“. Überschriften gibt es im Layout default sowie table/twoline ab zwei Kategorien. Dieselben Zahlen stehen als headerItems bereit: source \"widget\" mit widgetValue \"status:hints\" | \"status:devices\" | \"status:<battery|window|light|unreach|alarm|update>:hints|devices\", den Kurztext \"status:<kategorie>:summary\" („5 Lichter an“, „2 offen“, bei 0 unsichtbar, Farbe nach Schwere) und den Knopf \"status:light:allOff\" („Alle aus“, nur Layout columns mit lightTapOff, solange Lichter an sind). Das Layout columns bekommt Kurztexte und Knopf beim Wählen einmal als headerItems (Marker statusColumnsSeeded) – danach frei verschieb- und löschbar. Oder als Text-Platzhalter {hints} {devices} {battery_hints} {battery_devices} … Zeigt ein headerItem \"status:hints\" bzw. {hints}, entfällt der eigene Zähler-Chip (showCount) von selbst – nicht doppelt anlegen.",
           "onlyLayouts": [
             "default",
             "table",
             "twoline"
+          ]
+        },
+        "confirmAction": {
+          "type": "boolean",
+          "description": "Layout \"columns\": vor dem Ausschalten nachfragen – beim Tipp auf ein Licht und bei „Alle aus“ (Standard false). Wirkt nur mit lightTapOff. Mit actionPin entfällt die Abfrage, die PIN bestätigt schon.",
+          "onlyLayouts": [
+            "columns"
+          ],
+          "default": false
+        },
+        "confirmText": {
+          "type": "string",
+          "description": "Frage der Sicherheitsabfrage (confirmAction); leer = die allgemeine.",
+          "onlyLayouts": [
+            "columns"
           ]
         },
         "contentAlign": {
@@ -24860,7 +24875,12 @@
         },
         "icon": {
           "type": "string",
-          "description": "Eigenes Titelsymbol (Lucide-Name) der Layouts \"columns\" und \"figure\". Vorgabe: Batterie, wenn nur die Kategorie Batterien an ist, sonst Glocke."
+          "description": "Kopfzeilen-Einstellung: eigenes Titelsymbol (Lucide-Name) der Layouts \"columns\" und \"figure\". Vorgabe: Batterie, wenn nur die Kategorie Batterien an ist, sonst Glocke."
+        },
+        "iconSize": {
+          "type": "number",
+          "default": 18,
+          "description": "Icongröße in px."
         },
         "includeLowbatBoolean": {
           "type": "boolean",
@@ -25067,7 +25087,7 @@
         },
         "lightTapOff": {
           "type": "boolean",
-          "description": "Layout \"columns\": ein Tipp auf eine Licht-Zeile schaltet das Licht aus (Schalter false, Dimmer 0), die Kopfzeile bietet „Alle aus“ für alle gefundenen Lichter, auch die von maxRows ausgeblendeten. Mit actionPin fragt „Alle aus“ einmal. false: Tippen öffnet das Detail-Popup.",
+          "description": "Layout \"columns\": ein Tipp auf eine Licht-Zeile schaltet das Licht aus (Schalter false, Dimmer 0); das headerItem widgetValue \"status:light:allOff\" (Knopf „Alle aus“) schaltet alle gefundenen Lichter aus, auch die von maxRows ausgeblendeten. Mit actionPin fragt „Alle aus“ einmal, mit confirmAction kommt vorher eine Sicherheitsabfrage. false: Tippen öffnet das Detail-Popup, der Knopf verschwindet.",
           "onlyLayouts": [
             "columns"
           ],
@@ -25251,7 +25271,7 @@
         },
         "showIcon": {
           "type": "boolean",
-          "description": "Symbol vor dem Titel (Vorgabe an). Im Widget selbst zeichnen es nur die Layouts \"columns\" und \"figure\"."
+          "description": "Kopfzeilen-Einstellung: Symbol vor dem Titel (Vorgabe an). Im Widget selbst zeichnen es nur die Layouts \"columns\" und \"figure\", in der Größe iconSize."
         },
         "showIgnored": {
           "type": "boolean",

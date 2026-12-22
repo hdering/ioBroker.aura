@@ -118,8 +118,12 @@ import {
     type StatusCandidate,
 } from '../../utils/statusOverview';
 import { useProbeFill, PROBE_FILL_NAME } from '../../utils/probeContext';
-import { headerShowsStatusHints, statusKey, statusSeverityKey } from '../../utils/headerItems';
+import { headerShowsStatusHints, statusKey, statusSeverityKey, STATUS_LIGHTS_OFF } from '../../utils/headerItems';
 import { publishWidgetValues } from '../../store/widgetValuesStore';
+import { useProvideWidgetAction } from '../../store/widgetActionsStore';
+import { useConfirmGate } from '../../hooks/useConfirmAction';
+import { ConfirmOverlay } from './ConfirmOverlay';
+import { useScaledPx } from '../../contexts/UiScaleContext';
 import { ListHeaderBox, LIST_TITLE_CLS } from '../layout/ListHeaderBox';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
@@ -979,6 +983,35 @@ function StatusOverviewLive({ config, editMode }: WidgetProps) {
         values[statusSeverityKey()] = total ? (hasCrit ? 2 : 1) : 0;
         publishWidgetValues(config.id, values);
     }, [catCounts, total, hasCrit, fillCount, config.id, discovered]);
+
+    // ── Layout "Spalten": lights off by tap, "Alle aus" as a header item ──────────
+    const tapOff = layout === 'columns' && opts.lightTapOff !== false;
+    const lightsOn = allItems.filter((i) => i.category === 'light' && i.severity !== 'ok');
+    // The optional confirmation of the other widgets (confirmAction / confirmText).
+    const lightGate = useConfirmGate(opts.confirmAction === true);
+    // A dimmer gets 0, a switch false — same rule as the row action "Licht aus".
+    const turnOff = (list: StatusItem[]) => {
+        if (list.length === 0 || editMode) return;
+        const run = () => {
+            // One PIN entry for all: ask on a light the PIN covers, not just on the first one.
+            const gateId = list.find((i) => pinGate?.covers(i.id))?.id ?? list[0].id;
+            runAsOne(pinGate, gateId, () =>
+                list.forEach((i) => {
+                    const dp = candidates.find((c) => c.dp.id === i.id)?.dp;
+                    void runGuarded(pinGate, i.id, () => setStateDirect(i.id, coerceActionValue(false, dp), false));
+                }),
+            );
+        };
+        lightGate.guard(
+            run,
+            list.length === 1
+                ? t('statusOverview.turnOff', { name: labelFor(list[0]) })
+                : t('statusOverview.turnOffAll', { n: list.length }),
+        );
+    };
+    const titleIconSize = useScaledPx((config.options?.iconSize as number | undefined) || 18);
+    // The header button runs this while the body is mounted (in the editor it shows, but does nothing).
+    useProvideWidgetAction(config.id, STATUS_LIGHTS_OFF, tapOff && !fillCount, () => turnOff(lightsOn));
     // Highlight colour for a device in an attention state (per-category, else per-severity).
     const alertColorFor = (item: StatusItem) =>
         item.severity !== 'ok' ? opts.categoryColors?.[item.category] || item.color : item.color;
@@ -1856,6 +1889,7 @@ function StatusOverviewLive({ config, editMode }: WidgetProps) {
 
     // ── columns / figure: header like the list widgets (icon, title, divider) ────
     const batteryOnly = enabledCats.length === 1 && enabledCats[0] === 'battery';
+    // Symbol, its size and whether it shows come from the header settings (Kopfzeile).
     const TitleIcon = getWidgetIcon(opts.icon, batteryOnly ? BatteryLow : Bell);
     const boxedHeader = (right: ReactNode) => (
         <ListHeaderBox spaced={false}>
@@ -1867,7 +1901,7 @@ function StatusOverviewLive({ config, editMode }: WidgetProps) {
                     {opts.showIcon !== false && (
                         <TitleIcon
                             className="aura-widget-icon shrink-0"
-                            size={18}
+                            size={titleIconSize}
                             style={{ '--aura-icon-color': 'var(--text-secondary)' } as CSSProperties}
                         />
                     )}
@@ -1938,61 +1972,20 @@ function StatusOverviewLive({ config, editMode }: WidgetProps) {
     }
 
     if (layout === 'columns') {
-        const tapOff = opts.lightTapOff !== false && !editMode;
-        const lightsOn = allItems.filter((i) => i.category === 'light' && i.severity !== 'ok');
-        // A dimmer gets 0, a switch false — same rule as the row action "Licht aus".
-        const turnOff = (list: StatusItem[]) => {
-            if (list.length === 0) return;
-            // One PIN entry for all: ask on a light the PIN covers, not just on the first one.
-            const gateId = list.find((i) => pinGate?.covers(i.id))?.id ?? list[0].id;
-            runAsOne(pinGate, gateId, () =>
-                list.forEach((i) => {
-                    const dp = candidates.find((c) => c.dp.id === i.id)?.dp;
-                    void runGuarded(pinGate, i.id, () => setStateDirect(i.id, coerceActionValue(false, dp), false));
-                }),
-            );
-        };
-        const catChips = CATEGORY_ORDER.filter((c) => catCounts[c].hints > 0).map((c) => {
-            const n = catCounts[c].hints;
-            const color = opts.categoryColors?.[c] || (catCounts[c].crit ? SEVERITY_COLOR.crit : SEVERITY_COLOR.warn);
-            const text =
-                c === 'window'
-                    ? t('statusOverview.chip.open', { n })
-                    : c === 'light'
-                      ? t(n === 1 ? 'statusOverview.chip.lights.one' : 'statusOverview.chip.lights.other', { n })
-                      : `${n} ${t(CATEGORY_META[c].labelKey)}`;
-            return (
-                <span
-                    key={c}
-                    className="aura-status-chip rounded-full px-2 py-0.5 text-xs font-semibold shrink-0 whitespace-nowrap"
-                    style={{ color, background: tint(color) }}
-                >
-                    {text}
-                </span>
-            );
-        });
+        // Counts and "Alle aus" are header items (Kopfzeile); only the neutral
+        // loading / connection-lost chip stays the widget's own.
         return (
-            <div ref={measureRef} className={rootCls} {...probeMark}>
-                {boxedHeader(
-                    <>
-                        {showCount && (loading || connectionLost ? chip : catChips)}
-                        {tapOff && lightsOn.length > 0 && (
-                            <button
-                                type="button"
-                                className="aura-status-alloff rounded-md px-2.5 py-1 text-xs font-semibold shrink-0 whitespace-nowrap"
-                                style={{ color: 'var(--accent)', background: tint('var(--accent)', 18) }}
-                                onPointerDown={(e) => e.stopPropagation()}
-                                onClick={(e) => {
-                                    e.stopPropagation();
-                                    turnOff(lightsOn);
-                                }}
-                            >
-                                {t('statusOverview.btn.allOff')}
-                            </button>
-                        )}
-                    </>,
-                )}
+            <div ref={measureRef} className={`${rootCls} relative`} {...probeMark}>
+                {boxedHeader(showCount && (loading || connectionLost) ? chip : null)}
                 {rowPopup.node}
+                {lightGate.pending && (
+                    <ConfirmOverlay
+                        text={opts.confirmText}
+                        detail={lightGate.detail}
+                        onConfirm={lightGate.confirm}
+                        onCancel={lightGate.cancel}
+                    />
+                )}
                 {items.length === 0 ? (
                     quietPanel
                 ) : (
@@ -2010,7 +2003,7 @@ function StatusOverviewLive({ config, editMode }: WidgetProps) {
                             const color = alertColorFor(item);
                             const { Icon } = CATEGORY_META[item.category];
                             const name = labelFor(item);
-                            const isLight = tapOff && item.category === 'light' && item.severity !== 'ok';
+                            const isLight = tapOff && !editMode && item.category === 'light' && item.severity !== 'ok';
                             const rowProps = isLight ? null : rowPopup.row(item.id, name);
                             const body = (
                                 <>

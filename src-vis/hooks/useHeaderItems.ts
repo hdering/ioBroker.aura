@@ -33,6 +33,8 @@ import {
     ownValue,
     statusItemText,
     statusSeverityFor,
+    statusSummaryCat,
+    STATUS_LIGHTS_OFF,
     statusValueDefs,
     widgetItemText,
     type ListValues,
@@ -40,6 +42,7 @@ import {
     type ValueFormat,
 } from '../utils/headerItems';
 import { useWidgetValues } from '../store/widgetValuesStore';
+import { useWidgetAction } from '../store/widgetActionsStore';
 import { useTimerTargetMeta } from './useTimerTargetMeta';
 import { NS } from '../utils/namespace';
 import {
@@ -76,9 +79,21 @@ export interface ResolvedHeaderItem {
     /** Source 'action': the click-action icon, drawn as a button that runs the action. */
     action?: boolean;
     ActionIcon?: LucideIcon;
+    /** A button with `text` as its label that runs this (status overview "Alle aus"). */
+    onPress?: () => void;
 }
 
 const NONE: ResolvedHeaderItem[] = [];
+
+/** Category names of the short texts — the same words the widget's sections use. */
+const STATUS_CAT_LABEL = {
+    battery: 'statusOverview.cat.battery',
+    window: 'statusOverview.cat.window',
+    light: 'statusOverview.cat.light',
+    unreach: 'statusOverview.cat.unreach',
+    alarm: 'statusOverview.cat.alarm',
+    update: 'statusOverview.cat.update',
+} as const;
 
 /**
  * `active` false = the caller draws no header items right now; nothing is
@@ -128,6 +143,12 @@ export function useHeaderItems(
     // Counts the widget body computed itself (status overview, #1011).
     const usesStatus = useMemo(() => items.some(itemUsesStatus), [items]);
     const status = useWidgetValues(config.id, usesStatus);
+    // "Alle aus" only while the body offers it (mounted, tap-off on).
+    const usesLightsOff = useMemo(
+        () => items.some((i) => i.source === 'widget' && i.widgetValue === STATUS_LIGHTS_OFF),
+        [items],
+    );
+    const lightsOff = useWidgetAction(config.id, STATUS_LIGHTS_OFF, usesLightsOff);
     const timerMeta = useTimerTargetMeta(usesTimer ? (timerTargets(config.options)[0] ?? '') : '', usesTimer);
 
     return useMemo(() => {
@@ -218,7 +239,35 @@ export function useHeaderItems(
             // Automatic colour and symbol of a time-switch value; the item's own win.
             let autoColor: string | undefined;
             let autoIcon: string | undefined;
-            if (item.source === 'widget' && timer && (item.widgetValue ?? '').startsWith('timer:')) {
+            if (item.source === 'widget' && item.widgetValue === STATUS_LIGHTS_OFF) {
+                const on = status?.['status:light:hints'];
+                if (!lightsOff || typeof on !== 'number' || on <= 0) continue;
+                out.push({
+                    id: item.id,
+                    slot: item.slot,
+                    titleSide: item.titleSide,
+                    text: item.text || t('statusOverview.btn.allOff'),
+                    placeClass: places.get(item.id),
+                    icon: item.icon,
+                    iconSize: item.iconSize,
+                    iconColor: item.iconColor,
+                    textSize: item.textSize,
+                    color: item.color,
+                    onPress: lightsOff,
+                });
+                continue;
+            }
+            const summaryCat = item.source === 'widget' ? statusSummaryCat(item.widgetValue) : null;
+            if (summaryCat) {
+                const n = status?.[`status:${summaryCat}:hints`];
+                if (typeof n !== 'number' || n <= 0) continue;
+                text =
+                    summaryCat === 'window'
+                        ? t('statusOverview.chip.open', { n })
+                        : summaryCat === 'light'
+                          ? t(n === 1 ? 'statusOverview.chip.lights.one' : 'statusOverview.chip.lights.other', { n })
+                          : `${n} ${t(STATUS_CAT_LABEL[summaryCat])}`;
+            } else if (item.source === 'widget' && timer && (item.widgetValue ?? '').startsWith('timer:')) {
                 const v = timerHeaderValue(item.widgetValue ?? '', timer);
                 if (!v) continue;
                 text = v.text;
@@ -276,5 +325,6 @@ export function useHeaderItems(
         status,
         usesTimer,
         timerMeta,
+        lightsOff,
     ]);
 }

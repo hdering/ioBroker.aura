@@ -3,7 +3,7 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import { managedStorage, flushKey, withSuppressedDirty } from './persistManager';
 import { useGroupDefsStore, newGroupDefId } from './groupDefsStore';
 import { cloneWidget, finishClone, makeIdDeduper, newCloneScope, remapWidgetRefs } from '../utils/widgetCopy';
-import { migrateTimerStatusItems } from '../utils/headerItems';
+import { migrateTimerStatusItems, withStatusColumnsItems } from '../utils/headerItems';
 import { slugify } from '../utils/slugify';
 import type { WidgetConfig, WidgetCondition, BadgeDef, BadgeAggregate, BackgroundImage } from '../types';
 import { KEEP_PIN, type PinProtected, type PinRelock } from '../utils/pinLock';
@@ -1630,8 +1630,11 @@ export const useDashboardStore = create<DashboardState>()(
                             ...sec,
                             tabs: sec.tabs.map((tab) => ({
                                 ...tab,
-                                // A folding time switch gets its status entries once (#1075).
-                                widgets: tab.widgets.map((w) => migrateTimerStatusItems(migrateGroupWidget(w))),
+                                // A folding time switch gets its status entries once (#1075),
+                                // a status overview in layout "Spalten" its counts and "Alle aus".
+                                widgets: tab.widgets.map((w) =>
+                                    withStatusColumnsItems(migrateTimerStatusItems(migrateGroupWidget(w))),
+                                ),
                             })),
                         })),
                     }));

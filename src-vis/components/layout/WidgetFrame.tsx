@@ -169,6 +169,7 @@ import {
     headerItemVisible,
     headerItems,
     isRowTwoPlace,
+    withStatusColumnsItems,
 } from '../../utils/headerItems';
 import { copyWidget, freshWidgetId } from '../../utils/widgetCopy';
 import { useActiveLayoutId } from '../../contexts/ActiveLayoutContext';
@@ -9125,7 +9126,12 @@ function WidgetFrameInner({
                                                 </ContentAutoHeightBlockedContext.Provider>
                                             </ProfiledWidget>
                                         );
-                                        if (!expandedHeaderItems.length) return body;
+                                        // Decided by the stored items, not by the ones showing right
+                                        // now: an item that appears later (a status short text once
+                                        // the counts are in, a condition turning true) would otherwise
+                                        // move the body into this wrapper and remount it.
+                                        if (!expandedHeaderItems.length && !hasExpandedHeaderItems(headCfg.options))
+                                            return body;
                                         // Header items (issue #676) in rows the widget did not
                                         // draw itself. Row 1 lies over the FIRST line of the body,
                                         // one title row high — in line with the widget's own title
@@ -9946,7 +9952,10 @@ function WidgetFrameInner({
                                                         return;
                                                     }
                                                     setPendingCustomFrom(null);
-                                                    onConfigChange({ ...config, layout: nextLayout });
+                                                    // Status overview "Spalten" gets its header items once.
+                                                    onConfigChange(
+                                                        withStatusColumnsItems({ ...config, layout: nextLayout }),
+                                                    );
                                                 }}
                                                 className="text-[10px] px-2 py-0.5 rounded-full transition-colors"
                                                 style={{

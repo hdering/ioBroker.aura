@@ -343,9 +343,11 @@ export interface StatusOverviewOptions extends RowPopupOptions {
     categoryColors?: Partial<Record<CategoryKey, string>>;
     /** Per-category background colour for attention rows/tiles (default: tint of the highlight colour). */
     categoryBgColors?: Partial<Record<CategoryKey, string>>;
-    lightTapOff?: boolean; // layout 'columns': a tap on a light row switches it off and the header offers "Alle aus" (default true)
-    showIcon?: boolean; // layouts 'columns' and 'figure': icon in front of the title (default true)
-    icon?: string; // layouts 'columns' and 'figure': own title icon
+    lightTapOff?: boolean; // layout 'columns': a tap on a light row switches it off, the header item "Alle aus" all of them (default true)
+    confirmAction?: boolean; // layout 'columns': ask before switching lights off (default false)
+    confirmText?: string; // question of that confirmation; empty = the general one
+    showIcon?: boolean; // header setting (Kopfzeile): layouts 'columns' and 'figure' draw the symbol before the title (default true)
+    icon?: string; // header setting (Kopfzeile): own title symbol; empty = bell, battery when only batteries are on
     cardMinWidth?: number; // card layout: min tile width in px (default 96)
     cardTextWrap?: boolean; // card layout: long values wrap onto more lines (also inside long words) instead of ending in "…"
     /** Horizontal alignment of the rows/tiles/pills (default 'left'; mainly relevant for the Minimal layout). */

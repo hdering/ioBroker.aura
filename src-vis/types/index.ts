@@ -1226,7 +1226,8 @@ export interface WidgetHeaderItem {
      *  'climate:target' | 'climate:humidity' | 'climate:pressure' | 'metric:<metrics[].id>'
      *  (readings with a datapoint); layout 'custom': 'cell:<index>' (row-major cell with dpId);
      *  status overview (live layouts): 'status:hints' | 'status:devices' overall and
-     *  'status:<battery|window|light|unreach|alarm>:hints|devices' per category — counted by the
+     *  'status:<battery|window|light|unreach|alarm>:hints|devices' per category, the short text
+     *  'status:<category>:summary' ("5 Lichter an", hidden at 0) and the button 'status:light:allOff' — counted by the
      *  widget body, so a widget folded since loading shows them only after it was opened once. */
     widgetValue?: string;
     /** source 'text': free text with the same bindings as a marker label — '{0_userdata.0.pv;round(0)} W',

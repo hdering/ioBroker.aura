@@ -1210,7 +1210,11 @@ export const WIDGET_OPTION_NOTES = {
                     'Kategorie, "devices" = überwachte Geräte der Kategorie, "both" = „3 / 10“. Überschriften gibt es ' +
                     'im Layout default sowie table/twoline ab zwei Kategorien. Dieselben Zahlen stehen als headerItems ' +
                     'bereit: source "widget" mit widgetValue "status:hints" | "status:devices" | ' +
-                    '"status:<battery|window|light|unreach|alarm|update>:hints|devices", oder als Text-Platzhalter ' +
+                    '"status:<battery|window|light|unreach|alarm|update>:hints|devices", den Kurztext ' +
+                    '"status:<kategorie>:summary" („5 Lichter an“, „2 offen“, bei 0 unsichtbar, Farbe nach Schwere) ' +
+                    'und den Knopf "status:light:allOff" („Alle aus“, nur Layout columns mit lightTapOff, solange ' +
+                    'Lichter an sind). Das Layout columns bekommt Kurztexte und Knopf beim Wählen einmal als ' +
+                    'headerItems (Marker statusColumnsSeeded) – danach frei verschieb- und löschbar. Oder als Text-Platzhalter ' +
                     '{hints} {devices} {battery_hints} {battery_devices} … Zeigt ein headerItem "status:hints" bzw. {hints}, ' +
                     'entfällt der eigene Zähler-Chip (showCount) von selbst – nicht doppelt anlegen.',
             },
@@ -1313,24 +1317,44 @@ export const WIDGET_OPTION_NOTES = {
                 default: true,
                 description:
                     'Layout "columns": ein Tipp auf eine Licht-Zeile schaltet das Licht aus (Schalter false, ' +
-                    'Dimmer 0), die Kopfzeile bietet „Alle aus“ für alle gefundenen Lichter, auch die von maxRows ' +
-                    'ausgeblendeten. Mit actionPin fragt „Alle aus“ einmal. false: Tippen öffnet das Detail-Popup.',
+                    'Dimmer 0); das headerItem widgetValue "status:light:allOff" (Knopf „Alle aus“) schaltet alle ' +
+                    'gefundenen Lichter aus, auch die von maxRows ausgeblendeten. Mit actionPin fragt „Alle aus“ ' +
+                    'einmal, mit confirmAction kommt vorher eine Sicherheitsabfrage. false: Tippen öffnet das ' +
+                    'Detail-Popup, der Knopf verschwindet.',
+            },
+        ],
+        [
+            'confirmAction',
+            {
+                onlyLayouts: ['columns'],
+                default: false,
+                description:
+                    'Layout "columns": vor dem Ausschalten nachfragen – beim Tipp auf ein Licht und bei „Alle aus“ ' +
+                    '(Standard false). Wirkt nur mit lightTapOff. Mit actionPin entfällt die Abfrage, die PIN ' +
+                    'bestätigt schon.',
+            },
+        ],
+        [
+            'confirmText',
+            {
+                onlyLayouts: ['columns'],
+                description: 'Frage der Sicherheitsabfrage (confirmAction); leer = die allgemeine.',
             },
         ],
         [
             'showIcon',
             {
                 description:
-                    'Symbol vor dem Titel (Vorgabe an). Im Widget selbst zeichnen es nur die Layouts "columns" ' +
-                    'und "figure".',
+                    'Kopfzeilen-Einstellung: Symbol vor dem Titel (Vorgabe an). Im Widget selbst zeichnen es nur ' +
+                    'die Layouts "columns" und "figure", in der Größe iconSize.',
             },
         ],
         [
             'icon',
             {
                 description:
-                    'Eigenes Titelsymbol (Lucide-Name) der Layouts "columns" und "figure". Vorgabe: Batterie, ' +
-                    'wenn nur die Kategorie Batterien an ist, sonst Glocke.',
+                    'Kopfzeilen-Einstellung: eigenes Titelsymbol (Lucide-Name) der Layouts "columns" und "figure". ' +
+                    'Vorgabe: Batterie, wenn nur die Kategorie Batterien an ist, sonst Glocke.',
             },
         ],
         // Read as `!== false`: the generator cannot see that default.
@@ -1859,7 +1883,8 @@ export const WIDGET_OPTION_NOTES = {
         },
         showFilter: { description: 'Filterchips „Alle“ / „Aktiv“ über der Liste.' },
         showKindIcon: {
-            description: 'Symbol der Art (Uhr, Sanduhr, Skript) vor jeder Zeile (Standard an). Geschützte Einträge zeigen ihr Schloss immer.',
+            description:
+                'Symbol der Art (Uhr, Sanduhr, Skript) vor jeder Zeile (Standard an). Geschützte Einträge zeigen ihr Schloss immer.',
         },
         showTargetState: {
             description:
@@ -3009,7 +3034,10 @@ export const WIDGET_OPTION_NOTES = {
         showLoadpoints: { description: 'Ladepunkte anzeigen.' },
         showBattery: { description: 'Hausspeicher anzeigen.' },
         pvPowerDatapoint: { description: 'Datenpunkt der PV-Erzeugung; ueberschreibt die Datenquelle (Watt).' },
-        homePowerDatapoint: { description: 'Datenpunkt des Hausverbrauchs; ueberschreibt die Datenquelle (Watt). Leer und keine evcc-Instanz mit homePower: das Widget rechnet PV + Netz + Batterie − Ladepunkte (z. B. Shelly 3EM, der nur das Netz misst).' },
+        homePowerDatapoint: {
+            description:
+                'Datenpunkt des Hausverbrauchs; ueberschreibt die Datenquelle (Watt). Leer und keine evcc-Instanz mit homePower: das Widget rechnet PV + Netz + Batterie − Ladepunkte (z. B. Shelly 3EM, der nur das Netz misst).',
+        },
         gridPowerDatapoint: {
             description: 'Datenpunkt der Netzleistung; ueberschreibt die Datenquelle (Watt, positiv = Bezug).',
         },

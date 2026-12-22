@@ -332,10 +332,13 @@ eq('status: totals first, then the enabled categories', soKeys, [
     'status:devices',
     'status:battery:hints',
     'status:battery:devices',
+    'status:battery:summary',
     'status:window:hints',
     'status:window:devices',
+    'status:window:summary',
     'status:unreach:hints',
     'status:unreach:devices',
+    'status:unreach:summary',
 ]);
 eq('status: none for the history layout', m.widgetValueOptions({ ...so, layout: 'history' }), []);
 eq(
@@ -344,7 +347,77 @@ eq(
         .widgetValueOptions({ ...so, options: { ...so.options, catUpdate: true } })
         .map((o) => o.key)
         .filter((k) => k.startsWith('status:update:')),
-    ['status:update:hints', 'status:update:devices'],
+    ['status:update:hints', 'status:update:devices', 'status:update:summary'],
+);
+eq(
+    'status: "Alle aus" only with the light category',
+    [
+        m.widgetValueOptions({ ...so, options: {} }).some((o) => o.key === m.STATUS_LIGHTS_OFF),
+        m.widgetValueOptions(so).some((o) => o.key === m.STATUS_LIGHTS_OFF),
+    ],
+    [true, false],
+);
+eq(
+    'status: summary colour follows the category severity',
+    m.statusSeverityFor({ id: 'x', source: 'widget', widgetValue: 'status:light:summary' }),
+    'status:light:severity',
+);
+eq(
+    'status: the button has no severity colour',
+    m.statusSeverityFor({ id: 'x', source: 'widget', widgetValue: m.STATUS_LIGHTS_OFF }),
+    null,
+);
+
+// ── 9c. Layout "Spalten": header items seeded once ──
+const cols = { id: 'c', type: 'statusoverview', layout: 'columns', options: { catAlarm: false } };
+const seeded = m.withStatusColumnsItems(cols);
+eq(
+    'columns: one short text per enabled category, then "Alle aus"',
+    seeded.options.headerItems.map((i) => i.widgetValue),
+    [
+        'status:battery:summary',
+        'status:window:summary',
+        'status:light:summary',
+        'status:unreach:summary',
+        'status:light:allOff',
+    ],
+);
+eq(
+    'columns: short texts as chips on the right',
+    seeded.options.headerItems.slice(0, 1).map((i) => [i.slot, i.chip]),
+    [['r1-right', true]],
+);
+eq('columns: marker set', seeded.options[m.STATUS_COLUMNS_SEEDED], true);
+eq(
+    'columns: seeded once — deleted items stay deleted',
+    m.withStatusColumnsItems({ ...seeded, options: { ...seeded.options, headerItems: [] } }).options.headerItems,
+    [],
+);
+eq(
+    'columns: other layouts untouched (same object)',
+    m.withStatusColumnsItems({ ...cols, layout: 'table' }).options === cols.options,
+    true,
+);
+eq(
+    'columns: other types untouched',
+    m.withStatusColumnsItems({ ...cols, type: 'list' }).options === cols.options,
+    true,
+);
+eq(
+    'columns: own items kept, ids stay unique',
+    m
+        .withStatusColumnsItems({
+            ...cols,
+            options: {
+                catAlarm: false,
+                catBattery: false,
+                catWindow: false,
+                catUnreach: false,
+                headerItems: [{ id: 'hi-status-light', source: 'text', slot: 'r1-left', text: 'x' }],
+            },
+        })
+        .options.headerItems.map((i) => i.id),
+    ['hi-status-light', 'hi-status-light-2', 'hi-status-lights-off'],
 );
 ok('status: widget value counts as status', m.itemUsesStatus(item({ source: 'widget', widgetValue: 'status:hints' })));
 ok('status: {devices} in a text', m.itemUsesStatus(item({ source: 'text', text: '{hints} von {devices}' })));
