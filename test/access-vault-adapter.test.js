@@ -39,6 +39,7 @@ function makeAdapter() {
     a.vault = new VaultFile(dir);
     const data = DEFAULT_VAULT();
     data.serverSecret = 'x'.repeat(64);
+    data.accessMode = 'both';
     a.vault.save(data);
     const states = new Map();
     a.getStateAsync = async (id) => states.get(id) ?? null;
@@ -199,6 +200,39 @@ test('MCP: inflate for reading, split before writing', async () => {
     assert.ok(!JSON.stringify(stored).includes('wNeu'), 'not written into the state');
     assert.ok(JSON.stringify(full).includes('wNeu'), 'the caller keeps its copy');
     assert.ok(JSON.stringify(a.vault.load().access['section:sAlarm'].node).includes('wNeu'), 'stored in the vault');
+});
+
+test('mode "PIN only": restricted content back in the state, rules kept; "both" splits again', async () => {
+    const { a, dashboard, save } = makeAdapter();
+    await save(editorConfig());
+    const data = a.vault.load();
+    data.accessMode = 'pin';
+    a.vault.save(data);
+    await a._reapplyAccessMode();
+    let pub = JSON.stringify(dashboard());
+    assert.ok(pub.includes('wAlarm') && pub.includes('eltern'), 'content and rule back in the state');
+    assert.ok(!pub.includes('wCodes'), 'the PIN tab inside stays in the PIN vault');
+    assert.deepStrictEqual(a.vault.load().access, {}, 'nothing held for users');
+    assert.ok(a.vault.load().sections['tab:sAlarm:tP'], 'PIN tab still stored');
+    // An editor save in "PIN only" leaves the rule where it is.
+    await save(dashboard());
+    assert.ok(JSON.stringify(dashboard()).includes('wAlarm'));
+    const d2 = a.vault.load();
+    d2.accessMode = 'both';
+    a.vault.save(d2);
+    await a._reapplyAccessMode();
+    pub = JSON.stringify(dashboard());
+    assert.ok(!pub.includes('wAlarm') && !pub.includes('eltern'), 'split out again');
+    assert.ok(a.vault.load().access['section:sAlarm'].node.tabs.find((t) => t.id === 'tP').pinProtected);
+});
+
+test('PIN reset from the instance settings leaves "ioBroker users only"', () => {
+    const { a } = makeAdapter();
+    const data = a.vault.load();
+    data.accessMode = 'iobroker';
+    a.log = { warn() {}, info() {}, debug() {} };
+    a._resetAdminPin(data);
+    assert.strictEqual(a.vault.load().accessMode, 'both');
 });
 
 test('web extension: client header dropped, login user forwarded', () => {

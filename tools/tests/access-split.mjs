@@ -231,9 +231,10 @@ const vault = new vaultMod.VaultFile(dir);
     data.sections = vaultMod.buildVaultSections(prot).sections;
     data.access = acc.splitAccess(publicConfig, {}).entries;
     data.accessUsers = { 'user:kind': { readOnly: true, startLayout: 'kids' } };
+    data.accessMode = 'both';
     vault.save(data);
 }
-const viewers = { kind, mama };
+const viewers = { kind, mama, admin };
 const api = createSecurityApi({
     vault,
     log: { info() {}, warn() {}, error() {} },
@@ -290,6 +291,55 @@ try {
     ok(r.status === 200 && vault.load().accessUsers['group:eltern'].startLayout === 'x', 'settings stored');
     r = await call('GET', 'access/me', { user: 'mama' });
     ok(r.json.startLayout === 'x', 'group start layout applies');
+
+    // ── Modes (#1091): PIN only / ioBroker users only / both ──
+    r = await call('GET', 'admin/status', { user: 'admin' });
+    ok(r.json.mode === 'both' && r.json.passwordLogin && r.json.iobrokerLogin && r.json.iobrokerAdmin, 'status: both');
+    r = await call('POST', 'admin/login-iobroker', { user: 'mama' });
+    ok(r.status === 403, 'ioBroker login of a non-administrator opens no backend');
+    r = await call('POST', 'admin/login-iobroker');
+    ok(r.status === 401, 'ioBroker login without a login');
+    r = await call('POST', 'admin/login-iobroker', { user: 'admin' });
+    ok(r.status === 200 && r.json.token && r.json.user === 'admin', 'administrator opens the backend by login');
+    const loginTok = r.json.token;
+
+    r = await call('POST', 'access/mode', { token: adminTok, body: { mode: 'iobroker' } });
+    ok(r.status === 409, '"ioBroker only" needs the ioBroker admin login of this request');
+    r = await call('POST', 'access/mode', { token: adminTok, body: { mode: 'nope' } });
+    ok(r.status === 400, 'unknown mode refused');
+    r = await call('POST', 'access/mode', { token: adminTok, user: 'admin', body: { mode: 'iobroker' } });
+    ok(r.status === 200 && r.json.token && vault.load().accessMode === 'iobroker', 'switched to "ioBroker only"');
+    r = await call('GET', 'access/admin', { token: adminTok });
+    ok(r.status === 401, '"ioBroker only": a PIN session no longer counts');
+    r = await call('GET', 'access/admin', { token: loginTok });
+    ok(r.status === 200 && r.json.mode === 'iobroker', '"ioBroker only": the login session counts');
+    r = await call('POST', 'admin/login', { body: { password: 'x' } });
+    ok(r.status === 403, '"ioBroker only": password login refused');
+    r = await call('POST', 'pin/unlock', { user: 'mama', body: { key: 'section:sAlarm', pin: '1234' } });
+    ok(r.status === 403, '"ioBroker only": view PINs refused');
+    r = await call('POST', 'pin/open', { user: 'mama', body: { key: 'section:sAlarm' } });
+    ok(
+        r.status === 200 && r.json.unlockToken && JSON.stringify(r.json.content).includes('wAlarm'),
+        'pin/open for mama',
+    );
+    r = await call('POST', 'pin/open', { user: 'kind', body: { key: 'section:sAlarm' } });
+    ok(r.status === 403, 'pin/open respects the rule');
+    r = await call('POST', 'pin/open', { body: { key: 'section:sAlarm' } });
+    ok(r.status === 401, 'pin/open needs a login');
+
+    r = await call('POST', 'access/mode', { token: loginTok, body: { mode: 'pin' } });
+    ok(r.status === 200 && vault.load().accessMode === 'pin', 'switched to "PIN only"');
+    r = await call('POST', 'pin/open', { user: 'mama', body: { key: 'section:sAlarm' } });
+    ok(r.status === 403, '"PIN only": pin/open refused');
+    r = await call('POST', 'pin/unlock', { user: 'kind', body: { key: 'section:sAlarm', pin: '1234' } });
+    ok(r.status === 200, '"PIN only": the rule does not apply, the PIN does');
+    r = await call('GET', 'access/me', { user: 'kind' });
+    ok(
+        r.json.mode === 'pin' && r.json.readOnly === false && r.json.startLayout === null,
+        '"PIN only": nothing per user',
+    );
+    r = await call('POST', 'admin/login-iobroker', { user: 'admin' });
+    ok(r.status === 403, '"PIN only": no backend through the ioBroker login');
 } finally {
     server.close();
     fs.rmSync(dir, { recursive: true, force: true });

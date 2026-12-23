@@ -62,7 +62,18 @@ interface ApiJson {
     principals?: AccessPrincipals;
     settings?: AccessSettings;
     rules?: Record<string, { users: string[]; groups: string[] } | null>;
+    mode?: string;
+    passwordLogin?: boolean;
+    iobrokerLogin?: boolean;
+    iobrokerUser?: string | null;
+    iobrokerAdmin?: boolean;
+    login?: { user: string | null; admin: boolean };
 }
+
+/** Which protection runs (#1091): admin PIN + view PINs, the ioBroker login, or both. */
+export type AccessMode = 'pin' | 'iobroker' | 'both';
+
+const asMode = (m: unknown): AccessMode => (m === 'iobroker' || m === 'both' ? m : 'pin');
 
 async function request(
     method: string,
@@ -102,14 +113,46 @@ async function request(
     }
 }
 
-export async function adminStatus(): Promise<{ configured: boolean; available: boolean }> {
+export interface AdminStatus {
+    configured: boolean;
+    available: boolean;
+    mode: AccessMode;
+    /** The admin PIN is accepted in this mode. */
+    passwordLogin: boolean;
+    /** The ioBroker login opens the backend in this mode. */
+    iobrokerLogin: boolean;
+    /** Who this page is logged in as in ioBroker, and whether that is an administrator. */
+    iobrokerUser: string | null;
+    iobrokerAdmin: boolean;
+}
+
+export async function adminStatus(): Promise<AdminStatus> {
     const { json } = await request('GET', 'admin/status');
     // Anything that is not this endpoint's own answer means the security API is
     // not behind this origin: a network error, a 404, the dev server's index.html
     // or a proxy error page. Trusting the status code offered a first-run setup
     // over a live vault, and every attempt then failed as „wrong PIN“ (#632).
-    if (!json || typeof json.configured !== 'boolean') return { configured: false, available: false };
-    return { configured: json.configured, available: true };
+    if (!json || typeof json.configured !== 'boolean')
+        return {
+            configured: false,
+            available: false,
+            mode: 'pin',
+            passwordLogin: true,
+            iobrokerLogin: false,
+            iobrokerUser: null,
+            iobrokerAdmin: false,
+        };
+    const mode = asMode(json.mode);
+    return {
+        configured: json.configured,
+        available: true,
+        mode,
+        // An adapter from before the modes answers without them: the PIN as ever.
+        passwordLogin: json.passwordLogin !== false,
+        iobrokerLogin: json.iobrokerLogin === true,
+        iobrokerUser: typeof json.iobrokerUser === 'string' ? json.iobrokerUser : null,
+        iobrokerAdmin: json.iobrokerAdmin === true,
+    };
 }
 
 export interface AdminSession {
@@ -133,6 +176,14 @@ export async function adminSetup(password: string): Promise<AdminAuthResult> {
     if (status === 200 && json?.token) return { ok: true, session: session(json.token, json.exp) };
     if (status === 409) return { ok: false, reason: 'exists' };
     if (status === 400) return { ok: false, reason: 'tooShort' };
+    return { ok: false, reason: 'unavailable' };
+}
+
+/** The backend through the ioBroker login of this page (#1091): members of the group administrator. */
+export async function adminLoginIobroker(): Promise<AdminAuthResult> {
+    const { status, json } = await request('POST', 'admin/login-iobroker');
+    if (status === 200 && json?.token) return { ok: true, session: session(json.token, json.exp) };
+    if (status === 401 || status === 403) return { ok: false, reason: 'wrong' };
     return { ok: false, reason: 'unavailable' };
 }
 
@@ -229,6 +280,8 @@ export interface AccessMe {
     readOnly: boolean;
     /** Layout id (or slug) to start on when the URL names none. */
     startLayout: string | null;
+    /** Which protection runs; `pin` from an adapter that does not know the modes. */
+    mode: AccessMode;
 }
 
 export interface AccessPrincipals {
@@ -249,6 +302,7 @@ export async function accessMe(): Promise<AccessMe | null> {
         all: json.all === true,
         readOnly: json.readOnly === true,
         startLayout: typeof json.startLayout === 'string' && json.startLayout ? json.startLayout : null,
+        mode: asMode(json.mode),
     };
 }
 
@@ -261,10 +315,32 @@ export async function accessContent(): Promise<Record<string, unknown> | null> {
 export async function accessAdminRead(token: string): Promise<{
     principals: AccessPrincipals;
     settings: AccessSettings;
+    mode: AccessMode;
+    /** The ioBroker login of this page: "ioBroker users only" needs an administrator. */
+    login: { user: string | null; admin: boolean };
 } | null> {
     const { status, json } = await request('GET', 'access/admin', { token });
     if (status !== 200 || !json?.principals) return null;
-    return { principals: json.principals, settings: json.settings ?? {} };
+    return {
+        principals: json.principals,
+        settings: json.settings ?? {},
+        mode: asMode(json.mode),
+        login: { user: json.login?.user ?? null, admin: json.login?.admin === true },
+    };
+}
+
+export type AccessModeOutcome =
+    | { ok: true; mode: AccessMode; session: AdminSession | null }
+    | { ok: false; reason: 'login' | 'expired' | 'error' };
+
+/** Switch the protection mode; "ioBroker users only" hands back a session of the login. */
+export async function accessModeSave(token: string, mode: AccessMode): Promise<AccessModeOutcome> {
+    const { status, json } = await request('POST', 'access/mode', { body: { mode }, token });
+    if (status === 200)
+        return { ok: true, mode: asMode(json?.mode), session: json?.token ? session(json.token, json.exp) : null };
+    if (status === 409) return { ok: false, reason: 'login' };
+    if (status === 401) return { ok: false, reason: 'expired' };
+    return { ok: false, reason: 'error' };
 }
 
 export async function accessSettingsSave(token: string, settings: AccessSettings): Promise<AccessSettings | null> {
@@ -400,6 +476,21 @@ export async function pinUnlock(key: string, pin: string): Promise<UnlockOutcome
         };
     if (status === 429) return { ok: false, reason: 'ratelimited', retryAfter: json?.retryAfter };
     if (status === 401) return { ok: false, reason: 'wrong' };
+    return { ok: false, reason: 'error' };
+}
+
+/** "ioBroker users only" (#1091): open a PIN view without its PIN, for a logged-in viewer. */
+export async function pinOpen(key: string): Promise<UnlockOutcome> {
+    const { status, json } = await request('POST', 'pin/open', { body: { key } });
+    if (status === 200 && json)
+        return {
+            ok: true,
+            result: {
+                content: json.content,
+                pinRelock: json.pinRelock ?? 'leave',
+                unlockToken: json.unlockToken ?? '',
+            },
+        };
     return { ok: false, reason: 'error' };
 }
 

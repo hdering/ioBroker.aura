@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Lock, Eye, EyeOff } from 'lucide-react';
-import { loginWithPin, setupAdmin, loadAdminStatus, useAuthStore } from '../../store/authStore';
+import { Lock, Eye, EyeOff, UserCheck } from 'lucide-react';
+import { loginWithPin, loginWithIobroker, setupAdmin, loadAdminStatus, useAuthStore } from '../../store/authStore';
 import { useT } from '../../i18n';
 import { AURA_BASE } from '../../utils/basePath';
 import { AuraLogo } from '../../components/common/AuraLogo';
@@ -17,8 +17,11 @@ const LOGIN_FAIL_KEY = {
 
 export function AdminLogin() {
     const t = useT();
-    const { configured, statusLoaded, sessionExpired, apiAvailable } = useAuthStore();
-    const isFirstTime = !configured;
+    const { configured, statusLoaded, sessionExpired, apiAvailable, loginInfo } = useAuthStore();
+    // "ioBroker users only" (#1091): no admin PIN, also no first-run setup of one.
+    const passwordLogin = loginInfo?.passwordLogin !== false;
+    const iobrokerLogin = !!loginInfo?.iobrokerLogin;
+    const isFirstTime = !configured && passwordLogin;
     const [pin, setPin] = useState('');
     const [confirm, setConfirm] = useState('');
     const [show, setShow] = useState(false);
@@ -29,6 +32,25 @@ export function AdminLogin() {
     useEffect(() => {
         loadAdminStatus();
     }, []);
+
+    const handleIobroker = async () => {
+        setError('');
+        setLoading(true);
+        const res = await loginWithIobroker();
+        if (res.ok) {
+            navigate('/admin');
+            return;
+        }
+        setError(t(res.reason === 'wrong' ? 'login.iob.denied' : 'login.unavailable'));
+        setLoading(false);
+    };
+
+    // Only the ioBroker login opens the backend: an administrator goes straight in.
+    const autoIobroker = statusLoaded && !passwordLogin && !!loginInfo?.iobrokerAdmin;
+    useEffect(() => {
+        if (autoIobroker) void handleIobroker();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [autoIobroker]);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -118,7 +140,11 @@ export function AdminLogin() {
                             {isFirstTime ? t('login.setup.title') : t('login.title')}
                         </h1>
                         <p className="text-sm mt-1 text-center" style={{ color: 'var(--text-secondary)' }}>
-                            {isFirstTime ? t('login.setup.subtitle') : t('login.subtitle')}
+                            {isFirstTime
+                                ? t('login.setup.subtitle')
+                                : passwordLogin
+                                  ? t('login.subtitle')
+                                  : t('login.iob.subtitle')}
                         </p>
                     </div>
 
@@ -144,65 +170,101 @@ export function AdminLogin() {
                         </p>
                     )}
 
-                    <form onSubmit={handleSubmit} className="space-y-4">
-                        <div className="relative">
-                            <input
-                                type={show ? 'text' : 'password'}
-                                value={pin}
-                                onChange={(e) => setPin(e.target.value)}
-                                placeholder={isFirstTime ? t('login.newPin') : t('login.pin')}
-                                autoComplete={isFirstTime ? 'new-password' : 'current-password'}
-                                name="aura-admin-pin"
-                                autoFocus
-                                className="w-full rounded-xl px-4 py-3 pr-10 text-sm focus:outline-none"
-                                style={{
-                                    background: 'var(--app-bg)',
-                                    color: 'var(--text-primary)',
-                                    border: '1px solid var(--app-border)',
-                                }}
-                            />
-                            <button
-                                type="button"
-                                onClick={() => setShow((s) => !s)}
-                                className="absolute right-3 top-1/2 -translate-y-1/2"
-                                style={{ color: 'var(--text-secondary)' }}
-                            >
-                                {show ? <EyeOff size={16} /> : <Eye size={16} />}
-                            </button>
+                    {iobrokerLogin && (
+                        <div className="space-y-3 mb-4" data-aura-login-iobroker>
+                            {loginInfo?.iobrokerAdmin ? (
+                                <button
+                                    type="button"
+                                    onClick={() => void handleIobroker()}
+                                    disabled={loading}
+                                    className="w-full py-3 rounded-xl text-sm font-semibold text-white transition-opacity hover:opacity-80 disabled:opacity-50 flex items-center justify-center gap-2"
+                                    style={{ background: 'var(--accent)' }}
+                                >
+                                    <UserCheck size={16} />
+                                    {t('login.iob.as', { user: loginInfo.iobrokerUser ?? '' })}
+                                </button>
+                            ) : (
+                                <p className="text-sm text-center" style={{ color: 'var(--text-secondary)' }}>
+                                    {loginInfo?.iobrokerUser
+                                        ? t('login.iob.notAdmin', { user: loginInfo.iobrokerUser })
+                                        : t('login.iob.none')}
+                                </p>
+                            )}
+                            {passwordLogin && (
+                                <p className="text-xs text-center" style={{ color: 'var(--text-secondary)' }}>
+                                    {t('login.iob.orPin')}
+                                </p>
+                            )}
                         </div>
+                    )}
 
-                        {isFirstTime && (
-                            <input
-                                type={show ? 'text' : 'password'}
-                                value={confirm}
-                                onChange={(e) => setConfirm(e.target.value)}
-                                placeholder={t('login.pinConfirm')}
-                                autoComplete="new-password"
-                                name="aura-admin-pin-confirm"
-                                className="w-full rounded-xl px-4 py-3 text-sm focus:outline-none"
-                                style={{
-                                    background: 'var(--app-bg)',
-                                    color: 'var(--text-primary)',
-                                    border: '1px solid var(--app-border)',
-                                }}
-                            />
-                        )}
+                    {!passwordLogin && error && (
+                        <p className="text-sm mb-2 text-center" style={{ color: 'var(--accent-red)' }}>
+                            {error}
+                        </p>
+                    )}
 
-                        {error && (
-                            <p className="text-sm" style={{ color: 'var(--accent-red)' }}>
-                                {error}
-                            </p>
-                        )}
+                    {passwordLogin && (
+                        <form onSubmit={handleSubmit} className="space-y-4">
+                            <div className="relative">
+                                <input
+                                    type={show ? 'text' : 'password'}
+                                    value={pin}
+                                    onChange={(e) => setPin(e.target.value)}
+                                    placeholder={isFirstTime ? t('login.newPin') : t('login.pin')}
+                                    autoComplete={isFirstTime ? 'new-password' : 'current-password'}
+                                    name="aura-admin-pin"
+                                    autoFocus
+                                    className="w-full rounded-xl px-4 py-3 pr-10 text-sm focus:outline-none"
+                                    style={{
+                                        background: 'var(--app-bg)',
+                                        color: 'var(--text-primary)',
+                                        border: '1px solid var(--app-border)',
+                                    }}
+                                />
+                                <button
+                                    type="button"
+                                    onClick={() => setShow((s) => !s)}
+                                    className="absolute right-3 top-1/2 -translate-y-1/2"
+                                    style={{ color: 'var(--text-secondary)' }}
+                                >
+                                    {show ? <EyeOff size={16} /> : <Eye size={16} />}
+                                </button>
+                            </div>
 
-                        <button
-                            type="submit"
-                            disabled={loading}
-                            className="w-full py-3 rounded-xl text-sm font-semibold text-white transition-opacity hover:opacity-80 disabled:opacity-50"
-                            style={{ background: 'var(--accent)' }}
-                        >
-                            {loading ? '…' : isFirstTime ? t('login.setPin') : t('login.login')}
-                        </button>
-                    </form>
+                            {isFirstTime && (
+                                <input
+                                    type={show ? 'text' : 'password'}
+                                    value={confirm}
+                                    onChange={(e) => setConfirm(e.target.value)}
+                                    placeholder={t('login.pinConfirm')}
+                                    autoComplete="new-password"
+                                    name="aura-admin-pin-confirm"
+                                    className="w-full rounded-xl px-4 py-3 text-sm focus:outline-none"
+                                    style={{
+                                        background: 'var(--app-bg)',
+                                        color: 'var(--text-primary)',
+                                        border: '1px solid var(--app-border)',
+                                    }}
+                                />
+                            )}
+
+                            {error && (
+                                <p className="text-sm" style={{ color: 'var(--accent-red)' }}>
+                                    {error}
+                                </p>
+                            )}
+
+                            <button
+                                type="submit"
+                                disabled={loading}
+                                className="w-full py-3 rounded-xl text-sm font-semibold text-white transition-opacity hover:opacity-80 disabled:opacity-50"
+                                style={{ background: 'var(--accent)' }}
+                            >
+                                {loading ? '…' : isFirstTime ? t('login.setPin') : t('login.login')}
+                            </button>
+                        </form>
+                    )}
 
                     <div className="mt-6 text-center">
                         {/* The dashboard of this Aura - behind the web extension `/aura/`, not web's start page (#997) */}

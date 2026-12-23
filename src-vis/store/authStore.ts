@@ -4,6 +4,7 @@ import {
     adminStatus,
     adminSetup,
     adminLogin,
+    adminLoginIobroker,
     adminChange,
     adminSession,
     adminLogout,
@@ -11,6 +12,7 @@ import {
     type AdminAuthResult,
     type AdminChangeResult,
     type AdminSession,
+    type AdminStatus,
 } from '../utils/pinApi';
 
 /**
@@ -46,6 +48,8 @@ interface AuthState {
     sessionActive: boolean;
     /** Set when a session was dropped because the server no longer honours it. */
     sessionExpired: boolean;
+    /** Ways into the backend the server offers (#1091); null until the status was read. */
+    loginInfo: Omit<AdminStatus, 'configured' | 'available'> | null;
     setStatus: (configured: boolean) => void;
     setSession: (session: AdminSession | null) => void;
 }
@@ -60,6 +64,7 @@ export const useAuthStore = create<AuthState>()(
             tokenExp: null,
             sessionActive: false,
             sessionExpired: false,
+            loginInfo: null,
             setStatus: (configured) => set({ configured, statusLoaded: true }),
             // A token is the session, and its expiry comes along: the token outlives
             // the server's patience in localStorage, so the frontend has to know when
@@ -105,7 +110,8 @@ export const useAuthStore = create<AuthState>()(
 
 /** Ask the server whether an admin password exists yet. Call on the login page. */
 export async function loadAdminStatus(): Promise<void> {
-    const { configured, available } = await adminStatus();
+    const { configured, available, ...loginInfo } = await adminStatus();
+    useAuthStore.setState({ loginInfo });
     if (!available && DEV) {
         // No security API in dev → present the editor as already set up; login is
         // a local no-op below. (Production keeps configured=false → real setup.)
@@ -144,6 +150,13 @@ export async function loginWithPin(password: string): Promise<AdminAuthResult> {
         return DEV_SESSION;
     }
     const res = await adminLogin(password);
+    if (res.ok) useAuthStore.getState().setSession(res.session);
+    return res;
+}
+
+/** The backend through the ioBroker login of this page (#1091). */
+export async function loginWithIobroker(): Promise<AdminAuthResult> {
+    const res = await adminLoginIobroker();
     if (res.ok) useAuthStore.getState().setSession(res.session);
     return res;
 }

@@ -93,7 +93,7 @@ import {
     unlocksFor,
     type EscapeTarget,
 } from './utils/pinLock';
-import { pinUnlock } from './utils/pinApi';
+import { pinUnlock, pinOpen } from './utils/pinApi';
 import { tabBgImage } from './utils/backgroundImage';
 import { findLinkSource } from './utils/tabLink';
 import { openActionUrl } from './utils/openActionUrl';
@@ -1425,6 +1425,34 @@ export default function App() {
         [pinTarget, pinGate, unlockPin, setUnlockContent],
     );
 
+    // "ioBroker users only" (#1091): a view PIN does not apply - the view opens by
+    // itself for the logged-in viewer. Only when that fails (no login) does the
+    // keypad show, which then says the PIN is not accepted.
+    const usersOnly = useAccessStore((s) => s.me?.mode === 'iobroker');
+    const [openFailed, setOpenFailed] = useState<string | null>(null);
+    const autoOpenKey = usersOnly && pinTarget && openFailed !== pinTarget.key ? pinTarget.key : null;
+    useEffect(() => {
+        if (!autoOpenKey) return;
+        let cancelled = false;
+        void pinOpen(autoOpenKey).then((res) => {
+            if (cancelled) return;
+            if (!res.ok) {
+                setOpenFailed(autoOpenKey);
+                return;
+            }
+            setUnlockContent(
+                autoOpenKey,
+                res.result.content,
+                res.result.pinRelock,
+                res.result.unlockToken || undefined,
+            );
+            unlockPin(autoOpenKey, res.result.pinRelock);
+        });
+        return () => {
+            cancelled = true;
+        };
+    }, [autoOpenKey, setUnlockContent, unlockPin]);
+
     // Everything unlocked with the default relock mode falls shut again as soon as
     // the viewer moves on to another section / tab. A linked tab on screen keeps
     // its original's unlock open.
@@ -1893,7 +1921,7 @@ export default function App() {
                             {pageBgImage && <BackgroundImageLayer image={pageBgImage} />}
                             <ActionPinHost />
                             <ReadOnlyBadge />
-                            {pinTarget && (
+                            {pinTarget && !autoOpenKey && (
                                 <PinPrompt
                                     key={pinTarget.key}
                                     scope={pinTarget.scope}

@@ -1052,6 +1052,38 @@ export const de = {
     'access.vis.inSection': 'nur wer den Bereich sieht',
     'access.vis.remove': 'Entfernen',
     'access.vis.onlyRestricted': 'Nur eingeschränkte',
+    'access.mode.title': 'Schutz über',
+    'access.mode.intro':
+        'Wähle, womit AURA schützt. Was im gewählten Modus nicht gilt, bleibt gespeichert und gilt wieder, sobald du zurückschaltest. Aktions-PINs (Bestätigung beim Schalten) gelten in jedem Modus.',
+    'access.mode.pin': 'Nur PIN',
+    'access.mode.pin.desc': 'Wie bisher: Admin-PIN fürs Backend, PINs auf Bereichen, Tabs und Widgets.',
+    'access.mode.pin.now':
+        'Admin-PIN und PINs auf Ansichten sind aktiv. Sichtbarkeit, Start-Layout und Nur lesen je ioBroker-Benutzer gelten nicht.',
+    'access.mode.iobroker': 'Nur ioBroker-Benutzer',
+    'access.mode.iobroker.desc':
+        'Anmeldung in ioBroker: Sichtbarkeit, Start-Layout und Nur lesen je Benutzer. Backend nur für Administratoren.',
+    'access.mode.iobroker.now':
+        'Ins Backend kommt nur die ioBroker-Gruppe Administrator, der Admin-PIN wird abgelehnt. PINs auf Ansichten gelten nicht. Sichtbarkeit, Start-Layout und Nur lesen je Benutzer sind aktiv.',
+    'access.mode.both': 'Beides',
+    'access.mode.both.desc':
+        'PINs und ioBroker-Benutzer zusammen. Backend mit Admin-PIN oder als ioBroker-Administrator.',
+    'access.mode.both.now':
+        'Admin-PIN und ioBroker-Administratoren öffnen das Backend. PINs auf Ansichten und die Regeln je ioBroker-Benutzer gelten beide.',
+    'access.mode.now': 'Gerade aktiv:',
+    'access.mode.iobNotAdmin':
+        '„Nur ioBroker-Benutzer“ kann nur wählen, wer gerade als ioBroker-Administrator angemeldet ist. Du bist als „{user}“ angemeldet.',
+    'access.mode.iobNoLogin':
+        '„Nur ioBroker-Benutzer“ kann nur wählen, wer gerade als ioBroker-Administrator angemeldet ist: AURA über die Web-Instanz (…/aura/) mit eingeschalteter Anmeldung öffnen.',
+    'access.mode.confirm':
+        'Ab jetzt öffnet nur noch die ioBroker-Anmeldung als Administrator das Backend, der Admin-PIN wird abgelehnt. Du bleibst als „{user}“ angemeldet. Kommst du nicht mehr hinein, setze in den Instanz-Einstellungen von AURA den Admin-PIN zurück: dann gilt wieder „Beides“.',
+    'access.mode.confirmYes': 'Umschalten',
+    'access.mode.confirmNo': 'Abbrechen',
+    'access.mode.needLogin': 'Dazu musst du gerade als ioBroker-Administrator angemeldet sein.',
+    'access.mode.failed': 'Der Modus konnte nicht gespeichert werden.',
+    'access.mode.pinInactive':
+        'Im Modus „Nur ioBroker-Benutzer“ gelten die PINs auf Bereichen, Tabs und Widgets nicht: jeder angemeldete Benutzer, der eine Ansicht sehen darf, öffnet sie ohne PIN. Die PINs bleiben gespeichert. Aktions-PINs gelten weiter.',
+    'access.mode.usersInactive':
+        'Sichtbarkeit, Start-Layout und Nur lesen je ioBroker-Benutzer gelten im Modus „Nur PIN“ nicht. Wähle oben „Nur ioBroker-Benutzer“ oder „Beides“, um sie einzustellen.',
     'access.title': 'Zugriffsschutz',
     'access.treeSub': 'PINs für Bereiche und Tabs',
     'access.subtitle':
@@ -1290,6 +1322,14 @@ export const de = {
     'login.setup.title': 'Admin einrichten',
     'login.setup.subtitle': 'Lege einen PIN für den Admin-Bereich fest',
     'login.title': 'Admin-Bereich',
+    'login.iob.subtitle': 'Anmeldung über deinen ioBroker-Benutzer',
+    'login.iob.as': 'Als {user} anmelden',
+    'login.iob.notAdmin':
+        'Du bist in ioBroker als „{user}“ angemeldet. Das Backend ist der Gruppe Administrator vorbehalten.',
+    'login.iob.none':
+        'Melde dich in ioBroker als Administrator an. Dazu muss AURA über die Web-Instanz (…/aura/) mit eingeschalteter Anmeldung geöffnet sein.',
+    'login.iob.orPin': 'oder mit dem Admin-PIN:',
+    'login.iob.denied': 'Dieser ioBroker-Benutzer darf das Backend nicht öffnen.',
     'login.subtitle': 'PIN eingeben um fortzufahren',
     'login.newPin': 'Neuer PIN (min. 4 Zeichen)',
     'login.pin': 'PIN',

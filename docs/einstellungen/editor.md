@@ -413,11 +413,23 @@ Nur für Widgets direkt in einem Tab — nicht in Gruppen, Popups oder Vorlagen.
 
 ## Sichtbarkeit je ioBroker-Benutzer
 
-Ein Dashboard für die ganze Familie: Bereiche und Tabs lassen sich auf ioBroker-Benutzer und -Gruppen beschränken, zum Beispiel sehen die Kinder den Alarm-Tab gar nicht. Pro Benutzer oder Gruppe lassen sich außerdem ein Start-Layout und **Nur lesen** festlegen. Das ergänzt den PIN-Schutz und ersetzt ihn nicht.
+Ein Dashboard für die ganze Familie: Bereiche und Tabs lassen sich auf ioBroker-Benutzer und -Gruppen beschränken, zum Beispiel sehen die Kinder den Alarm-Tab gar nicht. Pro Benutzer oder Gruppe lassen sich außerdem ein Start-Layout und **Nur lesen** festlegen.
 
 **Voraussetzung:** AURA wird über die Web-Instanz geöffnet (`http://<host>:8082/aura/`, siehe Instanz-Einstellungen › Web-Adapter-Erweiterung), in der Web-Instanz ist **Authentifizierung** eingeschaltet, und AURA läuft auf demselben Rechner wie die Web-Instanz. Nur dann weiß AURA, wer angemeldet ist. Die Web-Instanz lädt die Erweiterung nur beim Start. Startet sie nach dem AURA-Update nicht von selbst neu, einmal von Hand neu starten.
 
-Einstellen unter **Zugriffsschutz**:
+Oben unter **Zugriffsschutz** wählst du, womit AURA schützt:
+
+| Schutz über | Backend | PINs auf Ansichten | Regeln je ioBroker-Benutzer |
+| --- | --- | --- | --- |
+| **Nur PIN** (Standard, wie bisher) | Admin-PIN | gelten | gelten nicht |
+| **Nur ioBroker-Benutzer** | nur Mitglieder der ioBroker-Gruppe **administrator**, der Admin-PIN wird abgelehnt | gelten nicht: wer eine Ansicht sehen darf, öffnet sie ohne PIN | gelten |
+| **Beides** | Admin-PIN oder ioBroker-Administrator | gelten | gelten |
+
+Was im gewählten Modus nicht gilt, bleibt gespeichert und gilt wieder, sobald du zurückschaltest. Aktions-PINs (Bestätigung beim Schalten) gelten in jedem Modus. Im Modus **Nur PIN** sind eingeschränkte Bereiche und Tabs wieder für alle sichtbar, die Regeln bleiben aber an ihnen stehen.
+
+**Nur ioBroker-Benutzer** lässt sich nur wählen, wenn du gerade über die Web-Instanz als ioBroker-Administrator angemeldet bist. Die Anmeldeseite des Backends zeigt dann **Als … anmelden**, bzw. öffnet das Backend für einen Administrator direkt. Kommst du nicht mehr hinein, etwa weil die Anmeldung der Web-Instanz abgeschaltet wurde: in den Instanz-Einstellungen von AURA **Admin-PIN beim nächsten Start zurücksetzen**. Dann gilt wieder **Beides**, und das Backend fragt nach einem neuen Admin-PIN.
+
+Die Regeln stellst du ebenfalls unter **Zugriffsschutz** ein:
 
 | Karte | |
 | --- | --- |

@@ -78,6 +78,7 @@ const {
     inflateAccess,
     entryAsConfig,
     ADMIN_GROUP,
+    accessModeOf,
 } = require('./lib/security/accessSplit');
 
 /**
@@ -1934,6 +1935,7 @@ class Aura extends utils.Adapter {
             widgetCodeUsers: (id) => this._widgetCodeUsers(id),
             viewerOf: (req) => this._accessViewer(req),
             principals: () => this._accessPrincipals(),
+            onAccessModeChanged: () => this._reapplyAccessMode(),
             // One cookie per instance: cookies ignore the port, aura.0 and aura.1
             // on one host would otherwise log each other out.
             cookieName: `aura_admin_${this.instance ?? 0}`,
@@ -1961,8 +1963,26 @@ class Aura extends utils.Adapter {
     _resetAdminPin(data) {
         data.admin = null;
         data.serverSecret = generateServerSecret();
+        // "ioBroker users only" refuses the admin PIN: the reset is also the way
+        // back in when that login no longer works (#1091).
+        const wasUsersOnly = accessModeOf(data) === 'iobroker';
+        if (wasUsersOnly) data.accessMode = 'both';
         this.vault.save(data);
-        this.log.warn('aura: admin PIN reset from the instance settings — set a new one in the admin area');
+        const modeNote = wasUsersOnly ? '; access protection switched from "ioBroker users only" to "both"' : '';
+        this.log.warn(`aura: admin PIN reset from the instance settings — set a new one in the admin area${modeNote}`);
+    }
+
+    /**
+     * Apply a changed protection mode (#1091) to the stored dashboard: split the
+     * restricted views out, or put them back for "PIN only".
+     */
+    async _reapplyAccessMode() {
+        try {
+            const st = await this.getStateAsync('config.dashboard');
+            if (st && st.val) await this._enforcePinVault(st);
+        } catch (e) {
+            this.log.warn(`aura: could not apply the access mode: ${e.message}`);
+        }
     }
 
     /**
@@ -1985,17 +2005,22 @@ class Aura extends utils.Adapter {
         const data = this.vault.load();
         const pinWork = hasPlaintextPin(config);
         // Visibility per user (#1091): a node with a rule, or an entry whose stub is gone.
-        const accessWork = needsAccessSplit(config, data.access || {});
+        // In the mode "PIN only" the rules are not applied: what the vault still holds
+        // goes back into the config, the rules stay on the nodes for a later switch.
+        const usersOn = accessModeOf(data) !== 'pin';
+        const held = Object.keys(data.access || {}).length > 0;
+        const accessWork = usersOn ? needsAccessSplit(config, data.access || {}) : held;
         if (!pinWork && !accessWork) return; // already clean → nothing to do
 
         // Work on the whole dashboard: a restricted view that arrives as its stub
         // (a frontend, an editor that has not read the vault) gets its stored node
         // back first. Otherwise the PIN split would not see the PIN views inside it
         // and drop their content from the vault.
-        const full = Object.keys(data.access || {}).length ? inflateAccess(config, data.access) : config;
+        const full = held ? inflateAccess(config, data.access) : config;
         let publicConfig = full;
         if (pinWork) this._splitPinViews(full, data, (pc) => (publicConfig = pc));
-        this._splitAccessInto(publicConfig, data);
+        if (usersOn) this._splitAccessInto(publicConfig, data);
+        else data.access = {};
         this.vault.save(data);
         const outValue = writeStateConfig(parsed, publicConfig, wrapped);
         await this.setStateAsync('config.dashboard', { val: JSON.stringify(outValue), ack: true });
@@ -2120,6 +2145,7 @@ class Aura extends utils.Adapter {
         // A copy: the caller may go on using its layouts after the write.
         const cfg = { layouts: JSON.parse(JSON.stringify(layouts)) };
         const data = this.vault.load();
+        if (accessModeOf(data) === 'pin') return layouts;
         if (!needsAccessSplit(cfg, data.access || {})) return layouts;
         this._splitAccessInto(cfg, data);
         this.vault.save(data);

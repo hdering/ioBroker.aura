@@ -1036,6 +1036,38 @@ export const en: Record<TranslationKey, string> = {
     'access.vis.inSection': 'only who sees the section',
     'access.vis.remove': 'Remove',
     'access.vis.onlyRestricted': 'Restricted only',
+    'access.mode.title': 'Protection by',
+    'access.mode.intro':
+        'Choose how AURA protects. What does not apply in the chosen mode stays stored and applies again as soon as you switch back. Action PINs (confirmation when switching) work in every mode.',
+    'access.mode.pin': 'PIN only',
+    'access.mode.pin.desc': 'As before: admin PIN for the backend, PINs on sections, tabs and widgets.',
+    'access.mode.pin.now':
+        'Admin PIN and PINs on views are active. Visibility, start layout and read-only per ioBroker user do not apply.',
+    'access.mode.iobroker': 'ioBroker users only',
+    'access.mode.iobroker.desc':
+        'The ioBroker login: visibility, start layout and read-only per user. Backend for administrators only.',
+    'access.mode.iobroker.now':
+        'Only the ioBroker group administrator gets into the backend, the admin PIN is refused. PINs on views do not apply. Visibility, start layout and read-only per user are active.',
+    'access.mode.both': 'Both',
+    'access.mode.both.desc':
+        'PINs and ioBroker users together. Backend with the admin PIN or as ioBroker administrator.',
+    'access.mode.both.now':
+        'The admin PIN and ioBroker administrators open the backend. PINs on views and the rules per ioBroker user both apply.',
+    'access.mode.now': 'Active now:',
+    'access.mode.iobNotAdmin':
+        '"ioBroker users only" can only be chosen while signed in as an ioBroker administrator. You are signed in as "{user}".',
+    'access.mode.iobNoLogin':
+        '"ioBroker users only" can only be chosen while signed in as an ioBroker administrator: open AURA through the web instance (…/aura/) with authentication on.',
+    'access.mode.confirm':
+        'From now on only the ioBroker login as administrator opens the backend, the admin PIN is refused. You stay signed in as "{user}". If you cannot get in any more, reset the admin PIN in the AURA instance settings: "Both" applies again then.',
+    'access.mode.confirmYes': 'Switch',
+    'access.mode.confirmNo': 'Cancel',
+    'access.mode.needLogin': 'You have to be signed in as an ioBroker administrator for this.',
+    'access.mode.failed': 'The mode could not be saved.',
+    'access.mode.pinInactive':
+        'In the mode "ioBroker users only" the PINs on sections, tabs and widgets do not apply: every signed-in user who may see a view opens it without a PIN. The PINs stay stored. Action PINs still apply.',
+    'access.mode.usersInactive':
+        'Visibility, start layout and read-only per ioBroker user do not apply in the mode "PIN only". Choose "ioBroker users only" or "Both" above to set them.',
     'access.title': 'Access protection',
     'access.treeSub': 'PINs for sections and tabs',
     'access.subtitle':
@@ -1273,6 +1305,14 @@ export const en: Record<TranslationKey, string> = {
     'login.setup.title': 'Setup Admin',
     'login.setup.subtitle': 'Set a PIN for the admin area',
     'login.title': 'Admin Area',
+    'login.iob.subtitle': 'Sign in with your ioBroker user',
+    'login.iob.as': 'Sign in as {user}',
+    'login.iob.notAdmin':
+        'You are signed in to ioBroker as "{user}". The backend is reserved for the group administrator.',
+    'login.iob.none':
+        'Sign in to ioBroker as an administrator. AURA has to be opened through the web instance (…/aura/) with authentication on.',
+    'login.iob.orPin': 'or with the admin PIN:',
+    'login.iob.denied': 'This ioBroker user may not open the backend.',
     'login.subtitle': 'Enter PIN to continue',
     'login.newPin': 'New PIN (min. 4 chars)',
     'login.pin': 'PIN',

@@ -20,6 +20,9 @@ import { Toggle } from '../shared/SettingControls';
 import { Btn, Card, Chip, IconBtn, InlineEdit, inputCls, inputStyle } from './pieces';
 import { layoutIconNode, sectionIconNode } from './LayoutTree';
 import { WidgetsCard, eachWidget } from './AccessWidgets';
+import { AccessModeCard } from './AccessMode';
+import { adminToken } from '../../../../store/authStore';
+import { accessAdminRead, type AccessMode } from '../../../../utils/pinApi';
 import { AccessUsersCards } from './AccessUsers';
 
 interface ViewRef {
@@ -131,6 +134,18 @@ export function AccessDetail() {
     const loaded = usePinCodeStore((s) => s.loaded);
     const load = usePinCodeStore((s) => s.load);
     const [onlyProtected, setOnlyProtected] = useState(false);
+    // Which protection runs (#1091) and who this page is logged in as in ioBroker.
+    const [mode, setMode] = useState<AccessMode | null>(null);
+    const [login, setLogin] = useState<{ user: string | null; admin: boolean }>({ user: null, admin: false });
+    useEffect(() => {
+        const token = adminToken();
+        if (!token) return;
+        void accessAdminRead(token).then((res) => {
+            if (!res) return;
+            setMode(res.mode);
+            setLogin(res.login);
+        });
+    }, []);
 
     // Always fresh on entry — another admin tab may have changed the PINs.
     useEffect(() => {
@@ -150,6 +165,22 @@ export function AccessDetail() {
             {!loaded && (
                 <p className="text-xs" style={{ color: 'var(--accent-red)' }}>
                     {t('pin.codesUnavailable')}
+                </p>
+            )}
+
+            <AccessModeCard mode={mode} login={login} onChange={setMode} />
+
+            {mode === 'iobroker' && (
+                <p
+                    className="text-xs rounded-xl px-4 py-3"
+                    style={{
+                        color: 'var(--text-primary)',
+                        background: 'var(--accent-yellow)14',
+                        border: '1px solid var(--accent-yellow)55',
+                    }}
+                    data-aura-pin-inactive
+                >
+                    {t('access.mode.pinInactive')}
                 </p>
             )}
 
@@ -187,7 +218,13 @@ export function AccessDetail() {
 
             <WidgetsCard layouts={layouts} groupDefs={groupDefs} popups={popups} />
 
-            <AccessUsersCards />
+            {mode === 'pin' ? (
+                <p className="text-xs px-1" style={{ color: 'var(--text-secondary)' }} data-aura-users-inactive>
+                    {t('access.mode.usersInactive')}
+                </p>
+            ) : (
+                <AccessUsersCards />
+            )}
         </div>
     );
 }
