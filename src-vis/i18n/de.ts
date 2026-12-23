@@ -1013,6 +1013,7 @@ export const de = {
     'sections.drawerTabsHint': 'Abweichend vom Layout festlegen, ob die Tabs dieses Bereichs im Menü erscheinen.',
     'sections.drawerTabsInherit': 'Wie Layout',
     // ── PIN protection (sections / tabs) ────────────────────────────────────────
+    'pin.offInIobroker': 'Im Modus „Nur ioBroker-Benutzer“ gilt diese PIN nicht. Sie bleibt gespeichert.',
     'pin.field': 'PIN',
     'pin.hint': 'Ohne PIN frei sichtbar. Mit PIN erscheint der Inhalt erst nach der Eingabe.',
     'pin.none': 'Kein PIN-Schutz',

@@ -997,6 +997,7 @@ export const en: Record<TranslationKey, string> = {
     'sections.drawerTabsHint': "Override the layout: whether this section's tabs appear in the menu.",
     'sections.drawerTabsInherit': 'Like layout',
     // ── PIN protection (sections / tabs) ────────────────────────────────────────
+    'pin.offInIobroker': 'In the mode "ioBroker users only" this PIN does not apply. It stays stored.',
     'pin.field': 'PIN',
     'pin.hint': 'Without a PIN the view is open. With one, the content only appears once it was entered.',
     'pin.none': 'No PIN protection',

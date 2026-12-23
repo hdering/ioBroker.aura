@@ -16,8 +16,8 @@ import { hasPin, widgetPinKey } from '../../utils/pinLock';
 import { collectWidgetDpIds } from '../../utils/dpOptionKeys';
 import { dpLabels, pinActionsFor, pinActionsFromEntries } from '../../utils/widgetPinActions';
 import { DEFAULT_WINDOW_SEC, readActionPin, type ActionPin, type ActionPinRelock } from '../../utils/actionPin';
-import { useAuthStore } from '../../store/authStore';
 import { RuleChips, usePrincipals } from '../../pages/admin/layouts/manage/AccessUsers';
+import { OffInIobroker, useAccessMode } from './AccessModeParts';
 
 const FIELD_STYLE = {
     background: 'var(--app-bg)',
@@ -66,7 +66,7 @@ export function ActionPinEditor({
     return (
         <div className="space-y-5">
             <VisibilitySection config={config} onConfigChange={onConfigChange} />
-            <OffInIobroker>
+            <OffInIobroker note={t('wpin.editor.viewPinOff')}>
                 <ViewPinSection config={config} onConfigChange={onConfigChange} />
             </OffInIobroker>
             <Part title={t('wpin.editor.control')}>
@@ -271,34 +271,6 @@ function placement(layouts: DashboardLayout[], id: string): { topLevel: boolean;
                 if ((tab.widgets ?? []).some((w) => w.id === id))
                     return { topLevel: true, covered: hasPin(sec) || hasPin(tab) };
     return { topLevel: false, covered: false };
-}
-
-/** Which protection runs (#1091), as the login page read it; null before that. */
-function useAccessMode() {
-    return useAuthStore((s) => s.loginInfo?.mode ?? null);
-}
-
-/** The view PIN does not apply in "ioBroker users only": greyed out and locked, kept stored. */
-function OffInIobroker({ children }: { children: ReactNode }) {
-    const t = useT();
-    const off = useAccessMode() === 'iobroker';
-    if (!off) return <>{children}</>;
-    return (
-        <div className="space-y-1.5">
-            <p className="text-[11px]" style={{ color: 'var(--text-secondary)' }} data-aura-view-pin-off>
-                {t('wpin.editor.viewPinOff')}
-            </p>
-            <div
-                ref={(el) => {
-                    if (el) el.inert = true;
-                }}
-                style={{ opacity: 0.45, filter: 'grayscale(1)' }}
-                aria-disabled
-            >
-                {children}
-            </div>
-        </div>
-    );
 }
 
 /**

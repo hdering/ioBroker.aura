@@ -614,6 +614,7 @@ interface DashboardState {
                 | 'hidden'
                 | 'idleReturnExempt'
                 | 'conditions'
+                | 'access'
                 | 'pin'
                 | 'pinRelock'
                 | 'pinHideLock'

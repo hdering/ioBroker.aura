@@ -69,6 +69,8 @@ import { useT } from '../../i18n';
 import { useAdminPrefsStore } from '../../store/adminPrefsStore';
 import { slugify } from '../../utils/slugify';
 import { exportTab } from '../../utils/widgetExportImport';
+import { OffInIobroker, VisibilityField } from '../../components/config/AccessModeParts';
+import { hasAccessRule } from '../../utils/accessContent';
 import { ExportAnonymizeDialog } from '../../components/config/ExportAnonymizeDialog';
 import { AuraIcon } from '../../components/common/AuraIcon';
 import { ResizablePopover, usePanelWidth } from '../../components/common/ResizablePopover';
@@ -404,93 +406,107 @@ const SectionSwitcher = memo(function SectionSwitcher() {
                                 border: '1px solid var(--app-border)',
                             }}
                         >
-                            <p className="text-[11px] font-semibold mb-1.5" style={{ color: 'var(--text-secondary)' }}>
-                                {t('pin.field')}
-                            </p>
-                            <PinCodeSelect
-                                node={openSection}
-                                onChange={(patch) => updateSection(openSection.id, patch)}
+                            <VisibilityField
+                                className="mb-3"
+                                rule={openSection.access}
+                                onChange={(access) => updateSection(openSection.id, { access })}
                             />
-                            {sectionHasPin ? (
-                                <div className="flex items-center justify-between mt-2">
-                                    <div>
-                                        <p className="text-[11px] font-medium" style={{ color: 'var(--text-primary)' }}>
-                                            {t('pin.keepUnlocked')}
-                                        </p>
-                                        <p className="text-[9px] mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-                                            {t('pin.keepUnlockedHint')}
-                                        </p>
+                            <OffInIobroker note={t('pin.offInIobroker')}>
+                                <p
+                                    className="text-[11px] font-semibold mb-1.5"
+                                    style={{ color: 'var(--text-secondary)' }}
+                                >
+                                    {t('pin.field')}
+                                </p>
+                                <PinCodeSelect
+                                    node={openSection}
+                                    onChange={(patch) => updateSection(openSection.id, patch)}
+                                />
+                                {sectionHasPin ? (
+                                    <div className="flex items-center justify-between mt-2">
+                                        <div>
+                                            <p
+                                                className="text-[11px] font-medium"
+                                                style={{ color: 'var(--text-primary)' }}
+                                            >
+                                                {t('pin.keepUnlocked')}
+                                            </p>
+                                            <p className="text-[9px] mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                                                {t('pin.keepUnlockedHint')}
+                                            </p>
+                                        </div>
+                                        <button
+                                            onClick={() =>
+                                                updateSection(openSection.id, {
+                                                    pinRelock:
+                                                        openSection.pinRelock === 'session' ? undefined : 'session',
+                                                })
+                                            }
+                                            className="relative w-9 h-5 rounded-full transition-colors shrink-0"
+                                            style={{
+                                                background:
+                                                    openSection.pinRelock === 'session'
+                                                        ? 'var(--accent)'
+                                                        : 'var(--app-border)',
+                                            }}
+                                        >
+                                            <span
+                                                className="absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform"
+                                                style={{ left: openSection.pinRelock === 'session' ? '18px' : '2px' }}
+                                            />
+                                        </button>
                                     </div>
-                                    <button
-                                        onClick={() =>
+                                ) : (
+                                    <p className="text-[9px] mt-1" style={{ color: 'var(--text-secondary)' }}>
+                                        {t('pin.hint')}
+                                    </p>
+                                )}
+                                {sectionHasPin && (
+                                    <PinSwitch
+                                        className="aura-pin-showlock"
+                                        label={t('pin.showLock')}
+                                        hint={t('pin.showLockHint')}
+                                        on={openSection.pinHideLock !== true}
+                                        onToggle={() =>
                                             updateSection(openSection.id, {
-                                                pinRelock: openSection.pinRelock === 'session' ? undefined : 'session',
+                                                pinHideLock: openSection.pinHideLock ? undefined : true,
                                             })
                                         }
-                                        className="relative w-9 h-5 rounded-full transition-colors shrink-0"
-                                        style={{
-                                            background:
-                                                openSection.pinRelock === 'session'
-                                                    ? 'var(--accent)'
-                                                    : 'var(--app-border)',
-                                        }}
-                                    >
-                                        <span
-                                            className="absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform"
-                                            style={{ left: openSection.pinRelock === 'session' ? '18px' : '2px' }}
-                                        />
-                                    </button>
-                                </div>
-                            ) : (
-                                <p className="text-[9px] mt-1" style={{ color: 'var(--text-secondary)' }}>
-                                    {t('pin.hint')}
-                                </p>
-                            )}
-                            {sectionHasPin && (
-                                <PinSwitch
-                                    className="aura-pin-showlock"
-                                    label={t('pin.showLock')}
-                                    hint={t('pin.showLockHint')}
-                                    on={openSection.pinHideLock !== true}
-                                    onToggle={() =>
-                                        updateSection(openSection.id, {
-                                            pinHideLock: openSection.pinHideLock ? undefined : true,
-                                        })
-                                    }
-                                />
-                            )}
-                            {sectionHasPin && (
-                                <PinSwitch
-                                    className="aura-pin-showmarkers"
-                                    label={t('pin.showMarkers')}
-                                    hint={t('pin.showMarkersHint')}
-                                    on={openSection.pinShowMarkers === true}
-                                    onToggle={() =>
-                                        updateSection(openSection.id, {
-                                            pinShowMarkers: openSection.pinShowMarkers ? undefined : true,
-                                        })
-                                    }
-                                />
-                            )}
-                            {sectionHasPin && <McpReleaseToggle vaultKey={`section:${openSection.id}`} />}
-                            {sectionHasPin && (
-                                <PinRemoveButton
-                                    vaultKey={`section:${openSection.id}`}
-                                    stored={sectionPinStored}
-                                    onRemove={() =>
-                                        updateSection(openSection.id, {
-                                            pin: undefined,
-                                            pinRelock: undefined,
-                                            pinHideLock: undefined,
-                                            pinShowMarkers: undefined,
-                                            pinProtected: undefined,
-                                            pinLength: undefined,
-                                            pinFrom: undefined,
-                                            pinCode: undefined,
-                                        })
-                                    }
-                                />
-                            )}
+                                    />
+                                )}
+                                {sectionHasPin && (
+                                    <PinSwitch
+                                        className="aura-pin-showmarkers"
+                                        label={t('pin.showMarkers')}
+                                        hint={t('pin.showMarkersHint')}
+                                        on={openSection.pinShowMarkers === true}
+                                        onToggle={() =>
+                                            updateSection(openSection.id, {
+                                                pinShowMarkers: openSection.pinShowMarkers ? undefined : true,
+                                            })
+                                        }
+                                    />
+                                )}
+                                {sectionHasPin && <McpReleaseToggle vaultKey={`section:${openSection.id}`} />}
+                                {sectionHasPin && (
+                                    <PinRemoveButton
+                                        vaultKey={`section:${openSection.id}`}
+                                        stored={sectionPinStored}
+                                        onRemove={() =>
+                                            updateSection(openSection.id, {
+                                                pin: undefined,
+                                                pinRelock: undefined,
+                                                pinHideLock: undefined,
+                                                pinShowMarkers: undefined,
+                                                pinProtected: undefined,
+                                                pinLength: undefined,
+                                                pinFrom: undefined,
+                                                pinCode: undefined,
+                                            })
+                                        }
+                                    />
+                                )}
+                            </OffInIobroker>
 
                             <div className="mt-3">
                                 <label className="text-[11px] block mb-1" style={{ color: 'var(--text-secondary)' }}>
@@ -747,6 +763,10 @@ const TabBar = memo(function TabBar() {
     };
 
     const settingsTab = tabs.find((t) => t.id === settingsTabId);
+    // A tab in a restricted section (#1091): without a rule of its own it follows the section.
+    const sectionRestricted = useDashboardStore((s) =>
+        hasAccessRule(s.layouts.flatMap((l) => l.sections).find((sec) => sec.id === currentSectionId)),
+    );
     // Linked tab (#896): the original the open panel's tab shows, resp. the links
     // that show the open panel's tab elsewhere.
     const settingsLinkSrc = useStoreWithEqualityFn(
@@ -1330,106 +1350,117 @@ const TabBar = memo(function TabBar() {
                                 </div>
                             )}
 
+                            <VisibilityField
+                                className="border-t pt-2"
+                                rule={settingsTab.access}
+                                onChange={(access) => updateTab(settingsTabId, { access })}
+                                emptyLabel={sectionRestricted ? t('access.vis.inSection') : undefined}
+                            />
+
                             {/* ── PIN gate ────────────────────────────────────────────────── */}
                             {!settingsTab.link && (
-                                <div className="border-t pt-2" style={{ borderColor: 'var(--app-border)' }}>
-                                    <label
-                                        className="text-[11px] block mb-1"
-                                        style={{ color: 'var(--text-secondary)' }}
-                                        title={tabHasPin ? undefined : t('pin.hint')}
-                                    >
-                                        {t('pin.field')}
-                                    </label>
-                                    <PinCodeSelect
-                                        node={settingsTab}
-                                        onChange={(patch) => updateTab(settingsTabId, patch)}
-                                    />
-                                    {tabHasPin ? (
-                                        <div className="flex items-center justify-between mt-2">
-                                            <div>
-                                                <p
-                                                    className="text-[11px] font-medium"
-                                                    style={{ color: 'var(--text-primary)' }}
+                                <OffInIobroker note={t('pin.offInIobroker')}>
+                                    <div className="border-t pt-2" style={{ borderColor: 'var(--app-border)' }}>
+                                        <label
+                                            className="text-[11px] block mb-1"
+                                            style={{ color: 'var(--text-secondary)' }}
+                                            title={tabHasPin ? undefined : t('pin.hint')}
+                                        >
+                                            {t('pin.field')}
+                                        </label>
+                                        <PinCodeSelect
+                                            node={settingsTab}
+                                            onChange={(patch) => updateTab(settingsTabId, patch)}
+                                        />
+                                        {tabHasPin ? (
+                                            <div className="flex items-center justify-between mt-2">
+                                                <div>
+                                                    <p
+                                                        className="text-[11px] font-medium"
+                                                        style={{ color: 'var(--text-primary)' }}
+                                                    >
+                                                        {t('pin.keepUnlocked')}
+                                                    </p>
+                                                    <p
+                                                        className="text-[9px] mt-0.5"
+                                                        style={{ color: 'var(--text-secondary)' }}
+                                                    >
+                                                        {t('pin.keepUnlockedHint')}
+                                                    </p>
+                                                </div>
+                                                <button
+                                                    onClick={() =>
+                                                        updateTab(settingsTabId, {
+                                                            pinRelock:
+                                                                settingsTab.pinRelock === 'session'
+                                                                    ? undefined
+                                                                    : 'session',
+                                                        })
+                                                    }
+                                                    className="relative w-9 h-5 rounded-full transition-colors shrink-0"
+                                                    style={{
+                                                        background:
+                                                            settingsTab.pinRelock === 'session'
+                                                                ? 'var(--accent)'
+                                                                : 'var(--app-border)',
+                                                    }}
                                                 >
-                                                    {t('pin.keepUnlocked')}
-                                                </p>
-                                                <p
-                                                    className="text-[9px] mt-0.5"
-                                                    style={{ color: 'var(--text-secondary)' }}
-                                                >
-                                                    {t('pin.keepUnlockedHint')}
-                                                </p>
+                                                    <span
+                                                        className="absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform"
+                                                        style={{
+                                                            left: settingsTab.pinRelock === 'session' ? '18px' : '2px',
+                                                        }}
+                                                    />
+                                                </button>
                                             </div>
-                                            <button
-                                                onClick={() =>
+                                        ) : null}
+                                        {tabHasPin && (
+                                            <PinSwitch
+                                                className="aura-pin-showlock"
+                                                label={t('pin.showLock')}
+                                                hint={t('pin.showLockHint')}
+                                                on={settingsTab.pinHideLock !== true}
+                                                onToggle={() =>
                                                     updateTab(settingsTabId, {
-                                                        pinRelock:
-                                                            settingsTab.pinRelock === 'session' ? undefined : 'session',
+                                                        pinHideLock: settingsTab.pinHideLock ? undefined : true,
                                                     })
                                                 }
-                                                className="relative w-9 h-5 rounded-full transition-colors shrink-0"
-                                                style={{
-                                                    background:
-                                                        settingsTab.pinRelock === 'session'
-                                                            ? 'var(--accent)'
-                                                            : 'var(--app-border)',
-                                                }}
-                                            >
-                                                <span
-                                                    className="absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform"
-                                                    style={{
-                                                        left: settingsTab.pinRelock === 'session' ? '18px' : '2px',
-                                                    }}
-                                                />
-                                            </button>
-                                        </div>
-                                    ) : null}
-                                    {tabHasPin && (
-                                        <PinSwitch
-                                            className="aura-pin-showlock"
-                                            label={t('pin.showLock')}
-                                            hint={t('pin.showLockHint')}
-                                            on={settingsTab.pinHideLock !== true}
-                                            onToggle={() =>
-                                                updateTab(settingsTabId, {
-                                                    pinHideLock: settingsTab.pinHideLock ? undefined : true,
-                                                })
-                                            }
-                                        />
-                                    )}
-                                    {tabHasPin && (
-                                        <PinSwitch
-                                            className="aura-pin-showmarkers"
-                                            label={t('pin.showMarkers')}
-                                            hint={t('pin.showMarkersHint')}
-                                            on={settingsTab.pinShowMarkers === true}
-                                            onToggle={() =>
-                                                updateTab(settingsTabId, {
-                                                    pinShowMarkers: settingsTab.pinShowMarkers ? undefined : true,
-                                                })
-                                            }
-                                        />
-                                    )}
-                                    {tabHasPin && <McpReleaseToggle vaultKey={tabVaultKey} />}
-                                    {tabHasPin && (
-                                        <PinRemoveButton
-                                            vaultKey={tabVaultKey}
-                                            stored={tabPinStored}
-                                            onRemove={() =>
-                                                updateTab(settingsTabId, {
-                                                    pin: undefined,
-                                                    pinRelock: undefined,
-                                                    pinHideLock: undefined,
-                                                    pinShowMarkers: undefined,
-                                                    pinProtected: undefined,
-                                                    pinLength: undefined,
-                                                    pinFrom: undefined,
-                                                    pinCode: undefined,
-                                                })
-                                            }
-                                        />
-                                    )}
-                                </div>
+                                            />
+                                        )}
+                                        {tabHasPin && (
+                                            <PinSwitch
+                                                className="aura-pin-showmarkers"
+                                                label={t('pin.showMarkers')}
+                                                hint={t('pin.showMarkersHint')}
+                                                on={settingsTab.pinShowMarkers === true}
+                                                onToggle={() =>
+                                                    updateTab(settingsTabId, {
+                                                        pinShowMarkers: settingsTab.pinShowMarkers ? undefined : true,
+                                                    })
+                                                }
+                                            />
+                                        )}
+                                        {tabHasPin && <McpReleaseToggle vaultKey={tabVaultKey} />}
+                                        {tabHasPin && (
+                                            <PinRemoveButton
+                                                vaultKey={tabVaultKey}
+                                                stored={tabPinStored}
+                                                onRemove={() =>
+                                                    updateTab(settingsTabId, {
+                                                        pin: undefined,
+                                                        pinRelock: undefined,
+                                                        pinHideLock: undefined,
+                                                        pinShowMarkers: undefined,
+                                                        pinProtected: undefined,
+                                                        pinLength: undefined,
+                                                        pinFrom: undefined,
+                                                        pinCode: undefined,
+                                                    })
+                                                }
+                                            />
+                                        )}
+                                    </div>
+                                </OffInIobroker>
                             )}
 
                             {/* ── Move / copy tab to another section ───────────────── */}
