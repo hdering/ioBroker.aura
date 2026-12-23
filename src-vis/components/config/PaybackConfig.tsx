@@ -20,7 +20,6 @@ import { NS } from '../../utils/namespace';
 import { getObjectViewDirect, getStateDirect } from '../../hooks/useIoBroker';
 import { evccPayback, evccValueIds, type EvccPaybackResult } from '../../utils/paybackEvcc';
 import {
-    paybackMissing,
     type PaybackCost,
     type PaybackCounter,
     type PaybackFeedInMode,
@@ -958,8 +957,10 @@ function PaybackOwnConfig({
 }) {
     const t = useT();
     const r = usePayback(o, config.id);
-    // Before any counter is read the checklist still follows the inputs.
-    const missing = r.missing.length ? r.missing : paybackMissing(o);
+    // computePayback already checks the inputs, with the values of price/feed-in datapoints.
+    // (A fallback to paybackMissing(o) without those values flagged a price datapoint as open
+    // exactly when nothing else was missing, #1093.)
+    const missing = r.missing;
     const [pick, setPick] = useState<PickTarget | null>(null);
 
     const producers = o.producers ?? [];
