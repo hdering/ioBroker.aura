@@ -235,6 +235,35 @@ test('PIN reset from the instance settings leaves "ioBroker users only"', () => 
     assert.strictEqual(a.vault.load().accessMode, 'both');
 });
 
+test('single widget: rule takes it out of the state; with a PIN the PIN stub is what is stored', async () => {
+    const { a, dashboard, save } = makeAdapter();
+    const cfg = editorConfig();
+    const licht = cfg.layouts[0].sections[1].tabs[0];
+    licht.widgets.push(
+        { id: 'wCam', type: 'camera', title: 'Kamera', datapoint: 'cam.0.url', access: { users: ['mama'] } },
+        {
+            id: 'wSafe',
+            type: 'value',
+            title: 'Safe',
+            datapoint: 'safe.0.code',
+            pin: '2468',
+            access: { groups: ['eltern'] },
+        },
+    );
+    await save(cfg);
+    const pub = JSON.stringify(dashboard());
+    assert.ok(!pub.includes('cam.0.url') && !pub.includes('Kamera') && !pub.includes('safe.0.code'), pub);
+    const data = a.vault.load();
+    assert.strictEqual(data.access['widget:sHaus:tOpen:wCam'].node.title, 'Kamera');
+    const safe = data.access['widget:sHaus:tOpen:wSafe'].node;
+    assert.strictEqual(safe.pinProtected, true, 'the access entry holds the PIN stub');
+    assert.ok(data.sections['widget:wSafe'], 'widget PIN content in the PIN vault');
+    // An editor save with the stubs keeps both.
+    await save(dashboard());
+    assert.ok(a.vault.load().access['widget:sHaus:tOpen:wCam']);
+    assert.ok(a.vault.load().sections['widget:wSafe']);
+});
+
 test('web extension: client header dropped, login user forwarded', () => {
     const out = forwardHeaders({ headers: { host: 'h', 'x-aura-user': 'admin' }, socket: {}, user: 'kind' }, false);
     assert.strictEqual(out['x-aura-user'], 'kind');

@@ -10,12 +10,14 @@ import { useMemo, type ReactNode } from 'react';
 import type { WidgetConfig } from '../../types';
 import { useT } from '../../i18n';
 import { PinCodeSelect, PinRemoveButton, pinStored } from './PinCodeSelect';
-import { Unavailable } from './Unavailable';
+import { Unavailable, UnavailableReason } from './Unavailable';
 import { useDashboardStore, type DashboardLayout } from '../../store/dashboardStore';
 import { hasPin, widgetPinKey } from '../../utils/pinLock';
 import { collectWidgetDpIds } from '../../utils/dpOptionKeys';
 import { dpLabels, pinActionsFor, pinActionsFromEntries } from '../../utils/widgetPinActions';
 import { DEFAULT_WINDOW_SEC, readActionPin, type ActionPin, type ActionPinRelock } from '../../utils/actionPin';
+import { useAuthStore } from '../../store/authStore';
+import { RuleChips, usePrincipals } from '../../pages/admin/layouts/manage/AccessUsers';
 
 const FIELD_STYLE = {
     background: 'var(--app-bg)',
@@ -63,7 +65,10 @@ export function ActionPinEditor({
 
     return (
         <div className="space-y-5">
-            <ViewPinSection config={config} onConfigChange={onConfigChange} />
+            <VisibilitySection config={config} onConfigChange={onConfigChange} />
+            <OffInIobroker>
+                <ViewPinSection config={config} onConfigChange={onConfigChange} />
+            </OffInIobroker>
             <Part title={t('wpin.editor.control')}>
                 <div className="space-y-4" data-testid="action-pin-editor">
                     <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
@@ -266,6 +271,78 @@ function placement(layouts: DashboardLayout[], id: string): { topLevel: boolean;
                 if ((tab.widgets ?? []).some((w) => w.id === id))
                     return { topLevel: true, covered: hasPin(sec) || hasPin(tab) };
     return { topLevel: false, covered: false };
+}
+
+/** Which protection runs (#1091), as the login page read it; null before that. */
+function useAccessMode() {
+    return useAuthStore((s) => s.loginInfo?.mode ?? null);
+}
+
+/** The view PIN does not apply in "ioBroker users only": greyed out and locked, kept stored. */
+function OffInIobroker({ children }: { children: ReactNode }) {
+    const t = useT();
+    const off = useAccessMode() === 'iobroker';
+    if (!off) return <>{children}</>;
+    return (
+        <div className="space-y-1.5">
+            <p className="text-[11px]" style={{ color: 'var(--text-secondary)' }} data-aura-view-pin-off>
+                {t('wpin.editor.viewPinOff')}
+            </p>
+            <div
+                ref={(el) => {
+                    if (el) el.inert = true;
+                }}
+                style={{ opacity: 0.45, filter: 'grayscale(1)' }}
+                aria-disabled
+            >
+                {children}
+            </div>
+        </div>
+    );
+}
+
+/**
+ * „Sichtbar für“ of one widget (#1091): only these ioBroker users and groups see it.
+ * Only with the rules per user switched on (mode "ioBroker users only" or "both"),
+ * and like the view PIN only for a widget directly in a tab.
+ */
+function VisibilitySection({
+    config,
+    onConfigChange,
+}: {
+    config: WidgetConfig;
+    onConfigChange: (c: WidgetConfig) => void;
+}) {
+    const t = useT();
+    const mode = useAccessMode();
+    const layouts = useDashboardStore((s) => s.layouts);
+    const where = useMemo(() => placement(layouts, config.id), [layouts, config.id]);
+    const principals = usePrincipals();
+    if (!mode || mode === 'pin') return null;
+    return (
+        <Part title={t('wvis.title')}>
+            <div className="space-y-2" data-testid="widget-visibility-editor">
+                <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+                    {t('wvis.intro')}
+                </p>
+                {where.topLevel || config.access ? (
+                    <RuleChips
+                        rule={config.access}
+                        principals={principals}
+                        emptyLabel={t('access.vis.everyone')}
+                        onChange={(access) => {
+                            const next = { ...config };
+                            if (access) next.access = access;
+                            else delete next.access;
+                            onConfigChange(next);
+                        }}
+                    />
+                ) : (
+                    <UnavailableReason reason={t('wvis.notTopLevel')} />
+                )}
+            </div>
+        </Part>
+    );
 }
 
 function ViewPinSection({

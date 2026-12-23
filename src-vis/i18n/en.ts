@@ -1788,6 +1788,11 @@ export const en: Record<TranslationKey, string> = {
     'wpin.locked': 'Protected',
     'wpin.prompt': 'Enter the PIN to show the content',
     'wpin.editorHint': 'The content is in the adapter vault – editable here after the admin login.',
+    'wvis.title': 'Visible to',
+    'wvis.intro':
+        'Only the chosen ioBroker users and groups see this widget in the frontend. Without a choice everybody who sees the tab does. Its content is then kept in the adapter vault.',
+    'wvis.notTopLevel': 'Only for widgets directly in a tab, not in a group or a popup.',
+    'wpin.editor.viewPinOff': 'In the mode "ioBroker users only" the view PIN does not apply. It stays stored.',
     'wpin.editor.view': 'Protect the display',
     'wpin.editor.viewIntro':
         'Until the PIN is entered the widget shows only a padlock. Title, datapoints and settings are kept ' +

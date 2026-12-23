@@ -31,6 +31,10 @@ export interface WidgetConfig {
     pinProtected?: boolean; // Sichtschutz, vom Adapter gesetzt: dies ist nur der Platzhalter (Position, Typ), der Inhalt liegt im Tresor
     pinLength?: number; // Sichtschutz, vom Adapter gesetzt: Stellenzahl der PIN fürs Tastenfeld
     pinRelock?: 'leave' | 'session'; // Sichtschutz: leave = sperrt beim Tab-Wechsel wieder (Standard), session = bis zum Neuladen
+    /** Sichtbar für (#1091): nur diese ioBroker-Benutzer/-Gruppen sehen das Widget; leer = alle. Nur für Widgets direkt im Tab */
+    access?: { users?: string[]; groups?: string[] };
+    /** Vom Adapter gesetzt: nur der Platzhalter eines eingeschränkten Widgets (Position), der Inhalt liegt im Tresor */
+    accessProtected?: boolean;
 }
 
 /**

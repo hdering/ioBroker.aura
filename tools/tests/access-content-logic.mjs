@@ -115,4 +115,54 @@ const own = m.accessNodesOf(full.layouts);
 ok(Object.keys(own).sort().join() === 'section:sAlarm,tab:sHaus:tK', 'accessNodesOf finds the restricted nodes');
 ok(m.isAccessStub(pub.layouts[0].sections[0]) && !m.hasAccessRule({ access: { users: [] } }), 'predicates');
 
+// Single widgets: the adapter's widget stub, filled and stripped again in the browser.
+{
+    const cfg = {
+        layouts: [
+            {
+                id: 'l1',
+                sections: [
+                    {
+                        id: 's1',
+                        tabs: [
+                            {
+                                id: 't1',
+                                widgets: [
+                                    { id: 'wA', type: 'switch', title: 'Offen' },
+                                    {
+                                        id: 'wB',
+                                        type: 'camera',
+                                        title: 'Kamera',
+                                        access: { users: ['mama'] },
+                                        gridPos: { x: 1, y: 2, w: 3, h: 4 },
+                                    },
+                                ],
+                            },
+                        ],
+                    },
+                ],
+            },
+        ],
+    };
+    const { entries: we } = acc.splitAccess(cfg, {});
+    const wStub = cfg.layouts[0].sections[0].tabs[0].widgets[1];
+    ok(m.isAccessStub(wStub) && wStub.gridPos.w === 3, 'adapter widget stub');
+    const got = acc.viewContent(we, { user: 'mama', groups: [], all: false });
+    const filled = m.inflateAccessLayouts(cfg.layouts, got);
+    ok(filled[0].sections[0].tabs[0].widgets[1].title === 'Kamera', 'widget stub filled for mama');
+    ok(m.inflateAccessLayouts(cfg.layouts, {}) === cfg.layouts, 'nothing for kind: same array');
+    const back = m.stripAccessLayouts(filled);
+    ok(
+        !JSON.stringify(back).includes('Kamera') && back[0].sections[0].tabs[0].widgets[1].accessProtected,
+        'stripped again',
+    );
+    ok(back[0].sections[0].tabs[0].widgets[1].gridPos.y === 2, 'the stripped stub keeps its place');
+    ok(m.accessNodesOf(filled)['widget:s1:t1:wB'], 'accessNodesOf finds the widget');
+    const r2 = acc.splitAccess({ layouts: JSON.parse(JSON.stringify(back)) }, we);
+    ok(
+        r2.entries['widget:s1:t1:wB'].node.title === 'Kamera' && !r2.lost.length,
+        'adapter keeps the widget for the stub',
+    );
+}
+
 console.log(`access-content-logic: ${pass} checks passed`);

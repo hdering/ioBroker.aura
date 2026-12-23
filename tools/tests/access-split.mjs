@@ -219,6 +219,102 @@ function sample() {
     ok(viewerInfo(admin, { 'user:admin': { readOnly: true } }).readOnly === false, 'admin is never read-only');
 }
 
+// ── single widgets (#1091) ───────────────────────────────────────────────────
+{
+    const cfg = {
+        layouts: [
+            {
+                id: 'l1',
+                sections: [
+                    {
+                        id: 's1',
+                        name: 'Haus',
+                        tabs: [
+                            {
+                                id: 't1',
+                                name: 'Licht',
+                                widgets: [
+                                    { id: 'wOpen', type: 'switch', title: 'Flur', gridPos: { x: 0, y: 0, w: 2, h: 2 } },
+                                    {
+                                        id: 'wCam',
+                                        type: 'camera',
+                                        title: 'Kamera',
+                                        datapoint: 'cam.0.url',
+                                        access: { users: ['mama'] },
+                                        gridPos: { x: 2, y: 0, w: 4, h: 3 },
+                                    },
+                                ],
+                            },
+                            {
+                                id: 't2',
+                                name: 'Keller',
+                                access: { users: ['mama'] },
+                                widgets: [
+                                    { id: 'wK', type: 'value', title: 'Kind-tabu', access: { groups: ['eltern'] } },
+                                ],
+                            },
+                        ],
+                    },
+                ],
+            },
+        ],
+    };
+    ok(acc.needsAccessSplit(cfg, {}), 'a widget with a rule needs the split');
+    const pub = clone(cfg);
+    const { entries } = acc.splitAccess(pub, {});
+    const wKey = acc.widgetKey('s1', 't1', 'wCam');
+    ok(entries[wKey] && entries[wKey].scope === 'widget', 'widget entry stored');
+    const stub = pub.layouts[0].sections[0].tabs[0].widgets[1];
+    ok(stub.accessProtected === true && stub.gridPos.w === 4, 'stub keeps its place');
+    ok(
+        !JSON.stringify(pub).includes('cam.0.url') && !JSON.stringify(pub).includes('Kamera'),
+        'content out of the state',
+    );
+    ok(!acc.needsAccessSplit(pub, entries), 'split config is clean');
+    // A save with the stub keeps the stored widget; a moved stub moves it.
+    const again = clone(pub);
+    again.layouts[0].sections[0].tabs[0].widgets[1].gridPos = { x: 0, y: 4, w: 4, h: 3 };
+    const r2 = acc.splitAccess(again, entries);
+    ok(
+        r2.entries[wKey].node.title === 'Kamera' && r2.entries[wKey].node.gridPos.y === 4,
+        'stub save keeps content, takes place',
+    );
+    // Viewers
+    ok(acc.viewContent(entries, mama)[wKey], 'mama gets the widget');
+    ok(!acc.viewContent(entries, kind)[wKey], 'kind does not');
+    ok(!acc.viewContent(entries, { ...admin, all: false })[wKey], 'an administrator in the frontend does not either');
+    // Widget rule inside a restricted tab: filtered when the tab is handed out.
+    const tKey = acc.tabKey('s1', 't2');
+    const forMama = acc.viewContent(entries, { user: 'mama', groups: [], all: false })[tKey];
+    ok(
+        forMama && forMama.widgets[0].accessProtected === true,
+        'widget inside the tab filtered for mama (not in eltern)',
+    );
+    const forPapa = acc.viewContent(entries, { user: 'mama', groups: ['eltern'], all: false })[tKey];
+    ok(forPapa.widgets[0].title === 'Kind-tabu', 'and handed out to a member of eltern');
+    // Inflate fills the widget stub back.
+    const full = acc.inflateAccess(pub, entries);
+    ok(full.layouts[0].sections[0].tabs[0].widgets[1].title === 'Kamera', 'inflate restores the widget');
+    // Deleting the widget in the editor drops the entry.
+    const del = clone(pub);
+    del.layouts[0].sections[0].tabs[0].widgets.splice(1, 1);
+    ok(acc.needsAccessSplit(del, entries), 'a deleted stub needs the split');
+    ok(!acc.splitAccess(del, entries).entries[wKey], 'entry gone with the widget');
+    // A PIN widget inside a restricted widget entry: only for whom it is visible.
+    const pinEntries = {
+        [wKey]: {
+            scope: 'widget',
+            layoutId: 'l1',
+            sectionId: 's1',
+            tabId: 't1',
+            access: { users: ['mama'], groups: [] },
+            node: { id: 'wCam', pinProtected: true },
+        },
+    };
+    ok(!acc.pinKeyAllowed(pinEntries, 'widget:wCam', kind), 'PIN of a restricted widget: not for kind');
+    ok(acc.pinKeyAllowed(pinEntries, 'widget:wCam', mama), 'PIN of a restricted widget: mama');
+}
+
 // ── API ──────────────────────────────────────────────────────────────────────
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aura-access-'));
 const vault = new vaultMod.VaultFile(dir);

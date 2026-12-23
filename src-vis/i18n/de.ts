@@ -1812,6 +1812,12 @@ export const de = {
     'wpin.locked': 'Geschützt',
     'wpin.prompt': 'PIN eingeben, um den Inhalt zu zeigen',
     'wpin.editorHint': 'Inhalt liegt im Tresor des Adapters – nach der Admin-Anmeldung hier bearbeitbar.',
+    'wvis.title': 'Sichtbar für',
+    'wvis.intro':
+        'Nur die gewählten ioBroker-Benutzer und Gruppen sehen dieses Widget im Frontend. Ohne Auswahl sieht es jeder, der den Tab sieht. Der Inhalt liegt dann im Tresor des Adapters.',
+    'wvis.notTopLevel': 'Nur für Widgets direkt im Tab, nicht in einer Gruppe oder einem Popup.',
+    'wpin.editor.viewPinOff':
+        'Im Modus „Nur ioBroker-Benutzer“ gilt die Sichtschutz-PIN nicht. Sie bleibt gespeichert.',
     'wpin.editor.view': 'Anzeige schützen',
     'wpin.editor.viewIntro':
         'Bis zur PIN-Eingabe zeigt das Widget nur ein Schloss. Titel, Datenpunkte und Einstellungen liegen ' +

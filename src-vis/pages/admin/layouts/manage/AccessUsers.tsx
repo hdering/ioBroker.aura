@@ -8,7 +8,8 @@
 // where the adapter takes restricted views out of the socket-readable state.
 
 import { useEffect, useMemo, useState } from 'react';
-import { Lock, Users, User, X } from 'lucide-react';
+import { LayoutGrid, Lock, Users, User, X } from 'lucide-react';
+import type { WidgetConfig } from '../../../../types';
 import { useDashboardStore, type AccessRule, type DashboardLayout } from '../../../../store/dashboardStore';
 import { adminToken } from '../../../../store/authStore';
 import {
@@ -232,7 +233,10 @@ function VisibilityCard({ layouts, principals }: { layouts: DashboardLayout[]; p
             </p>
             {layouts.map((l) => {
                 const sections = l.sections.filter(
-                    (sec) => !onlyRestricted || hasAccessRule(sec) || sec.tabs.some((tab) => hasAccessRule(tab)),
+                    (sec) =>
+                        !onlyRestricted ||
+                        hasAccessRule(sec) ||
+                        sec.tabs.some((tab) => hasAccessRule(tab) || (tab.widgets ?? []).some(hasAccessRule)),
                 );
                 if (!sections.length) return null;
                 return (
@@ -256,19 +260,35 @@ function VisibilityCard({ layouts, principals }: { layouts: DashboardLayout[]; p
                                     principals={principals}
                                 />
                                 {sec.tabs
-                                    .filter((tab) => !onlyRestricted || hasAccessRule(tab) || hasAccessRule(sec))
+                                    .filter(
+                                        (tab) =>
+                                            !onlyRestricted ||
+                                            hasAccessRule(tab) ||
+                                            hasAccessRule(sec) ||
+                                            (tab.widgets ?? []).some(hasAccessRule),
+                                    )
                                     .map((tab) => (
-                                        <RuleRow
-                                            key={tab.id}
-                                            layoutId={l.id}
-                                            sectionId={sec.id}
-                                            tabId={tab.id}
-                                            label={tab.name}
-                                            rule={tab.access}
-                                            principals={principals}
-                                            inRestricted={hasAccessRule(sec)}
-                                            indent
-                                        />
+                                        <div key={tab.id}>
+                                            <RuleRow
+                                                layoutId={l.id}
+                                                sectionId={sec.id}
+                                                tabId={tab.id}
+                                                label={tab.name}
+                                                rule={tab.access}
+                                                principals={principals}
+                                                inRestricted={hasAccessRule(sec)}
+                                                indent
+                                            />
+                                            {(tab.widgets ?? []).filter(hasAccessRule).map((w) => (
+                                                <WidgetRuleRow
+                                                    key={w.id}
+                                                    layoutId={l.id}
+                                                    tabId={tab.id}
+                                                    widget={w}
+                                                    principals={principals}
+                                                />
+                                            ))}
+                                        </div>
                                     ))}
                             </div>
                         ))}
@@ -279,36 +299,50 @@ function VisibilityCard({ layouts, principals }: { layouts: DashboardLayout[]; p
     );
 }
 
-function RuleRow({
-    layoutId,
-    sectionId,
-    tabId,
-    label,
-    icon,
+/** ioBroker's users and groups for the rule chips; read once per page and shared. */
+let principalsCache: Promise<AccessPrincipals | null> | null = null;
+export function usePrincipals(): AccessPrincipals | null {
+    const [p, setP] = useState<AccessPrincipals | null>(null);
+    useEffect(() => {
+        const token = adminToken();
+        if (!token) return;
+        if (!principalsCache)
+            principalsCache = accessAdminRead(token).then((r) => {
+                if (!r) principalsCache = null;
+                return r?.principals ?? null;
+            });
+        let alive = true;
+        void principalsCache.then((v) => alive && setP(v));
+        return () => {
+            alive = false;
+        };
+    }, []);
+    return p;
+}
+
+/**
+ * The chips of one rule — who may see a node — with the picker to add more. Used
+ * for sections and tabs here and for a single widget in its dialog.
+ */
+export function RuleChips({
     rule,
     principals,
-    inRestricted,
-    indent,
+    onChange,
+    emptyLabel,
 }: {
-    layoutId: string;
-    sectionId: string;
-    tabId: string | null;
-    label: string;
-    icon?: React.ReactNode;
     rule: AccessRule | undefined;
     principals: AccessPrincipals | null;
-    inRestricted?: boolean;
-    indent?: boolean;
+    onChange: (rule: AccessRule | undefined) => void;
+    emptyLabel: string;
 }) {
     const t = useT();
-    const patch = useDashboardStore((s) => s.patchPinView);
     const users = rule?.users ?? [];
     const groups = rule?.groups ?? [];
     const set = (next: AccessRule) => {
         const clean: AccessRule = {};
         if (next.users?.length) clean.users = [...new Set(next.users)].sort();
         if (next.groups?.length) clean.groups = [...new Set(next.groups)].sort();
-        patch(layoutId, sectionId, tabId, { access: clean.users || clean.groups ? clean : undefined });
+        onChange(clean.users || clean.groups ? clean : undefined);
     };
     const names = useMemo(() => {
         const m = new Map<string, string>();
@@ -351,6 +385,86 @@ function RuleRow({
             </button>
         </span>
     );
+    return (
+        <div className="flex flex-wrap items-center gap-1.5">
+            {groups.map((g) => chip('group', g))}
+            {users.map((u) => chip('user', u))}
+            {!users.length && !groups.length && <Chip>{emptyLabel}</Chip>}
+            {options.length > 0 && (
+                <select
+                    className="text-xs rounded-lg px-2 py-1 focus:outline-none"
+                    style={inputStyle}
+                    value=""
+                    onChange={(e) => e.target.value && add(e.target.value)}
+                >
+                    <option value="">{t('access.vis.add')}</option>
+                    {options.map((o) => (
+                        <option key={o.key} value={o.key}>
+                            {o.name}
+                        </option>
+                    ))}
+                </select>
+            )}
+        </div>
+    );
+}
+
+/** A widget with a rule of its own (#1091), set in its dialog; editable here too. */
+function WidgetRuleRow({
+    layoutId,
+    tabId,
+    widget,
+    principals,
+}: {
+    layoutId: string;
+    tabId: string;
+    widget: WidgetConfig;
+    principals: AccessPrincipals | null;
+}) {
+    const t = useT();
+    const update = useDashboardStore((s) => s.updateWidgetInLayoutTab);
+    return (
+        <div
+            className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] gap-x-3 gap-y-1.5 items-center pr-4 py-1.5 pl-16"
+            data-testid={`access-rule-widget-${widget.id}`}
+        >
+            <div className="flex items-center gap-2 min-w-0 text-xs" style={{ color: 'var(--text-secondary)' }}>
+                <LayoutGrid size={12} className="shrink-0" />
+                <span className="truncate">{widget.title || widget.type}</span>
+            </div>
+            <RuleChips
+                rule={widget.access}
+                principals={principals}
+                onChange={(access) => update(layoutId, tabId, widget.id, { access })}
+                emptyLabel={t('access.vis.everyone')}
+            />
+        </div>
+    );
+}
+
+function RuleRow({
+    layoutId,
+    sectionId,
+    tabId,
+    label,
+    icon,
+    rule,
+    principals,
+    inRestricted,
+    indent,
+}: {
+    layoutId: string;
+    sectionId: string;
+    tabId: string | null;
+    label: string;
+    icon?: React.ReactNode;
+    rule: AccessRule | undefined;
+    principals: AccessPrincipals | null;
+    inRestricted?: boolean;
+    indent?: boolean;
+}) {
+    const t = useT();
+    const patch = useDashboardStore((s) => s.patchPinView);
     const vaultKey = tabId ? `tab:${sectionId}:${tabId}` : `section:${sectionId}`;
     return (
         <div
@@ -361,28 +475,12 @@ function RuleRow({
                 {icon}
                 <span className="truncate">{label}</span>
             </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-                {groups.map((g) => chip('group', g))}
-                {users.map((u) => chip('user', u))}
-                {!users.length && !groups.length && (
-                    <Chip>{inRestricted ? t('access.vis.inSection') : t('access.vis.everyone')}</Chip>
-                )}
-                {options.length > 0 && (
-                    <select
-                        className="text-xs rounded-lg px-2 py-1 focus:outline-none"
-                        style={inputStyle}
-                        value=""
-                        onChange={(e) => e.target.value && add(e.target.value)}
-                    >
-                        <option value="">{t('access.vis.add')}</option>
-                        {options.map((o) => (
-                            <option key={o.key} value={o.key}>
-                                {o.name}
-                            </option>
-                        ))}
-                    </select>
-                )}
-            </div>
+            <RuleChips
+                rule={rule}
+                principals={principals}
+                onChange={(access) => patch(layoutId, sectionId, tabId, { access })}
+                emptyLabel={inRestricted ? t('access.vis.inSection') : t('access.vis.everyone')}
+            />
         </div>
     );
 }

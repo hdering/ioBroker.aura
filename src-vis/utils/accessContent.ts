@@ -6,10 +6,50 @@
 // layouts and take it out again before the store is written to localStorage.
 
 import type { AccessRule, DashboardLayout, Section, Tab } from '../store/dashboardStore';
+import type { WidgetConfig } from '../types';
 
 /** Same keys as the adapter (accessSplit.sectionKey / tabKey). */
 export const accessSectionKey = (sectionId: string): string => `section:${sectionId}`;
 export const accessTabKey = (sectionId: string, tabId: string): string => `tab:${sectionId}:${tabId}`;
+export const accessWidgetKey = (sectionId: string, tabId: string, widgetId: string): string =>
+    `widget:${sectionId}:${tabId}:${widgetId}`;
+
+/** Where a widget sits — all its stub keeps (accessSplit WIDGET_PLACE_FIELDS). */
+const WIDGET_PLACE_FIELDS = [
+    'gridPos',
+    'layout',
+    'mobileOrder',
+    'tabletOrder',
+    'tabletCol',
+    'tabletWide',
+    'mobileCol',
+    'mobileWide',
+    'tabletBandCols',
+    'mobileBandCols',
+    'tabletBandWidths',
+    'mobileBandWidths',
+] as const;
+
+function widgetStub(w: WidgetConfig): WidgetConfig {
+    const out: Record<string, unknown> = { id: w.id, type: w.type, title: '', datapoint: '', accessProtected: true };
+    for (const f of WIDGET_PLACE_FIELDS) if (w[f] !== undefined) out[f] = w[f];
+    return out as unknown as WidgetConfig;
+}
+
+/** The tab with every widget stub that has content in `entries` filled; same tab when none. */
+function fillWidgets(tab: Tab, sectionId: string, entries: Record<string, unknown>): Tab {
+    const widgets = tab.widgets ?? [];
+    if (!widgets.some((w) => isAccessStub(w))) return tab;
+    let changed = false;
+    const next = widgets.map((w) => {
+        if (!isAccessStub(w)) return w;
+        const node = entries[accessWidgetKey(sectionId, tab.id, w.id)] as WidgetConfig | undefined;
+        if (!node || typeof node !== 'object') return w;
+        changed = true;
+        return { ...node };
+    });
+    return changed ? { ...tab, widgets: next } : tab;
+}
 
 /** Does this section/tab carry a rule? Empty lists are none. */
 export function hasAccessRule(node: { access?: AccessRule } | null | undefined): boolean {
@@ -71,7 +111,11 @@ export function inflateAccessLayouts(
             }
             let sChanged = false;
             const tabs = (sec.tabs ?? []).map((tab) => {
-                if (!isAccessStub(tab)) return tab;
+                if (!isAccessStub(tab)) {
+                    const filled = fillWidgets(tab, sec.id, entries);
+                    if (filled !== tab) sChanged = true;
+                    return filled;
+                }
                 const node = entries[accessTabKey(sec.id, tab.id)] as Tab | undefined;
                 if (!node || typeof node !== 'object') return tab;
                 sChanged = true;
@@ -104,9 +148,19 @@ export function stripAccessLayouts(layouts: DashboardLayout[]): DashboardLayout[
                 lChanged = true;
                 return sectionStub(sec);
             }
-            if (!(sec.tabs ?? []).some(hasAccessRule)) return sec;
+            const ruled = (tab: Tab) => hasAccessRule(tab) || (tab.widgets ?? []).some(hasAccessRule);
+            if (!(sec.tabs ?? []).some(ruled)) return sec;
             lChanged = true;
-            return { ...sec, tabs: sec.tabs.map((tab) => (hasAccessRule(tab) ? tabStub(tab) : tab)) };
+            return {
+                ...sec,
+                tabs: sec.tabs.map((tab) =>
+                    hasAccessRule(tab)
+                        ? tabStub(tab)
+                        : ruled(tab)
+                          ? { ...tab, widgets: tab.widgets.map((w) => (hasAccessRule(w) ? widgetStub(w) : w)) }
+                          : tab,
+                ),
+            };
         });
         if (!lChanged) return layout;
         changed = true;
@@ -128,7 +182,13 @@ export function accessNodesOf(layouts: DashboardLayout[]): Record<string, unknow
                 out[accessSectionKey(sec.id)] = sec;
                 continue;
             }
-            for (const tab of sec.tabs ?? []) if (hasAccessRule(tab)) out[accessTabKey(sec.id, tab.id)] = tab;
+            for (const tab of sec.tabs ?? []) {
+                if (hasAccessRule(tab)) {
+                    out[accessTabKey(sec.id, tab.id)] = tab;
+                    continue;
+                }
+                for (const w of tab.widgets ?? []) if (hasAccessRule(w)) out[accessWidgetKey(sec.id, tab.id, w.id)] = w;
+            }
         }
     return out;
 }

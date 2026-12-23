@@ -443,6 +443,8 @@ Wer was sieht:
 - Ein Tab in einem eingeschränkten Bereich ist nur für die sichtbar, die den Bereich sehen. Er kann den Kreis weiter einengen, aber nicht erweitern.
 - Mit zusätzlicher PIN öffnet sich ein Bereich oder Tab erst nach der PIN. Wer ihn nicht sehen darf, kann ihn auch mit der richtigen PIN nicht öffnen.
 
+**Einzelne Widgets:** Im Widget-Menü unter **Zugriffsschutz › Sichtbar für** lässt sich ein Widget auf Benutzer und Gruppen beschränken (nur in den Modi **Nur ioBroker-Benutzer** und **Beides**). Das geht für Widgets direkt im Tab, nicht in Gruppen oder Popups. Wer es nicht sehen darf, bekommt das Widget gar nicht; sein Platz bleibt im Raster frei. Die Übersicht **Sichtbar für** zeigt solche Widgets unter ihrem Tab.
+
 **Start-Layout:** gilt nur, wenn die Adresse kein Layout nennt (also `…/aura/`). Ein Gerät mit fester Adresse, etwa das Lesezeichen eines Wandtablets, oder ein Befehl über `navigate.target` geht vor. Hat der Benutzer selbst kein Start-Layout, gilt das der ersten seiner Gruppen, die eines hat.
 
 **Nur lesen:** kommt automatisch, wenn keine Gruppe des Benutzers in ioBroker Schreibrechte auf Datenpunkte hat (Gruppen-Rechte, „Zustände schreiben“). Der Schalter in AURA kann zusätzlich sperren. Unten links erscheint dann ein Schloss mit **Nur lesen**; drückt man trotzdem einen Schalter, sagt der Hinweis kurz, warum nichts passiert.

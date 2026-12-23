@@ -1508,7 +1508,14 @@ export const useDashboardStore = create<DashboardState>()(
                 set((s) => ({
                     layouts: patchActiveSection(s, (sec) => ({
                         ...sec,
-                        tabs: sec.tabs.map((t) => (t.id === sec.activeTabId ? { ...t, widgets } : t)),
+                        tabs: sec.tabs.map((t) => {
+                            if (t.id !== sec.activeTabId) return t;
+                            // The grid never draws the stub of a widget this page may not see
+                            // (#1091): it stays, or a save would delete the stored widget.
+                            const ids = new Set(widgets.map((w) => w.id));
+                            const kept = t.widgets.filter((w) => w.accessProtected && !ids.has(w.id));
+                            return { ...t, widgets: kept.length ? [...widgets, ...kept] : widgets };
+                        }),
                     })),
                 })),
 
