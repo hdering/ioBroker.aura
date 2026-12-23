@@ -1,7 +1,7 @@
 {
   "$meta": {
     "name": "AURA widget schema",
-    "auraVersion": "1.27.2",
+    "auraVersion": "1.27.3",
     "generator": "tools/schema/gen-widget-schema.mjs",
     "purpose": "Describes every AURA widget type so a JSON widget/tab config can be generated and pasted into the dashboard editor (\"Widget importieren\").",
     "usage": [
@@ -3041,12 +3041,12 @@
             "none",
             "delta"
           ],
-          "description": "getHistory aggregation for stepped fetches (default `average`). `minmax` keeps the real extreme points with their true timestamps — right for sparsely change-logged datapoints (e.g. daily rain counters), where bucket averages smear resets and dropped empty buckets let the chart interpolate across days. `none` disables bucketing entirely and returns the raw logged points — no server-side averaging that could smear a value across a gap. `delta` is for ever-rising totalisers (electricity/water meters): instead of the counter reading it plots the consumption per calendar bucket — see `deltaBucket` (issue #521)."
+          "description": "getHistory aggregation for stepped fetches (default `average`). `minmax` keeps the real extreme points with their true timestamps — right for sparsely change-logged datapoints (e.g. daily rain counters), where bucket averages smear resets and dropped empty buckets let the chart interpolate across days. `none` disables bucketing entirely and returns the raw logged points — no server-side averaging that could smear a value across a gap. `delta` is for ever-rising totalisers (electricity/water meters): instead of the counter reading it plots the consumption per calendar bucket — see `deltaBucket` (issue #521). `total` with a `deltaBucket` sums every logged value per calendar bucket — for a datapoint that stores finished daily values (a day's yield written at 23:59), not a running counter."
         },
         "deltaBucket": {
           "type": "string",
           "ref": "DeltaBucketSetting",
-          "description": "Calendar bucket the `delta` aggregation differences over (default `hour`; also `quarter`). `auto` derives it from the active window instead — up to 1 day hourly, 45 days daily, 180 days weekly, 3 years monthly, 10 years quarterly, beyond that yearly. A range chip with `/…` or the widget's `intervalChips` override it in the frontend. With `aggregate` `max` or `min` it makes the extremes calendar ones: one point per bucket (the day's high and low of a temperature), drawn in the middle of it — unset there = equal steps over the window, as before."
+          "description": "Calendar bucket the `delta` aggregation differences over (default `hour`; also `quarter`). `auto` derives it from the active window instead — up to 1 day hourly, 45 days daily, 180 days weekly, 3 years monthly, 10 years quarterly, beyond that yearly. A range chip with `/…` or the widget's `intervalChips` override it in the frontend. With `aggregate` `max` or `min` it makes the extremes calendar ones: one point per bucket (the day's high and low of a temperature), drawn in the middle of it — unset there = equal steps over the window, as before. With `total` it sums per calendar bucket: daily totals become monthly or yearly bars."
         },
         "deltaSource": {
           "type": "string",
@@ -6019,6 +6019,14 @@
         "bottom",
         "left",
         "right"
+      ]
+    },
+    "WaterFlowUnit": {
+      "type": "string",
+      "enum": [
+        "l/min",
+        "l/h",
+        "m³/h"
       ]
     },
     "EvccBarConsumer": {
@@ -14908,7 +14916,8 @@
         "h": 8
       },
       "layouts": [
-        "default"
+        "default",
+        "water"
       ],
       "conditionSlots": [
         "icon",
@@ -14976,6 +14985,17 @@
           "default": "top",
           "description": "Vertikale Position des Diagramms in einer Kachel, die höher ist als das Diagramm: oben (Standard), mittig oder unten."
         },
+        "flowUnit": {
+          "type": "string",
+          "ref": "WaterFlowUnit",
+          "default": "l/min",
+          "enum": [
+            "l/min",
+            "l/h",
+            "m³/h"
+          ],
+          "description": "Nur Layout \"water\": Einheit aller Durchflüsse, leer = l/min."
+        },
         "homeEnergyDatapoint": {
           "type": "string",
           "description": "Tageszähler des Hausverbrauchs (Wh/kWh), unter dem Wert im Haus.",
@@ -14992,7 +15012,7 @@
             "type": "object",
             "ref": "EnergyFlowNode"
           },
-          "description": "Die Knoten rund um das Haus, je ein Leistungs-Datenpunkt. role: source (PV, fließt ins Haus), grid (positiv = Bezug), battery (positiv = Entladen), consumer (fließt hinaus). side: top/bottom/left/right, leer = nach Rolle (source oben, grid rechts, battery links, consumer unten); auf einer Seite gilt die Listenreihenfolge. socDatapoint zeichnet einen Ladestand-Ring, energyDatapoint/energy2Datapoint sind Tageszähler (Wh/kWh). Ohne evcc nutzbar; evcc-Ladepunkte sind consumer mit powerDatapoint <evcc>.loadpoint.N.status.chargePower."
+          "description": "Die Knoten rund um das Haus, je ein Leistungs-Datenpunkt. role: source (PV, fließt ins Haus), grid (positiv = Bezug), battery (positiv = Entladen), consumer (fließt hinaus). side: top/bottom/left/right, leer = nach Rolle (source oben, grid rechts, battery links, consumer unten); auf einer Seite gilt die Listenreihenfolge. socDatapoint zeichnet einen Ladestand-Ring, energyDatapoint/energy2Datapoint sind Tageszähler (Wh/kWh). Ohne evcc nutzbar; evcc-Ladepunkte sind consumer mit powerDatapoint <evcc>.loadpoint.N.status.chargePower. Eigene Farbe je Knoten: color (grid: Bezug), colorExport (grid: Einspeisung). Layout \"water\" (Wasserfluss): dieselben Knoten als Rohre mit Durchfluss statt Leistung (l/min, l/h, m³/h aus common.unit), socDatapoint = Füllstand, Tageswerte in l/m³; Anzeigeeinheit options.flowUnit (l/min, l/h, m³/h)."
         },
         "powerUnit": {
           "type": "string",
