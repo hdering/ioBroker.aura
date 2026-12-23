@@ -2255,6 +2255,7 @@ export const de = {
     'tabBar.importInvalidFile': 'Ungültige Tab-Datei',
 
     // ── Frontend Dashboard ────────────────────────────────────────────────────────
+    'frontend.loadingDashboard': 'Dashboard wird geladen …',
     'frontend.noWidgets': 'Keine Widgets konfiguriert.',
     'frontend.addWidgets': 'Noch keine Widgets – über "+ Geräte" hinzufügen.',
     'frontend.emptyAdmin': 'Adminbereich öffnen',

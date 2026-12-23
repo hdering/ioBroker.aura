@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ReactGridLayout from 'react-grid-layout/legacy';
-import { Monitor } from 'lucide-react';
+import { Loader2, Monitor } from 'lucide-react';
+import { useBootLoading } from '../../utils/bootContext';
 import { useDashboardStore, useActiveLayout, resolveTabBarSettings } from '../../store/dashboardStore';
 import { useConfigStore } from '../../store/configStore';
 import { docsUrl } from '../../utils/docsUrl';
@@ -1920,6 +1921,15 @@ function ResolutionBadge() {
  *  guide; the editor keeps its own hint. */
 function EmptyTabNotice({ readonly }: { readonly: boolean }) {
     const t = useT();
+    const booting = useBootLoading();
+    if (readonly && booting) {
+        return (
+            <p className="flex items-center gap-2" data-aura-boot-loading role="status">
+                <Loader2 size={18} className="animate-spin" />
+                {t('frontend.loadingDashboard')}
+            </p>
+        );
+    }
     return (
         <>
             <p>{readonly ? t('frontend.noWidgets') : t('frontend.addWidgets')}</p>

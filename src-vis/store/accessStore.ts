@@ -21,6 +21,8 @@ interface AccessState {
     me: AccessMe | null;
     /** The API answered at least once (or is known to be missing). */
     loaded: boolean;
+    /** The first read of the content is over (answered, missing or failed). */
+    contentLoaded: boolean;
     entries: Record<string, unknown>;
     /** When the last write was stopped because the viewer is read-only (ms). */
     blockedAt: number;
@@ -32,6 +34,7 @@ interface AccessState {
 export const useAccessStore = create<AccessState>((set) => ({
     me: null,
     loaded: false,
+    contentLoaded: false,
     entries: {},
     blockedAt: 0,
     setMe: (me) => set({ me, loaded: true }),

@@ -36,6 +36,7 @@ import { getTheme } from './themes';
 import { loadConfigUntilComplete } from './utils/configLoader';
 import { checkInstallation } from './utils/installGuard';
 import { Dashboard } from './components/layout/Dashboard';
+import { BootLoadingContext } from './utils/bootContext';
 import { RenderProbe } from './components/layout/RenderProbe';
 import { FocusedWidgetContext } from './contexts/FocusedWidgetContext';
 import { ScaleProvider, effectiveControlScale } from './contexts/UiScaleContext';
@@ -855,6 +856,16 @@ export default function App() {
     // device comes first: a URL that names a view (the bookmark of a wall tablet,
     // a navigate.target) is left alone — only the bare start page follows the user.
     const accessLoaded = useAccessStore((s) => s.loaded);
+    const accessContentLoaded = useAccessStore((s) => s.contentLoaded);
+    // A fresh browser has no cached copy: until the saved config and the content of
+    // the views this viewer may see are here, an empty tab says "loading", not
+    // "no widgets". Capped, so a config that never completes still shows the notice.
+    const [bootCapped, setBootCapped] = useState(false);
+    useEffect(() => {
+        const timer = globalThis.setTimeout(() => setBootCapped(true), 15000);
+        return () => clearTimeout(timer);
+    }, []);
+    const bootLoading = !isScreenshotMode() && !bootCapped && (!configSettled || !accessContentLoaded);
     const startLayout = useAccessStore((s) => s.me?.startLayout ?? null);
     const startLayoutDone = useRef(false);
     useEffect(() => {
@@ -1893,21 +1904,23 @@ export default function App() {
                                 />
                             )}
                             <FocusedWidgetContext.Provider value={focusWidgetId}>
-                                {/* One dashboard per visited section, in one keyed list so
+                                <BootLoadingContext.Provider value={bootLoading}>
+                                    {/* One dashboard per visited section, in one keyed list so
                                 React keeps each instance across a section switch. */}
-                                {dashboardViews.map((v) => (
-                                    <div key={v.id} style={{ display: v.active ? 'contents' : 'none' }}>
-                                        <Dashboard
-                                            readonly={!shotEditMode}
-                                            editMode={v.active && shotEditMode}
-                                            inactive={!v.active}
-                                            viewTabs={v.tabs}
-                                            viewActiveTabId={v.activeTabId}
-                                            layoutId={layout?.id}
-                                            sectionId={v.id}
-                                        />
-                                    </div>
-                                ))}
+                                    {dashboardViews.map((v) => (
+                                        <div key={v.id} style={{ display: v.active ? 'contents' : 'none' }}>
+                                            <Dashboard
+                                                readonly={!shotEditMode}
+                                                editMode={v.active && shotEditMode}
+                                                inactive={!v.active}
+                                                viewTabs={v.tabs}
+                                                viewActiveTabId={v.activeTabId}
+                                                layoutId={layout?.id}
+                                                sectionId={v.id}
+                                            />
+                                        </div>
+                                    ))}
+                                </BootLoadingContext.Provider>
                                 {/* Measures a tab NOBODY has open, off-screen, when the
                                 adapter asks for it (aura_rendered probe:true). Until
                                 this existed, the one tool that can say what a widget

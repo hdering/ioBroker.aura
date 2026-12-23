@@ -2226,6 +2226,7 @@ export const en: Record<TranslationKey, string> = {
     'tabBar.importInvalidFile': 'Invalid tab file',
 
     // ── Frontend Dashboard ────────────────────────────────────────────────────────
+    'frontend.loadingDashboard': 'Loading dashboard …',
     'frontend.noWidgets': 'No widgets configured.',
     'frontend.addWidgets': 'No widgets yet – add via "+ Devices".',
     'frontend.emptyAdmin': 'Open admin area',

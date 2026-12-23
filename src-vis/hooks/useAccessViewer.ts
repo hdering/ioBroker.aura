@@ -39,6 +39,7 @@ function scheduleRefresh(): void {
         .catch(() => {})
         .finally(() => {
             running = null;
+            if (!useAccessStore.getState().contentLoaded) useAccessStore.setState({ contentLoaded: true });
             if (again) {
                 again = false;
                 scheduleRefresh();
