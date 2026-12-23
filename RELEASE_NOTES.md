@@ -16,3 +16,4 @@
 # admin news and README; the full list goes to the GitHub release notes. Betas ignore it.
 - fix: Status overview - deleting a widget with a remembered battery list now drops its registration and open entries when the dashboard is saved, instead of watching the batteries for another 30 days; assistant previews register nothing (#1131)
 - feat: Access protection - sections and tabs can be limited to ioBroker users and groups, kept server-side like PIN content; per user or group a start layout and read-only (also derived from the ioBroker group permissions). Needs AURA behind the web instance (`/aura/`) with authentication; the web instance has to restart once after the update to load the new extension, if it does not do so itself (#1091)
+- fix: AURA behind the web instance with "Basic authentication" loaded but stayed offline and showed no widgets - the login now reaches the socket connection too
