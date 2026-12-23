@@ -116,7 +116,9 @@ import {
     type StatusOverviewOptions,
     type StatusRowAction,
     type StatusCandidate,
+    isPreviewWidgetId,
 } from '../../utils/statusOverview';
+import { useSharedTemplateMode } from '../../contexts/RenderTransformContext';
 import { useProbeFill, PROBE_FILL_NAME } from '../../utils/probeContext';
 import { headerShowsStatusHints, statusKey, statusSeverityKey, STATUS_LIGHTS_OFF } from '../../utils/headerItems';
 import { publishWidgetValues } from '../../store/widgetValuesStore';
@@ -665,9 +667,13 @@ function StatusOverviewLive({ config, editMode }: WidgetProps) {
     // while no browser is open. Sent only when it changed (or once a day, so the
     // adapter does not forget a widget that is still there).
     const prevLatchCats = useRef<string[]>([]);
+    // A preview (assistant dialog, popup-view editor with a sample datapoint) is no
+    // widget the adapter should watch for — it would outlive the dialog (#1131).
+    const templateMode = useSharedTemplateMode();
+    const isPreview = isPreviewWidgetId(config.id ?? '') || templateMode === 'template';
     const batteryInfoReady = !needBatteryMeta || batteryCandidates.length === 0 || Object.keys(batteryInfo).length > 0;
     useEffect(() => {
-        if (!discovered || !batteryGateDone || !batteryInfoReady) return;
+        if (!discovered || !batteryGateDone || !batteryInfoReady || isPreview) return;
         const source = config.id;
         if (!source) return;
         const send = (cat: CategoryKey, watch: LatchWatch[]) => {
@@ -742,6 +748,7 @@ function StatusOverviewLive({ config, editMode }: WidgetProps) {
         opts.latchBattery,
         deviceNamesKey,
         config.id,
+        isPreview,
     ]);
 
     // Publish the content (#798): the adapter evaluates the values itself, open browser
@@ -749,7 +756,7 @@ function StatusOverviewLive({ config, editMode }: WidgetProps) {
     // gate, so that list comes from here. Sent when it changed; the adapter keeps it in
     // the channel (native.statusHash), so a reload does not send it again.
     useEffect(() => {
-        if (!opts.publishCount || !discovered || !batteryGateDone || !batteryInfoReady) return;
+        if (!opts.publishCount || !discovered || !batteryGateDone || !batteryInfoReady || isPreview) return;
         const source = config.id;
         if (!source) return;
         const items = candidates
@@ -792,6 +799,7 @@ function StatusOverviewLive({ config, editMode }: WidgetProps) {
         hiddenKey,
         deviceNamesKey,
         config.id,
+        isPreview,
     ]);
 
     // Device ids for the {device}/{serial} placeholders of the row actions. The device

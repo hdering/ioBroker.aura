@@ -1386,6 +1386,15 @@ export function latchEnabled(opts: StatusOverviewOptions, cat: CategoryKey): boo
     return latchRemembers(opts, cat);
 }
 
+/**
+ * Widget ids of the assistants' previews (recipe page, device assistant): shown for a
+ * moment in a dialog, never stored — they register nothing with the adapter (#1131).
+ * Same pattern as lib/statusLatch.js PREVIEW_SOURCE_RE.
+ */
+export function isPreviewWidgetId(id: string): boolean {
+    return /(^|~)(recipe-preview-|device-assist-preview-)/.test(id);
+}
+
 /** Does the adapter remember a hint of this category until it is closed (the Merkliste)? */
 export function latchRemembers(opts: StatusOverviewOptions, cat: CategoryKey): boolean {
     if (cat === 'battery') return opts.latchBattery === true && opts.catBattery !== false;

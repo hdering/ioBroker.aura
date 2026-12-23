@@ -8060,17 +8060,24 @@ class Aura extends utils.Adapter {
                 }
             }
         };
+        // Every store read → the map is every Statusübersicht there is, and a
+        // registration of a widget not in it belongs to a deleted one (#1131). A
+        // store that failed to read (or holds no dashboard at all) proves nothing.
+        let complete = true;
         for (const key of ['config.dashboard', 'config.group-defs', 'config.popup-config']) {
             try {
                 const st = await this.getStateAsync(key);
                 if (st && typeof st.val === 'string' && st.val.length > 2) {
                     walk(JSON.parse(st.val), 0);
+                } else if (key === 'config.dashboard') {
+                    complete = false;
                 }
             } catch (e) {
+                complete = false;
                 this.log.debug(`[status] ${key} not read: ${e.message}`);
             }
         }
-        return this._statusLatch.setWidgetOptions(map).changed;
+        return this._statusLatch.setWidgetOptions(map, { complete }).changed;
     }
 
     /** Dashboard saved → filters again, a little later (an editor saves in bursts). */

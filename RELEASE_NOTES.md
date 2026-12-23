@@ -14,3 +14,4 @@
 # Long list before a stable release: put a '## Summary' block above an '## All changes' heading
 # (about 10 bullets, same style). The stable release then puts only the summary into the
 # admin news and README; the full list goes to the GitHub release notes. Betas ignore it.
+- fix: Status overview - deleting a widget with a remembered battery list now drops its registration and open entries when the dashboard is saved, instead of watching the batteries for another 30 days; assistant previews register nothing (#1131)
