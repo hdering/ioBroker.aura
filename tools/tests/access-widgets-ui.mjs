@@ -120,6 +120,8 @@ try {
     await page.evaluate(() => {
         location.hash = '#/admin/access';
     });
+    // Zugriffsschutz shows one part at a time (menu on the left).
+    await page.locator('[data-aura-access-pane="widgets"] button').click();
     const card = page.locator('[data-testid="access-widgets"]');
     await card.waitFor({ timeout: 10000 });
     await page.waitForTimeout(400);
@@ -166,7 +168,9 @@ try {
     const door = (await card.locator('[data-testid="access-widget-Öffner"]').innerText()).replace(/\s+/g, ' ');
     check('a popup widget: where it is', door.includes('Popup › Haustür'), door);
     check('… and its control PIN', door.includes('Kinder') && door.includes('Bis zum Neuladen'), door);
+    await page.locator('[data-aura-access-pane="codes"] button').click();
     const kidsChips = await page.locator('[data-testid="access-code-pc_kids"]').innerText();
+    await page.locator('[data-aura-access-pane="widgets"] button').click();
     check('the PIN list names the popup widget too', kidsChips.includes('Popup › Haustür › Öffner'), kidsChips);
 
     await card.locator('[data-testid="access-widget-Öffner"] button').click();

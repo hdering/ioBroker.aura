@@ -50,6 +50,8 @@ interface AuthState {
     sessionExpired: boolean;
     /** Ways into the backend the server offers (#1091); null until the status was read. */
     loginInfo: Omit<AdminStatus, 'configured' | 'available'> | null;
+    /** Logged out by hand in this page: the login page must not open the backend again by itself. */
+    loggedOut: boolean;
     setStatus: (configured: boolean) => void;
     setSession: (session: AdminSession | null) => void;
 }
@@ -65,6 +67,7 @@ export const useAuthStore = create<AuthState>()(
             sessionActive: false,
             sessionExpired: false,
             loginInfo: null,
+            loggedOut: false,
             setStatus: (configured) => set({ configured, statusLoaded: true }),
             // A token is the session, and its expiry comes along: the token outlives
             // the server's patience in localStorage, so the frontend has to know when
@@ -157,7 +160,10 @@ export async function loginWithPin(password: string): Promise<AdminAuthResult> {
 /** The backend through the ioBroker login of this page (#1091). */
 export async function loginWithIobroker(): Promise<AdminAuthResult> {
     const res = await adminLoginIobroker();
-    if (res.ok) useAuthStore.getState().setSession(res.session);
+    if (res.ok) {
+        useAuthStore.getState().setSession(res.session);
+        useAuthStore.setState({ loggedOut: false });
+    }
     return res;
 }
 
@@ -224,5 +230,6 @@ export function adminToken(): string | null {
 
 export function logout(): void {
     useAuthStore.getState().setSession(null);
+    useAuthStore.setState({ loggedOut: true });
     void adminLogout();
 }

@@ -339,6 +339,7 @@ try {
         await page.evaluate(() => window.__fakeVault.codes.pc_kids.len),
         6,
     );
+    await page.locator('[data-aura-access-pane="views"] button').click();
     const row = page.locator('[data-testid="access-row-tab:sec1:tFree"]');
     await row.locator('select.aura-pin-code').selectOption('pc_guest');
     await page.waitForTimeout(200);

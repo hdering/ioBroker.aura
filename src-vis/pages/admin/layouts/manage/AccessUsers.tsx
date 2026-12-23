@@ -25,7 +25,8 @@ import { layoutIconNode, sectionIconNode } from './LayoutTree';
 
 const ADMIN_GROUP = 'administrator';
 
-export function AccessUsersCards() {
+/** `show`: the card of „Benutzer und Gruppen“ or of „Sichtbar für“ (the Zugriffsschutz tabs). */
+export function AccessUsersCards({ show }: { show: 'users' | 'visibility' }) {
     const t = useT();
     const layouts = useDashboardStore((s) => s.layouts);
     const [principals, setPrincipals] = useState<AccessPrincipals | null>(null);
@@ -67,6 +68,7 @@ export function AccessUsersCards() {
         });
     };
 
+    if (show === 'visibility') return <VisibilityCard layouts={layouts} principals={principals} />;
     return (
         <>
             <Card
@@ -92,7 +94,6 @@ export function AccessUsersCards() {
                     <PrincipalRows principals={principals} settings={settings} layouts={layouts} onChange={update} />
                 )}
             </Card>
-            <VisibilityCard layouts={layouts} principals={principals} />
         </>
     );
 }

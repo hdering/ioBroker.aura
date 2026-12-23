@@ -9,10 +9,10 @@
 
 import { useState } from 'react';
 import { KeyRound, ShieldCheck, Users } from 'lucide-react';
-import { adminToken, useAuthStore } from '../../../../store/authStore';
+import { adminToken, loadAdminStatus, useAuthStore } from '../../../../store/authStore';
 import { accessModeSave, type AccessMode } from '../../../../utils/pinApi';
 import { useT } from '../../../../i18n';
-import { Btn, Card } from './pieces';
+import { Btn } from './pieces';
 
 const MODES: { id: AccessMode; icon: typeof KeyRound }[] = [
     { id: 'pin', icon: KeyRound },
@@ -53,6 +53,8 @@ export function AccessModeCard({
         // "ioBroker users only" ends the PIN session: carry on with the one of the login.
         if (res.session) useAuthStore.getState().setSession(res.session);
         onChange(res.mode);
+        // The sidebar names the ioBroker user in "ioBroker users only".
+        void loadAdminStatus();
     };
 
     const pick = (next: AccessMode) => {
@@ -65,59 +67,67 @@ export function AccessModeCard({
     };
 
     return (
-        <Card title={t('access.mode.title')} testId="access-mode">
-            <p className="text-xs mb-3" style={{ color: 'var(--text-secondary)' }}>
-                {t('access.mode.intro')}
-            </p>
-            <div className="grid gap-2 sm:grid-cols-3" role="radiogroup" aria-label={t('access.mode.title')}>
-                {MODES.map(({ id, icon: Icon }) => {
-                    const active = mode === id;
-                    const blocked = id === 'iobroker' && !login.admin && mode !== 'iobroker';
-                    return (
-                        <button
-                            key={id}
-                            type="button"
-                            role="radio"
-                            aria-checked={active}
-                            disabled={busy || mode === null || blocked}
-                            onClick={() => pick(id)}
-                            data-aura-access-mode={id}
-                            className="text-left rounded-xl p-3 transition-opacity hover:opacity-90 disabled:cursor-not-allowed"
-                            style={{
-                                background: active ? 'var(--accent)1a' : 'var(--app-bg)',
-                                border: `1px solid ${active ? 'var(--accent)' : 'var(--app-border)'}`,
-                                opacity: blocked ? 0.5 : 1,
-                            }}
-                        >
-                            <span
-                                className="flex items-center gap-2 text-sm font-semibold"
-                                style={{ color: active ? 'var(--accent)' : 'var(--text-primary)' }}
+        <div
+            data-testid="access-mode"
+            className="rounded-xl px-4 py-3 space-y-2"
+            style={{ background: 'var(--app-surface)', border: '1px solid var(--app-border)' }}
+        >
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <span
+                    className="text-xs font-semibold uppercase tracking-widest"
+                    style={{ color: 'var(--text-secondary)' }}
+                    title={t('access.mode.intro')}
+                >
+                    {t('access.mode.title')}
+                </span>
+                <div
+                    className="inline-flex rounded-lg p-0.5"
+                    style={{ background: 'var(--app-bg)', border: '1px solid var(--app-border)' }}
+                    role="radiogroup"
+                    aria-label={t('access.mode.title')}
+                >
+                    {MODES.map(({ id, icon: Icon }) => {
+                        const active = mode === id;
+                        const blocked = id === 'iobroker' && !login.admin && mode !== 'iobroker';
+                        return (
+                            <button
+                                key={id}
+                                type="button"
+                                role="radio"
+                                aria-checked={active}
+                                disabled={busy || mode === null || blocked}
+                                onClick={() => pick(id)}
+                                data-aura-access-mode={id}
+                                title={t(`access.mode.${id}.desc`)}
+                                className="flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-semibold transition-opacity hover:opacity-90 disabled:cursor-not-allowed"
+                                style={{
+                                    background: active ? 'var(--accent)' : 'transparent',
+                                    color: active ? '#fff' : 'var(--text-primary)',
+                                    opacity: blocked ? 0.45 : 1,
+                                }}
                             >
-                                <Icon size={15} />
+                                <Icon size={13} />
                                 {t(`access.mode.${id}`)}
-                            </span>
-                            <span className="block text-xs mt-1" style={{ color: 'var(--text-secondary)' }}>
-                                {t(`access.mode.${id}.desc`)}
-                            </span>
-                        </button>
-                    );
-                })}
+                            </button>
+                        );
+                    })}
+                </div>
             </div>
 
             {mode && (
-                <p className="text-xs mt-3" style={{ color: 'var(--text-primary)' }} data-aura-access-mode-now>
-                    <strong>{t('access.mode.now')}</strong> {t(`access.mode.${mode}.now`)}
+                <p className="text-xs" style={{ color: 'var(--text-secondary)' }} data-aura-access-mode-now>
+                    {t(`access.mode.${mode}.now`)}
                 </p>
             )}
             {!login.admin && mode !== 'iobroker' && (
-                <p className="text-xs mt-2" style={{ color: 'var(--text-secondary)' }}>
+                <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
                     {login.user ? t('access.mode.iobNotAdmin', { user: login.user }) : t('access.mode.iobNoLogin')}
                 </p>
             )}
 
             {confirming && (
                 <div
-                    className="mt-3 rounded-xl p-3 space-y-2"
+                    className="rounded-xl p-3 space-y-2"
                     style={{ background: 'var(--accent-yellow)14', border: '1px solid var(--accent-yellow)55' }}
                     data-aura-access-mode-confirm
                 >
@@ -135,10 +145,10 @@ export function AccessModeCard({
                 </div>
             )}
             {error && (
-                <p className="text-xs mt-2" style={{ color: 'var(--accent-red)' }}>
+                <p className="text-xs" style={{ color: 'var(--accent-red)' }}>
                     {error}
                 </p>
             )}
-        </Card>
+        </div>
     );
 }

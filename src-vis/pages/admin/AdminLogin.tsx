@@ -17,7 +17,7 @@ const LOGIN_FAIL_KEY = {
 
 export function AdminLogin() {
     const t = useT();
-    const { configured, statusLoaded, sessionExpired, apiAvailable, loginInfo } = useAuthStore();
+    const { configured, statusLoaded, sessionExpired, apiAvailable, loginInfo, loggedOut } = useAuthStore();
     // "ioBroker users only" (#1091): no admin PIN, also no first-run setup of one.
     const passwordLogin = loginInfo?.passwordLogin !== false;
     const iobrokerLogin = !!loginInfo?.iobrokerLogin;
@@ -46,7 +46,8 @@ export function AdminLogin() {
     };
 
     // Only the ioBroker login opens the backend: an administrator goes straight in.
-    const autoIobroker = statusLoaded && !passwordLogin && !!loginInfo?.iobrokerAdmin;
+    // Not after a logout by hand: that would open the backend again at once.
+    const autoIobroker = statusLoaded && !passwordLogin && !!loginInfo?.iobrokerAdmin && !loggedOut;
     useEffect(() => {
         if (autoIobroker) void handleIobroker();
         // eslint-disable-next-line react-hooks/exhaustive-deps

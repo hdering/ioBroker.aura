@@ -10,6 +10,7 @@ import {
     LayoutDashboard,
     Settings,
     LogOut,
+    UserCheck,
     PenSquare,
     Save,
     Layers,
@@ -30,7 +31,7 @@ import {
     Activity,
     Shapes,
 } from 'lucide-react';
-import { useAuthStore, logout, adminToken, verifyAdminSession } from '../../store/authStore';
+import { useAuthStore, logout, adminToken, verifyAdminSession, loadAdminStatus } from '../../store/authStore';
 import { vaultReadAll, vaultSetMcp } from '../../utils/pinApi';
 import { installAccessContent, useAccessStore } from '../../store/accessStore';
 import { onVaultRefreshRequest } from '../../utils/protectedCarryOver';
@@ -673,6 +674,7 @@ export function AdminLayout() {
                             >
                                 <BookOpen size={17} /> {t('admin.nav.docs')}
                             </a>
+                            <LoggedInAs />
                             <button
                                 onClick={logout}
                                 className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium opacity-60 hover:opacity-100 transition-opacity"
@@ -774,5 +776,32 @@ export function AdminLayout() {
                 </div>
             </PortalTargetContext.Provider>
         </PortalThemeContext.Provider>
+    );
+}
+
+/**
+ * "ioBroker users only" (#1091): the backend is opened by the ioBroker login, so
+ * say whose - the admin PIN names nobody.
+ */
+function LoggedInAs() {
+    const t = useT();
+    const info = useAuthStore((s) => s.loginInfo);
+    useEffect(() => {
+        void loadAdminStatus();
+    }, []);
+    if (!info || info.mode !== 'iobroker' || !info.iobrokerUser) return null;
+    return (
+        <div
+            className="flex items-center gap-3 px-3 py-2 text-sm"
+            style={{ color: 'var(--text-secondary)' }}
+            data-aura-logged-in-as
+            title={t('admin.nav.loggedInAsHint')}
+        >
+            <UserCheck size={17} className="shrink-0" />
+            <span className="truncate">
+                {t('admin.nav.loggedInAs')}{' '}
+                <strong style={{ color: 'var(--text-primary)' }}>{info.iobrokerUser}</strong>
+            </span>
+        </div>
     );
 }

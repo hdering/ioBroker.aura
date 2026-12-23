@@ -7,7 +7,9 @@
 // config and goes out with the normal „Speichern“.
 
 import { useEffect, useMemo, useState } from 'react';
-import { KeyRound, Plus, Trash2 } from 'lucide-react';
+import { KeyRound, Layers, LayoutGrid, Plus, Trash2, Eye, Users } from 'lucide-react';
+import { ScopeRow } from '../shared/ScopeRow';
+import { CollapsibleRail } from '../shared/CollapsibleRail';
 import { useDashboardStore, type DashboardLayout } from '../../../../store/dashboardStore';
 import { useGroupDefsStore } from '../../../../store/groupDefsStore';
 import { usePopupConfigStore, type PopupView } from '../../../../store/popupConfigStore';
@@ -128,6 +130,11 @@ const CLEAR_PIN: Partial<PinProtected> = {
     pinCode: undefined,
 };
 
+type AccessPane = 'codes' | 'views' | 'widgets' | 'users' | 'visibility';
+const PANES: AccessPane[] = ['codes', 'views', 'widgets', 'users', 'visibility'];
+/** The open part survives a reload of the page, not the browser session. */
+const PANE_KEY = 'aura-access-pane';
+
 export function AccessDetail() {
     const t = useT();
     const layouts = useDashboardStore((s) => s.layouts);
@@ -160,71 +167,153 @@ export function AccessDetail() {
         [layouts, groupDefs, popups, popupLabel],
     );
 
-    return (
-        <div className="space-y-4" data-testid="access-detail">
-            {!loaded && (
-                <p className="text-xs" style={{ color: 'var(--accent-red)' }}>
-                    {t('pin.codesUnavailable')}
-                </p>
-            )}
+    // One part at a time instead of five cards below each other. The parts of the
+    // protection the chosen mode does not run are greyed out and locked; what they
+    // hold stays stored for a switch back.
+    const pinsOff = mode === 'iobroker';
+    const usersOff = mode === 'pin';
+    const [pane, setPane] = useState<AccessPane>(() => {
+        try {
+            const kept = sessionStorage.getItem(PANE_KEY) as AccessPane | null;
+            if (kept && PANES.includes(kept)) return kept;
+        } catch {
+            /* storage blocked */
+        }
+        return 'codes';
+    });
+    const choose = (p: AccessPane) => {
+        setPane(p);
+        try {
+            sessionStorage.setItem(PANE_KEY, p);
+        } catch {
+            /* storage blocked */
+        }
+    };
+    const panes: { id: AccessPane; label: string; icon: typeof KeyRound; off: boolean; group: 'pin' | 'users' }[] = [
+        { id: 'codes', label: t('access.pane.codes'), icon: KeyRound, off: false, group: 'pin' },
+        { id: 'views', label: t('access.pane.views'), icon: Layers, off: pinsOff, group: 'pin' },
+        { id: 'widgets', label: t('access.pane.widgets'), icon: LayoutGrid, off: false, group: 'pin' },
+        { id: 'users', label: t('access.pane.users'), icon: Users, off: usersOff, group: 'users' },
+        { id: 'visibility', label: t('access.pane.visibility'), icon: Eye, off: usersOff, group: 'users' },
+    ];
+    const current = panes.find((p) => p.id === pane) ?? panes[0];
+    const paneRow = (p: (typeof panes)[number]) => {
+        const Icon = p.icon;
+        return (
+            <div key={p.id} data-aura-access-pane={p.id} data-off={p.off ? '' : undefined}>
+                <ScopeRow
+                    active={p.id === pane}
+                    onClick={() => choose(p.id)}
+                    label={p.label}
+                    sub={p.off ? t('access.pane.offHint') : undefined}
+                    iconNode={<Icon size={13} />}
+                    buttonProps={{ style: p.off ? { opacity: 0.5 } : undefined }}
+                />
+            </div>
+        );
+    };
+    const railHeading = (text: string) => (
+        <p
+            className="px-2.5 pt-2 pb-1 text-[10px] uppercase tracking-widest font-semibold"
+            style={{ color: 'var(--text-secondary)' }}
+        >
+            {text}
+        </p>
+    );
+    const off = panes.find((p) => p.id === pane)?.off ?? false;
+    const offNote = pane === 'views' ? t('access.mode.pinInactive') : off ? t('access.mode.usersInactive') : '';
 
+    return (
+        <div className="space-y-3" data-testid="access-detail">
             <AccessModeCard mode={mode} login={login} onChange={setMode} />
 
-            {mode === 'iobroker' && (
-                <p
-                    className="text-xs rounded-xl px-4 py-3"
-                    style={{
-                        color: 'var(--text-primary)',
-                        background: 'var(--accent-yellow)14',
-                        border: '1px solid var(--accent-yellow)55',
-                    }}
-                    data-aura-pin-inactive
+            <div className="grid grid-cols-1 md:grid-cols-[240px_1fr] gap-4">
+                <CollapsibleRail
+                    testId="access-rail"
+                    title={t('access.title')}
+                    current={
+                        <>
+                            <current.icon size={13} />
+                            <span className="truncate">{current.label}</span>
+                        </>
+                    }
                 >
-                    {t('access.mode.pinInactive')}
-                </p>
-            )}
+                    {railHeading(t('access.rail.pins'))}
+                    {panes.filter((p) => p.group === 'pin').map(paneRow)}
+                    {railHeading(t('access.rail.users'))}
+                    {panes.filter((p) => p.group === 'users').map(paneRow)}
+                </CollapsibleRail>
+                <div className="min-w-0 space-y-3">
+                    {!loaded && (pane === 'codes' || pane === 'views' || pane === 'widgets') && (
+                        <p className="text-xs" style={{ color: 'var(--accent-red)' }}>
+                            {t('pin.codesUnavailable')}
+                        </p>
+                    )}
 
-            <CodesCard usage={usage} />
+                    {off && (
+                        <p
+                            className="text-xs rounded-xl px-4 py-2"
+                            style={{
+                                color: 'var(--text-primary)',
+                                background: 'var(--accent-yellow)14',
+                                border: '1px solid var(--accent-yellow)55',
+                            }}
+                            data-aura-pane-off
+                        >
+                            {offNote}
+                        </p>
+                    )}
+                    {pane === 'widgets' && pinsOff && (
+                        <p className="text-xs px-1" style={{ color: 'var(--text-secondary)' }}>
+                            {t('access.mode.widgetPinInactive')}
+                        </p>
+                    )}
 
-            <Card
-                title={t('access.views')}
-                padded={false}
-                testId="access-views"
-                actions={
-                    <label
-                        className="flex items-center gap-2 text-xs cursor-pointer"
-                        style={{ color: 'var(--text-secondary)' }}
+                    <div
+                        ref={(el) => {
+                            if (el) el.inert = off;
+                        }}
+                        style={off ? { opacity: 0.45, filter: 'grayscale(1)' } : undefined}
+                        aria-disabled={off || undefined}
                     >
-                        {t('access.onlyProtected')}
-                        <Toggle value={onlyProtected} onChange={setOnlyProtected} />
-                    </label>
-                }
-                footer={t('access.saveHint')}
-            >
-                <div
-                    className="hidden md:grid grid-cols-[minmax(0,1fr)_220px_96px_96px_32px] gap-3 px-4 py-2 text-[10px] uppercase tracking-widest font-semibold border-b"
-                    style={{ color: 'var(--text-secondary)', borderColor: 'var(--app-border)' }}
-                >
-                    <span>{t('access.colView')}</span>
-                    <span>{t('access.colPin')}</span>
-                    <span>{t('access.colKeepOpen')}</span>
-                    <span>{t('access.colLock')}</span>
-                    <span />
+                        {pane === 'codes' && <CodesCard usage={usage} />}
+                        {pane === 'views' && (
+                            <Card
+                                title={t('access.views')}
+                                padded={false}
+                                testId="access-views"
+                                actions={
+                                    <label
+                                        className="flex items-center gap-2 text-xs cursor-pointer"
+                                        style={{ color: 'var(--text-secondary)' }}
+                                    >
+                                        {t('access.onlyProtected')}
+                                        <Toggle value={onlyProtected} onChange={setOnlyProtected} />
+                                    </label>
+                                }
+                                footer={t('access.saveHint')}
+                            >
+                                <div
+                                    className="hidden md:grid grid-cols-[minmax(0,1fr)_220px_96px_96px_32px] gap-3 px-4 py-2 text-[10px] uppercase tracking-widest font-semibold border-b"
+                                    style={{ color: 'var(--text-secondary)', borderColor: 'var(--app-border)' }}
+                                >
+                                    <span>{t('access.colView')}</span>
+                                    <span>{t('access.colPin')}</span>
+                                    <span>{t('access.colKeepOpen')}</span>
+                                    <span>{t('access.colLock')}</span>
+                                    <span />
+                                </div>
+                                {layouts.map((l) => (
+                                    <LayoutRows key={l.id} layout={l} onlyProtected={onlyProtected} />
+                                ))}
+                            </Card>
+                        )}
+                        {pane === 'widgets' && <WidgetsCard layouts={layouts} groupDefs={groupDefs} popups={popups} />}
+                        {pane === 'users' && <AccessUsersCards show="users" />}
+                        {pane === 'visibility' && <AccessUsersCards show="visibility" />}
+                    </div>
                 </div>
-                {layouts.map((l) => (
-                    <LayoutRows key={l.id} layout={l} onlyProtected={onlyProtected} />
-                ))}
-            </Card>
-
-            <WidgetsCard layouts={layouts} groupDefs={groupDefs} popups={popups} />
-
-            {mode === 'pin' ? (
-                <p className="text-xs px-1" style={{ color: 'var(--text-secondary)' }} data-aura-users-inactive>
-                    {t('access.mode.usersInactive')}
-                </p>
-            ) : (
-                <AccessUsersCards />
-            )}
+            </div>
         </div>
     );
 }
