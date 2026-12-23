@@ -1017,7 +1017,7 @@ export const en: Record<TranslationKey, string> = {
     'viewer.blocked': 'Switching is locked for this login',
     'access.users.title': 'Users and groups',
     'access.users.intro':
-        'Applies to everyone who opens AURA through the web instance (…/aura/) with a login. Administrators and the AURA admin login see everything. Without a login, for example on AURA’s own port, only sections and tabs without a restriction are visible.',
+        'Applies to everyone who opens AURA through the web instance (…/aura/) with a login. The rules apply to administrators too; only the backend shows them everything. Without a login, for example on AURA’s own port, only sections and tabs without a restriction are visible.',
     'access.users.startHint':
         'The start layout only applies when the address names no layout. A device with its own address (bookmark, navigate.target) keeps its own.',
     'access.users.colName': 'Name',
@@ -1027,7 +1027,7 @@ export const en: Record<TranslationKey, string> = {
     'access.users.user': 'User',
     'access.users.group': 'Group',
     'access.users.aclReadOnly': 'ioBroker: no write permission',
-    'access.users.admin': 'sees everything',
+    'access.users.admin': 'backend, never read-only',
     'access.users.unavailable': 'Users and groups not reachable – is the adapter running, are you logged in?',
     'access.users.saveFailed': 'The setting could not be saved.',
     'access.vis.title': 'Visible to',

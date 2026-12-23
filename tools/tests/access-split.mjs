@@ -278,7 +278,11 @@ try {
     r = await call('GET', 'access/admin', { token: adminTok });
     ok(r.status === 200 && r.json.principals.users[0].id === 'kind' && r.json.rules['section:sAlarm'], '/access/admin');
     r = await call('GET', 'access/content', { token: adminTok });
-    ok(Object.keys(r.json.entries).length === 2, 'the Aura admin session sees everything');
+    ok(Object.keys(r.json.entries).length === 0, 'frontend: an Aura admin session does not lift the rules');
+    r = await call('GET', 'access/content', { user: 'admin' });
+    ok(Object.keys(r.json.entries).length === 0, 'frontend: the rules apply to an ioBroker administrator too');
+    r = await call('GET', 'access/me', { user: 'admin' });
+    ok(r.json.user === 'admin' && r.json.readOnly === false, 'an administrator is never read-only');
     r = await call('GET', 'vault', { token: adminTok });
     ok(r.json.access && r.json.access['section:sAlarm'].node, '/vault carries the restricted nodes for the editor');
 

@@ -1033,7 +1033,7 @@ export const de = {
     'viewer.blocked': 'Schalten ist für diesen Zugang gesperrt',
     'access.users.title': 'Benutzer und Gruppen',
     'access.users.intro':
-        'Gilt für alle, die AURA über die Web-Instanz (…/aura/) mit Anmeldung öffnen. Administratoren und die AURA-Admin-Anmeldung sehen alles. Ohne Anmeldung, etwa über den eigenen Port von AURA, sind nur Bereiche und Tabs ohne Einschränkung zu sehen.',
+        'Gilt für alle, die AURA über die Web-Instanz (…/aura/) mit Anmeldung öffnen. Die Regeln gelten auch für Administratoren; nur im Backend sehen sie alles. Ohne Anmeldung, etwa über den eigenen Port von AURA, sind nur Bereiche und Tabs ohne Einschränkung zu sehen.',
     'access.users.startHint':
         'Das Start-Layout gilt nur, wenn die Adresse kein Layout nennt. Ein Gerät mit eigener Adresse (Lesezeichen, navigate.target) bleibt bei seinem.',
     'access.users.colName': 'Name',
@@ -1043,7 +1043,7 @@ export const de = {
     'access.users.user': 'Benutzer',
     'access.users.group': 'Gruppe',
     'access.users.aclReadOnly': 'ioBroker: kein Schreibrecht',
-    'access.users.admin': 'sieht alles',
+    'access.users.admin': 'Backend, nie Nur lesen',
     'access.users.unavailable': 'Benutzer und Gruppen nicht erreichbar – läuft der Adapter, bist du angemeldet?',
     'access.users.saveFailed': 'Die Einstellung konnte nicht gespeichert werden.',
     'access.vis.title': 'Sichtbar für',

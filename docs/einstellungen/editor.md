@@ -438,7 +438,7 @@ Die Regeln stellst du ebenfalls unter **Zugriffsschutz** ein:
 
 Wer was sieht:
 
-- Mitglieder der Gruppe **administrator**, der Benutzer **admin** und wer im selben Browser im AURA-Admin angemeldet ist, sehen alles.
+- Die Regeln gelten im Frontend für alle, auch für Mitglieder der Gruppe **administrator** und den Benutzer **admin**. Im Backend sehen und bearbeiten Administratoren alles. Administratoren sind nie **Nur lesen**.
 - Ohne Anmeldung (eigener Port 8095, Web-Instanz ohne Authentifizierung) sieht man nur Bereiche und Tabs ohne Einschränkung.
 - Ein Tab in einem eingeschränkten Bereich ist nur für die sichtbar, die den Bereich sehen. Er kann den Kreis weiter einengen, aber nicht erweitern.
 - Mit zusätzlicher PIN öffnet sich ein Bereich oder Tab erst nach der PIN. Wer ihn nicht sehen darf, kann ihn auch mit der richtigen PIN nicht öffnen.
