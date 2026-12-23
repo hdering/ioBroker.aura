@@ -1004,7 +1004,9 @@ function EChartBody({ config, editMode }: WidgetProps) {
             if (pts.length === 0) return null;
             return reducePeriod(kind, pts, pts[0][0], pts[pts.length - 1][0]);
         }
-        if (s.aggregate === 'delta') return periodFromBars(kind, seriesDataMap.get(s.id)?.data ?? []);
+        // Delta bars and calendar sums carry the period in their bars: the sum of the months.
+        if (s.aggregate === 'delta' || (s.aggregate === 'total' && s.deltaBucket))
+            return periodFromBars(kind, seriesDataMap.get(s.id)?.data ?? []);
         return seriesDataMap.get(s.id)?.period ?? null;
     });
     /** A period value as text — never through the value texts: a sum of 3 is no "Heizen". */

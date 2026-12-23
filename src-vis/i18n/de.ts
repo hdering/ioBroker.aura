@@ -2890,6 +2890,8 @@ export const de = {
     'echart.extremeSteps': 'gleiche Abschnitte über den Zeitraum',
     'echart.extremeBucketHint':
         'Pro Tag = Tageshöchst- bzw. Tagestiefstwert, als ein Punkt in der Tagesmitte (passt zu den Tageswerten einer Wetter-Reihe).',
+    'echart.sumBucketHint':
+        'Pro Monat = Summe aller Werte des Monats. Für Datenpunkte, die fertige Tageswerte speichern (z. B. „heute erzeugt“ um 23:59) — ein fortlaufender Zähler gehört auf „Verbrauch/Ertrag je Zeiteinheit“.',
     'echart.deltaSource': 'Datenpunkt liefert',
     'echart.deltaSourceMeter': 'Zählerstand (kWh, m³ …)',
     'echart.deltaSourcePower': 'Leistung (W) — Energie wird daraus berechnet',

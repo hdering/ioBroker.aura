@@ -14,3 +14,4 @@
 # Long list before a stable release: put a '## Summary' block above an '## All changes' heading
 # (about 10 bullets, same style). The stable release then puts only the summary into the
 # admin news and README; the full list goes to the GitHub release notes. Betas ignore it.
+- feat: Chart - "Total" with a calendar period sums the logged values per day, week, month or year, so a datapoint that stores finished daily values (e.g. the day's yield written at 23:59) shows correct monthly and yearly bars

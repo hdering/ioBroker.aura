@@ -88,6 +88,24 @@ eq(
     ).map(([ts, v]) => [new Date(ts).getMinutes(), v]),
     [[30, 2]],
 );
+// Daily totals logged at 23:59 (a day's yield): summed per calendar month, the last day of a month
+// stays in it.
+const daily = [];
+for (let d = 1; d <= 31; d++) daily.push([new Date(2026, 0, d, 23, 59).getTime(), 2]);
+for (let d = 1; d <= 28; d++) daily.push([new Date(2026, 1, d, 23, 59).getTime(), 1.5]);
+eq(
+    'sum per month: daily totals become monthly totals',
+    calendarExtremes(daily, 'month', 'total').map(([ts, v]) => [new Date(ts).getMonth(), v]),
+    [
+        [0, 62],
+        [1, 42],
+    ],
+);
+eq(
+    'sum per year: one bar',
+    calendarExtremes(daily, 'year', 'total').map(([ts, v]) => [new Date(ts).getFullYear(), v]),
+    [[2026, 104]],
+);
 eq(
     'fetch step: hourly readings for days, daily for longer buckets',
     [calendarExtremeStep('hour'), calendarExtremeStep('day'), calendarExtremeStep('month')],

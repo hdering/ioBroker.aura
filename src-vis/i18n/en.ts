@@ -2851,6 +2851,8 @@ export const en: Record<TranslationKey, string> = {
     'echart.extremeSteps': 'equal steps over the range',
     'echart.extremeBucketHint':
         "Per day = the day's high or low, as one point at midday (matches the daily values of a weather series).",
+    'echart.sumBucketHint':
+        'Per month = the sum of all values in the month. For datapoints that store finished daily values (e.g. "produced today" at 23:59) — a running meter belongs on "Consumption/yield per time unit".',
     'echart.deltaSource': 'Datapoint delivers',
     'echart.deltaSourceMeter': 'Meter reading (kWh, m³ …)',
     'echart.deltaSourcePower': 'Power (W) — energy is calculated from it',

@@ -152,6 +152,8 @@ export interface EChartSeriesConfig {
      * raw logged points — no server-side averaging that could smear a value across a gap.
      * `delta` is for ever-rising totalisers (electricity/water meters): instead of the counter
      * reading it plots the consumption per calendar bucket — see `deltaBucket` (issue #521).
+     * `total` with a `deltaBucket` sums every logged value per calendar bucket — for a datapoint
+     * that stores finished daily values (a day's yield written at 23:59), not a running counter.
      */
     aggregate?: 'average' | 'minmax' | 'max' | 'min' | 'total' | 'none' | 'delta';
     /**
@@ -160,7 +162,8 @@ export interface EChartSeriesConfig {
      * 3 years monthly, 10 years quarterly, beyond that yearly. A range chip with `/…` or the widget's
      * `intervalChips` override it in the frontend. With `aggregate` `max` or `min` it makes the
      * extremes calendar ones: one point per bucket (the day's high and low of a temperature), drawn
-     * in the middle of it — unset there = equal steps over the window, as before.
+     * in the middle of it — unset there = equal steps over the window, as before. With `total` it
+     * sums per calendar bucket: daily totals become monthly or yearly bars.
      */
     deltaBucket?: DeltaBucketSetting;
     /**
@@ -545,19 +548,27 @@ export function calendarExtremeStep(bucket: DeltaBucket): number {
 }
 
 /**
- * One point per calendar bucket: the highest (or lowest) value in it, at the bucket's middle —
- * a day's high and low at noon, next to a forecast's daily values. Pure.
+ * Rows a calendar sum reads raw before it falls back to the adapter's per-step sums: a year of
+ * daily totals is 365 rows and summed exactly, a dense datapoint is pre-summed per step instead.
+ */
+export const CALENDAR_SUM_RAW_COUNT = 5000;
+
+/**
+ * One point per calendar bucket at the bucket's middle: the highest (or lowest) value in it — a
+ * day's high and low at noon, next to a forecast's daily values — or the SUM of its values, which
+ * turns logged daily totals into monthly and yearly ones. Pure.
  */
 export function calendarExtremes(
     data: [number, number][],
     bucket: DeltaBucket,
-    kind: 'max' | 'min',
+    kind: 'max' | 'min' | 'total',
 ): [number, number][] {
     const by = new Map<number, number>();
     for (const [ts, v] of data) {
         const b = bucketStart(ts, bucket);
         const cur = by.get(b);
-        if (cur === undefined || (kind === 'max' ? v > cur : v < cur)) by.set(b, v);
+        if (kind === 'total') by.set(b, (cur ?? 0) + v);
+        else if (cur === undefined || (kind === 'max' ? v > cur : v < cur)) by.set(b, v);
     }
     return [...by.entries()]
         .sort((a, b) => a[0] - b[0])
@@ -1774,7 +1785,7 @@ export function useMultiSeriesData(
             // The RESOLVED bucket, so an `auto` series refetches when the window change moves it
             // into a different bucket.
             s.aggregate === 'delta' ? resolveDeltaBucket(s.deltaBucket, windowMs(s)) : undefined,
-            s.aggregate === 'max' || s.aggregate === 'min' ? s.deltaBucket : undefined,
+            s.aggregate === 'max' || s.aggregate === 'min' || s.aggregate === 'total' ? s.deltaBucket : undefined,
             s.source,
             s.source === 'formula' ? s.formula : undefined,
             s.source === 'formula' ? s.formulaInputs : undefined,
@@ -2101,10 +2112,20 @@ export function useMultiSeriesData(
                 // A power value integrated per bucket instead of a counter differenced per bucket.
                 const isPower = isDelta && s.deltaSource === 'power';
                 const bucket = resolveDeltaBucket(s.deltaBucket, rangeMs);
-                // Calendar extremes: fetched finer, then one max/min per calendar bucket.
-                const calBucket = (s.aggregate === 'max' || s.aggregate === 'min') && s.deltaBucket ? bucket : null;
+                // Calendar buckets: fetched finer, then one max/min/sum per calendar bucket. A sum
+                // reads raw rows first — summed exactly, with no step edge moving a total logged at
+                // 23:59 into the next month — and only a datapoint too dense for that comes back
+                // pre-summed per step (`capStep`).
+                const calKind =
+                    (s.aggregate === 'max' || s.aggregate === 'min' || s.aggregate === 'total') && s.deltaBucket
+                        ? s.aggregate
+                        : null;
+                const calBucket = calKind ? bucket : null;
+                const calSum = calKind === 'total';
                 const step = calBucket
-                    ? calendarExtremeStep(calBucket)
+                    ? calSum
+                        ? capStep
+                        : calendarExtremeStep(calBucket)
                     : isPower
                       ? powerFetchStep(rangeMs)
                       : isDelta
@@ -2128,13 +2149,17 @@ export function useMultiSeriesData(
                 const deltaWindowStart = isDelta ? bucketStart(qStart, bucket) : qStart;
                 // A power curve needs no previous bucket to difference against, only the value it
                 // held when the first bucket opened.
+                // A sum reads its first bucket whole, so the first bar is no partial month.
                 const fetchStart = isPower
                     ? deltaWindowStart - POWER_RUNUP_MS
                     : isDelta
                       ? prevBucketStart(qStart, bucket)
-                      : qStart;
+                      : calSum
+                        ? bucketStart(qStart, bucket)
+                        : qStart;
 
-                if (s.periodValue && !isDelta) fetchPeriod(s.periodValue, qStart, qEnd, rangeMs);
+                // Delta bars and calendar sums carry their period value in the bars.
+                if (s.periodValue && !isDelta && !calSum) fetchPeriod(s.periodValue, qStart, qEnd, rangeMs);
 
                 getHistoryDirect(s.datapointId, {
                     instance,
@@ -2166,7 +2191,9 @@ export function useMultiSeriesData(
                         : isDelta
                           ? deltaFetchCount(step as number, rangeMs)
                           : calBucket
-                            ? Math.ceil(rangeMs / (step as number)) + 48
+                            ? step
+                                ? Math.ceil((qEnd - fetchStart) / step) + 48
+                                : CALENDAR_SUM_RAW_COUNT
                             : RAW_FETCH_COUNT,
                     throwOnError: true,
                 })
@@ -2174,11 +2201,17 @@ export function useMultiSeriesData(
                         if (stale()) return;
                         // A short window fetched raw that filled the row cap is missing part of
                         // itself — fetched again in fine steps. An explicit `none` stays raw.
-                        if (!step && !wantRaw && entries.length >= RAW_FETCH_COUNT) {
+                        if (calSum && calBucket && !step) {
+                            if (entries.length >= CALENDAR_SUM_RAW_COUNT) {
+                                fetchWindow(start, end, rangeMs, isBool, calendarExtremeStep(calBucket));
+                                return;
+                            }
+                        } else if (!step && !wantRaw && entries.length >= RAW_FETCH_COUNT) {
                             fetchWindow(start, end, rangeMs, isBool, rawCapStep(rangeMs, s.aggregate));
                             return;
                         }
-                        if (isBucketOnly(s.aggregate, step, isBool)) bucketOnlyRef.current.add(s.id);
+                        // Calendar buckets take no live points: the open bucket grows with the refetch.
+                        if (calBucket || isBucketOnly(s.aggregate, step, isBool)) bucketOnlyRef.current.add(s.id);
                         else bucketOnlyRef.current.delete(s.id);
                         let data: [number, number][] = entries
                             // Raw rows of a boolean come back as true/false and plot as 1/0 (#718).
@@ -2197,7 +2230,7 @@ export function useMultiSeriesData(
                             .sort((a, b) => a[0] - b[0]);
 
                         if (calBucket) {
-                            let ext = calendarExtremes(data, calBucket, s.aggregate as 'max' | 'min');
+                            let ext = calendarExtremes(data, calBucket, calKind as 'max' | 'min' | 'total');
                             if (hasAbsWindow)
                                 ext = ext.filter(
                                     (p) => p[0] >= (s.historyStart as number) && p[0] < (s.historyEnd as number),
