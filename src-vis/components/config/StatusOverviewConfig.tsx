@@ -21,7 +21,7 @@ import {
     type CategoryKey,
     type StatusSortThen,
 } from '../../utils/statusOverview';
-import { StatusDatapointsEditor } from './StatusDatapointsEditor';
+import { StatusDatapointsEditor, aliasPairsOf, type StatusDpMode } from './StatusDatapointsEditor';
 import { StatusRowPartsEditor } from './StatusRowPartsEditor';
 import { Unavailable } from './Unavailable';
 import { headerShowsStatusHints } from '../../utils/headerItems';
@@ -289,6 +289,11 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
     const [devices, setDevices] = useState<DeviceNameRow[]>([]);
     // Discovery without excludeIds — the rows of the "Erkannte Datenpunkte" popup (#1002).
     const [found, setFound] = useState<StatusCandidate[]>([]);
+    // Alias ↔ original pairs the widget shows twice right now (neither side hidden): the
+    // settings panel points at them, since the fix sits two clicks deep in the popup.
+    const [openDupes, setOpenDupes] = useState<Map<string, string>>(new Map());
+    // Filter the datapoint manager opens with; the duplicate hint opens it on 'dupes'.
+    const [dpMode, setDpMode] = useState<StatusDpMode>('all');
     const namedSamples = samples.map((s) => {
         const own = customDeviceName(s.id, o.deviceNames);
         return own ? { ...s, name: own } : s;
@@ -336,6 +341,7 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
                 );
                 const count = kept.length;
                 setDevices(deviceRowsOf(kept));
+                setOpenDupes(aliasPairsOf(kept));
                 const byCat = new Map<CategoryKey, NameSource[]>();
                 for (const { dp, cat } of kept) {
                     const list = byCat.get(cat) ?? [];
@@ -586,6 +592,12 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
     const activeCatCount = CATEGORY_ORDER.filter(catEnabled).length;
     const excludedCount = o.excludeIds?.length ?? 0;
     const openConfig = (tab: StatusTab = 'categories') => setCfgTab(tab);
+    /** Hides one side of every pair still shown twice; the other side stays. */
+    const hideDupeSide = (side: 'aliases' | 'originals') => {
+        const next = new Set(o.excludeIds ?? []);
+        for (const [alias, orig] of openDupes) next.add(side === 'aliases' ? alias : orig);
+        set({ excludeIds: [...next] });
+    };
 
     /** The Merkliste switch of one category, shown in that category's detail. */
     const latchToggle = (cat: 'battery' | 'unreach' | 'alarm') => {
@@ -1232,6 +1244,7 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
                     {t('cfg.statusOverview.found.hint')}
                 </p>
                 <StatusDatapointsEditor
+                    initialMode={dpMode}
                     found={found}
                     excludeIds={o.excludeIds}
                     onChange={(v) => set({ excludeIds: v })}
@@ -1342,7 +1355,13 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
             label: t('cfg.statusOverview.tab.categories', { n: activeCatCount }),
             node: categoriesTab,
         },
-        { key: 'datapoints', label: t('cfg.statusOverview.tab.datapoints'), node: datapointsTab },
+        {
+            key: 'datapoints',
+            label: openDupes.size
+                ? t('cfg.statusOverview.tab.datapointsDupes', { n: openDupes.size })
+                : t('cfg.statusOverview.tab.datapoints'),
+            node: datapointsTab,
+        },
         { key: 'latch', label: t('cfg.statusOverview.latch.title'), node: merklisteTab },
         { key: 'rows', label: t('cfg.statusOverview.rows.title'), node: rowsTab },
         {
@@ -1401,6 +1420,55 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
                     }}
                     onClose={() => setPickExtra(null)}
                 />
+            )}
+            {openDupes.size > 0 && (
+                <div
+                    className="rounded-lg px-2.5 py-2 space-y-1.5"
+                    style={{
+                        border: '1px solid var(--accent)',
+                        background: 'color-mix(in srgb, var(--accent) 10%, transparent)',
+                    }}
+                    data-status-dupe-hint
+                >
+                    <p className="text-xs" style={{ color: 'var(--text-primary)' }}>
+                        {t('cfg.statusOverview.dupeHint.text', { n: openDupes.size })}
+                    </p>
+                    <p className={hintCls} style={hintStyle}>
+                        {t('cfg.statusOverview.dupeHint.sub')}
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                        <button
+                            type="button"
+                            onClick={() => hideDupeSide('aliases')}
+                            className={jumpBtnCls}
+                            style={jumpBtnStyle}
+                            data-status-dupe-hide="aliases"
+                        >
+                            {t('cfg.statusOverview.dupeHint.hideAliases')}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => hideDupeSide('originals')}
+                            className={jumpBtnCls}
+                            style={jumpBtnStyle}
+                            data-status-dupe-hide="originals"
+                        >
+                            {t('cfg.statusOverview.dupeHint.hideOriginals')}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setDpMode('dupes');
+                                openConfig('datapoints');
+                            }}
+                            className={jumpBtnCls}
+                            style={jumpBtnStyle}
+                            data-status-dupe-show
+                        >
+                            {t('cfg.statusOverview.dupeHint.show')}
+                        </button>
+                    </div>
+                </div>
             )}
             <VisibleFieldsSection fields={visibleFields} values={o as Record<string, unknown>} onChange={setVisible} />
             <ConfigSection title={t('cfg.section.settings')} sectionKey="settings">
@@ -1649,6 +1717,7 @@ export function StatusOverviewConfig({ config, onConfigChange }: Props) {
                     onActiveChange={(k) => setCfgTab(k as StatusTab)}
                     onClose={() => {
                         setCfgTab(null);
+                        setDpMode('all');
                         // The dialog portals out of the panel - hand the focus back to the trigger.
                         cfgBtnRef.current?.focus();
                     }}

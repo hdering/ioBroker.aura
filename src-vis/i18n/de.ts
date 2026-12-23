@@ -6931,6 +6931,13 @@ export const de = {
         'Eigener Name für einzelne Geräte. Er tritt an die Stelle des erkannten Gerätenamens – Aufbau und Bereinigen gelten auch für ihn. Gilt für alle Zeilen des Geräts (Batterie, Fenster, offline).',
     'cfg.statusOverview.tab.categories': 'Kategorien ({n})',
     'cfg.statusOverview.tab.datapoints': 'Datenpunkte',
+    'cfg.statusOverview.tab.datapointsDupes': 'Datenpunkte · {n} doppelt',
+    'cfg.statusOverview.dupeHint.text':
+        '{n} Datenpunkte erscheinen doppelt: einmal als Alias und einmal als Original vom Adapter.',
+    'cfg.statusOverview.dupeHint.sub': 'Behalte eine Seite. Den Batterietyp erkennt AURA meist nur am Original.',
+    'cfg.statusOverview.dupeHint.hideAliases': 'Aliase ausblenden',
+    'cfg.statusOverview.dupeHint.hideOriginals': 'Originale ausblenden',
+    'cfg.statusOverview.dupeHint.show': 'Ansehen',
     'cfg.statusOverview.tab.actionsCount': 'Zeilen-Aktionen ({n})',
     'cfg.statusOverview.tab.names': 'Namen',
     'cfg.statusOverview.tab.batteries': 'Batterietypen',

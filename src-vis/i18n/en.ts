@@ -6862,6 +6862,13 @@ export const en: Record<TranslationKey, string> = {
         'Own name for single devices. It replaces the detected device name – structure and clean-up apply to it as well. Applies to all rows of the device (battery, window, offline).',
     'cfg.statusOverview.tab.categories': 'Categories ({n})',
     'cfg.statusOverview.tab.datapoints': 'Datapoints',
+    'cfg.statusOverview.tab.datapointsDupes': 'Datapoints · {n} twice',
+    'cfg.statusOverview.dupeHint.text':
+        "{n} datapoints show up twice: once as an alias and once as the adapter's original.",
+    'cfg.statusOverview.dupeHint.sub': 'Keep one side. AURA usually detects the battery type on the original only.',
+    'cfg.statusOverview.dupeHint.hideAliases': 'Hide aliases',
+    'cfg.statusOverview.dupeHint.hideOriginals': 'Hide originals',
+    'cfg.statusOverview.dupeHint.show': 'Review',
     'cfg.statusOverview.tab.actionsCount': 'Row actions ({n})',
     'cfg.statusOverview.tab.names': 'Names',
     'cfg.statusOverview.tab.batteries': 'Battery types',

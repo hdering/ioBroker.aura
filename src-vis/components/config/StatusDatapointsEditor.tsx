@@ -25,7 +25,8 @@ interface DeviceGroup {
     rows: DpRow[];
 }
 
-type Mode = 'all' | 'hidden' | 'dupes';
+export type StatusDpMode = 'all' | 'hidden' | 'dupes';
+type Mode = StatusDpMode;
 
 /** Groups rendered at once; the rest behind "Weitere anzeigen" (search covers all). */
 const PAGE = 100;
@@ -127,15 +128,18 @@ export function StatusDatapointsEditor({
     found,
     excludeIds,
     onChange,
+    initialMode = 'all',
 }: {
     /** Discovery result without the widget's own excludeIds. */
     found: StatusCandidate[];
     excludeIds: string[] | undefined;
     onChange: (v: string[] | undefined) => void;
+    /** Filter to open with — 'dupes' when the editor's duplicate hint sent the user here. */
+    initialMode?: Mode;
 }) {
     const t = useT();
     const [query, setQuery] = useState('');
-    const [mode, setMode] = useState<Mode>('all');
+    const [mode, setMode] = useState<Mode>(initialMode);
     const [limit, setLimit] = useState(PAGE);
     // A new search or filter starts at the top again.
     useEffect(() => setLimit(PAGE), [query, mode]);

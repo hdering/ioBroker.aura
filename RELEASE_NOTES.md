@@ -15,3 +15,4 @@
 # (about 10 bullets, same style). The stable release then puts only the summary into the
 # admin news and README; the full list goes to the GitHub release notes. Betas ignore it.
 - fix: Amortisation - copying a tile together with the tiles that read its settings now links the copies to the copied tile instead of the original
+- feat: Status overview - the widget settings now point out datapoints shown twice (as an alias and as the adapter's original), with one click to hide either side (#1120)
