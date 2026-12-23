@@ -9,11 +9,35 @@ export const TEXT_SIZE_MIN = 8;
 export const TEXT_SIZE_MAX = 28;
 
 /**
- * Types that set a size per element instead (the Amortisation widget): the one size
- * for the whole card would only be a second knob for the same texts, so it is
- * neither offered nor applied there.
+ * Types that size their text themselves, so the one size for the whole card would only be
+ * a second knob for the same texts (#1130): it is neither offered nor applied there.
+ * payback has a size per element; the others have one setting for all of their text.
+ * feed has its own size only as a ticker.
  */
-export const OWN_ELEMENT_FONT_TYPES = new Set<string>(['payback']);
+const OWN_TEXT_SIZE_TYPES = new Set<string>([
+    'payback',
+    'calendar',
+    'jsontable',
+    'historytable',
+    'adapterlogs',
+    'adapterstatus',
+    'weather',
+]);
+
+/** False when the type sizes its own text — the frame's textSize does nothing there. */
+export function textSizeApplies(type: string, layout?: string): boolean {
+    if (OWN_TEXT_SIZE_TYPES.has(type)) return false;
+    if (type === 'feed' && layout === 'ticker') return false;
+    return true;
+}
+
+/**
+ * Whether the edit dialog offers the field. The mirror draws another widget and takes that
+ * widget's size when it is picked (MirrorConfig), so a field of its own makes no sense there.
+ */
+export function textSizeOffered(type: string, layout?: string): boolean {
+    return type !== 'mirror' && textSizeApplies(type, layout);
+}
 
 /** The stored px size as a factor of the base; undefined when unset, invalid or the base. */
 export function ownTextFactor(raw: unknown): number | undefined {

@@ -3645,8 +3645,11 @@ export const UNIVERSAL_OPTIONS = {
             'Karte samt Titel und Werten wachsen/schrumpfen im selben Verhältnis (12 = alles um 12/14 kleiner). ' +
             'Leer = 14. Die Schriftskalierung von Layout/Bereich wirkt zusätzlich; Symbole, Schalter und ' +
             'Innenabstand bleiben gleich. Für ein Widget, dessen Text zu groß oder zu klein ist, ohne die ' +
-            'Schrift global zu ändern. aura_measure rechnet sie mit. Auf einer Gruppe gilt sie für alle Kinder. Nicht bei payback: das hat eigene ' +
-            'Größen je Element (percentFontSize, valueFontSize, totalFontSize, dateFontSize, detailFontSize, labelFontSize).',
+            'Schrift global zu ändern. aura_measure rechnet sie mit. Auf einer Gruppe gilt sie für alle Kinder. Wirkungslos bei ' +
+            'Typen mit eigener Schriftgröße: payback (percentFontSize, valueFontSize, totalFontSize, dateFontSize, ' +
+            'detailFontSize, labelFontSize), calendar (calFontScale), jsontable/historytable/adapterlogs/adapterstatus (fontSize), ' +
+            'weather (fontScale), feed als ticker (fontSize). Beim mirror nicht einstellbar: er übernimmt sie beim ' +
+            'Auswählen vom Ziel-Widget.',
     },
     styleOverride: {
         ts: 'Record<string, string>',

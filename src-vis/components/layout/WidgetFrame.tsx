@@ -59,7 +59,8 @@ import { groupRows, isFramelessGroup, withContentHeights } from '../../utils/gro
 import { CARD_PAD_MAX, cardPadding } from '../../utils/cardPadding';
 import { PaybackFontFields } from '../config/PaybackFontFields';
 import {
-    OWN_ELEMENT_FONT_TYPES,
+    textSizeApplies,
+    textSizeOffered,
     TEXT_SIZE_BASE,
     TEXT_SIZE_MAX,
     TEXT_SIZE_MIN,
@@ -7493,7 +7494,9 @@ function WidgetFrameInner({
     // value, because unset it follows --font-scale and the controls would shrink too.
     const baseFontScale = useFontScale();
     const baseUiScale = useUiScale();
-    const ownTextScale = OWN_ELEMENT_FONT_TYPES.has(config.type) ? undefined : ownTextFactor(config.options?.textSize);
+    const ownTextScale = textSizeApplies(config.type, config.layout)
+        ? ownTextFactor(config.options?.textSize)
+        : undefined;
     const cardFontScale = ownTextScale ? baseFontScale * ownTextScale : baseFontScale;
     const ownVars: Record<string, string | undefined> = {
         '--font-scale': ownTextScale ? String(cardFontScale) : undefined,
@@ -9955,9 +9958,9 @@ function WidgetFrameInner({
                     lookExtra={
                         config.type === 'payback' ? (
                             <PaybackFontFields config={config} onConfigChange={onConfigChange} />
-                        ) : (
+                        ) : textSizeOffered(config.type, config.layout) ? (
                             <TextScaleField config={config} onConfigChange={onConfigChange} />
-                        )
+                        ) : null
                     }
                     onClose={() => openPanelFor(null)}
                 >
