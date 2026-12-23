@@ -1,7 +1,7 @@
 {
   "$meta": {
     "name": "AURA widget schema",
-    "auraVersion": "1.27.0",
+    "auraVersion": "1.27.2",
     "generator": "tools/schema/gen-widget-schema.mjs",
     "purpose": "Describes every AURA widget type so a JSON widget/tab config can be generated and pasted into the dashboard editor (\"Widget importieren\").",
     "usage": [
@@ -369,7 +369,7 @@
     },
     "textSize": {
       "type": "number",
-      "description": "Eigene Schriftgröße dieses Widgets in px (8–28): Größe des normalen Texts, alle anderen Texte der Karte samt Titel und Werten wachsen/schrumpfen im selben Verhältnis (12 = alles um 12/14 kleiner). Leer = 14. Die Schriftskalierung von Layout/Bereich wirkt zusätzlich; Symbole, Schalter und Innenabstand bleiben gleich. Für ein Widget, dessen Text zu groß oder zu klein ist, ohne die Schrift global zu ändern. aura_measure rechnet sie mit. Auf einer Gruppe gilt sie für alle Kinder. Nicht bei payback: das hat eigene Größen je Element (percentFontSize, valueFontSize, totalFontSize, dateFontSize, detailFontSize, labelFontSize)."
+      "description": "Eigene Schriftgröße dieses Widgets in px (8–28): Größe des normalen Texts, alle anderen Texte der Karte samt Titel und Werten wachsen/schrumpfen im selben Verhältnis (12 = alles um 12/14 kleiner). Leer = 14. Die Schriftskalierung von Layout/Bereich wirkt zusätzlich; Symbole, Schalter und Innenabstand bleiben gleich. Für ein Widget, dessen Text zu groß oder zu klein ist, ohne die Schrift global zu ändern. aura_measure rechnet sie mit. Auf einer Gruppe gilt sie für alle Kinder. Wirkungslos bei Typen mit eigener Schriftgröße: payback (percentFontSize, valueFontSize, totalFontSize, dateFontSize, detailFontSize, labelFontSize), calendar (calFontScale), jsontable/historytable/adapterlogs/adapterstatus (fontSize), weather (fontScale), feed als ticker (fontSize). Beim mirror nicht einstellbar: er übernimmt sie beim Auswählen vom Ziel-Widget."
     },
     "styleOverride": {
       "type": "object",
@@ -6003,8 +6003,12 @@
         },
         "color": {
           "type": "string",
-          "description": "line and glow colour while power flows; empty = by role",
+          "description": "colour of line, glow, circle and chip while power flows; grid: while importing; empty = by role",
           "color": true
+        },
+        "colorExport": {
+          "type": "string",
+          "description": "grid only: colour while feeding in; empty = green"
         }
       }
     },
