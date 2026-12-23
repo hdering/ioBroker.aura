@@ -73,14 +73,15 @@ const NODES = [
 ];
 
 let n = 0;
-async function show(options, { edit = false, objectView = null } = {}) {
+async function show(options, { edit = false, objectView = null, layout = undefined, objects = {} } = {}) {
     const id = `ef${++n}`;
     await page.keyboard.press('Escape');
     await page.evaluate(
-        ([id, values, options, edit, objectView]) => {
+        ([id, values, options, edit, objectView, layout, objects]) => {
             window.__auraShot.mockObject({
                 'd.pvToday': { type: 'state', common: { unit: 'Wh' } },
                 'd.importToday': { type: 'state', common: { unit: 'kWh' } },
+                ...objects,
             });
             if (objectView) window.__auraShot.mockObjectView(objectView);
             window.__auraShot.mockServerState(values);
@@ -94,13 +95,14 @@ async function show(options, { edit = false, objectView = null } = {}) {
                         datapoint: '',
                         gridPos: { x: 0, y: 0, w: 16, h: 12 },
                         options,
+                        ...(layout ? { layout } : {}),
                     },
                 ],
                 edit ? { editMode: true } : undefined,
             );
             if (edit) window.__auraShot.setEditMode(true);
         },
-        [id, VALUES, options, edit, objectView],
+        [id, VALUES, options, edit, objectView, layout, objects],
     );
     await page.waitForFunction((id) => !!document.querySelector(`.aura-widget-${id}`), id, { timeout: 10000 });
     await page.evaluate((values) => window.__auraShot.simulateReconnect(values), VALUES);
@@ -159,6 +161,33 @@ const read = (id) =>
     eq('left: single node on the centre line', node('batt').cy, r.houseCy);
     eq('right: two nodes symmetric to the centre line', node('grid').cy + node('wash').cy - 2 * r.houseCy, 0);
     await page.locator(`.aura-widget-${id}`).screenshot({ path: `${OUT}/energyflow-default.png` });
+}
+
+// ── own colours per node: used while power flows (grid: import / feed-in) ───
+{
+    const nodeColor = (id, key) =>
+        page.evaluate(
+            ([id, key]) =>
+                getComputedStyle(
+                    document.querySelector(
+                        `.aura-widget-${id} .aura-evcc-flow-node[data-node="${key}"] .aura-evcc-flow-node-circle`,
+                    ),
+                ).borderTopColor,
+            [id, key],
+        );
+    const coloured = NODES.map((x) =>
+        x.id === 'pv'
+            ? { ...x, color: '#ff00ff' }
+            : x.id === 'grid'
+              ? { ...x, color: '#ffff00', colorExport: '#00ffff' }
+              : x,
+    );
+    const id = await show({ nodes: coloured });
+    eq('colour: source uses its own colour', await nodeColor(id, 'pv'), 'rgb(255, 0, 255)');
+    // d.grid = −800: feeding in.
+    eq('colour: grid feeding in uses colorExport', await nodeColor(id, 'grid'), 'rgb(0, 255, 255)');
+    const id2 = await show({ nodes: coloured.map((x) => (x.id === 'grid' ? { ...x, invert: true } : x)) });
+    eq('colour: grid importing uses color', await nodeColor(id2, 'grid'), 'rgb(255, 255, 0)');
 }
 
 // ── order on a side follows the list ────────────────────────────────────────
@@ -341,6 +370,75 @@ const openEdit = async () => {
         await page.evaluate((id) => window.__auraShot.widgetOptions(id).nodes.length, id),
         5,
     );
+}
+
+// ── layout water: flow rates normalised to l/min, pipes, level fills the circle ──
+{
+    const W = [
+        { id: 'main', role: 'grid', label: 'Hauptzähler', powerDatapoint: 'w.main', energyDatapoint: 'w.today' },
+        { id: 'tank', role: 'battery', label: 'Zisterne', powerDatapoint: 'w.tank', socDatapoint: 'w.level' },
+        { id: 'garden', role: 'consumer', label: 'Garten', powerDatapoint: 'w.garden' },
+        { id: 'pool', role: 'consumer', label: 'Pool', powerDatapoint: 'w.pool' },
+    ];
+    await page.evaluate((v) => window.__auraShot.mock(v), {
+        'w.main': 0.72,
+        'w.tank': 0,
+        'w.level': 63,
+        'w.garden': 9.5,
+        'w.pool': 300,
+        'w.today': 412,
+    });
+    Object.assign(VALUES, {
+        'w.main': 0.72,
+        'w.tank': 0,
+        'w.level': 63,
+        'w.garden': 9.5,
+        'w.pool': 300,
+        'w.today': 412,
+    });
+    const id = await show(
+        { nodes: W },
+        {
+            layout: 'water',
+            objects: {
+                'w.main': { type: 'state', common: { unit: 'm³/h' } },
+                'w.garden': { type: 'state', common: { unit: 'l/min' } },
+                'w.pool': { type: 'state', common: { unit: 'l/h' } },
+                'w.today': { type: 'state', common: { unit: 'l' } },
+            },
+        },
+    );
+    await page.waitForTimeout(600);
+    const r = await read(id);
+    const node = (k) => r.nodes.find((x) => x.key === k);
+    eq('water: m³/h in l/min, unit on its own line', node('main').value, '12l/min');
+    eq('water: l/h in l/min', node('pool').value, '5.0l/min');
+    eq('water: daily amount keeps its unit', node('main').lines, ['Bezug 412 l']);
+    eq('water: role names', node('tank').label, 'Zisterne');
+    const pipes = await page.evaluate(
+        (id) =>
+            [...document.querySelectorAll(`.aura-widget-${id} .aura-evcc-flow-pipe`)].map((g) => !!g.dataset.active),
+        id,
+    );
+    eq('water: one pipe per node, idle cistern without water', pipes.filter(Boolean).length, 3);
+    check('water: no dots, ripples instead', r.dots === 0, String(r.dots));
+    // 0.72 m³/h = 12 l/min in, nothing from the cistern.
+    check('water: house sums the inflow', /12\s*l\/min/.test((r.house ?? '').replace('l/min', ' l/min')), r.house);
+    const level = await page.evaluate(
+        (id) => document.querySelector(`.aura-widget-${id} [data-node="tank"] .aura-evcc-flow-level`)?.dataset.level,
+        id,
+    );
+    eq('water: level fills the circle', level, '63');
+    // The value must fit inside its circle.
+    const fits = await page.evaluate((id) => {
+        return [...document.querySelectorAll(`.aura-widget-${id} .aura-evcc-flow-node-circle`)].every((c) => {
+            const v = c.querySelector('.aura-evcc-flow-value').getBoundingClientRect();
+            const b = c.getBoundingClientRect();
+            return v.width <= b.width * 0.85;
+        });
+    }, id);
+    check('water: values fit their circles', fits);
+    await page.locator(`.aura-widget-${id}`).screenshot({ path: `${OUT}/energyflow-water.png` });
 }
 
 check('no page errors', pageErrors.length === 0, pageErrors.join(' | '));

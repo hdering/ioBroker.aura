@@ -6003,8 +6003,12 @@
         },
         "color": {
           "type": "string",
-          "description": "line and glow colour while power flows; empty = by role",
+          "description": "colour of line, glow, circle and chip while power flows; grid: while importing; empty = by role",
           "color": true
+        },
+        "colorExport": {
+          "type": "string",
+          "description": "grid only: colour while feeding in; empty = green"
         }
       }
     },
@@ -6015,6 +6019,14 @@
         "bottom",
         "left",
         "right"
+      ]
+    },
+    "WaterFlowUnit": {
+      "type": "string",
+      "enum": [
+        "l/min",
+        "l/h",
+        "m³/h"
       ]
     },
     "EvccBarConsumer": {
@@ -14904,7 +14916,8 @@
         "h": 8
       },
       "layouts": [
-        "default"
+        "default",
+        "water"
       ],
       "conditionSlots": [
         "icon",
@@ -14972,6 +14985,17 @@
           "default": "top",
           "description": "Vertikale Position des Diagramms in einer Kachel, die höher ist als das Diagramm: oben (Standard), mittig oder unten."
         },
+        "flowUnit": {
+          "type": "string",
+          "ref": "WaterFlowUnit",
+          "default": "l/min",
+          "enum": [
+            "l/min",
+            "l/h",
+            "m³/h"
+          ],
+          "description": "Nur Layout \"water\": Einheit aller Durchflüsse, leer = l/min."
+        },
         "homeEnergyDatapoint": {
           "type": "string",
           "description": "Tageszähler des Hausverbrauchs (Wh/kWh), unter dem Wert im Haus.",
@@ -14988,7 +15012,7 @@
             "type": "object",
             "ref": "EnergyFlowNode"
           },
-          "description": "Die Knoten rund um das Haus, je ein Leistungs-Datenpunkt. role: source (PV, fließt ins Haus), grid (positiv = Bezug), battery (positiv = Entladen), consumer (fließt hinaus). side: top/bottom/left/right, leer = nach Rolle (source oben, grid rechts, battery links, consumer unten); auf einer Seite gilt die Listenreihenfolge. socDatapoint zeichnet einen Ladestand-Ring, energyDatapoint/energy2Datapoint sind Tageszähler (Wh/kWh). Ohne evcc nutzbar; evcc-Ladepunkte sind consumer mit powerDatapoint <evcc>.loadpoint.N.status.chargePower."
+          "description": "Die Knoten rund um das Haus, je ein Leistungs-Datenpunkt. role: source (PV, fließt ins Haus), grid (positiv = Bezug), battery (positiv = Entladen), consumer (fließt hinaus). side: top/bottom/left/right, leer = nach Rolle (source oben, grid rechts, battery links, consumer unten); auf einer Seite gilt die Listenreihenfolge. socDatapoint zeichnet einen Ladestand-Ring, energyDatapoint/energy2Datapoint sind Tageszähler (Wh/kWh). Ohne evcc nutzbar; evcc-Ladepunkte sind consumer mit powerDatapoint <evcc>.loadpoint.N.status.chargePower. Eigene Farbe je Knoten: color (grid: Bezug), colorExport (grid: Einspeisung). Layout \"water\" (Wasserfluss): dieselben Knoten als Rohre mit Durchfluss statt Leistung (l/min, l/h, m³/h aus common.unit), socDatapoint = Füllstand, Tageswerte in l/m³; Anzeigeeinheit options.flowUnit (l/min, l/h, m³/h)."
         },
         "powerUnit": {
           "type": "string",

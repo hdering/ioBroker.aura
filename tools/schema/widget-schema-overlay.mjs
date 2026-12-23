@@ -3010,7 +3010,7 @@ export const WIDGET_OPTION_NOTES = {
     energyflow: {
         nodes: {
             description:
-                'Die Knoten rund um das Haus, je ein Leistungs-Datenpunkt. role: source (PV, fließt ins Haus), grid (positiv = Bezug), battery (positiv = Entladen), consumer (fließt hinaus). side: top/bottom/left/right, leer = nach Rolle (source oben, grid rechts, battery links, consumer unten); auf einer Seite gilt die Listenreihenfolge. socDatapoint zeichnet einen Ladestand-Ring, energyDatapoint/energy2Datapoint sind Tageszähler (Wh/kWh). Ohne evcc nutzbar; evcc-Ladepunkte sind consumer mit powerDatapoint <evcc>.loadpoint.N.status.chargePower.',
+                'Die Knoten rund um das Haus, je ein Leistungs-Datenpunkt. role: source (PV, fließt ins Haus), grid (positiv = Bezug), battery (positiv = Entladen), consumer (fließt hinaus). side: top/bottom/left/right, leer = nach Rolle (source oben, grid rechts, battery links, consumer unten); auf einer Seite gilt die Listenreihenfolge. socDatapoint zeichnet einen Ladestand-Ring, energyDatapoint/energy2Datapoint sind Tageszähler (Wh/kWh). Ohne evcc nutzbar; evcc-Ladepunkte sind consumer mit powerDatapoint <evcc>.loadpoint.N.status.chargePower. Eigene Farbe je Knoten: color (grid: Bezug), colorExport (grid: Einspeisung). Layout "water" (Wasserfluss): dieselben Knoten als Rohre mit Durchfluss statt Leistung (l/min, l/h, m³/h aus common.unit), socDatapoint = Füllstand, Tageswerte in l/m³; Anzeigeeinheit options.flowUnit (l/min, l/h, m³/h).',
         },
         homePowerDatapoint: {
             description:
@@ -3022,6 +3022,12 @@ export const WIDGET_OPTION_NOTES = {
             enum: ['kW', 'W', 'auto'],
             default: 'kW',
             description: 'Einheit aller Leistungswerte: "kW" (Standard), "W" oder "auto" (unter 1000 W in Watt).',
+        },
+        flowUnit: {
+            type: 'string',
+            enum: ['l/min', 'l/h', 'm³/h'],
+            default: 'l/min',
+            description: 'Nur Layout "water": Einheit aller Durchflüsse, leer = l/min.',
         },
         sizeScale: { description: 'Skaliert das ganze Diagramm (Standard 1).' },
         diagramVAlign: {
