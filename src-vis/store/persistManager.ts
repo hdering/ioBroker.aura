@@ -495,6 +495,11 @@ export function setFrontendReadOnly(on: boolean): void {
     frontendReadOnly = on;
 }
 
+/** True on the frontend (set at its boot), false in the editor. */
+export function isFrontendReadOnly(): boolean {
+    return frontendReadOnly;
+}
+
 /**
  * Hydrate a store from `raw` without writing it to localStorage. `rehydrate`
  * is the store's persist.rehydrate; getItem serves the override meanwhile.

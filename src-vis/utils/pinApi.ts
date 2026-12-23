@@ -51,6 +51,17 @@ interface ApiJson {
     len?: number;
     codes?: Record<string, PinCodeMeta>;
     views?: Record<string, string>;
+    // Visibility per ioBroker user (#1091)
+    access?: Record<string, { scope: string; node: unknown }>;
+    entries?: Record<string, unknown>;
+    user?: string | null;
+    groups?: string[];
+    all?: boolean;
+    readOnly?: boolean;
+    startLayout?: string | null;
+    principals?: AccessPrincipals;
+    settings?: AccessSettings;
+    rules?: Record<string, { users: string[]; groups: string[] } | null>;
 }
 
 async function request(
@@ -191,8 +202,74 @@ export interface VaultSectionMeta {
 }
 
 export async function vaultRead(token: string): Promise<Record<string, VaultSectionMeta> | null> {
+    const full = await vaultReadAll(token);
+    return full ? full.sections : null;
+}
+
+/**
+ * The vault for the editor: PIN views and the restricted views (#1091), whose
+ * stubs the editor fills from `access` (accessStore) before the PIN content.
+ */
+export async function vaultReadAll(token: string): Promise<{
+    sections: Record<string, VaultSectionMeta>;
+    access: Record<string, { scope: string; node: unknown }>;
+} | null> {
     const { status, json } = await request('GET', 'vault', { token });
-    return status === 200 && json?.sections ? json.sections : null;
+    return status === 200 && json?.sections ? { sections: json.sections, access: json.access ?? {} } : null;
+}
+
+// ── Visibility per ioBroker user (#1091) ─────────────────────────────────────
+
+/** Who this browser is for Aura: the ioBroker user web's login names, else nobody. */
+export interface AccessMe {
+    user: string | null;
+    groups: string[];
+    /** Aura admin session or ioBroker administrator: sees everything. */
+    all: boolean;
+    readOnly: boolean;
+    /** Layout id (or slug) to start on when the URL names none. */
+    startLayout: string | null;
+}
+
+export interface AccessPrincipals {
+    users: { id: string; name: string; enabled: boolean }[];
+    groups: { id: string; name: string; members: string[]; stateWrite: boolean }[];
+}
+
+/** Per-user settings, keys `user:<name>` / `group:<id>`. */
+export type AccessSettings = Record<string, { startLayout?: string; readOnly?: boolean }>;
+
+/** null: the API is not there (dev server, old adapter) — then nothing is restricted for this page either. */
+export async function accessMe(): Promise<AccessMe | null> {
+    const { status, json } = await request('GET', 'access/me');
+    if (status !== 200 || !json || !Array.isArray(json.groups)) return null;
+    return {
+        user: json.user ?? null,
+        groups: json.groups,
+        all: json.all === true,
+        readOnly: json.readOnly === true,
+        startLayout: typeof json.startLayout === 'string' && json.startLayout ? json.startLayout : null,
+    };
+}
+
+/** The restricted views this viewer may see, `{ [key]: node }`; null on failure. */
+export async function accessContent(): Promise<Record<string, unknown> | null> {
+    const { status, json } = await request('GET', 'access/content');
+    return status === 200 && json?.entries && typeof json.entries === 'object' ? json.entries : null;
+}
+
+export async function accessAdminRead(token: string): Promise<{
+    principals: AccessPrincipals;
+    settings: AccessSettings;
+} | null> {
+    const { status, json } = await request('GET', 'access/admin', { token });
+    if (status !== 200 || !json?.principals) return null;
+    return { principals: json.principals, settings: json.settings ?? {} };
+}
+
+export async function accessSettingsSave(token: string, settings: AccessSettings): Promise<AccessSettings | null> {
+    const { status, json } = await request('POST', 'access/settings', { body: { settings }, token });
+    return status === 200 ? (json?.settings ?? {}) : null;
 }
 
 /**

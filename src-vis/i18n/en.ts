@@ -1009,6 +1009,33 @@ export const en: Record<TranslationKey, string> = {
     'pin.codeLost': 'This PIN no longer exists – the last PIN is kept.',
     'pin.codesUnavailable': 'PIN management not reachable – is the adapter running?',
     'pin.manage': 'Manage PINs',
+    // ── Visibility per ioBroker user (#1091) ──
+    'viewer.readOnly': 'Read only',
+    'viewer.readOnlyAs': 'Read only · {user}',
+    'viewer.blocked': 'Switching is locked for this login',
+    'access.users.title': 'Users and groups',
+    'access.users.intro':
+        'Applies to everyone who opens AURA through the web instance (…/aura/) with a login. Administrators and the AURA admin login see everything. Without a login, for example on AURA’s own port, only sections and tabs without a restriction are visible.',
+    'access.users.startHint':
+        'The start layout only applies when the address names no layout. A device with its own address (bookmark, navigate.target) keeps its own.',
+    'access.users.colName': 'Name',
+    'access.users.colStart': 'Start layout',
+    'access.users.colReadOnly': 'Read only',
+    'access.users.startDefault': 'Default',
+    'access.users.user': 'User',
+    'access.users.group': 'Group',
+    'access.users.aclReadOnly': 'ioBroker: no write permission',
+    'access.users.admin': 'sees everything',
+    'access.users.unavailable': 'Users and groups not reachable – is the adapter running, are you logged in?',
+    'access.users.saveFailed': 'The setting could not be saved.',
+    'access.vis.title': 'Visible to',
+    'access.vis.intro':
+        'Without a selection everyone sees the section or tab. With one, only the named users and the members of the groups. If it also has a PIN, it opens only after the PIN is entered.',
+    'access.vis.everyone': 'everyone',
+    'access.vis.add': '+ User or group',
+    'access.vis.inSection': 'only who sees the section',
+    'access.vis.remove': 'Remove',
+    'access.vis.onlyRestricted': 'Restricted only',
     'access.title': 'Access protection',
     'access.treeSub': 'PINs for sections and tabs',
     'access.subtitle':

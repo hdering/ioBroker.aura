@@ -20,6 +20,7 @@ import { Toggle } from '../shared/SettingControls';
 import { Btn, Card, Chip, IconBtn, InlineEdit, inputCls, inputStyle } from './pieces';
 import { layoutIconNode, sectionIconNode } from './LayoutTree';
 import { WidgetsCard, eachWidget } from './AccessWidgets';
+import { AccessUsersCards } from './AccessUsers';
 
 interface ViewRef {
     layoutId: string;
@@ -185,6 +186,8 @@ export function AccessDetail() {
             </Card>
 
             <WidgetsCard layouts={layouts} groupDefs={groupDefs} popups={popups} />
+
+            <AccessUsersCards />
         </div>
     );
 }

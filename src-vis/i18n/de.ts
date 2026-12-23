@@ -1025,6 +1025,33 @@ export const de = {
     'pin.codeLost': 'Diese PIN gibt es nicht mehr – die letzte PIN bleibt bestehen.',
     'pin.codesUnavailable': 'PIN-Verwaltung nicht erreichbar – läuft der Adapter?',
     'pin.manage': 'PINs verwalten',
+    // ── Visibility per ioBroker user (#1091) ──
+    'viewer.readOnly': 'Nur lesen',
+    'viewer.readOnlyAs': 'Nur lesen · {user}',
+    'viewer.blocked': 'Schalten ist für diesen Zugang gesperrt',
+    'access.users.title': 'Benutzer und Gruppen',
+    'access.users.intro':
+        'Gilt für alle, die AURA über die Web-Instanz (…/aura/) mit Anmeldung öffnen. Administratoren und die AURA-Admin-Anmeldung sehen alles. Ohne Anmeldung, etwa über den eigenen Port von AURA, sind nur Bereiche und Tabs ohne Einschränkung zu sehen.',
+    'access.users.startHint':
+        'Das Start-Layout gilt nur, wenn die Adresse kein Layout nennt. Ein Gerät mit eigener Adresse (Lesezeichen, navigate.target) bleibt bei seinem.',
+    'access.users.colName': 'Name',
+    'access.users.colStart': 'Start-Layout',
+    'access.users.colReadOnly': 'Nur lesen',
+    'access.users.startDefault': 'Standard',
+    'access.users.user': 'Benutzer',
+    'access.users.group': 'Gruppe',
+    'access.users.aclReadOnly': 'ioBroker: kein Schreibrecht',
+    'access.users.admin': 'sieht alles',
+    'access.users.unavailable': 'Benutzer und Gruppen nicht erreichbar – läuft der Adapter, bist du angemeldet?',
+    'access.users.saveFailed': 'Die Einstellung konnte nicht gespeichert werden.',
+    'access.vis.title': 'Sichtbar für',
+    'access.vis.intro':
+        'Ohne Auswahl sieht jeder den Bereich oder Tab. Mit Auswahl nur die genannten Benutzer und die Mitglieder der Gruppen. Hat er zusätzlich eine PIN, öffnet er sich erst nach der Eingabe.',
+    'access.vis.everyone': 'alle',
+    'access.vis.add': '+ Benutzer oder Gruppe',
+    'access.vis.inSection': 'nur wer den Bereich sieht',
+    'access.vis.remove': 'Entfernen',
+    'access.vis.onlyRestricted': 'Nur eingeschränkte',
     'access.title': 'Zugriffsschutz',
     'access.treeSub': 'PINs für Bereiche und Tabs',
     'access.subtitle':

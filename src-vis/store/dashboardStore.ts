@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import { managedStorage, flushKey, withSuppressedDirty } from './persistManager';
+import { managedStorage, flushKey, withSuppressedDirty, isFrontendReadOnly } from './persistManager';
+import { stripAccessLayouts } from '../utils/accessContent';
 import { useGroupDefsStore, newGroupDefId } from './groupDefsStore';
 import { cloneWidget, finishClone, makeIdDeduper, newCloneScope, remapWidgetRefs } from '../utils/widgetCopy';
 import { migrateTimerStatusItems, withStatusColumnsItems } from '../utils/headerItems';
@@ -310,6 +311,8 @@ export interface Tab {
     pinShowMarkers?: boolean; // conditions + own badges stay visible while locked (DP ids become readable) (#944)
     pinFrom?: string; // vault key of the section/tab whose PIN this one follows (linked PIN)
     pinCode?: string; // id of the named PIN (vault `codes`) this view uses - no secret, only the id
+    access?: AccessRule; // only these ioBroker users/groups see the tab (#1091); enforced by the adapter
+    accessProtected?: boolean; // adapter marker on a stub whose content only some users get (#1091)
     idleReturnExempt?: boolean; // never left automatically by the idle-return timer (#638)
     /** Background image behind this tab's widgets; unset = the section's, then the layout's (#442). */
     backgroundImage?: BackgroundImage;
@@ -322,6 +325,16 @@ export interface Tab {
 }
 
 /** Where a linked tab takes its content from — tab ids are only unique per section. */
+/**
+ * Visibility per ioBroker user (#1091): only the named users and the members of
+ * the named groups see the section or tab. Names without `system.user.` /
+ * `system.group.`. Empty lists = everybody.
+ */
+export interface AccessRule {
+    users?: string[];
+    groups?: string[];
+}
+
 export interface TabLink {
     sectionId: string;
     tabId: string;
@@ -352,6 +365,8 @@ export interface Section {
     pinShowMarkers?: boolean; // menu entry's conditions + own badges stay visible while locked (#944)
     pinFrom?: string; // vault key of the section/tab whose PIN this one follows (linked PIN)
     pinCode?: string; // id of the named PIN (vault `codes`) this view uses - no secret, only the id
+    access?: AccessRule; // only these ioBroker users/groups see the section (#1091); enforced by the adapter
+    accessProtected?: boolean; // adapter marker on a stub whose content only some users get (#1091)
     settings?: LayoutSettings; // per-section content overrides (undefined = inherit)
     /** Background image for every tab of the section that sets none itself; unset = the layout's (#442). */
     backgroundImage?: BackgroundImage;
@@ -572,7 +587,13 @@ interface DashboardState {
      * PIN fields of one section (tabId null) or tab in any layout — the
      * „Zugriffsschutz“ overview edits views outside the active layout.
      */
-    patchPinView: (layoutId: string, sectionId: string, tabId: string | null, patch: Partial<PinProtected>) => void;
+    patchPinView: (
+        layoutId: string,
+        sectionId: string,
+        tabId: string | null,
+        // `access`: who sees the view (#1091), edited on the same page.
+        patch: Partial<PinProtected> & { access?: AccessRule },
+    ) => void;
     clearSectionSettings: (layoutId: string, sectionId: string, key: keyof LayoutSettings) => void;
 
     // ── Tab CRUD (on active section of activeLayoutId) ───────────────────────
@@ -1535,6 +1556,16 @@ export const useDashboardStore = create<DashboardState>()(
         {
             name: 'aura-dashboard',
             storage: createJSONStorage(() => managedStorage),
+            // The frontend keeps sections and tabs only some users see (#1091) in
+            // memory only: in localStorage they would outlive the page and greet the
+            // next user of this browser. The adapter holds their content for the
+            // stubs, so a config saved from here loses nothing. The editor stores
+            // everything — it saves what it holds.
+            partialize: (state) => {
+                if (!isFrontendReadOnly()) return state;
+                const layouts = stripAccessLayouts(state.layouts);
+                return layouts === state.layouts ? state : { ...state, layouts };
+            },
             merge: (persisted, current) => {
                 const p = persisted as Record<string, unknown>;
 
@@ -1706,9 +1737,12 @@ export function resolveView(
         layout = layouts[0];
         if (layoutSlug && !sectionSlug) secSlug = layoutSlug;
     }
+    // A section this viewer may not see (#1091) is an empty stub — never the one to land on.
+    const visible = layout.sections.filter((sec) => !sec.accessProtected);
     const section =
-        (secSlug ? layout.sections.find((sec) => sec.slug === secSlug) : undefined) ??
-        layout.sections.find((sec) => sec.id === layout!.defaultSectionId) ??
+        (secSlug ? visible.find((sec) => sec.slug === secSlug) : undefined) ??
+        visible.find((sec) => sec.id === layout!.defaultSectionId) ??
+        visible[0] ??
         layout.sections[0];
     return { layout, section };
 }

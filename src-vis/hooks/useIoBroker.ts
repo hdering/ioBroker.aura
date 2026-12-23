@@ -1579,7 +1579,34 @@ export async function readValueDirect(id: string): Promise<unknown> {
 }
 
 /** Set a state value without a React hook. */
+// ── Read-only viewer (#1091) ────────────────────────────────────────────────
+// A viewer the adapter reports as read-only (ioBroker ACL without state write, or
+// the switch in Aura) switches nothing: every write on a user's behalf stops here.
+// Aura's own bookkeeping (device registration, navigation, config) still goes
+// out; only the controls of its own subtrees count as switching. The real fence
+// is ioBroker's ACL on the web socket — this keeps the page from pretending.
+let viewerReadOnly = false;
+let onWriteBlocked: ((id: string) => void) | null = null;
+const OWN_CONTROL_TREES = /^(timers|automations|countdowns|lists|scenes)\./;
+
+export function setViewerReadOnly(on: boolean, onBlocked?: (id: string) => void): void {
+    viewerReadOnly = on;
+    onWriteBlocked = onBlocked ?? null;
+}
+
+export function isViewerReadOnly(): boolean {
+    return viewerReadOnly;
+}
+
+function writeBlocked(id: string): boolean {
+    if (!viewerReadOnly) return false;
+    if (id.startsWith(`${NS}.`) && !OWN_CONTROL_TREES.test(id.slice(NS.length + 1))) return false;
+    onWriteBlocked?.(id);
+    return true;
+}
+
 export function setStateDirect(id: string, val: boolean | number | string, ack = false): void {
+    if (writeBlocked(id)) return;
     noteWrite(id, val);
     if (devBlockWrites) return;
     withDpType(id, val, (v) => getSocket().emit('setState', id, { val: v, ack }));
@@ -1621,6 +1648,8 @@ function withDpType(id: string, val: boolean | number | string, send: (v: boolea
  * next to it on the old value until something else ticks.
  */
 export function setStateEchoed(id: string, val: boolean | number | string, ack = false): void {
+    // No echo for a write that never went out: the control would show a state the house is not in.
+    if (writeBlocked(id)) return;
     setStateDirect(id, val, ack);
     if (!optimisticEcho) return;
     const prev = stateCache.get(id);
@@ -1643,6 +1672,7 @@ export function setStateEchoed(id: string, val: boolean | number | string, ack =
  * Use when the next step (e.g. a page reload) would otherwise race the buffered
  * websocket frame before it flushes. */
 export function setStateDirectAsync(id: string, val: boolean | number | string, ack = false): Promise<void> {
+    if (writeBlocked(id)) return Promise.resolve();
     noteWrite(id, val);
     if (devBlockWrites) return Promise.resolve();
     return new Promise((resolve) => {
@@ -1657,6 +1687,7 @@ export function setStateDirectAsync(id: string, val: boolean | number | string, 
  * must not lose a write keep it until the next connect (publishTimerConfig).
  */
 export function setStateConfirmed(id: string, val: boolean | number | string, ack = false): Promise<boolean> {
+    if (writeBlocked(id)) return Promise.resolve(false);
     noteWrite(id, val);
     if (devBlockWrites) return Promise.resolve(true);
     return new Promise((resolve) => {

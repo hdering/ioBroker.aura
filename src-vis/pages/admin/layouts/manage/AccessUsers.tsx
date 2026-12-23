@@ -1,0 +1,387 @@
+// „Zugriffsschutz“, second half (#1091): visibility per ioBroker user and group.
+//
+// Two cards. „Benutzer und Gruppen“ lists ioBroker's users and groups with the
+// start layout and the read-only switch; those live in the adapter's vault and are
+// saved at once (like the named PINs), not with „Speichern“ — in a state any
+// socket client could lift its own read-only. „Sichtbar für“ is the rule of each
+// section and tab; that is dashboard config and goes out with the normal save,
+// where the adapter takes restricted views out of the socket-readable state.
+
+import { useEffect, useMemo, useState } from 'react';
+import { Lock, Users, User, X } from 'lucide-react';
+import { useDashboardStore, type AccessRule, type DashboardLayout } from '../../../../store/dashboardStore';
+import { adminToken } from '../../../../store/authStore';
+import {
+    accessAdminRead,
+    accessSettingsSave,
+    type AccessPrincipals,
+    type AccessSettings,
+} from '../../../../utils/pinApi';
+import { hasAccessRule } from '../../../../utils/accessContent';
+import { useT } from '../../../../i18n';
+import { Toggle } from '../shared/SettingControls';
+import { Card, Chip, inputCls, inputStyle } from './pieces';
+import { layoutIconNode, sectionIconNode } from './LayoutTree';
+
+const ADMIN_GROUP = 'administrator';
+
+export function AccessUsersCards() {
+    const t = useT();
+    const layouts = useDashboardStore((s) => s.layouts);
+    const [principals, setPrincipals] = useState<AccessPrincipals | null>(null);
+    const [settings, setSettings] = useState<AccessSettings>({});
+    const [failed, setFailed] = useState(false);
+    const [saveError, setSaveError] = useState(false);
+
+    useEffect(() => {
+        const token = adminToken();
+        if (!token) {
+            setFailed(true);
+            return;
+        }
+        void accessAdminRead(token).then((res) => {
+            if (!res) {
+                setFailed(true);
+                return;
+            }
+            setPrincipals(res.principals);
+            setSettings(res.settings);
+        });
+    }, []);
+
+    const update = (key: string, patch: { startLayout?: string; readOnly?: boolean }) => {
+        const next: AccessSettings = { ...settings, [key]: { ...settings[key], ...patch } };
+        const e = next[key];
+        if (!e.startLayout) delete e.startLayout;
+        if (!e.readOnly) delete e.readOnly;
+        if (!Object.keys(e).length) delete next[key];
+        setSettings(next);
+        const token = adminToken();
+        if (!token) {
+            setSaveError(true);
+            return;
+        }
+        void accessSettingsSave(token, next).then((saved) => {
+            setSaveError(!saved);
+            if (saved) setSettings(saved);
+        });
+    };
+
+    return (
+        <>
+            <Card
+                title={t('access.users.title')}
+                padded={false}
+                testId="access-users"
+                footer={t('access.users.startHint')}
+            >
+                <p className="px-4 py-3 text-xs" style={{ color: 'var(--text-secondary)' }}>
+                    {t('access.users.intro')}
+                </p>
+                {failed && (
+                    <p className="px-4 pb-3 text-xs" style={{ color: 'var(--accent-red)' }}>
+                        {t('access.users.unavailable')}
+                    </p>
+                )}
+                {saveError && (
+                    <p className="px-4 pb-3 text-xs" style={{ color: 'var(--accent-red)' }}>
+                        {t('access.users.saveFailed')}
+                    </p>
+                )}
+                {principals && (
+                    <PrincipalRows principals={principals} settings={settings} layouts={layouts} onChange={update} />
+                )}
+            </Card>
+            <VisibilityCard layouts={layouts} principals={principals} />
+        </>
+    );
+}
+
+// ── users and groups ─────────────────────────────────────────────────────────
+
+function PrincipalRows({
+    principals,
+    settings,
+    layouts,
+    onChange,
+}: {
+    principals: AccessPrincipals;
+    settings: AccessSettings;
+    layouts: DashboardLayout[];
+    onChange: (key: string, patch: { startLayout?: string; readOnly?: boolean }) => void;
+}) {
+    const t = useT();
+    const groupsOf = (user: string) => principals.groups.filter((g) => g.members.includes(user));
+    const rows = [
+        ...principals.groups.map((g) => ({
+            key: `group:${g.id}`,
+            kind: 'group' as const,
+            name: g.name,
+            id: g.id,
+            admin: g.id === ADMIN_GROUP,
+            aclReadOnly: !g.stateWrite && g.id !== ADMIN_GROUP,
+        })),
+        ...principals.users.map((u) => {
+            const mine = groupsOf(u.id);
+            const admin = u.id === 'admin' || mine.some((g) => g.id === ADMIN_GROUP);
+            return {
+                key: `user:${u.id}`,
+                kind: 'user' as const,
+                name: u.name,
+                id: u.id,
+                admin,
+                aclReadOnly: !admin && !mine.some((g) => g.stateWrite),
+            };
+        }),
+    ];
+    return (
+        <div className="border-t" style={{ borderColor: 'var(--app-border)' }}>
+            <div
+                className="hidden md:grid grid-cols-[minmax(0,1fr)_200px_96px] gap-3 px-4 py-2 text-[10px] uppercase tracking-widest font-semibold border-b"
+                style={{ color: 'var(--text-secondary)', borderColor: 'var(--app-border)' }}
+            >
+                <span>{t('access.users.colName')}</span>
+                <span>{t('access.users.colStart')}</span>
+                <span>{t('access.users.colReadOnly')}</span>
+            </div>
+            {rows.map((r) => {
+                const s = settings[r.key] ?? {};
+                return (
+                    <div
+                        key={r.key}
+                        className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_200px_96px] gap-x-3 gap-y-1.5 items-center px-4 py-2"
+                        data-testid={`access-principal-${r.key}`}
+                    >
+                        <div
+                            className="flex flex-wrap items-center gap-2 min-w-0 text-sm"
+                            style={{ color: 'var(--text-primary)' }}
+                        >
+                            {r.kind === 'group' ? <Users size={14} /> : <User size={14} />}
+                            <span className="truncate">{r.name}</span>
+                            {r.name !== r.id && (
+                                <span className="text-[11px] font-mono" style={{ color: 'var(--text-secondary)' }}>
+                                    {r.id}
+                                </span>
+                            )}
+                            <Chip>{r.kind === 'group' ? t('access.users.group') : t('access.users.user')}</Chip>
+                            {r.admin && <Chip tone="ok">{t('access.users.admin')}</Chip>}
+                            {r.aclReadOnly && (
+                                <Chip title={t('access.users.aclReadOnly')}>
+                                    <Lock size={10} /> {t('access.users.aclReadOnly')}
+                                </Chip>
+                            )}
+                        </div>
+                        <select
+                            className={inputCls}
+                            style={inputStyle}
+                            value={s.startLayout ?? ''}
+                            onChange={(e) => onChange(r.key, { startLayout: e.target.value || undefined })}
+                        >
+                            <option value="">{t('access.users.startDefault')}</option>
+                            {layouts.map((l) => (
+                                <option key={l.id} value={l.id}>
+                                    {l.name}
+                                </option>
+                            ))}
+                        </select>
+                        <label className="flex items-center gap-2 text-xs" style={{ color: 'var(--text-secondary)' }}>
+                            {r.admin ? (
+                                <span>–</span>
+                            ) : (
+                                <Toggle
+                                    value={s.readOnly === true || r.aclReadOnly}
+                                    onChange={(v) => !r.aclReadOnly && onChange(r.key, { readOnly: v })}
+                                />
+                            )}
+                            <span className="md:hidden">{t('access.users.colReadOnly')}</span>
+                        </label>
+                    </div>
+                );
+            })}
+        </div>
+    );
+}
+
+// ── visibility of sections and tabs ──────────────────────────────────────────
+
+function VisibilityCard({ layouts, principals }: { layouts: DashboardLayout[]; principals: AccessPrincipals | null }) {
+    const t = useT();
+    const [onlyRestricted, setOnlyRestricted] = useState(false);
+    return (
+        <Card
+            title={t('access.vis.title')}
+            padded={false}
+            testId="access-visibility"
+            actions={
+                <label
+                    className="flex items-center gap-2 text-xs cursor-pointer"
+                    style={{ color: 'var(--text-secondary)' }}
+                >
+                    {t('access.vis.onlyRestricted')}
+                    <Toggle value={onlyRestricted} onChange={setOnlyRestricted} />
+                </label>
+            }
+            footer={t('access.saveHint')}
+        >
+            <p
+                className="px-4 py-3 text-xs border-b"
+                style={{ color: 'var(--text-secondary)', borderColor: 'var(--app-border)' }}
+            >
+                {t('access.vis.intro')}
+            </p>
+            {layouts.map((l) => {
+                const sections = l.sections.filter(
+                    (sec) => !onlyRestricted || hasAccessRule(sec) || sec.tabs.some((tab) => hasAccessRule(tab)),
+                );
+                if (!sections.length) return null;
+                return (
+                    <div key={l.id} className="border-b last:border-b-0" style={{ borderColor: 'var(--app-border)' }}>
+                        <div
+                            className="flex items-center gap-2 px-4 py-2 text-xs font-semibold"
+                            style={{ color: 'var(--text-secondary)', background: 'var(--app-bg)' }}
+                        >
+                            {layoutIconNode(l, 12)}
+                            {l.name}
+                        </div>
+                        {sections.map((sec) => (
+                            <div key={sec.id}>
+                                <RuleRow
+                                    layoutId={l.id}
+                                    sectionId={sec.id}
+                                    tabId={null}
+                                    label={sec.name}
+                                    icon={sectionIconNode(sec)}
+                                    rule={sec.access}
+                                    principals={principals}
+                                />
+                                {sec.tabs
+                                    .filter((tab) => !onlyRestricted || hasAccessRule(tab) || hasAccessRule(sec))
+                                    .map((tab) => (
+                                        <RuleRow
+                                            key={tab.id}
+                                            layoutId={l.id}
+                                            sectionId={sec.id}
+                                            tabId={tab.id}
+                                            label={tab.name}
+                                            rule={tab.access}
+                                            principals={principals}
+                                            inRestricted={hasAccessRule(sec)}
+                                            indent
+                                        />
+                                    ))}
+                            </div>
+                        ))}
+                    </div>
+                );
+            })}
+        </Card>
+    );
+}
+
+function RuleRow({
+    layoutId,
+    sectionId,
+    tabId,
+    label,
+    icon,
+    rule,
+    principals,
+    inRestricted,
+    indent,
+}: {
+    layoutId: string;
+    sectionId: string;
+    tabId: string | null;
+    label: string;
+    icon?: React.ReactNode;
+    rule: AccessRule | undefined;
+    principals: AccessPrincipals | null;
+    inRestricted?: boolean;
+    indent?: boolean;
+}) {
+    const t = useT();
+    const patch = useDashboardStore((s) => s.patchPinView);
+    const users = rule?.users ?? [];
+    const groups = rule?.groups ?? [];
+    const set = (next: AccessRule) => {
+        const clean: AccessRule = {};
+        if (next.users?.length) clean.users = [...new Set(next.users)].sort();
+        if (next.groups?.length) clean.groups = [...new Set(next.groups)].sort();
+        patch(layoutId, sectionId, tabId, { access: clean.users || clean.groups ? clean : undefined });
+    };
+    const names = useMemo(() => {
+        const m = new Map<string, string>();
+        for (const u of principals?.users ?? []) m.set(`user:${u.id}`, u.name);
+        for (const g of principals?.groups ?? []) m.set(`group:${g.id}`, g.name);
+        return m;
+    }, [principals]);
+    const options = [
+        ...(principals?.groups ?? [])
+            .filter((g) => !groups.includes(g.id))
+            .map((g) => ({ key: `group:${g.id}`, name: g.name })),
+        ...(principals?.users ?? [])
+            .filter((u) => !users.includes(u.id))
+            .map((u) => ({ key: `user:${u.id}`, name: u.name })),
+    ];
+    const add = (key: string) => {
+        const [kind, id] = [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)];
+        if (kind === 'group') set({ users, groups: [...groups, id] });
+        else set({ users: [...users, id], groups });
+    };
+    const chip = (kind: 'user' | 'group', id: string) => (
+        <span
+            key={`${kind}:${id}`}
+            className="inline-flex items-center gap-1 text-[11px] font-medium pl-2 pr-1 py-0.5 rounded-full"
+            style={{ background: 'color-mix(in srgb, var(--accent) 15%, transparent)', color: 'var(--accent)' }}
+        >
+            {kind === 'group' ? <Users size={10} /> : <User size={10} />}
+            {names.get(`${kind}:${id}`) ?? id}
+            <button
+                type="button"
+                title={t('access.vis.remove')}
+                className="hover:opacity-70"
+                onClick={() =>
+                    kind === 'group'
+                        ? set({ users, groups: groups.filter((g) => g !== id) })
+                        : set({ users: users.filter((u) => u !== id), groups })
+                }
+            >
+                <X size={11} />
+            </button>
+        </span>
+    );
+    const vaultKey = tabId ? `tab:${sectionId}:${tabId}` : `section:${sectionId}`;
+    return (
+        <div
+            className={`grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] gap-x-3 gap-y-1.5 items-center pr-4 py-2 ${indent ? 'pl-10' : 'pl-4'}`}
+            data-testid={`access-rule-${vaultKey}`}
+        >
+            <div className="flex items-center gap-2 min-w-0 text-sm" style={{ color: 'var(--text-primary)' }}>
+                {icon}
+                <span className="truncate">{label}</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+                {groups.map((g) => chip('group', g))}
+                {users.map((u) => chip('user', u))}
+                {!users.length && !groups.length && (
+                    <Chip>{inRestricted ? t('access.vis.inSection') : t('access.vis.everyone')}</Chip>
+                )}
+                {options.length > 0 && (
+                    <select
+                        className="text-xs rounded-lg px-2 py-1 focus:outline-none"
+                        style={inputStyle}
+                        value=""
+                        onChange={(e) => e.target.value && add(e.target.value)}
+                    >
+                        <option value="">{t('access.vis.add')}</option>
+                        {options.map((o) => (
+                            <option key={o.key} value={o.key}>
+                                {o.name}
+                            </option>
+                        ))}
+                    </select>
+                )}
+            </div>
+        </div>
+    );
+}

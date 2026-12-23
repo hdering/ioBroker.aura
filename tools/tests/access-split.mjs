@@ -1,0 +1,298 @@
+#!/usr/bin/env node
+/**
+ * Visibility per ioBroker user and group (#1091): the split that keeps restricted
+ * sections and tabs out of the socket-readable state (lib/security/accessSplit.js),
+ * its interplay with the PIN split, and the API routes that hand the content out
+ * (lib/security/apiHandler.js) — over a real http.Server with a temp vault.
+ *
+ *   node tools/tests/access-split.mjs
+ */
+
+import http from 'node:http';
+import os from 'node:os';
+import fs from 'node:fs';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const acc = require('../../lib/security/accessSplit.js');
+const vaultMod = require('../../lib/security/dashboardVault.js');
+const { createSecurityApi, cleanAccessSettings, viewerInfo } = require('../../lib/security/apiHandler.js');
+const { generateServerSecret, signToken } = require('../../lib/security/authCore.js');
+
+let pass = 0;
+const ok = (cond, msg) => {
+    assert.ok(cond, msg);
+    pass++;
+};
+const clone = (v) => JSON.parse(JSON.stringify(v));
+
+const kind = { user: 'kind', groups: ['kinder'], all: false, stateWrite: false };
+const mama = { user: 'mama', groups: ['eltern'], all: false, stateWrite: true };
+const anon = { user: null, groups: [], all: false, stateWrite: false };
+const admin = { user: 'admin', groups: [], all: true, stateWrite: true };
+
+function sample() {
+    return {
+        layouts: [
+            {
+                id: 'l1',
+                slug: 'haus',
+                sections: [
+                    {
+                        id: 'sAlarm',
+                        name: 'Alarm',
+                        slug: 'alarm',
+                        access: { groups: ['system.group.eltern'] },
+                        tabs: [
+                            { id: 'tA', name: 'Anlage', slug: 'anlage', widgets: [{ id: 'wAlarm', type: 'alarm' }] },
+                        ],
+                    },
+                    {
+                        id: 'sHaus',
+                        name: 'Haus',
+                        slug: 'haus',
+                        tabs: [
+                            { id: 'tOpen', name: 'Licht', slug: 'licht', widgets: [{ id: 'wLicht', type: 'switch' }] },
+                            {
+                                id: 'tKeller',
+                                name: 'Keller',
+                                slug: 'keller',
+                                access: { users: ['mama', 'system.user.papa'] },
+                                widgets: [{ id: 'wKeller', type: 'value' }],
+                            },
+                        ],
+                    },
+                ],
+            },
+        ],
+    };
+}
+
+// ── rules ────────────────────────────────────────────────────────────────────
+{
+    ok(acc.normRule(undefined) === null, 'no rule');
+    ok(acc.normRule({ users: [], groups: [] }) === null, 'empty lists are no rule');
+    const r = acc.normRule({ users: ['system.user.b', 'a', 'a', ' '], groups: ['system.group.x'] });
+    ok(JSON.stringify(r) === JSON.stringify({ users: ['a', 'b'], groups: ['x'] }), 'prefixes stripped, sorted, unique');
+    ok(acc.allowed(undefined, anon), 'no rule: everyone');
+    ok(!acc.allowed({ groups: ['eltern'] }, anon), 'rule: nobody without a login');
+    ok(acc.allowed({ groups: ['eltern'] }, mama), 'group member');
+    ok(!acc.allowed({ groups: ['eltern'] }, kind), 'not a member');
+    ok(acc.allowed({ users: ['kind'] }, kind), 'named user');
+    ok(acc.allowed({ users: ['x'] }, admin), 'admin sees everything');
+}
+
+// ── split ────────────────────────────────────────────────────────────────────
+{
+    const cfg = sample();
+    ok(acc.needsAccessSplit(cfg, {}), 'a rule needs the split');
+    const { entries, lost } = acc.splitAccess(cfg, {});
+    ok(!lost.length, 'nothing lost');
+    ok(Object.keys(entries).sort().join() === 'section:sAlarm,tab:sHaus:tKeller', 'section and tab taken out');
+    const pub = JSON.stringify(cfg);
+    ok(
+        !pub.includes('wAlarm') &&
+            !pub.includes('wKeller') &&
+            !pub.includes('"name":"Alarm"') &&
+            !pub.includes('eltern'),
+        'no content, name or rule in the public config',
+    );
+    ok(pub.includes('wLicht'), 'open content stays');
+    const sStub = cfg.layouts[0].sections[0];
+    ok(
+        sStub.accessProtected === true && sStub.hidden === true && sStub.tabs.length === 0,
+        'section stub hidden and empty',
+    );
+    const tStub = cfg.layouts[0].sections[1].tabs[1];
+    ok(
+        tStub.accessProtected && tStub.disabled && tStub.hidden && !tStub.widgets.length,
+        'tab stub hidden, disabled, empty',
+    );
+    ok(entries['section:sAlarm'].node.access.groups[0] === 'eltern', 'node keeps the normalised rule');
+    ok(!acc.needsAccessSplit(cfg, entries), 'a split config is clean (no re-entry)');
+
+    // A save that sends the stubs back keeps the content.
+    const again = clone(cfg);
+    const r2 = acc.splitAccess(again, entries);
+    ok(JSON.stringify(r2.entries) === JSON.stringify(entries), 'stubs keep their stored entries');
+
+    // Deleting the node deletes the entry.
+    const del = clone(cfg);
+    del.layouts[0].sections.shift();
+    ok(acc.needsAccessSplit(del, entries), 'a vanished stub needs the split');
+    ok(!('section:sAlarm' in acc.splitAccess(del, entries).entries), 'entry of a deleted node dropped');
+
+    // A stub without stored content is removed, not kept as an empty shell.
+    const orphan = clone(cfg);
+    const r3 = acc.splitAccess(orphan, {});
+    ok(r3.lost.length === 2 && orphan.layouts[0].sections.length === 1, 'orphan stubs removed and reported');
+
+    // Inflating gives the whole dashboard back.
+    const full = acc.inflateAccess(cfg, entries);
+    ok(
+        JSON.stringify(full).includes('wAlarm') && JSON.stringify(full).includes('wKeller'),
+        'inflate restores the nodes',
+    );
+    ok(!JSON.stringify(cfg).includes('wAlarm'), 'inflate does not touch its input');
+
+    // Removing the rule in the editor: the node goes back to the public config.
+    const open = acc.inflateAccess(cfg, entries);
+    delete open.layouts[0].sections[0].access;
+    const r4 = acc.splitAccess(open, entries);
+    ok(!('section:sAlarm' in r4.entries) && JSON.stringify(open).includes('wAlarm'), 'rule removed: open again');
+
+    // A tab stub inside a section that now gets a rule: the tab's node is kept.
+    const nest = clone(cfg);
+    nest.layouts[0].sections[1].access = { users: ['mama'] };
+    const r5 = acc.splitAccess(nest, entries);
+    const sec = r5.entries['section:sHaus'];
+    ok(sec && JSON.stringify(sec.node).includes('wKeller'), 'nested tab stub filled from its entry');
+    ok(!('tab:sHaus:tKeller' in r5.entries), 'nested tab has no entry of its own');
+
+    // viewContent filters per viewer, nested tab rules included.
+    const vc = acc.viewContent(r5.entries, mama);
+    ok(vc['section:sHaus'] && JSON.stringify(vc).includes('wKeller'), 'mama sees section and tab');
+    const papaView = acc.viewContent(r5.entries, { user: 'papa', groups: [], all: false });
+    ok(!papaView['section:sHaus'], 'papa does not see the section (rule only names mama)');
+    const nest2 = clone(cfg);
+    nest2.layouts[0].sections[1].access = { groups: ['kinder', 'eltern'] };
+    const r6 = acc.splitAccess(nest2, entries);
+    const kv = acc.viewContent(r6.entries, kind);
+    ok(kv['section:sHaus'] && !JSON.stringify(kv).includes('wKeller'), 'kind gets the section, the Keller tab as stub');
+    ok(kv['section:sHaus'].tabs[1].accessProtected === true, 'denied nested tab is a stub');
+    ok(Object.keys(acc.viewContent(entries, anon)).length === 0, 'anonymous gets nothing');
+    ok(Object.keys(acc.viewContent(entries, admin)).length === 2, 'admin gets everything');
+}
+
+// ── with the PIN split ──────────────────────────────────────────────────────
+{
+    const cfg = sample();
+    cfg.layouts[0].sections[0].pin = '1234';
+    const { publicConfig, protected: prot } = vaultMod.splitDashboard(cfg);
+    ok(publicConfig.layouts[0].sections[0].access, 'PIN stub keeps the rule for the access split');
+    const sections = vaultMod.buildVaultSections(prot).sections;
+    const { entries } = acc.splitAccess(publicConfig, {});
+    const node = entries['section:sAlarm'].node;
+    ok(
+        node.pinProtected === true && !JSON.stringify(node).includes('wAlarm'),
+        'restricted PIN section stored as PIN stub',
+    );
+    ok(sections['section:sAlarm'], 'PIN content in the PIN vault');
+    ok(!acc.pinKeyAllowed(entries, 'section:sAlarm', kind), 'kind may not unlock it');
+    ok(acc.pinKeyAllowed(entries, 'section:sAlarm', mama), 'mama may');
+    ok(acc.pinKeyAllowed(entries, 'tab:sHaus:tOpen', kind), 'unrelated keys stay open');
+
+    // A tab rule inside PIN content is applied on unlock.
+    const content = {
+        tabs: [
+            { id: 'a', widgets: [{ id: 'w1' }] },
+            { id: 'b', access: { users: ['mama'] }, widgets: [{ id: 'w2' }] },
+        ],
+    };
+    ok(!JSON.stringify(acc.filterPinContent(content, kind)).includes('w2'), 'PIN content filtered for kind');
+    ok(JSON.stringify(acc.filterPinContent(content, mama)).includes('w2'), 'and complete for mama');
+
+    // Stamps reach PIN stubs inside restricted nodes.
+    const e = entries['section:sAlarm'];
+    vaultMod.stampPinLengths(acc.entryAsConfig(e), sections);
+    ok(e.node.pinLength === 4, 'pinLength stamped inside the entry');
+}
+
+// ── settings + viewer info ──────────────────────────────────────────────────
+{
+    const s = cleanAccessSettings({
+        'user:kind': { startLayout: 'kids', readOnly: true, junk: 1 },
+        'group:eltern': { startLayout: 'haus' },
+        bogus: { startLayout: 'x' },
+        'user:leer': {},
+    });
+    ok(Object.keys(s).sort().join() === 'group:eltern,user:kind', 'settings cleaned');
+    ok(viewerInfo(kind, s).readOnly === true && viewerInfo(kind, s).startLayout === 'kids', 'kind: own settings');
+    ok(
+        viewerInfo(mama, s).readOnly === false && viewerInfo(mama, s).startLayout === 'haus',
+        'mama: group start layout',
+    );
+    ok(viewerInfo({ ...mama, stateWrite: false }, s).readOnly === true, 'ACL without state write: read-only');
+    ok(viewerInfo(anon, s).readOnly === false, 'no login: not read-only (nothing to go by)');
+    ok(viewerInfo(admin, { 'user:admin': { readOnly: true } }).readOnly === false, 'admin is never read-only');
+}
+
+// ── API ──────────────────────────────────────────────────────────────────────
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aura-access-'));
+const vault = new vaultMod.VaultFile(dir);
+{
+    const cfg = sample();
+    cfg.layouts[0].sections[0].pin = '1234';
+    const { publicConfig, protected: prot } = vaultMod.splitDashboard(cfg);
+    const data = vaultMod.DEFAULT_VAULT();
+    data.serverSecret = generateServerSecret();
+    data.sections = vaultMod.buildVaultSections(prot).sections;
+    data.access = acc.splitAccess(publicConfig, {}).entries;
+    data.accessUsers = { 'user:kind': { readOnly: true, startLayout: 'kids' } };
+    vault.save(data);
+}
+const viewers = { kind, mama };
+const api = createSecurityApi({
+    vault,
+    log: { info() {}, warn() {}, error() {} },
+    // The test names the viewer in a header; main.js believes X-Aura-User only over IPC.
+    viewerOf: async (req) => viewers[req.headers['x-test-user']] || null,
+    principals: async () => ({ users: [{ id: 'kind', name: 'Kind', enabled: true }], groups: [] }),
+});
+const server = http.createServer((req, res) => api.handle(req, res, new URL(req.url, 'http://localhost')));
+await new Promise((r) => server.listen(0, '127.0.0.1', r));
+const base = `http://127.0.0.1:${server.address().port}/api/aura`;
+async function call(method, route, { user, body, token } = {}) {
+    const headers = { 'X-Aura-Request': '1' };
+    if (user) headers['x-test-user'] = user;
+    if (token) headers['X-Aura-Token'] = token;
+    if (body) headers['Content-Type'] = 'application/json';
+    const res = await fetch(`${base}/${route}`, { method, headers, body: body ? JSON.stringify(body) : undefined });
+    return { status: res.status, json: await res.json().catch(() => null) };
+}
+try {
+    let r = await call('GET', 'access/me', { user: 'kind' });
+    ok(r.json.user === 'kind' && r.json.readOnly === true && r.json.startLayout === 'kids', '/access/me for kind');
+    r = await call('GET', 'access/me');
+    ok(r.json.user === null && r.json.readOnly === false, '/access/me without login');
+
+    r = await call('GET', 'access/content', { user: 'mama' });
+    ok(r.json.entries['section:sAlarm'] && r.json.entries['tab:sHaus:tKeller'], 'mama gets both views');
+    r = await call('GET', 'access/content', { user: 'kind' });
+    ok(Object.keys(r.json.entries).length === 0, 'kind gets nothing');
+    r = await call('GET', 'access/content');
+    ok(Object.keys(r.json.entries).length === 0, 'anonymous gets nothing');
+
+    r = await call('POST', 'pin/unlock', { user: 'kind', body: { key: 'section:sAlarm', pin: '1234' } });
+    ok(r.status === 403, 'kind cannot unlock the restricted PIN section, even with the PIN');
+    r = await call('POST', 'pin/unlock', { user: 'mama', body: { key: 'section:sAlarm', pin: '1234' } });
+    ok(r.status === 200 && JSON.stringify(r.json.content).includes('wAlarm'), 'mama unlocks it with the PIN');
+
+    r = await call('GET', 'access/admin');
+    ok(r.status === 401, '/access/admin needs the admin session');
+    const secret = vault.load().serverSecret;
+    const adminTok = signToken({ role: 'admin' }, secret, 60000);
+    r = await call('GET', 'access/admin', { token: adminTok });
+    ok(r.status === 200 && r.json.principals.users[0].id === 'kind' && r.json.rules['section:sAlarm'], '/access/admin');
+    r = await call('GET', 'access/content', { token: adminTok });
+    ok(Object.keys(r.json.entries).length === 2, 'the Aura admin session sees everything');
+    r = await call('GET', 'vault', { token: adminTok });
+    ok(r.json.access && r.json.access['section:sAlarm'].node, '/vault carries the restricted nodes for the editor');
+
+    r = await call('POST', 'access/settings', { body: { settings: { 'user:kind': { readOnly: true } } } });
+    ok(r.status === 401, '/access/settings needs the admin session');
+    r = await call('POST', 'access/settings', {
+        token: adminTok,
+        body: { settings: { 'group:eltern': { startLayout: 'x' } } },
+    });
+    ok(r.status === 200 && vault.load().accessUsers['group:eltern'].startLayout === 'x', 'settings stored');
+    r = await call('GET', 'access/me', { user: 'mama' });
+    ok(r.json.startLayout === 'x', 'group start layout applies');
+} finally {
+    server.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+}
+
+console.log(`access-split: ${pass} checks passed`);

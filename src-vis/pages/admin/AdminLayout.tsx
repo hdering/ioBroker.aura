@@ -31,7 +31,8 @@ import {
     Shapes,
 } from 'lucide-react';
 import { useAuthStore, logout, adminToken, verifyAdminSession } from '../../store/authStore';
-import { vaultRead, vaultSetMcp } from '../../utils/pinApi';
+import { vaultReadAll, vaultSetMcp } from '../../utils/pinApi';
+import { installAccessContent, useAccessStore } from '../../store/accessStore';
 import { onVaultRefreshRequest } from '../../utils/protectedCarryOver';
 import { useMcpReleaseStore } from '../../store/mcpReleaseStore';
 import { useThemeStore } from '../../store/themeStore';
@@ -170,7 +171,10 @@ function useProtectedContentMerge(connected: boolean) {
                 l.sections.some(
                     (sec) =>
                         sec.pinProtected ||
-                        sec.tabs.some((t) => t.pinProtected || (t.widgets ?? []).some((w) => w.pinProtected)),
+                        sec.accessProtected ||
+                        sec.tabs.some(
+                            (t) => t.pinProtected || t.accessProtected || (t.widgets ?? []).some((w) => w.pinProtected),
+                        ),
                 ),
             ),
         [layouts],
@@ -194,9 +198,16 @@ function useProtectedContentMerge(connected: boolean) {
         if (!token) return;
         refreshWantedRef.current = false;
         busyRef.current = true;
-        vaultRead(token)
-            .then((sections) => {
-                if (!sections) return;
+        // Restricted views (#1091) are filled from the same read — and first: the PIN
+        // views inside them only exist once their stubs are.
+        installAccessContent();
+        vaultReadAll(token)
+            .then((full) => {
+                if (!full) return;
+                const sections = full.sections;
+                useAccessStore
+                    .getState()
+                    .setEntries(Object.fromEntries(Object.entries(full.access).map(([key, e]) => [key, e.node])));
                 merge(sections);
                 // Same read, the other half of it: which views the admin released
                 // for the MCP server (the switch in the section/tab panel).

@@ -100,7 +100,8 @@ export function MenuWidget({ config, editMode }: WidgetProps) {
     // Hidden sections/tabs only drop out of the tab bar — the menu can still list them,
     // e.g. room tabs reachable from an overview tab only (#892).
     const showHidden = o.showHidden === true;
-    const isListed = (it: Section | Tab) => showHidden || !it.hidden;
+    // A view only some users get (#1091) is an empty stub for everyone else — never listed.
+    const isListed = (it: Section | Tab) => !it.accessProtected && (showHidden || !it.hidden);
     const groupTitle = (o.groupTitle as GroupTitle) ?? 'iconName';
     const chipSize = (o.chipSize as ChipSize) ?? 'md';
     // Own title and symbol (#949): off unless switched on — menus placed before

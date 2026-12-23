@@ -411,6 +411,34 @@ Nur für Widgets direkt in einem Tab — nicht in Gruppen, Popups oder Vorlagen.
 **Bedienung schützen** schützt die Bedienung im Dashboard, nicht den Datenpunkt — andere Wege zu ioBroker (Skripte, Admin, andere Visualisierungen) bleiben offen.
 :::
 
+## Sichtbarkeit je ioBroker-Benutzer
+
+Ein Dashboard für die ganze Familie: Bereiche und Tabs lassen sich auf ioBroker-Benutzer und -Gruppen beschränken, zum Beispiel sehen die Kinder den Alarm-Tab gar nicht. Pro Benutzer oder Gruppe lassen sich außerdem ein Start-Layout und **Nur lesen** festlegen. Das ergänzt den PIN-Schutz und ersetzt ihn nicht.
+
+**Voraussetzung:** AURA wird über die Web-Instanz geöffnet (`http://<host>:8082/aura/`, siehe Instanz-Einstellungen › Web-Adapter-Erweiterung), in der Web-Instanz ist **Authentifizierung** eingeschaltet, und AURA läuft auf demselben Rechner wie die Web-Instanz. Nur dann weiß AURA, wer angemeldet ist. Die Web-Instanz lädt die Erweiterung nur beim Start. Startet sie nach dem AURA-Update nicht von selbst neu, einmal von Hand neu starten.
+
+Einstellen unter **Zugriffsschutz**:
+
+| Karte | |
+| --- | --- |
+| Benutzer und Gruppen | Alle ioBroker-Benutzer und -Gruppen. **Start-Layout**: welches Layout beim Öffnen erscheint. **Nur lesen**: Werte sehen, aber nichts schalten. Wird sofort gespeichert |
+| Sichtbar für | Jeder Bereich und Tab. Ohne Auswahl sieht ihn jeder; mit Auswahl nur die genannten Benutzer und die Mitglieder der genannten Gruppen. Wird mit **Speichern** übernommen |
+
+Wer was sieht:
+
+- Mitglieder der Gruppe **administrator**, der Benutzer **admin** und wer im selben Browser im AURA-Admin angemeldet ist, sehen alles.
+- Ohne Anmeldung (eigener Port 8095, Web-Instanz ohne Authentifizierung) sieht man nur Bereiche und Tabs ohne Einschränkung.
+- Ein Tab in einem eingeschränkten Bereich ist nur für die sichtbar, die den Bereich sehen. Er kann den Kreis weiter einengen, aber nicht erweitern.
+- Mit zusätzlicher PIN öffnet sich ein Bereich oder Tab erst nach der PIN. Wer ihn nicht sehen darf, kann ihn auch mit der richtigen PIN nicht öffnen.
+
+**Start-Layout:** gilt nur, wenn die Adresse kein Layout nennt (also `…/aura/`). Ein Gerät mit fester Adresse, etwa das Lesezeichen eines Wandtablets, oder ein Befehl über `navigate.target` geht vor. Hat der Benutzer selbst kein Start-Layout, gilt das der ersten seiner Gruppen, die eines hat.
+
+**Nur lesen:** kommt automatisch, wenn keine Gruppe des Benutzers in ioBroker Schreibrechte auf Datenpunkte hat (Gruppen-Rechte, „Zustände schreiben“). Der Schalter in AURA kann zusätzlich sperren. Unten links erscheint dann ein Schloss mit **Nur lesen**; drückt man trotzdem einen Schalter, sagt der Hinweis kurz, warum nichts passiert.
+
+::: tip Wirklich geschützt
+Eingeschränkte Bereiche und Tabs liegen wie PIN-Inhalte im Tresor des Adapters. Der Konfigurations-Datenpunkt enthält für sie nur einen leeren Platzhalter, und der Browser bekommt nur, was der angemeldete Benutzer sehen darf. Auch der localStorage des Browsers behält sie nicht. **Nur lesen** sperrt die Bedienung in AURA. Fest ist das Schreibverbot erst über die ioBroker-Rechte der Gruppe, denn die prüft die Web-Instanz bei jedem Schreiben.
+:::
+
 ## Bedingungen & Marker: Wertquelle
 
 Auswahl im Datenpunkt-Feld einer Klausel bzw. eines Markers. Bleibt das Feld leer, gilt der Haupt-Datenpunkt des Widgets.

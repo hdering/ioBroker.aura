@@ -72,6 +72,22 @@ const {
     VaultFile,
 } = require('./lib/security/dashboardVault');
 const { createSecurityApi } = require('./lib/security/apiHandler');
+const {
+    needsAccessSplit,
+    splitAccess,
+    inflateAccess,
+    entryAsConfig,
+    ADMIN_GROUP,
+} = require('./lib/security/accessSplit');
+
+/**
+ * Set on a request that came in over the local socket of the web extension
+ * (_startIpcServer). Only there is `X-Aura-User` believed (#1091): the TCP port is
+ * open to anyone who can reach it, the local socket only to the web adapter.
+ */
+const VIA_IPC = Symbol.for('iobroker.aura.viaIpc');
+/** Header in which the web extension names the logged-in ioBroker user. */
+const USER_HEADER = 'x-aura-user';
 const { createIconCache } = require('./lib/iconCache');
 const { createAdapterIcons, ioBrokerIconSource } = require('./lib/adapterIcons');
 const { createCustomIcons, CUSTOM_ICON_DIR } = require('./lib/customIcons');
@@ -1916,6 +1932,8 @@ class Aura extends utils.Adapter {
             restoreView: (key, content) => this._restoreProtectedView(key, content),
             onCodesChanged: () => this._syncPinCodes(),
             widgetCodeUsers: (id) => this._widgetCodeUsers(id),
+            viewerOf: (req) => this._accessViewer(req),
+            principals: () => this._accessPrincipals(),
             // One cookie per instance: cookies ignore the port, aura.0 and aura.1
             // on one host would otherwise log each other out.
             cookieName: `aura_admin_${this.instance ?? 0}`,
@@ -1963,13 +1981,44 @@ class Aura extends utils.Adapter {
         // The state carries zustand's persist wrapper ({ state:{layouts}, version });
         // work on the inner config and re-wrap the redacted copy the same way.
         const { config, wrapped } = readStateConfig(parsed);
-        if (!config || !hasPlaintextPin(config)) return; // already clean → nothing to do
-
+        if (!config) return;
         const data = this.vault.load();
+        const pinWork = hasPlaintextPin(config);
+        // Visibility per user (#1091): a node with a rule, or an entry whose stub is gone.
+        const accessWork = needsAccessSplit(config, data.access || {});
+        if (!pinWork && !accessWork) return; // already clean → nothing to do
+
+        // Work on the whole dashboard: a restricted view that arrives as its stub
+        // (a frontend, an editor that has not read the vault) gets its stored node
+        // back first. Otherwise the PIN split would not see the PIN views inside it
+        // and drop their content from the vault.
+        const full = Object.keys(data.access || {}).length ? inflateAccess(config, data.access) : config;
+        let publicConfig = full;
+        if (pinWork) this._splitPinViews(full, data, (pc) => (publicConfig = pc));
+        this._splitAccessInto(publicConfig, data);
+        this.vault.save(data);
+        const outValue = writeStateConfig(parsed, publicConfig, wrapped);
+        await this.setStateAsync('config.dashboard', { val: JSON.stringify(outValue), ack: true });
+        this.log.debug(
+            `aura: config.dashboard redacted — ${Object.keys(data.sections || {}).length} protected view(s), ` +
+                `${Object.keys(data.access || {}).length} restricted view(s) held server-side`,
+        );
+    }
+
+    /**
+     * The PIN half of _enforcePinVault: split the PIN views of `config` into
+     * `data.sections` and hand the redacted copy to `setPublic`.
+     *
+     * @param {object} config inner config with plaintext PINs
+     * @param {object} data the loaded vault, changed in place
+     * @param {(publicConfig: object) => void} setPublic receives the redacted copy
+     */
+    _splitPinViews(config, data, setPublic) {
         // A locked widget that now sits in a view with its own PIN: put its vault
         // content back first, so the view's payload carries the real widget.
         inflateWidgetStubsInViews(config, data.sections || {});
         const { publicConfig, protected: prot } = splitDashboard(config);
+        setPublic(publicConfig);
         // Data-loss guard: a view that arrived as a redacted stub (fromStub) has no
         // real widgets in this payload — reuse the content already in the vault so
         // setting/keeping a PIN on a stub never wipes what it was protecting.
@@ -2003,12 +2052,154 @@ class Aura extends utils.Adapter {
         assignCodes(data);
         stampPinLengths(publicConfig, sections);
         stampPinCodes(publicConfig, sections);
+    }
+
+    /**
+     * The visibility half of _enforcePinVault (#1091): take the restricted sections
+     * and tabs out of `publicConfig` (in place) into `data.access`. PIN stubs inside
+     * them get the same stamps as the public ones.
+     *
+     * @param {object} publicConfig inner config, after the PIN split
+     * @param {object} data the loaded vault, changed in place
+     */
+    _splitAccessInto(publicConfig, data) {
+        const { entries, lost } = splitAccess(publicConfig, data.access || {});
+        if (lost.length) {
+            this.log.warn(
+                `aura: ${lost.length} restricted view(s) arrived as an empty stub with no stored content — removed: ${lost.join(', ')}`,
+            );
+        }
+        for (const e of Object.values(entries)) {
+            const c = entryAsConfig(e);
+            stampPinLengths(c, data.sections || {});
+            stampPinCodes(c, data.sections || {});
+        }
+        data.access = entries;
+    }
+
+    /**
+     * Restricted views of the vault (#1091), `{}` without a vault.
+     *
+     * @returns {Record<string, any>} `data.access`
+     */
+    _accessEntries() {
+        if (!this.vault) return {};
+        try {
+            return this.vault.load().access || {};
+        } catch {
+            return {};
+        }
+    }
+
+    /**
+     * Dashboard content the vault holds — PIN views and restricted views — as one
+     * root for the server's own walks (published widgets, payback, automations,
+     * PIN users). They walk deep, so the shape only has to contain the nodes.
+     *
+     * @returns {object | null} the root, or null without a vault
+     */
+    _vaultContentRoot() {
+        if (!this.vault) return null;
+        try {
+            const data = this.vault.load();
+            return { ...(data.sections || {}), _access: data.access || {} };
+        } catch {
+            return null;
+        }
+    }
+
+    /**
+     * The MCP's write path (#1091): split the restricted views out of `layouts`
+     * before they are written, so they never reach the socket-readable state.
+     *
+     * @param {unknown[]} layouts layouts as the MCP wants to store them
+     * @returns {unknown[]} the layouts with stubs in place of restricted views
+     */
+    splitAccessLayouts(layouts) {
+        if (!this.vault || !Array.isArray(layouts)) return layouts;
+        // A copy: the caller may go on using its layouts after the write.
+        const cfg = { layouts: JSON.parse(JSON.stringify(layouts)) };
+        const data = this.vault.load();
+        if (!needsAccessSplit(cfg, data.access || {})) return layouts;
+        this._splitAccessInto(cfg, data);
         this.vault.save(data);
-        const outValue = writeStateConfig(parsed, publicConfig, wrapped);
-        await this.setStateAsync('config.dashboard', { val: JSON.stringify(outValue), ack: true });
-        this.log.debug(
-            `aura: config.dashboard redacted — ${Object.keys(sections).length} protected view(s) held server-side`,
-        );
+        return cfg.layouts;
+    }
+
+    /**
+     * The layouts with every restricted view filled in from the vault — what the
+     * MCP reads (#1091).
+     *
+     * @param {unknown[]} layouts layouts from the state
+     * @returns {unknown[]} layouts with the stored nodes in place of the stubs
+     */
+    inflateAccessLayouts(layouts) {
+        if (!Array.isArray(layouts)) return layouts;
+        const entries = this._accessEntries();
+        if (!Object.keys(entries).length) return layouts;
+        return inflateAccess({ layouts }, entries).layouts;
+    }
+
+    /**
+     * Who asks (#1091): the ioBroker user the web extension names in X-Aura-User,
+     * believed only on a request over the local socket. Without a login — the own
+     * port, web without authentication — the viewer has no user and sees only what
+     * has no rule. The Aura admin session is checked by the security API itself.
+     *
+     * @param {import('node:http').IncomingMessage} req the request
+     * @returns {Promise<{user: string | null, groups: string[], all: boolean, stateWrite: boolean}>} the viewer
+     */
+    async _accessViewer(req) {
+        const raw = req && /** @type {any} */ (req)[VIA_IPC] ? req.headers[USER_HEADER] : undefined;
+        const user = typeof raw === 'string' ? raw.trim().replace(/^system\.user\./, '') : '';
+        if (!user) return { user: null, groups: [], all: false, stateWrite: false };
+        const p = await this._accessPrincipals();
+        const mine = p.groups.filter((g) => g.members.includes(user));
+        const groups = mine.map((g) => g.id);
+        const all = user === 'admin' || groups.includes(ADMIN_GROUP);
+        return { user, groups, all, stateWrite: all || mine.some((g) => g.stateWrite) };
+    }
+
+    /**
+     * ioBroker's users and groups, read at most every 30 s.
+     *
+     * @returns {Promise<{users: {id: string, name: string, enabled: boolean}[], groups: {id: string, name: string, members: string[], stateWrite: boolean}[]}>} users and groups, ids without prefix
+     */
+    async _accessPrincipals() {
+        const now = Date.now();
+        if (this._principalCache && now - this._principalCache.ts < 30000) return this._principalCache.value;
+        const [users, groups] = await Promise.all([
+            this.getForeignObjectsAsync('system.user.*', 'user').catch(() => ({})),
+            this.getForeignObjectsAsync('system.group.*', 'group').catch(() => ({})),
+        ]);
+        const label = (/** @type {any} */ n, /** @type {string} */ id) =>
+            (typeof n === 'string' ? n : n && (n[this._sysLanguage || 'en'] || n.en || n.de || Object.values(n)[0])) ||
+            id;
+        const value = {
+            users: Object.entries(users || {})
+                .filter(([id]) => id.startsWith('system.user.'))
+                .map(([id, o]) => {
+                    const bare = id.slice('system.user.'.length);
+                    const c = /** @type {any} */ (o && o.common) || {};
+                    return { id: bare, name: String(label(c.name, bare)), enabled: c.enabled !== false };
+                }),
+            groups: Object.entries(groups || {})
+                .filter(([id]) => id.startsWith('system.group.'))
+                .map(([id, o]) => {
+                    const bare = id.slice('system.group.'.length);
+                    const c = /** @type {any} */ (o && o.common) || {};
+                    return {
+                        id: bare,
+                        name: String(label(c.name, bare)),
+                        members: (Array.isArray(c.members) ? c.members : []).map((m) =>
+                            String(m).replace(/^system\.user\./, ''),
+                        ),
+                        stateWrite: !!(c.acl && c.acl.state && c.acl.state.write),
+                    };
+                }),
+        };
+        this._principalCache = { ts: now, value };
+        return value;
     }
 
     /**
@@ -2040,7 +2231,7 @@ class Aura extends utils.Adapter {
         }
         if (this.vault) {
             try {
-                roots.push(this.vault.load().sections || {});
+                roots.push(this._vaultContentRoot() || {});
             } catch {
                 /* vault unreadable: the sections are checked by codeUsers anyway */
             }
@@ -2079,7 +2270,16 @@ class Aura extends utils.Adapter {
     async _syncPinCodes() {
         if (!this.vault) return;
         const data = this.vault.load();
-        if (assignCodes(data)) this.vault.save(data);
+        let dirty = assignCodes(data);
+        // PIN stubs inside restricted views (#1091) live in the vault, not in the state.
+        for (const e of Object.values(data.access || {})) {
+            const before = JSON.stringify(e.node);
+            const c = entryAsConfig(e);
+            stampPinLengths(c, data.sections || {});
+            stampPinCodes(c, data.sections || {});
+            if (JSON.stringify(e.node) !== before) dirty = true;
+        }
+        if (dirty) this.vault.save(data);
         const st = await this.getStateAsync('config.dashboard');
         if (!st || st.val == null) return;
         const parsed = JSON.parse(String(st.val));
@@ -2111,7 +2311,19 @@ class Aura extends utils.Adapter {
         const parsed = JSON.parse(String(st.val));
         const { config, wrapped } = readStateConfig(parsed);
         if (!config) return false;
-        if (!restoreView(config, key, content)) return false;
+        if (!restoreView(config, key, content)) {
+            // The view may sit inside a restricted section or tab (#1091): then it is
+            // restored there, in the vault, and the state stays as it is.
+            const data = this.vault ? this.vault.load() : null;
+            for (const e of Object.values((data && data.access) || {})) {
+                if (restoreView(entryAsConfig(e), key, content)) {
+                    this.vault.save(data);
+                    this.log.info(`aura: PIN vault — ${key} restored inside a restricted view (protection removed)`);
+                    return true;
+                }
+            }
+            return false;
+        }
         const outValue = writeStateConfig(parsed, config, wrapped);
         await this.setStateAsync('config.dashboard', { val: JSON.stringify(outValue), ack: true });
         this.log.info(`aura: PIN vault — ${key} restored into config.dashboard (protection removed)`);
@@ -3466,7 +3678,11 @@ class Aura extends utils.Adapter {
                 fs.mkdirSync(path.dirname(where), { recursive: true });
             }
             removeStaleSocket(where);
-            const ipc = http.createServer(handler);
+            // Requests over this socket come from the web extension (#1091, VIA_IPC).
+            const ipc = http.createServer((req, res) => {
+                /** @type {any} */ (req)[VIA_IPC] = true;
+                handler(req, res);
+            });
             ipc.on('upgrade', onUpgrade);
             ipc.on('error', (/** @type {NodeJS.ErrnoException} */ e) => {
                 this.log.warn(
@@ -3503,7 +3719,10 @@ class Aura extends utils.Adapter {
         const states = {};
         try {
             const parsed = JSON.parse(dashboardRaw);
-            const layouts = parsed && parsed.state && parsed.state.layouts;
+            // Restricted views (#1091) are targets too: a script may send a device there.
+            const layouts = /** @type {any[]} */ (
+                this.inflateAccessLayouts(parsed && parsed.state && parsed.state.layouts)
+            );
             if (!Array.isArray(layouts)) return states;
             for (const layout of layouts) {
                 const layoutSlug = layout && layout.slug;
@@ -6245,7 +6464,7 @@ class Aura extends utils.Adapter {
                 }
                 return { timers, countdowns };
             },
-            vault: () => (this.vault ? this.vault.load().sections || null : null),
+            vault: () => this._vaultContentRoot(),
             rooms: async () => {
                 const enums = (await this.getForeignObjectsAsync('enum.rooms.*', 'enum')) || {};
                 const members = new Map();
@@ -8207,7 +8426,7 @@ class Aura extends utils.Adapter {
         }
         // PIN-protected sections and tabs live in the vault, not in config.dashboard.
         try {
-            cfg.extra = this.vault ? this.vault.load().sections : null;
+            cfg.extra = this._vaultContentRoot();
         } catch {
             cfg.extra = null;
         }
@@ -8372,7 +8591,7 @@ class Aura extends utils.Adapter {
             return;
         }
         try {
-            cfg.extra = this.vault ? this.vault.load().sections : null;
+            cfg.extra = this._vaultContentRoot();
         } catch {
             cfg.extra = null;
         }

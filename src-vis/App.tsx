@@ -19,6 +19,9 @@ import { useCustomJs } from './hooks/useCustomJs';
 import { useCustomCss } from './hooks/useCustomCss';
 import { useConfigSync } from './hooks/useConfigSync';
 import { useUnlockedContentRefresh } from './hooks/useUnlockedContentRefresh';
+import { useAccessViewer } from './hooks/useAccessViewer';
+import { useAccessStore } from './store/accessStore';
+import { ReadOnlyBadge } from './components/common/ReadOnlyBadge';
 import { useActiveSelectionSync } from './hooks/useActiveSelectionSync';
 import { useVersionGuard } from './hooks/useVersionGuard';
 import { useConnectionLost } from './hooks/useConnectionLost';
@@ -845,6 +848,22 @@ export default function App() {
     // React to external changes on aura.0.config.dashboard (subscription + polling)
     useConfigSync(connected, ioBrokerConfigLoaded, { ignoreDirty: true });
     useUnlockedContentRefresh(connected);
+    // Who looks (#1091): restricted views this viewer may see, read-only, start layout.
+    useAccessViewer(connected);
+
+    // Start layout per ioBroker user or group (#1091), once per page load. The
+    // device comes first: a URL that names a view (the bookmark of a wall tablet,
+    // a navigate.target) is left alone — only the bare start page follows the user.
+    const accessLoaded = useAccessStore((s) => s.loaded);
+    const startLayout = useAccessStore((s) => s.me?.startLayout ?? null);
+    const startLayoutDone = useRef(false);
+    useEffect(() => {
+        if (startLayoutDone.current || !accessLoaded || !configSettled) return;
+        startLayoutDone.current = true;
+        if (!startLayout || layoutSlug || sectionSlug || tabSlug) return;
+        const target = allLayouts.find((l) => l.id === startLayout || l.slug === startLayout);
+        if (target && target.id !== layout?.id) navigate(`/view/${target.slug}`, { replace: true });
+    }, [accessLoaded, configSettled, startLayout, layoutSlug, sectionSlug, tabSlug, allLayouts, layout?.id, navigate]);
 
     // Detect adapter upgrades: if the live adapter version diverges from the
     // bundled one (e.g. after a npm install of a new aura release), reload.
@@ -1862,6 +1881,7 @@ export default function App() {
                             prompt — the tab is not open yet. */}
                             {pageBgImage && <BackgroundImageLayer image={pageBgImage} />}
                             <ActionPinHost />
+                            <ReadOnlyBadge />
                             {pinTarget && (
                                 <PinPrompt
                                     key={pinTarget.key}
