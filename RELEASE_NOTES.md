@@ -14,7 +14,3 @@
 # Long list before a stable release: put a '## Summary' block above an '## All changes' heading
 # (about 10 bullets, same style). The stable release then puts only the summary into the
 # admin news and README; the full list goes to the GitHub release notes. Betas ignore it.
-- fix: Amortisation - copying a tile together with the tiles that read its settings now links the copies to the copied tile instead of the original
-- feat: Status overview - the widget settings now point out datapoints shown twice (as an alias and as the adapter's original), with one click to hide either side (#1120)
-- fix: Widget settings - widgets with a text size of their own (calendar, JSON table, history table, adapter logs, adapter status, weather, feed ticker) no longer show a second "Font size (px)" that did the same; the mirror no longer offers one, it takes the size of the widget it shows (#1130)
-- fix: Payback - widget settings no longer show the electricity price as missing when it comes from a datapoint (#1093)
