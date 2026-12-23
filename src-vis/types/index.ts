@@ -173,6 +173,8 @@ export type WidgetLayout =
     | 'viewer'
     /** Weather: the forecast in six lines — now, 24 h, 48 h rain, wind, pressure, week (#1089). */
     | 'outlook'
+    /** Energy flow: the same nodes as water pipes — flow rate instead of power, l/min, m³/h */
+    | 'water'
     /** Weather: six figures — next rain, frost, high, low, gusts, pressure trend (#1089). */
     | 'stats';
 
@@ -1272,7 +1274,8 @@ export interface EnergyFlowNode {
     socDatapoint?: string; // state of charge in %, drawn as a ring (battery, vehicle)
     energyDatapoint?: string; // daily energy, Wh or kWh (read from common.unit); grid: import, battery: charged
     energy2Datapoint?: string; // second daily value, only grid (feed-in) and battery (discharged)
-    color?: string; // line and glow colour while power flows; empty = by role
+    color?: string; // colour of line, glow, circle and chip while power flows; grid: while importing; empty = by role
+    colorExport?: string; // grid only: colour while feeding in; empty = green
 }
 
 /** A device with its own power metering, drawn as its own bracket below the evcc energy bar. */

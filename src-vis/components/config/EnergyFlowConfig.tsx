@@ -3,10 +3,11 @@
  * The list can be filled from an energy instance (evcc incl. its loadpoints, or any
  * adapter the source scoring recognises) and from the power meters ioBroker has.
  */
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useCallback, useMemo, useState, type CSSProperties } from 'react';
 import { ArrowDown, ArrowUp, ChevronDown, Plus, Trash2, Sparkles } from 'lucide-react';
 import type { EnergyFlowNode, EnergyFlowSide, WidgetConfig } from '../../types';
 import { useT } from '../../i18n';
+import { de, type TranslationKey } from '../../i18n/de';
 import { ConfigSection, SubGroup } from './ConfigSection';
 import { ConfigModal } from './ConfigModal';
 import { IconPickerModal } from './IconPickerModal';
@@ -18,7 +19,8 @@ import type { DatapointEntry } from '../../hooks/useDatapointList';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { instanceLabel, isEvccInstance } from '../../utils/energySources';
 import { DpField, findDatapoints, readInstanceObjects, useEnergyInstances } from '../widgets/EvccWidget';
-import { ENERGY_FLOW_DEFAULT_SIDE } from '../widgets/EnergyFlowWidget';
+import { ENERGY_FLOW_COLOR, ENERGY_FLOW_DEFAULT_SIDE, WATER_FLOW_COLOR } from '../widgets/EnergyFlowWidget';
+import { ColorField } from './list/listFieldUi';
 
 const inputCls = 'w-full text-xs rounded-lg px-2.5 py-2 focus:outline-none';
 const inputSty: CSSProperties = {
@@ -103,6 +105,31 @@ const ROLE_TINT: Record<EnergyFlowNode['role'], string> = {
     battery: '#3b82f6',
     consumer: '#06b6d4',
 };
+const WATER_ROLE_ICON: Record<EnergyFlowNode['role'], string> = {
+    source: 'lucide:droplets',
+    grid: 'lucide:gauge',
+    battery: 'lucide:cylinder',
+    consumer: 'lucide:shower-head',
+};
+
+/** Flow-rate units the water layout reads from common.unit. */
+const FLOW_UNIT = /^(l|m[³3])\s*\/\s*(s|min|h)$/i;
+
+/**
+ * Translation for the current layout: the water layout has its own text for
+ * every key that exists as `energyflow.water.*` (Durchfluss for Leistung …).
+ */
+function useFlowT(water: boolean) {
+    const t = useT();
+    return useCallback(
+        (key: TranslationKey, vars?: Record<string, string | number>) => {
+            const wk = key.replace(/^energyflow\./, 'energyflow.water.');
+            return t(water && wk in de ? (wk as TranslationKey) : key, vars);
+        },
+        [t, water],
+    );
+}
+
 /** Order of the side groups: as one reads the diagram, top to bottom. */
 const SIDE_ORDER: EnergyFlowSide[] = ['top', 'left', 'right', 'bottom'];
 const sideOf = (n: EnergyFlowNode): EnergyFlowSide => n.side ?? ENERGY_FLOW_DEFAULT_SIDE[n.role];
@@ -123,8 +150,16 @@ function SideGlyph({ side }: { side: EnergyFlowSide }) {
     );
 }
 
-function NodesEditor({ value, onChange }: { value: EnergyFlowNode[]; onChange: (v: EnergyFlowNode[]) => void }) {
-    const t = useT();
+function NodesEditor({
+    value,
+    onChange,
+    water,
+}: {
+    value: EnergyFlowNode[];
+    onChange: (v: EnergyFlowNode[]) => void;
+    water: boolean;
+}) {
+    const t = useFlowT(water);
     const [iconFor, setIconFor] = useState<string | null>(null);
     const [openId, setOpenId] = useState<string | null>(null);
     const patch = (id: string, p: Partial<EnergyFlowNode>) =>
@@ -145,10 +180,12 @@ function NodesEditor({ value, onChange }: { value: EnergyFlowNode[]; onChange: (
     const powerOnly = useMemo(
         () => ({
             label: t('energyflow.powerOnly'),
-            test: (dp: DatapointEntry) =>
-                isPowerState({ _id: dp.id, common: { role: dp.role, unit: dp.unit, type: dp.type } }),
+            test: water
+                ? (dp: DatapointEntry) => FLOW_UNIT.test(String(dp.unit ?? '').trim())
+                : (dp: DatapointEntry) =>
+                      isPowerState({ _id: dp.id, common: { role: dp.role, unit: dp.unit, type: dp.type } }),
         }),
-        [t],
+        [t, water],
     );
     const iconBtn = 'w-7 h-7 rounded-md flex items-center justify-center shrink-0 hover:opacity-80 disabled:opacity-25';
     const groups = SIDE_ORDER.map((side) => ({ side, nodes: value.filter((n) => sideOf(n) === side) })).filter(
@@ -156,10 +193,11 @@ function NodesEditor({ value, onChange }: { value: EnergyFlowNode[]; onChange: (
     );
 
     const renderNode = (n: EnergyFlowNode, idx: number, count: number) => {
-        const Icon = getWidgetIcon(n.icon || ROLE_ICON[n.role], null);
+        const Icon = getWidgetIcon(n.icon || (water ? WATER_ROLE_ICON : ROLE_ICON)[n.role], null);
         const open = openId === n.id;
         const twoValues = n.role === 'grid' || n.role === 'battery';
-        const tint = n.color || ROLE_TINT[n.role];
+        const palette = water ? WATER_FLOW_COLOR : ENERGY_FLOW_COLOR;
+        const tint = n.color || (water ? palette[n.role === 'grid' ? 'import' : n.role] : ROLE_TINT[n.role]);
         const dp = splitDpRef(n.powerDatapoint).id;
         return (
             <div
@@ -325,6 +363,22 @@ function NodesEditor({ value, onChange }: { value: EnergyFlowNode[]; onChange: (
                             />
                             {t('energyflow.invert')}
                         </label>
+                        <div className="aura-energyflow-node-colors flex items-end gap-4">
+                            <ColorField
+                                label={t(n.role === 'grid' ? 'energyflow.colorImport' : 'energyflow.color')}
+                                value={n.color}
+                                fallback={palette[n.role === 'grid' ? 'import' : n.role]}
+                                onChange={(v) => patch(n.id, { color: v })}
+                            />
+                            {n.role === 'grid' && (
+                                <ColorField
+                                    label={t('energyflow.colorExport')}
+                                    value={n.colorExport}
+                                    fallback={palette.export}
+                                    onChange={(v) => patch(n.id, { colorExport: v })}
+                                />
+                            )}
+                        </div>
                         <div className="space-y-2 pt-2" style={{ borderTop: '1px dashed var(--app-border)' }}>
                             <div
                                 className="text-[10px] font-semibold uppercase tracking-wide"
@@ -350,7 +404,7 @@ function NodesEditor({ value, onChange }: { value: EnergyFlowNode[]; onChange: (
                                           ? 'energyflow.energyCharged'
                                           : 'energyflow.energy',
                                 )}
-                                hint="(Wh/kWh)"
+                                hint={water ? '(l/m³)' : '(Wh/kWh)'}
                                 optionKey="ef-energy"
                                 placeholder={t('cfg.cellEditor.eg', { example: '0_userdata.0.energy.today' })}
                                 value={n.energyDatapoint ?? ''}
@@ -365,7 +419,7 @@ function NodesEditor({ value, onChange }: { value: EnergyFlowNode[]; onChange: (
                                             ? 'energyflow.energyDischarged'
                                             : 'energyflow.energyExport',
                                     )}
-                                    hint="(Wh/kWh)"
+                                    hint={water ? '(l/m³)' : '(Wh/kWh)'}
                                     optionKey="ef-energy2"
                                     placeholder={t('cfg.cellEditor.eg', { example: '0_userdata.0.energy.today' })}
                                     value={n.energy2Datapoint ?? ''}
@@ -432,7 +486,8 @@ export function EnergyFlowConfig({
     config: WidgetConfig;
     onConfigChange: (c: WidgetConfig) => void;
 }) {
-    const t = useT();
+    const water = config.layout === 'water';
+    const t = useFlowT(water);
     const o = config.options ?? {};
     const set = (patch: Record<string, unknown>) => onConfigChange({ ...config, options: { ...o, ...patch } });
     const nodes = (o.nodes as EnergyFlowNode[] | undefined) ?? [];
@@ -487,7 +542,8 @@ export function EnergyFlowConfig({
                         >
                             {t('energyflow.edit', { n: String(nodes.length) })}
                         </button>
-                        {(instances ?? []).map((inst) => (
+                        {/* Energy instances deliver power, nothing for the water layout. */}
+                        {(water ? [] : (instances ?? [])).map((inst) => (
                             <button
                                 key={inst.instance}
                                 type="button"
@@ -528,7 +584,7 @@ export function EnergyFlowConfig({
                         />
                         <DpField
                             label={t('energyflow.houseEnergy')}
-                            hint="(Wh/kWh)"
+                            hint={water ? '(l/m³)' : '(Wh/kWh)'}
                             optionKey="ef-home-energy"
                             placeholder={t('cfg.cellEditor.eg', { example: '0_userdata.0.energy.today' })}
                             value={(o.homeEnergyDatapoint as string) ?? ''}
@@ -541,21 +597,41 @@ export function EnergyFlowConfig({
             </ConfigSection>
             <ConfigSection title={t('cfg.section.look')} sectionKey="look">
                 <div className="space-y-3">
-                    <div>
-                        <label className={labelCls} style={labelSty}>
-                            {t('evcc.powerUnit')}
-                        </label>
-                        <select
-                            value={(o.powerUnit as string) ?? 'kW'}
-                            onChange={(e) => set({ powerUnit: e.target.value })}
-                            className={`aura-energyflow-unit ${inputCls}`}
-                            style={inputSty}
-                        >
-                            <option value="kW">kW</option>
-                            <option value="W">W</option>
-                            <option value="auto">{t('evcc.powerUnitAuto')}</option>
-                        </select>
-                    </div>
+                    {water ? (
+                        <div>
+                            <label className={labelCls} style={labelSty}>
+                                {t('energyflow.water.unit')}
+                            </label>
+                            <select
+                                value={(o.flowUnit as string) ?? 'l/min'}
+                                onChange={(e) =>
+                                    set({ flowUnit: e.target.value === 'l/min' ? undefined : e.target.value })
+                                }
+                                className={`aura-energyflow-flowunit ${inputCls}`}
+                                style={inputSty}
+                            >
+                                <option value="l/min">l/min</option>
+                                <option value="l/h">l/h</option>
+                                <option value="m³/h">m³/h</option>
+                            </select>
+                        </div>
+                    ) : (
+                        <div>
+                            <label className={labelCls} style={labelSty}>
+                                {t('evcc.powerUnit')}
+                            </label>
+                            <select
+                                value={(o.powerUnit as string) ?? 'kW'}
+                                onChange={(e) => set({ powerUnit: e.target.value })}
+                                className={`aura-energyflow-unit ${inputCls}`}
+                                style={inputSty}
+                            >
+                                <option value="kW">kW</option>
+                                <option value="W">W</option>
+                                <option value="auto">{t('evcc.powerUnitAuto')}</option>
+                            </select>
+                        </div>
+                    )}
                     <div>
                         <label className={`${labelCls} flex items-center justify-between`} style={labelSty}>
                             <span>{t('energyflow.size')}</span>
@@ -619,7 +695,7 @@ export function EnergyFlowConfig({
                     storageKey="aura-energyflow-nodes-modal"
                     onClose={() => setOpen(false)}
                 >
-                    <NodesEditor value={nodes} onChange={setNodes} />
+                    <NodesEditor value={nodes} onChange={setNodes} water={water} />
                 </ConfigModal>
             )}
         </>

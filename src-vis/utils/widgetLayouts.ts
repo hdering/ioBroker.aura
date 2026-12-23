@@ -54,8 +54,9 @@ const LAYOUTS: Record<string, WidgetLayout[]> = {
     slider: ['default', 'custom'],
     thermostat: ['default', 'compact', 'minimal', 'dial', 'circle', 'custom'],
     enum: ['default', 'compact', 'minimal', 'card', 'circle', 'custom'],
-    // Energy flow: one drawing; the arrangement lives in the nodes' sides.
-    energyflow: ['default'],
+    // Energy flow: the arrangement lives in the nodes' sides. `default` = power (Stromfluss),
+    // `water` = the same nodes as pipes with flow rates (Wasserfluss).
+    energyflow: ['default', 'water'],
     evcc: ['default', 'compact', 'flow', 'rail', 'bar', 'battery', 'production', 'consumption', 'loadpoints', 'custom'],
     light: ['light-all', 'light-brightness', 'light-color', 'light-temperature', 'custom'],
     switch: ['default', 'card', 'compact', 'custom'],
@@ -174,6 +175,7 @@ const LABEL_PER_TYPE: Record<string, Partial<Record<WidgetLayout, TranslationKey
     slideshow: { default: 'widgetLayouts.slideshow', viewer: 'widgetLayouts.viewer' },
     lock: { card: 'widgetLayouts.lockLarge' },
     weather: { outlook: 'widgetLayouts.weatherOutlook', stats: 'widgetLayouts.weatherStats' },
+    energyflow: { default: 'widgetLayouts.powerFlow', water: 'widgetLayouts.waterFlow' },
 };
 
 const HEADER_LABEL_KEYS = {

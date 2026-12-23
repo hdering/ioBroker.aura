@@ -15,6 +15,10 @@ import { formatPower, normalizePowerUnit, parsePower, useCssFontScale, usePowerF
  * docked on one side of it. Generic — PV, grid, battery and consumers are just
  * nodes with a role, so any adapter works; the settings can fill the list from
  * an evcc instance or another energy adapter they recognise.
+ *
+ * Layout `water` (Wasserfluss): the same nodes with flow rates instead of power
+ * (l/min, l/h, m³/h — normalised to l/min from common.unit), drawn as pipes;
+ * daily values keep their datapoint's unit (l, m³).
  */
 
 export const ENERGY_FLOW_DEFAULT_SIDE: Record<EnergyFlowNode['role'], EnergyFlowSide> = {
@@ -31,7 +35,7 @@ const ROLE_ICON: Record<EnergyFlowNode['role'], FlowIconKind> = {
     consumer: 'plug',
 };
 
-const COLOR = {
+export const ENERGY_FLOW_COLOR = {
     source: '#f59e0b',
     import: '#ef4444',
     export: '#10b981',
@@ -39,17 +43,53 @@ const COLOR = {
     consumer: '#06b6d4',
 };
 
-/** Factor to kWh per datapoint id, from its common.unit. */
-function useEnergyFactors(ids: string[]): Record<string, number> {
+/** Default colours of the water layout: one water blue, returning water teal. */
+export const WATER_FLOW_COLOR: typeof ENERGY_FLOW_COLOR = {
+    source: '#38bdf8',
+    import: '#38bdf8',
+    export: '#14b8a6',
+    battery: '#38bdf8',
+    consumer: '#38bdf8',
+};
+
+const WATER_ICON: Record<EnergyFlowNode['role'], FlowIconKind> = {
+    source: 'inflow',
+    grid: 'meter',
+    battery: 'tank',
+    consumer: 'tap',
+};
+
+export type WaterFlowUnit = 'l/min' | 'l/h' | 'm³/h';
+
+/** Factor from a flow datapoint's common.unit to l/min; unknown units count as l/min. */
+export function flowUnitFactor(unit: string | undefined): number {
+    const u = (unit ?? '').toLowerCase().replace(/\s+/g, '').replace('³', '3');
+    if (/^l\/h$/.test(u)) return 1 / 60;
+    if (/^l\/s$/.test(u)) return 60;
+    if (/^m3\/h$/.test(u)) return 1000 / 60;
+    if (/^m3\/min$/.test(u)) return 1000;
+    if (/^m3\/s$/.test(u)) return 60000;
+    return 1;
+}
+
+/** A flow in l/min in the display unit. */
+export function formatFlow(lpm: number, unit: WaterFlowUnit): string {
+    if (unit === 'm³/h') return `${((lpm * 60) / 1000).toFixed(2)} m³/h`;
+    const v = unit === 'l/h' ? lpm * 60 : lpm;
+    return `${v.toFixed(Math.abs(v) < 10 ? 1 : 0)} ${unit}`;
+}
+
+/** common.unit per datapoint id ('' while unknown or unset). */
+function useUnits(ids: string[]): Record<string, string> {
     const key = ids.join('\u0000');
-    const [factors, setFactors] = useState<Record<string, number>>({});
+    const [units, setUnits] = useState<Record<string, string>>({});
     useEffect(() => {
         const list = key ? key.split('\u0000') : [];
         let cancelled = false;
         for (const id of list) {
             getObjectDirect(id)
                 .then((obj) => {
-                    if (!cancelled) setFactors((f) => ({ ...f, [id]: energyUnitFactor(obj?.common?.unit) }));
+                    if (!cancelled) setUnits((u) => ({ ...u, [id]: String(obj?.common?.unit ?? '') }));
                 })
                 .catch(() => undefined);
         }
@@ -57,17 +97,29 @@ function useEnergyFactors(ids: string[]): Record<string, number> {
             cancelled = true;
         };
     }, [key]);
-    return factors;
+    return units;
 }
+
+/** Water: idle below 0.05 l/min; ripples speed up with the flow. */
+const WATER_DIAGRAM = {
+    variant: 'water' as const,
+    activeMin: 0.05,
+    speed: (lpm: number) => 14 + Math.min(70, lpm * 4),
+};
 
 const trimRef = (r: string | undefined) => (r ?? '').trim();
 
 export function EnergyFlowWidget({ config }: WidgetProps) {
     const t = useT();
     const o = config.options ?? {};
+    const water = config.layout === 'water';
+    const palette = water ? WATER_FLOW_COLOR : ENERGY_FLOW_COLOR;
+    const roleLabel = (role: EnergyFlowNode['role']) =>
+        t(water ? `energyflow.water.role.${role}` : `energyflow.role.${role}`);
     const nodes = ((o.nodes as EnergyFlowNode[] | undefined) ?? []).filter((n) => trimRef(n.powerDatapoint));
     const unit = normalizePowerUnit(o.powerUnit);
-    const fmt = (w: number) => formatPower(w, unit);
+    const flowUnit = ((o.flowUnit as WaterFlowUnit | undefined) ?? 'l/min') as WaterFlowUnit;
+    const fmt = (v: number) => (water ? formatFlow(v, flowUnit) : formatPower(v, unit));
     const homeDp = trimRef(o.homePowerDatapoint as string | undefined);
     const homeEnergyDp = trimRef(o.homeEnergyDatapoint as string | undefined);
     const vAlign = (o.diagramVAlign as 'top' | 'center' | 'bottom' | undefined) ?? 'top';
@@ -83,21 +135,31 @@ export function EnergyFlowWidget({ config }: WidgetProps) {
     ].filter(Boolean);
     const socRefs = nodes.map((n) => trimRef(n.socDatapoint)).filter(Boolean);
     const states = useTemplateStates([...new Set([...powerRefs, ...energyRefs, ...socRefs])]);
-    const powerFactors = usePowerFactors([...new Set(powerRefs.map((r) => splitDpRef(r).id))]);
-    const energyFactors = useEnergyFactors([...new Set(energyRefs.map((r) => splitDpRef(r).id))]);
+    const powerIds = [...new Set(powerRefs.map((r) => splitDpRef(r).id))];
+    const powerFactors = usePowerFactors(water ? [] : powerIds);
+    const flowUnits = useUnits(water ? powerIds : []);
+    const energyUnits = useUnits([...new Set(energyRefs.map((r) => splitDpRef(r).id))]);
 
-    /** Power in W, null while unknown. */
+    /** Power in W (water: flow in l/min), null while unknown. */
     const power = (ref: string): number | null => {
         const raw = parsePower(states[ref]?.val);
-        return raw == null ? null : raw * (powerFactors[splitDpRef(ref).id] ?? 1);
+        if (raw == null) return null;
+        const id = splitDpRef(ref).id;
+        return raw * (water ? flowUnitFactor(flowUnits[id]) : (powerFactors[id] ?? 1));
     };
     const energyLine = (ref: string | undefined, label?: string): string[] => {
         const r = trimRef(ref);
         if (!r) return [];
         const raw = parsePower(states[r]?.val);
         if (raw == null) return [];
-        const v = raw * (energyFactors[splitDpRef(r).id] ?? 1);
-        const text = `${v.toFixed(Math.abs(v) < 10 ? 2 : 1)} kWh`;
+        const u = energyUnits[splitDpRef(r).id];
+        // Water: the amount as the datapoint keeps it (l, m³).
+        const text = water
+            ? `${raw.toFixed(Math.abs(raw) < 10 ? 2 : Math.abs(raw) < 100 ? 1 : 0)}${u ? ` ${u}` : ''}`
+            : (() => {
+                  const v = raw * energyUnitFactor(u);
+                  return `${v.toFixed(Math.abs(v) < 10 ? 2 : 1)} kWh`;
+              })();
         return [label ? `${label} ${text}` : text];
     };
 
@@ -109,8 +171,8 @@ export function EnergyFlowWidget({ config }: WidgetProps) {
         const base = {
             key: n.id,
             side: n.side ?? ENERGY_FLOW_DEFAULT_SIDE[n.role],
-            label: n.label || t(`energyflow.role.${n.role}`),
-            icon: ROLE_ICON[n.role],
+            label: n.label || roleLabel(n.role),
+            icon: (water ? WATER_ICON : ROLE_ICON)[n.role],
             customIcon: n.icon || undefined,
             ring: soc,
         };
@@ -122,7 +184,7 @@ export function EnergyFlowWidget({ config }: WidgetProps) {
                     ...base,
                     power: Math.max(0, p),
                     dir: 'in',
-                    color: n.color || COLOR.source,
+                    color: n.color || palette.source,
                     lines: [...socLine, ...energyLine(n.energyDatapoint)],
                 };
             case 'grid':
@@ -131,10 +193,10 @@ export function EnergyFlowWidget({ config }: WidgetProps) {
                     ...base,
                     power: Math.abs(p),
                     dir: p > 0 ? 'in' : p < 0 ? 'out' : 'none',
-                    color: n.color || (p < 0 ? COLOR.export : COLOR.import),
+                    color: p < 0 ? n.colorExport || palette.export : n.color || palette.import,
                     lines: [
                         ...energyLine(n.energyDatapoint, t('energyflow.import')),
-                        ...energyLine(n.energy2Datapoint, t('energyflow.export')),
+                        ...energyLine(n.energy2Datapoint, t(water ? 'energyflow.water.export' : 'energyflow.export')),
                     ],
                 };
             case 'battery':
@@ -143,11 +205,14 @@ export function EnergyFlowWidget({ config }: WidgetProps) {
                     ...base,
                     power: Math.abs(p),
                     dir: p > 0 ? 'in' : p < 0 ? 'out' : 'none',
-                    color: n.color || COLOR.battery,
+                    color: n.color || palette.battery,
                     lines: [
                         ...socLine,
-                        ...energyLine(n.energyDatapoint, t('energyflow.charged')),
-                        ...energyLine(n.energy2Datapoint, t('energyflow.discharged')),
+                        ...energyLine(n.energyDatapoint, t(water ? 'energyflow.water.charged' : 'energyflow.charged')),
+                        ...energyLine(
+                            n.energy2Datapoint,
+                            t(water ? 'energyflow.water.discharged' : 'energyflow.discharged'),
+                        ),
                     ],
                 };
             default:
@@ -155,7 +220,7 @@ export function EnergyFlowWidget({ config }: WidgetProps) {
                     ...base,
                     power: Math.max(0, p),
                     dir: 'out',
-                    color: n.color || COLOR.consumer,
+                    color: n.color || palette.consumer,
                     lines: [...socLine, ...energyLine(n.energyDatapoint)],
                 };
         }
@@ -195,7 +260,7 @@ export function EnergyFlowWidget({ config }: WidgetProps) {
                     className="aura-energyflow-empty text-xs flex-1 flex items-center justify-center text-center"
                     style={{ color: 'var(--text-secondary)' }}
                 >
-                    {t('energyflow.empty')}
+                    {t(water ? 'energyflow.water.empty' : 'energyflow.empty')}
                 </p>
             ) : (
                 // Auto margins, not justify-content: a diagram taller than the tile
@@ -213,6 +278,7 @@ export function EnergyFlowWidget({ config }: WidgetProps) {
                         fmt={fmt}
                         scale={scale}
                         align={hAlign}
+                        {...(water ? WATER_DIAGRAM : {})}
                     />
                 </div>
             )}
