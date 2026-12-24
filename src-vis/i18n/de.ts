@@ -584,6 +584,31 @@ export const de = {
     'setup.step.grid': 'Tablet & Handy',
     'setup.step.look': 'Aussehen',
     'setup.step.layout': 'Layout',
+    'setup.step.login': 'Anmeldung',
+    'setup.login.title': 'Wie meldet man sich an?',
+    'setup.login.text':
+        'Wer ins Backend darf und wer was im Frontend sieht. Das lässt sich später jederzeit unter Zugriffsschutz ändern.',
+    'setup.login.recommended': 'zum Anfang',
+    'setup.login.pin.hint':
+        'Ins Backend mit deiner Admin-PIN. Das Frontend öffnet jeder ohne Anmeldung; einzelne Seiten oder Schalter sicherst du später mit PINs.',
+    'setup.login.both.hint':
+        'Wie „Nur PIN“, dazu die ioBroker-Benutzer: je Benutzer oder Gruppe eigene Seiten, Start-Layout und Nur lesen. Ins Backend mit Admin-PIN oder als ioBroker-Administrator.',
+    'setup.login.iobroker.hint':
+        'Nur mit ioBroker-Benutzern. Ins Backend kommen nur Mitglieder der Gruppe administrator; die Admin-PIN gilt nicht mehr, PINs auf Seiten auch nicht.',
+    'setup.login.how': 'So meldest du dich dann an',
+    'setup.login.how.pinBackend': 'Backend: {url} öffnen und die Admin-PIN eingeben.',
+    'setup.login.how.pinFrontend': 'Frontend: ohne Anmeldung, auf jedem Gerät im Netz.',
+    'setup.login.how.webAt': 'Frontend: AURA über die Web-Instanz öffnen,',
+    'setup.login.how.webLogin': 'Dort fragt ioBroker nach Benutzer und Passwort.',
+    'setup.login.how.webNoUrl':
+        'Frontend: AURA über die Web-Instanz (…/aura/) öffnen; dort fragt ioBroker nach Benutzer und Passwort.',
+    'setup.login.how.bothBackend': 'Backend: als ioBroker-Administrator direkt, sonst mit der Admin-PIN.',
+    'setup.login.how.iobBackend':
+        'Backend: nur angemeldet als Mitglied der ioBroker-Gruppe administrator. Notausgang: „Admin-PIN beim nächsten Start zurücksetzen“ in den Instanz-Einstellungen von AURA.',
+    'setup.login.webOk': 'Die Web-Instanz „{id}“ fragt die Anmeldung ab.',
+    'setup.login.unavailable':
+        'Der Zugriffsschutz des Adapters ist gerade nicht erreichbar. Es bleibt bei der jetzigen Einstellung.',
+    'setup.login.later': 'Welche Seiten wer sieht, legst du danach unter Zugriffsschutz fest.',
     'setup.step.done': 'Fertig',
     'setup.welcome.title': 'Willkommen bei Aura',
     'setup.welcome.text':

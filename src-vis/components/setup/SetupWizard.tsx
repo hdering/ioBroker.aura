@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
     Tablet,
@@ -41,6 +41,9 @@ import {
 } from './setupDraft';
 import { Heading, Label, Hint, ChoiceCard, Pill, choiceStyle, fieldStyle } from './setupUi';
 import { GridStep, HeaderStep, MenuStep, NavStep, NumbersStep, RasterStep, TabBarStep, WidthStep } from './DesignSteps';
+import { LoginStep, type AccessInfo } from './LoginStep';
+import { adminToken, loadAdminStatus, useAuthStore } from '../../store/authStore';
+import { accessAdminRead, accessModeSave, type AccessMode } from '../../utils/pinApi';
 
 type StepId =
     | 'welcome'
@@ -55,6 +58,7 @@ type StepId =
     | 'nav'
     | 'numbers'
     | 'layout'
+    | 'login'
     | 'done';
 
 /** Design steps of the detailed path, in order: frame first (grid), then the bars, then details. */
@@ -62,8 +66,8 @@ const DESIGN_STEPS: StepId[] = ['raster', 'width', 'grid', 'look', 'header', 'me
 
 function stepsFor(mode: SetupWizardMode, path: WizardPath): StepId[] {
     if (mode === 'design') return [...DESIGN_STEPS, 'done'];
-    if (path === 'quick') return ['welcome', 'device', 'grid', 'look', 'layout', 'done'];
-    return ['welcome', 'device', ...DESIGN_STEPS, 'layout', 'done'];
+    if (path === 'quick') return ['welcome', 'device', 'grid', 'look', 'layout', 'login', 'done'];
+    return ['welcome', 'device', ...DESIGN_STEPS, 'layout', 'login', 'done'];
 }
 
 /** Sizes in CSS pixels (what the browser reports), not panel pixels. */
@@ -209,6 +213,23 @@ function SetupWizardDialog({ save, mode }: { save: () => void; mode: SetupWizard
     const design = mode === 'design';
     const existing = design;
     const title = design ? t('setup.designTitle') : t('setup.title');
+    // „Anmeldung“: the protection mode, read from the adapter; switched with „Übernehmen“.
+    const [access, setAccess] = useState<AccessInfo | null | undefined>(undefined);
+    const [accessChoice, setAccessChoice] = useState<AccessMode | null>(null);
+    const [applyError, setApplyError] = useState('');
+    const [applying, setApplying] = useState(false);
+    useEffect(() => {
+        if (design) return;
+        const token = adminToken();
+        if (!token) {
+            setAccess(null);
+            return;
+        }
+        void accessAdminRead(token).then((res) =>
+            setAccess(res ? { mode: res.mode, login: res.login, web: res.web } : null),
+        );
+    }, [design]);
+    const accessTarget = access && accessChoice && accessChoice !== access.mode ? accessChoice : null;
 
     const setLanguage = (language: Lang) =>
         setDraft((d) => ({
@@ -238,7 +259,23 @@ function SetupWizardDialog({ save, mode }: { save: () => void; mode: SetupWizard
         closeWizard();
     };
 
-    const apply = () => {
+    const apply = async () => {
+        // The mode first: it can be refused (login gone), and then nothing else is applied yet.
+        if (accessTarget) {
+            const token = adminToken();
+            setApplying(true);
+            setApplyError('');
+            const res = token ? await accessModeSave(token, accessTarget) : null;
+            setApplying(false);
+            if (!res || !res.ok) {
+                setApplyError(
+                    t(res && !res.ok && res.reason === 'login' ? 'access.mode.needLogin' : 'access.mode.failed'),
+                );
+                return;
+            }
+            if (res.session) useAuthStore.getState().setSession(res.session);
+            void loadAdminStatus();
+        }
         historyGroup(() => {
             applyDesign(draft, start);
             if (design) return;
@@ -301,7 +338,26 @@ function SetupWizardDialog({ save, mode }: { save: () => void; mode: SetupWizard
                             patch={patch}
                         />
                     )}
-                    {step === 'done' && <DoneStep draft={draft} t={t} design={design} />}
+                    {step === 'login' && (
+                        <LoginStep t={t} access={access} choice={accessChoice} setChoice={setAccessChoice} />
+                    )}
+                    {step === 'done' && (
+                        <DoneStep
+                            draft={draft}
+                            t={t}
+                            design={design}
+                            access={
+                                design || !access
+                                    ? null
+                                    : t(`access.mode.${accessChoice ?? access.mode}` as TranslationKey)
+                            }
+                        />
+                    )}
+                    {step === 'done' && applyError && (
+                        <p className="text-sm mt-3" style={{ color: 'var(--accent-red)' }} data-aura-setup-apply-error>
+                            {applyError}
+                        </p>
+                    )}
                 </div>
 
                 <div className="flex items-center gap-2 px-6 py-3" style={{ borderTop: '1px solid var(--app-border)' }}>
@@ -330,7 +386,8 @@ function SetupWizardDialog({ save, mode }: { save: () => void; mode: SetupWizard
                     {step === 'done' ? (
                         <button
                             data-aura-setup-apply
-                            onClick={apply}
+                            onClick={() => void apply()}
+                            disabled={applying}
                             className="flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-sm font-medium text-white"
                             style={{ background: 'var(--accent)' }}
                         >
@@ -851,7 +908,7 @@ function LayoutStep({
     );
 }
 
-function DoneStep({ draft, t, design }: { draft: Draft; t: T; design: boolean }) {
+function DoneStep({ draft, t, design, access }: { draft: Draft; t: T; design: boolean; access: string | null }) {
     const themeName =
         draft.brightness === 'browser'
             ? `${getTheme(draft.lightThemeId).name} / ${getTheme(draft.darkThemeId).name}`
@@ -917,6 +974,7 @@ function DoneStep({ draft, t, design }: { draft: Draft; t: T; design: boolean })
         rows.push([t('setup.step.numbers'), `${formatNum(1234.5678, draft.decimals, draft.numberFormat)} W`]);
     }
     if (!design) rows.push([t('setup.step.layout'), draft.layoutName.trim()]);
+    if (access) rows.push([t('setup.step.login'), access]);
     return (
         <div className="grid lg:grid-cols-[minmax(0,1fr)_320px] gap-x-8">
             <div>

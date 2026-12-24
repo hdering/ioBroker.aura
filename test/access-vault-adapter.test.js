@@ -293,7 +293,13 @@ test('a mode with users warns when the web instance asks for no login', async ()
     a.getForeignObjectAsync = async (id) => (id === 'system.adapter.web.0' ? web : null);
 
     a.config = { webInstance: 'web.0' };
-    assert.deepStrictEqual(await a._webLoginInfo(), { instance: 'web.0', found: true, auth: false });
+    assert.deepStrictEqual(await a._webLoginInfo(), {
+        instance: 'web.0',
+        found: true,
+        auth: false,
+        port: 8082,
+        secure: false,
+    });
     await a._warnWebLogin();
     assert.strictEqual(warned.length, 1);
     assert.ok(warned[0].includes('"web.0" has authentication off') && warned[0].includes('anonymous'), warned[0]);

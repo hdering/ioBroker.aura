@@ -24,3 +24,4 @@
 - feat: Access protection - optional "Show locked items with a padlock": sections, tabs and widgets a user may not see appear with a padlock and "No permission" instead of being left out; the content still stays on the server (#1091)
 - feat: Access protection - "Users and groups" shows groups and users in a card each; a group lists its members, a user its groups (#1091)
 - feat: Access protection - a hint (and a warning in the ioBroker log) when "Both" or "ioBroker users only" runs without a login at the web instance: no web instance set, the instance missing, or its authentication off. Without a login every viewer is anonymous and nothing restricted by "Visible to" is shown (#1091)
+- feat: Start assistant - new step "Login": choose "PIN only", "Both" or "ioBroker users only", with how and where one logs in afterwards and a hint when the web instance asks for no login; applied with the rest on "Apply" (#1091)

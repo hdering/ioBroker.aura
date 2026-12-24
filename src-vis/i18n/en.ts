@@ -580,6 +580,30 @@ export const en: Record<TranslationKey, string> = {
     'setup.step.grid': 'Tablet & phone',
     'setup.step.look': 'Look',
     'setup.step.layout': 'Layout',
+    'setup.step.login': 'Login',
+    'setup.login.title': 'How does one log in?',
+    'setup.login.text':
+        'Who may enter the backend and who sees what in the frontend. You can change this any time under Access protection.',
+    'setup.login.recommended': 'to start with',
+    'setup.login.pin.hint':
+        'The backend with your admin PIN. Everybody opens the frontend without a login; single pages or switches can get PINs later.',
+    'setup.login.both.hint':
+        'Like “PIN only”, plus the ioBroker users: own pages, start layout and read-only per user or group. The backend with the admin PIN or as an ioBroker administrator.',
+    'setup.login.iobroker.hint':
+        'ioBroker users only. Only members of the group administrator enter the backend; the admin PIN no longer applies, nor do PINs on pages.',
+    'setup.login.how': 'How you log in then',
+    'setup.login.how.pinBackend': 'Backend: open {url} and enter the admin PIN.',
+    'setup.login.how.pinFrontend': 'Frontend: no login, on every device in the network.',
+    'setup.login.how.webAt': 'Frontend: open AURA through the web instance,',
+    'setup.login.how.webLogin': 'There ioBroker asks for user and password.',
+    'setup.login.how.webNoUrl':
+        'Frontend: open AURA through the web instance (…/aura/); there ioBroker asks for user and password.',
+    'setup.login.how.bothBackend': 'Backend: directly as an ioBroker administrator, otherwise with the admin PIN.',
+    'setup.login.how.iobBackend':
+        'Backend: only logged in as a member of the ioBroker group administrator. Way out: “Reset admin PIN on next start” in AURA’s instance settings.',
+    'setup.login.webOk': 'The web instance “{id}” asks for the login.',
+    'setup.login.unavailable': 'The adapter’s access protection is not reachable right now. The current setting stays.',
+    'setup.login.later': 'Which pages who sees is set afterwards under Access protection.',
     'setup.step.done': 'Done',
     'setup.welcome.title': 'Welcome to Aura',
     'setup.welcome.text':

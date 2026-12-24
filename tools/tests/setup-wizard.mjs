@@ -42,6 +42,35 @@ const LAYOUT = {
 
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1400, height: 1000 }, ignoreHTTPSErrors: true });
+// The adapter's access protection (step „Anmeldung“): "PIN only", a web
+// instance without login; a mode switch is recorded and answered.
+await ctx.addInitScript(() => {
+    window.__modeCalls = [];
+    const realFetch = window.fetch.bind(window);
+    window.fetch = (input, init) => {
+        const url = typeof input === 'string' ? input : input.url;
+        const send = (obj) =>
+            Promise.resolve(
+                new Response(JSON.stringify(obj), { status: 200, headers: { 'Content-Type': 'application/json' } }),
+            );
+        if (url.endsWith('/api/aura/access/admin'))
+            return send({
+                principals: { users: [], groups: [] },
+                settings: {},
+                mode: 'pin',
+                login: { user: 'admin', admin: true },
+                web: { instance: 'web.0', found: true, auth: false, port: 8082, secure: false },
+            });
+        if (url.endsWith('/api/aura/admin/status'))
+            return send({ configured: true, mode: window.__modeCalls.at(-1) ?? 'pin', passwordLogin: true });
+        if (url.endsWith('/api/aura/access/mode')) {
+            const mode = JSON.parse(init?.body ?? '{}').mode;
+            window.__modeCalls.push(mode);
+            return send({ ok: true, mode });
+        }
+        return realFetch(input, init);
+    };
+});
 const page = await ctx.newPage();
 const pageErrors = [];
 page.on('pageerror', (e) => pageErrors.push(e.message));
@@ -81,7 +110,7 @@ try {
     await page.locator('[data-aura-action="open-setup-wizard"]').click();
     await wizard.waitFor({ state: 'visible', timeout: 5000 });
     check('the card button opens the assistant', await wizard.isVisible());
-    eq('six steps', await page.locator('[data-aura-setup-step]').count(), 6);
+    eq('seven steps', await page.locator('[data-aura-setup-step]').count(), 7);
 
     // Language switches the assistant's own text before anything is applied.
     await page.locator('[data-aura-setup-lang="en"]').click();
@@ -127,9 +156,30 @@ try {
     await page.locator('[data-aura-setup-layout-name]').fill('Wohnzimmer');
     await page.locator('[data-aura-setup-next]').click();
 
+    // Login: the current mode is preselected, the way in is spelled out.
+    await page.locator('[data-aura-setup-login]').waitFor({ state: 'visible', timeout: 5000 });
+    check(
+        'the login step starts on the current mode',
+        (await page.locator('[data-aura-setup-access="pin"]').getAttribute('style')).includes('var(--accent)'),
+    );
+    check(
+        '"PIN only" explains the admin PIN',
+        (await page.locator('[data-aura-setup-login-how="pin"]').innerText()).includes('Admin-PIN'),
+    );
+    await page.locator('[data-aura-setup-access="both"]').click();
+    const how = await page.locator('[data-aura-setup-login-how="both"]').innerText();
+    check('"Both" names the address of the web instance', how.includes(':8082/aura/'), how);
+    check(
+        'and warns that the web instance asks for no login',
+        (await page.locator('[data-aura-setup-web="missing"]').innerText()).includes('„web.0“'),
+    );
+    eq('nothing is switched before "Übernehmen"', await page.evaluate(() => window.__modeCalls), []);
+    await page.locator('[data-aura-setup-next]').click();
+
     const summary = await page.locator('[data-aura-setup-summary]').innerText();
     check('the summary lists the size', summary.includes('1340 × 800'), summary);
     check('and the layout', summary.includes('Wohnzimmer'), summary);
+    check('and the login', summary.includes('Beides'), summary);
     eq('nothing is applied before the last click', (await frontend()).guidelinesWidth ?? 1280, 1280);
 
     await page.locator('[data-aura-setup-apply]').click();
@@ -144,6 +194,7 @@ try {
     eq('grid settings applied', [fe.tabletBreakpoint, fe.tabletCols, fe.mobileCols], [1280, 2, 2]);
     eq('font scale applied', fe.fontScale, 1.3);
     eq('the assistant is marked done', fe.setupWizardDone, true);
+    eq('the protection is switched to "Both"', await page.evaluate(() => window.__modeCalls), ['both']);
     const th = await page.evaluate(() => JSON.parse(localStorage.getItem('aura-theme') ?? '{}')?.state ?? {});
     eq(
         'brightness follows the browser with the picked themes',
@@ -204,7 +255,7 @@ try {
     await page.locator('[data-aura-action="open-setup-wizard"]').click();
     await wizard.waitFor({ state: 'visible', timeout: 5000 });
     await page.locator('[data-aura-setup-path-choice="full"]').click();
-    eq('the detailed path has thirteen steps', await page.locator('[data-aura-setup-step]').count(), 13);
+    eq('the detailed path has fourteen steps', await page.locator('[data-aura-setup-step]').count(), 14);
     await shot('01-welcome');
     const next = () => page.locator('[data-aura-setup-next]').click();
     await next();
@@ -263,7 +314,9 @@ try {
     await shot('10-numbers');
     await next();
     await next(); // layout
-    await shot('11-done');
+    await shot('11-login');
+    await next(); // login, unchanged
+    await shot('12-done');
     eq('no step of the detailed path needs a scrollbar', scrolling, []);
     await page.locator('[data-aura-setup-apply]').click();
     await wizard.waitFor({ state: 'detached', timeout: 5000 });
@@ -296,7 +349,7 @@ try {
     await aside.waitFor({ state: 'visible', timeout: 15000 });
     const box = await aside.boundingBox();
     check('the frontend shows the sidebar on the right', box && box.x > 700, JSON.stringify(box));
-    await shot('12-frontend-right-menu');
+    await shot('13-frontend-right-menu');
 
     // ── 5. Design assistant from Frontend-Design: only the design steps ─────
     await page.evaluate(() => {

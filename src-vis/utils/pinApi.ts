@@ -64,7 +64,7 @@ interface ApiJson {
     rules?: Record<string, { users: string[]; groups: string[] } | null>;
     mode?: string;
     showLocked?: boolean;
-    web?: { instance?: string | null; found?: boolean; auth?: boolean } | null;
+    web?: { instance?: string | null; found?: boolean; auth?: boolean; port?: number; secure?: boolean } | null;
     passwordLogin?: boolean;
     iobrokerLogin?: boolean;
     iobrokerUser?: string | null;
@@ -334,7 +334,13 @@ export async function accessAdminRead(token: string): Promise<{
         showLocked: json.showLocked === true,
         login: { user: json.login?.user ?? null, admin: json.login?.admin === true },
         web: json.web
-            ? { instance: json.web.instance ?? null, found: json.web.found === true, auth: json.web.auth === true }
+            ? {
+                  instance: json.web.instance ?? null,
+                  found: json.web.found === true,
+                  auth: json.web.auth === true,
+                  port: typeof json.web.port === 'number' ? json.web.port : undefined,
+                  secure: json.web.secure === true,
+              }
             : null,
     };
 }
@@ -344,6 +350,9 @@ export interface WebLogin {
     instance: string | null;
     found: boolean;
     auth: boolean;
+    /** Where the web instance serves /aura/, when it exists. */
+    port?: number;
+    secure?: boolean;
 }
 
 export type AccessModeOutcome =

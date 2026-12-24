@@ -1996,12 +1996,13 @@ class Aura extends utils.Adapter {
      * The web instance AURA is served under as /aura/ and whether it asks for a
      * login (#1091). The rules per ioBroker user only see a user behind one.
      *
-     * @returns {Promise<{ instance: string | null, found: boolean, auth: boolean }>} what the hint needs
+     * @returns {Promise<{ instance: string | null, found: boolean, auth: boolean, port?: number, secure?: boolean }>} what the hint needs, and where /aura/ is served
      */
     async _webLoginInfo() {
         const id = String(this.config.webInstance || '').trim();
         const web = id ? await this._webInstanceNative() : null;
-        return { instance: id || null, found: !!web, auth: !!(web && web.auth) };
+        const info = { instance: id || null, found: !!web, auth: !!(web && web.auth) };
+        return web ? { ...info, port: web.port, secure: web.secure } : info;
     }
 
     /** Log once per start or switch when a mode with users runs without any login. */
