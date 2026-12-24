@@ -35,6 +35,8 @@ export interface WidgetConfig {
     access?: { users?: string[]; groups?: string[] };
     /** Vom Adapter gesetzt: nur der Platzhalter eines eingeschränkten Widgets (Position), der Inhalt liegt im Tresor */
     accessProtected?: boolean;
+    /** Vom Adapter gesetzt: Platzhalter wird mit Schloss und „Keine Berechtigung“ gezeichnet (Option accessShowLocked) */
+    accessLocked?: boolean;
 }
 
 /**

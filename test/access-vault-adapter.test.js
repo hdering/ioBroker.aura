@@ -226,6 +226,27 @@ test('mode "PIN only": restricted content back in the state, rules kept; "both" 
     assert.ok(a.vault.load().access['section:sAlarm'].node.tabs.find((t) => t.id === 'tP').pinProtected);
 });
 
+test('„show with a padlock“: switching rebuilds the stubs in the state', async () => {
+    const { a, dashboard, save } = makeAdapter();
+    await save(editorConfig());
+    const stubOf = () => dashboard().layouts[0].sections.find((x) => x.id === 'sAlarm');
+    assert.ok(stubOf().hidden && !stubOf().accessLocked, 'off: anonymous stub');
+    const data = a.vault.load();
+    data.accessShowLocked = true;
+    a.vault.save(data);
+    await a._reapplyAccessMode();
+    let s = stubOf();
+    assert.ok(s.accessProtected && s.accessLocked && !s.hidden && s.name, 'on: named stub with a padlock');
+    assert.ok(!JSON.stringify(dashboard()).includes('wAlarm'), 'still no content');
+    const d2 = a.vault.load();
+    delete d2.accessShowLocked;
+    a.vault.save(d2);
+    await a._reapplyAccessMode();
+    s = stubOf();
+    assert.ok(s.hidden && !s.accessLocked && s.name === '', 'off again');
+    assert.ok(a.vault.load().access['section:sAlarm'].node.tabs.length, 'content kept');
+});
+
 test('PIN reset from the instance settings leaves "ioBroker users only"', () => {
     const { a } = makeAdapter();
     const data = a.vault.load();

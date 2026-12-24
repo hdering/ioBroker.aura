@@ -1087,6 +1087,15 @@ export const de = {
         'Im Modus „Nur ioBroker-Benutzer“ gelten die PINs auf Bereichen, Tabs und Widgets nicht: jeder angemeldete Benutzer, der eine Ansicht sehen darf, öffnet sie ohne PIN. Die PINs bleiben gespeichert. Aktions-PINs gelten weiter.',
     'access.mode.usersInactive':
         'Sichtbarkeit, Start-Layout und Nur lesen je ioBroker-Benutzer gelten im Modus „Nur PIN“ nicht. Wähle oben „Nur ioBroker-Benutzer“ oder „Beides“, um sie einzustellen.',
+    'noAccess.title': 'Keine Berechtigung',
+    'noAccess.section': 'Dieser Bereich ist für dich nicht freigegeben.',
+    'noAccess.tab': 'Dieser Tab ist für dich nicht freigegeben.',
+    'noAccess.as': 'Angemeldet als „{user}“.',
+    'noAccess.anonymous': 'Du bist nicht angemeldet.',
+    'access.showLocked.label': 'Gesperrtes mit Schloss zeigen',
+    'access.showLocked.desc':
+        'Bereiche, Tabs und Widgets, die ein Benutzer nicht sehen darf, erscheinen mit Schloss und dem Hinweis „Keine Berechtigung“, statt zu fehlen. Dann sieht jeder ihren Namen und ihr Symbol, den Inhalt weiterhin nicht.',
+    'access.showLocked.failed': 'Die Einstellung konnte nicht gespeichert werden.',
     'access.pane.overview': 'Übersicht',
     'access.overview.title': 'Wo ist was eingeschränkt?',
     'access.overview.hint':

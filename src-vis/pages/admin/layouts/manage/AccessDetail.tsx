@@ -145,6 +145,7 @@ export function AccessDetail() {
     // Which protection runs (#1091) and who this page is logged in as in ioBroker.
     const [mode, setMode] = useState<AccessMode | null>(null);
     const [login, setLogin] = useState<{ user: string | null; admin: boolean }>({ user: null, admin: false });
+    const [showLocked, setShowLocked] = useState(false);
     useEffect(() => {
         const token = adminToken();
         if (!token) return;
@@ -152,6 +153,7 @@ export function AccessDetail() {
             if (!res) return;
             setMode(res.mode);
             setLogin(res.login);
+            setShowLocked(res.showLocked);
         });
     }, []);
 
@@ -233,7 +235,13 @@ export function AccessDetail() {
 
     return (
         <div className="space-y-3" data-testid="access-detail">
-            <AccessModeCard mode={mode} login={login} onChange={setMode} />
+            <AccessModeCard
+                mode={mode}
+                login={login}
+                onChange={setMode}
+                showLocked={showLocked}
+                onShowLocked={setShowLocked}
+            />
 
             <div className="grid grid-cols-1 md:grid-cols-[240px_1fr] gap-4">
                 <CollapsibleRail

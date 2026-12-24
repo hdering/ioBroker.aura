@@ -444,6 +444,8 @@ Wer was sieht:
 - Ein Tab in einem eingeschränkten Bereich ist nur für die sichtbar, die den Bereich sehen. Er kann den Kreis weiter einengen, aber nicht erweitern.
 - Mit zusätzlicher PIN öffnet sich ein Bereich oder Tab erst nach der PIN. Wer ihn nicht sehen darf, kann ihn auch mit der richtigen PIN nicht öffnen.
 
+**Gesperrtes mit Schloss zeigen:** Unter **Zugriffsschutz › Schutz über** (nur in den Modi **Nur ioBroker-Benutzer** und **Beides**). Aus (Standard): Was ein Benutzer nicht sehen darf, fehlt bei ihm ganz. An: Bereiche und Tabs stehen mit Schloss im Menü und in der Tab-Leiste, beim Öffnen erscheint „Keine Berechtigung“ mit dem Namen, mit dem man angemeldet ist; ein Widget wird an seinem Platz zur Kachel mit Schloss und seinem Titel. Den Inhalt bekommt der Benutzer weiter nicht, Name, Symbol und Widget-Titel sieht dann aber jeder.
+
 **Einzelne Widgets:** Im Widget-Menü unter **Zugriffsschutz › Sichtbar für** lässt sich ein Widget auf Benutzer und Gruppen beschränken (nur in den Modi **Nur ioBroker-Benutzer** und **Beides**). Das geht für Widgets direkt im Tab, nicht in Gruppen oder Popups. Wer es nicht sehen darf, bekommt das Widget gar nicht; sein Platz bleibt im Raster frei. Die Übersicht **Sichtbar für** zeigt solche Widgets unter ihrem Tab.
 
 **Start-Layout:** gilt nur, wenn die Adresse kein Layout nennt (also `…/aura/`). Ein Gerät mit fester Adresse, etwa das Lesezeichen eines Wandtablets, oder ein Befehl über `navigate.target` geht vor. Hat der Benutzer selbst kein Start-Layout, gilt das der ersten seiner Gruppen, die eines hat.

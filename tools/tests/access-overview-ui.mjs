@@ -147,6 +147,13 @@ try {
     const card = page.locator('[data-testid="access-overview"]');
     await card.waitFor({ timeout: 10000 });
     check('the overview is the first part shown', true);
+    await page.waitForTimeout(300);
+    const lockToggle = await page.locator('[data-aura-show-locked]').count();
+    check(
+        '„Gesperrtes mit Schloss zeigen“ only where rules apply',
+        MODE === 'pin' ? lockToggle === 0 : lockToggle === 1,
+    );
+    if (process.env.SHOT3) await page.locator('[data-testid="access-detail"]').screenshot({ path: process.env.SHOT3 });
     await page.waitForTimeout(500);
 
     const ids = await card

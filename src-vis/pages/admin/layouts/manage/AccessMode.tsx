@@ -10,7 +10,8 @@
 import { useState } from 'react';
 import { KeyRound, ShieldCheck, Users } from 'lucide-react';
 import { adminToken, loadAdminStatus, useAuthStore } from '../../../../store/authStore';
-import { accessModeSave, type AccessMode } from '../../../../utils/pinApi';
+import { accessModeSave, accessShowLockedSave, type AccessMode } from '../../../../utils/pinApi';
+import { Toggle } from '../shared/SettingControls';
 import { useT } from '../../../../i18n';
 import { Btn } from './pieces';
 
@@ -24,13 +25,26 @@ export function AccessModeCard({
     mode,
     login,
     onChange,
+    showLocked,
+    onShowLocked,
 }: {
     /** null while the adapter has not answered. */
     mode: AccessMode | null;
     login: { user: string | null; admin: boolean };
     onChange: (mode: AccessMode) => void;
+    /** Restricted views drawn with a padlock instead of left out. */
+    showLocked: boolean;
+    onShowLocked: (value: boolean) => void;
 }) {
     const t = useT();
+    const [lockErr, setLockErr] = useState(false);
+    const saveShowLocked = async (value: boolean) => {
+        setLockErr(false);
+        const token = adminToken();
+        const saved = token ? await accessShowLockedSave(token, value) : null;
+        if (saved === null) setLockErr(true);
+        else onShowLocked(saved);
+    };
     const [confirming, setConfirming] = useState(false);
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
@@ -118,6 +132,24 @@ export function AccessModeCard({
                 <p className="text-xs" style={{ color: 'var(--text-secondary)' }} data-aura-access-mode-now>
                     {t(`access.mode.${mode}.now`)}
                 </p>
+            )}
+            {mode && mode !== 'pin' && (
+                <div className="flex items-start gap-3 pt-1" data-aura-show-locked>
+                    <Toggle value={showLocked} onChange={(v) => void saveShowLocked(v)} />
+                    <div className="min-w-0">
+                        <p className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
+                            {t('access.showLocked.label')}
+                        </p>
+                        <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+                            {t('access.showLocked.desc')}
+                        </p>
+                        {lockErr && (
+                            <p className="text-xs" style={{ color: 'var(--accent-red)' }}>
+                                {t('access.showLocked.failed')}
+                            </p>
+                        )}
+                    </div>
+                </div>
             )}
             {!login.admin && mode !== 'iobroker' && (
                 <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>

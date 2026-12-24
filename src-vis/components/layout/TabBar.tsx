@@ -211,6 +211,8 @@ export function TabBar({
     const unlockedPins = usePinStore((s) => s.unlocked);
     const allLayouts = useDashboardStore((s) => s.layouts);
     const tabLocked = (tab: Tab): boolean => {
+        // Shown with a padlock, no permission (#1091).
+        if (tab.accessLocked) return true;
         // A linked tab (#896) is locked by its original's section or tab PIN.
         const src = tab.link ? findLinkSource(allLayouts, tab.link) : undefined;
         if (src) {

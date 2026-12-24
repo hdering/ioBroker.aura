@@ -63,6 +63,7 @@ interface ApiJson {
     settings?: AccessSettings;
     rules?: Record<string, { users: string[]; groups: string[] } | null>;
     mode?: string;
+    showLocked?: boolean;
     passwordLogin?: boolean;
     iobrokerLogin?: boolean;
     iobrokerUser?: string | null;
@@ -316,6 +317,8 @@ export async function accessAdminRead(token: string): Promise<{
     principals: AccessPrincipals;
     settings: AccessSettings;
     mode: AccessMode;
+    /** Restricted views drawn with a padlock instead of left out. */
+    showLocked: boolean;
     /** The ioBroker login of this page: "ioBroker users only" needs an administrator. */
     login: { user: string | null; admin: boolean };
 } | null> {
@@ -325,6 +328,7 @@ export async function accessAdminRead(token: string): Promise<{
         principals: json.principals,
         settings: json.settings ?? {},
         mode: asMode(json.mode),
+        showLocked: json.showLocked === true,
         login: { user: json.login?.user ?? null, admin: json.login?.admin === true },
     };
 }
@@ -341,6 +345,12 @@ export async function accessModeSave(token: string, mode: AccessMode): Promise<A
     if (status === 409) return { ok: false, reason: 'login' };
     if (status === 401) return { ok: false, reason: 'expired' };
     return { ok: false, reason: 'error' };
+}
+
+/** Draw what a viewer may not see with a padlock; the stored value, or null on failure. */
+export async function accessShowLockedSave(token: string, value: boolean): Promise<boolean | null> {
+    const { status, json } = await request('POST', 'access/show-locked', { body: { value }, token });
+    return status === 200 ? json?.showLocked === true : null;
 }
 
 export async function accessSettingsSave(token: string, settings: AccessSettings): Promise<AccessSettings | null> {

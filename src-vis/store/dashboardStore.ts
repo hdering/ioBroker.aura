@@ -313,6 +313,7 @@ export interface Tab {
     pinCode?: string; // id of the named PIN (vault `codes`) this view uses - no secret, only the id
     access?: AccessRule; // only these ioBroker users/groups see the tab (#1091); enforced by the adapter
     accessProtected?: boolean; // adapter marker on a stub whose content only some users get (#1091)
+    accessLocked?: boolean; // stub drawn with a padlock and „no permission“ (adapter option accessShowLocked)
     idleReturnExempt?: boolean; // never left automatically by the idle-return timer (#638)
     /** Background image behind this tab's widgets; unset = the section's, then the layout's (#442). */
     backgroundImage?: BackgroundImage;
@@ -367,6 +368,7 @@ export interface Section {
     pinCode?: string; // id of the named PIN (vault `codes`) this view uses - no secret, only the id
     access?: AccessRule; // only these ioBroker users/groups see the section (#1091); enforced by the adapter
     accessProtected?: boolean; // adapter marker on a stub whose content only some users get (#1091)
+    accessLocked?: boolean; // stub drawn with a padlock and „no permission“ (adapter option accessShowLocked)
     settings?: LayoutSettings; // per-section content overrides (undefined = inherit)
     /** Background image for every tab of the section that sets none itself; unset = the layout's (#442). */
     backgroundImage?: BackgroundImage;
@@ -1747,8 +1749,10 @@ export function resolveView(
     }
     // A section this viewer may not see (#1091) is an empty stub — never the one to land on.
     const visible = layout.sections.filter((sec) => !sec.accessProtected);
+    // One shown with a padlock may be opened by its URL: it says „no permission“.
+    const named = layout.sections.filter((sec) => !sec.accessProtected || sec.accessLocked);
     const section =
-        (secSlug ? visible.find((sec) => sec.slug === secSlug) : undefined) ??
+        (secSlug ? named.find((sec) => sec.slug === secSlug) : undefined) ??
         visible.find((sec) => sec.id === layout!.defaultSectionId) ??
         visible[0] ??
         layout.sections[0];

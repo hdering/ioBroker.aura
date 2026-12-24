@@ -827,7 +827,7 @@ export function Dashboard({
                                                 const isActive = tab.id === activeTabId;
                                                 const tabWidgets = (tab.widgets ?? []).filter(
                                                     (w) =>
-                                                        !w.accessProtected &&
+                                                        (!w.accessProtected || w.accessLocked) &&
                                                         !reflowHiddenIds.has(rid(w.id)) &&
                                                         !fillTabIds.has(w.id),
                                                 );
@@ -1100,8 +1100,11 @@ export function Dashboard({
                                             // Columns, width and stretch of THIS tab's grid — the section's unless
                                             // every tab fills the width on its own (#1095).
                                             const tabGrid = gridColsFor(tab);
-                                            // A widget this viewer may not see (#1091) is only its stub: never drawn.
-                                            const tabWidgets = (tab.widgets ?? []).filter((w) => !w.accessProtected);
+                                            // A widget this viewer may not see (#1091) is only its stub: never drawn,
+                                            // unless the admin chose to show it with a padlock (accessLocked).
+                                            const tabWidgets = (tab.widgets ?? []).filter(
+                                                (w) => !w.accessProtected || w.accessLocked,
+                                            );
                                             // Exclude the fillTab widget from the grid — it is rendered as an absolute overlay above
                                             const tabGridWidgets = tabWidgets.filter(
                                                 (w) => !reflowHiddenIds.has(rid(w.id)) && !fillTabIds.has(w.id),

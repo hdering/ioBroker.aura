@@ -306,6 +306,7 @@ function drawerTabLocked(
         const gate = hasPin(src.section) ? src.section : hasPin(src.tab) ? src.tab : null;
         return !!gate && showsPinLock(gate) && !!pendingPinTarget(src.section, src.tab, (k) => k in unlocked);
     }
+    if (tab.accessLocked) return true;
     return hasPin(tab) && showsPinLock(tab) && !(tabPinKey(section.id, tab.id) in unlocked);
 }
 
@@ -531,7 +532,8 @@ export function LayoutDrawer({
     // with `pinHideLock` keep the gate but drop the badge (#692).
     const unlockedPins = usePinStore((s) => s.unlocked);
     const sectionLocked = (section: Section): boolean =>
-        hasPin(section) && showsPinLock(section) && !(sectionPinKey(section.id) in unlockedPins);
+        section.accessLocked === true ||
+        (hasPin(section) && showsPinLock(section) && !(sectionPinKey(section.id) in unlockedPins));
 
     const goToSection = (section: Section) => {
         setOpen(false);

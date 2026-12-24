@@ -75,6 +75,7 @@ const { createSecurityApi } = require('./lib/security/apiHandler');
 const {
     needsAccessSplit,
     splitAccess,
+    showLockedOf,
     inflateAccess,
     entryAsConfig,
     ADMIN_GROUP,
@@ -1942,7 +1943,8 @@ class Aura extends utils.Adapter {
         });
         try {
             const st = await this.getStateAsync('config.dashboard');
-            if (st && st.val) await this._enforcePinVault(st);
+            // Forced: stubs written before „show with a padlock“ changed follow it now.
+            if (st && st.val) await this._enforcePinVault(st, { force: true });
             // Views stored before PINs had names get one now (old links become shared PINs).
             await this._syncPinCodes();
         } catch (e) {
@@ -1979,7 +1981,9 @@ class Aura extends utils.Adapter {
     async _reapplyAccessMode() {
         try {
             const st = await this.getStateAsync('config.dashboard');
-            if (st && st.val) await this._enforcePinVault(st);
+            // Forced: the stubs are rebuilt even when nothing else changed, so
+            // „show with a padlock“ reaches the views that are already split.
+            if (st && st.val) await this._enforcePinVault(st, { force: true });
         } catch (e) {
             this.log.warn(`aura: could not apply the access mode: ${e.message}`);
         }
@@ -1990,7 +1994,7 @@ class Aura extends utils.Adapter {
      * the protected sections/tabs into the vault and write the redacted copy back.
      * A no-op once the config is already redacted — that is the re-entrancy guard.
      */
-    async _enforcePinVault(state) {
+    async _enforcePinVault(state, opts = {}) {
         if (!this.vault || !state || state.val == null) return;
         let parsed;
         try {
@@ -2002,6 +2006,8 @@ class Aura extends utils.Adapter {
         // work on the inner config and re-wrap the redacted copy the same way.
         const { config, wrapped } = readStateConfig(parsed);
         if (!config) return;
+        // The split works in place: what the state held, before it.
+        const unchanged = JSON.stringify(parsed);
         const data = this.vault.load();
         const pinWork = hasPlaintextPin(config);
         // Visibility per user (#1091): a node with a rule, or an entry whose stub is gone.
@@ -2009,7 +2015,7 @@ class Aura extends utils.Adapter {
         // goes back into the config, the rules stay on the nodes for a later switch.
         const usersOn = accessModeOf(data) !== 'pin';
         const held = Object.keys(data.access || {}).length > 0;
-        const accessWork = usersOn ? needsAccessSplit(config, data.access || {}) : held;
+        const accessWork = usersOn ? (opts.force && held) || needsAccessSplit(config, data.access || {}) : held;
         if (!pinWork && !accessWork) return; // already clean → nothing to do
 
         // Work on the whole dashboard: a restricted view that arrives as its stub
@@ -2023,7 +2029,10 @@ class Aura extends utils.Adapter {
         else data.access = {};
         this.vault.save(data);
         const outValue = writeStateConfig(parsed, publicConfig, wrapped);
-        await this.setStateAsync('config.dashboard', { val: JSON.stringify(outValue), ack: true });
+        const out = JSON.stringify(outValue);
+        // A forced pass that changed nothing writes nothing: no reload in every browser.
+        if (out === unchanged) return;
+        await this.setStateAsync('config.dashboard', { val: out, ack: true });
         this.log.debug(
             `aura: config.dashboard redacted — ${Object.keys(data.sections || {}).length} protected view(s), ` +
                 `${Object.keys(data.access || {}).length} restricted view(s) held server-side`,
@@ -2088,7 +2097,7 @@ class Aura extends utils.Adapter {
      * @param {object} data the loaded vault, changed in place
      */
     _splitAccessInto(publicConfig, data) {
-        const { entries, lost } = splitAccess(publicConfig, data.access || {});
+        const { entries, lost } = splitAccess(publicConfig, data.access || {}, { showLocked: showLockedOf(data) });
         if (lost.length) {
             this.log.warn(
                 `aura: ${lost.length} restricted view(s) arrived as an empty stub with no stored content — removed: ${lost.join(', ')}`,

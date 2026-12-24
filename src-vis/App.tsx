@@ -80,6 +80,7 @@ import { baseDpId } from './utils/dpRef';
 import { initPerfMetrics, setPerfTracking, reportBackendPing } from './utils/perfMetrics';
 import { setBreakdownTracking, recordBackendCall } from './utils/perfBreakdown';
 import { PinPrompt } from './components/common/PinPrompt';
+import { NoAccessView } from './components/common/NoAccess';
 import { ActionPinHost } from './components/common/ActionPinHost';
 import { useActionPinStore } from './store/actionPinStore';
 import { usePinStore, unlockedReader } from './store/pinStore';
@@ -1296,6 +1297,14 @@ export default function App() {
             : null;
     }, [shotEditMode, section, activeTab, linkSrc, isPinUnlocked]);
     const pinTarget = pinGate?.target ?? null;
+    // A view this viewer may not see, shown with a padlock (#1091): nothing to
+    // unlock, only the notice in place of the content.
+    const noAccess = useMemo(() => {
+        if (shotEditMode || pinTarget) return null;
+        if (section?.accessLocked) return { scope: 'section' as const, name: section.name };
+        if (activeTab?.accessLocked) return { scope: 'tab' as const, name: activeTab.name };
+        return null;
+    }, [shotEditMode, pinTarget, section, activeTab]);
     const pageBgImage = pinTarget ? undefined : tabBgImage(layout, section, activeTab);
 
     // Content the server handed back after a successful unlock (RAM-only). Merged
@@ -1387,16 +1396,26 @@ export default function App() {
         const ids = section && !keptSectionIds.includes(section.id) ? [...keptSectionIds, section.id] : keptSectionIds;
         return ids.flatMap((id) => {
             if (section && id === section.id) {
-                return pinTarget ? [] : [{ id, tabs: effectiveTabs, activeTabId, active: true }];
+                return pinTarget || noAccess ? [] : [{ id, tabs: effectiveTabs, activeTabId, active: true }];
             }
             const sec = layout.sections.find((s) => s.id === id);
-            if (!sec || pendingPinTarget(sec, undefined, isPinUnlocked)) return [];
+            if (!sec || sec.accessLocked || pendingPinTarget(sec, undefined, isPinUnlocked)) return [];
             const secTabs = tabsOfSection(sec);
             const last = lastTabBySectionRef.current.get(id);
             const tabId = secTabs.some((t) => t.id === last) ? last! : (secTabs[0]?.id ?? '');
             return [{ id, tabs: secTabs, activeTabId: tabId, active: false }];
         });
-    }, [layout, section, keptSectionIds, pinTarget, effectiveTabs, activeTabId, isPinUnlocked, tabsOfSection]);
+    }, [
+        layout,
+        section,
+        keptSectionIds,
+        pinTarget,
+        noAccess,
+        effectiveTabs,
+        activeTabId,
+        isPinUnlocked,
+        tabsOfSection,
+    ]);
 
     // Verify a code server-side (production) or fall back to the client-side match
     // when the config still carries a plaintext PIN (dev server with no adapter, or
@@ -1497,7 +1516,7 @@ export default function App() {
     // already give away what is behind the lock. The bar itself stays as long as
     // it carries something else (the section-menu hamburger, clock/text items),
     // so the viewer is never stranded on the prompt.
-    const sectionLocked = pinTarget?.scope === 'section';
+    const sectionLocked = pinTarget?.scope === 'section' || noAccess?.scope === 'section';
 
     const pinEscape = useMemo(
         () =>
@@ -1931,6 +1950,7 @@ export default function App() {
                                     onCancel={pinEscape ? () => goToView(pinEscape) : undefined}
                                 />
                             )}
+                            {noAccess && <NoAccessView scope={noAccess.scope} name={noAccess.name} />}
                             <FocusedWidgetContext.Provider value={focusWidgetId}>
                                 <BootLoadingContext.Provider value={bootLoading}>
                                     {/* One dashboard per visited section, in one keyed list so

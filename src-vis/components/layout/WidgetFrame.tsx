@@ -85,6 +85,7 @@ import { useActionPinStore } from '../../store/actionPinStore';
 import { grantOpen, readActionPin } from '../../utils/actionPin';
 import { ActionPinEditor } from '../config/ActionPinEditor';
 import { LockedWidgetTile } from '../common/LockedWidgetTile';
+import { NoAccessTile } from '../common/NoAccess';
 import { useUnlockContentStore } from '../../store/unlockContentStore';
 import { hasPin, widgetPinKey } from '../../utils/pinLock';
 import { exportWidget } from '../../utils/widgetExportImport';
@@ -23647,6 +23648,12 @@ const WIDGET_PLACE_FIELDS = [
  * (no admin session) stays a tile, see LockedWidgetTile.
  */
 function WidgetFrameGate(props: WidgetFrameProps) {
+    // A widget this viewer may not see, shown with a padlock (#1091).
+    if (props.config.accessProtected && !props.editMode) return <NoAccessTile config={props.config} />;
+    return <WidgetFramePinGate {...props} />;
+}
+
+function WidgetFramePinGate(props: WidgetFrameProps) {
     const stub = props.config;
     const key = stub.pinProtected ? widgetPinKey(stub.id) : '';
     const entry = useUnlockContentStore((s) => (key ? s.content[key] : undefined));

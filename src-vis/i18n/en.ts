@@ -1071,6 +1071,15 @@ export const en: Record<TranslationKey, string> = {
         'In the mode "ioBroker users only" the PINs on sections, tabs and widgets do not apply: every signed-in user who may see a view opens it without a PIN. The PINs stay stored. Action PINs still apply.',
     'access.mode.usersInactive':
         'Visibility, start layout and read-only per ioBroker user do not apply in the mode "PIN only". Choose "ioBroker users only" or "Both" above to set them.',
+    'noAccess.title': 'No permission',
+    'noAccess.section': 'This section is not shared with you.',
+    'noAccess.tab': 'This tab is not shared with you.',
+    'noAccess.as': 'Signed in as "{user}".',
+    'noAccess.anonymous': 'You are not signed in.',
+    'access.showLocked.label': 'Show locked items with a padlock',
+    'access.showLocked.desc':
+        'Sections, tabs and widgets a user may not see appear with a padlock and "No permission" instead of being left out. Everybody then sees their name and icon, still not their content.',
+    'access.showLocked.failed': 'The setting could not be saved.',
     'access.pane.overview': 'Overview',
     'access.overview.title': 'What is restricted where?',
     'access.overview.hint':

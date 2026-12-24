@@ -84,6 +84,90 @@ function sample() {
     ok(acc.allowed({ users: ['x'] }, admin), 'admin sees everything');
 }
 
+// ── shown with a padlock (accessShowLocked) ───────────────────────────────────
+{
+    ok(!acc.showLockedOf({}) && acc.showLockedOf({ accessShowLocked: true }), 'option off by default');
+    const cfg = sample();
+    cfg.layouts[0].sections[1].tabs[0].widgets.push({
+        id: 'wCam',
+        type: 'camera',
+        title: 'Kamera',
+        datapoint: 'cam.0.url',
+        gridPos: { x: 1, y: 2, w: 3, h: 4 },
+        access: { users: ['mama'] },
+    });
+    const { entries } = acc.splitAccess(cfg, {}, { showLocked: true });
+    ok(Object.keys(entries).length === 3, 'section, tab and widget taken out');
+    const sStub = cfg.layouts[0].sections[0];
+    ok(
+        sStub.accessProtected &&
+            sStub.accessLocked &&
+            !sStub.hidden &&
+            sStub.name === 'Alarm' &&
+            sStub.slug === 'alarm',
+        'section stub shown: name and slug, not hidden',
+    );
+    ok(
+        sStub.tabs.length === 1 &&
+            sStub.tabs[0].accessLocked &&
+            sStub.tabs[0].name === 'Anlage' &&
+            !sStub.tabs[0].widgets.length,
+        'its tabs as shown stubs without widgets',
+    );
+    const tStub = cfg.layouts[0].sections[1].tabs[1];
+    ok(
+        tStub.accessLocked && !tStub.hidden && !tStub.disabled && tStub.name === 'Keller' && !tStub.widgets.length,
+        'tab stub shown',
+    );
+    const wStub = cfg.layouts[0].sections[1].tabs[0].widgets[1];
+    ok(
+        wStub.accessLocked && wStub.title === 'Kamera' && wStub.datapoint === '' && wStub.gridPos.w === 3,
+        'widget stub keeps title and place, no datapoint',
+    );
+    const pub = JSON.stringify(cfg);
+    ok(!pub.includes('wAlarm') && !pub.includes('cam.0.url') && !pub.includes('eltern'), 'still no content or rule');
+    // A shown stub coming back keeps its entry.
+    const again = acc.splitAccess(clone(cfg), entries, { showLocked: true });
+    ok(Object.keys(again.entries).length === 3 && !again.lost.length, 'shown stubs keep their entries');
+    // Rebuilt without the option: anonymous again.
+    const full = acc.inflateAccess(cfg, entries);
+    acc.splitAccess(full, entries, {});
+    ok(
+        full.layouts[0].sections[0].hidden &&
+            full.layouts[0].sections[0].name === '' &&
+            !full.layouts[0].sections[0].accessLocked,
+        'off again: anonymous stub',
+    );
+    // Inside a section the viewer may see, a tab they may not: shown stub.
+    const nested = {
+        sec: {
+            scope: 'section',
+            access: { groups: ['eltern', 'kinder'] },
+            node: {
+                id: 'sec',
+                tabs: [
+                    {
+                        id: 't1',
+                        name: 'Offen',
+                        widgets: [{ id: 'w1', type: 'value', title: 'Geheim', access: { users: ['mama'] } }],
+                    },
+                    {
+                        id: 't2',
+                        name: 'Eltern',
+                        access: { groups: ['eltern'] },
+                        widgets: [{ id: 'w2', type: 'value' }],
+                    },
+                ],
+            },
+        },
+    };
+    const v = acc.viewContent(nested, kind, { showLocked: true }).sec;
+    ok(v.tabs[1].accessLocked && v.tabs[1].name === 'Eltern' && !v.tabs[1].widgets.length, 'inner tab shown locked');
+    ok(v.tabs[0].widgets[0].accessLocked && v.tabs[0].widgets[0].title === 'Geheim', 'inner widget shown locked');
+    const h = acc.viewContent(nested, kind).sec;
+    ok(h.tabs[1].hidden && !h.tabs[1].accessLocked && h.tabs[0].widgets[0].title === '', 'without the option hidden');
+}
+
 // ── split ────────────────────────────────────────────────────────────────────
 {
     const cfg = sample();
@@ -427,6 +511,16 @@ try {
     r = await call('POST', 'pin/open', { body: { key: 'section:sAlarm' } });
     ok(r.status === 401, 'pin/open needs a login');
 
+    r = await call('POST', 'access/show-locked', { body: { value: true } });
+    ok(r.status === 401, 'show-locked needs the admin');
+    r = await call('POST', 'access/show-locked', { token: loginTok, body: { value: 'yes' } });
+    ok(r.status === 400, 'show-locked wants a boolean');
+    r = await call('POST', 'access/show-locked', { token: loginTok, body: { value: true } });
+    ok(r.status === 200 && vault.load().accessShowLocked === true, 'show-locked stored');
+    r = await call('GET', 'access/admin', { token: loginTok });
+    ok(r.json.showLocked === true, 'access/admin reports show-locked');
+    r = await call('POST', 'access/show-locked', { token: loginTok, body: { value: false } });
+    ok(r.status === 200 && vault.load().accessShowLocked === undefined, 'show-locked off removes the flag');
     r = await call('POST', 'access/mode', { token: loginTok, body: { mode: 'pin' } });
     ok(r.status === 200 && vault.load().accessMode === 'pin', 'switched to "PIN only"');
     r = await call('POST', 'pin/open', { user: 'mama', body: { key: 'section:sAlarm' } });
