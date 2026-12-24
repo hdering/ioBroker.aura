@@ -7,7 +7,7 @@
 // config and goes out with the normal „Speichern“.
 
 import { useEffect, useMemo, useState } from 'react';
-import { KeyRound, Layers, LayoutGrid, Plus, Trash2, Eye, Users } from 'lucide-react';
+import { KeyRound, Layers, LayoutGrid, Plus, Trash2, Eye, Users, ListChecks } from 'lucide-react';
 import { ScopeRow } from '../shared/ScopeRow';
 import { CollapsibleRail } from '../shared/CollapsibleRail';
 import { useDashboardStore, type DashboardLayout } from '../../../../store/dashboardStore';
@@ -26,6 +26,7 @@ import { AccessModeCard } from './AccessMode';
 import { adminToken } from '../../../../store/authStore';
 import { accessAdminRead, type AccessMode } from '../../../../utils/pinApi';
 import { AccessUsersCards } from './AccessUsers';
+import { OverviewCard } from './AccessOverview';
 
 interface ViewRef {
     layoutId: string;
@@ -130,8 +131,8 @@ const CLEAR_PIN: Partial<PinProtected> = {
     pinCode: undefined,
 };
 
-type AccessPane = 'codes' | 'views' | 'widgets' | 'users' | 'visibility';
-const PANES: AccessPane[] = ['codes', 'views', 'widgets', 'users', 'visibility'];
+type AccessPane = 'overview' | 'codes' | 'views' | 'widgets' | 'users' | 'visibility';
+const PANES: AccessPane[] = ['overview', 'codes', 'views', 'widgets', 'users', 'visibility'];
 /** The open part survives a reload of the page, not the browser session. */
 const PANE_KEY = 'aura-access-pane';
 
@@ -179,7 +180,7 @@ export function AccessDetail() {
         } catch {
             /* storage blocked */
         }
-        return 'codes';
+        return 'overview';
     });
     const choose = (p: AccessPane) => {
         setPane(p);
@@ -189,7 +190,14 @@ export function AccessDetail() {
             /* storage blocked */
         }
     };
-    const panes: { id: AccessPane; label: string; icon: typeof KeyRound; off: boolean; group: 'pin' | 'users' }[] = [
+    const panes: {
+        id: AccessPane;
+        label: string;
+        icon: typeof KeyRound;
+        off: boolean;
+        group: 'top' | 'pin' | 'users';
+    }[] = [
+        { id: 'overview', label: t('access.pane.overview'), icon: ListChecks, off: false, group: 'top' },
         { id: 'codes', label: t('access.pane.codes'), icon: KeyRound, off: false, group: 'pin' },
         { id: 'views', label: t('access.pane.views'), icon: Layers, off: pinsOff, group: 'pin' },
         { id: 'widgets', label: t('access.pane.widgets'), icon: LayoutGrid, off: false, group: 'pin' },
@@ -238,6 +246,7 @@ export function AccessDetail() {
                         </>
                     }
                 >
+                    {panes.filter((p) => p.group === 'top').map(paneRow)}
                     {railHeading(t('access.rail.pins'))}
                     {panes.filter((p) => p.group === 'pin').map(paneRow)}
                     {railHeading(t('access.rail.users'))}
@@ -276,6 +285,15 @@ export function AccessDetail() {
                         style={off ? { opacity: 0.45, filter: 'grayscale(1)' } : undefined}
                         aria-disabled={off || undefined}
                     >
+                        {pane === 'overview' && (
+                            <OverviewCard
+                                layouts={layouts}
+                                groupDefs={groupDefs}
+                                popups={popups}
+                                mode={mode}
+                                onOpen={choose}
+                            />
+                        )}
                         {pane === 'codes' && <CodesCard usage={usage} />}
                         {pane === 'views' && (
                             <Card

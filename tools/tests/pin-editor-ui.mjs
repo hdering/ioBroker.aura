@@ -321,6 +321,8 @@ try {
         location.hash = '#/admin/access';
     });
     await page.locator('[data-testid="access-detail"]').waitFor({ timeout: 10000 });
+    // The page opens on „Übersicht“; the named PINs are their own part.
+    await page.locator('[data-aura-access-pane="codes"] button').click();
     const kids = page.locator('[data-testid="access-code-pc_kids"]');
     await kids.waitFor({ timeout: 5000 });
     check('the overview lists the PIN with the views that use it', (await kids.innerText()).includes('Gesperrt'));
@@ -348,10 +350,12 @@ try {
         pinCode: 'pc_guest',
         widgets: 1,
     });
+    await page.locator('[data-aura-access-pane="codes"] button').click();
     check(
         '… and the PIN list follows at once',
         (await page.locator('[data-testid="access-code-pc_guest"]').innerText()).includes('Frei'),
     );
+    await page.locator('[data-aura-access-pane="views"] button').click();
     await row.locator('.aura-pin-remove').click();
     await page.waitForTimeout(200);
     eq('… and takes it away again', await tabState('tFree'), { widgets: 1 });
