@@ -24,7 +24,7 @@ import { layoutIconNode, sectionIconNode } from './LayoutTree';
 import { WidgetsCard, eachWidget } from './AccessWidgets';
 import { AccessModeCard } from './AccessMode';
 import { adminToken } from '../../../../store/authStore';
-import { accessAdminRead, type AccessMode } from '../../../../utils/pinApi';
+import { accessAdminRead, type AccessMode, type WebLogin } from '../../../../utils/pinApi';
 import { AccessUsersCards } from './AccessUsers';
 import { OverviewCard } from './AccessOverview';
 
@@ -146,6 +146,7 @@ export function AccessDetail() {
     const [mode, setMode] = useState<AccessMode | null>(null);
     const [login, setLogin] = useState<{ user: string | null; admin: boolean }>({ user: null, admin: false });
     const [showLocked, setShowLocked] = useState(false);
+    const [web, setWeb] = useState<WebLogin | null>(null);
     useEffect(() => {
         const token = adminToken();
         if (!token) return;
@@ -154,6 +155,7 @@ export function AccessDetail() {
             setMode(res.mode);
             setLogin(res.login);
             setShowLocked(res.showLocked);
+            setWeb(res.web);
         });
     }, []);
 
@@ -241,6 +243,7 @@ export function AccessDetail() {
                 onChange={setMode}
                 showLocked={showLocked}
                 onShowLocked={setShowLocked}
+                web={web}
             />
 
             <div className="grid grid-cols-1 md:grid-cols-[240px_1fr] gap-4">

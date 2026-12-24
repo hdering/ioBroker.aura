@@ -70,7 +70,13 @@ await ctx.addInitScript(() => {
         if (url.endsWith('vault/codes')) return send(200, { codes: {}, views: {} });
         if (url.endsWith('/vault')) return send(200, { sections: {} });
         if (url.endsWith('access/admin'))
-            return send(200, { principals, settings: {}, mode: 'both', login: { user: 'admin', admin: true } });
+            return send(200, {
+                principals,
+                settings: {},
+                mode: 'both',
+                login: { user: 'admin', admin: true },
+                web: { instance: 'web.0', found: true, auth: false },
+            });
         return send(404, { error: 'unknown endpoint' });
     };
 });
@@ -103,6 +109,14 @@ try {
     eq('a user names its groups', await rel(users, 'user:mama'), 'Mitglied in: Eltern');
     eq('a user without group says so', await rel(users, 'user:read'), 'In keiner Gruppe');
     check('the start hint sits under the users', (await users.innerText()).includes('Das Start-Layout gilt nur'));
+    const hint = page.locator('[data-aura-web-login-hint="both"]');
+    check('a web instance without login is pointed out', (await hint.count()) === 1);
+    const hintText = await hint.innerText();
+    check(
+        'the hint names the instance, the effect and the fix',
+        hintText.includes('„web.0“') && hintText.includes('niemand') && hintText.includes('Authentifizierung'),
+        hintText,
+    );
     if (process.env.SHOT) await page.locator('[data-testid="access-detail"]').screenshot({ path: process.env.SHOT });
     eq('no page errors', pageErrors, []);
 } catch (e) {

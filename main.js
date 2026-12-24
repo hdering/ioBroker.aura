@@ -1937,6 +1937,7 @@ class Aura extends utils.Adapter {
             viewerOf: (req) => this._accessViewer(req),
             principals: () => this._accessPrincipals(),
             onAccessModeChanged: () => this._reapplyAccessMode(),
+            webLogin: () => this._webLoginInfo(),
             // One cookie per instance: cookies ignore the port, aura.0 and aura.1
             // on one host would otherwise log each other out.
             cookieName: `aura_admin_${this.instance ?? 0}`,
@@ -1945,6 +1946,7 @@ class Aura extends utils.Adapter {
             const st = await this.getStateAsync('config.dashboard');
             // Forced: stubs written before „show with a padlock“ changed follow it now.
             if (st && st.val) await this._enforcePinVault(st, { force: true });
+            await this._warnWebLogin();
             // Views stored before PINs had names get one now (old links become shared PINs).
             await this._syncPinCodes();
         } catch (e) {
@@ -1986,6 +1988,41 @@ class Aura extends utils.Adapter {
             if (st && st.val) await this._enforcePinVault(st, { force: true });
         } catch (e) {
             this.log.warn(`aura: could not apply the access mode: ${e.message}`);
+        }
+        await this._warnWebLogin();
+    }
+
+    /**
+     * The web instance AURA is served under as /aura/ and whether it asks for a
+     * login (#1091). The rules per ioBroker user only see a user behind one.
+     *
+     * @returns {Promise<{ instance: string | null, found: boolean, auth: boolean }>} what the hint needs
+     */
+    async _webLoginInfo() {
+        const id = String(this.config.webInstance || '').trim();
+        const web = id ? await this._webInstanceNative() : null;
+        return { instance: id || null, found: !!web, auth: !!(web && web.auth) };
+    }
+
+    /** Log once per start or switch when a mode with users runs without any login. */
+    async _warnWebLogin() {
+        try {
+            const mode = accessModeOf(this.vault.load());
+            if (mode === 'pin') return;
+            const w = await this._webLoginInfo();
+            if (w.auth) return;
+            const why = !w.instance
+                ? 'no web instance is set'
+                : !w.found
+                  ? `the web instance "${w.instance}" does not exist`
+                  : `the web instance "${w.instance}" has authentication off`;
+            const effect =
+                mode === 'iobroker'
+                    ? 'nobody can log into the backend - "Reset admin PIN on next start" in the instance settings switches back to "both"'
+                    : 'every viewer is anonymous, so what "visible for" restricts is shown to nobody';
+            this.log.warn(`aura: access protection "${mode}" needs an ioBroker login, but ${why}: ${effect}`);
+        } catch {
+            /* only a hint */
         }
     }
 

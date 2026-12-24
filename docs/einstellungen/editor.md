@@ -430,11 +430,13 @@ Was im gewählten Modus nicht gilt, bleibt gespeichert und gilt wieder, sobald d
 
 **Nur ioBroker-Benutzer** lässt sich nur wählen, wenn du gerade über die Web-Instanz als ioBroker-Administrator angemeldet bist. Die Anmeldeseite des Backends zeigt dann **Als … anmelden**, bzw. öffnet das Backend für einen Administrator direkt. Kommst du nicht mehr hinein, etwa weil die Anmeldung der Web-Instanz abgeschaltet wurde: in den Instanz-Einstellungen von AURA **Admin-PIN beim nächsten Start zurücksetzen**. Dann gilt wieder **Beides**, und das Backend fragt nach einem neuen Admin-PIN.
 
+**Anmeldung an der Web-Instanz:** Die Regeln je Benutzer brauchen eine Anmeldung bei ioBroker, und die gibt es nur über eine Web-Instanz mit eingeschalteter Authentifizierung. Fehlt sie (keine Web-Instanz eingetragen, Instanz nicht vorhanden oder ohne Anmeldung), zeigt **Schutz über** einen Hinweis, und in den Modi **Beides** und **Nur ioBroker-Benutzer** schreibt AURA beim Start und beim Umschalten eine Warnung ins ioBroker-Log. **Beides** bleibt trotzdem wählbar, etwa um die Regeln vorzubereiten. Ohne Anmeldung ist aber jeder Besucher anonym und sieht nichts von dem, was **Sichtbar für** einschränkt.
+
 Die Regeln stellst du ebenfalls unter **Zugriffsschutz** ein:
 
 | Karte | |
 | --- | --- |
-| Benutzer und Gruppen | Alle ioBroker-Benutzer und -Gruppen. **Start-Layout**: welches Layout beim Öffnen erscheint. **Nur lesen**: Werte sehen, aber nichts schalten. Wird sofort gespeichert |
+| Benutzer und Gruppen | Alle ioBroker-Gruppen und -Benutzer in je einer Karte; bei einer Gruppe stehen ihre Mitglieder, bei einem Benutzer seine Gruppen. **Start-Layout**: welches Layout beim Öffnen erscheint. **Nur lesen**: Werte sehen, aber nichts schalten. Wird sofort gespeichert |
 | Sichtbar für | Jeder Bereich und Tab. Ohne Auswahl sieht ihn jeder; mit Auswahl nur die genannten Benutzer und die Mitglieder der genannten Gruppen. Wird mit **Speichern** übernommen |
 
 Wer was sieht:

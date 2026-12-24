@@ -1062,6 +1062,17 @@ export const en: Record<TranslationKey, string> = {
         'PINs and ioBroker users together. Backend with the admin PIN or as ioBroker administrator.',
     'access.mode.both.now':
         'The admin PIN and ioBroker administrators open the backend. PINs on views and the rules per ioBroker user both apply.',
+    'access.web.noInstance': 'No web instance set: without one nobody logs into ioBroker.',
+    'access.web.missing': 'The web instance “{id}” does not exist: without it nobody logs into ioBroker.',
+    'access.web.noAuth': 'The web instance “{id}” asks for no login: every visitor stays anonymous.',
+    'access.web.effect.pin': '“ioBroker users only” and “Both” need a login at the web instance.',
+    'access.web.effect.both':
+        'Whatever “Visible for” restricts is then shown to nobody in the frontend, and only the admin PIN opens the backend.',
+    'access.web.effect.iobroker':
+        'Then nobody gets into the backend. “Reset admin PIN on next start” in AURA’s instance settings switches back to “Both”.',
+    'access.web.fixInstance':
+        'Choose a “Web instance (/aura/)” with authentication switched on in AURA’s instance settings.',
+    'access.web.fixAuth': 'Switch authentication on in the instance settings of {id}.',
     'access.mode.now': 'Active now:',
     'access.mode.iobNotAdmin':
         '"ioBroker users only" can only be chosen while signed in as an ioBroker administrator. You are signed in as "{user}".',

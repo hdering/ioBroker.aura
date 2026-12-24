@@ -1078,6 +1078,17 @@ export const de = {
         'PINs und ioBroker-Benutzer zusammen. Backend mit Admin-PIN oder als ioBroker-Administrator.',
     'access.mode.both.now':
         'Admin-PIN und ioBroker-Administratoren öffnen das Backend. PINs auf Ansichten und die Regeln je ioBroker-Benutzer gelten beide.',
+    'access.web.noInstance': 'Keine Web-Instanz eingetragen: ohne sie meldet sich niemand bei ioBroker an.',
+    'access.web.missing': 'Die Web-Instanz „{id}“ gibt es nicht: ohne sie meldet sich niemand bei ioBroker an.',
+    'access.web.noAuth': 'Die Web-Instanz „{id}“ fragt keine Anmeldung ab: jeder Besucher bleibt anonym.',
+    'access.web.effect.pin': '„Nur ioBroker-Benutzer“ und „Beides“ brauchen eine Anmeldung an der Web-Instanz.',
+    'access.web.effect.both':
+        'Was „Sichtbar für“ einschränkt, sieht so im Frontend niemand, und das Backend öffnet nur die Admin-PIN.',
+    'access.web.effect.iobroker':
+        'So kommt niemand ins Backend. Zurück zu „Beides“ geht es über „Admin-PIN beim nächsten Start zurücksetzen“ in den Instanz-Einstellungen von AURA.',
+    'access.web.fixInstance':
+        'In den Instanz-Einstellungen von AURA eine „Web-Instanz (/aura/)“ wählen, deren Anmeldung eingeschaltet ist.',
+    'access.web.fixAuth': 'In den Instanz-Einstellungen von {id} die Authentifizierung einschalten.',
     'access.mode.now': 'Gerade aktiv:',
     'access.mode.iobNotAdmin':
         '„Nur ioBroker-Benutzer“ kann nur wählen, wer gerade als ioBroker-Administrator angemeldet ist. Du bist als „{user}“ angemeldet.',

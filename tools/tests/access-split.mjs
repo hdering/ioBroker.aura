@@ -421,6 +421,7 @@ const api = createSecurityApi({
     // The test names the viewer in a header; main.js believes X-Aura-User only over IPC.
     viewerOf: async (req) => viewers[req.headers['x-test-user']] || null,
     principals: async () => ({ users: [{ id: 'kind', name: 'Kind', enabled: true }], groups: [] }),
+    webLogin: async () => ({ instance: 'web.0', found: true, auth: false }),
 });
 const server = http.createServer((req, res) => api.handle(req, res, new URL(req.url, 'http://localhost')));
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
@@ -519,6 +520,10 @@ try {
     ok(r.status === 200 && vault.load().accessShowLocked === true, 'show-locked stored');
     r = await call('GET', 'access/admin', { token: loginTok });
     ok(r.json.showLocked === true, 'access/admin reports show-locked');
+    ok(
+        r.json.web && r.json.web.instance === 'web.0' && r.json.web.found === true && r.json.web.auth === false,
+        'access/admin reports the web instance and its login',
+    );
     r = await call('POST', 'access/show-locked', { token: loginTok, body: { value: false } });
     ok(r.status === 200 && vault.load().accessShowLocked === undefined, 'show-locked off removes the flag');
     r = await call('POST', 'access/mode', { token: loginTok, body: { mode: 'pin' } });

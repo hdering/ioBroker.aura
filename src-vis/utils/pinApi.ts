@@ -64,6 +64,7 @@ interface ApiJson {
     rules?: Record<string, { users: string[]; groups: string[] } | null>;
     mode?: string;
     showLocked?: boolean;
+    web?: { instance?: string | null; found?: boolean; auth?: boolean } | null;
     passwordLogin?: boolean;
     iobrokerLogin?: boolean;
     iobrokerUser?: string | null;
@@ -321,6 +322,8 @@ export async function accessAdminRead(token: string): Promise<{
     showLocked: boolean;
     /** The ioBroker login of this page: "ioBroker users only" needs an administrator. */
     login: { user: string | null; admin: boolean };
+    /** The web instance of /aura/ and whether it asks for a login; null when unknown. */
+    web: WebLogin | null;
 } | null> {
     const { status, json } = await request('GET', 'access/admin', { token });
     if (status !== 200 || !json?.principals) return null;
@@ -330,7 +333,17 @@ export async function accessAdminRead(token: string): Promise<{
         mode: asMode(json.mode),
         showLocked: json.showLocked === true,
         login: { user: json.login?.user ?? null, admin: json.login?.admin === true },
+        web: json.web
+            ? { instance: json.web.instance ?? null, found: json.web.found === true, auth: json.web.auth === true }
+            : null,
     };
+}
+
+export interface WebLogin {
+    /** e.g. `web.0`; null when none is set. */
+    instance: string | null;
+    found: boolean;
+    auth: boolean;
 }
 
 export type AccessModeOutcome =

@@ -8,9 +8,9 @@
 // there; this card only shows it and switches it.
 
 import { useState } from 'react';
-import { KeyRound, ShieldCheck, Users } from 'lucide-react';
+import { AlertTriangle, KeyRound, ShieldCheck, Users } from 'lucide-react';
 import { adminToken, loadAdminStatus, useAuthStore } from '../../../../store/authStore';
-import { accessModeSave, accessShowLockedSave, type AccessMode } from '../../../../utils/pinApi';
+import { accessModeSave, accessShowLockedSave, type AccessMode, type WebLogin } from '../../../../utils/pinApi';
 import { Toggle } from '../shared/SettingControls';
 import { useT } from '../../../../i18n';
 import { Btn } from './pieces';
@@ -27,6 +27,7 @@ export function AccessModeCard({
     onChange,
     showLocked,
     onShowLocked,
+    web,
 }: {
     /** null while the adapter has not answered. */
     mode: AccessMode | null;
@@ -35,6 +36,8 @@ export function AccessModeCard({
     /** Restricted views drawn with a padlock instead of left out. */
     showLocked: boolean;
     onShowLocked: (value: boolean) => void;
+    /** The web instance of /aura/; null while unknown (no hint then). */
+    web: WebLogin | null;
 }) {
     const t = useT();
     const [lockErr, setLockErr] = useState(false);
@@ -133,6 +136,7 @@ export function AccessModeCard({
                     {t(`access.mode.${mode}.now`)}
                 </p>
             )}
+            {mode && web && !web.auth && <WebLoginHint mode={mode} web={web} />}
             {mode && mode !== 'pin' && (
                 <div className="flex items-start gap-3 pt-1" data-aura-show-locked>
                     <Toggle value={showLocked} onChange={(v) => void saveShowLocked(v)} />
@@ -181,6 +185,45 @@ export function AccessModeCard({
                     {error}
                 </p>
             )}
+        </div>
+    );
+}
+
+/**
+ * Without a login at the web instance every viewer is anonymous: the rules per
+ * ioBroker user then hide what they restrict from everybody, and „Nur
+ * ioBroker-Benutzer“ opens the backend to nobody. A hint, not a lock — the rules
+ * may well be set up before the login is switched on.
+ */
+function WebLoginHint({ mode, web }: { mode: AccessMode; web: WebLogin }) {
+    const t = useT();
+    const id = web.instance ?? '';
+    const why = !web.instance
+        ? t('access.web.noInstance')
+        : !web.found
+          ? t('access.web.missing', { id })
+          : t('access.web.noAuth', { id });
+    const fix = !web.instance || !web.found ? t('access.web.fixInstance') : t('access.web.fixAuth', { id });
+    if (mode === 'pin')
+        return (
+            <p className="text-xs" style={{ color: 'var(--text-secondary)' }} data-aura-web-login-hint="pin">
+                {why} {t('access.web.effect.pin')}
+            </p>
+        );
+    return (
+        <div
+            className="flex items-start gap-2 rounded-lg px-3 py-2 text-xs"
+            style={{
+                background: 'color-mix(in srgb, var(--accent-yellow) 12%, transparent)',
+                border: '1px solid color-mix(in srgb, var(--accent-yellow) 45%, transparent)',
+                color: 'var(--text-primary)',
+            }}
+            data-aura-web-login-hint={mode}
+        >
+            <AlertTriangle size={14} className="shrink-0 mt-px" style={{ color: 'var(--accent-yellow)' }} />
+            <p>
+                <span className="font-semibold">{why}</span> {t(`access.web.effect.${mode}`)} {fix}
+            </p>
         </div>
     );
 }

@@ -153,6 +153,7 @@ try {
         '„Gesperrtes mit Schloss zeigen“ only where rules apply',
         MODE === 'pin' ? lockToggle === 0 : lockToggle === 1,
     );
+    eq('no login hint while the web instance is unknown', await page.locator('[data-aura-web-login-hint]').count(), 0);
     if (process.env.SHOT3) await page.locator('[data-testid="access-detail"]').screenshot({ path: process.env.SHOT3 });
     await page.waitForTimeout(500);
 

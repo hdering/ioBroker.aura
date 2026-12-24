@@ -285,6 +285,43 @@ test('single widget: rule takes it out of the state; with a PIN the PIN stub is 
     assert.ok(a.vault.load().sections['widget:wSafe']);
 });
 
+test('a mode with users warns when the web instance asks for no login', async () => {
+    const { a } = makeAdapter();
+    const warned = [];
+    a.log = { info() {}, warn: (m) => warned.push(m), error() {}, debug() {} };
+    const web = { native: { port: 8082, auth: false }, common: { host: 'h' }, type: 'instance' };
+    a.getForeignObjectAsync = async (id) => (id === 'system.adapter.web.0' ? web : null);
+
+    a.config = { webInstance: 'web.0' };
+    assert.deepStrictEqual(await a._webLoginInfo(), { instance: 'web.0', found: true, auth: false });
+    await a._warnWebLogin();
+    assert.strictEqual(warned.length, 1);
+    assert.ok(warned[0].includes('"web.0" has authentication off') && warned[0].includes('anonymous'), warned[0]);
+
+    web.native.auth = true;
+    warned.length = 0;
+    await a._warnWebLogin();
+    assert.strictEqual(warned.length, 0, 'login on: no warning');
+
+    a.config = { webInstance: '' };
+    await a._warnWebLogin();
+    assert.ok(warned[0].includes('no web instance is set'), warned[0]);
+
+    const data = a.vault.load();
+    data.accessMode = 'iobroker';
+    a.vault.save(data);
+    a.config = { webInstance: 'web.9' };
+    warned.length = 0;
+    await a._warnWebLogin();
+    assert.ok(warned[0].includes('"web.9" does not exist') && warned[0].includes('backend'), warned[0]);
+
+    data.accessMode = 'pin';
+    a.vault.save(data);
+    warned.length = 0;
+    await a._warnWebLogin();
+    assert.strictEqual(warned.length, 0, 'PIN only needs no login');
+});
+
 test('web extension: client header dropped, login user forwarded', () => {
     const out = forwardHeaders({ headers: { host: 'h', 'x-aura-user': 'admin' }, socket: {}, user: 'kind' }, false);
     assert.strictEqual(out['x-aura-user'], 'kind');
