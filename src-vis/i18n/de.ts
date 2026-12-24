@@ -1091,9 +1091,20 @@ export const de = {
     'access.overview.title': 'Wo ist was eingeschränkt?',
     'access.overview.hint':
         'Alle Bereiche, Tabs und Widgets mit PIN oder „Sichtbar für“. Ein Klick auf den Namen öffnet den Teil dieser Seite, in dem die Einschränkung eingestellt wird; der Pfeil rechts öffnet die Stelle im Editor. Durchgestrichen: gilt im gewählten Modus nicht. Layouts selbst lassen sich nicht einschränken, nur ihre Bereiche und Tabs; das Start-Layout je Benutzer steht unter „Benutzer und Gruppen“.',
-    'access.overview.sections': 'Bereiche: {n}',
-    'access.overview.tabs': 'Tabs: {n}',
-    'access.overview.widgets': 'Widgets: {n}',
+    'access.overview.all': 'Alle',
+    'access.overview.sectionsF': 'Bereiche',
+    'access.overview.tabsF': 'Tabs',
+    'access.overview.widgetsF': 'Widgets',
+    'access.overview.whereAll': 'Alle Layouts',
+    'access.overview.whoAll': 'Alle Benutzer und Gruppen',
+    'access.overview.groupsLabel': 'Gruppen',
+    'access.overview.usersLabel': 'Benutzer',
+    'access.overview.reset': 'Filter zurücksetzen',
+    'access.overview.whoUserNote':
+        'Was ausdrücklich für diesen Benutzer freigegeben ist, direkt oder über eine seiner Gruppen. Uneingeschränktes sieht er ohnehin.',
+    'access.overview.whoGroupNote':
+        'Was ausdrücklich für diese Gruppe freigegeben ist. Uneingeschränktes sehen ihre Mitglieder ohnehin.',
+    'access.overview.noneFiltered': 'Mit diesem Filter ist nichts eingeschränkt.',
     'access.overview.legendView': 'PIN zum Ansehen',
     'access.overview.legendAction': 'PIN beim Bedienen',
     'access.overview.legendRule': 'Sichtbar für',

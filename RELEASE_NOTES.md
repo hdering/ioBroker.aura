@@ -20,4 +20,4 @@
 - feat: Access protection - a single widget can be limited to ioBroker users and groups (widget menu > Access protection > Visible to), kept server-side like a restricted tab (#1091)
 - fix: AURA behind the web instance with "Basic authentication" loaded but stayed offline and showed no widgets - the login now reaches the socket connection too
 - fix: A browser opening the dashboard for the first time (incognito, new tablet) shows "Loading dashboard" instead of "No widgets configured" until the configuration is there
-- feat: Access protection - new overview as the first part of the page: every section, tab and widget restricted by a view PIN, a control PIN or "Visible to", per layout with counts; what the chosen mode does not apply is struck through, a click opens the setting (#1091)
+- feat: Access protection - new overview as the first part of the page: every section, tab and widget restricted by a view PIN, a control PIN or "Visible to", per layout, filterable by kind (sections, tabs, widgets), layout and ioBroker user or group; what the chosen mode does not apply is struck through, a click opens the setting (#1091)

@@ -82,6 +82,23 @@ const LAYOUT = {
     ],
 };
 
+const LAYOUT2 = {
+    id: 'l-two',
+    name: 'Garten',
+    slug: 'garten',
+    activeSectionId: 'sec9',
+    sections: [
+        {
+            id: 'sec9',
+            name: 'Pool',
+            slug: 'pool',
+            activeTabId: 't9',
+            access: { groups: ['eltern'] },
+            tabs: [{ id: 't9', name: 'Technik', slug: 'technik', widgets: [] }],
+        },
+    ],
+};
+
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
 await ctx.addInitScript((mode) => {
@@ -122,7 +139,7 @@ page.on('pageerror', (e) => pageErrors.push(e.message));
 try {
     await page.goto(`${BASE}/?shot=1#/admin/editor`, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => !!window.__auraShot?.ready, { timeout: 40000 });
-    await page.evaluate((l) => window.__auraShot.seed({ layouts: [l] }), LAYOUT);
+    await page.evaluate((l) => window.__auraShot.seed({ layouts: l }), [LAYOUT, LAYOUT2]);
     await page.waitForTimeout(600);
     await page.evaluate(() => {
         location.hash = '#/admin/access';
@@ -134,18 +151,24 @@ try {
 
     const ids = await card
         .locator('[data-testid^="access-overview-"]')
-        .evaluateAll((els) => els.map((e) => e.getAttribute('data-testid')).filter((id) => !id.endsWith('summary')));
+        .evaluateAll((els) =>
+            els.map((e) => e.getAttribute('data-testid')).filter((id) => /^access-overview-[stw]:/.test(id)),
+        );
     eq('only restricted nodes, in dashboard order', ids, [
         'access-overview-s:sec1',
         'access-overview-t:sec1:t1',
         'access-overview-w:Wohnen › Garage:Tor',
         'access-overview-w:Wohnen › Garage:Kamera',
         'access-overview-s:sec2',
+        'access-overview-s:sec9',
     ]);
     const summary = (await card.locator('[data-testid="access-overview-summary"]').innerText()).replace(/\s+/g, ' ');
     check(
         'counts per kind',
-        summary.includes('Bereiche: 2') && summary.includes('Tabs: 1') && summary.includes('Widgets: 2'),
+        summary.includes('Alle 6') &&
+            summary.includes('Bereiche 3') &&
+            summary.includes('Tabs 1') &&
+            summary.includes('Widgets 2'),
         summary,
     );
     const row = (key) => card.locator(`[data-testid="access-overview-${key}"]`);
@@ -155,9 +178,48 @@ try {
     const offCount = await card.locator('[data-off]').count();
     if (MODE === 'both') eq('nothing struck through in „Beides“', offCount, 0);
     if (MODE === 'iobroker') eq('view PINs struck through, action PIN not', offCount, 2);
-    if (MODE === 'pin') eq('rules struck through', offCount, 2);
+    if (MODE === 'pin') eq('rules struck through', offCount, 3);
 
     if (process.env.SHOT) await card.screenshot({ path: process.env.SHOT });
+
+    // ── filters ──
+    const shownIds = () =>
+        card
+            .locator('[data-testid^="access-overview-"]')
+            .evaluateAll((els) =>
+                els.map((e) => e.getAttribute('data-testid')).filter((id) => /^access-overview-[stw]:/.test(id)),
+            );
+    await card.locator('[data-kind="widget"]').click();
+    eq('only widgets', await shownIds(), [
+        'access-overview-w:Wohnen › Garage:Tor',
+        'access-overview-w:Wohnen › Garage:Kamera',
+    ]);
+    await card.locator('[data-kind="section"]').click();
+    eq('only sections', await shownIds(), [
+        'access-overview-s:sec1',
+        'access-overview-s:sec2',
+        'access-overview-s:sec9',
+    ]);
+    await card.locator('[data-kind="all"]').click();
+    await card.locator('[data-testid="access-overview-who"]').selectOption('user:mama');
+    eq('user Mama: directly and through group Eltern', await shownIds(), [
+        'access-overview-s:sec1',
+        'access-overview-w:Wohnen › Garage:Kamera',
+        'access-overview-s:sec9',
+    ]);
+    await card.locator('[data-testid="access-overview-who"]').selectOption('user:read');
+    check('user read: nothing granted', (await card.locator('[data-testid="access-overview-empty"]').count()) === 1);
+    await card.locator('[data-testid="access-overview-who"]').selectOption('group:eltern');
+    eq('group Eltern', await shownIds(), ['access-overview-s:sec1', 'access-overview-s:sec9']);
+    await card.locator('[data-testid="access-overview-where"]').selectOption('l:l-two');
+    eq('layout filter with group Eltern', await shownIds(), ['access-overview-s:sec9']);
+    await card.getByRole('button', { name: 'Filter zurücksetzen' }).click();
+    eq('reset shows everything again', (await shownIds()).length, 6);
+    if (process.env.SHOT2) {
+        await card.locator('[data-kind="widget"]').click();
+        await card.screenshot({ path: process.env.SHOT2 });
+        await card.locator('[data-kind="all"]').click();
+    }
 
     await row('s:sec2').locator('button').first().click();
     await page.locator('[data-testid="access-views"]').waitFor({ timeout: 5000 });

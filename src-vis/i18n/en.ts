@@ -1075,9 +1075,20 @@ export const en: Record<TranslationKey, string> = {
     'access.overview.title': 'What is restricted where?',
     'access.overview.hint':
         'Every section, tab and widget with a PIN or „Visible to“. Click a name to open the part of this page where the restriction is set; the arrow on the right opens it in the editor. Struck through: does not apply in the chosen mode. Layouts themselves cannot be restricted, only their sections and tabs; the start layout per user is under „Users and groups“.',
-    'access.overview.sections': 'Sections: {n}',
-    'access.overview.tabs': 'Tabs: {n}',
-    'access.overview.widgets': 'Widgets: {n}',
+    'access.overview.all': 'All',
+    'access.overview.sectionsF': 'Sections',
+    'access.overview.tabsF': 'Tabs',
+    'access.overview.widgetsF': 'Widgets',
+    'access.overview.whereAll': 'All layouts',
+    'access.overview.whoAll': 'All users and groups',
+    'access.overview.groupsLabel': 'Groups',
+    'access.overview.usersLabel': 'Users',
+    'access.overview.reset': 'Reset filters',
+    'access.overview.whoUserNote':
+        'What is explicitly granted to this user, directly or through one of their groups. Unrestricted things they see anyway.',
+    'access.overview.whoGroupNote':
+        'What is explicitly granted to this group. Unrestricted things its members see anyway.',
+    'access.overview.noneFiltered': 'Nothing restricted with this filter.',
     'access.overview.legendView': 'PIN to view',
     'access.overview.legendAction': 'PIN to operate',
     'access.overview.legendRule': 'Visible to',

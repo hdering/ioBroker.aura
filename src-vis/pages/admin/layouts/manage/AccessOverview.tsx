@@ -4,7 +4,7 @@
 // the part of the page (or the editor) where that restriction is set. What the
 // chosen mode does not run is shown greyed out and struck through.
 
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ExternalLink, Eye, Hand, LayoutGrid, PanelTop, Users, User } from 'lucide-react';
 import type { AccessRule, DashboardLayout } from '../../../../store/dashboardStore';
@@ -17,7 +17,7 @@ import { hasAccessRule } from '../../../../utils/accessContent';
 import type { AccessMode, AccessPrincipals } from '../../../../utils/pinApi';
 import { useT, type TranslationKey } from '../../../../i18n';
 import { WIDGET_BY_TYPE } from '../../../../widgetRegistry';
-import { Card, Chip, IconBtn } from './pieces';
+import { Card, IconBtn } from './pieces';
 import { layoutIconNode, sectionIconNode } from './LayoutTree';
 import { eachWidget, widgetViewCode } from './AccessWidgets';
 import { usePrincipals } from './AccessUsers';
@@ -202,7 +202,41 @@ export function OverviewCard({
         [layouts, groupDefs, popups, t],
     );
     const all = groups.flatMap((g) => g.entries);
-    const count = (k: Kind) => all.filter((e) => e.kind === k).length;
+
+    // Filters: one kind (section, tab, widget), one layout (or popups/templates),
+    // one ioBroker user or group — a user also matches through the groups they are in.
+    const [kind, setKind] = useState<Kind | 'all'>('all');
+    const [where, setWhere] = useState('');
+    const [who, setWho] = useState('');
+    const matchesWho = (e: Entry) => {
+        if (!who) return true;
+        if (!e.rule) return false;
+        const id = who.slice(who.indexOf(':') + 1);
+        if (who.startsWith('group:')) return (e.rule.groups ?? []).includes(id);
+        if ((e.rule.users ?? []).includes(id)) return true;
+        const mine = (principals?.groups ?? []).filter((g) => g.members.includes(id)).map((g) => g.id);
+        return (e.rule.groups ?? []).some((g) => mine.includes(g));
+    };
+    const inScope = groups.filter((g) => !where || g.key === where);
+    const scoped = inScope.flatMap((g) => g.entries).filter(matchesWho);
+    const count = (k: Kind | 'all') => (k === 'all' ? scoped.length : scoped.filter((e) => e.kind === k).length);
+    const shown = inScope
+        .map((g) => ({ ...g, entries: g.entries.filter((e) => matchesWho(e) && (kind === 'all' || e.kind === kind)) }))
+        .filter((g) => g.entries.length);
+    const filtered = kind !== 'all' || !!where || !!who;
+
+    const kinds: { id: Kind | 'all'; label: string }[] = [
+        { id: 'all', label: t('access.overview.all') },
+        { id: 'section', label: t('access.overview.sectionsF') },
+        { id: 'tab', label: t('access.overview.tabsF') },
+        { id: 'widget', label: t('access.overview.widgetsF') },
+    ];
+    const selectCls = 'text-xs rounded-lg px-2 py-1 focus:outline-none max-w-[200px]';
+    const selectStyle = {
+        background: 'var(--app-bg)',
+        color: 'var(--text-primary)',
+        border: '1px solid var(--app-border)',
+    };
 
     return (
         <Card
@@ -216,15 +250,89 @@ export function OverviewCard({
                 style={{ color: 'var(--text-secondary)', borderColor: 'var(--app-border)' }}
                 data-testid="access-overview-summary"
             >
-                <Chip tone={count('section') ? 'accent' : 'neutral'}>
-                    {t('access.overview.sections', { n: String(count('section')) })}
-                </Chip>
-                <Chip tone={count('tab') ? 'accent' : 'neutral'}>
-                    {t('access.overview.tabs', { n: String(count('tab')) })}
-                </Chip>
-                <Chip tone={count('widget') ? 'accent' : 'neutral'}>
-                    {t('access.overview.widgets', { n: String(count('widget')) })}
-                </Chip>
+                <div className="flex flex-wrap items-center gap-1" role="group" data-testid="access-overview-kinds">
+                    {kinds.map((k) => {
+                        const active = kind === k.id;
+                        return (
+                            <button
+                                key={k.id}
+                                type="button"
+                                data-kind={k.id}
+                                aria-pressed={active}
+                                onClick={() => setKind(k.id)}
+                                className="inline-flex items-center gap-1 text-[11px] font-medium px-2.5 py-1 rounded-full whitespace-nowrap"
+                                style={
+                                    active
+                                        ? { background: 'var(--accent)', color: 'var(--accent-contrast, #fff)' }
+                                        : {
+                                              background: 'var(--app-bg)',
+                                              color: 'var(--text-secondary)',
+                                              border: '1px solid var(--app-border)',
+                                          }
+                                }
+                            >
+                                {k.label}
+                                <span className="opacity-75">{count(k.id)}</span>
+                            </button>
+                        );
+                    })}
+                </div>
+                {groups.length > 1 && (
+                    <select
+                        className={selectCls}
+                        style={selectStyle}
+                        value={where}
+                        onChange={(ev) => setWhere(ev.target.value)}
+                        data-testid="access-overview-where"
+                        title={t('access.overview.whereAll')}
+                    >
+                        <option value="">{t('access.overview.whereAll')}</option>
+                        {groups.map((g) => (
+                            <option key={g.key} value={g.key}>
+                                {g.title}
+                            </option>
+                        ))}
+                    </select>
+                )}
+                {principals && (principals.groups.length > 0 || principals.users.length > 0) && (
+                    <select
+                        className={selectCls}
+                        style={selectStyle}
+                        value={who}
+                        onChange={(ev) => setWho(ev.target.value)}
+                        data-testid="access-overview-who"
+                        title={t('access.overview.whoAll')}
+                    >
+                        <option value="">{t('access.overview.whoAll')}</option>
+                        <optgroup label={t('access.overview.groupsLabel')}>
+                            {principals.groups.map((g) => (
+                                <option key={g.id} value={`group:${g.id}`}>
+                                    {g.name}
+                                </option>
+                            ))}
+                        </optgroup>
+                        <optgroup label={t('access.overview.usersLabel')}>
+                            {principals.users.map((u) => (
+                                <option key={u.id} value={`user:${u.id}`}>
+                                    {u.name}
+                                </option>
+                            ))}
+                        </optgroup>
+                    </select>
+                )}
+                {filtered && (
+                    <button
+                        type="button"
+                        className="text-[11px] underline hover:opacity-80"
+                        onClick={() => {
+                            setKind('all');
+                            setWhere('');
+                            setWho('');
+                        }}
+                    >
+                        {t('access.overview.reset')}
+                    </button>
+                )}
                 <span className="ml-auto flex flex-wrap items-center gap-3">
                     <span className="inline-flex items-center gap-1">
                         <Eye size={11} /> {t('access.overview.legendView')}
@@ -237,12 +345,28 @@ export function OverviewCard({
                     </span>
                 </span>
             </div>
+            {who && (
+                <p
+                    className="px-4 py-2 text-[11px] border-b"
+                    style={{ color: 'var(--text-secondary)', borderColor: 'var(--app-border)' }}
+                >
+                    {who.startsWith('user:') ? t('access.overview.whoUserNote') : t('access.overview.whoGroupNote')}
+                </p>
+            )}
             {all.length === 0 ? (
                 <p className="px-4 py-3 text-xs" style={{ color: 'var(--text-secondary)' }}>
                     {t('access.overview.none')}
                 </p>
+            ) : shown.length === 0 ? (
+                <p
+                    className="px-4 py-3 text-xs"
+                    style={{ color: 'var(--text-secondary)' }}
+                    data-testid="access-overview-empty"
+                >
+                    {t('access.overview.noneFiltered')}
+                </p>
             ) : (
-                groups.map((g) => (
+                shown.map((g) => (
                     <div key={g.key} className="border-b last:border-b-0" style={{ borderColor: 'var(--app-border)' }}>
                         <div
                             className="flex items-center gap-2 px-4 py-2 text-xs font-semibold"
@@ -253,7 +377,14 @@ export function OverviewCard({
                             <span className="font-normal opacity-70">· {g.entries.length}</span>
                         </div>
                         {g.entries.map((e) => (
-                            <OverviewRow key={e.key} entry={e} mode={mode} principals={principals} onOpen={onOpen} />
+                            <OverviewRow
+                                key={e.key}
+                                entry={e}
+                                mode={mode}
+                                principals={principals}
+                                onOpen={onOpen}
+                                flat={kind !== 'all'}
+                            />
                         ))}
                     </div>
                 ))
@@ -267,11 +398,14 @@ function OverviewRow({
     mode,
     principals,
     onOpen,
+    flat,
 }: {
     entry: Entry;
     mode: AccessMode | null;
     principals: AccessPrincipals | null;
     onOpen: (pane: OverviewPane) => void;
+    /** One kind only: no tree indent, the path says where it sits. */
+    flat?: boolean;
 }) {
     const t = useT();
     const navigate = useNavigate();
@@ -315,7 +449,7 @@ function OverviewRow({
     return (
         <div
             className={`grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_32px] gap-x-3 gap-y-1.5 items-center pr-4 py-2 ${
-                e.kind === 'section' ? 'pl-4' : e.kind === 'tab' ? 'pl-8' : 'pl-12'
+                flat || e.kind === 'section' ? 'pl-4' : e.kind === 'tab' ? 'pl-8' : 'pl-12'
             }`}
             data-testid={`access-overview-${e.key}`}
         >
