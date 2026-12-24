@@ -798,9 +798,11 @@ function LoggedInAs() {
             title={t('admin.nav.loggedInAsHint')}
         >
             <UserCheck size={17} className="shrink-0" />
-            <span className="truncate">
+            <span className="min-w-0 leading-tight">
                 {t('admin.nav.loggedInAs')}{' '}
-                <strong style={{ color: 'var(--text-primary)' }}>{info.iobrokerUser}</strong>
+                <strong className="break-words" style={{ color: 'var(--text-primary)', overflowWrap: 'anywhere' }}>
+                    {info.iobrokerUser}
+                </strong>
             </span>
         </div>
     );
