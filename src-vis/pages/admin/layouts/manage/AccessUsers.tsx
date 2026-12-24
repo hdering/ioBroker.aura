@@ -1,7 +1,7 @@
 // „Zugriffsschutz“, second half (#1091): visibility per ioBroker user and group.
 //
-// Two cards. „Benutzer und Gruppen“ lists ioBroker's users and groups with the
-// start layout and the read-only switch; those live in the adapter's vault and are
+// „Benutzer und Gruppen“ lists ioBroker's groups and users, each in a card of
+// its own, with the start layout and the read-only switch; those live in the adapter's vault and are
 // saved at once (like the named PINs), not with „Speichern“ — in a state any
 // socket client could lift its own read-only. „Sichtbar für“ is the rule of each
 // section and tab; that is dashboard config and goes out with the normal save,
@@ -71,42 +71,65 @@ export function AccessUsersCards({ show }: { show: 'users' | 'visibility' }) {
 
     if (show === 'visibility') return <VisibilityCard layouts={layouts} principals={principals} />;
     return (
-        <>
-            <Card
-                title={t('access.users.title')}
-                padded={false}
-                testId="access-users"
-                footer={t('access.users.startHint')}
-            >
-                <p className="px-4 py-3 text-xs" style={{ color: 'var(--text-secondary)' }}>
-                    {t('access.users.intro')}
+        <div className="space-y-4" data-testid="access-users">
+            <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+                {t('access.users.intro')}
+            </p>
+            {failed && (
+                <p className="text-xs" style={{ color: 'var(--accent-red)' }}>
+                    {t('access.users.unavailable')}
                 </p>
-                {failed && (
-                    <p className="px-4 pb-3 text-xs" style={{ color: 'var(--accent-red)' }}>
-                        {t('access.users.unavailable')}
-                    </p>
-                )}
-                {saveError && (
-                    <p className="px-4 pb-3 text-xs" style={{ color: 'var(--accent-red)' }}>
-                        {t('access.users.saveFailed')}
-                    </p>
-                )}
-                {principals && (
-                    <PrincipalRows principals={principals} settings={settings} layouts={layouts} onChange={update} />
-                )}
-            </Card>
-        </>
+            )}
+            {saveError && (
+                <p className="text-xs" style={{ color: 'var(--accent-red)' }}>
+                    {t('access.users.saveFailed')}
+                </p>
+            )}
+            {principals && (
+                <>
+                    <Card
+                        title={`${t('access.users.groupsTitle')} (${principals.groups.length})`}
+                        padded={false}
+                        testId="access-groups"
+                    >
+                        <PrincipalRows
+                            kind="group"
+                            principals={principals}
+                            settings={settings}
+                            layouts={layouts}
+                            onChange={update}
+                        />
+                    </Card>
+                    <Card
+                        title={`${t('access.users.usersTitle')} (${principals.users.length})`}
+                        padded={false}
+                        testId="access-users-list"
+                        footer={t('access.users.startHint')}
+                    >
+                        <PrincipalRows
+                            kind="user"
+                            principals={principals}
+                            settings={settings}
+                            layouts={layouts}
+                            onChange={update}
+                        />
+                    </Card>
+                </>
+            )}
+        </div>
     );
 }
 
 // ── users and groups ─────────────────────────────────────────────────────────
 
 function PrincipalRows({
+    kind,
     principals,
     settings,
     layouts,
     onChange,
 }: {
+    kind: 'group' | 'user';
     principals: AccessPrincipals;
     settings: AccessSettings;
     layouts: DashboardLayout[];
@@ -114,30 +137,37 @@ function PrincipalRows({
 }) {
     const t = useT();
     const groupsOf = (user: string) => principals.groups.filter((g) => g.members.includes(user));
-    const rows = [
-        ...principals.groups.map((g) => ({
-            key: `group:${g.id}`,
-            kind: 'group' as const,
-            name: g.name,
-            id: g.id,
-            admin: g.id === ADMIN_GROUP,
-            aclReadOnly: !g.stateWrite && g.id !== ADMIN_GROUP,
-        })),
-        ...principals.users.map((u) => {
-            const mine = groupsOf(u.id);
-            const admin = u.id === 'admin' || mine.some((g) => g.id === ADMIN_GROUP);
-            return {
-                key: `user:${u.id}`,
-                kind: 'user' as const,
-                name: u.name,
-                id: u.id,
-                admin,
-                aclReadOnly: !admin && !mine.some((g) => g.stateWrite),
-            };
-        }),
-    ];
+    const userName = (id: string) => principals.users.find((u) => u.id === id)?.name ?? id;
+    const rows =
+        kind === 'group'
+            ? principals.groups.map((g) => ({
+                  key: `group:${g.id}`,
+                  name: g.name,
+                  id: g.id,
+                  admin: g.id === ADMIN_GROUP,
+                  aclReadOnly: !g.stateWrite && g.id !== ADMIN_GROUP,
+                  related: g.members.map(userName),
+              }))
+            : principals.users.map((u) => {
+                  const mine = groupsOf(u.id);
+                  const admin = u.id === 'admin' || mine.some((g) => g.id === ADMIN_GROUP);
+                  return {
+                      key: `user:${u.id}`,
+                      name: u.name,
+                      id: u.id,
+                      admin,
+                      aclReadOnly: !admin && !mine.some((g) => g.stateWrite),
+                      related: mine.map((g) => g.name),
+                  };
+              });
+    if (!rows.length)
+        return (
+            <p className="px-4 py-3 text-xs" style={{ color: 'var(--text-secondary)' }}>
+                {kind === 'group' ? t('access.users.noGroups') : t('access.users.noUsers')}
+            </p>
+        );
     return (
-        <div className="border-t" style={{ borderColor: 'var(--app-border)' }}>
+        <div>
             <div
                 className="hidden md:grid grid-cols-[minmax(0,1fr)_200px_96px] gap-3 px-4 py-2 text-[10px] uppercase tracking-widest font-semibold border-b"
                 style={{ color: 'var(--text-secondary)', borderColor: 'var(--app-border)' }}
@@ -154,24 +184,38 @@ function PrincipalRows({
                         className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_200px_96px] gap-x-3 gap-y-1.5 items-center px-4 py-2"
                         data-testid={`access-principal-${r.key}`}
                     >
-                        <div
-                            className="flex flex-wrap items-center gap-2 min-w-0 text-sm"
-                            style={{ color: 'var(--text-primary)' }}
-                        >
-                            {r.kind === 'group' ? <Users size={14} /> : <User size={14} />}
-                            <span className="truncate">{r.name}</span>
-                            {r.name !== r.id && (
-                                <span className="text-[11px] font-mono" style={{ color: 'var(--text-secondary)' }}>
-                                    {r.id}
-                                </span>
-                            )}
-                            <Chip>{r.kind === 'group' ? t('access.users.group') : t('access.users.user')}</Chip>
-                            {r.admin && <Chip tone="ok">{t('access.users.admin')}</Chip>}
-                            {r.aclReadOnly && (
-                                <Chip title={t('access.users.aclReadOnly')}>
-                                    <Lock size={10} /> {t('access.users.aclReadOnly')}
-                                </Chip>
-                            )}
+                        <div className="min-w-0">
+                            <div
+                                className="flex flex-wrap items-center gap-2 min-w-0 text-sm"
+                                style={{ color: 'var(--text-primary)' }}
+                            >
+                                {kind === 'group' ? <Users size={14} /> : <User size={14} />}
+                                <span className="truncate">{r.name}</span>
+                                {r.name !== r.id && (
+                                    <span className="text-[11px] font-mono" style={{ color: 'var(--text-secondary)' }}>
+                                        {r.id}
+                                    </span>
+                                )}
+                                {r.admin && <Chip tone="ok">{t('access.users.admin')}</Chip>}
+                                {r.aclReadOnly && (
+                                    <Chip title={t('access.users.aclReadOnly')}>
+                                        <Lock size={10} /> {t('access.users.aclReadOnly')}
+                                    </Chip>
+                                )}
+                            </div>
+                            <p
+                                className="text-[11px] mt-0.5 truncate"
+                                style={{ color: 'var(--text-secondary)' }}
+                                data-related
+                            >
+                                {kind === 'group'
+                                    ? r.related.length
+                                        ? `${t('access.users.members')}: ${r.related.join(', ')}`
+                                        : t('access.users.noMembers')
+                                    : r.related.length
+                                      ? `${t('access.users.memberOf')}: ${r.related.join(', ')}`
+                                      : t('access.users.noGroup')}
+                            </p>
                         </div>
                         <select
                             className={inputCls}
