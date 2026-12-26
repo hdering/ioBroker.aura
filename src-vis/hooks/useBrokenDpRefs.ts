@@ -8,6 +8,7 @@ import { healthChecksSuppressed } from './healthChecks';
 import { sendToDirect } from './useIoBroker';
 import { NS } from '../utils/namespace';
 import { baseDpId } from '../utils/dpRef';
+import { isSourceToken } from '../utils/conditionSources';
 import { CLIMATE_PROFILES, MODE_PLACEHOLDER, applyModeSlug, getProfile } from '../utils/climateProfiles';
 import type { WidgetConfig } from '../types';
 import { collectWidgetSites, forEachDpField, formatDpPath } from '../utils/dpRefs';
@@ -62,6 +63,9 @@ function collectRefs(widget: WidgetConfig, location: string, routeTo: string | u
         // resolved at render time — they are not real ioBroker IDs and would
         // always show up as "missing" if we checked them.
         if (trimmed.includes('{{') || trimmed.includes('}}')) return;
+        // Condition/badge sources `{dp}` and `{list:any}`, `{list:count}` … stand for the
+        // widget's own value or its list entries, not for an ioBroker object (#1133).
+        if (isSourceToken(trimmed)) return;
         let probe: string[] | undefined;
         let kind: BrokenRef['kind'];
         if (URL_VALUE.test(trimmed)) {

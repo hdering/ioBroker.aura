@@ -39,6 +39,11 @@ const MISSING = [
     // adapter that is asked reports them missing; the check must not ask.
     'divider:1',
     CHIP_URL,
+    // Condition/badge sources (#1133) — resolved from the widget, never real ids.
+    '{dp}',
+    '{list}',
+    '{list:any}',
+    '{list:count}',
 ];
 
 const widget = (id, root, deviceType) => ({
@@ -94,10 +99,28 @@ const LAYOUT = {
                             gridPos: { x: 0, y: 16, w: 10, h: 6 },
                             options: { entries: [{ id: 'divider:1', divider: true }] },
                         },
+                        // Conditions and badges fed by the widget itself or its list entries (#1133).
+                        {
+                            id: 'list-cond',
+                            type: 'autolist',
+                            title: 'list-cond',
+                            layout: 'default',
+                            gridPos: { x: 10, y: 0, w: 10, h: 6 },
+                            options: {
+                                entries: [],
+                                conditions: ['{list:any}', '{list}', '{dp}'].map((datapoint, i) => ({
+                                    id: `c${i}`,
+                                    logic: 'AND',
+                                    clauses: [{ datapoint, operator: '==', value: 'true' }],
+                                    style: {},
+                                })),
+                                badges: [{ id: 'b1', dp: '{list:count}' }],
+                            },
+                        },
                         // Frame chip whose write DP holds a URL: reported, but as a URL.
                         {
                             id: 'url-chip',
-                            type: 'value',
+                            type: 'mediaplayer',
                             title: 'url-chip',
                             layout: 'default',
                             gridPos: { x: 0, y: 22, w: 4, h: 2 },
@@ -160,6 +183,7 @@ try {
     );
     check('status overview row-action placeholders are not reported', !has('status'), JSON.stringify(rows));
     check('list separator row is not reported', !has('list-div'), JSON.stringify(rows));
+    check('condition and badge source tokens are not reported', !has('list-cond'), JSON.stringify(rows));
     check('URL in a chip is reported', has('url-chip'), JSON.stringify(rows));
     const kinds = await page
         .locator('[data-aura-broken-kind]')
