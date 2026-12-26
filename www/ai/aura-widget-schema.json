@@ -28438,6 +28438,52 @@
               "valign": "middle"
             }
           ]
+        },
+        "outlook": {
+          "cols": 1,
+          "rows": 2,
+          "cells": [
+            {
+              "type": "title",
+              "fontSize": 12,
+              "color": "var(--text-secondary)",
+              "align": "left",
+              "valign": "middle"
+            },
+            {
+              "type": "component",
+              "componentKey": "outlook",
+              "align": "left",
+              "valign": "top"
+            }
+          ],
+          "rowSizes": [
+            "16px",
+            "1fr"
+          ]
+        },
+        "stats": {
+          "cols": 1,
+          "rows": 2,
+          "cells": [
+            {
+              "type": "title",
+              "fontSize": 12,
+              "color": "var(--text-secondary)",
+              "align": "left",
+              "valign": "middle"
+            },
+            {
+              "type": "component",
+              "componentKey": "stats",
+              "align": "left",
+              "valign": "top"
+            }
+          ],
+          "rowSizes": [
+            "16px",
+            "1fr"
+          ]
         }
       },
       "customGridComponents": [
@@ -28446,6 +28492,8 @@
         "current-line",
         "forecast",
         "icon",
+        "outlook",
+        "stats",
         "tempBar0",
         "tempBar1",
         "tempBar2",
