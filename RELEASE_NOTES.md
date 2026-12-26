@@ -34,4 +34,4 @@
 - feat: Device assistant - more readings to tick: current, voltage and frequency of metering plugs and switches, the battery level and battery voltage of battery devices, and the further virtual channels of single Homematic IP relays (HmIP-PSM, HmIP-BSM ...) (#1098)
 - fix: Popups - a popup view wider than the screen (phone, small window, set popup width) now fits into the dialog instead of running past its right edge and moving sideways: the columns get narrower, on much smaller screens the widgets move below each other (#1137)
 - fix: Advanced chart - on an axis with value texts, a level without a text stays blank instead of showing a number with the unit between the texts ("Stage 1", "2.00 Stage", "Stage 3") (#1137)
-- feat: Access protection - clearer names for the PIN parts of the page: "Create PINs", "PINs for sections/layouts" and "PIN for widgets"
+- feat: Access protection - clearer names for the PIN parts of the page: "Create PINs", "PINs for sections/tabs" and "PINs for widgets"
