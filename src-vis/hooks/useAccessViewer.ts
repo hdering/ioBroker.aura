@@ -3,6 +3,7 @@ import { getStateDirect, setViewerReadOnly, subscribeStateDirect } from './useIo
 import { NS } from '../utils/namespace';
 import { accessContent, accessMe } from '../utils/pinApi';
 import { installAccessContent, useAccessStore } from '../store/accessStore';
+import { refreshUnlockedContent } from './useUnlockedContentRefresh';
 
 /**
  * The frontend's viewer (#1091): who it is for the adapter, what it may see,
@@ -17,7 +18,10 @@ import { installAccessContent, useAccessStore } from '../store/accessStore';
 async function refresh(): Promise<void> {
     const me = await accessMe();
     const store = useAccessStore.getState();
+    const lost = (store.me?.exempt ?? []).some((c) => !me?.exempt.includes(c));
     store.setMe(me);
+    // No longer exempt from a PIN (#1100): what the exemption opened closes again.
+    if (me && lost) refreshUnlockedContent();
     setViewerReadOnly(!!me?.readOnly, () => useAccessStore.getState().noteBlocked());
     if (!me) return; // no API behind this page (dev server, old adapter)
     const entries = await accessContent();

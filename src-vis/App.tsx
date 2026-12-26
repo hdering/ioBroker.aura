@@ -20,7 +20,7 @@ import { useCustomCss } from './hooks/useCustomCss';
 import { useConfigSync } from './hooks/useConfigSync';
 import { useUnlockedContentRefresh } from './hooks/useUnlockedContentRefresh';
 import { useAccessViewer } from './hooks/useAccessViewer';
-import { useAccessStore } from './store/accessStore';
+import { isPinExempt, useAccessStore } from './store/accessStore';
 import { ReadOnlyBadge } from './components/common/ReadOnlyBadge';
 import { useActiveSelectionSync } from './hooks/useActiveSelectionSync';
 import { useVersionGuard } from './hooks/useVersionGuard';
@@ -1447,9 +1447,17 @@ export default function App() {
     // "ioBroker users only" (#1091): a view PIN does not apply - the view opens by
     // itself for the logged-in viewer. Only when that fails (no login) does the
     // keypad show, which then says the PIN is not accepted.
-    const usersOnly = useAccessStore((s) => s.me?.mode === 'iobroker');
+    // The same for a device or user exempt from this PIN (#1100).
+    const opensItself = useAccessStore((s) => s.me?.mode === 'iobroker' || isPinExempt(s.me, pinTarget?.code));
     const [openFailed, setOpenFailed] = useState<string | null>(null);
-    const autoOpenKey = usersOnly && pinTarget && openFailed !== pinTarget.key ? pinTarget.key : null;
+    const autoOpenKey = opensItself && pinTarget && openFailed !== pinTarget.key ? pinTarget.key : null;
+    // Who looks is known a moment after the config: do not flash the keypad at
+    // somebody who is about to get in without it. Capped for a missing API.
+    const [pinPromptDue, setPinPromptDue] = useState(isScreenshotMode());
+    useEffect(() => {
+        const timer = globalThis.setTimeout(() => setPinPromptDue(true), 1500);
+        return () => clearTimeout(timer);
+    }, []);
     useEffect(() => {
         if (!autoOpenKey) return;
         let cancelled = false;
@@ -1940,7 +1948,7 @@ export default function App() {
                             {pageBgImage && <BackgroundImageLayer image={pageBgImage} />}
                             <ActionPinHost />
                             <ReadOnlyBadge />
-                            {pinTarget && !autoOpenKey && (
+                            {pinTarget && !autoOpenKey && (accessLoaded || pinPromptDue) && (
                                 <PinPrompt
                                     key={pinTarget.key}
                                     scope={pinTarget.scope}

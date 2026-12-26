@@ -3625,7 +3625,8 @@ export const UNIVERSAL_OPTIONS = {
             'derselben PIN). dps: nur Schreiben auf diese Datenpunkt-Ids schützen, leer = alles. actions: nur diese ' +
             'benannten Aktionen (switch: on/off; shutter: up/down/stop/position/tilt; dimmer: power/brightness; ' +
             'enum: "value:<Wert>" je Eintrag) — gewinnt über dps. hideLock: ' +
-            'kein Schloss-Symbol. Schützt die Bedienung, nicht den Datenpunkt. Ändert die Höhe nicht.',
+            'kein Schloss-Symbol. Geräte und Benutzer, die an der PIN unter „Ausgenommen“ stehen, werden nicht ' +
+            'gefragt (nur im Admin einstellbar). Schützt die Bedienung, nicht den Datenpunkt. Ändert die Höhe nicht.',
     },
     textLines: {
         ts: 'number',

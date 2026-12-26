@@ -362,6 +362,30 @@ Bestehende PINs werden beim Update automatisch zu benannten PINs (Name = Bereich
 Die Datenpunkt-**Werte** eines Bereichs laufen nach dem Entsperren über die normale Socket-Verbindung; die zugehörigen Datenpunkt-IDs erfährt ein nicht entsperrter Client aber nicht. Für echte Vertraulichkeit einzelner Datenpunkte zusätzlich ioBroker-Benutzer/ACL nutzen.
 :::
 
+### Ausnahmen von einer PIN
+
+Unter **Zugriffsschutz › PINs erstellen** hat jede PIN eine Liste **Ausgenommen**. Wer darauf steht, wird nach dieser PIN nicht gefragt: Bereiche, Tabs und Widgets öffnen sich von selbst, die Bedienung ist frei, das Schloss fehlt. Alle anderen Geräte fragen weiter. Änderungen gelten sofort, ohne **Speichern**.
+
+| Ausgenommen | Gilt | Voraussetzung |
+| --- | --- | --- |
+| Vertrautes Gerät | in jedem Modus | Gerät unter **Vertraute Geräte** eingetragen |
+| ioBroker-Gruppe oder -Benutzer | in den Modi **Nur ioBroker-Benutzer** und **Beides** | Anmeldung an der Web-Instanz (`/aura/`) |
+
+![Vertraute Geräte](./assets/access-devices.png)
+
+| Vertraute Geräte | |
+| --- | --- |
+| Diesem Gerät vertrauen | Auf dem Gerät selbst das Backend öffnen, Namen vergeben, bestätigen |
+| Vertrauen entziehen | Von jedem Gerät aus; danach fragt dort wieder jede PIN |
+| Dieses Gerät | Der Browser, in dem du gerade bist |
+
+- Vertraut wird einem Browser, nicht der Client-ID: nach dem Löschen der Browserdaten, im privaten Fenster oder in einem anderen Browser neu vertrauen.
+- Das Tastenfeld der Alarmanlage (Scharf- und Unscharfschalten) fragt immer.
+- **Sichtbar für** und **Nur lesen** gelten auch für Ausgenommene.
+- Administratoren werden gefragt, solange sie nicht selbst auf der Liste stehen.
+- Bei Ausgenommenen erscheint **Vor dem Schalten bestätigen** wieder, falls eingeschaltet.
+- Ansichten mit „Bisherige PIN“ (ohne Namen) haben keine Ausnahmen – erst eine benannte PIN zuweisen.
+
 ### PIN-Schutz für Widgets und Aktionen
 
 Widget-Menü › **Zugriffsschutz**, zwei unabhängige Teile. Ist einer davon aktiv, ist der Menüpunkt markiert. Beide nutzen die benannten PINs aus **Zugriffsschutz**.

@@ -82,6 +82,7 @@ import { useAdminPrefsStore } from '../../store/adminPrefsStore';
 import { WidgetWriteLockContext, useWidgetWriteLock } from '../../hooks/widgetWriteLock';
 import { WidgetPinGateContext, makePinGate, useWidgetPinGate } from '../../hooks/widgetPinGate';
 import { useActionPinStore } from '../../store/actionPinStore';
+import { isPinExempt, useAccessStore } from '../../store/accessStore';
 import { grantOpen, readActionPin } from '../../utils/actionPin';
 import { ActionPinEditor } from '../config/ActionPinEditor';
 import { LockedWidgetTile } from '../common/LockedWidgetTile';
@@ -7052,10 +7053,14 @@ function WidgetFrameInner({
     const parentPinGate = useWidgetPinGate();
     const rawActionPin = baseConfig.options?.actionPin;
     const actionPin = useMemo(() => readActionPin(rawActionPin), [rawActionPin]);
+    // Exempt device or user (#1100): as if the widget had no PIN — no keypad, no
+    // padlock, and a confirm dialog the PIN stands in for is asked again.
+    const actionPinExempt = useAccessStore((s) => isPinExempt(s.me, actionPin?.pinCode));
+    const gatePin = actionPinExempt ? null : actionPin;
     const pinGateTitle = config.title || WIDGET_BY_TYPE[config.type]?.label || config.type;
     const pinGate = useMemo(
-        () => (editMode ? parentPinGate : makePinGate(actionPin, pinGateTitle, parentPinGate)),
-        [editMode, actionPin, pinGateTitle, parentPinGate],
+        () => (editMode ? parentPinGate : makePinGate(gatePin, pinGateTitle, parentPinGate)),
+        [editMode, gatePin, pinGateTitle, parentPinGate],
     );
     // Menu marker: either part of the Zugriffsschutz is set.
     const anyPin = !!actionPin || hasPin(baseConfig) || !!baseConfig.pinCode;
@@ -9456,7 +9461,7 @@ function WidgetFrameInner({
             <BadgeOverlay badges={resolvedBadges} clampWidth />
 
             {/* Padlock of a PIN-guarded widget: closed until the PIN was entered, open while the grant runs. */}
-            {actionPin && !actionPin.hideLock && !editMode && (
+            {gatePin && !gatePin.hideLock && !editMode && (
                 <span
                     className={`aura-pin-lock absolute flex items-center justify-center pointer-events-none${actionPinOpen ? ' aura-pin-lock-open' : ''}`}
                     style={{ right: 4, bottom: 4, zIndex: 4, color: 'var(--text-secondary)', opacity: 0.7 }}

@@ -7,7 +7,7 @@
 // config and goes out with the normal „Speichern“.
 
 import { useEffect, useMemo, useState } from 'react';
-import { KeyRound, Layers, LayoutGrid, Plus, Trash2, Eye, Users, ListChecks } from 'lucide-react';
+import { KeyRound, Layers, LayoutGrid, Plus, Trash2, Eye, Users, ListChecks, MonitorSmartphone } from 'lucide-react';
 import { ScopeRow } from '../shared/ScopeRow';
 import { CollapsibleRail } from '../shared/CollapsibleRail';
 import { useDashboardStore, type DashboardLayout } from '../../../../store/dashboardStore';
@@ -26,6 +26,7 @@ import { AccessModeCard } from './AccessMode';
 import { adminToken } from '../../../../store/authStore';
 import { accessAdminRead, type AccessMode, type WebLogin } from '../../../../utils/pinApi';
 import { AccessUsersCards } from './AccessUsers';
+import { DevicesCard, ExemptRow } from './AccessExempt';
 import { OverviewCard } from './AccessOverview';
 
 interface ViewRef {
@@ -131,8 +132,8 @@ const CLEAR_PIN: Partial<PinProtected> = {
     pinCode: undefined,
 };
 
-type AccessPane = 'overview' | 'codes' | 'views' | 'widgets' | 'users' | 'visibility';
-const PANES: AccessPane[] = ['overview', 'codes', 'views', 'widgets', 'users', 'visibility'];
+type AccessPane = 'overview' | 'codes' | 'views' | 'widgets' | 'devices' | 'users' | 'visibility';
+const PANES: AccessPane[] = ['overview', 'codes', 'views', 'widgets', 'devices', 'users', 'visibility'];
 /** The open part survives a reload of the page, not the browser session. */
 const PANE_KEY = 'aura-access-pane';
 
@@ -205,6 +206,7 @@ export function AccessDetail() {
         { id: 'codes', label: t('access.pane.codes'), icon: KeyRound, off: false, group: 'pin' },
         { id: 'views', label: t('access.pane.views'), icon: Layers, off: pinsOff, group: 'pin' },
         { id: 'widgets', label: t('access.pane.widgets'), icon: LayoutGrid, off: false, group: 'pin' },
+        { id: 'devices', label: t('access.devices'), icon: MonitorSmartphone, off: false, group: 'pin' },
         { id: 'users', label: t('access.pane.users'), icon: Users, off: usersOff, group: 'users' },
         { id: 'visibility', label: t('access.pane.visibility'), icon: Eye, off: usersOff, group: 'users' },
     ];
@@ -264,7 +266,7 @@ export function AccessDetail() {
                     {panes.filter((p) => p.group === 'users').map(paneRow)}
                 </CollapsibleRail>
                 <div className="min-w-0 space-y-3">
-                    {!loaded && (pane === 'codes' || pane === 'views' || pane === 'widgets') && (
+                    {!loaded && (pane === 'codes' || pane === 'views' || pane === 'widgets' || pane === 'devices') && (
                         <p className="text-xs" style={{ color: 'var(--accent-red)' }}>
                             {t('pin.codesUnavailable')}
                         </p>
@@ -305,7 +307,8 @@ export function AccessDetail() {
                                 onOpen={choose}
                             />
                         )}
-                        {pane === 'codes' && <CodesCard usage={usage} />}
+                        {pane === 'codes' && <CodesCard usage={usage} mode={mode} />}
+                        {pane === 'devices' && <DevicesCard />}
                         {pane === 'views' && (
                             <Card
                                 title={t('access.views')}
@@ -349,7 +352,7 @@ export function AccessDetail() {
 
 // ── named PINs ────────────────────────────────────────────────────────────────
 
-function CodesCard({ usage }: { usage: Map<string, ViewRef[]> }) {
+function CodesCard({ usage, mode }: { usage: Map<string, ViewRef[]>; mode: AccessMode | null }) {
     const t = useT();
     const codes = usePinCodeStore((s) => s.codes);
     const loaded = usePinCodeStore((s) => s.loaded);
@@ -421,13 +424,25 @@ function CodesCard({ usage }: { usage: Map<string, ViewRef[]> }) {
                 </p>
             )}
             {list.map(([id, c]) => (
-                <CodeRow key={id} id={id} name={c.name} len={c.len} users={usage.get(id) ?? []} />
+                <CodeRow key={id} id={id} name={c.name} len={c.len} users={usage.get(id) ?? []} mode={mode} />
             ))}
         </Card>
     );
 }
 
-function CodeRow({ id, name, len, users }: { id: string; name: string; len?: number; users: ViewRef[] }) {
+function CodeRow({
+    id,
+    name,
+    len,
+    users,
+    mode,
+}: {
+    id: string;
+    name: string;
+    len?: number;
+    users: ViewRef[];
+    mode: AccessMode | null;
+}) {
     const t = useT();
     const save = usePinCodeStore((s) => s.save);
     const remove = usePinCodeStore((s) => s.remove);
@@ -516,6 +531,7 @@ function CodeRow({ id, name, len, users }: { id: string; name: string; len?: num
                     <Chip>{t('access.unused')}</Chip>
                 )}
             </div>
+            <ExemptRow id={id} mode={mode} onError={() => setMsg({ ok: false, text: t('pin.saveFailed') })} />
         </div>
     );
 }

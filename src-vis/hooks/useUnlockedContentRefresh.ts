@@ -63,6 +63,11 @@ function scheduleRefresh(): void {
 
 const hasHeld = () => Object.values(useUnlockContentStore.getState().content).some((e) => !!e.token);
 
+/** Check every held view against the server now — closes those whose grant no longer holds. */
+export function refreshUnlockedContent(): void {
+    if (hasHeld()) scheduleRefresh();
+}
+
 export function useUnlockedContentRefresh(connected: boolean): void {
     useEffect(() => {
         if (!connected) return;

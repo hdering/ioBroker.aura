@@ -8,9 +8,11 @@ import { useConfigStore } from '../../store/configStore';
 import { ScrollRow } from './ScrollRow';
 import { MenuItemView } from './MenuItemView';
 import { useT } from '../../i18n';
+import { isPinExempt, useAccessStore } from '../../store/accessStore';
 import { hasPin, showsPinLock, sectionPinKey, tabPinKey, pendingPinTarget } from '../../utils/pinLock';
 import { findLinkSource } from '../../utils/tabLink';
 import { usePinStore } from '../../store/pinStore';
+import type { AccessMe } from '../../utils/pinApi';
 import { useBadges, useTabBadgeAggregate, type ResolvedBadge } from '../../hooks/useBadges';
 import { Badge } from '../common/Badge';
 import { BadgeOverlay } from '../widgets/BadgeOverlay';
@@ -300,13 +302,16 @@ function drawerTabLocked(
     section: Section,
     tab: Tab,
     unlocked: Record<string, unknown>,
+    viewer: AccessMe | null,
 ): boolean {
     const src = tab.link ? findLinkSource(layouts, tab.link) : undefined;
     if (src) {
         const gate = hasPin(src.section) ? src.section : hasPin(src.tab) ? src.tab : null;
+        if (isPinExempt(viewer, gate?.pinCode)) return false; // opens by itself (#1100)
         return !!gate && showsPinLock(gate) && !!pendingPinTarget(src.section, src.tab, (k) => k in unlocked);
     }
     if (tab.accessLocked) return true;
+    if (isPinExempt(viewer, tab.pinCode)) return false;
     return hasPin(tab) && showsPinLock(tab) && !(tabPinKey(section.id, tab.id) in unlocked);
 }
 
@@ -531,9 +536,13 @@ export function LayoutDrawer({
     // clickable, it just leads to the unlock prompt instead of the content. Sections
     // with `pinHideLock` keep the gate but drop the badge (#692).
     const unlockedPins = usePinStore((s) => s.unlocked);
+    const viewer = useAccessStore((s) => s.me);
     const sectionLocked = (section: Section): boolean =>
         section.accessLocked === true ||
-        (hasPin(section) && showsPinLock(section) && !(sectionPinKey(section.id) in unlockedPins));
+        (hasPin(section) &&
+            showsPinLock(section) &&
+            !isPinExempt(viewer, section.pinCode) &&
+            !(sectionPinKey(section.id) in unlockedPins));
 
     const goToSection = (section: Section) => {
         setOpen(false);
@@ -701,7 +710,7 @@ export function LayoutDrawer({
                                                 isActive={isActive && tab.id === activeTabId}
                                                 locked={
                                                     !sectionLocked(section) &&
-                                                    drawerTabLocked(layouts, section, tab, unlockedPins)
+                                                    drawerTabLocked(layouts, section, tab, unlockedPins, viewer)
                                                 }
                                                 onSelect={() => {
                                                     if (!cond.disabled) goToTab(section, tab);

@@ -42,6 +42,11 @@ export const useAccessStore = create<AccessState>((set) => ({
     noteBlocked: () => set({ blockedAt: Date.now() }),
 }));
 
+/** `true` when this device or user is not asked for the named PIN `code` (#1100). */
+export function isPinExempt(me: AccessMe | null, code: string | undefined | null): boolean {
+    return !!code && !!me && me.exempt.includes(code);
+}
+
 /**
  * Fill every stub of the dashboard store that has content (no-op when none).
  * `fresh`: the content itself changed — the frontend first turns what it shows

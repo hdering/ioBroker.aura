@@ -70,6 +70,10 @@ interface ApiJson {
     iobrokerUser?: string | null;
     iobrokerAdmin?: boolean;
     login?: { user: string | null; admin: boolean };
+    // Exemptions from a named PIN (#1100): the ids for this viewer, or one PIN's list
+    exempt?: string[] | PinExempt;
+    devices?: Record<string, TrustedDevice>;
+    thisDevice?: string | null;
 }
 
 /** Which protection runs (#1091): admin PIN + view PINs, the ioBroker login, or both. */
@@ -284,6 +288,8 @@ export interface AccessMe {
     startLayout: string | null;
     /** Which protection runs; `pin` from an adapter that does not know the modes. */
     mode: AccessMode;
+    /** Named PINs this device or user is not asked for (#1100). */
+    exempt: string[];
 }
 
 export interface AccessPrincipals {
@@ -305,6 +311,7 @@ export async function accessMe(): Promise<AccessMe | null> {
         readOnly: json.readOnly === true,
         startLayout: typeof json.startLayout === 'string' && json.startLayout ? json.startLayout : null,
         mode: asMode(json.mode),
+        exempt: Array.isArray(json.exempt) ? json.exempt : [],
     };
 }
 
@@ -432,23 +439,47 @@ export async function vaultRemove(token: string, key: string): Promise<VaultRemo
 export interface PinCodeMeta {
     name: string;
     len?: number;
+    exempt?: PinExempt;
+}
+
+/** Who is not asked for a named PIN (#1100): ioBroker logins and trusted devices. */
+export interface PinExempt {
+    users?: string[];
+    groups?: string[];
+    devices?: string[];
+}
+
+/** A browser that proves itself with a cookie of its own (#1100). */
+export interface TrustedDevice {
+    name: string;
+    /** Epoch ms; `lastSeen` is kept to the day. */
+    created?: number;
+    lastSeen?: number;
 }
 
 export interface PinCodeList {
     codes: Record<string, PinCodeMeta>;
     /** Vault key of each stored view → the named PIN it uses. */
     views: Record<string, string>;
+    devices: Record<string, TrustedDevice>;
+    /** The entry of `devices` this very browser is, if any. */
+    thisDevice: string | null;
 }
 
 /** The named PINs of the „Zugriffsschutz“ overview. `null` = the call failed. */
 export async function vaultCodes(token: string): Promise<PinCodeList | null> {
     const { status, json } = await request('GET', 'vault/codes', { token });
     if (status !== 200 || !json?.codes) return null;
-    return { codes: json.codes, views: json.views ?? {} };
+    return {
+        codes: json.codes,
+        views: json.views ?? {},
+        devices: json.devices ?? {},
+        thisDevice: json.thisDevice ?? null,
+    };
 }
 
 export type PinCodeSaveResult =
-    | { ok: true; id: string; name: string; len?: number }
+    | { ok: true; id: string; name: string; len?: number; exempt?: PinExempt }
     | { ok: false; reason: 'tooShort' | 'expired' | 'error' };
 
 /**
@@ -457,10 +488,13 @@ export type PinCodeSaveResult =
  */
 export async function vaultCodeSave(
     token: string,
-    body: { id?: string; name?: string; pin?: string },
+    body: { id?: string; name?: string; pin?: string; exempt?: PinExempt },
 ): Promise<PinCodeSaveResult> {
     const { status, json } = await request('POST', 'vault/codes', { body, token });
-    if (status === 200 && json?.id) return { ok: true, id: json.id, name: json.name ?? '', len: json.len };
+    if (status === 200 && json?.id) {
+        const exempt = json.exempt && !Array.isArray(json.exempt) ? json.exempt : undefined;
+        return { ok: true, id: json.id, name: json.name ?? '', len: json.len, exempt };
+    }
     if (status === 400) return { ok: false, reason: 'tooShort' };
     if (status === 401) return { ok: false, reason: 'expired' };
     return { ok: false, reason: 'error' };
@@ -471,6 +505,20 @@ export async function vaultCodeDelete(token: string, id: string): Promise<'ok' |
     const { status } = await request('POST', 'vault/codes/delete', { body: { id }, token });
     if (status === 200) return 'ok';
     return status === 409 ? 'inUse' : 'error';
+}
+
+/** Trust this browser (#1100): the adapter answers with a cookie only it holds. */
+export async function deviceTrust(token: string, name: string): Promise<boolean> {
+    return (await request('POST', 'device/trust', { body: { name }, token })).status === 200;
+}
+
+export async function deviceRename(token: string, id: string, name: string): Promise<boolean> {
+    return (await request('POST', 'device/rename', { body: { id, name }, token })).status === 200;
+}
+
+/** Forget a device: from now on every PIN asks it again. */
+export async function deviceRevoke(token: string, id: string): Promise<boolean> {
+    return (await request('POST', 'device/revoke', { body: { id }, token })).status === 200;
 }
 
 export type ContentOutcome =
@@ -511,7 +559,7 @@ export async function pinUnlock(key: string, pin: string): Promise<UnlockOutcome
     return { ok: false, reason: 'error' };
 }
 
-/** "ioBroker users only" (#1091): open a PIN view without its PIN, for a logged-in viewer. */
+/** Open a PIN view without its PIN: "ioBroker users only" (#1091), or a viewer exempt from it (#1100). */
 export async function pinOpen(key: string): Promise<UnlockOutcome> {
     const { status, json } = await request('POST', 'pin/open', { body: { key } });
     if (status === 200 && json)

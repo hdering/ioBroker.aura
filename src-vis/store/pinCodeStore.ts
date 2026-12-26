@@ -1,6 +1,17 @@
 import { create } from 'zustand';
 import { adminToken } from './authStore';
-import { vaultCodeDelete, vaultCodeSave, vaultCodes, type PinCodeMeta, type PinCodeSaveResult } from '../utils/pinApi';
+import {
+    deviceRename,
+    deviceRevoke,
+    deviceTrust,
+    vaultCodeDelete,
+    vaultCodeSave,
+    vaultCodes,
+    type PinCodeMeta,
+    type PinCodeSaveResult,
+    type PinExempt,
+    type TrustedDevice,
+} from '../utils/pinApi';
 
 /**
  * The named PINs („Kinder“, „Gäste“) the admin assigns to sections and tabs.
@@ -11,15 +22,23 @@ import { vaultCodeDelete, vaultCodeSave, vaultCodes, type PinCodeMeta, type PinC
  */
 interface PinCodeState {
     codes: Record<string, PinCodeMeta>;
+    /** Trusted devices (#1100), and which of them this browser is. */
+    devices: Record<string, TrustedDevice>;
+    thisDevice: string | null;
     /** false until the first successful read (or when the security API is not there). */
     loaded: boolean;
     load: () => Promise<void>;
-    save: (body: { id?: string; name?: string; pin?: string }) => Promise<PinCodeSaveResult>;
+    save: (body: { id?: string; name?: string; pin?: string; exempt?: PinExempt }) => Promise<PinCodeSaveResult>;
     remove: (id: string) => Promise<'ok' | 'inUse' | 'error'>;
+    trustThisDevice: (name: string) => Promise<boolean>;
+    renameDevice: (id: string, name: string) => Promise<boolean>;
+    revokeDevice: (id: string) => Promise<boolean>;
 }
 
 export const usePinCodeStore = create<PinCodeState>()((set, get) => ({
     codes: {},
+    devices: {},
+    thisDevice: null,
     loaded: false,
     load: async () => {
         const token = adminToken();
@@ -27,13 +46,13 @@ export const usePinCodeStore = create<PinCodeState>()((set, get) => ({
         const res = await vaultCodes(token);
         // Which view uses which PIN comes from the editor's own layouts — they
         // also hold assignments that are not saved yet.
-        if (res) set({ codes: res.codes, loaded: true });
+        if (res) set({ codes: res.codes, devices: res.devices, thisDevice: res.thisDevice, loaded: true });
     },
     save: async (body) => {
         const token = adminToken();
         if (!token) return { ok: false, reason: 'expired' };
         const res = await vaultCodeSave(token, body);
-        if (res.ok) set({ codes: { ...get().codes, [res.id]: { name: res.name, len: res.len } } });
+        if (res.ok) set({ codes: { ...get().codes, [res.id]: { name: res.name, len: res.len, exempt: res.exempt } } });
         return res;
     },
     remove: async (id) => {
@@ -46,6 +65,25 @@ export const usePinCodeStore = create<PinCodeState>()((set, get) => ({
             set({ codes });
         }
         return res;
+    },
+    // The list is read again after each: a revoked device also leaves the PINs' lists.
+    trustThisDevice: async (name) => {
+        const token = adminToken();
+        const ok = !!token && (await deviceTrust(token, name));
+        if (ok) await get().load();
+        return ok;
+    },
+    renameDevice: async (id, name) => {
+        const token = adminToken();
+        const ok = !!token && (await deviceRename(token, id, name));
+        if (ok) await get().load();
+        return ok;
+    },
+    revokeDevice: async (id) => {
+        const token = adminToken();
+        const ok = !!token && (await deviceRevoke(token, id));
+        if (ok) await get().load();
+        return ok;
     },
 }));
 
