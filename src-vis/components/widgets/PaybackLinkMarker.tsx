@@ -8,7 +8,7 @@ import { useT } from '../../i18n';
 /**
  * Every widget of the tabs and the group definitions.
  *
- * @yields one widget at a time, tabs first
+ * @yields {WidgetConfig} one widget at a time, tabs first
  */
 function* allWidgets(
     layouts: ReturnType<typeof useDashboardStore.getState>['layouts'],
