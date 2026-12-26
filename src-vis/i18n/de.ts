@@ -2611,6 +2611,8 @@ export const de = {
     'cond.isActive': '● Ist aktiv (> 0 / wahr / nicht leer)',
     'cond.isInactive': '○ Ist inaktiv (0 / falsch / leer)',
     'cond.changed': '↻ Hat sich geändert',
+    'cond.unchangedFor': '⏱ Unverändert seit',
+    'cond.changedWithin': '↻ Geändert vor max.',
     'cond.colorAccent': 'Akzent',
     'cond.colorBg': 'Hintergrund',
     'cond.colorBorder': 'Rahmen',

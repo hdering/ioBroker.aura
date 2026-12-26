@@ -7066,19 +7066,21 @@ class Aura extends utils.Adapter {
         const clauses = auraShared.timerEventClauses(ev, payload);
         if (!clauses.length) return { met: true, missing: [] };
         const values = new Map();
+        const changedAt = new Map(); // last change per datapoint, for unchangedFor / changedWithin (#1134)
         const missing = [];
         for (const id of auraShared.timerConditionDps(clauses)) {
             let val = null;
             try {
                 const st = await this.getForeignStateAsync(id);
                 val = st ? st.val : null;
+                if (st && Number.isFinite(st.lc)) changedAt.set(id, st.lc);
             } catch {
                 val = null;
             }
             if (val === null || val === undefined) missing.push(id);
             values.set(id, val ?? null);
         }
-        return { met: auraShared.timerConditionsMet(ev, payload, values), missing };
+        return { met: auraShared.timerConditionsMet(ev, payload, values, changedAt, Date.now()), missing };
     }
 
     /** Log text of an unmet condition. */

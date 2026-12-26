@@ -682,6 +682,7 @@ export function TimerEventModal({
                                 }
                                 makeClause={newClause}
                                 addLabel={tr('timer.conditionAdd')}
+                                allowAge
                             />
                             <p className="text-[10px] mt-0.5" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
                                 {isRange(t) ? tr('timer.conditionsHintRange') : tr('timer.conditionsHint')}

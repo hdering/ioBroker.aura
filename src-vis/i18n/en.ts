@@ -2577,6 +2577,8 @@ export const en: Record<TranslationKey, string> = {
     'cond.isActive': '● Is active (> 0 / true / non-empty)',
     'cond.isInactive': '○ Is inactive (0 / false / empty)',
     'cond.changed': '↻ Has changed',
+    'cond.unchangedFor': '⏱ Unchanged for',
+    'cond.changedWithin': '↻ Changed within',
     'cond.colorAccent': 'Accent',
     'cond.colorBg': 'Background',
     'cond.colorBorder': 'Border',

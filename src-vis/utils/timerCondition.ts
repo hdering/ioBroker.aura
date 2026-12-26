@@ -6,7 +6,8 @@
  *
  * The clauses are those of the widget conditions (ClauseList): datapoint, operator,
  * value or second datapoint, AND / OR and brackets. `changed` never holds here —
- * an event is a moment, not a change.
+ * an event is a moment, not a change. Instead a clause can ask how long ago the value
+ * last changed (#1134): `unchangedFor` / `changedWithin`, value in minutes.
  */
 
 import type { ConditionClause, TimerEvent } from '../types';
@@ -54,14 +55,38 @@ export function timerConditionDps(clauses: readonly ConditionClause[]): string[]
 }
 
 /**
+ * "Unchanged for at least N minutes" / "changed within the last N minutes" (#1134).
+ * Null for every other operator; false without a usable number or a known change.
+ */
+function evaluateAge(
+    clause: ConditionClause,
+    values: Map<string, unknown>,
+    changedAt: Map<string, number> | undefined,
+    nowMs: number,
+): boolean | null {
+    if (clause.operator !== 'unchangedFor' && clause.operator !== 'changedWithin') return null;
+    const raw = clause.valueType === 'datapoint' ? values.get(clause.value) : clause.value;
+    const text = String(raw ?? '')
+        .trim()
+        .replace(',', '.');
+    const minutes = text === '' ? NaN : Number(text);
+    const lc = changedAt?.get(clause.datapoint);
+    if (!Number.isFinite(minutes) || minutes < 0 || lc === undefined || !Number.isFinite(lc)) return false;
+    const age = nowMs - lc;
+    return clause.operator === 'unchangedFor' ? age >= minutes * 60000 : age <= minutes * 60000;
+}
+
+/**
  * Whether the conditions hold for these values (datapoint → value; a datapoint
  * that does not exist or has no value is missing or null and fails its clause).
- * No clauses = met.
+ * No clauses = met. `changedAt` = last change per datapoint in ms (state.lc).
  */
 export function timerConditionsMet(
     ev: Pick<TimerEvent, 'conditions'> | null | undefined,
     payload: ConditionPayload | null | undefined,
     values: Map<string, unknown>,
+    changedAt?: Map<string, number>,
+    nowMs: number = Date.now(),
 ): boolean {
     const clauses = timerEventClauses(ev, payload);
     if (!clauses.length) return true;
@@ -77,7 +102,7 @@ export function timerConditionsMet(
         (c) =>
             known(c.datapoint) &&
             (c.valueType !== 'datapoint' || known(c.value)) &&
-            evaluateClause(c, values.get(c.datapoint), values),
+            (evaluateAge(c, values, changedAt, nowMs) ?? evaluateClause(c, values.get(c.datapoint), values)),
     );
     return combineClauseHits(trimmed, hits, ev?.conditions?.logic === 'OR' ? 'OR' : 'AND');
 }

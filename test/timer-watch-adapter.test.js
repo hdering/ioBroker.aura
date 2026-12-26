@@ -64,9 +64,10 @@ function makeAdapter(config, foreign = {}) {
     const a = createAdapter({});
     const writes = [];
     const states = {};
+    const lc = {}; // last change per foreign state (#1134)
     const subs = new Set();
     a.config = {};
-    a.getForeignStateAsync = async (id) => (id in foreign ? { val: foreign[id] } : null);
+    a.getForeignStateAsync = async (id) => (id in foreign ? { val: foreign[id], lc: lc[id] } : null);
     a.setForeignStateAsync = async (id, val) =>
         void writes.push(`${new RealDate(clock).toTimeString().slice(0, 5)} ${id}=${JSON.stringify(val)}`);
     a.setStateAsync = async (id, val) => {
@@ -83,7 +84,7 @@ function makeAdapter(config, foreign = {}) {
     a._timerLastDay = a._currentDayKey();
     a._timerTickMs = 30000;
     a._ingestTimerState('aura.0.timers.w1.config', JSON.stringify({ targetDp: 'x.0.light', value: 'true', ...config }));
-    return { a, writes, states, foreign, subs };
+    return { a, writes, states, foreign, subs, lc };
 }
 
 async function runUntil(a, h, m) {
@@ -97,6 +98,7 @@ async function runUntil(a, h, m) {
 /** A condition datapoint changes: the value, then the adapter's stateChange. */
 async function change(ctx, id, val, h, m) {
     await runUntil(ctx.a, h, m);
+    if (ctx.foreign[id] !== val) ctx.lc[id] = clock;
     ctx.foreign[id] = val;
     await ctx.a.onStateChange(id, { val, ack: true });
     await ctx.a._timerWatchChain;
@@ -112,6 +114,64 @@ const json = (v) => (v ? JSON.parse(v) : null);
         n++;
         console.log(`  ok  ${name}`);
     };
+
+    // ── time since the last change (#1134) ──────────────────────────────────
+    const QUIET = [
+        { datapoint: 'x.0.motion', operator: 'inactive', value: '' },
+        { datapoint: 'x.0.motion', operator: 'unchangedFor', value: '10' },
+    ];
+    const ageTimer = (clauses, extra = {}) => ({
+        value: 'false',
+        allowEventConditions: true,
+        events: [event('e1', 10, 5, { clauses, ...extra })],
+    });
+    const age = (operator, value) => [{ datapoint: 'x.0.motion', operator, value }];
+
+    await test('unchangedFor: last change long enough ago, the event writes', async () => {
+        const ctx = makeAdapter(ageTimer(QUIET), { 'x.0.motion': false });
+        ctx.lc['x.0.motion'] = at(9, 50);
+        await runUntil(ctx.a, 10, 10);
+        assert.deepStrictEqual(ctx.writes, ['10:05 x.0.light=false']);
+    });
+
+    await test('unchangedFor with catch-up: off once 10 quiet minutes have passed, new motion starts over', async () => {
+        const ctx = makeAdapter(ageTimer(QUIET, { catchUp: 'minutes', catchUpMinutes: 60 }), { 'x.0.motion': false });
+        ctx.lc['x.0.motion'] = at(10, 0);
+        await change(ctx, 'x.0.motion', true, 10, 8);
+        await change(ctx, 'x.0.motion', false, 10, 12);
+        await runUntil(ctx.a, 10, 21);
+        assert.deepStrictEqual(ctx.writes, []);
+        await runUntil(ctx.a, 10, 40);
+        assert.deepStrictEqual(ctx.writes, ['10:22 x.0.light=false']);
+    });
+
+    await test('changedWithin: only shortly after a change', async () => {
+        for (const [changed, expected] of [
+            [at(10, 0), 1],
+            [at(9, 50), 0],
+        ]) {
+            clock = at(10, 0);
+            const ctx = makeAdapter(ageTimer(age('changedWithin', '10')), { 'x.0.motion': false });
+            ctx.lc['x.0.motion'] = changed;
+            await runUntil(ctx.a, 10, 10);
+            assert.strictEqual(ctx.writes.length, expected);
+        }
+    });
+
+    await test('age clauses without minutes or without a known change do not switch', async () => {
+        for (const [operator, value, changed] of [
+            ['unchangedFor', '', at(9, 0)],
+            ['unchangedFor', 'abc', at(9, 0)],
+            ['unchangedFor', '10', undefined],
+            ['changedWithin', '10', undefined],
+        ]) {
+            clock = at(10, 0);
+            const ctx = makeAdapter(ageTimer(age(operator, value)), { 'x.0.motion': false });
+            ctx.lc['x.0.motion'] = changed;
+            await runUntil(ctx.a, 10, 10);
+            assert.deepStrictEqual(ctx.writes, [], `${operator} ${value}`);
+        }
+    });
 
     // ── window end (lib/timerWatch.js) ──────────────────────────────────────
     await test('window: minutes, default 60, cut at the next write', async () => {

@@ -131,6 +131,8 @@ Ein Ereignis kann beim Auslösen etwas ansagen — z. B. täglich 7:00 „Die M�
 | Bedingung erfüllt | Ereignis schaltet |
 | nicht erfüllt / Datenpunkt ohne Wert | Ereignis entfällt — „übersprungen – Bedingung nicht erfüllt“ |
 | Zeitraum | geprüft am Anfang; entfällt der Anfang, entfällt auch das Ende |
+| `Unverändert seit` 10 min | letzte Wertänderung des Datenpunkts ist mindestens 10 Minuten her |
+| `Geändert vor max.` 10 min | letzte Wertänderung ist höchstens 10 Minuten her |
 | Liste / nächste Schaltung | Filter-Symbol · „nur wenn Bedingung erfüllt“ |
 
 **Nachholen** (im Ereignis-Editor unter der Bedingung):
@@ -143,6 +145,14 @@ Ein Ereignis kann beim Auslösen etwas ansagen — z. B. täglich 7:00 „Die M�
 | Grenze | höchstens bis zur nächsten Schaltung der Uhr bzw. zum Ende des Zeitraums |
 | Anzeige | „wartet auf Bedingung bis 23:00“ ⏳ · danach „nachgeholt“ |
 | Ende | Pause, Ausschalten, Feiertags-/Urlaubswert oder Bearbeiten des Ereignisses beenden das Warten |
+
+Beispiel „Licht aus, wenn 10 Minuten keine Bewegung war“ — Ereignis `23:00`, Wert `false`:
+
+| | |
+| --- | --- |
+| WENN | Bewegungsmelder `Ist inaktiv` |
+| UND | Bewegungsmelder `Unverändert seit` `10` min |
+| Nachholen | Bis Uhrzeit, z. B. `06:00` |
 
 **Während des Zeitraums der Bedingung folgen** (nur Zeitraum):
 

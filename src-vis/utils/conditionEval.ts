@@ -52,6 +52,10 @@ export function evaluateClause(clause: ConditionClause, raw: unknown, values: Ma
             // receives. Plain callers (badges, cell rules, DP popup triggers) have no
             // change tracking, so the clause simply never matches there.
             return false;
+        case 'unchangedFor':
+        case 'changedWithin':
+            // Need the moment of the last change, which only timerConditionsMet has (#1134).
+            return false;
         default:
             return false;
     }

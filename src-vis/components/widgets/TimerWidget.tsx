@@ -447,6 +447,8 @@ function ConditionBadge({ ev }: { ev: TimerEvent }) {
     const text = clauses
         .map((c, i) => {
             const join = i === 0 ? '' : `${tt((c.join ?? fallback) === 'OR' ? 'cond.or' : 'cond.and')} `;
+            if (c.operator === 'unchangedFor' || c.operator === 'changedWithin')
+                return `${join}${c.datapoint} ${tt(`cond.${c.operator}`)} ${c.value} ${tt('timer.min')}`;
             const noValue = ['true', 'false', 'active', 'inactive'].includes(c.operator);
             return `${join}${c.datapoint} ${c.operator}${noValue ? '' : ` ${c.value}`}`;
         })

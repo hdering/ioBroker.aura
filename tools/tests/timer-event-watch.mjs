@@ -117,6 +117,33 @@ const save = (page) => page.locator('.fixed').getByRole('button', { name: 'Speic
     await ctx.close();
 }
 
+// 1b. Time since the last change (#1134): offered, minutes saved, readable in the tooltip.
+{
+    const { page, ctx } = await open(
+        timer([
+            {
+                id: 'a',
+                enabled: true,
+                weekdays: ALL,
+                trigger: { kind: 'time', hour: 18, minute: 0 },
+                conditions: { clauses: [HOME], logic: 'AND' },
+            },
+        ]),
+    );
+    await page.getByText('18:00').first().click();
+    const box = page.locator('[data-testid="timer-event-conditions"]');
+    await box.locator('[data-testid="clause-operator"]').selectOption('unchangedFor');
+    await box.getByPlaceholder('10', { exact: true }).fill('15');
+    await page.screenshot({ path: 'tools/tests/out/timer-event-unchanged-for.png' });
+    await save(page);
+    await page.waitForTimeout(300);
+    const c = (await savedEvent(page))?.conditions?.clauses?.[0];
+    check('age: operator and minutes saved', c?.operator === 'unchangedFor' && c?.value === '15', JSON.stringify(c));
+    const title = await page.locator('[data-testid="timer-conditions"]').first().getAttribute('title');
+    check('age: tooltip readable', /Unverändert seit 15/.test(title ?? ''), title ?? '');
+    await ctx.close();
+}
+
 // 2. No condition yet: catch-up greyed out with the reason.
 {
     const { page, ctx } = await open(

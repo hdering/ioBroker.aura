@@ -38,3 +38,4 @@
 - feat: Timer - deleting an event now asks first; when the event list is empty, "Add event" is shown even if the button is hidden, so a new event can always be created (#1132)
 - feat: Timer - "Fit height to content" (Appearance): the widget grows and shrinks with its events, also only on phone/tablet (#1132)
 - feat: Timer - every target datapoint has its own values "When on" / "When off" in one table, e.g. a switch `true` / `false` and the brightness `5` / `0`; "When off" is also written at the end of a period (thermostat `21` / `17`), empty fields behave as before; the settings warn when a value does not fit the type of its datapoint (#1135)
+- feat: Timer - event conditions can ask when a datapoint last changed: "Unchanged for" / "Changed within" N minutes, e.g. light off only when the last motion was 10 minutes ago; with "Catch up" the event waits for it (#1134)

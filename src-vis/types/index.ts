@@ -910,6 +910,10 @@ export interface MessageDraft {
 // just changed (useConditionStyle). Everywhere else it stays false — see
 // evaluateClause. Its purpose is `refreshWidget`, where "the datapoint moved at
 // all" is the trigger and no comparison value exists (issue #537).
+//
+// 'unchangedFor' / 'changedWithin' ask how long ago the value last changed (state.lc),
+// `value` in minutes. Timer event conditions only (#1134, utils/timerCondition.ts) —
+// everywhere else they never match.
 export type ConditionOperator =
     | '=='
     | '!='
@@ -922,12 +926,14 @@ export type ConditionOperator =
     | 'active'
     | 'inactive'
     | 'contains'
-    | 'changed';
+    | 'changed'
+    | 'unchangedFor'
+    | 'changedWithin';
 
 export interface ConditionClause {
     datapoint: string;
     operator: ConditionOperator;
-    value: string; // always string; parsed numerically where needed
+    value: string; // always string; parsed numerically where needed; minutes for unchangedFor / changedWithin
     valueType?: 'static' | 'datapoint'; // when 'datapoint', `value` is the second DP ID
     /**
      * How this clause hangs off the one before it (issue #635). Undefined falls back

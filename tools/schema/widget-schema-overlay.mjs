@@ -2741,6 +2741,7 @@ export const WIDGET_OPTION_NOTES = {
         events: {
             description:
                 'Die Schaltzeiten. Mit allowEventConditions kann jedes Ereignis conditions haben (#1107): { clauses: [{ datapoint, operator, value, valueType?, join?, bracket? }], logic? } — dieselben Klauseln wie bei den Widget-Bedingungen, ohne "changed". ' +
+                'Nur hier zusätzlich (#1134): operator "unchangedFor" (seit mindestens value Minuten unverändert) und "changedWithin" (in den letzten value Minuten geändert), gemessen an der letzten Wertänderung (lc) — "Licht um 23 Uhr aus, wenn die letzte Bewegung 10 min her ist": [{ datapoint: Melder, operator: "inactive", value: "" }, { datapoint: Melder, operator: "unchangedFor", value: "10" }] und catchUp "until". In Widget-Bedingungen treffen beide nie zu. ' +
                 'Der Adapter prüft sie im Moment des Ereignisses; nicht erfüllt (oder Datenpunkt ohne Wert) = das Ereignis entfällt und steht in timers.<id>.lastSkip. Beim Zeitraum gilt die Prüfung am Anfang; entfällt der Anfang, entfällt auch das Ende. ' +
                 'Nachholen: conditions.catchUp "minutes" (catchUpMinutes) oder "until" (catchUpUntil "HH:mm") — das Ereignis wartet und schaltet, sobald die Bedingung erfüllt ist, höchstens bis zur nächsten Schaltung der Uhr bzw. zum Ende des Zeitraums ("Sonnenuntergang an, nur wenn jemand da ist — kommt jemand bis 23 Uhr heim, dann an"). ' +
                 'conditions.follow (nur Zeitraum): der Zeitraum folgt der Bedingung — fällt sie weg, wird zurückgeschaltet, ist sie wieder erfüllt, wieder ein; das Ende schaltet nur zurück, was noch an ist. ' +
@@ -2831,7 +2832,10 @@ export const WIDGET_OPTION_NOTES = {
                 'Ausnahme-Wert für Urlaub (z. B. Absenktemperatur): wird einmal in targetDp geschrieben, sobald vacationDp den Tag als Urlaub markiert. Solange pausieren alle Schaltzeiten außer denen mit Filter "only-vacation"; endet der Urlaub, schreibt der Adapter den Wert der zuletzt fälligen regulären Schaltzeit. Hat Vorrang vor holidaysValue. Leer = aus.',
         },
         showMasterSwitch: { description: 'Hauptschalter der Zeitschaltuhr anzeigen.' },
-        showAddButton: { description: 'Taste zum Anlegen einer Schaltzeit anzeigen. Ist die Liste leer, steht die Taste auch bei false da (mit showEvents), sonst ließe sich im Dashboard keine Schaltzeit mehr anlegen.' },
+        showAddButton: {
+            description:
+                'Taste zum Anlegen einer Schaltzeit anzeigen. Ist die Liste leer, steht die Taste auch bei false da (mit showEvents), sonst ließe sich im Dashboard keine Schaltzeit mehr anlegen.',
+        },
         showAstroSymbol: { description: 'Sonnensymbol bei astronomischen Zeiten anzeigen.' },
         showTargetState: {
             description:
