@@ -14,6 +14,20 @@
 # Long list before a stable release: put a '## Summary' block above an '## All changes' heading
 # (about 10 bullets, same style). The stable release then puts only the summary into the
 # admin news and README; the full list goes to the GitHub release notes. Betas ignore it.
+## Summary
+- feat: Access protection - sections, tabs and widgets can be limited to ioBroker users and groups, kept server-side; choose "PIN only" (as before), "ioBroker users only" or "Both" on the page or in the start assistant. Needs AURA behind the web instance (`/aura/`) with authentication; the web instance has to restart once after the update (#1091)
+- feat: Access protection - per user or group a start layout and read-only, an overview of everything restricted, locked items optionally shown with a padlock (#1091)
+- feat: Access protection - trusted devices, ioBroker users and groups can be exempt from a named PIN; the alarm keypad always asks (#1100)
+- feat: Timer - own "When on" / "When off" values per target datapoint, conditions "Unchanged for" / "Changed within", height that fits the content and a confirmation before deleting an event (#1132, #1134, #1135)
+- feat: Device assistant - more readings to tick: current, voltage, frequency, battery level and voltage, further virtual channels of Homematic IP relays (#1098)
+- fix: Backup - the regular ioBroker backup (BackItUp) now includes PINs and protected content; older backups lack them, so create a new one after the update. On Windows hosts copy the folder `iobroker-data/aura.0` by hand
+- fix: AURA behind the web instance with "Basic authentication" no longer stays offline without widgets
+- fix: Client ID - `?client=` is now also accepted in links to a layout, section or tab (#1136)
+- fix: Popups fit into the dialog on small screens; Advanced chart - no more numbers between the value texts of an axis (#1137)
+- fix: Status overview - deleted widgets stop watching their batteries; Admin overview - list conditions are no longer reported as missing datapoints (#1131, #1133)
+- fix: Smaller fixes for the first start in a new browser, Weather custom layouts, the timer dialog and the card layout of the status overview
+
+## All changes
 - fix: Status overview - deleting a widget with a remembered battery list now drops its registration and open entries when the dashboard is saved, instead of watching the batteries for another 30 days; assistant previews register nothing (#1131)
 - feat: Access protection - sections and tabs can be limited to ioBroker users and groups, kept server-side like PIN content; per user or group a start layout and read-only (also derived from the ioBroker group permissions). Needs AURA behind the web instance (`/aura/`) with authentication; the web instance has to restart once after the update to load the new extension, if it does not do so itself (#1091)
 - feat: Access protection - choose what protects AURA: "PIN only" (as before), "ioBroker users only" (backend only for the ioBroker group administrator, view PINs do not apply) or "Both". "ioBroker users only" can only be chosen while signed in as an ioBroker administrator; resetting the admin PIN in the instance settings switches it back to "Both" (#1091)
