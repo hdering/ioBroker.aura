@@ -1168,7 +1168,7 @@ export const en: Record<TranslationKey, string> = {
     'access.exempt': 'Exempt',
     'access.exempt.none': 'nobody',
     'access.exempt.add': '+ Device, group or user',
-    'access.exempt.usersOff': 'not used with "PIN only"',
+    'access.exempt.usersOff': 'Groups and users: only with "ioBroker users only" or "Both"',
     'access.devices': 'Trusted devices',
     'access.devices.add': '+ Choose a connected device',
     'access.devices.allTrusted': 'All connected devices are trusted',

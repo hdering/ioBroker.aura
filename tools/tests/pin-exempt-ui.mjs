@@ -272,7 +272,12 @@ async function admin() {
         await row.locator('[data-exempt="group:eltern"][data-off]').count(),
         1,
     );
-    check('admin: PIN only - users are not on offer', await row.locator('option[value="user:anna"]').isDisabled());
+    const people = row.locator('option[value^="user:"], option[value^="group:"]');
+    eq('admin: PIN only - no groups or users in the list', await people.count(), 0);
+    check(
+        'admin: PIN only - one grey line says when they are',
+        await row.locator('option', { hasText: 'Gruppen und Benutzer: nur bei' }).isDisabled(),
+    );
     if (process.env.SHOT)
         await page.locator('[data-testid="access-detail"]').screenshot({ path: `${process.env.SHOT}-codes.png` });
     await row.locator('select').selectOption('client:flur');
@@ -289,6 +294,17 @@ async function admin() {
     await page.locator('[data-testid="access-device-d1"]').getByTitle('Vertrauen entziehen').click();
     await page.locator('[data-testid="access-device-d1"]').waitFor({ state: 'detached', timeout: 5000 });
     check('admin: a revoked device is gone', !state.devices.d1);
+
+    // With ioBroker users in play they can be chosen.
+    state.mode = 'both';
+    await page.evaluate(() => (location.hash = '#/admin/editor'));
+    await card.waitFor({ state: 'detached', timeout: 5000 });
+    await page.evaluate(() => (location.hash = '#/admin/access'));
+    await page.locator('[data-aura-access-pane="codes"] button').first().click();
+    await row.locator('option[value="user:anna"]').waitFor({ state: 'attached', timeout: 5000 });
+    await row.locator('select').selectOption('group:eltern');
+    await row.locator('[data-exempt="group:eltern"]').waitFor({ timeout: 5000 });
+    eq('admin: both - a group can be chosen', state.codes.garage.exempt.groups, ['eltern']);
     await ctx.close();
 }
 

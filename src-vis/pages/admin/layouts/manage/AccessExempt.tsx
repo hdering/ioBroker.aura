@@ -202,13 +202,12 @@ export function ExemptRow({
                         ))}
                     </optgroup>
                 )}
-                {KINDS.map((k) => {
-                    const off = usersOff && k !== 'device';
+                {KINDS.filter((k) => k === 'device' || !usersOff).map((k) => {
                     const free = all[k].filter((o) => !listOf(k).includes(o.id));
                     return (
-                        <optgroup key={k} label={off ? `${heading[k]} – ${t('access.exempt.usersOff')}` : heading[k]}>
+                        <optgroup key={k} label={heading[k]}>
                             {free.map((o) => (
-                                <option key={o.id} value={`${k}:${o.id}`} disabled={off}>
+                                <option key={o.id} value={`${k}:${o.id}`}>
                                     {o.name}
                                 </option>
                             ))}
@@ -218,6 +217,7 @@ export function ExemptRow({
                         </optgroup>
                     );
                 })}
+                {usersOff && <option disabled>{t('access.exempt.usersOff')}</option>}
             </select>
         </div>
     );

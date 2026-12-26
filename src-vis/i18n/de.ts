@@ -1185,7 +1185,7 @@ export const de = {
     'access.exempt': 'Ausgenommen',
     'access.exempt.none': 'niemand',
     'access.exempt.add': '+ Gerät, Gruppe oder Benutzer',
-    'access.exempt.usersOff': 'gilt nicht bei „Nur PIN“',
+    'access.exempt.usersOff': 'Gruppen und Benutzer: nur bei „Nur ioBroker-Benutzer“ oder „Beides“',
     'access.devices': 'Vertraute Geräte',
     'access.devices.add': '+ Verbundenes Gerät auswählen',
     'access.devices.allTrusted': 'Alle verbundenen Geräte sind vertraut',
