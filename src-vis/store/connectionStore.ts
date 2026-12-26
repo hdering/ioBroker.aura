@@ -140,9 +140,38 @@ function storedConnection(): Partial<ConnectionState> {
 // the tablet for good (#844). The device's own id stays in storage underneath.
 let urlClientId = '';
 try {
-    urlClientId = sanitizeClientId(new URLSearchParams(window.location.search).get('client') ?? '');
+    urlClientId =
+        takeHashClientId() || sanitizeClientId(new URLSearchParams(window.location.search).get('client') ?? '');
 } catch {
     /* no URL */
+}
+
+/**
+ * The id from a link to a tab or section, where the parameter naturally ends up behind
+ * the `#` (`/aura/#/view/tablet?client=flur`, #1136). It moves in front of the `#`:
+ * in-app navigation replaces the hash, so the next reload would be another device.
+ */
+function takeHashClientId(): string {
+    const { pathname, search, hash } = window.location;
+    const at = (hash ?? '').indexOf('?');
+    if (at < 0) return '';
+    const route = new URLSearchParams(hash.slice(at + 1));
+    const id = sanitizeClientId(route.get('client') ?? '');
+    if (!id) return '';
+    route.delete('client');
+    const query = new URLSearchParams(search);
+    query.set('client', id);
+    const rest = route.toString();
+    try {
+        window.history.replaceState(
+            window.history.state,
+            '',
+            `${pathname}?${query.toString()}${hash.slice(0, at)}${rest ? `?${rest}` : ''}`,
+        );
+    } catch {
+        /* sandboxed page: the id still applies to this load */
+    }
+    return id;
 }
 let ownClient = { id: '', pinned: false };
 
@@ -258,4 +287,13 @@ useConnectionStore.setState({ deviceToken: useConnectionStore.getState().deviceT
     if (!localStorageWorks() && readDeviceCookie().token !== useConnectionStore.getState().deviceToken) {
         useConnectionStore.setState({ deviceToken: '' });
     }
+}
+
+// The same link typed into a page that is already open only changes the hash. The id
+// is bound to the socket and the client tree, so a different one needs a fresh start.
+if (typeof window !== 'undefined' && window.addEventListener) {
+    window.addEventListener('hashchange', () => {
+        const id = takeHashClientId();
+        if (id && id !== useConnectionStore.getState().clientId) window.location.reload();
+    });
 }

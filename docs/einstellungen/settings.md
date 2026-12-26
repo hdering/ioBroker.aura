@@ -133,6 +133,7 @@ Für Kiosk-Tablets, die beides löschen, die ID fest in die Start-URL schreiben 
 | --- | --- |
 | Einstellungen → Verbundene Geräte | Beim eigenen Gerät auf ✎, Feld **Feste ID für dieses Gerät** |
 | Beim Aufruf | `http://<host>:<web-port>/aura/?client=wohnzimmer-tablet` |
+| Beim Aufruf eines Tabs | `http://<host>:<web-port>/aura/?client=wohnzimmer-tablet#/view/<layout>` – hinter dem `#` angehängt gilt der Parameter auch, Aura setzt ihn vor das `#` |
 | Erlaubt | `a–z`, `0–9`, `-`, `_`, max. 40 Zeichen; `register`, `resolution`, `deleteRequest` sind belegt |
 
 | | ✎ (Feste ID) | `?client=` |
