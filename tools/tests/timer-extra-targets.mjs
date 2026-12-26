@@ -33,6 +33,13 @@ page.on('pageerror', (e) => pageErrors.push(e.message));
 
 await page.goto(`${BASE}/?shot=1`, { waitUntil: 'domcontentloaded' });
 await page.waitForFunction(() => !!window.__auraShot?.ready, { timeout: 30000 });
+// The switch in the mismatch check (#1135) is a boolean, the others numbers.
+await page.evaluate(() =>
+    window.__auraShot.mockObject({
+        'demo.bad.soll': { _id: 'demo.bad.soll', type: 'state', common: { type: 'number' } },
+        'demo.schalter.on': { _id: 'demo.schalter.on', type: 'state', common: { type: 'boolean' } },
+    }),
+);
 await page.evaluate((w) => {
     window.__auraShot.showWidgets([w], { editMode: true });
     window.__auraShot.setEditMode(true);
@@ -83,7 +90,36 @@ const tip = await page
     .getAttribute('title');
 check('the status tooltip lists every target', tip === 'Ziel: demo.bad.soll, demo.kueche.soll ← 21', String(tip));
 
+// Own on/off values per further datapoint (#1135).
+await add.click();
+await extras.nth(1).fill('demo.flur.soll');
+await page.getByTestId('timer-extra-on').nth(1).fill('5');
+await page.getByTestId('timer-extra-off').nth(1).fill('0');
+await page.waitForTimeout(300);
+check(
+    'own values are stored at the index of their datapoint',
+    JSON.stringify((await opts()).extraTargetValues) === JSON.stringify([{}, { on: '5', off: '0' }]),
+    JSON.stringify((await opts()).extraTargetValues),
+);
+await page.getByTestId('timer-extra-values').nth(1).scrollIntoViewIfNeeded();
+await page.screenshot({ path: 'node_modules/.cache/timer-extra-values.png' });
+await page.locator('button[title="Datenpunkt entfernen"]').first().click();
+await page.waitForTimeout(300);
+check(
+    'removing a datapoint moves the values of the next one up',
+    JSON.stringify((await opts()).extraTargetValues) === JSON.stringify([{ on: '5', off: '0' }]),
+    JSON.stringify((await opts()).extraTargetValues),
+);
+
 await page.screenshot({ path: process.env.SHOT ?? 'node_modules/.cache/timer-extra-targets.png' });
+const mismatch = page.getByTestId('timer-value-mismatch');
+check('fitting values: no warning', (await mismatch.count()) === 0);
+await extras.nth(0).fill('demo.schalter.on');
+await mismatch
+    .first()
+    .waitFor({ timeout: 5000 })
+    .catch(() => {});
+check('a number for a boolean datapoint is pointed out', (await mismatch.count()) === 1);
 check('no page errors', pageErrors.length === 0, pageErrors.join(' | '));
 
 await browser.close();

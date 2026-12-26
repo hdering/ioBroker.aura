@@ -76,6 +76,7 @@ export const WIDGET_OPTION_OWNERS: Readonly<Record<string, readonly string[]>> =
     extraDps: ['devicecard'],
     extraTargetDelays: ['timer'],
     extraTargetDps: ['timer'],
+    extraTargetValues: ['timer'],
     extras: ['payback'],
     fanSpeedDp: ['aircontrol'],
     fanSpeedFixedDp: ['aircontrol'],

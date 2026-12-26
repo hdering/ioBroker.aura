@@ -44,6 +44,7 @@ import type {
     TimerAstroEvent,
     TimerDayPoint,
     TimerEventValueOption,
+    TimerExtraTargetValue,
 } from '../../types';
 import { contentPositionClass } from '../../utils/widgetUtils';
 import {
@@ -515,6 +516,7 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
     const targetDp = o.targetDp as string | undefined;
     const extraTargetDps = o.extraTargetDps as string[] | undefined;
     const extraTargetDelays = o.extraTargetDelays as number[] | undefined;
+    const extraTargetValues = o.extraTargetValues as TimerExtraTargetValue[] | undefined;
     // Everything the adapter writes (#774) — targetDp plus the extra DPs, as main.js _timerTargets.
     const targets = useMemo(() => timerTargets({ targetDp, extraTargetDps }), [targetDp, extraTargetDps]);
     // One stored timer rendered for many devices (popup view, device card): each
@@ -698,6 +700,7 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
             targetDp,
             extraTargetDps,
             extraTargetDelays: extraTargetDelays?.some((d) => d > 0) ? extraTargetDelays : undefined,
+            extraTargetValues: extraTargetValues?.some((v) => v?.on || v?.off) ? extraTargetValues : undefined,
             value: targetValue,
             allowEventValue,
             allowedEventValues: allowedValues ?? undefined,
@@ -726,6 +729,7 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
         targetDp,
         extraTargetDps,
         extraTargetDelays,
+        extraTargetValues,
         targetValue,
         allowEventValue,
         allowedValues,

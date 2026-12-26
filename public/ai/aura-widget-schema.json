@@ -6631,6 +6631,19 @@
         "endless"
       ]
     },
+    "TimerExtraTargetValue": {
+      "type": "object",
+      "fields": {
+        "on": {
+          "type": "string",
+          "description": "written when targetDp gets a value other than false / 0 / empty; unset = the same value as targetDp"
+        },
+        "off": {
+          "type": "string",
+          "description": "written when targetDp gets false / 0 / empty (also the end of a range); unset = the same value as targetDp"
+        }
+      }
+    },
     "TimerEvent": {
       "type": "object",
       "fields": {
@@ -27241,7 +27254,15 @@
           "items": {
             "type": "string"
           },
-          "description": "Weitere Datenpunkte, die bei jeder Schaltzeit (und bei Ausnahme-Werten) denselben Wert wie targetDp bekommen — z. B. mehrere Thermostate mit einem Zeitplan."
+          "description": "Weitere Datenpunkte, die bei jeder Schaltzeit (und bei Ausnahme-Werten) denselben Wert wie targetDp bekommen — z. B. mehrere Thermostate mit einem Zeitplan. Brauchen sie andere Werte (Schalter true + Helligkeit 5): extraTargetValues."
+        },
+        "extraTargetValues": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "ref": "TimerExtraTargetValue"
+          },
+          "description": "Eigene Werte je weiterem Ziel-DP, gleicher Index wie extraTargetDps (#1135): [{ on: \"5\", off: \"0\" }] — on, wenn targetDp einen anderen Wert als false/0/leer bekommt, off bei false/0/leer (auch am Ende eines Zeitraums). Fehlt on oder off, gilt der Wert von targetDp. Nie mehrere Werte in ein Feld schreiben (\"true / 5\" geht als Text an alle Ziele)."
         },
         "holidaysDp": {
           "type": "string",

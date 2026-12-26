@@ -2751,12 +2751,17 @@ export const WIDGET_OPTION_NOTES = {
         targetDp: { description: 'Datenpunkt, den die Schaltzeiten schreiben.' },
         extraTargetDps: {
             description:
-                'Weitere Datenpunkte, die bei jeder Schaltzeit (und bei Ausnahme-Werten) denselben Wert wie targetDp bekommen — z. B. mehrere Thermostate mit einem Zeitplan.',
+                'Weitere Datenpunkte, die bei jeder Schaltzeit (und bei Ausnahme-Werten) denselben Wert wie targetDp bekommen — z. B. mehrere Thermostate mit einem Zeitplan. Brauchen sie andere Werte (Schalter true + Helligkeit 5): extraTargetValues.',
         },
         extraTargetDelays: {
             description:
                 'Verzögerung in ms nach dem Auslösen je weiterem Ziel-DP, gleicher Index wie extraTargetDps (#974) — z. B. [0, 3000, 3000] lässt Rollläden gestaffelt anlaufen. targetDp schaltet immer sofort; fehlender Eintrag = 0, max. 600000. ' +
                 'Der Adapter führt die Folge aus; ein neues Auslösen, Ausschalten oder Löschen der Uhr verwirft noch offene Schreibvorgänge.',
+        },
+        extraTargetValues: {
+            description:
+                'Eigene Werte je weiterem Ziel-DP, gleicher Index wie extraTargetDps (#1135): [{ on: "5", off: "0" }] — on, wenn targetDp einen anderen Wert als false/0/leer bekommt, off bei false/0/leer (auch am Ende eines Zeitraums). ' +
+                'Fehlt on oder off, gilt der Wert von targetDp. Nie mehrere Werte in ein Feld schreiben ("true / 5" geht als Text an alle Ziele).',
         },
         value: { description: 'Wert, den eine Schaltzeit ohne eigenen Wert schreibt.' },
         allowEventValue: {

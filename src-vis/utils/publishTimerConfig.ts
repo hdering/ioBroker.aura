@@ -19,7 +19,7 @@ import {
     onDisconnectedSinceChange,
     devWritesBlocked,
 } from '../hooks/useIoBroker';
-import type { TimerEvent } from '../types';
+import type { TimerEvent, TimerExtraTargetValue } from '../types';
 import { NS } from './namespace';
 import { instanceBase } from './templateInstanceKey';
 
@@ -52,6 +52,7 @@ export interface TimerConfigPayload {
     targetDp?: string; // widget-level: where to write when an event fires
     extraTargetDps?: string[]; // further DPs written with the same value (#774)
     extraTargetDelays?: number[]; // ms after the trigger per extraTargetDps index (#974)
+    extraTargetValues?: TimerExtraTargetValue[]; // own on/off value per extraTargetDps index (#1135)
     value?: string; // widget-level: what to write (parsed bool/number/string)
     allowEventValue?: boolean; // when true, backend honors per-event ev.value overrides
     allowedEventValues?: string[]; // with allowEventValue: only these per-event values are honored, others fall back to value (#1110)

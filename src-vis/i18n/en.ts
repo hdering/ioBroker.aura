@@ -7934,8 +7934,13 @@ export const en: Record<TranslationKey, string> = {
     'cfg.timer.exceptionValueHint':
         'Written once as soon as the day counts as a special day. Until then all other events pause, except those with exactly this filter. Afterwards the timer restores the value of the last due event.',
     'cfg.timer.extraDpHint':
-        'All datapoints get the same value when triggered — e.g. several thermostats. With a delay (sec. after triggering) they switch one after another, e.g. so that not all shutters start at once.',
+        'Without own values all datapoints get the same value — e.g. several thermostats. “When on” / “When off” gives a further datapoint its own values, e.g. brightness 5 and 0; off = false, 0 or empty, also at the end of a period. With a delay (sec. after triggering) they switch one after another, e.g. so that not all shutters start at once.',
     'cfg.timer.extraDpPh': 'additional datapoint',
+    'cfg.timer.extraOff': 'When off',
+    'cfg.timer.extraOn': 'When on',
+    'cfg.timer.extraSame': 'same value',
+    'cfg.timer.mismatchBoolean': '“{value}” does not fit: the datapoint expects true or false.',
+    'cfg.timer.mismatchNumber': '“{value}” does not fit: the datapoint expects a number.',
     'cfg.timer.firstImmediate': 'The first datapoint switches immediately',
     'cfg.timer.frontendEditable': 'Editable in the frontend',
     'cfg.timer.frontendEditableHint':

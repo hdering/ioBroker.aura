@@ -8014,8 +8014,13 @@ export const de = {
     'cfg.timer.exceptionValueHint':
         'Wird einmal geschrieben, sobald der Tag als Sondertag gilt. Bis dahin pausieren alle anderen Ereignisse, außer denen mit genau diesem Filter. Am Ende stellt die Uhr den Wert des zuletzt fälligen Ereignisses wieder her.',
     'cfg.timer.extraDpHint':
-        'Alle Datenpunkte bekommen beim Auslösen denselben Wert — z. B. mehrere Thermostate. Mit einer Verzögerung (Sek. nach dem Auslösen) schalten sie nacheinander, z. B. damit nicht alle Rollläden zugleich anlaufen.',
+        'Ohne eigene Werte bekommen alle Datenpunkte denselben Wert — z. B. mehrere Thermostate. „Bei Ein“ / „Bei Aus“ gibt einem weiteren Datenpunkt eigene Werte, z. B. Helligkeit 5 und 0; Aus = false, 0 oder leer, auch am Ende eines Zeitraums. Mit einer Verzögerung (Sek. nach dem Auslösen) schalten sie nacheinander, z. B. damit nicht alle Rollläden zugleich anlaufen.',
     'cfg.timer.extraDpPh': 'weiterer Datenpunkt',
+    'cfg.timer.extraOff': 'Bei Aus',
+    'cfg.timer.extraOn': 'Bei Ein',
+    'cfg.timer.extraSame': 'gleicher Wert',
+    'cfg.timer.mismatchBoolean': '„{value}“ passt nicht: Der Datenpunkt erwartet true oder false.',
+    'cfg.timer.mismatchNumber': '„{value}“ passt nicht: Der Datenpunkt erwartet eine Zahl.',
     'cfg.timer.firstImmediate': 'Der erste Datenpunkt schaltet sofort',
     'cfg.timer.frontendEditable': 'Im Frontend bearbeitbar',
     'cfg.timer.frontendEditableHint':

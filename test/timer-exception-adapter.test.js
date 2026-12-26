@@ -263,6 +263,31 @@ const payload = {
         assert.deepStrictEqual(writes, []);
     });
 
+    await test('further targets write their own on/off values, delayed ones too (#1135)', async () => {
+        const { a, writes } = makeAdapter({});
+        const p = {
+            targetDp: 'x.0.on',
+            extraTargetDps: ['x.0.brightness', 'x.0.same', 'x.0.late', 'x.0.onOnly'],
+            extraTargetDelays: [0, 0, 20, 0],
+            extraTargetValues: [{ on: '5', off: '0' }, {}, { on: '7,5', off: 'aus' }, { on: '9' }],
+        };
+        const fire = async (base, override) => {
+            writes.length = 0;
+            await a._writeTarget('w1', p, base, { id: 'e' }, override);
+            await new Promise((r) => setTimeout(r, 80));
+            return Object.fromEntries(writes.map((w) => [w.id.slice(4), w.val]));
+        };
+        assert.deepStrictEqual(await fire('true'), { on: true, brightness: 5, same: true, onOnly: 9, late: 7.5 });
+        const off = { on: false, brightness: 0, same: false, onOnly: false, late: 'aus' };
+        assert.deepStrictEqual(await fire('false'), off);
+        // The end of a range hands in the inverted value.
+        assert.deepStrictEqual(await fire('true', false), off);
+        assert.deepStrictEqual((await fire('21', 0)).brightness, 0);
+        // Without own values nothing changes.
+        delete p.extraTargetValues;
+        assert.deepStrictEqual((await fire('21')).brightness, 21);
+    });
+
     console.log(`timer-exception-adapter: ${n} tests passed`);
 })().catch((e) => {
     console.error(e);

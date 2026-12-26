@@ -72,9 +72,10 @@ Frei plaziert in einer Zellenmatrix. Verfügbare Komponenten: `icon`, `master`, 
 | Option | Standard | |
 | --- | --- | --- |
 | `targetDp` | — | Ziel-DP — ohne Ziel-DP feuert nichts |
-| `extraTargetDps` | — | Weitere Ziel-DPs („+ Weiterer Datenpunkt“), bekommen denselben Wert — z. B. mehrere Thermostate |
+| `extraTargetDps` | — | Weitere Ziel-DPs („+ Weiterer Datenpunkt“), bekommen denselben Wert — z. B. mehrere Thermostate — oder eigene (`extraTargetValues`) |
 | `extraTargetDelays` | — | Verzögerung je weiterem Ziel-DP in ms nach dem Auslösen (Feld „+ s“, Knopf „staffeln“) — z. B. Rollläden nacheinander anlaufen lassen; Ausschalten der Uhr verwirft offene Schaltungen |
-| `value` | `true` | Wert beim Auslösen |
+| `extraTargetValues` | — | Eigene Werte je weiterem Ziel-DP (**Bei Ein** / **Bei Aus**), z. B. Schalter `true` + Helligkeit `5` / `0`. Aus = `false`, `0` oder leer, auch am Ende eines Zeitraums; leeres Feld = gleicher Wert wie `targetDp` |
+| `value` | `true` | Wert beim Auslösen — genau ein Wert, `true / 5` ginge als Text an alle Ziele |
 | `allowEventValue` | `false` | Anwender setzt pro Ereignis einen eigenen Wert — siehe [Wert pro Ereignis](#wert-pro-ereignis) |
 | `eventValues` | — | **Werte zur Auswahl** („Werte festlegen…“): Wert · Beschriftung · Icon · Farbe; „Aus Datenpunkt übernehmen“ liest `common.states` |
 | `eventValueFree` | `false` | Zusätzlich freie Eingabe neben der Liste |

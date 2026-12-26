@@ -37,3 +37,4 @@
 - feat: Access protection - clearer names for the PIN parts of the page: "Create PINs", "PINs for sections/tabs" and "PINs for widgets"
 - feat: Timer - deleting an event now asks first; when the event list is empty, "Add event" is shown even if the button is hidden, so a new event can always be created (#1132)
 - feat: Timer - "Fit height to content" (Appearance): the widget grows and shrinks with its events, also only on phone/tablet (#1132)
+- feat: Timer - further target datapoints can have their own values "When on" / "When off", e.g. a switch gets `true` and the brightness `5`; the settings warn when a value does not fit the type of its datapoint (#1135)

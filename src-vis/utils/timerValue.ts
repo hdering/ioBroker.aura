@@ -48,6 +48,40 @@ export function effectiveEventValue(
     return widgetDefault != null && widgetDefault !== '' ? widgetDefault : 'true';
 }
 
+/** Own values of a further target (#1135) — structurally TimerExtraTargetValue. */
+export interface ExtraTargetValue {
+    on?: string;
+    off?: string;
+}
+
+/** What the end of a range writes for this value: true → false, 42 → 0, text → '' (as main.js _timerWriteValue). */
+export function invertedTimerValue(raw: string): string {
+    const v = parseTimerValue(raw);
+    return typeof v === 'boolean' ? String(!v) : typeof v === 'number' ? '0' : '';
+}
+
+/** What a further target gets when the main target gets `raw` — mirror of main.js _timerTargetValue (#1135). */
+export function extraTargetValue(own: ExtraTargetValue | null | undefined, raw: string): string {
+    const v = parseTimerValue(raw);
+    const mine = v === false || v === 0 || v === '' ? own?.off : own?.on;
+    return mine != null && mine.trim() !== '' ? mine : raw;
+}
+
+/** The stored list, or undefined once no target has an own value left. */
+export function cleanExtraTargetValues(list: ExtraTargetValue[]): ExtraTargetValue[] | undefined {
+    const out = list.map((v) => ({ ...(v?.on ? { on: v.on } : {}), ...(v?.off ? { off: v.off } : {}) }));
+    return out.some((v) => v.on || v.off) ? out : undefined;
+}
+
+/** The first of these values a boolean / number datapoint cannot take, e.g. "true / 5" (#1135). */
+export function mismatchedTimerValue(raws: string[], type: string | undefined): string | undefined {
+    if (type !== 'boolean' && type !== 'number') return undefined;
+    return raws.find((raw) => {
+        const v = parseTimerValue(raw);
+        return v !== '' && typeof v !== type;
+    });
+}
+
 /** One entry of the admin's value list for events (#1110). */
 export interface TimerValueChoice {
     value: string;

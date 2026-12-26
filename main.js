@@ -6859,12 +6859,17 @@ class Aura extends utils.Adapter {
 
     /**
      * The timer's targets with their delay after the trigger (#974): targetDp at 0,
-     * extraTargetDps[i] at extraTargetDelays[i] ms. Same order and dedupe as _timerTargets.
+     * extraTargetDps[i] at extraTargetDelays[i] ms, with its own values from
+     * extraTargetValues[i] (#1135). Same order and dedupe as _timerTargets.
      */
     _timerTargetItems(payload) {
         const extras = Array.isArray(payload.extraTargetDps) ? payload.extraTargetDps : [];
         const delays = Array.isArray(payload.extraTargetDelays) ? payload.extraTargetDelays : [];
-        const all = [{ id: payload.targetDp, delayMs: 0 }, ...extras.map((id, i) => ({ id, delayMs: delays[i] }))];
+        const values = Array.isArray(payload.extraTargetValues) ? payload.extraTargetValues : [];
+        const all = [
+            { id: payload.targetDp, delayMs: 0, own: null },
+            ...extras.map((id, i) => ({ id, delayMs: delays[i], own: values[i] })),
+        ];
         const seen = new Set();
         const out = [];
         for (const it of all) {
@@ -6872,9 +6877,20 @@ class Aura extends utils.Adapter {
             const id = it.id.trim();
             if (seen.has(id)) continue;
             seen.add(id);
-            out.push({ id, delayMs: clampDelay(it.delayMs) });
+            out.push({ id, delayMs: clampDelay(it.delayMs), own: it.own });
         }
         return out;
+    }
+
+    /**
+     * What a further target gets when the main target gets `val` (#1135): its own "off"
+     * value for false / 0 / '' (that is also what the end of a range writes), its own "on"
+     * value for anything else; without one the same value. Mirrored in
+     * src-vis/utils/timerValue.ts (extraTargetValue).
+     */
+    _timerTargetValue(own, val) {
+        const raw = val === false || val === 0 || val === '' ? own?.off : own?.on;
+        return typeof raw === 'string' && raw.trim() !== '' ? this._parseValue(raw) : val;
     }
 
     /** Shared engine for delayed writes (#974) — timer targets and staggered group actions. */
@@ -6895,11 +6911,15 @@ class Aura extends utils.Adapter {
     async _writeTarget(widgetId, payload, baseValue, ev, override, source = 'event') {
         const val = override !== undefined ? override : this._parseValue(baseValue);
         const name = ev.label || ev.id;
-        const items = this._timerTargetItems(payload).map((it) => ({ ...it, val }));
-        const write = async (id) => {
+        const items = this._timerTargetItems(payload).map(({ id, delayMs, own }) => ({
+            id,
+            delayMs,
+            val: this._timerTargetValue(own, val),
+        }));
+        const write = async (id, targetVal) => {
             try {
-                await this.setForeignStateAsync(id, val, false);
-                this.log.debug(`[timers] fired ${name}: ${id} ← ${JSON.stringify(val)}`);
+                await this.setForeignStateAsync(id, targetVal, false);
+                this.log.debug(`[timers] fired ${name}: ${id} ← ${JSON.stringify(targetVal)}`);
             } catch (e) {
                 this.log.warn(`[timers] write failed (${id}): ${e.message}`);
             }

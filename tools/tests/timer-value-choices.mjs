@@ -72,6 +72,32 @@ eq(
 );
 eq('string target without states: on/off + text', V.eventValueInput([], false, { type: 'string' }).free, 'text');
 
+// ── Own values of further targets, type check (#1135) ───────────────────────
+const own = { on: '5', off: '0' };
+eq('further target: on value', V.extraTargetValue(own, 'true'), '5');
+eq('further target: off for false and 0', [V.extraTargetValue(own, 'false'), V.extraTargetValue(own, '0')], ['0', '0']);
+eq('further target: unset = same value', V.extraTargetValue({ on: '5' }, 'false'), 'false');
+eq('no own value left: option dropped', V.cleanExtraTargetValues([{ on: '' }, {}]), undefined);
+eq('index kept for targets without own values', V.cleanExtraTargetValues([{}, { on: '5', off: '' }]), [
+    {},
+    { on: '5' },
+]);
+eq(
+    '"true / 5" fits neither boolean nor number',
+    [V.mismatchedTimerValue(['true / 5'], 'boolean'), V.mismatchedTimerValue(['5', 'true / 5'], 'number')],
+    ['true / 5', 'true / 5'],
+);
+eq(
+    'fitting values and unknown types: no warning',
+    [
+        V.mismatchedTimerValue(['true', 'false', ''], 'boolean'),
+        V.mismatchedTimerValue(['7,5'], 'number'),
+        V.mismatchedTimerValue(['true / 5'], 'string'),
+        V.mismatchedTimerValue(['true / 5'], undefined),
+    ],
+    [null, null, null, null].map(() => undefined),
+);
+
 // ── The admin's list ────────────────────────────────────────────────────────
 const list = [{ value: '21', label: 'Komfort' }, { value: '17', label: 'Eco' }, { value: ' ' }];
 eq('list wins over the target, blank rows dropped', values(V.eventValueInput(list, false, { type: 'boolean' })), [
