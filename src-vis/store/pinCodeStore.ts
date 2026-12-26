@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { adminToken } from './authStore';
+import { clientIdent } from './connectionStore';
 import {
     deviceRename,
     deviceRevoke,
@@ -30,7 +31,8 @@ interface PinCodeState {
     load: () => Promise<void>;
     save: (body: { id?: string; name?: string; pin?: string; exempt?: PinExempt }) => Promise<PinCodeSaveResult>;
     remove: (id: string) => Promise<'ok' | 'inUse' | 'error'>;
-    trustThisDevice: (name: string) => Promise<boolean>;
+    /** Trust this browser, or the connected device `client`. Returns the device id. */
+    trustDevice: (name: string, client?: string) => Promise<string | null>;
     renameDevice: (id: string, name: string) => Promise<boolean>;
     revokeDevice: (id: string) => Promise<boolean>;
 }
@@ -67,11 +69,11 @@ export const usePinCodeStore = create<PinCodeState>()((set, get) => ({
         return res;
     },
     // The list is read again after each: a revoked device also leaves the PINs' lists.
-    trustThisDevice: async (name) => {
+    trustDevice: async (name, client) => {
         const token = adminToken();
-        const ok = !!token && (await deviceTrust(token, name));
-        if (ok) await get().load();
-        return ok;
+        const id = token ? await deviceTrust(token, name, clientIdent(), client) : null;
+        if (id) await get().load();
+        return id;
     },
     renameDevice: async (id, name) => {
         const token = adminToken();

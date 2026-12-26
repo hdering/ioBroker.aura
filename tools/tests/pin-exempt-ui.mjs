@@ -170,9 +170,10 @@ async function admin() {
         mode: 'pin',
         codes: { garage: { name: 'Garage', len: 4, exempt: { groups: ['eltern'] } } },
         views: {},
-        devices: { d1: { name: 'Handy Ben', created: Date.now(), lastSeen: Date.now() } },
+        devices: { d1: { name: 'Handy Ben', created: Date.now(), lastSeen: Date.now(), client: 'ben' } },
         thisDevice: null,
     };
+    const trusted = [];
     await page.route('**/api/aura/**', (r) => {
         const route = new URL(r.request().url()).pathname.split('/api/aura/')[1];
         const body = JSON.parse(r.request().postData() || '{}');
@@ -196,7 +197,14 @@ async function admin() {
             return json(r, 200, { id: body.id, ...c });
         }
         if (route === 'device/trust') {
-            state.devices.d2 = { name: body.name, created: Date.now(), lastSeen: Date.now() };
+            trusted.push(body);
+            const now = Date.now();
+            if (body.client) {
+                const id = `d-${body.client}`;
+                state.devices[id] = { name: body.name, created: now, client: body.client, pending: 'waiting' };
+                return json(r, 200, { id });
+            }
+            state.devices.d2 = { name: body.name, created: now, lastSeen: now };
             state.thisDevice = 'd2';
             return json(r, 200, { id: 'd2' });
         }
@@ -208,17 +216,41 @@ async function admin() {
     });
     await page.goto(`${BASE}/?shot=1#/admin/editor`, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => !!window.__auraShot?.ready, { timeout: 40000 });
-    await page.evaluate((l) => window.__auraShot.seed({ layouts: [l] }), LAYOUT);
+    await page.evaluate((l) => {
+        const names = { ben: 'Handy Ben', kueche: 'Tablet Küche', flur: 'Tablet Flur' };
+        const shot = window.__auraShot;
+        shot.mockObjectView({ channel: Object.keys(names).map((c) => ({ id: `aura.0.clients.${c}`, value: {} })) });
+        shot.mockServerState(
+            Object.fromEntries(Object.entries(names).map(([c, n]) => [`aura.0.clients.${c}.info.name`, n])),
+        );
+        shot.seed({ layouts: [l] });
+    }, LAYOUT);
     await page.evaluate(() => (location.hash = '#/admin/access'));
     const card = page.locator('[data-testid="access-devices"]');
     await card.waitFor({ timeout: 10000 });
     await page.locator('[data-testid="access-device-d1"]').waitFor({ timeout: 10000 });
-    await card.locator('input').first().fill('Handy Anna');
-    await card.getByRole('button', { name: 'Diesem Gerät vertrauen' }).click();
+    const pick = card.locator('select');
+    await pick.locator('option[value="kueche"]').waitFor({ state: 'attached', timeout: 5000 });
+    const offered = await pick.locator('option').allInnerTexts();
+    check('admin: connected devices are on offer', offered.includes('Tablet Flur'), JSON.stringify(offered));
+    check('admin: … without the trusted one', !offered.includes('Handy Ben'), JSON.stringify(offered));
+    await pick.selectOption('kueche');
+    const kitchen = page.locator('[data-testid="access-device-d-kueche"]');
+    await kitchen.waitFor({ timeout: 5000 });
+    eq('admin: a picked device goes by its client id', trusted[0], { name: 'Tablet Küche', client: 'kueche' });
+    check('admin: it waits for the device', (await kitchen.innerText()).includes('wartet auf das Gerät'));
+    if (process.env.SHOT)
+        await page.locator('[data-testid="access-detail"]').screenshot({ path: `${process.env.SHOT}-waiting.png` });
+    Object.assign(state.devices['d-kueche'], { pending: undefined, lastSeen: Date.now() });
+    await kitchen.getByText('wartet auf das Gerät').waitFor({ state: 'detached', timeout: 9000 });
+    check('admin: once it was there, the list follows', (await kitchen.innerText()).includes('zuletzt'));
+    const ownOption = pick.locator('option', { hasText: '(Dieses Gerät)' });
+    await pick.selectOption(await ownOption.getAttribute('value'));
     const mine = page.locator('[data-testid="access-device-d2"]');
     await mine.waitFor({ timeout: 5000 });
     check('admin: the trusted browser is marked', (await mine.innerText()).includes('Dieses Gerät'));
-    eq('admin: no second offer to trust it', await card.getByText('Diesem Gerät vertrauen').count(), 0);
+    check('admin: this browser is trusted at once', !('client' in trusted[1]), JSON.stringify(trusted[1]));
+    eq('admin: no second offer to trust it', await ownOption.count(), 0);
 
     await page.locator('[data-aura-access-pane="codes"] button').first().click();
     const row = page.locator('[data-testid="access-exempt-garage"]');
@@ -237,6 +269,9 @@ async function admin() {
     check('admin: PIN only - users are not on offer', await row.locator('option[value="user:anna"]').isDisabled());
     if (process.env.SHOT)
         await page.locator('[data-testid="access-detail"]').screenshot({ path: `${process.env.SHOT}-codes.png` });
+    await row.locator('select').selectOption('client:flur');
+    await row.locator('[data-exempt="device:d-flur"]').waitFor({ timeout: 5000 });
+    eq('admin: a connected device joins in one step', state.codes.garage.exempt.devices, ['d2', 'd-flur']);
     await row.locator('[data-exempt="group:eltern"] button').click();
     await row.locator('[data-exempt="group:eltern"]').waitFor({ state: 'detached', timeout: 5000 });
     eq('admin: a chip is removed', state.codes.garage.exempt.groups, []);

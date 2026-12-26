@@ -253,6 +253,12 @@ export const useConnectionStore = create<ConnectionState>()(
     ),
 );
 
+/** Who this browser is for the adapter (`X-Aura-Client`): id and owner token, '' without one. */
+export function clientIdent(): string {
+    const { clientId, deviceToken } = useConnectionStore.getState();
+    return clientId && deviceToken ? `${clientId}.${deviceToken}` : '';
+}
+
 // Restore what a wiped web storage lost from the cookie copy: the token, so the
 // device still owns its id, and the pinned id itself. Then lay a ?client= id on top.
 {

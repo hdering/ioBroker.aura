@@ -3,6 +3,7 @@ import { getStateDirect, setViewerReadOnly, subscribeStateDirect } from './useIo
 import { NS } from '../utils/namespace';
 import { accessContent, accessMe } from '../utils/pinApi';
 import { installAccessContent, useAccessStore } from '../store/accessStore';
+import { clientIdent } from '../store/connectionStore';
 import { refreshUnlockedContent } from './useUnlockedContentRefresh';
 
 /**
@@ -16,7 +17,7 @@ import { refreshUnlockedContent } from './useUnlockedContentRefresh';
  * port nobody, and then only views without a rule show.
  */
 async function refresh(): Promise<void> {
-    const me = await accessMe();
+    const me = await accessMe(clientIdent());
     const store = useAccessStore.getState();
     const lost = (store.me?.exempt ?? []).some((c) => !me?.exempt.includes(c));
     store.setMe(me);

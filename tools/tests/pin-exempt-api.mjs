@@ -70,16 +70,19 @@ const people = {
 const api = createSecurityApi({
     vault,
     viewerOf: async (req) => people[req.headers['x-test-user']] || null,
+    // clients.<id>.info.deviceToken: which browser owns a client id.
+    clientOwner: async (id) => ({ tablet: 'aa11', flur: 'bb22', handy: 'cc33' })[id] || '',
     cookieName: 'aura_admin_0',
 });
 const server = http.createServer((req, res) => api.handle(req, res, new URL(req.url, 'http://x')));
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${server.address().port}/api/aura`;
-const call = async (method, route, { token, user, cookie, body, csrf = true } = {}) => {
+const call = async (method, route, { token, user, cookie, body, client, csrf = true } = {}) => {
     const headers = {};
     if (csrf) headers['X-Aura-Request'] = '1';
     if (token) headers['X-Aura-Token'] = token;
     if (user) headers['x-test-user'] = user;
+    if (client) headers['X-Aura-Client'] = client;
     if (cookie) headers.Cookie = cookie;
     if (body) headers['Content-Type'] = 'application/json';
     const res = await fetch(`${base}/${route}`, { method, headers, body: body ? JSON.stringify(body) : undefined });
@@ -204,6 +207,72 @@ try {
     ok((await content(pinGrant)).status === 200, 'one opened with the PIN does not');
     await setExempt(technik, {});
     ok(!vault.load().codes[technik].exempt, 'an empty list is no list');
+
+    // ── a connected device, picked from elsewhere ────────────────────────────
+    const me = (who) => call('GET', 'access/me', who);
+    const list = async () => (await call('GET', 'vault/codes', { token })).json.devices;
+    const pick = (client, name = client) => call('POST', 'device/trust', { token, body: { name, client } });
+    r = await call('POST', 'device/trust', { body: { name: 'x', client: 'tablet' } });
+    ok(r.status === 401, 'picking one needs the admin');
+    ok((await pick('../x')).status === 400, 'a client id is checked');
+    r = await pick('tablet', 'Tablet Küche');
+    const tablet = r.json.id;
+    ok(r.status === 200 && !r.setCookie, 'the admin browser gets no cookie for it');
+    ok((await list())[tablet].pending === 'waiting', 'it waits for the device');
+    ok((await pick('tablet')).json.id === tablet, 'picked twice: one entry');
+    await setExempt(garage, { devices: [tablet] });
+    ok((await open('tab:s:garage', { client: 'tablet.aa11' })).status === 403, 'waiting opens nothing');
+    ok((await open('tab:s:garage', { cookie: `aura_admin_0_trust=${tablet}.` })).status === 403, 'nor an empty secret');
+    for (const [who, why] of [
+        [{}, 'a browser without a client id'],
+        [{ client: 'flur.bb22' }, 'another device'],
+        [{ client: 'tablet.bb22' }, 'the right id with a foreign token (?client= link)'],
+        [{ client: 'tablet.' }, 'no token'],
+        [{ client: 'unknown.' }, 'an id nobody owns'],
+        [{ client: 'tablet.aa11', csrf: false }, 'no X-Aura-Request'],
+    ]) {
+        r = await me(who);
+        ok(!r.setCookie && !r.json.exempt.length, `collects nothing: ${why}`);
+    }
+    const savesBefore = saves;
+    r = await me({ client: 'tablet.aa11' });
+    ok(/^aura_admin_0_trust=.*HttpOnly.*SameSite=Strict/.test(r.setCookie), 'the device itself gets the cookie');
+    ok(r.json.exempt.join() === garage, 'and is exempt in the same answer');
+    ok(saves === savesBefore + 1, 'its other tabs are told');
+    const tabletCookie = r.setCookie.split(';')[0];
+    ok((await open('tab:s:garage', { cookie: tabletCookie })).status === 200, 'it opens the view');
+    ok(!(await list())[tablet].pending, 'the entry no longer waits');
+    r = await me({ client: 'tablet.aa11' });
+    ok(!r.setCookie && !r.json.exempt.length, 'the secret is handed out once');
+    ok(
+        (await pick('tablet')).json.id === tablet && !(await list())[tablet].pending,
+        'picking it again changes nothing',
+    );
+
+    r = await pick('flur');
+    const flur = r.json.id;
+    {
+        const d = vault.load();
+        d.trustedDevices[flur].pending = Date.now() - 1;
+        vault.save(d);
+    }
+    ok((await list())[flur].pending === 'expired', 'too late: expired');
+    ok(!(await me({ client: 'flur.bb22' })).setCookie, 'nothing to collect any more');
+    ok(
+        (await pick('flur')).json.id === flur && (await list())[flur].pending === 'waiting',
+        'picked again: waits again',
+    );
+
+    // Trusted on the device before anyone knew its client id, then picked as well.
+    r = await call('POST', 'device/trust', { token, body: { name: 'Handy' } });
+    const [handy, handyCookie] = [r.json.id, r.setCookie.split(';')[0]];
+    const twin = (await pick('handy')).json.id;
+    await setExempt(garage, { devices: [tablet, twin] });
+    r = await me({ client: 'handy.cc33', cookie: handyCookie });
+    ok(!r.setCookie && r.json.exempt.join() === garage, 'an already trusted browser takes over the PINs');
+    ok(!(await list())[twin] && (await list())[handy].client === 'handy', 'and stays one entry');
+    r = await call('POST', 'device/trust', { token, client: 'flur.bb22', body: { name: 'Flur' } });
+    ok(r.json.id === flur && r.setCookie, 'trusting on the device itself settles a waiting entry');
 } finally {
     server.close();
     fs.rmSync(dir, { recursive: true, force: true });

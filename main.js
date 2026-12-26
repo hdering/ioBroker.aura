@@ -1938,6 +1938,11 @@ class Aura extends utils.Adapter {
             principals: () => this._accessPrincipals(),
             onAccessModeChanged: () => this._reapplyAccessMode(),
             webLogin: () => this._webLoginInfo(),
+            // The browser that owns a client id (#844), for trusting a connected device.
+            clientOwner: async (id) => {
+                const st = await this.getStateAsync(`clients.${id}.info.deviceToken`);
+                return st && st.val ? String(st.val) : '';
+            },
             // One cookie per instance: cookies ignore the port, aura.0 and aura.1
             // on one host would otherwise log each other out.
             cookieName: `aura_admin_${this.instance ?? 0}`,

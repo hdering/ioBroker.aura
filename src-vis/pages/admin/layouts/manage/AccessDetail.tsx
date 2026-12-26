@@ -26,7 +26,7 @@ import { AccessModeCard } from './AccessMode';
 import { adminToken } from '../../../../store/authStore';
 import { accessAdminRead, type AccessMode, type WebLogin } from '../../../../utils/pinApi';
 import { AccessUsersCards } from './AccessUsers';
-import { DevicesCard, ExemptRow } from './AccessExempt';
+import { DevicesCard, ExemptRow, useConnectedDevices, usePendingDevices, type ConnectedDevice } from './AccessExempt';
 import { OverviewCard } from './AccessOverview';
 
 interface ViewRef {
@@ -142,6 +142,8 @@ export function AccessDetail() {
     const layouts = useDashboardStore((s) => s.layouts);
     const loaded = usePinCodeStore((s) => s.loaded);
     const load = usePinCodeStore((s) => s.load);
+    const connected = useConnectedDevices();
+    usePendingDevices();
     const [onlyProtected, setOnlyProtected] = useState(false);
     // Which protection runs (#1091) and who this page is logged in as in ioBroker.
     const [mode, setMode] = useState<AccessMode | null>(null);
@@ -307,8 +309,8 @@ export function AccessDetail() {
                                 onOpen={choose}
                             />
                         )}
-                        {pane === 'codes' && <CodesCard usage={usage} mode={mode} />}
-                        {pane === 'devices' && <DevicesCard />}
+                        {pane === 'codes' && <CodesCard usage={usage} mode={mode} connected={connected} />}
+                        {pane === 'devices' && <DevicesCard connected={connected} />}
                         {pane === 'views' && (
                             <Card
                                 title={t('access.views')}
@@ -352,7 +354,15 @@ export function AccessDetail() {
 
 // ── named PINs ────────────────────────────────────────────────────────────────
 
-function CodesCard({ usage, mode }: { usage: Map<string, ViewRef[]>; mode: AccessMode | null }) {
+function CodesCard({
+    usage,
+    mode,
+    connected,
+}: {
+    usage: Map<string, ViewRef[]>;
+    mode: AccessMode | null;
+    connected: ConnectedDevice[];
+}) {
     const t = useT();
     const codes = usePinCodeStore((s) => s.codes);
     const loaded = usePinCodeStore((s) => s.loaded);
@@ -424,7 +434,15 @@ function CodesCard({ usage, mode }: { usage: Map<string, ViewRef[]>; mode: Acces
                 </p>
             )}
             {list.map(([id, c]) => (
-                <CodeRow key={id} id={id} name={c.name} len={c.len} users={usage.get(id) ?? []} mode={mode} />
+                <CodeRow
+                    key={id}
+                    id={id}
+                    name={c.name}
+                    len={c.len}
+                    users={usage.get(id) ?? []}
+                    mode={mode}
+                    connected={connected}
+                />
             ))}
         </Card>
     );
@@ -436,12 +454,14 @@ function CodeRow({
     len,
     users,
     mode,
+    connected,
 }: {
     id: string;
     name: string;
     len?: number;
     users: ViewRef[];
     mode: AccessMode | null;
+    connected: ConnectedDevice[];
 }) {
     const t = useT();
     const save = usePinCodeStore((s) => s.save);
@@ -531,7 +551,12 @@ function CodeRow({
                     <Chip>{t('access.unused')}</Chip>
                 )}
             </div>
-            <ExemptRow id={id} mode={mode} onError={() => setMsg({ ok: false, text: t('pin.saveFailed') })} />
+            <ExemptRow
+                id={id}
+                mode={mode}
+                connected={connected}
+                onError={() => setMsg({ ok: false, text: t('pin.saveFailed') })}
+            />
         </div>
     );
 }

@@ -84,12 +84,13 @@ const asMode = (m: unknown): AccessMode => (m === 'iobroker' || m === 'both' ? m
 async function request(
     method: string,
     route: string,
-    opts: { body?: unknown; token?: string } = {},
+    opts: { body?: unknown; token?: string; client?: string } = {},
 ): Promise<{ status: number; json: ApiJson | null }> {
     // X-Aura-Request: the server accepts its session cookie only with this
     // header — a foreign page cannot add it without a CORS preflight.
     const headers: Record<string, string> = { 'X-Aura-Request': '1' };
     if (opts.body !== undefined) headers['Content-Type'] = 'application/json';
+    if (opts.client) headers['X-Aura-Client'] = opts.client;
     // The token travels in a header of its own, never in `Authorization`: behind
     // the web extension with authentication on, the web adapter owns that header
     // (Basic credentials, its OAuth/OIDC tokens) and rejects a Bearer token it did
@@ -301,8 +302,8 @@ export interface AccessPrincipals {
 export type AccessSettings = Record<string, { startLayout?: string; readOnly?: boolean }>;
 
 /** null: the API is not there (dev server, old adapter) — then nothing is restricted for this page either. */
-export async function accessMe(): Promise<AccessMe | null> {
-    const { status, json } = await request('GET', 'access/me');
+export async function accessMe(client?: string): Promise<AccessMe | null> {
+    const { status, json } = await request('GET', 'access/me', { client });
     if (status !== 200 || !json || !Array.isArray(json.groups)) return null;
     return {
         user: json.user ?? null,
@@ -455,6 +456,10 @@ export interface TrustedDevice {
     /** Epoch ms; `lastSeen` is kept to the day. */
     created?: number;
     lastSeen?: number;
+    /** The connected device (`clients.<id>`) it is, when known. */
+    client?: string;
+    /** Picked from the connected devices: still to come by, or never did in time. */
+    pending?: 'waiting' | 'expired';
 }
 
 export interface PinCodeList {
@@ -508,8 +513,13 @@ export async function vaultCodeDelete(token: string, id: string): Promise<'ok' |
 }
 
 /** Trust this browser (#1100): the adapter answers with a cookie only it holds. */
-export async function deviceTrust(token: string, name: string): Promise<boolean> {
-    return (await request('POST', 'device/trust', { body: { name }, token })).status === 200;
+/**
+ * Trust this browser (`own` says which connected device it is), or with `client`
+ * another connected device. Returns the id of the trusted device, null on failure.
+ */
+export async function deviceTrust(token: string, name: string, own: string, client?: string): Promise<string | null> {
+    const { status, json } = await request('POST', 'device/trust', { body: { name, client }, token, client: own });
+    return status === 200 && typeof json?.id === 'string' ? json.id : null;
 }
 
 export async function deviceRename(token: string, id: string, name: string): Promise<boolean> {
