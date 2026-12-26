@@ -397,6 +397,22 @@ export default defineConfig({
         changeOrigin: true,
         secure: false,
       },
+      // Login page of a web adapter with authentication switched on. The socket
+      // answers „reauthenticate“ without a session, and that session has to be a
+      // cookie of the dev server's own origin: open /login/index.html?href=/ once.
+      // Cookies ignore the port, so one login covers every dev server on localhost.
+      // „Secure“ is dropped, the dev server speaks plain http.
+      '^/(login|logout|oauth)(/|\\?|$)': {
+        target: proxyTarget,
+        changeOrigin: true,
+        secure: false,
+        configure: (proxy) => {
+          proxy.on('proxyRes', (res) => {
+            const cookies = res.headers['set-cookie'];
+            if (cookies) res.headers['set-cookie'] = cookies.map((c) => c.replace(/;\s*secure/gi, ''));
+          });
+        },
+      },
       // The server-side security API. Without this, /api/aura fell into vite's
       // SPA fallback — index.html with status 200, which the login page read as
       // „API reachable, no admin PIN set“ and offered a setup that then 404'd
