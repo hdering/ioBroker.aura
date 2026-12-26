@@ -27,3 +27,6 @@
 - feat: Start assistant - new step "Login": choose "PIN only", "Both" or "ioBroker users only", with how and where one logs in afterwards and a hint when the web instance asks for no login; applied with the rest on "Apply" (#1091)
 - fix: Admin overview - conditions and badges that use a list as their source ("List: any entry", "List: count" ...) are no longer reported as widget references to missing datapoints (#1133)
 - fix: Client ID - `?client=` is now also accepted in links to a layout, section or tab (`/aura/#/view/tablet?client=kitchen`); so far it was ignored behind the `#` and the device registered under its own ID (#1136)
+- fix: Weather - switching the layouts "Outlook text" and "Key figures" to "Custom" now starts from that layout instead of the generic grid; both blocks are available as components in the custom grid
+- fix: Timer - adopting the browser's time zone from the timer dialog on the dashboard now asks for the control PIN of the widget
+- fix: Status overview - card layout: the state text no longer loses the bottom of letters such as "g" and "p"; the AI access can calculate the height of this layout again

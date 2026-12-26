@@ -8,12 +8,15 @@ import { useState } from 'react';
 import { Globe } from 'lucide-react';
 import { useDatapoint } from '../../hooks/useDatapoint';
 import { sendToDirect } from '../../hooks/useIoBroker';
+import { runGuardedAsync, useWidgetPinGate } from '../../hooks/widgetPinGate';
 import { useT } from '../../i18n';
 import { NS } from '../../utils/namespace';
 import { browserTimeZone, formatUtcOffset, timeZoneOffsetMin, timeZonesDiffer } from '../../utils/timeZone';
 
 export function TimerTimeZoneHint({ className }: { className?: string }) {
     const t = useT();
+    // Reachable from the dashboard's timer dialog, so it sits behind the widget's PIN too.
+    const pinGate = useWidgetPinGate();
     const { value } = useDatapoint(`${NS}.info.timeZone`);
     const [status, setStatus] = useState<'idle' | 'busy' | 'done' | 'error'>('idle');
     const serverTz = typeof value === 'string' ? value : '';
@@ -22,8 +25,14 @@ export function TimerTimeZoneHint({ className }: { className?: string }) {
 
     const label = (tz: string) => `${tz} (${formatUtcOffset(timeZoneOffsetMin(tz))})`;
     const adopt = async () => {
-        setStatus('busy');
-        const r = (await sendToDirect(NS, 'setTimeZone', { timeZone: localTz }, 10000)) as { ok?: boolean } | null;
+        let sent = false;
+        const r = (await runGuardedAsync(pinGate, 'sendTo:setTimeZone', () => {
+            sent = true;
+            setStatus('busy');
+            return sendToDirect(NS, 'setTimeZone', { timeZone: localTz }, 10000);
+        })) as { ok?: boolean } | null;
+        // PIN prompt cancelled: nothing was sent, nothing failed.
+        if (!sent) return;
         setStatus(r && typeof r === 'object' && r.ok ? 'done' : 'error');
     };
 

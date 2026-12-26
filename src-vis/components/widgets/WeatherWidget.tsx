@@ -481,6 +481,16 @@ export function WeatherWidget({ config }: WidgetProps) {
     }
 
     // ── Prognose-Text / Kennzahlen: their own hourly forecast ─────────────────
+    const forecastLayout = (kind: 'outlook' | 'stats') => (
+        <WeatherForecastLayout
+            layout={kind}
+            place={placeReady ? { lat, lon } : null}
+            lang={lang}
+            describe={(code) => getWeatherInfo(code, t).desc}
+            emoji={(code) => getWeatherInfo(code, t).emoji}
+            fontScale={fontScale}
+        />
+    );
     if (layout === 'outlook' || layout === 'stats') {
         return (
             <div ref={containerRef} className="aura-widget-row flex flex-col h-full gap-1.5">
@@ -492,16 +502,7 @@ export function WeatherWidget({ config }: WidgetProps) {
                         {config.title}
                     </p>
                 )}
-                <div className="flex-1 min-h-0">
-                    <WeatherForecastLayout
-                        layout={layout}
-                        place={placeReady ? { lat, lon } : null}
-                        lang={lang}
-                        describe={(code) => getWeatherInfo(code, t).desc}
-                        emoji={(code) => getWeatherInfo(code, t).emoji}
-                        fontScale={fontScale}
-                    />
-                </div>
+                <div className="flex-1 min-h-0">{forecastLayout(layout)}</div>
             </div>
         );
     }
@@ -1046,6 +1047,9 @@ export function WeatherWidget({ config }: WidgetProps) {
                         'current-line': currentLineBlock,
                         'current-big': <div className="flex flex-col items-center gap-1">{currentBigBlock}</div>,
                         'title-row': titleRowBlock,
+                        // Mounted (and fetched) only when a cell uses them.
+                        outlook: <div className="w-full h-full">{forecastLayout('outlook')}</div>,
+                        stats: <div className="w-full h-full">{forecastLayout('stats')}</div>,
                         ...perDayComponents,
                     }}
                 />

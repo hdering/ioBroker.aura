@@ -2,7 +2,7 @@
   "$meta": {
     "name": "AURA widget height metrics",
     "generator": "tools/schema/measure-widget-metrics.mjs",
-    "measured": "2026-12-21",
+    "measured": "2026-12-26",
     "reference": {
       "fontScale": 1,
       "widgetPaddingPx": 16
@@ -1324,7 +1324,7 @@
         },
         "columns": {
           "label": "Layout \"columns\" (zwei Spalten ab 480 px)",
-          "basePx": 66,
+          "basePx": 64,
           "perItemPx": 16,
           "columns": 2,
           "atWidthPx": 480,
@@ -1335,13 +1335,71 @@
           "measured": [
             {
               "n": 2,
-              "px": 98
+              "px": 96
             },
             {
               "n": 8,
-              "px": 194
+              "px": 192
             }
           ]
+        },
+        "card": {
+          "label": "Layout \"card\"",
+          "basePx": 52,
+          "perItemPx": 58,
+          "fontScalePx": {
+            "basePx": 36.7,
+            "perItemPx": 47.7
+          },
+          "measured": [
+            {
+              "n": 2,
+              "px": 168
+            },
+            {
+              "n": 8,
+              "px": 516
+            }
+          ],
+          "tiles": {
+            "tilePx": 52,
+            "nameLinePx": 12.5,
+            "gapPx": 6,
+            "chromePx": 60,
+            "insetPx": 34,
+            "nameInsetPx": 33,
+            "charPx": 4.85,
+            "fontScalePx": {
+              "tilePx": 30,
+              "nameLinePx": 12.5,
+              "chromePx": 16.7,
+              "nameInsetPx": 0,
+              "charPx": 4.85
+            },
+            "atWidthPx": 120,
+            "measured": [
+              {
+                "lines": 1,
+                "px": 52
+              },
+              {
+                "lines": 3,
+                "px": 77
+              },
+              {
+                "lines": 4,
+                "px": 89.5
+              },
+              {
+                "lines": 5,
+                "px": 102
+              },
+              {
+                "lines": 6,
+                "px": 114.5
+              }
+            ]
+          }
         },
         "minimal": {
           "label": "Layout \"minimal\"",

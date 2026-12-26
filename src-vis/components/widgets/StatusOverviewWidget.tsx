@@ -2081,7 +2081,8 @@ function StatusOverviewLive({ config, editMode }: WidgetProps) {
         // Long values (a text datapoint, an MQTT topic as name) either end in "…" or wrap,
         // even inside one long word. Either way nothing runs past the tile.
         const wrap = opts.cardTextWrap === true;
-        const valueCls = wrap ? 'leading-tight [overflow-wrap:anywhere]' : 'leading-none truncate max-w-full';
+        // leading-tight in both: truncate clips, and at line height 1 it cuts off descenders.
+        const valueCls = `leading-tight ${wrap ? '[overflow-wrap:anywhere]' : 'truncate max-w-full'}`;
         return (
             <div ref={measureRef} className={rootCls} {...probeMark}>
                 {header}

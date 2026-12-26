@@ -141,8 +141,9 @@ const CASES = [
     },
     {
         type: 'weather',
-        layouts: { default: [10, 9], compact: [10, 2], minimal: [8, 5] },
-        options: { forecastDays: 3 },
+        layouts: { default: [10, 9], compact: [10, 2], minimal: [8, 5], outlook: [12, 9], stats: [12, 7] },
+        // A fixed place: without an ioBroker connection the system location never answers.
+        options: { forecastDays: 3, latitude: 48.1, longitude: 11.6 },
         val: null,
         title: 'Wetter',
     },
@@ -508,10 +509,38 @@ const WEATHER_JSON = {
     },
 };
 
+// The hourly forecast of the layouts "outlook" and "stats" (timeformat=unixtime).
+const H0 = Math.floor(Date.now() / 3600000) * 3600 - 24 * 3600;
+const hours = Array.from({ length: 24 * 9 }, (_, i) => i);
+const days = Array.from({ length: 9 }, (_, i) => i);
+const WEATHER_HOURLY_JSON = {
+    hourly: {
+        time: hours.map((i) => H0 + i * 3600),
+        temperature_2m: hours.map((i) => 12 + 6 * Math.sin((i / 24) * 2 * Math.PI)),
+        precipitation: hours.map((i) => (i % 40 > 35 ? 1.2 : 0)),
+        precipitation_probability: hours.map((i) => (i % 40 > 35 ? 80 : 5)),
+        wind_speed_10m: hours.map(() => 14),
+        wind_gusts_10m: hours.map(() => 38),
+        pressure_msl: hours.map((i) => 1015 - i * 0.1),
+        weather_code: hours.map(() => 3),
+    },
+    daily: {
+        time: days.map((i) => H0 + i * 86400),
+        temperature_2m_max: days.map((i) => 17 + i),
+        temperature_2m_min: days.map((i) => 6 + i),
+        precipitation_sum: days.map(() => 1),
+        weather_code: days.map(() => 3),
+    },
+};
+
 const browser = await chromium.launch();
 const ctx = await browser.newContext({ viewport: { width: 1400, height: 1000 }, deviceScaleFactor: 2 });
 await ctx.route(/api\.open-meteo\.com/, (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(WEATHER_JSON) }),
+    route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(route.request().url().includes('hourly=') ? WEATHER_HOURLY_JSON : WEATHER_JSON),
+    }),
 );
 await ctx.route(/brightsky|warnungen|dwd/i, (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: '{"alerts":[]}' }),
@@ -600,7 +629,14 @@ for (const c of CASES) {
                     };
                     const title = root.querySelector('.aura-widget-title');
                     const icon = root.querySelector('svg.aura-widget-icon, img.aura-widget-icon');
-                    return { title: rel(title), icon: rel(icon), w: r0.width, h: r0.height };
+                    const forecast = root.querySelector('[data-aura-weather-outlook], [data-aura-weather-stats]');
+                    return {
+                        title: rel(title),
+                        icon: rel(icon),
+                        forecast: rel(forecast),
+                        w: r0.width,
+                        h: r0.height,
+                    };
                 };
                 return { a: measure(idA), b: measure(idB) };
             },
@@ -620,6 +656,15 @@ for (const c of CASES) {
                 a && b
                     ? `orig ${a.x.toFixed(0)},${a.y.toFixed(0)} custom ${b.x.toFixed(0)},${b.y.toFixed(0)}`
                     : 'missing',
+            );
+        }
+        if (boxes.a.forecast || layout === 'outlook' || layout === 'stats') {
+            const { forecast: a } = boxes.a;
+            const { forecast: b } = boxes.b;
+            check(
+                `${label}: forecast block as large as in the layout`,
+                !!a && !!b && ['x', 'y', 'w', 'h'].every((k) => Math.abs(a[k] - b[k]) <= 10),
+                JSON.stringify([a, b]),
             );
         }
         if (OUT) {
