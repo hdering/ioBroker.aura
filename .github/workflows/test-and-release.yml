@@ -52,8 +52,23 @@ jobs:
           node-version: ${{ matrix.node-version }}
           os: ${{ matrix.os }}
 
+  # The repo's own test chain (logic, MCP, schema, backend). The ioBroker actions
+  # above only run lint, test:package and test:integration, so without this job a
+  # red `npm test` goes unnoticed.
+  unit-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24.x'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+
   deploy:
-    needs: [check-and-lint, adapter-tests]
+    needs: [check-and-lint, adapter-tests, unit-tests]
     runs-on: ubuntu-latest
     # A matrix leg that never gets a runner ends "cancelled" (not "failure"),
     # which would skip deploy under the default success() check. Real test
@@ -63,6 +78,7 @@ jobs:
       !cancelled() &&
       startsWith(github.ref, 'refs/tags/') &&
       needs.check-and-lint.result == 'success' &&
+      needs.unit-tests.result == 'success' &&
       needs.adapter-tests.result != 'failure'
     permissions:
       id-token: write
