@@ -35,3 +35,5 @@
 - fix: Popups - a popup view wider than the screen (phone, small window, set popup width) now fits into the dialog instead of running past its right edge and moving sideways: the columns get narrower, on much smaller screens the widgets move below each other (#1137)
 - fix: Advanced chart - on an axis with value texts, a level without a text stays blank instead of showing a number with the unit between the texts ("Stage 1", "2.00 Stage", "Stage 3") (#1137)
 - feat: Access protection - clearer names for the PIN parts of the page: "Create PINs", "PINs for sections/tabs" and "PINs for widgets"
+- feat: Timer - deleting an event now asks first; when the event list is empty, "Add event" is shown even if the button is hidden, so a new event can always be created (#1132)
+- feat: Timer - "Fit height to content" (Appearance): the widget grows and shrinks with its events, also only on phone/tablet (#1132)

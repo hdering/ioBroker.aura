@@ -5639,6 +5639,7 @@ export const de = {
     'timer.dailyRangeTodayNext': 'Heute: {from} bis morgen {to}',
     'timer.point.time': 'Uhrzeit',
     'timer.editEvent': 'Ereignis bearbeiten',
+    'timer.deleteConfirm': 'Dieses Ereignis löschen?',
     'timer.active': 'Aktiv',
     'timer.inactive': 'Inaktiv',
     'timer.labelPlaceholder': 'Bezeichnung (optional)',

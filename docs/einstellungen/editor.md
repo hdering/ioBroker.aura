@@ -200,6 +200,7 @@ Auf Touch-Geräten ist der Knopf dauerhaft sichtbar, mit Maus erst beim Überfah
 | Liste, JSON-Tabelle, Statusübersicht | ✓ |
 | Dynamische Liste | ✓ (nicht Layout `Anzahl`) |
 | Kalender | ✓ (nicht Layout `Custom`) |
+| Zeitschaltuhr | ✓ (nicht Layout `Custom`) |
 | Meldungen | ✓ (nicht Layout `Anzahl`) |
 | Adapter-Logs | ✓ — wächst bis `Sichtbare Zeilen` |
 | HTML | ✓ — das HTML meldet seine Höhe selbst; nicht bei eigenen Sandbox-Flags ohne `allow-scripts` |

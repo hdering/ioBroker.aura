@@ -57,7 +57,8 @@ Frei plaziert in einer Zellenmatrix. Verfügbare Komponenten: `icon`, `master`, 
 | `showIcon` | `true` | Statussymbol anzeigen |
 | `showMasterSwitch` | `true` | Master-Schalter anzeigen |
 | `showEvents` | `true` | Ereignisliste anzeigen |
-| `showAddButton` | `true` | „+ Ereignis"-Button anzeigen |
+| `showAddButton` | `true` | „+ Ereignis"-Button anzeigen; bei leerer Ereignisliste immer sichtbar |
+| `autoHeight` | `false` | [Höhe an Inhalt anpassen](../einstellungen/editor#hohe-an-inhalt-anpassen) — nicht im Layout Custom |
 | `showTargetState` | `true` | aktueller Wert des Ziel-DPs im Kopf — siehe [Schaltanzeige](#schaltanzeige) |
 | `showLastRun` | `true` | letzte Schaltung in der Statuszeile + Haken am Ereignis |
 | `showNextRun` | `true` | nächste Schaltung in der Statuszeile + Pfeil am Ereignis |

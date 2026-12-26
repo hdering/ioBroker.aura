@@ -5575,6 +5575,7 @@ export const en: Record<TranslationKey, string> = {
     'timer.dailyRangeTodayNext': 'Today: {from} to tomorrow {to}',
     'timer.point.time': 'Time of day',
     'timer.editEvent': 'Edit event',
+    'timer.deleteConfirm': 'Delete this event?',
     'timer.active': 'Active',
     'timer.inactive': 'Inactive',
     'timer.labelPlaceholder': 'Name (optional)',

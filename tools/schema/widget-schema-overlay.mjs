@@ -2822,7 +2822,7 @@ export const WIDGET_OPTION_NOTES = {
                 'Ausnahme-Wert für Urlaub (z. B. Absenktemperatur): wird einmal in targetDp geschrieben, sobald vacationDp den Tag als Urlaub markiert. Solange pausieren alle Schaltzeiten außer denen mit Filter "only-vacation"; endet der Urlaub, schreibt der Adapter den Wert der zuletzt fälligen regulären Schaltzeit. Hat Vorrang vor holidaysValue. Leer = aus.',
         },
         showMasterSwitch: { description: 'Hauptschalter der Zeitschaltuhr anzeigen.' },
-        showAddButton: { description: 'Taste zum Anlegen einer Schaltzeit anzeigen.' },
+        showAddButton: { description: 'Taste zum Anlegen einer Schaltzeit anzeigen. Ist die Liste leer, steht die Taste auch bei false da (mit showEvents), sonst ließe sich im Dashboard keine Schaltzeit mehr anlegen.' },
         showAstroSymbol: { description: 'Sonnensymbol bei astronomischen Zeiten anzeigen.' },
         showTargetState: {
             description:
@@ -3345,6 +3345,7 @@ const STATUS_ROW_OPTIONS = {
 
 export const EXTRA_OPTIONS = {
     timer: {
+        ...AUTO_HEIGHT_OPTION,
         // Marker of the load migration (utils/headerItems migrateTimerStatusItems), not read by the widget body.
         timerStatusSeeded: {
             type: 'boolean',

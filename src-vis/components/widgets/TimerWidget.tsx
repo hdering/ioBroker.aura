@@ -75,6 +75,7 @@ import { useDatapoint } from '../../hooks/useDatapoint';
 import { useTemplateStates } from '../../hooks/useTemplateValues';
 import { getStateDirect, subscribeStateDirect, useIoBroker } from '../../hooks/useIoBroker';
 import { useWidgetFlush } from '../../contexts/WidgetFlushContext';
+import { useContentAutoHeight } from '../../hooks/useContentAutoHeight';
 import { useTimerTargetMeta } from '../../hooks/useTimerTargetMeta';
 import { withTimerStatusItems } from '../../utils/headerItems';
 import {
@@ -574,7 +575,9 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
     const showIcon = o.showIcon !== false;
     const showMaster = o.showMasterSwitch !== false;
     const showEvents = o.showEvents !== false;
-    const showAdd = o.showAddButton !== false;
+    // Hidden or not, an empty list keeps its add button: otherwise deleting the last
+    // event leaves no way to create one from the dashboard (#1132).
+    const showAdd = o.showAddButton !== false || (showEvents && events.length === 0);
     const showAstroSymbol = o.showAstroSymbol !== false;
     // Holiday / vacation lists edited from the frontend (#785) — one tab per configured DP.
     const specialSources = useMemo<SpecialDaysSource[]>(
@@ -903,6 +906,10 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
     const layout = config.layout ?? 'default';
     const isCompact = layout === 'compact';
     const isCustom = layout === 'custom';
+    // "Höhe automatisch an Inhalt anpassen" (#1132): natural height, the grid item follows.
+    // The custom grid needs a definite box, also inside an auto-height popup.
+    const { fit, measureRef } = useContentAutoHeight(config);
+    const autoHeight = fit && !isCustom;
     // Show every event — the list scrolls inside the widget rather than being
     // truncated with a "+N weitere" note the user can't expand. Sorted by time
     // of day (#960); the stored order stays the order of entry.
@@ -964,7 +971,7 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
     );
 
     const eventList = (
-        <div className="flex flex-col gap-1 w-full flex-1 min-h-0 overflow-y-auto">
+        <div className={`flex flex-col gap-1 w-full ${autoHeight ? '' : 'flex-1 min-h-0 overflow-y-auto'}`}>
             {visibleEvents.map((ev) => {
                 const isLive = ev.enabled && ev.weekdays.length > 0 && masterEnabled;
                 return (
@@ -1386,7 +1393,10 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
     // ── Compact layout: one-line header + tight event list ─────────────────────
     if (isCompact) {
         return (
-            <div className={`aura-widget-row flex flex-col h-full gap-1 ${posClass}`}>
+            <div
+                ref={measureRef}
+                className={`aura-widget-row flex flex-col gap-1 ${autoHeight ? '' : 'h-full'} ${posClass}`}
+            >
                 <div className="flex items-center gap-1.5">
                     {iconNode}
                     {showTitle && (
@@ -1412,8 +1422,8 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
                     {showMaster && masterSwitchSm}
                 </div>
                 {showEvents && (
-                    <div className="flex-1 min-h-0 flex flex-col gap-0.5">
-                        <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-0.5">
+                    <div className={`flex flex-col gap-0.5 ${autoHeight ? '' : 'flex-1 min-h-0'}`}>
+                        <div className={`flex flex-col gap-0.5 ${autoHeight ? '' : 'flex-1 min-h-0 overflow-y-auto'}`}>
                             {visibleEvents.map((ev) => (
                                 <button
                                     key={ev.id}
@@ -1472,7 +1482,10 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
     }
 
     return (
-        <div className={`aura-widget-row flex flex-col h-full gap-1.5 ${posClass}`}>
+        <div
+            ref={measureRef}
+            className={`aura-widget-row flex flex-col gap-1.5 ${autoHeight ? '' : 'h-full'} ${posClass}`}
+        >
             {/* Header */}
             <HeaderGroup>
                 <TitleRow align={titleAlign} className="flex items-center gap-2">
@@ -1500,7 +1513,7 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
 
             {/* Event list */}
             {showEvents && (
-                <div className="flex-1 overflow-hidden flex flex-col gap-1">
+                <div className={`flex flex-col gap-1 ${autoHeight ? '' : 'flex-1 overflow-hidden'}`}>
                     {eventList}
                     {actionsRow && <div className="mt-auto pt-1">{actionsRow}</div>}
                 </div>

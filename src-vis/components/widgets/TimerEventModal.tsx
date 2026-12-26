@@ -23,6 +23,7 @@ import { usePortalTarget, usePortalThemeVars } from '../../contexts/PortalTarget
 import { useWidgetDialogZ } from '../../contexts/OverlayZContext';
 import { DateTimeInput } from '../common/DateTimeInput';
 import { useT, type TranslationKey } from '../../i18n';
+import { ConfirmOverlay } from './ConfirmOverlay';
 import { ClauseList, newClause } from '../config/ConditionEditor';
 import { Unavailable } from '../config/Unavailable';
 import { AuraIcon } from '../common/AuraIcon';
@@ -223,14 +224,18 @@ export function TimerEventModal({
     const tr = useT();
     const [event, setEvent] = useState<TimerEvent>(initial);
 
-    // Close on ESC
+    const [confirmDelete, setConfirmDelete] = useState(false);
+
+    // Close on ESC — the delete question first, then the editor
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
-            if (e.key === 'Escape') onCancel();
+            if (e.key !== 'Escape') return;
+            if (confirmDelete) setConfirmDelete(false);
+            else onCancel();
         };
         window.addEventListener('keydown', onKey);
         return () => window.removeEventListener('keydown', onKey);
-    }, [onCancel]);
+    }, [onCancel, confirmDelete]);
 
     const patch = (p: Partial<TimerEvent>) => setEvent((cur) => ({ ...cur, ...p }));
     const patchConditions = (p: Partial<TimerEventConditions>) =>
@@ -278,7 +283,7 @@ export function TimerEventModal({
         >
             <div
                 // The condition rows need room: datapoint, operator and value on one line (#1107).
-                className={`rounded-2xl shadow-2xl ${allowConditions ? 'max-w-2xl' : 'max-w-md'} w-full max-h-[90vh] flex flex-col`}
+                className={`relative rounded-2xl shadow-2xl ${allowConditions ? 'max-w-2xl' : 'max-w-md'} w-full max-h-[90vh] flex flex-col`}
                 style={{ background: 'var(--app-surface)', border: '1px solid var(--app-border)' }}
             >
                 {/* Header */}
@@ -713,7 +718,8 @@ export function TimerEventModal({
                 >
                     {onDelete && (
                         <button
-                            onClick={onDelete}
+                            onClick={() => setConfirmDelete(true)}
+                            data-testid="timer-event-delete"
                             className="px-3 py-2 text-xs rounded-lg hover:opacity-80 flex items-center gap-1"
                             style={{
                                 background: 'transparent',
@@ -744,6 +750,15 @@ export function TimerEventModal({
                         {tr('common.save')}
                     </button>
                 </div>
+
+                {/* A stray tap must not drop a switching time (#1132). */}
+                {confirmDelete && onDelete && (
+                    <ConfirmOverlay
+                        text={tr('timer.deleteConfirm')}
+                        onConfirm={onDelete}
+                        onCancel={() => setConfirmDelete(false)}
+                    />
+                )}
             </div>
         </div>,
         portal,

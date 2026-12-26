@@ -27111,6 +27111,8 @@
       ],
       "commonOptions": [
         "actionPin",
+        "autoHeight",
+        "autoHeightMobile",
         "badges",
         "bgImage",
         "clickAction",
@@ -27263,7 +27265,7 @@
         "showAddButton": {
           "type": "boolean",
           "default": true,
-          "description": "Taste zum Anlegen einer Schaltzeit anzeigen."
+          "description": "Taste zum Anlegen einer Schaltzeit anzeigen. Ist die Liste leer, steht die Taste auch bei false da (mit showEvents), sonst ließe sich im Dashboard keine Schaltzeit mehr anlegen."
         },
         "showAstroSymbol": {
           "type": "boolean",
