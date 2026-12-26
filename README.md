@@ -171,6 +171,21 @@ So the path of any release is: `-nextN` test build → **Latest** (published, on
 
 _Older releases: see [CHANGELOG_OLD.md](CHANGELOG_OLD.md)._
 
+### 1.28.0 (2026-12-26)
+- 🌟 **New feature:** Access protection - sections, tabs and widgets can be limited to ioBroker users and groups, kept server-side; choose "PIN only" (as before), "ioBroker users only" or "Both" on the page or in the start assistant. Needs AURA behind the web instance (`/aura/`) with authentication; the web instance has to restart once after the update ([#1091](https://github.com/hdering/ioBroker.aura/issues/1091))
+- 🌟 **New feature:** Access protection - per user or group a start layout and read-only, an overview of everything restricted, locked items optionally shown with a padlock ([#1091](https://github.com/hdering/ioBroker.aura/issues/1091))
+- 🌟 **New feature:** Access protection - trusted devices, ioBroker users and groups can be exempt from a named PIN; the alarm keypad always asks ([#1100](https://github.com/hdering/ioBroker.aura/issues/1100))
+- 🌟 **New feature:** Timer - own "When on" / "When off" values per target datapoint, conditions "Unchanged for" / "Changed within", height that fits the content and a confirmation before deleting an event (, , ) ([#1132](https://github.com/hdering/ioBroker.aura/issues/1132), [#1134](https://github.com/hdering/ioBroker.aura/issues/1134), [#1135](https://github.com/hdering/ioBroker.aura/issues/1135))
+- 🌟 **New feature:** Device assistant - more readings to tick: current, voltage, frequency, battery level and voltage, further virtual channels of Homematic IP relays ([#1098](https://github.com/hdering/ioBroker.aura/issues/1098))
+- 🐛 **Bug fix:** Backup - the regular ioBroker backup (BackItUp) now includes PINs and protected content; older backups lack them, so create a new one after the update. On Windows hosts copy the folder `iobroker-data/aura.0` by hand
+- 🐛 **Bug fix:** AURA behind the web instance with "Basic authentication" no longer stays offline without widgets
+- 🐛 **Bug fix:** Client ID - `?client=` is now also accepted in links to a layout, section or tab ([#1136](https://github.com/hdering/ioBroker.aura/issues/1136))
+- 🐛 **Bug fix:** Popups fit into the dialog on small screens; Advanced chart - no more numbers between the value texts of an axis ([#1137](https://github.com/hdering/ioBroker.aura/issues/1137))
+- 🐛 **Bug fix:** Status overview - deleted widgets stop watching their batteries; Admin overview - list conditions are no longer reported as missing datapoints ([#1131](https://github.com/hdering/ioBroker.aura/issues/1131), [#1133](https://github.com/hdering/ioBroker.aura/issues/1133))
+- 🐛 **Bug fix:** Smaller fixes for the first start in a new browser, Weather custom layouts, the timer dialog and the card layout of the status overview
+- All 26 changes: https://github.com/hdering/ioBroker.aura/releases/tag/v1.28.0
+
+
 ### 1.27.4 (2026-12-23)
 - 🌟 **New feature:** Chart - "Total" with a calendar period sums the logged values per day, week, month or year, so a datapoint that stores finished daily values (e.g. the day's yield written at 23:59) shows correct monthly and yearly bars
 - 🌟 **New feature:** Energy flow - own colour per node, used while power flows; the grid gets one for import and one for feed-in
@@ -338,10 +353,6 @@ _Older releases: see [CHANGELOG_OLD.md](CHANGELOG_OLD.md)._
 - 🌟 **New feature:** Status datapoints - battery can now be read as a voltage (`batteryMode` voltage with a threshold in V), and the lock widget picks up the HomeMatic `OPERATING_VOLTAGE` of an HmIP-DLD ([#1092](https://github.com/hdering/ioBroker.aura/issues/1092))
 
 
-### 1.22.5 (2026-12-12)
-- 🐛 **Bug fix:** Door lock - a lock widget that already has its datapoint (e.g. an HmIP-DLD) is detected when its editor opens, instead of staying on the default preset that neither shows the state nor locks ([#1092](https://github.com/hdering/ioBroker.aura/issues/1092))
-
-
 ## License
 
 MIT License
@@ -353,6 +364,7 @@ Permission is hereby granted, free of charge, to any person obtaining a copy of 
 The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
 
 
 

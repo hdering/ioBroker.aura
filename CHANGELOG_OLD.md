@@ -1,5 +1,8 @@
 # Changelog (older entries)
 
+## 1.22.5 (2026-12-12)
+- 🐛 **Bug fix:** Door lock - a lock widget that already has its datapoint (e.g. an HmIP-DLD) is detected when its editor opens, instead of staying on the default preset that neither shows the state nor locks ([#1092](https://github.com/hdering/ioBroker.aura/issues/1092))
+
 ## 1.22.4 (2026-12-12)
 - 🌟 **New feature:** Door lock - new layout "Large" with a big state symbol in the middle; buttons can highlight the possible actions instead of the current state, and "Open" can get its own fixed colour ([#1092](https://github.com/hdering/ioBroker.aura/issues/1092))
 
