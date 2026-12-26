@@ -231,7 +231,7 @@ try {
 
     await row('s:sec2').locator('button').first().click();
     await page.locator('[data-testid="access-views"]').waitFor({ timeout: 5000 });
-    check('a section PIN opens „PINs auf Ansichten“', true);
+    check('a section PIN opens „PINs für Bereiche/Layouts“', true);
     await page.locator('[data-aura-access-pane="overview"] button').click();
     await row('w:Wohnen › Garage:Kamera').locator('button').first().click();
     await page.locator('[data-testid="access-visibility"]').waitFor({ timeout: 5000 });
