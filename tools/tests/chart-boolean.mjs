@@ -35,7 +35,7 @@ const temp = Array.from({ length: 96 }, (_, i) => [now - (95 - i) * 15 * 60 * 10
 
 let n = 0;
 /** Renders one chart (own widget id each time — see the harness notes) and waits for its series. */
-async function render(options, seriesPatch = {}, tempPatch = {}, heatCommon = {}) {
+async function render(options, seriesPatch = {}, tempPatch = {}, heatCommon = {}, heatRows = heat) {
     n++;
     const ids = { heat: `demo.heat${n}`, temp: `demo.flow${n}` };
     await page.evaluate(
@@ -91,8 +91,11 @@ async function render(options, seriesPatch = {}, tempPatch = {}, heatCommon = {}
                 },
             ]);
         },
-        [ids, heat, temp, n, options, seriesPatch, tempPatch, heatCommon],
+        [ids, heatRows, temp, n, options, seriesPatch, tempPatch, heatCommon],
     );
+    // Charts only read their history while connected — played here, so no instance is needed.
+    await page.waitForTimeout(100);
+    await page.evaluate(() => window.__auraShot.simulateReconnect({}));
     await page.waitForFunction(
         () => {
             const s = window.__auraShot.chartSeries();
@@ -202,6 +205,44 @@ async function render(options, seriesPatch = {}, tempPatch = {}, heatCommon = {}
         'each series keeps its own text in the current block',
         /Aus/.test(r.header),
         r.header.replace(/\s+/g, ' ').slice(0, 60),
+    );
+}
+
+// ── 3d. A level without a text between levels that have one (#1137) ─────────
+{
+    const rows = (values) => heat.map(([ts], i) => [ts, values[i % values.length]]);
+    const unit = { echartRightUnit: 'Stufe' };
+    const levels = { aggregate: 'none', valueLabels: '0=aus; 1=Stufe 1; 3=Stufe 3' };
+    const r = await render(unit, levels, {}, { type: 'number' }, rows([0, 1, 3]));
+    check(
+        'the axis shows the texts',
+        ['aus', 'Stufe 1', 'Stufe 3'].every((x) => r.texts.includes(x)),
+        JSON.stringify(r.texts),
+    );
+    check(
+        '…and no number with the unit between them',
+        !r.texts.some((x) => / Stufe$/.test(x)),
+        JSON.stringify(r.texts),
+    );
+
+    const out = await render(unit, levels, {}, { type: 'number' }, rows([0, 1, 3, 6]));
+    check(
+        'values beyond the texts keep their numbers',
+        out.texts.some((x) => / Stufe$/.test(x)),
+        JSON.stringify(out.texts),
+    );
+
+    const dim = await render(
+        { echartRightUnit: '%' },
+        { aggregate: 'none', valueLabels: '0=Aus; 100=Voll' },
+        {},
+        { type: 'number' },
+        rows([0, 40, 100]),
+    );
+    check(
+        'texts for the two ends only: the ticks between stay numbers',
+        dim.texts.some((x) => / %$/.test(x)),
+        JSON.stringify(dim.texts),
     );
 }
 

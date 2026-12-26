@@ -113,6 +113,20 @@ export function axisValueLabels<S extends AxisSeries>(
 }
 
 /**
+ * Do the texts describe the whole axis, so that a tick without one stays blank instead of falling
+ * back to "2.00 Stufe" between "Stufe 1" and "Stufe 3" (#1137)? They do when they name at least
+ * every second whole number of their range and no value lies outside it. "0=Aus" on a dimmer in
+ * percent is no such list — its other ticks are numbers and stay.
+ */
+export function axisIsTextOnly(labels: Map<number, string>, values: number[]): boolean {
+    const keys = [...labels.keys()];
+    if (keys.length < 2 || !keys.every(Number.isInteger)) return false;
+    const lo = Math.min(...keys);
+    const hi = Math.max(...keys);
+    return keys.length * 2 >= hi - lo + 1 && values.every((v) => v >= lo && v <= hi);
+}
+
+/**
  * Does this axis carry nothing but booleans (issue #718)? Then it spans exactly 0…1 in one step,
  * instead of echarts' 0.2 grid. `isBool` decides per series — see the widget for what counts.
  */

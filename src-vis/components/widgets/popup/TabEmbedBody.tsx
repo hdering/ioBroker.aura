@@ -13,6 +13,7 @@ import { useDpNameVars } from '../../../hooks/useDpNameVars';
 import type { WidgetConfig, WidgetCondition } from '../../../types';
 import { WidgetFrame } from '../../layout/WidgetFrame';
 import { SharedTemplateContext } from '../../../contexts/RenderTransformContext';
+import { popupGrid, wrapPopupItems } from '../../../utils/popupGrid';
 import { useT } from '../../../i18n';
 
 const DEFAULT_MARGIN = 10;
@@ -301,7 +302,8 @@ export function TabEmbedBody({
         roRef.current = ro;
     }, []);
 
-    const naturalMinWidth = useMemo(() => {
+    // The designed width — taken when there is room, never more than the dialog has (#1137).
+    const naturalWidth = useMemo(() => {
         if (!view || view.widgets.length === 0) return 280;
         const minX = Math.min(...view.widgets.map((w) => w.gridPos.x ?? 0));
         const maxCol = Math.max(...view.widgets.map((w) => (w.gridPos.x ?? 0) + (w.gridPos.w ?? 4)));
@@ -310,8 +312,6 @@ export function TabEmbedBody({
         // The padding is this box's own, so a tighter setting really does buy row width.
         return (maxCol - minX) * (snapX + MARGIN) + MARGIN + 2 * padding;
     }, [view, snapX, MARGIN, padding]);
-
-    const cols = containerWidth > 0 ? Math.max(2, Math.floor((containerWidth - MARGIN) / (snapX + MARGIN))) : 12;
 
     if (!view || view.widgets.length === 0) {
         return (
@@ -349,7 +349,11 @@ export function TabEmbedBody({
             <SharedTemplateContext.Provider value="instance">
                 <div
                     className={fill ? 'w-full h-full box-border' : 'box-border'}
-                    style={{ padding: pad, minWidth: fill ? undefined : naturalMinWidth, minHeight: designedH }}
+                    style={{
+                        padding: pad,
+                        ...(fill ? {} : { width: naturalWidth, maxWidth: '100%' }),
+                        minHeight: designedH,
+                    }}
                     data-aura-popup-fill=""
                 >
                     <div style={{ display: 'none' }}>
@@ -400,9 +404,10 @@ export function TabEmbedBody({
     const contentMinX = Math.min(...view.widgets.map((w) => w.gridPos.x ?? 0));
     const contentMaxX = Math.max(...view.widgets.map((w) => (w.gridPos.x ?? 0) + (w.gridPos.w ?? 4)));
     const spanCols = Math.max(1, contentMaxX - contentMinX);
+    const { cols, wrap } = popupGrid(containerWidth, spanCols, snapX, MARGIN);
     const leftPad = Math.max(0, Math.floor((cols - spanCols) / 2));
 
-    const layout = gridWidgets.map((w) => {
+    const placed = gridWidgets.map((w) => {
         const designedH = w.gridPos.h ?? 3;
         let h = designedH;
         if (isAutoCell(w)) {
@@ -429,10 +434,20 @@ export function TabEmbedBody({
             minH: 1,
         };
     });
+    const layout = wrap
+        ? wrapPopupItems(
+              placed.map((p, i) => ({ ...p, x: gridWidgets[i].gridPos.x ?? 0 })),
+              cols,
+          )
+        : placed;
 
     return (
         <SharedTemplateContext.Provider value="instance">
-            <div ref={containerRefCallback} style={{ padding, minWidth: naturalMinWidth }}>
+            <div
+                ref={containerRefCallback}
+                className="box-border"
+                style={{ padding, width: naturalWidth, maxWidth: '100%' }}
+            >
                 {/* Render-free condition evaluators for every widget — kept mounted even
                 when a widget is reflowed out of the grid. */}
                 <div style={{ display: 'none' }}>

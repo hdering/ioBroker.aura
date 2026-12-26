@@ -506,7 +506,7 @@ function PopupDialog({ onClose, custom, ...initial }: Props) {
                     no longer overlaps the rightmost widgets. */}
                     <div
                         ref={scrollRef}
-                        className="overflow-auto flex"
+                        className="overflow-auto overscroll-contain flex"
                         style={{
                             flex: isIframe && !fillBody ? 'none' : '1 1 auto',
                             minHeight: 0,
@@ -515,7 +515,14 @@ function PopupDialog({ onClose, custom, ...initial }: Props) {
                     >
                         <div
                             key={swapped?.n ?? 0}
-                            className={fillBody ? 'w-full h-full' : custom && customWidth ? 'w-full' : 'm-auto'}
+                            className={
+                                fillBody
+                                    ? 'w-full h-full'
+                                    : custom && customWidth
+                                      ? 'w-full'
+                                      : // A popup view lays itself out within the dialog (#1137).
+                                        `m-auto ${!custom && action.kind === 'popup-view' ? 'min-w-0 max-w-full' : ''}`
+                            }
                         >
                             <PopupLayerContext.Provider value={layer}>{body}</PopupLayerContext.Provider>
                         </div>

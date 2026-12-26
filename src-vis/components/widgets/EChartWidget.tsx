@@ -53,6 +53,7 @@ import { transformSign } from '../../utils/valueTransform';
 import {
     assignOwnAxes,
     axisIsBoolean,
+    axisIsTextOnly,
     axisIsZeroBased,
     axisValueLabels,
     gridLineAxis,
@@ -1082,10 +1083,21 @@ function EChartBody({ config, editMode }: WidgetProps) {
     // `{value}` hands the tick through unformatted, and with min/max on "Auto" (`dataMin`/
     // `dataMax`) the outermost ticks are raw samples — 16.759028325055955 °C instead of
     // 16.76 °C (issue #548). Run every tick through the widget's decimals/number format.
+    // On an axis described by value texts a tick without one stays blank (`textOnly`, #1137).
     const axisLabelFormatter =
-        (unit: string, labels: Map<number, string> = new Map(), bool = false) =>
+        (unit: string, labels: Map<number, string> = new Map(), bool = false, textOnly = false) =>
         (v: number): string =>
-            labels.get(v) ?? `${formatNum(v, bool ? 0 : decimals, numFmt)}${unit ? ` ${unit}` : ''}`;
+            labels.get(v) ?? (textOnly ? '' : `${formatNum(v, bool ? 0 : decimals, numFmt)}${unit ? ` ${unit}` : ''}`);
+    /** The values plotted on an axis. */
+    const axisValues = (axis: number): number[] =>
+        echartSeries
+            .filter((s) => (s.yAxisIndex ?? 0) === axis)
+            .flatMap((s) => {
+                const r = seriesDataMap.get(s.id);
+                return [...(r?.data ?? []).map((p) => p[1]), ...(r?.points ?? []).map((p) => p.value)];
+            })
+            .filter((v) => Number.isFinite(v));
+    const textOnlyAxis = (axis: number, labels: Map<number, string>) => axisIsTextOnly(labels, axisValues(axis));
     // A boolean axis spans exactly 0…1 in one step; an explicit bound still wins (issue #718).
     const boolAxis = (axis: number) => axisIsBoolean(echartSeries, axis, isBoolSeries);
     /**
@@ -1116,7 +1128,12 @@ function EChartBody({ config, editMode }: WidgetProps) {
             show: echartShowYAxis,
             color: onCanvasMuted,
             fontSize: 10,
-            formatter: axisLabelFormatter(echartLeftUnit, leftValueLabels, boolAxis(0)),
+            formatter: axisLabelFormatter(
+                echartLeftUnit,
+                leftValueLabels,
+                boolAxis(0),
+                textOnlyAxis(0, leftValueLabels),
+            ),
         },
         axisTick: { show: echartShowYAxis },
         axisLine: { show: echartShowYAxis, lineStyle: { color: onCanvasLine } },
@@ -1135,7 +1152,12 @@ function EChartBody({ config, editMode }: WidgetProps) {
                   show: echartShowYAxisRight,
                   color: onCanvasMuted,
                   fontSize: 10,
-                  formatter: axisLabelFormatter(echartRightUnit, rightValueLabels, boolAxis(1)),
+                  formatter: axisLabelFormatter(
+                      echartRightUnit,
+                      rightValueLabels,
+                      boolAxis(1),
+                      textOnlyAxis(1, rightValueLabels),
+                  ),
               },
               axisTick: { show: echartShowYAxisRight },
               axisLine: { show: echartShowYAxisRight, lineStyle: { color: onCanvasLine } },
@@ -1150,14 +1172,6 @@ function EChartBody({ config, editMode }: WidgetProps) {
     // Width of an axis' label strip, estimated from the numbers it will carry: echarts places an
     // axis with `offset` but does not move the next one out of its way, so a visible own scale has
     // to start behind the right axis' labels, and the plot has to leave room for them.
-    const axisValues = (axis: number): number[] =>
-        echartSeries
-            .filter((s) => (s.yAxisIndex ?? 0) === axis)
-            .flatMap((s) => {
-                const r = seriesDataMap.get(s.id);
-                return [...(r?.data ?? []).map((p) => p[1]), ...(r?.points ?? []).map((p) => p.value)];
-            })
-            .filter((v) => Number.isFinite(v));
     const axisStripWidth = (
         axis: number,
         format: (v: number) => string,
@@ -1175,14 +1189,31 @@ function EChartBody({ config, editMode }: WidgetProps) {
     // labels, then every visible own scale on that side.
     const strips: Record<'left' | 'right', number[]> = {
         left: echartShowYAxis
-            ? [axisStripWidth(0, axisLabelFormatter(echartLeftUnit, leftValueLabels, boolAxis(0)), leftMin, leftMax)]
+            ? [
+                  axisStripWidth(
+                      0,
+                      axisLabelFormatter(
+                          echartLeftUnit,
+                          leftValueLabels,
+                          boolAxis(0),
+                          textOnlyAxis(0, leftValueLabels),
+                      ),
+                      leftMin,
+                      leftMax,
+                  ),
+              ]
             : [],
         right:
             hasRightAxis && echartShowYAxisRight
                 ? [
                       axisStripWidth(
                           1,
-                          axisLabelFormatter(echartRightUnit, rightValueLabels, boolAxis(1)),
+                          axisLabelFormatter(
+                              echartRightUnit,
+                              rightValueLabels,
+                              boolAxis(1),
+                              textOnlyAxis(1, rightValueLabels),
+                          ),
                           rightMin,
                           rightMax,
                       ),
@@ -1194,7 +1225,7 @@ function EChartBody({ config, editMode }: WidgetProps) {
         const min = s.ownAxisMin;
         const max = s.ownAxisMax;
         const labels = axisValueLabels(echartSeries, index, seriesLabels);
-        const format = axisLabelFormatter(unitFor(s), labels, boolAxis(index));
+        const format = axisLabelFormatter(unitFor(s), labels, boolAxis(index), textOnlyAxis(index, labels));
         const color = colorAt(echartSeries.indexOf(s));
         const offset = strips[side].reduce((sum, w) => sum + w + OWN_AXIS_GAP, 0);
         if (show) strips[side].push(axisStripWidth(index, format, min, max));
