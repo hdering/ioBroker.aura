@@ -30,3 +30,4 @@
 - fix: Weather - switching the layouts "Outlook text" and "Key figures" to "Custom" now starts from that layout instead of the generic grid; both blocks are available as components in the custom grid
 - fix: Timer - adopting the browser's time zone from the timer dialog on the dashboard now asks for the control PIN of the widget
 - fix: Status overview - card layout: the state text no longer loses the bottom of letters such as "g" and "p"; the AI access can calculate the height of this layout again
+- fix: Backup - the regular ioBroker backup (BackItUp) now includes the data folder `iobroker-data/aura.0` with the PINs and the content of PIN-protected or restricted sections, tabs and widgets; older backups lack it, so create a new one after the update. On Windows hosts js-controller skips data folders - copy the folder by hand there

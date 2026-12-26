@@ -58,6 +58,7 @@
     "logTransporter": true,
     "type": "visualization",
     "mode": "daemon",
+    "dataFolder": "aura.%INSTANCE%",
     "webExtension": "lib/webExtension.js",
     "compact": false,
     "tier": 3,

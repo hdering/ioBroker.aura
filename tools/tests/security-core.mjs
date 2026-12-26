@@ -406,8 +406,13 @@ const fullConfig = () => ({
     if (process.platform !== 'win32') {
         const mode = fs.statSync(vf.file).mode & 0o777;
         ok(mode === 0o600, `vault file is 0600 (got ${mode.toString(8)})`);
+        // An ioBroker restore puts the data folder back with default permissions.
+        fs.chmodSync(vf.file, 0o644);
+        vf.load();
+        const reloaded = fs.statSync(vf.file).mode & 0o777;
+        ok(reloaded === 0o600, `load restores 0600 (got ${reloaded.toString(8)})`);
     } else {
-        pass++; // mode is a no-op on Windows; count the slot so totals match
+        pass += 2; // mode is a no-op on Windows; count the slots so totals match
     }
     fs.rmSync(dir, { recursive: true, force: true });
 }
