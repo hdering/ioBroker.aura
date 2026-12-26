@@ -20,6 +20,8 @@ const FIELD = { device: 'devices', group: 'groups', user: 'users' } as const;
 const ICON = { device: MonitorSmartphone, group: Users, user: User } as const;
 const KINDS: Kind[] = ['device', 'group', 'user'];
 
+const when = (ms: number) => new Date(ms).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' });
+
 export interface ConnectedDevice {
     clientId: string;
     name: string;
@@ -28,10 +30,10 @@ export interface ConnectedDevice {
     own: boolean;
 }
 
-/** The connected devices that are not trusted yet, this browser first. */
+/** The connected devices that are not trusted yet: this browser first, then the latest visitor. */
 export function useConnectedDevices(): ConnectedDevice[] {
     const t = useT();
-    const clients = useClientList();
+    const clients = useClientList(true);
     const ownId = useConnectionStore((s) => s.clientId);
     const ownName = useConnectionStore((s) => s.clientName);
     const devices = usePinCodeStore((s) => s.devices);
@@ -53,8 +55,13 @@ export function useConnectedDevices(): ConnectedDevice[] {
             ...others.map((c) => ({
                 ...c,
                 own: false,
-                // Two devices of the same name: the id tells them apart.
-                label: names.filter((n) => n === c.name).length > 1 ? `${c.name} (${c.clientId.slice(0, 8)})` : c.name,
+                // Unnamed devices share their browser's name: the id and the last visit tell them apart.
+                label: [
+                    names.filter((n) => n === c.name).length > 1 ? `${c.name} (${c.clientId.slice(0, 8)})` : c.name,
+                    c.lastSeen && t('access.devices.seen', { date: when(c.lastSeen) }),
+                ]
+                    .filter(Boolean)
+                    .join(' – '),
             })),
         ];
     }, [clients, devices, ownId, ownName, thisDevice, t]);

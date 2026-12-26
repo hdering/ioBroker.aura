@@ -220,9 +220,12 @@ async function admin() {
         const names = { ben: 'Handy Ben', kueche: 'Tablet Küche', flur: 'Tablet Flur' };
         const shot = window.__auraShot;
         shot.mockObjectView({ channel: Object.keys(names).map((c) => ({ id: `aura.0.clients.${c}`, value: {} })) });
-        shot.mockServerState(
-            Object.fromEntries(Object.entries(names).map(([c, n]) => [`aura.0.clients.${c}.info.name`, n])),
-        );
+        const info = {};
+        Object.entries(names).forEach(([c, n], i) => {
+            info[`aura.0.clients.${c}.info.name`] = n;
+            info[`aura.0.clients.${c}.info.lastSeen`] = Date.now() - i * 3600_000;
+        });
+        shot.mockServerState(info);
         shot.seed({ layouts: [l] });
     }, LAYOUT);
     await page.evaluate(() => (location.hash = '#/admin/access'));
@@ -232,8 +235,11 @@ async function admin() {
     const pick = card.locator('select');
     await pick.locator('option[value="kueche"]').waitFor({ state: 'attached', timeout: 5000 });
     const offered = await pick.locator('option').allInnerTexts();
-    check('admin: connected devices are on offer', offered.includes('Tablet Flur'), JSON.stringify(offered));
-    check('admin: … without the trusted one', !offered.includes('Handy Ben'), JSON.stringify(offered));
+    const at = (name) => offered.findIndex((o) => o.startsWith(name));
+    check('admin: connected devices are on offer', at('Tablet Flur') > 0, JSON.stringify(offered));
+    check('admin: … the latest visitor first', at('Tablet Küche') < at('Tablet Flur'), JSON.stringify(offered));
+    check('admin: … with its last visit', /^Tablet Küche – zuletzt .*\d:\d\d$/.test(offered[at('Tablet Küche')] ?? ''));
+    check('admin: … without the trusted one', at('Handy Ben') < 0, JSON.stringify(offered));
     await pick.selectOption('kueche');
     const kitchen = page.locator('[data-testid="access-device-d-kueche"]');
     await kitchen.waitFor({ timeout: 5000 });

@@ -375,7 +375,7 @@ Unter **Zugriffsschutz › PINs erstellen** hat jede PIN eine Liste **Ausgenomme
 
 | Vertraute Geräte | |
 | --- | --- |
-| + Verbundenes Gerät auswählen | Geräte aus **Einstellungen › Verbundene Geräte**; auch direkt an der PIN unter **Ausgenommen** |
+| + Verbundenes Gerät auswählen | Geräte aus **Einstellungen › Verbundene Geräte**, zuletzt gesehene zuerst; auch direkt an der PIN unter **Ausgenommen** |
 | wartet auf das Gerät | Vertraut, sobald das Gerät Aura öffnet (innerhalb von 7 Tagen); ist es gerade offen, sofort |
 | nicht abgeholt | Die 7 Tage sind um – Gerät erneut auswählen |
 | Vertrauen entziehen | Von jedem Gerät aus; danach fragt dort wieder jede PIN |
