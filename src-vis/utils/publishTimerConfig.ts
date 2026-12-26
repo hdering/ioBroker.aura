@@ -54,6 +54,7 @@ export interface TimerConfigPayload {
     extraTargetDelays?: number[]; // ms after the trigger per extraTargetDps index (#974)
     extraTargetValues?: TimerExtraTargetValue[]; // own on/off value per extraTargetDps index (#1135)
     value?: string; // widget-level: what to write (parsed bool/number/string)
+    offValue?: string; // widget-level: "off" value, written at the end of a range; unset = the opposite of value (#1135)
     allowEventValue?: boolean; // when true, backend honors per-event ev.value overrides
     allowedEventValues?: string[]; // with allowEventValue: only these per-event values are honored, others fall back to value (#1110)
     allowEventAnnounce?: boolean; // when true, backend announces ev.announce (#918)

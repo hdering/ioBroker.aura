@@ -5648,7 +5648,8 @@ export const de = {
     'timer.min': 'Min',
     'timer.from': 'Von',
     'timer.to': 'Bis',
-    'timer.rangeHint': 'Feuert am Start des Zeitraums (Wert) und am Ende (invertierter Wert, falls Boolean).',
+    'timer.rangeHint':
+        'Schreibt am Start des Zeitraums den Wert und am Ende den Aus-Wert (ohne Vorgabe das Gegenteil: true → false, 42 → 0).',
     'timer.noWeekday': 'Kein Wochentag gewählt — Ereignis wird nicht ausgeführt.',
     'timer.filter': 'Filter',
     'timer.blockFrom': 'Sperre von',
@@ -8001,6 +8002,7 @@ export const de = {
     'cfg.timer.announceOnlyDps': 'Die Ansage geht nur an die Datenpunkte.',
     'cfg.timer.announceTarget': 'Ansage auf',
     'cfg.timer.delayAria': 'Verzögerung in Sekunden',
+    'cfg.timer.delayCol': 'Verzög.',
     'cfg.timer.delayTitle': 'Verzögerung nach dem Auslösen in Sekunden',
     'cfg.timer.ex.days': 'JSON – einzelne Tage',
     'cfg.timer.ex.holidayBool': 'Boolean (z. B. feiertage.0.heute.boolean)',
@@ -8014,11 +8016,10 @@ export const de = {
     'cfg.timer.exceptionValueHint':
         'Wird einmal geschrieben, sobald der Tag als Sondertag gilt. Bis dahin pausieren alle anderen Ereignisse, außer denen mit genau diesem Filter. Am Ende stellt die Uhr den Wert des zuletzt fälligen Ereignisses wieder her.',
     'cfg.timer.extraDpHint':
-        'Ohne eigene Werte bekommen alle Datenpunkte denselben Wert — z. B. mehrere Thermostate. „Bei Ein“ / „Bei Aus“ gibt einem weiteren Datenpunkt eigene Werte, z. B. Helligkeit 5 und 0; Aus = false, 0 oder leer, auch am Ende eines Zeitraums. Mit einer Verzögerung (Sek. nach dem Auslösen) schalten sie nacheinander, z. B. damit nicht alle Rollläden zugleich anlaufen.',
+        'Leere Felder: „Bei Aus“ ist das Gegenteil (true → false, 42 → 0), weitere Datenpunkte bekommen den Wert des ersten. „Bei Aus“ gilt auch am Ende eines Zeitraums.',
     'cfg.timer.extraDpPh': 'weiterer Datenpunkt',
     'cfg.timer.extraOff': 'Bei Aus',
     'cfg.timer.extraOn': 'Bei Ein',
-    'cfg.timer.extraSame': 'gleicher Wert',
     'cfg.timer.mismatchBoolean': '„{value}“ passt nicht: Der Datenpunkt erwartet true oder false.',
     'cfg.timer.mismatchNumber': '„{value}“ passt nicht: Der Datenpunkt erwartet eine Zahl.',
     'cfg.timer.firstImmediate': 'Der erste Datenpunkt schaltet sofort',
@@ -8057,9 +8058,6 @@ export const de = {
         'Was das Widget tut, wenn ein Ereignis auslöst. Nur hier (Admin) konfigurierbar — der Anwender legt nur Zeiten fest.',
     'cfg.timer.vacationDp': 'Urlaub-DP',
     'cfg.timer.vacationDpPh': 'z.B. 0_userdata.0.urlaub',
-    'cfg.timer.valueHint':
-        'Wird automatisch als Boolean / Zahl / Text geparst. Bei „Zeitraum“-Ereignissen wird am Ende der invertierte Wert geschrieben.',
-    'cfg.timer.valuePh': 'true / false / 50 / Text',
 
     // ── widget texts (U) ──
     'cfg.nameFilter.op.remove': 'Text entfernen',

@@ -93,15 +93,24 @@ check('the status tooltip lists every target', tip === 'Ziel: demo.bad.soll, dem
 // Own on/off values per further datapoint (#1135).
 await add.click();
 await extras.nth(1).fill('demo.flur.soll');
-await page.getByTestId('timer-extra-on').nth(1).fill('5');
-await page.getByTestId('timer-extra-off').nth(1).fill('0');
+await page.getByTestId('timer-target-on').nth(2).fill('5');
+await page.getByTestId('timer-target-off').nth(2).fill('0');
+await page.getByTestId('timer-target-off').nth(0).fill('17');
 await page.waitForTimeout(300);
+check(
+    'the off value of the first datapoint is stored',
+    (await opts()).offValue === '17',
+    String((await opts()).offValue),
+);
+check(
+    'empty fields show what a further datapoint gets',
+    (await page.getByTestId('timer-target-off').nth(1).getAttribute('placeholder')) === '17',
+);
 check(
     'own values are stored at the index of their datapoint',
     JSON.stringify((await opts()).extraTargetValues) === JSON.stringify([{}, { on: '5', off: '0' }]),
     JSON.stringify((await opts()).extraTargetValues),
 );
-await page.getByTestId('timer-extra-values').nth(1).scrollIntoViewIfNeeded();
 await page.screenshot({ path: 'node_modules/.cache/timer-extra-values.png' });
 await page.locator('button[title="Datenpunkt entfernen"]').first().click();
 await page.waitForTimeout(300);

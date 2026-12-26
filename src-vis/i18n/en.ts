@@ -5584,7 +5584,8 @@ export const en: Record<TranslationKey, string> = {
     'timer.min': 'min',
     'timer.from': 'From',
     'timer.to': 'To',
-    'timer.rangeHint': 'Fires at the start of the period (value) and at its end (inverted value, if boolean).',
+    'timer.rangeHint':
+        'Writes the value at the start of the period and the off value at its end (by default the opposite: true → false, 42 → 0).',
     'timer.noWeekday': 'No weekday selected — the event will not run.',
     'timer.filter': 'Filter',
     'timer.blockFrom': 'Block from',
@@ -7921,6 +7922,7 @@ export const en: Record<TranslationKey, string> = {
     'cfg.timer.announceOnlyDps': 'The announcement only goes to the datapoints.',
     'cfg.timer.announceTarget': 'Announce on',
     'cfg.timer.delayAria': 'Delay in seconds',
+    'cfg.timer.delayCol': 'Delay',
     'cfg.timer.delayTitle': 'Delay after triggering in seconds',
     'cfg.timer.ex.days': 'JSON – single days',
     'cfg.timer.ex.holidayBool': 'Boolean (e.g. feiertage.0.heute.boolean)',
@@ -7934,11 +7936,10 @@ export const en: Record<TranslationKey, string> = {
     'cfg.timer.exceptionValueHint':
         'Written once as soon as the day counts as a special day. Until then all other events pause, except those with exactly this filter. Afterwards the timer restores the value of the last due event.',
     'cfg.timer.extraDpHint':
-        'Without own values all datapoints get the same value — e.g. several thermostats. “When on” / “When off” gives a further datapoint its own values, e.g. brightness 5 and 0; off = false, 0 or empty, also at the end of a period. With a delay (sec. after triggering) they switch one after another, e.g. so that not all shutters start at once.',
+        'Empty fields: “When off” is the opposite (true → false, 42 → 0), further datapoints get the value of the first. “When off” also applies at the end of a period.',
     'cfg.timer.extraDpPh': 'additional datapoint',
     'cfg.timer.extraOff': 'When off',
     'cfg.timer.extraOn': 'When on',
-    'cfg.timer.extraSame': 'same value',
     'cfg.timer.mismatchBoolean': '“{value}” does not fit: the datapoint expects true or false.',
     'cfg.timer.mismatchNumber': '“{value}” does not fit: the datapoint expects a number.',
     'cfg.timer.firstImmediate': 'The first datapoint switches immediately',
@@ -7977,9 +7978,6 @@ export const en: Record<TranslationKey, string> = {
         'What the widget does when an event fires. Configurable only here (admin) — the user only sets the times.',
     'cfg.timer.vacationDp': 'Vacation DP',
     'cfg.timer.vacationDpPh': 'e.g. 0_userdata.0.urlaub',
-    'cfg.timer.valueHint':
-        'Parsed automatically as boolean / number / text. For “period” events the inverted value is written at the end.',
-    'cfg.timer.valuePh': 'true / false / 50 / text',
 
     // ── widget texts (U) ──
     'cfg.nameFilter.op.remove': 'Remove text',

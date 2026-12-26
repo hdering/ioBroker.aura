@@ -54,16 +54,28 @@ export interface ExtraTargetValue {
     off?: string;
 }
 
-/** What the end of a range writes for this value: true → false, 42 → 0, text → '' (as main.js _timerWriteValue). */
+/** The opposite of a value: true → false, 42 → 0, text → '' (as main.js _timerOpposite). */
 export function invertedTimerValue(raw: string): string {
     const v = parseTimerValue(raw);
     return typeof v === 'boolean' ? String(!v) : typeof v === 'number' ? '0' : '';
 }
 
+/** The main target's "on" and "off" value: off defaults to the opposite (as main.js _timerOnOff, #1135). */
+export function timerOnOff(value: string | undefined, offValue: string | undefined): { on: string; off: string } {
+    const on = value?.trim() ? value : 'true';
+    return { on, off: offValue?.trim() ? offValue : invertedTimerValue(on) };
+}
+
 /** What a further target gets when the main target gets `raw` — mirror of main.js _timerTargetValue (#1135). */
-export function extraTargetValue(own: ExtraTargetValue | null | undefined, raw: string): string {
+export function extraTargetValue(
+    own: ExtraTargetValue | null | undefined,
+    raw: string,
+    main: { on: string; off: string },
+): string {
     const v = parseTimerValue(raw);
-    const mine = v === false || v === 0 || v === '' ? own?.off : own?.on;
+    const isOff =
+        !sameRawTimerValue(raw, main.on) && (sameRawTimerValue(raw, main.off) || v === false || v === 0 || v === '');
+    const mine = isOff ? own?.off : own?.on;
     return mine != null && mine.trim() !== '' ? mine : raw;
 }
 

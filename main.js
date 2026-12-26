@@ -6713,7 +6713,7 @@ class Aura extends utils.Adapter {
                             next.source === 'exception'
                                 ? this._exceptionLabel(next.exceptionKind)
                                 : next.ev?.label || null,
-                        value: targets.length ? this._timerWriteValue(next.baseValue, next.invert) : null,
+                        value: targets.length ? this._timerWriteValue(payload, next.baseValue, next.invert) : null,
                         source: next.source,
                         // Only decided at the moment: "(only if …)" in the widget (#1107).
                         ...(next.source === 'event' && auraShared.timerEventHasConditions(next.ev, payload)
@@ -6730,11 +6730,29 @@ class Aura extends utils.Adapter {
         await this.setStateAsync(`timers.${widgetId}.nextRun`, json, true);
     }
 
-    /** The value a write puts on the targets — the end of a range writes the opposite (see _timerTickWidget). */
-    _timerWriteValue(baseValue, invert) {
+    /**
+     * The value a write puts on the main target. The end of a range writes the admin's
+     * "off" value (#1135; the "on" value when the range itself wrote "off"), without one
+     * the opposite: true → false, 42 → 0, text → ''.
+     */
+    _timerWriteValue(payload, baseValue, invert) {
         const v = this._parseValue(baseValue);
         if (!invert) return v;
+        const { on, off, ownOff } = this._timerOnOff(payload);
+        if (ownOff) return v === off && v !== on ? on : off;
+        return this._timerOpposite(v);
+    }
+
+    _timerOpposite(v) {
         return typeof v === 'boolean' ? !v : typeof v === 'number' ? 0 : '';
+    }
+
+    /** The main target's "on" and "off" value (#1135): value / offValue, off defaults to the opposite. */
+    _timerOnOff(payload) {
+        const set = (raw) => typeof raw === 'string' && raw.trim() !== '';
+        const on = this._parseValue(set(payload?.value) ? payload.value : 'true');
+        const ownOff = set(payload?.offValue);
+        return { on, off: ownOff ? this._parseValue(payload.offValue) : this._timerOpposite(on), ownOff };
     }
 
     /** timers.<id>.lastRun (#1073): what the scheduler wrote last, JSON { ts, eventId, label, value, source }. */
@@ -6884,12 +6902,14 @@ class Aura extends utils.Adapter {
 
     /**
      * What a further target gets when the main target gets `val` (#1135): its own "off"
-     * value for false / 0 / '' (that is also what the end of a range writes), its own "on"
-     * value for anything else; without one the same value. Mirrored in
+     * value when that is the main target's off value or false / 0 / '', its own "on" value
+     * for anything else; without one the same value. Mirrored in
      * src-vis/utils/timerValue.ts (extraTargetValue).
      */
-    _timerTargetValue(own, val) {
-        const raw = val === false || val === 0 || val === '' ? own?.off : own?.on;
+    _timerTargetValue(payload, own, val) {
+        const { on, off } = this._timerOnOff(payload);
+        const isOff = val !== on && (val === off || val === false || val === 0 || val === '');
+        const raw = isOff ? own?.off : own?.on;
         return typeof raw === 'string' && raw.trim() !== '' ? this._parseValue(raw) : val;
     }
 
@@ -6914,7 +6934,7 @@ class Aura extends utils.Adapter {
         const items = this._timerTargetItems(payload).map(({ id, delayMs, own }) => ({
             id,
             delayMs,
-            val: this._timerTargetValue(own, val),
+            val: this._timerTargetValue(payload, own, val),
         }));
         const write = async (id, targetVal) => {
             try {
@@ -7018,7 +7038,7 @@ class Aura extends utils.Adapter {
                         payload,
                         last.baseValue,
                         last.ev,
-                        this._timerWriteValue(last.baseValue, true),
+                        this._timerWriteValue(payload, last.baseValue, true),
                         source,
                     );
                     return true;
@@ -7030,7 +7050,7 @@ class Aura extends utils.Adapter {
                 return true;
             }
         }
-        const override = last.invert ? this._timerWriteValue(last.baseValue, true) : undefined;
+        const override = last.invert ? this._timerWriteValue(payload, last.baseValue, true) : undefined;
         await this._writeTarget(widgetId, payload, last.baseValue, last.ev, override, source);
         return true;
     }
@@ -7271,7 +7291,7 @@ class Aura extends utils.Adapter {
                     payload,
                     baseValue,
                     ev,
-                    this._timerWriteValue(baseValue, true),
+                    this._timerWriteValue(payload, baseValue, true),
                     'condition',
                 );
                 wrote = true;
@@ -7741,10 +7761,7 @@ class Aura extends utils.Adapter {
                 const baseValue = eventBaseValue(ev, payload);
 
                 let writeVal;
-                if (c.invert) {
-                    const v = this._parseValue(baseValue);
-                    writeVal = typeof v === 'boolean' ? !v : typeof v === 'number' ? 0 : '';
-                }
+                if (c.invert) writeVal = this._timerWriteValue(payload, baseValue, true);
                 await this._writeTarget(widgetId, payload, baseValue, ev, writeVal, c.invert ? 'range-end' : 'event');
                 this._timerFired.add(c.key);
                 // The end of a range only switches back; it has nothing to say (#918).

@@ -21,12 +21,7 @@ import { TimerValueListEditor } from './TimerValueListEditor';
 import { TimerTimeZoneHint } from '../widgets/TimerTimeZoneHint';
 import type { AnnouncementOutput } from '../../utils/announcements';
 import { useTimerTargetMetas } from '../../hooks/useTimerTargetMeta';
-import {
-    cleanExtraTargetValues,
-    extraTargetValue,
-    invertedTimerValue,
-    mismatchedTimerValue,
-} from '../../utils/timerValue';
+import { cleanExtraTargetValues, extraTargetValue, mismatchedTimerValue, timerOnOff } from '../../utils/timerValue';
 
 /** A translation whose <b>…</b> parts render bold. */
 function withBold(text: string): React.ReactNode {
@@ -192,12 +187,114 @@ function ValueTypeWarning({ raw, type }: { raw: string | undefined; type: string
     );
 }
 
+// Table of the targets (#1135): the header uses the same widths, so the columns line up.
+// Narrow dialogs put the path on a line of its own.
+const targetRowCls = 'flex flex-wrap sm:flex-nowrap items-center justify-end gap-1';
+const targetPathCls = 'basis-full sm:basis-0 grow min-w-0';
+const targetValueColCls = 'w-16 shrink-0 text-[11px] pl-1.5';
+
+/** One target: path | picker | on | off | delay | remove. Without onDelay it is the main target (+0 s). */
+function TargetRow(p: {
+    dp: string;
+    placeholder: string;
+    onDp: (id: string) => void;
+    onPick: () => void;
+    on: string;
+    off: string;
+    onPh: string;
+    offPh: string;
+    onValue: (k: 'on' | 'off', v: string) => void;
+    mismatch: string | undefined;
+    type: string | undefined;
+    delaySec?: number;
+    onDelay?: (sec: string) => void;
+    onRemove?: () => void;
+    /** Keep the remove column free, so the main row lines up with the others. */
+    spacer?: boolean;
+}) {
+    const t = useT();
+    return (
+        <div>
+            <div className={targetRowCls}>
+                <input
+                    type="text"
+                    value={p.dp}
+                    onChange={(e) => p.onDp(e.target.value)}
+                    placeholder={p.placeholder}
+                    title={p.dp || undefined}
+                    className={`${targetPathCls} font-mono text-xs rounded-lg px-2.5 py-2 focus:outline-none`}
+                    style={inputStyle}
+                />
+                <button
+                    type="button"
+                    onClick={p.onPick}
+                    className="w-8 self-stretch min-h-8 flex items-center justify-center rounded-lg shrink-0"
+                    style={{ ...inputStyle, color: 'var(--text-secondary)' }}
+                >
+                    <Database size={13} />
+                </button>
+                {(['on', 'off'] as const).map((k) => (
+                    <input
+                        key={k}
+                        type="text"
+                        value={p[k]}
+                        onChange={(e) => p.onValue(k, e.target.value)}
+                        placeholder={k === 'on' ? p.onPh : p.offPh}
+                        aria-label={t(k === 'on' ? 'cfg.timer.extraOn' : 'cfg.timer.extraOff')}
+                        data-testid={`timer-target-${k}`}
+                        className="w-16 shrink-0 min-w-0 text-xs rounded-lg px-1.5 py-2 focus:outline-none"
+                        style={inputStyle}
+                    />
+                ))}
+                {p.onDelay ? (
+                    <input
+                        type="number"
+                        min={0}
+                        step={0.1}
+                        value={p.delaySec ? p.delaySec : ''}
+                        onChange={(e) => p.onDelay?.(e.target.value)}
+                        placeholder="+0 s"
+                        title={t('cfg.timer.delayTitle')}
+                        aria-label={t('cfg.timer.delayAria')}
+                        className={smallInputCls}
+                        style={inputStyle}
+                    />
+                ) : (
+                    <span
+                        className="w-14 shrink-0 text-xs text-right pr-1.5 tabular-nums"
+                        style={{ color: 'var(--text-secondary)' }}
+                        title={t('cfg.timer.firstImmediate')}
+                    >
+                        +0 s
+                    </span>
+                )}
+                {p.onRemove ? (
+                    <button
+                        type="button"
+                        onClick={p.onRemove}
+                        className="w-6 flex justify-center shrink-0 hover:opacity-70"
+                        style={{ color: 'var(--text-secondary)' }}
+                        title={t('echart.boundDpClear')}
+                    >
+                        <X size={13} />
+                    </button>
+                ) : (
+                    p.spacer && <span className="w-6 shrink-0" aria-hidden />
+                )}
+            </div>
+            <ValueTypeWarning raw={p.mismatch} type={p.type} />
+        </div>
+    );
+}
+
 export function TimerConfig({ config, onConfigChange }: Props) {
     const t = useT();
     const o = config.options ?? {};
     const targetDp = (o.targetDp as string | undefined) ?? '';
     const extraTargetDps = (o.extraTargetDps as string[] | undefined) ?? [];
     const value = (o.value as string | undefined) ?? 'true';
+    const offValue = (o.offValue as string | undefined) ?? '';
+    const main = timerOnOff(value, offValue);
     const allowEventValue = o.allowEventValue === true;
     const allowEventAnnounce = o.allowEventAnnounce === true;
     const allowEventConditions = o.allowEventConditions === true;
@@ -243,14 +340,14 @@ export function TimerConfig({ config, onConfigChange }: Props) {
         });
     // Everything the main target can get, to tell values its type does not take.
     const mainValues = [
-        value || 'true',
+        main.on,
         ...(allowEventValue ? ((o.eventValues as TimerEventValueOption[] | undefined) ?? []).map((v) => v.value) : []),
     ];
     const metas = useTimerTargetMetas([targetDp, ...extraTargetDps].map((id) => id.trim()));
     const mainType = metas[targetDp.trim()]?.type;
     const extraMismatch = (i: number) =>
         mismatchedTimerValue(
-            [...mainValues, ...mainValues.map(invertedTimerValue)].map((raw) => extraTargetValue(ownOf(i), raw)),
+            [...mainValues, main.off].map((raw) => extraTargetValue(ownOf(i), raw, main)),
             metas[extraTargetDps[i].trim()]?.type,
         );
     const removeExtra = (i: number) => {
@@ -397,173 +494,91 @@ export function TimerConfig({ config, onConfigChange }: Props) {
                         <p className={hintCls} style={hintStyle}>
                             {t('cfg.timer.targetIntro')}
                         </p>
-                        <div>
-                            <label className={labelCls} style={labelStyle}>
-                                {t('countdown.cfg.targetDp')}
-                            </label>
-                            <div className="flex gap-1">
-                                <input
-                                    type="text"
-                                    value={targetDp}
-                                    onChange={(e) => setOpts({ targetDp: e.target.value || undefined })}
-                                    placeholder={t('cfg.timer.targetDpPh')}
-                                    className={`flex-1 font-mono min-w-0 ${inputCls}`}
-                                    style={inputStyle}
+                        <div className="space-y-1" data-testid="timer-targets">
+                            <div className={targetRowCls} style={labelStyle}>
+                                <span className={`${targetPathCls} text-[11px]`}>{t('countdown.cfg.targetDp')}</span>
+                                <span className="w-8 shrink-0" />
+                                <span className={targetValueColCls}>{t('cfg.timer.extraOn')}</span>
+                                <span className={targetValueColCls}>{t('cfg.timer.extraOff')}</span>
+                                <span className="w-14 shrink-0 text-[11px] text-right pr-1.5">
+                                    {t('cfg.timer.delayCol')}
+                                </span>
+                                {extraTargetDps.length > 0 && <span className="w-6 shrink-0" />}
+                            </div>
+                            <TargetRow
+                                dp={targetDp}
+                                placeholder={t('cfg.timer.targetDpPh')}
+                                onDp={(id) => setOpts({ targetDp: id || undefined })}
+                                onPick={() => setPickerTarget('target')}
+                                on={value}
+                                off={offValue}
+                                onPh="true"
+                                offPh={timerOnOff(value, undefined).off}
+                                onValue={(k, v) =>
+                                    setOpts(k === 'on' ? { value: v } : { offValue: v === '' ? undefined : v })
+                                }
+                                mismatch={mismatchedTimerValue([...mainValues, main.off], mainType)}
+                                type={mainType}
+                                spacer={extraTargetDps.length > 0}
+                            />
+                            {extraTargetDps.map((dp, i) => (
+                                <TargetRow
+                                    key={i}
+                                    dp={dp}
+                                    placeholder={t('cfg.timer.extraDpPh')}
+                                    onDp={(id) => setExtra(extraTargetDps.map((v, j) => (j === i ? id : v)))}
+                                    onPick={() => setPickerTarget(i)}
+                                    on={ownOf(i).on ?? ''}
+                                    off={ownOf(i).off ?? ''}
+                                    onPh={main.on}
+                                    offPh={main.off}
+                                    onValue={(k, v) => setOwn(i, { [k]: v })}
+                                    mismatch={extraMismatch(i)}
+                                    type={metas[dp.trim()]?.type}
+                                    delaySec={delayOf(i) / 1000}
+                                    onDelay={(sec) => setDelay(i, sec)}
+                                    onRemove={() => removeExtra(i)}
                                 />
+                            ))}
+                            <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px]">
                                 <button
                                     type="button"
-                                    onClick={() => setPickerTarget('target')}
-                                    className="px-2 rounded-lg shrink-0"
-                                    style={{
-                                        background: 'var(--app-bg)',
-                                        color: 'var(--text-secondary)',
-                                        border: '1px solid var(--app-border)',
-                                    }}
+                                    onClick={() => setExtra([...extraTargetDps, ''])}
+                                    className="flex items-center gap-1 hover:opacity-80"
+                                    style={{ color: 'var(--accent)' }}
                                 >
-                                    <Database size={13} />
+                                    <Plus size={12} /> {t('cfg.timer.addExtraDp')}
                                 </button>
-                                {/* Same width as the delay field and remove button below, so all inputs line up. */}
                                 {extraTargetDps.length > 0 && (
-                                    <>
-                                        <span
-                                            className="w-14 shrink-0 text-[10px] self-center text-right pr-1 tabular-nums"
-                                            style={{ color: 'var(--text-secondary)' }}
-                                            title={t('cfg.timer.firstImmediate')}
-                                        >
-                                            +0 s
+                                    <div className="flex items-center gap-1">
+                                        <span style={{ color: 'var(--text-secondary)' }}>
+                                            {t('cfg.timer.staggerEvery')}
                                         </span>
-                                        <span className="px-1.5 shrink-0 invisible" aria-hidden>
-                                            <X size={13} />
-                                        </span>
-                                    </>
-                                )}
-                            </div>
-                            {extraTargetDps.map((dp, i) => (
-                                <div key={i} className="mt-1">
-                                    <div className="flex gap-1">
-                                        <input
-                                            type="text"
-                                            value={dp}
-                                            onChange={(e) =>
-                                                setExtra(extraTargetDps.map((v, j) => (j === i ? e.target.value : v)))
-                                            }
-                                            placeholder={t('cfg.timer.extraDpPh')}
-                                            className={`flex-1 font-mono min-w-0 ${inputCls}`}
-                                            style={inputStyle}
-                                        />
-                                        <button
-                                            type="button"
-                                            onClick={() => setPickerTarget(i)}
-                                            className="px-2 rounded-lg shrink-0"
-                                            style={{
-                                                background: 'var(--app-bg)',
-                                                color: 'var(--text-secondary)',
-                                                border: '1px solid var(--app-border)',
-                                            }}
-                                        >
-                                            <Database size={13} />
-                                        </button>
                                         <input
                                             type="number"
                                             min={0}
-                                            step={0.1}
-                                            value={delayOf(i) > 0 ? delayOf(i) / 1000 : ''}
-                                            onChange={(e) => setDelay(i, e.target.value)}
-                                            placeholder="+0 s"
-                                            title={t('cfg.timer.delayTitle')}
-                                            aria-label={t('cfg.timer.delayAria')}
+                                            step={0.5}
+                                            value={staggerStep}
+                                            onChange={(e) => setStaggerStep(e.target.value)}
+                                            aria-label={t('cfg.timer.staggerAria')}
                                             className={smallInputCls}
                                             style={inputStyle}
                                         />
+                                        <span style={{ color: 'var(--text-secondary)' }}>s</span>
                                         <button
                                             type="button"
-                                            onClick={() => removeExtra(i)}
-                                            className="px-1.5 rounded-lg shrink-0 hover:opacity-70"
-                                            style={{ color: 'var(--text-secondary)' }}
-                                            title={t('echart.boundDpClear')}
+                                            onClick={applyStagger}
+                                            className="hover:opacity-80"
+                                            style={{ color: 'var(--accent)' }}
                                         >
-                                            <X size={13} />
+                                            {t('cfg.timer.stagger')}
                                         </button>
                                     </div>
-                                    <div className="flex gap-2 mt-1 mb-2 pl-3" data-testid="timer-extra-values">
-                                        {(['on', 'off'] as const).map((k) => (
-                                            <label
-                                                key={k}
-                                                className="flex-1 min-w-0 flex items-center gap-1.5 text-[11px]"
-                                                style={labelStyle}
-                                            >
-                                                <span className="shrink-0">
-                                                    {t(k === 'on' ? 'cfg.timer.extraOn' : 'cfg.timer.extraOff')}
-                                                </span>
-                                                <input
-                                                    type="text"
-                                                    value={ownOf(i)[k] ?? ''}
-                                                    onChange={(e) => setOwn(i, { [k]: e.target.value })}
-                                                    placeholder={t('cfg.timer.extraSame')}
-                                                    data-testid={`timer-extra-${k}`}
-                                                    className={`min-w-0 ${inputCls}`}
-                                                    style={inputStyle}
-                                                />
-                                            </label>
-                                        ))}
-                                    </div>
-                                    <ValueTypeWarning raw={extraMismatch(i)} type={metas[dp.trim()]?.type} />
-                                </div>
-                            ))}
-                            <button
-                                type="button"
-                                onClick={() => setExtra([...extraTargetDps, ''])}
-                                className="mt-1 flex items-center gap-1 text-[11px] hover:opacity-80"
-                                style={{ color: 'var(--accent)' }}
-                            >
-                                <Plus size={12} /> {t('cfg.timer.addExtraDp')}
-                            </button>
-                            {extraTargetDps.length > 0 && (
-                                <div className="mt-1 flex items-center gap-1 text-[11px]">
-                                    <span style={{ color: 'var(--text-secondary)' }}>
-                                        {t('cfg.timer.staggerEvery')}
-                                    </span>
-                                    <input
-                                        type="number"
-                                        min={0}
-                                        step={0.5}
-                                        value={staggerStep}
-                                        onChange={(e) => setStaggerStep(e.target.value)}
-                                        aria-label={t('cfg.timer.staggerAria')}
-                                        className={smallInputCls}
-                                        style={inputStyle}
-                                    />
-                                    <span style={{ color: 'var(--text-secondary)' }}>s</span>
-                                    <button
-                                        type="button"
-                                        onClick={applyStagger}
-                                        className="hover:opacity-80"
-                                        style={{ color: 'var(--accent)' }}
-                                    >
-                                        {t('cfg.timer.stagger')}
-                                    </button>
-                                </div>
-                            )}
+                                )}
+                            </div>
                             <p className={hintCls} style={hintStyle}>
                                 {t('cfg.timer.extraDpHint')}
                             </p>
-                        </div>
-                        <div>
-                            <label className={labelCls} style={labelStyle}>
-                                {t('timer.valueOnFire')}
-                            </label>
-                            <input
-                                type="text"
-                                value={value}
-                                onChange={(e) => setOpts({ value: e.target.value })}
-                                placeholder={t('cfg.timer.valuePh')}
-                                className={inputCls}
-                                style={inputStyle}
-                            />
-                            <p className={hintCls} style={hintStyle}>
-                                {t('cfg.timer.valueHint')}
-                            </p>
-                            <ValueTypeWarning raw={mismatchedTimerValue(mainValues, mainType)} type={mainType} />
                         </div>
                         <div className="flex items-center justify-between pt-1">
                             <div className="min-w-0 pr-2">

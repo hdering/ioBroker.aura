@@ -283,6 +283,27 @@ const payload = {
         // The end of a range hands in the inverted value.
         assert.deepStrictEqual(await fire('true', false), off);
         assert.deepStrictEqual((await fire('21', 0)).brightness, 0);
+        // Own "off" value of the main target: end of a range and off event alike.
+        const th = {
+            targetDp: 'x.0.on',
+            value: '21',
+            offValue: '17',
+            extraTargetDps: ['x.0.b'],
+            extraTargetValues: [{ on: 'true', off: 'false' }],
+        };
+        const thermo = async (base, invert) => {
+            writes.length = 0;
+            await a._writeTarget('w1', th, base, { id: 'e' }, invert ? a._timerWriteValue(th, base, true) : undefined);
+            return writes.map((w) => w.val);
+        };
+        assert.deepStrictEqual(await thermo('21'), [21, true]);
+        assert.deepStrictEqual(await thermo('21', true), [17, false]);
+        assert.deepStrictEqual(await thermo('17'), [17, false]);
+        assert.deepStrictEqual(await thermo('17', true), [21, true]);
+        assert.deepStrictEqual(await thermo('23'), [23, true]);
+        // A timer that switches off: its value is the first column, the opposite the second.
+        assert.strictEqual(a._timerTargetValue({ value: 'false' }, { on: '1', off: '2' }, false), 1);
+        assert.strictEqual(a._timerTargetValue({ value: 'false' }, { on: '1', off: '2' }, true), 2);
         // Without own values nothing changes.
         delete p.extraTargetValues;
         assert.deepStrictEqual((await fire('21')).brightness, 21);

@@ -267,8 +267,8 @@ export interface TimerEvent {
 
 /** Own values of a further timer target (#1135) — see TimerWidgetOptions.extraTargetValues. */
 export interface TimerExtraTargetValue {
-    on?: string; // written when targetDp gets a value other than false / 0 / empty; unset = the same value as targetDp
-    off?: string; // written when targetDp gets false / 0 / empty (also the end of a range); unset = the same value as targetDp
+    on?: string; // written when targetDp gets its "on" value (any value that is not "off"); unset = the same value as targetDp
+    off?: string; // written when targetDp gets offValue, false, 0 or empty (also the end of a range); unset = the same value as targetDp
 }
 
 /** One value an event may write (#1110) — see TimerWidgetOptions.eventValues. */

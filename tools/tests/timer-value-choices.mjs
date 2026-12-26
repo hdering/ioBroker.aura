@@ -74,9 +74,17 @@ eq('string target without states: on/off + text', V.eventValueInput([], false, {
 
 // ── Own values of further targets, type check (#1135) ───────────────────────
 const own = { on: '5', off: '0' };
-eq('further target: on value', V.extraTargetValue(own, 'true'), '5');
-eq('further target: off for false and 0', [V.extraTargetValue(own, 'false'), V.extraTargetValue(own, '0')], ['0', '0']);
-eq('further target: unset = same value', V.extraTargetValue({ on: '5' }, 'false'), 'false');
+const sw = V.timerOnOff(undefined, undefined);
+eq('on/off default to true/false', sw, { on: 'true', off: 'false' });
+eq('off value: own one or the opposite', [V.timerOnOff('21', '17').off, V.timerOnOff('21', '').off], ['17', '0']);
+eq('further target follows an own off value', V.extraTargetValue(own, '17', V.timerOnOff('21', '17')), '0');
+eq('further target: on value', V.extraTargetValue(own, 'true', sw), '5');
+eq(
+    'further target: off for false and 0',
+    [V.extraTargetValue(own, 'false', sw), V.extraTargetValue(own, '0', sw)],
+    ['0', '0'],
+);
+eq('further target: unset = same value', V.extraTargetValue({ on: '5' }, 'false', sw), 'false');
 eq('no own value left: option dropped', V.cleanExtraTargetValues([{ on: '' }, {}]), undefined);
 eq('index kept for targets without own values', V.cleanExtraTargetValues([{}, { on: '5', off: '' }]), [
     {},

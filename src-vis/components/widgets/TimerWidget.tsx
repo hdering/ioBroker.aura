@@ -554,6 +554,7 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
         writeTimerStateNow(patch);
     };
     const targetValue = o.value as string | undefined;
+    const offValue = (o.offValue as string | undefined)?.trim() || undefined;
     const allowEventValue = o.allowEventValue === true;
     // The admin's value list (#1110); without free input the adapter honors only these.
     const eventValueList = o.eventValues as TimerEventValueOption[] | undefined;
@@ -702,6 +703,7 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
             extraTargetDelays: extraTargetDelays?.some((d) => d > 0) ? extraTargetDelays : undefined,
             extraTargetValues: extraTargetValues?.some((v) => v?.on || v?.off) ? extraTargetValues : undefined,
             value: targetValue,
+            offValue,
             allowEventValue,
             allowedEventValues: allowedValues ?? undefined,
             allowEventAnnounce: allowEventAnnounce || undefined,
@@ -731,6 +733,7 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
         extraTargetDelays,
         extraTargetValues,
         targetValue,
+        offValue,
         allowEventValue,
         allowedValues,
         allowEventAnnounce,

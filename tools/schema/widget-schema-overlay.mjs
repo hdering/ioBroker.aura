@@ -2760,10 +2760,14 @@ export const WIDGET_OPTION_NOTES = {
         },
         extraTargetValues: {
             description:
-                'Eigene Werte je weiterem Ziel-DP, gleicher Index wie extraTargetDps (#1135): [{ on: "5", off: "0" }] — on, wenn targetDp einen anderen Wert als false/0/leer bekommt, off bei false/0/leer (auch am Ende eines Zeitraums). ' +
+                'Eigene Werte je weiterem Ziel-DP, gleicher Index wie extraTargetDps (#1135): [{ on: "5", off: "0" }] — off, wenn targetDp offValue, false, 0 oder leer bekommt (auch am Ende eines Zeitraums), on bei jedem anderen Wert. ' +
                 'Fehlt on oder off, gilt der Wert von targetDp. Nie mehrere Werte in ein Feld schreiben ("true / 5" geht als Text an alle Ziele).',
         },
-        value: { description: 'Wert, den eine Schaltzeit ohne eigenen Wert schreibt.' },
+        value: { description: 'Wert, den eine Schaltzeit ohne eigenen Wert schreibt (Spalte „Bei Ein“).' },
+        offValue: {
+            description:
+                'Aus-Wert für targetDp (Spalte „Bei Aus“, #1135): wird am Ende eines Zeitraums geschrieben, z. B. Thermostat value "21", offValue "17". Leer = das Gegenteil von value (true → false, 42 → 0, Text → leer).',
+        },
         allowEventValue: {
             description:
                 'Je Schaltzeit einen eigenen Wert erlauben. Das Ereignis-Popup bietet ohne eventValues Knöpfe passend zum Ziel-DP an: Ein/Aus bei boolean, die Einträge aus common.states, ein Zahlenfeld mit Einheit bei number (#1110).',

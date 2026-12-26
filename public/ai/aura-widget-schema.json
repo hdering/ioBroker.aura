@@ -6636,11 +6636,11 @@
       "fields": {
         "on": {
           "type": "string",
-          "description": "written when targetDp gets a value other than false / 0 / empty; unset = the same value as targetDp"
+          "description": "written when targetDp gets its \"on\" value (any value that is not \"off\"); unset = the same value as targetDp"
         },
         "off": {
           "type": "string",
-          "description": "written when targetDp gets false / 0 / empty (also the end of a range); unset = the same value as targetDp"
+          "description": "written when targetDp gets offValue, false, 0 or empty (also the end of a range); unset = the same value as targetDp"
         }
       }
     },
@@ -27262,7 +27262,7 @@
             "type": "object",
             "ref": "TimerExtraTargetValue"
           },
-          "description": "Eigene Werte je weiterem Ziel-DP, gleicher Index wie extraTargetDps (#1135): [{ on: \"5\", off: \"0\" }] — on, wenn targetDp einen anderen Wert als false/0/leer bekommt, off bei false/0/leer (auch am Ende eines Zeitraums). Fehlt on oder off, gilt der Wert von targetDp. Nie mehrere Werte in ein Feld schreiben (\"true / 5\" geht als Text an alle Ziele)."
+          "description": "Eigene Werte je weiterem Ziel-DP, gleicher Index wie extraTargetDps (#1135): [{ on: \"5\", off: \"0\" }] — off, wenn targetDp offValue, false, 0 oder leer bekommt (auch am Ende eines Zeitraums), on bei jedem anderen Wert. Fehlt on oder off, gilt der Wert von targetDp. Nie mehrere Werte in ein Feld schreiben (\"true / 5\" geht als Text an alle Ziele)."
         },
         "holidaysDp": {
           "type": "string",
@@ -27277,6 +27277,10 @@
         "holidaysValue": {
           "type": "string",
           "description": "Ausnahme-Wert für Feiertage: wird einmal in targetDp geschrieben, sobald holidaysDp den Tag als Feiertag markiert. Solange pausieren alle Schaltzeiten außer denen mit Filter \"only-holidays\"; endet die Ausnahme, schreibt der Adapter den Wert der zuletzt fälligen regulären Schaltzeit. Leer = aus."
+        },
+        "offValue": {
+          "type": "string",
+          "description": "Aus-Wert für targetDp (Spalte „Bei Aus“, #1135): wird am Ende eines Zeitraums geschrieben, z. B. Thermostat value \"21\", offValue \"17\". Leer = das Gegenteil von value (true → false, 42 → 0, Text → leer)."
         },
         "reapplyOnStart": {
           "type": "boolean",
@@ -27358,7 +27362,7 @@
         },
         "value": {
           "type": "string",
-          "description": "Wert, den eine Schaltzeit ohne eigenen Wert schreibt."
+          "description": "Wert, den eine Schaltzeit ohne eigenen Wert schreibt (Spalte „Bei Ein“)."
         }
       }
     },
