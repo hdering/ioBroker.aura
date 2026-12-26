@@ -5,7 +5,11 @@ import { useGroupDefsStore } from '../../store/groupDefsStore';
 import { deviceCardColor } from '../../utils/deviceCard';
 import { useT } from '../../i18n';
 
-/** Every widget of the tabs and the group definitions. */
+/**
+ * Every widget of the tabs and the group definitions.
+ *
+ * @yields one widget at a time, tabs first
+ */
 function* allWidgets(
     layouts: ReturnType<typeof useDashboardStore.getState>['layouts'],
     defs: Record<string, WidgetConfig[]>,
