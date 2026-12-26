@@ -7,7 +7,7 @@ import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useDatapoint } from '../../hooks/useDatapoint';
 import { useIoBroker } from '../../hooks/useIoBroker';
 import { useConfirmAction, useConfirmGate } from '../../hooks/useConfirmAction';
-import type { WidgetConfig, CustomCell, CustomGrid, CustomGridDef, CellPopupOptions } from '../../types';
+import type { WidgetConfig, CustomCell, CustomGrid, CustomGridDef } from '../../types';
 import { resolveImageSource } from '../../utils/assetUrl';
 import { useGlobalSettingsStore } from '../../store/globalSettingsStore';
 import { formatNum, type NumberFormat } from '../../utils/formatValue';
@@ -18,6 +18,7 @@ import { applyValueTransform, autoScaleUnit, autoUnitDecimals } from '../../util
 import { formatTimeDisplay, hasTimeDisplay } from '../../utils/timeDisplay';
 import { useT, t as tr } from '../../i18n';
 import { baseDpId } from '../../utils/dpRef';
+import { cellPopupOpts } from '../../utils/cellPopup';
 import { cellStateActive } from '../../utils/cellState';
 import { cellBarColor } from '../../utils/cellBarColor';
 import { BarValueLabel, BAR_VALUE_EMPTY_COLOR, BAR_VALUE_FILLED_COLOR } from './BarValueLabel';
@@ -2379,22 +2380,6 @@ export const CLICKABLE_CELL_TYPES = new Set<CustomCell['type']>([
 ]);
 
 const EMPTY_ROW_POPUP_OPTS: RowPopupOptions = {};
-
-function cellPopupOpts(p: CellPopupOptions | undefined): RowPopupOptions | undefined {
-    if (!p) return undefined;
-    return {
-        rowPopupWidth: p.width,
-        rowPopupHeight: p.height,
-        rowPopupFullscreen: p.fullscreen,
-        rowPopupAutoCloseSec: p.autoCloseSec,
-        rowPopupAutoCloseCountdown: p.autoCloseCountdown,
-        rowPopupTransparency: p.transparency,
-        rowPopupBackdropDim: p.backdropDim,
-        rowPopupBackground: p.background,
-        rowPopupPadding: p.padding,
-        rowPopupBackgroundImage: p.backgroundImage,
-    };
-}
 
 interface CustomGridViewProps {
     config: WidgetConfig;

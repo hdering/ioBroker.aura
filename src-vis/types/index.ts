@@ -1294,6 +1294,10 @@ export interface EnergyFlowNode {
     energy2Datapoint?: string; // second daily value, only grid (feed-in) and battery (discharged)
     color?: string; // colour of line, glow, circle and chip while power flows; grid: while importing; empty = by role
     colorExport?: string; // grid only: colour while feeding in; empty = green
+    /** Click on the node: open a popup or jump to a tab, same actions as options.clickAction of a widget; {dp} / {{dp}} = the node's powerDatapoint. Unset = the click falls through to the widget's own clickAction. */
+    clickAction?: ClickAction;
+    /** Popup settings for the node's clickAction; title empty = the node's name, every other field unset = inherit popup view / global setting. */
+    popup?: CellPopupOptions;
 }
 
 /** A device with its own power metering, drawn as its own bracket below the evcc energy bar. */

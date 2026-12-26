@@ -13,6 +13,7 @@ import {
     Sun,
     UtilityPole,
 } from 'lucide-react';
+import type { RowClickProps } from '../../hooks/useRowPopup';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
 import {
     BASE_GEOMETRY,
@@ -65,6 +66,8 @@ export interface FlowNodeView {
     ring?: number | null;
     /** Text lines under the label (state of charge, daily energy). */
     lines: string[];
+    /** Click handling of a node with its own action; undefined = not clickable. */
+    click?: RowClickProps;
 }
 
 export interface EnergyFlowDiagramProps {
@@ -527,7 +530,7 @@ export function EnergyFlowDiagram({
                 return (
                     <div
                         key={n.key}
-                        className={`aura-evcc-flow-node aura-evcc-flow-${n.side}`}
+                        className={`aura-evcc-flow-node aura-evcc-flow-${n.side}${n.click ? ' aura-evcc-flow-node-clickable' : ''}`}
                         data-node={n.key}
                         style={{
                             position: 'absolute',
@@ -537,7 +540,9 @@ export function EnergyFlowDiagram({
                             display: 'flex',
                             flexDirection: 'column',
                             alignItems: 'center',
+                            cursor: n.click ? 'pointer' : undefined,
                         }}
+                        {...n.click}
                     >
                         {n.side === 'top' ? (
                             <>

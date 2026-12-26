@@ -441,6 +441,97 @@ const openEdit = async () => {
     await page.locator(`.aura-widget-${id}`).screenshot({ path: `${OUT}/energyflow-water.png` });
 }
 
+// ── click action per node: own popup / tab jump, others fall through to the widget ──
+{
+    const html = (text) => ({ kind: 'popup-html', html: `<p>${text}</p>` });
+    const popups = () => page.locator('div[class*="z-[300]"]');
+    const popupText = async () => ((await popups().count()) ? await popups().first().innerText() : '');
+    const nodeAt = (id, key) => page.locator(`.aura-widget-${id} .aura-evcc-flow-node[data-node="${key}"]`);
+    const clickNode = async (id, key) => {
+        await nodeAt(id, key).locator('.aura-evcc-flow-node-circle').click();
+        await page.waitForTimeout(350);
+    };
+    const close = async () => {
+        await page.keyboard.press('Escape');
+        await page.waitForTimeout(350);
+    };
+    const clickable = NODES.map((x) =>
+        x.id === 'pv'
+            ? { ...x, clickAction: html('Popup PV') }
+            : x.id === 'batt'
+              ? { ...x, clickAction: html('Popup Speicher'), popup: { title: 'Mein Akku' } }
+              : x,
+    );
+    for (const layout of [undefined, 'water']) {
+        const tag = layout ?? 'default';
+        const id = await show({ nodes: clickable, clickAction: html('Popup Widget') }, { layout });
+        await clickNode(id, 'pv');
+        eq(`click ${tag}: exactly one popup`, await popups().count(), 1);
+        const pv = await popupText();
+        check(`click ${tag}: own content, node name as title`, /Popup PV/.test(pv) && /Dach/.test(pv), pv);
+        await close();
+        await clickNode(id, 'batt');
+        const batt = await popupText();
+        check(`click ${tag}: own title`, /Popup Speicher/.test(batt) && /Mein Akku/.test(batt), batt);
+        await close();
+        await clickNode(id, 'wb');
+        const wb = await popupText();
+        check(`click ${tag}: node without action opens the widget's`, /Popup Widget/.test(wb), wb);
+        await close();
+    }
+    const plain = await show({ nodes: clickable });
+    const cursor = (key) => nodeAt(plain, key).evaluate((e) => getComputedStyle(e).cursor);
+    check(
+        'click: pointer only on nodes with an action',
+        (await cursor('pv')) === 'pointer' && (await cursor('wb')) !== 'pointer',
+    );
+    await clickNode(plain, 'wb');
+    eq('click: no action anywhere, no popup', await popups().count(), 0);
+
+    // Settings: the standard editor, stored on this node only.
+    const id = await show({ nodes: clickable }, { edit: true });
+    await nodeAt(id, 'pv').dispatchEvent('click');
+    await page.waitForTimeout(350);
+    eq('click: inert in edit mode', await popups().count(), 0);
+    await openEdit();
+    await page.locator('.aura-energyflow-open').click();
+    const row = page.locator('.aura-energyflow-node[data-node="wb"]');
+    await row.locator('.aura-energyflow-node-toggle').click();
+    await row.locator('.aura-energyflow-node-click').click();
+    const action = page.locator('select:has(option[value="link-tab"])').last();
+    await action.waitFor({ timeout: 5000 });
+    eq('click settings: starts on off', await action.inputValue(), 'none');
+    const stored = () =>
+        page.evaluate((id) => window.__auraShot.widgetOptions(id).nodes.find((x) => x.id === 'wb'), id);
+    await action.selectOption('link-tab');
+    await page.waitForTimeout(350);
+    const tab = (await stored()).clickAction;
+    check('click settings: tab link stored', tab?.kind === 'link-tab' && !!tab.tabId, JSON.stringify(tab));
+    await page.screenshot({ path: `${OUT}/energyflow-click-settings.png` });
+    await action.selectOption('popup-html');
+    await page.waitForTimeout(350);
+    await page.locator('label:has(> span:text-is("Vollbild")) > div').last().click();
+    await page.waitForTimeout(350);
+    eq('click settings: popup option stored on the node', (await stored()).popup, { fullscreen: true });
+    await action.selectOption('none');
+    await page.waitForTimeout(350);
+    const off = await stored();
+    check('click settings: off removes action and popup', !off.clickAction && !off.popup, JSON.stringify(off));
+    for (let i = 0; i < 3; i++) await close();
+
+    // The jump itself: a node linked to the tab the settings picked.
+    const jump = await show({ nodes: NODES.map((x) => (x.id === 'wb' ? { ...x, clickAction: tab } : x)) });
+    await page.evaluate(() => (window.location.hash = '#/'));
+    const before = await page.evaluate(() => window.location.hash);
+    await clickNode(jump, 'wb');
+    const after = await page.evaluate(() => window.location.hash);
+    check(
+        'click: tab link navigates, no popup',
+        after !== before && (await popups().count()) === 0,
+        `${before} → ${after}`,
+    );
+}
+
 check('no page errors', pageErrors.length === 0, pageErrors.join(' | '));
 await browser.close();
 const failed = results.filter((r) => !r.ok);

@@ -21,6 +21,7 @@ Das Haus in der Mitte, rundherum beliebige Knoten – PV, Netz, Speicher, Verbra
 | `energyDatapoint` | Wh/kWh | Tageswert; Netz: Bezug, Speicher: geladen |
 | `energy2Datapoint` | Wh/kWh | nur Netz (Einspeisung) und Speicher (entladen) |
 | `color` | | Linienfarbe; leer = nach Rolle |
+| `clickAction`, `popup` | | Klick-Aktion des Knotens (Popup, Tab, Link …); aus = Klick-Aktion des Widgets |
 
 ## Übernehmen
 

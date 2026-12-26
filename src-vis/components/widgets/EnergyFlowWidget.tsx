@@ -4,6 +4,10 @@ import type { EnergyFlowNode, EnergyFlowSide, WidgetProps } from '../../types';
 import { useT } from '../../i18n';
 import { useTemplateStates } from '../../hooks/useTemplateValues';
 import { getObjectDirect } from '../../hooks/useIoBroker';
+import { useRowPopup } from '../../hooks/useRowPopup';
+import { useDashboardStore } from '../../store/dashboardStore';
+import { cellPopupOpts } from '../../utils/cellPopup';
+import type { RowPopupOptions } from '../../utils/rowClickAction';
 import { splitDpRef } from '../../utils/dpRef';
 import { energyUnitFactor } from '../../utils/energySources';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
@@ -107,6 +111,9 @@ const WATER_DIAGRAM = {
     speed: (lpm: number) => 14 + Math.min(70, lpm * 4),
 };
 
+/** Nodes carry their own popup settings; nothing is set widget-wide. */
+const NO_POPUP_OPTS: RowPopupOptions = {};
+
 const trimRef = (r: string | undefined) => (r ?? '').trim();
 
 export function EnergyFlowWidget({ config }: WidgetProps) {
@@ -122,6 +129,8 @@ export function EnergyFlowWidget({ config }: WidgetProps) {
     const fmt = (v: number) => (water ? formatFlow(v, flowUnit) : formatPower(v, unit));
     const homeDp = trimRef(o.homePowerDatapoint as string | undefined);
     const homeEnergyDp = trimRef(o.homeEnergyDatapoint as string | undefined);
+    const editMode = useDashboardStore((s) => s.editMode);
+    const nodePopup = useRowPopup(config, NO_POPUP_OPTS, editMode);
     const vAlign = (o.diagramVAlign as 'top' | 'center' | 'bottom' | undefined) ?? 'top';
     const hAlign = (o.diagramHAlign as 'stretch' | 'left' | 'center' | 'right' | undefined) ?? 'stretch';
 
@@ -168,13 +177,25 @@ export function EnergyFlowWidget({ config }: WidgetProps) {
         const p = (power(trimRef(n.powerDatapoint)) ?? 0) * (n.invert ? -1 : 1);
         const socRaw = trimRef(n.socDatapoint) ? parsePower(states[trimRef(n.socDatapoint)]?.val) : null;
         const soc = socRaw != null && Number.isFinite(socRaw) ? socRaw : null;
+        const label = n.label || roleLabel(n.role);
         const base = {
             key: n.id,
             side: n.side ?? ENERGY_FLOW_DEFAULT_SIDE[n.role],
-            label: n.label || roleLabel(n.role),
+            label,
             icon: (water ? WATER_ICON : ROLE_ICON)[n.role],
             customIcon: n.icon || undefined,
             ring: soc,
+            click: n.clickAction
+                ? nodePopup.row(
+                      splitDpRef(trimRef(n.powerDatapoint)).id,
+                      label,
+                      undefined,
+                      n.clickAction,
+                      n.popup?.title,
+                      n.popup?.hideTitle,
+                      cellPopupOpts(n.popup),
+                  )
+                : undefined,
         };
         const socLine = soc != null ? [`${Math.round(soc)} %`] : [];
         switch (n.role) {
@@ -282,6 +303,7 @@ export function EnergyFlowWidget({ config }: WidgetProps) {
                     />
                 </div>
             )}
+            {nodePopup.node}
         </div>
     );
 }

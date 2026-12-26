@@ -4332,6 +4332,8 @@ export const en: Record<TranslationKey, string> = {
     'energyflow.powerHint.consumer': '(W/kW)',
     'energyflow.more': 'State of charge and daily values (optional)',
     'energyflow.name': 'Name',
+    'energyflow.clickHint':
+        "A click on this node opens its own popup or jumps to a tab. Off = the widget's click action.",
     'energyflow.noDp': 'no datapoint',
     'energyflow.invert': 'Invert sign',
     'energyflow.color': 'Colour while power flows',

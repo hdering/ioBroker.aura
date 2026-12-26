@@ -202,9 +202,6 @@ import type {
     ClimateMetric,
     CustomCell,
     CustomGridDef,
-    BackgroundImage,
-    CellPopupOptions,
-    PopupCountdownPosition,
     WidgetType,
     ClickAction,
     WidgetLayout,
@@ -374,6 +371,7 @@ import { CLIMATE_METRIC_TEMPLATES, HUMIDITY_CHART_COLOR, metricFromTemplate } fr
 import { ClickActionEditor, defaultActionForConfig } from '../config/ClickActionEditor';
 import { WidgetClickPopup } from '../widgets/popup/WidgetClickPopup';
 import { useResolvedTitle } from '../widgets/DynamicTitle';
+import { partActionFromEditorOptions, partActionToEditorOptions } from '../../utils/cellPopup';
 import { useRunNavigationAction } from '../../contexts/PopupLayerContext';
 import { usePopupConfigStore } from '../../store/popupConfigStore';
 import { useWidgetRefreshNonce } from '../../store/widgetRefreshStore';
@@ -23369,28 +23367,12 @@ function WidgetFrameInner({
                     const idx = selectedCustomCell;
                     const cell = grid.cells[idx];
                     if (!cell) return null;
-                    const p = cell.popup ?? {};
                     // The editor reads/writes options.clickAction + popup*; a proxy config
-                    // maps them onto the cell. A stored 'none' keeps the widget type's
-                    // default action out of the cell editor.
+                    // maps them onto the cell (utils/cellPopup).
                     const proxy: WidgetConfig = {
                         ...config,
                         datapoint: cell.dpId || config.datapoint,
-                        options: {
-                            clickAction: cell.clickAction ?? { kind: 'none' },
-                            popupTitle: p.title,
-                            popupHideTitle: p.hideTitle,
-                            popupWidth: p.width,
-                            popupHeight: p.height,
-                            popupFullscreen: p.fullscreen,
-                            popupAutoCloseSec: p.autoCloseSec,
-                            popupAutoCloseCountdown: p.autoCloseCountdown,
-                            popupTransparency: p.transparency,
-                            popupBackdropDim: p.backdropDim,
-                            popupBackground: p.background,
-                            popupPadding: p.padding,
-                            popupBackgroundImage: p.backgroundImage,
-                        },
+                        options: partActionToEditorOptions(cell),
                     };
                     return (
                         <CenteredModal
@@ -23403,37 +23385,10 @@ function WidgetFrameInner({
                             <ClickActionEditor
                                 config={proxy}
                                 onConfigChange={(next) => {
-                                    const o = next.options ?? {};
-                                    const action = o.clickAction as ClickAction | undefined;
-                                    const popup: CellPopupOptions = {
-                                        title: (o.popupTitle as string) || undefined,
-                                        hideTitle: (o.popupHideTitle as boolean) || undefined,
-                                        width: o.popupWidth as number | undefined,
-                                        height: o.popupHeight as number | undefined,
-                                        fullscreen: (o.popupFullscreen as boolean) || undefined,
-                                        autoCloseSec: o.popupAutoCloseSec as number | undefined,
-                                        autoCloseCountdown: o.popupAutoCloseCountdown as
-                                            | PopupCountdownPosition
-                                            | undefined,
-                                        transparency: o.popupTransparency as number | undefined,
-                                        backdropDim: o.popupBackdropDim as number | undefined,
-                                        background: (o.popupBackground as string) || undefined,
-                                        padding: o.popupPadding as number | undefined,
-                                        backgroundImage: o.popupBackgroundImage as BackgroundImage | undefined,
-                                    };
-                                    const hasPopup = Object.values(popup).some((v) => v !== undefined);
-                                    const on = !!action && action.kind !== 'none';
+                                    const patch = partActionFromEditorOptions(next.options);
                                     const nextGrid: CustomGridDef = {
                                         ...grid,
-                                        cells: grid.cells.map((c, i) =>
-                                            i === idx
-                                                ? {
-                                                      ...c,
-                                                      clickAction: on ? action : undefined,
-                                                      popup: on && hasPopup ? popup : undefined,
-                                                  }
-                                                : c,
-                                        ),
+                                        cells: grid.cells.map((c, i) => (i === idx ? { ...c, ...patch } : c)),
                                     };
                                     onConfigChange({ ...config, options: { ...config.options, customGrid: nextGrid } });
                                 }}
