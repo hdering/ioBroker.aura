@@ -26,6 +26,7 @@ await build({
     stdin: {
         contents: [
             "export * from './src-vis/utils/dashboardRecipes.ts';",
+            "export { roomPlan, roomRecipeFor } from './src-vis/utils/roomEnums.ts';",
             "export { findMeters, findSitePower } from './src-vis/utils/meterDetect.ts';",
             "export { periodWindow } from './src-vis/utils/periodWindow.ts';",
             "export { findPresence } from './src-vis/utils/presenceDetect.ts';",
@@ -514,7 +515,139 @@ eq(
     rooms.map((r) => r.room),
     ['Wohnzimmer'],
 );
-eq('room recipe: devices of the room', slot(rooms[0], 'lights').chosen, ['hm-rpc.0.C.1.LEVEL']);
+eq('room recipe: the room page has its own recipe', !!rooms[0].recipe, true);
+{
+    // Without function enums: the parts go by type into the recipe's sections.
+    const plan = R.roomPlan(roomRecipe, ctx, 'Wohnzimmer');
+    eq(
+        'room plan without functions: the recipe sections by type',
+        plan.groups.map((g) => [g.key, g.items.map((c) => c.id)]),
+        [['sec:x', ['hm-rpc.0.C.1.LEVEL', 'hm-rpc.0.A.1.STATE', 'hm-rpc.0.B.1.STATE']]],
+    );
+}
+{
+    // With the user's enums: functions make the groups, a name finds a function, a channel
+    // in a room of its own does not drag its device's other parts along, and a member no
+    // device covers becomes a row of its own.
+    const o = (id, type, common = {}) => ({ _id: id, type, common });
+    const eobjects = [
+        o('enum.rooms.bath', 'enum', {
+            name: 'Bad',
+            members: ['hm-rpc.0.L.1', 'hm-rpc.0.S.1', 'hm-rpc.0.K.1', 'hm-rpc.0.V.2', '0_userdata.0.Pool.ph'],
+        }),
+        o('enum.rooms.floor', 'enum', { name: 'EG', members: ['enum.rooms.bath2'] }),
+        o('enum.rooms.bath2', 'enum', { name: 'Bad', members: ['hm-rpc.0.W.1'] }),
+        o('enum.rooms.kids', 'enum', { name: 'Kind', members: ['hm-rpc.0.V.3'] }),
+        o('enum.functions.light', 'enum', { name: 'Licht', members: ['hm-rpc.0.L.1'] }),
+        o('enum.functions.heat', 'enum', {
+            name: 'Heizung',
+            members: ['hm-rpc.0.S.1', 'hm-rpc.0.V.2', 'hm-rpc.0.V.3'],
+        }),
+        o('enum.functions.close', 'enum', { name: 'Verschluss', members: ['hm-rpc.0.X.1'] }),
+        o('hm-rpc.0.K.1', 'channel', { name: 'Bad.Licht.Schalter' }),
+        o('0_userdata.0.Pool', 'folder', { name: 'Pool' }),
+        o('0_userdata.0.Pool.ph', 'state', { name: 'ph', type: 'number', role: 'value' }),
+    ];
+    const edevices = [
+        {
+            id: 'hm-rpc.0.L',
+            name: 'Bad.Decke',
+            objectType: 'device',
+            rooms: ['Bad'],
+            funcs: ['Licht'],
+            parts: [{ type: 'light', mainId: 'hm-rpc.0.L.1.STATE', states: [] }],
+        },
+        // A heater on a switch actuator: a socket by type, Heizung by its enum.
+        {
+            id: 'hm-rpc.0.S',
+            name: 'Bad.Sitzheizung',
+            objectType: 'device',
+            rooms: ['Bad'],
+            funcs: ['Heizung'],
+            parts: [{ type: 'socket', mainId: 'hm-rpc.0.S.1.STATE', states: [] }],
+        },
+        // No function: its name says Licht.
+        {
+            id: 'hm-rpc.0.K',
+            name: 'Bad.Licht.Schalter',
+            objectType: 'device',
+            rooms: ['Bad'],
+            funcs: [],
+            parts: [{ type: 'socket', mainId: 'hm-rpc.0.K.1.STATE', states: [] }],
+        },
+        // No function, no name: window contacts are Verschluss in this installation.
+        {
+            id: 'hm-rpc.0.W',
+            name: 'Bad.Fenster',
+            objectType: 'device',
+            rooms: ['Bad'],
+            funcs: [],
+            parts: [{ type: 'window', mainId: 'hm-rpc.0.W.1.STATE', states: [] }],
+        },
+        {
+            id: 'hm-rpc.0.X',
+            name: 'Flur.Fenster',
+            objectType: 'device',
+            rooms: [],
+            funcs: ['Verschluss'],
+            parts: [{ type: 'window', mainId: 'hm-rpc.0.X.1.STATE', states: [] }],
+        },
+        {
+            id: 'hm-rpc.0.Y',
+            name: 'Kueche.Fenster',
+            objectType: 'device',
+            rooms: [],
+            funcs: ['Verschluss'],
+            parts: [{ type: 'window', mainId: 'hm-rpc.0.Y.1.STATE', states: [] }],
+        },
+        // A heating manifold: one channel per room, the device itself in none.
+        {
+            id: 'hm-rpc.0.V',
+            name: 'Fussbodenheizung',
+            objectType: 'device',
+            rooms: ['Bad', 'Kind'],
+            funcs: ['Heizung'],
+            parts: [
+                { type: 'valve', mainId: 'hm-rpc.0.V.1.LEVEL', states: [] },
+                { type: 'valve', mainId: 'hm-rpc.0.V.2.LEVEL', states: [] },
+                { type: 'valve', mainId: 'hm-rpc.0.V.3.LEVEL', states: [] },
+            ],
+        },
+    ];
+    // Function members for the fixture's X/Y windows: both Verschluss (X directly, Y by learning needs two).
+    eobjects.find((x) => x._id === 'enum.functions.close').common.members.push('hm-rpc.0.Y.1');
+    const ectx = R.buildRecipeContext(Object.fromEntries(eobjects.map((x) => [x._id, x])), { devices: edevices });
+    eq('rooms: a flat and a nested enum of one name are one room', ectx.rooms.filter((r) => r === 'Bad').length, 1);
+    const plan = R.roomPlan(roomRecipe, ectx, 'Bad');
+    eq(
+        'room plan: groups from the function enums (in enum order), name, learned type and the rest',
+        plan.groups.map((g) => [g.key, g.items.map((c) => c.id)]),
+        [
+            ['fn:Verschluss', ['hm-rpc.0.W.1.STATE']],
+            ['fn:Heizung', ['hm-rpc.0.S.1.STATE', 'hm-rpc.0.V.2.LEVEL']],
+            ['fn:Licht', ['hm-rpc.0.L.1.STATE', 'hm-rpc.0.K.1.STATE']],
+            ['rest', ['0_userdata.0.Pool.ph']],
+        ],
+    );
+    eq('room plan: rows carry their heading', plan.groups[2].items[0].group, 'Licht');
+    eq('room plan: a rest state named by its parent', plan.groups[3].items[0].name, 'Pool ph');
+    for (const layout of ['status', 'lists', 'split']) {
+        const page = R.roomRecipeFor(roomRecipe, ectx, 'Bad', layout);
+        const r = R.resolveRecipe(page, ectx, { room: 'Bad' });
+        const ids = r.sections.flatMap((x) => x.slots).flatMap((x) => x.chosen);
+        eq(
+            `room layout ${layout}: every row on the page`,
+            [
+                'hm-rpc.0.L.1.STATE',
+                'hm-rpc.0.K.1.STATE',
+                'hm-rpc.0.S.1.STATE',
+                'hm-rpc.0.W.1.STATE',
+                '0_userdata.0.Pool.ph',
+            ].every((id) => ids.includes(id)),
+            true,
+        );
+    }
+}
 
 console.log('period windows');
 {

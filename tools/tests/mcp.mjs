@@ -2213,10 +2213,10 @@ check('the frame types that have no padding are not corrected for it', () => {
 check('the font scale stretches the rows, and the answer says so', () => {
     const one = measureWidget(listWidget(10, 25), AT(1, 16));
     const big = measureWidget(listWidget(10, 25), AT(1.3, 16));
-    const rowSlope = METRICS.counted.list.fontScalePx.perItemPx;
+    const { basePx: baseSlope, perItemPx: rowSlope } = METRICS.counted.list.fontScalePx;
     assert.ok(rowSlope > 0, 'a list row grows with the font scale');
-    // Ten rows, three tenths of a scale step: the whole difference is the rows.
-    assert.equal(big.requiredPx - one.requiredPx, Math.round(10 * rowSlope * 0.3));
+    // Three tenths of a scale step: ten rows plus the header, whose icon scales too.
+    assert.equal(big.requiredPx - one.requiredPx, Math.round((baseSlope + 10 * rowSlope) * 0.3));
     assert.ok(big.needRows > one.needRows, 'and it costs grid rows, which is the point');
     const out = renderMeasure([big], { grid: GRID, metrics: METRICS, presentation: { fontScale: 1.3 } });
     assert.match(out, /Schriftskalierung 1\.3/, out);
@@ -2224,9 +2224,9 @@ check('the font scale stretches the rows, and the answer says so', () => {
 });
 
 check('a row of fixed height stops the surcharge instead of scaling it', () => {
-    // A contact chip is text: its +4 px is +4 px at every scale. A shutter row is
-    // a control 43 px tall: its +10 px shrinks as the text grows and is gone once
-    // the text has passed it. Measured at two scales, told apart by `addPx`.
+    // A contact chip is text: its +4 px is +4 px at every scale. A date picker
+    // is a native field of fixed height: its surcharge shrinks as the text grows and
+    // is gone once the text has passed it. Measured at two scales, told apart by `addPx`.
     const rowsOf = (dt) => ({
         ...listWidget(6, 25),
         options: { entries: Array.from({ length: 6 }, (_, i) => ({ id: `demo.${i}`, displayType: dt })) },
@@ -2238,10 +2238,14 @@ check('a row of fixed height stops the surcharge instead of scaling it', () => {
     // The control: it stays where it is while the text row underneath it grows by
     // a fifth. Not exactly equal — the two ends are measured to a tenth of a
     // pixel, and six rows carry that rounding.
-    const grew = px('shutter', 1.3) - px('shutter', 1);
+    // The header above the rows scales on its own and is taken out.
+    const header = METRICS.counted.list.fontScalePx.basePx * 0.3;
+    const grew = px('datepicker', 1.3) - px('datepicker', 1) - header;
     assert.ok(Math.abs(grew) <= 6, `a fixed control must not follow the scale, grew ${grew} px over 6 rows`);
     assert.ok(plain(1.3) - plain(1) > 20, 'while the text row does follow it');
-    assert.ok(px('shutter', 1) > plain(1), 'and it is the taller row at scale 1');
+    assert.ok(px('datepicker', 1) > plain(1), 'and it is the taller row at scale 1');
+    // Shutter buttons scale with the text: their row grows at least as much as a text row.
+    assert.ok(px('shutter', 1.3) - px('shutter', 1) >= plain(1.3) - plain(1), 'scaled controls follow the scale');
 });
 
 check('the reported dashboard is measured the way it is drawn', () => {

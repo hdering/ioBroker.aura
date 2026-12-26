@@ -85,6 +85,7 @@ function makeEngine(clock, opts = {}) {
         setTimeout: clock.setTimeout,
         clearTimeout: clock.clearTimeout,
         log: {
+            debug() {},
             info() {},
             warn(m) {
                 warnings.push(m);
