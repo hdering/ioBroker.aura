@@ -3572,6 +3572,12 @@ export const de = {
     'deviceAssist.slot.VALVE': 'Ventil',
     'deviceAssist.slot.CO2': 'CO₂',
     'deviceAssist.slot.PM25': 'Feinstaub PM2.5',
+    'deviceAssist.slot.CURRENT': 'Strom',
+    'deviceAssist.slot.VOLTAGE': 'Spannung',
+    'deviceAssist.slot.FREQUENCY': 'Frequenz',
+    'deviceAssist.slot.BATTERY': 'Batterie',
+    'deviceAssist.slot.BATTERY_VOLTAGE': 'Batteriespannung',
+    'deviceAssist.slot.CHANNEL': 'Virtueller Kanal {channel}',
 
     // ── Tab Wizard ────────────────────────────────────────────────────────────────
     'wizard.tab.cancel': 'Abbrechen',

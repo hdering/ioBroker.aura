@@ -200,6 +200,14 @@ const READING_ROLE: Record<string, string> = {
     'level.frequency': 'value.frequency',
 };
 
+/** The supply voltage of a battery device: a read-only voltage in mV. */
+function isSupplyVoltage(obj: DetectObject | undefined): boolean {
+    const c = obj?.common;
+    return (
+        obj?.type === 'state' && c?.unit === 'mV' && c.write !== true && /^(value|level)\.voltage$/.test(c.role ?? '')
+    );
+}
+
 /**
  * Leaves out what must not reach the detector (see above), controls on a read-only state
  * and writable flags without a role:
@@ -240,8 +248,8 @@ function detectable(objects: Record<string, DetectObject>): Record<string, Detec
             }
             // A voltage in millivolts is the supply of a battery device (zigbee `voltage`,
             // 3000 mV on an Aqara button), not a mains reading: as one it became "electricity".
-            if (/^(value|level)\.voltage$/.test(role) && obj.common?.unit === 'mV' && obj.common?.write !== true)
-                continue;
+            // detectDevices offers it next to the battery level instead.
+            if (isSupplyVoltage(obj)) continue;
             // A writable boolean with the bare role `state` is the detector's fallback for a
             // socket: settings and flags (Shelly `Sys.eco`, PoE per switch port, ping's
             // `browse.running`) — 119 of 246 sockets on that installation. Real relays carry
@@ -332,6 +340,9 @@ function enumsFor(
     return { rooms: [...rooms].sort(), funcs: [...funcs].sort() };
 }
 
+/** Slot name of a relay's further virtual channel, followed by the channel number. */
+export const CHANNEL_SLOT = 'CHANNEL_';
+
 /** Index of a numbered channel (`hm-rpc.1.0008…A241.4` → 4), else -1. */
 function channelIndex(channelId: string): number {
     const last = channelId.slice(channelId.lastIndexOf('.') + 1);
@@ -343,7 +354,9 @@ function channelIndex(channelId: string): number {
  * the read-only actual value and three virtual receiver channels right after it, each with a
  * writable copy (HmIP-BSM: `3.STATE` read-only, `4.STATE`…`6.STATE` writable). The detector
  * sees three sockets; it is one. Keeps the first virtual channel, adds the transmitter's value
- * as ACTUAL, and hands the device's power metering (its own channel) to that part.
+ * as ACTUAL, and hands the device's power metering (its own channel) to that part, along
+ * with the further virtual channels (`CHANNEL_5`, `CHANNEL_6`: the relay is on while any of
+ * them is, so they can hold it against the button on the device) — offered, not ticked (#1098).
  * Read from the unfiltered objects: the read-only transmitter state is left out of detection.
  *
  * With channel types (hm-rpc `native.TYPE`) the pairing comes from them: a
@@ -382,8 +395,11 @@ function mergeVirtualChannels(all: Record<string, DetectObject>, rootId: string,
     // Lowest channel first: the first virtual channel is the one kept. A copy may come out
     // as another type (a channel in the "light" function enum is a light, its twins sockets).
     const byChannel = [...parts].sort((a, b) => channelIndex(parentId(a.mainId)) - channelIndex(parentId(b.mainId)));
-    const seen = new Set<string>();
+    /** Transmitter state → the part kept for it. */
+    const seen = new Map<string, DetectedPart>();
     const drop = new Set<DetectedPart>();
+    /** Kept part → main states of its further virtual channels. */
+    const copies = new Map<DetectedPart, string[]>();
     const partChannels = new Set(parts.map((p) => parentId(p.mainId)));
     for (const part of byChannel) {
         // A classic virtual channel goes when its base channel is a part of its own.
@@ -396,11 +412,13 @@ function mergeVirtualChannels(all: Record<string, DetectObject>, rootId: string,
         }
         const tx = transmitterOf(part);
         if (!tx) continue;
-        if (seen.has(tx)) {
+        const kept = seen.get(tx);
+        if (kept) {
             drop.add(part);
+            copies.set(kept, [...(copies.get(kept) ?? []), part.mainId]);
             continue;
         }
-        seen.add(tx);
+        seen.set(tx, part);
         // The light pattern names its actual value ON_ACTUAL, the others ACTUAL.
         const actualSlot = part.type === 'light' ? 'ON_ACTUAL' : 'ACTUAL';
         if (!partState(part, actualSlot)) {
@@ -423,15 +441,33 @@ function mergeVirtualChannels(all: Record<string, DetectObject>, rootId: string,
     // merged switch it belongs to that switch.
     const switches = parts.filter((p) => p.type === 'socket' || p.type === 'light');
     if (switches.length !== 1) return;
+    for (const id of copies.get(switches[0]) ?? []) {
+        switches[0].states.push({
+            name: `${CHANNEL_SLOT}${channelIndex(parentId(id))}`,
+            id,
+            role: all[id]?.common?.role,
+            required: false,
+            indicator: false,
+        });
+    }
     const used = new Set(parts.flatMap((p) => p.states.map((st) => st.id)));
     const prefix = `${rootId}.`;
     for (const [slot, role] of [
         ['ELECTRIC_POWER', 'value.power'],
         ['CONSUMPTION', 'value.power.consumption'],
+        ['CURRENT', 'value.current'],
+        ['VOLTAGE', 'value.voltage'],
+        ['FREQUENCY', 'value.frequency'],
     ] as const) {
         if (partState(switches[0], slot)) continue;
         const id = Object.keys(all).find(
-            (k) => k.startsWith(prefix) && all[k]?.type === 'state' && all[k].common?.role === role && !used.has(k),
+            (k) =>
+                k.startsWith(prefix) &&
+                all[k]?.type === 'state' &&
+                all[k].common?.role === role &&
+                !used.has(k) &&
+                // The electronics' own supply (0.OPERATING_VOLTAGE) is no mains reading.
+                channelIndex(parentId(k)) !== 0,
         );
         if (id) switches[0].states.push({ name: slot, id, role, required: false, indicator: false });
     }
@@ -569,6 +605,17 @@ export function detectDevices(
             break;
         }
     }
+    // Supply voltage of battery devices in mV (zigbee `voltage`), kept from the detector by
+    // detectable(); handed to the part with the battery below.
+    const supplyOf = new Map<string, string>();
+    for (const id in allObjects) {
+        if (!isSupplyVoltage(allObjects[id])) continue;
+        for (let p = parentId(id); p; p = parentId(p)) {
+            if (!rootSet.has(p)) continue;
+            if (!supplyOf.has(p)) supplyOf.set(p, id);
+            break;
+        }
+    }
     const detector = new ChannelDetector();
     const usedIds: string[] = [];
     /** Value states already in a part — across all devices, so no state is offered twice. */
@@ -688,6 +735,17 @@ export function detectDevices(
             if (channel?.type !== 'channel') continue;
             const label = channelLabel(channel, objectName(channel, lang), rootName);
             if (label) part.label = label;
+        }
+        const supply = supplyOf.get(rootId);
+        const powered = supply ? parts.find((p) => partState(p, 'BATTERY')) : undefined;
+        if (supply && powered && !profile?.ignore.some((r) => r.test(supply.slice(rootId.length + 1)))) {
+            powered.states.push({
+                name: 'BATTERY_VOLTAGE',
+                id: supply,
+                role: allObjects[supply]?.common?.role,
+                required: false,
+                indicator: false,
+            });
         }
         // Settings no part takes, after the device's functions; only next to them — a device
         // of settings alone is no device to add.

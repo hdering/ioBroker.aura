@@ -114,7 +114,11 @@ eq(
     [main('zigbee.0.00158d0001').type, tails(main('zigbee.0.00158d0001').options)],
     ['climate', { humidityDatapoint: 'humidity', unit: '°C', pressureDatapoint: 'pressure' }],
 );
-eq('Aqara pressure folded in, no tile of its own', sugg('zigbee.0.00158d0001').length, 1);
+eq(
+    'Aqara pressure folded in, no tile of its own; the battery level is offered',
+    sugg('zigbee.0.00158d0001').map((s) => s.labelKey),
+    ['temperature', 'slot.BATTERY'],
+);
 eq(
     'boolean window → windowcontact, boolean preset',
     [main('zigbee.0.window1').type, main('zigbee.0.window1').options],
@@ -500,11 +504,21 @@ console.log('combined or separate');
         ],
     );
     eq('… two cells wider per header value', bsm.widget.gridPos.w, 12);
-    eq('HmIP-BSM separate: three tiles', shape(BSM, 'separate'), [
-        ['tile', 'switch', 'STATE'],
-        ['tile', 'value', 'POWER'],
-        ['tile', 'value', 'ENERGY_COUNTER'],
-    ]);
+    eq(
+        'HmIP-BSM separate: three tiles ticked, the two further channels not',
+        M.suggestWidgets(devices[BSM], objects, 'separate').map((s) => [
+            s.placement,
+            s.datapoint.slice(BSM.length + 1),
+            s.primary,
+        ]),
+        [
+            ['tile', '4.STATE', true],
+            ['tile', '7.POWER', true],
+            ['tile', '7.ENERGY_COUNTER', true],
+            ['tile', '5.STATE', false],
+            ['tile', '6.STATE', false],
+        ],
+    );
     eq('Shelly plug: its own temperature is no part (profile Shelly Gen1)', shape(PLUG, 'combined'), [
         ['tile', 'switch', 'Switch'],
     ]);
@@ -578,7 +592,7 @@ console.log('combined or separate');
 console.log('placement chosen by the user (#1098)');
 {
     const BSM = 'hm-rpc.1.000860C9A3A241';
-    const list = M.suggestWidgets(devices[BSM], objects, 'combined');
+    const list = M.suggestWidgets(devices[BSM], objects, 'combined').filter((s) => s.primary);
     eq(
         'choices: a reading header/status/tile, a switch status/tile',
         list.map((s) => [s.type, M.placementChoices(s, list)]),

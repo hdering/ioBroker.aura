@@ -273,7 +273,14 @@ try {
             .evaluateAll((els) =>
                 els.filter((e) => e.getAttribute('aria-pressed') === 'true').map((e) => e.dataset.auraDeviceMode),
             );
-    eq('one switch, not three virtual channels', await types(), ['switch', 'value', 'value']);
+    eq('one switch; its two further virtual channels offered', await types(), [
+        'switch',
+        'value',
+        'value',
+        'switch',
+        'switch',
+    ]);
+    eq('… not ticked', await checked(), [true, true, true, false, false]);
     eq('starts combined', await pressed(), ['combined']);
     eq('combined: one tile', await result(), 'single');
     // Live preview (#1098): the real widget, redrawn with every choice.

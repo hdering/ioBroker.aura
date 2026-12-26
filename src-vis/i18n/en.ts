@@ -3526,6 +3526,12 @@ export const en: Record<TranslationKey, string> = {
     'deviceAssist.slot.VALVE': 'Valve',
     'deviceAssist.slot.CO2': 'CO₂',
     'deviceAssist.slot.PM25': 'Particulates PM2.5',
+    'deviceAssist.slot.CURRENT': 'Current',
+    'deviceAssist.slot.VOLTAGE': 'Voltage',
+    'deviceAssist.slot.FREQUENCY': 'Frequency',
+    'deviceAssist.slot.BATTERY': 'Battery',
+    'deviceAssist.slot.BATTERY_VOLTAGE': 'Battery voltage',
+    'deviceAssist.slot.CHANNEL': 'Virtual channel {channel}',
 
     // ── Tab Wizard ────────────────────────────────────────────────────────────────
     'wizard.tab.cancel': 'Cancel',

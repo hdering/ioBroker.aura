@@ -327,6 +327,9 @@ eq('partState', D.partState(byId['matter.0.lock1'].parts[0], 'SET')?.id, 'matter
                 ['switch', 'tile', true],
                 ['value', 'header', true],
                 ['value', 'header', true],
+                // current and voltage: offered, not ticked
+                ['value', 'header', false],
+                ['value', 'header', false],
                 ['slider', 'status', false],
                 ['enum', 'status', false],
                 ['enum', 'status', false],
@@ -435,7 +438,14 @@ eq('partState', D.partState(byId['matter.0.lock1'].parts[0], 'SET')?.id, 'matter
     eq(
         'first virtual channel, actual value and metering',
         Object.fromEntries(dev.parts[0].states.filter((x) => !x.indicator).map((x) => [x.name, x.id.slice(D0.length)])),
-        { SET: '.4.STATE', ACTUAL: '.3.STATE', ELECTRIC_POWER: '.7.POWER', CONSUMPTION: '.7.ENERGY_COUNTER' },
+        {
+            SET: '.4.STATE',
+            ACTUAL: '.3.STATE',
+            CHANNEL_5: '.5.STATE',
+            CHANNEL_6: '.6.STATE',
+            ELECTRIC_POWER: '.7.POWER',
+            CONSUMPTION: '.7.ENERGY_COUNTER',
+        },
     );
     // Two real relays in one device stay two (each with its own transmitter).
     const D1 = 'hm-rpc.1.00316080001127';
@@ -769,6 +779,7 @@ console.log('\nadd-on value check');
                 ['ACTUAL', 'action'],
                 ['BATTERY', 'battery'],
                 ['UNREACH', 'available'],
+                ['BATTERY_VOLTAGE', 'voltage'],
             ],
         );
         const main = M.suggestWidgets(dev, o, 'separate').find((w) => w.datapoint.endsWith('.action'));
@@ -785,6 +796,8 @@ console.log('\nadd-on value check');
             comb.map((w) => [w.datapoint.split('.').pop(), w.type, w.placement, w.primary]),
             [
                 ['action', 'enum', 'tile', true],
+                ['battery', 'value', 'header', false],
+                ['voltage', 'value', 'header', false],
                 ['single', 'switch', 'tile', false],
                 ['double', 'switch', 'tile', false],
                 ['triple', 'switch', 'tile', false],
@@ -1179,6 +1192,209 @@ console.log('\nadd-on value check');
     s('voltage', 'value.voltage', 'number', { unit: 'V' });
     const [dev] = D.detectDevices(o);
     eq('power meter part is named activePower', dev?.parts.find((p) => p.type === 'electricity')?.kind, 'activePower');
+}
+
+// ── readings offered unticked: plug metering, battery level and voltage, further channels ──
+// Reported in #1098 with these objects: HmIP-PSM-2, HM-ES-PMSw1-Pl, HmIP-BSM, zigbee RH3040,
+// WSD500A and MCCGQ11LM.
+{
+    const mk = (root, model, zigbee) => {
+        const o = {
+            [root]: {
+                _id: root,
+                type: 'device',
+                common: { name: 'Gerät', ...(zigbee ? { type: model } : {}) },
+                native: zigbee ? {} : { TYPE: model },
+            },
+        };
+        const ch = (n, type) =>
+            (o[`${root}.${n}`] = {
+                _id: `${root}.${n}`,
+                type: 'channel',
+                common: { name: `Gerät:${n}` },
+                native: { TYPE: type },
+            });
+        const s = (name, role, type, common = {}) =>
+            (o[`${root}.${name}`] = {
+                _id: `${root}.${name}`,
+                type: 'state',
+                common: { name, role, type, read: true, write: false, ...common },
+                native: {},
+            });
+        return [o, ch, s];
+    };
+    const rows = (o, mode = 'combined') => {
+        const [dev] = D.detectDevices(o);
+        return M.suggestWidgets(dev, o, mode).map((w) => [
+            w.datapoint.slice(dev.id.length + 1),
+            w.labelKey,
+            w.placement,
+            w.primary,
+        ]);
+    };
+    const w = { write: true };
+    const meter = (s, n) => {
+        s(`${n}.CURRENT`, 'value.current', 'number', { unit: 'mA', min: 0, max: 65535 });
+        s(`${n}.ENERGY_COUNTER`, 'value.power.consumption', 'number', { unit: 'Wh', min: 0, max: 838859.1 });
+        s(`${n}.FREQUENCY`, 'value.frequency', 'number', { unit: 'Hz', min: 29.52, max: 70.47 });
+        s(`${n}.POWER`, 'value.power', 'number', { unit: 'W', min: 0, max: 163830 });
+        s(`${n}.VOLTAGE`, 'value.voltage', 'number', { unit: 'V', min: 0, max: 409.5 });
+    };
+    // HmIP switch actuator: keys, transmitter channel, three virtual channels, metering, week program.
+    const hmip = (model, keys, light) => {
+        const root = 'hm-rpc.1.0001A2B3C4D5E6';
+        const [o, ch, s] = mk(root, model);
+        ch(0, 'MAINTENANCE');
+        s('0.ACTUAL_TEMPERATURE', 'value.temperature', 'number', { unit: '°C' });
+        s('0.OPERATING_VOLTAGE', 'value.voltage', 'number', { unit: 'V', min: 0, max: 25.2 });
+        s('0.UNREACH', 'indicator.unreach', 'boolean');
+        for (let k = 1; k <= keys; k++) {
+            ch(k, 'KEY_TRANSCEIVER');
+            s(`${k}.PRESS_SHORT`, 'button', 'boolean', { read: false, write: true });
+        }
+        const tx = keys + 1;
+        ch(tx, 'SWITCH_TRANSMITTER');
+        s(`${tx}.STATE`, 'state', 'boolean');
+        for (let k = tx + 1; k <= tx + 3; k++) {
+            ch(k, 'SWITCH_VIRTUAL_RECEIVER');
+            s(`${k}.STATE`, 'switch', 'boolean', w);
+            s(`${k}.ON_TIME`, 'timer.off', 'number', { read: false, write: true, unit: 's' });
+        }
+        ch(tx + 4, 'ENERGIE_METER_TRANSMITTER');
+        meter(s, tx + 4);
+        ch(tx + 6, 'SWITCH_WEEK_PROFILE');
+        if (light) {
+            o['enum.functions.light'] = {
+                _id: 'enum.functions.light',
+                type: 'enum',
+                common: { name: 'Licht', members: [`${root}.${tx + 1}`] },
+            };
+        }
+        return o;
+    };
+    const relay = (label, sw, c1, c2, m) => [
+        [`${sw}.STATE`, label, 'tile', true],
+        [`${m}.POWER`, 'slot.ELECTRIC_POWER', 'header', true],
+        [`${m}.ENERGY_COUNTER`, 'slot.CONSUMPTION', 'header', true],
+        [`${m}.CURRENT`, 'slot.CURRENT', 'header', false],
+        [`${m}.VOLTAGE`, 'slot.VOLTAGE', 'header', false],
+        [`${m}.FREQUENCY`, 'slot.FREQUENCY', 'header', false],
+        [`${c1}.STATE`, 'slot.CHANNEL', 'status', false],
+        [`${c2}.STATE`, 'slot.CHANNEL', 'status', false],
+    ];
+    const psm = hmip('HmIP-PSM-2', 1);
+    eq('HmIP-PSM-2: current, voltage, frequency and channels 4/5 offered', rows(psm), relay('socket', 3, 4, 5, 6));
+    const bsm = hmip('HmIP-BSM', 2, true);
+    eq('HmIP-BSM: the same on a light', rows(bsm), relay('light', 4, 5, 6, 7));
+    const [pdev] = D.detectDevices(psm);
+    const plist = M.suggestWidgets(pdev, psm);
+    eq('HmIP-PSM-2: still one tile by default', M.defaultInsertMode(pdev, psm), 'combined');
+    eq(
+        'HmIP-PSM-2: channel number for the label',
+        plist.filter((x) => x.labelKey === 'slot.CHANNEL').map((x) => x.labelVars),
+        [{ channel: '4' }, { channel: '5' }],
+    );
+    const built = M.buildDeviceInsert(pdev, plist, { titleFor: (x) => x.labelKey }).widget;
+    eq(
+        'HmIP-PSM-2 all ticked: readings in the header, channels toggle from the status row',
+        [
+            built.options.headerItems.map((h) => [h.dp.split('.').pop(), h.unit, h.icon]),
+            built.options.statusItems.map((i) => [i.dp.split('.').slice(-2).join('.'), i.action]),
+        ],
+        [
+            [
+                ['POWER', 'W', 'Zap'],
+                ['ENERGY_COUNTER', 'Wh', 'Gauge'],
+                ['CURRENT', 'mA', 'Zap'],
+                ['VOLTAGE', 'V', 'Zap'],
+                ['FREQUENCY', 'Hz', 'Activity'],
+            ],
+            [
+                ['4.STATE', 'toggle'],
+                ['5.STATE', 'toggle'],
+            ],
+        ],
+    );
+    eq(
+        'HmIP-PSM-2: nothing more ticked than before',
+        plist.filter((x) => x.primary).map((x) => x.labelKey),
+        ['socket', 'slot.ELECTRIC_POWER', 'slot.CONSUMPTION'],
+    );
+    {
+        const [o, ch, s] = mk('hm-rpc.0.MEQ0123456', 'HM-ES-PMSw1-Pl');
+        ch(0, 'MAINTENANCE');
+        s('0.UNREACH', 'indicator.unreach', 'boolean');
+        s('0.RSSI_PEER', 'value.rssi', 'number', { unit: 'dBm' });
+        ch(1, 'SWITCH');
+        s('1.STATE', 'switch', 'boolean', w);
+        s('1.WORKING', 'indicator.working', 'boolean');
+        ch(2, 'POWERMETER');
+        meter(s, 2);
+        ch(3, 'CONDITION_POWER');
+        s('3.DECISION_VALUE', undefined, 'number', { min: 0, max: 255 });
+        eq('HM-ES-PMSw1-Pl: current, voltage and frequency offered', rows(o), [
+            ['1.STATE', 'socket', 'tile', true],
+            ['2.POWER', 'slot.ELECTRIC_POWER', 'header', true],
+            ['2.ENERGY_COUNTER', 'slot.CONSUMPTION', 'header', true],
+            ['2.CURRENT', 'slot.CURRENT', 'header', false],
+            ['2.VOLTAGE', 'slot.VOLTAGE', 'header', false],
+            ['2.FREQUENCY', 'slot.FREQUENCY', 'header', false],
+        ]);
+    }
+    const zigbee = (model) => {
+        const [o, , s] = mk('zigbee.0.00158d0003', model, true);
+        s('available', 'indicator.reachable', 'boolean');
+        s('battery', 'value.battery', 'number', { unit: '%', min: 0, max: 100 });
+        s('link_quality', 'value', 'number', { min: 0, max: 255 });
+        s('msg_from_zigbee', 'state', 'string');
+        s('send_payload', 'state', 'string', w);
+        return [o, s];
+    };
+    {
+        const [o, s] = zigbee('RH3040');
+        s('battery_low', 'indicator.lowbat', 'boolean');
+        s('occupancy', 'sensor.motion', 'boolean');
+        s('tampered', 'indicator', 'boolean');
+        eq('RH3040: battery level offered', rows(o), [
+            ['occupancy', 'motion', 'tile', true],
+            ['battery', 'slot.BATTERY', 'header', false],
+        ]);
+    }
+    const mV = { unit: 'mV', min: 0 };
+    {
+        const [o, s] = zigbee('WSD500A');
+        s('humidity', 'value.humidity', 'number', { unit: '%', min: 0, max: 100 });
+        s('temperature', 'value.temperature', 'number', { unit: '°C' });
+        s('voltage', 'level.voltage', 'number', mV);
+        eq('WSD500A: battery level and voltage offered', rows(o), [
+            ['temperature', 'temperature', 'tile', true],
+            ['battery', 'slot.BATTERY', 'header', false],
+            ['voltage', 'slot.BATTERY_VOLTAGE', 'header', false],
+        ]);
+    }
+    {
+        const [o, s] = zigbee('MCCGQ11LM');
+        s('contact', 'sensor', 'boolean');
+        s('device_temperature', 'value.temperature', 'number', { unit: '°C', min: 0 });
+        s('opened', 'sensor.contact', 'boolean');
+        s('power_outage_count', 'value', 'number', { min: 0 });
+        s('trigger_count', 'value', 'number', { min: 0 });
+        s('voltage', 'level.voltage', 'number', mV);
+        // The battery belongs to the contact and the chip temperature: offered once.
+        eq('MCCGQ11LM: battery level and voltage offered once', rows(o), [
+            ['opened', 'contact', 'tile', true],
+            ['battery', 'slot.BATTERY', 'header', false],
+            ['voltage', 'slot.BATTERY_VOLTAGE', 'header', false],
+            ['device_temperature', 'temperature', 'header', false],
+        ]);
+        o['zigbee.0.00158d0003.battery'].common.custom = { 'history.0': { enabled: true } };
+        const [dev] = D.detectDevices(o);
+        eq(
+            'MCCGQ11LM: a recorded battery level is no history of the contact',
+            M.suggestWidgets(dev, o)[0].historyDp,
+            undefined,
+        );
+    }
 }
 
 console.log(failed ? `\n${failed} FAILED` : '\nall passed');

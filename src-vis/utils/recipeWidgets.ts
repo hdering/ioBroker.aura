@@ -684,7 +684,13 @@ function devicePiece(ctx: RecipeContext, c: SlotCandidate, title: string, span: 
     const part = device.parts[partIndex];
     // A thermostat's "window open" detection is no window of its own.
     if (part && WINDOW_TYPES.has(part.type) && device.parts.some((p) => p.type === 'thermostat')) return 'ignore';
-    const ofPart = list.filter((s) => s.key.startsWith(`${partIndex}:`) && (s.primary || s.placement !== 'tile'));
+    // Readings the assistant offers unticked (current, battery level …) stay out as well.
+    const ofPart = list.filter(
+        (s) =>
+            s.key.startsWith(`${partIndex}:`) &&
+            (s.primary || s.placement !== 'tile') &&
+            (!s.optional || part?.optional),
+    );
     let pick = ofPart.some((s) => s.placement === 'tile') ? ofPart : [];
     // The part rides on another tile of its device (a window badge): it gets its own here.
     if (!pick.length) pick = ofPart.map((s) => ({ ...s, placement: 'tile' as const }));

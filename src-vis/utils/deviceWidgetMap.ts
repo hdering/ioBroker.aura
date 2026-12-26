@@ -21,7 +21,7 @@
  */
 import type { WidgetConfig, WidgetType } from '../types';
 import type { DetectedDevice, DetectedPart, DetectObject } from './deviceDetect';
-import { partState } from './deviceDetect';
+import { CHANNEL_SLOT, partState } from './deviceDetect';
 import { isLogged } from './meterDetect';
 import { buildCustomGridFromLayout, hasCustomGridPreset } from './customGridPresets';
 import { withOwnChartRow } from './embedCell';
@@ -144,6 +144,13 @@ export function sizeOnGrid(w: number, h: number, grid?: InsertGrid): [number, nu
 /** Side measurements of a part, shown in the header of its main widget. */
 const SIDE_SLOTS = ['HUMIDITY', 'ELECTRIC_POWER', 'CONSUMPTION', 'VALVE', 'CO2', 'PM25'] as const;
 
+/**
+ * Side measurements offered but not ticked (#1098): a metering plug's current, voltage and
+ * frequency, a battery device's level and supply voltage (its status badge shows the level
+ * only as a symbol).
+ */
+const OPTIONAL_SLOTS = ['CURRENT', 'VOLTAGE', 'FREQUENCY', 'BATTERY', 'BATTERY_VOLTAGE'] as const;
+
 /** Header icon per side measurement (Lucide names). */
 const SIDE_ICON: Record<string, string> = {
     HUMIDITY: 'Droplets',
@@ -152,6 +159,11 @@ const SIDE_ICON: Record<string, string> = {
     VALVE: 'Percent',
     CO2: 'Wind',
     PM25: 'Wind',
+    CURRENT: 'Zap',
+    VOLTAGE: 'Zap',
+    FREQUENCY: 'Activity',
+    BATTERY: 'Battery',
+    BATTERY_VOLTAGE: 'Battery',
 };
 
 /**
@@ -218,6 +230,8 @@ const STATUS_VALUE_ICON: Record<string, string> = {
     Thermometer: 'mdi:thermometer',
     Sun: 'mdi:white-balance-sunny',
     Waves: 'mdi:waves',
+    Activity: 'mdi:sine-wave',
+    Battery: 'mdi:battery',
 };
 
 /** Widgets that show a window contact as their own badge (windowDp). */
@@ -573,6 +587,30 @@ function partSuggestions(
             ),
         );
     }
+    const unticked = { primary: false, optional: true };
+    for (const slot of OPTIONAL_SLOTS) {
+        const sid = id(slot);
+        if (!sid || shown.has(sid)) continue;
+        out.push(
+            suggestion(
+                part,
+                index,
+                slot,
+                'value',
+                sid,
+                { unit: unitOf(objects, sid) },
+                { labelKey: `slot.${slot}`, labelVars: undefined, placement: 'header', ...unticked },
+            ),
+        );
+    }
+    // The further virtual channels of a Homematic relay: a switch each, showing its own state.
+    for (const st of part.states) {
+        if (!st.name.startsWith(CHANNEL_SLOT)) continue;
+        const labelVars = { channel: st.name.slice(CHANNEL_SLOT.length) };
+        out.push(
+            suggestion(part, index, st.name, 'switch', st.id, {}, { labelKey: 'slot.CHANNEL', labelVars, ...unticked }),
+        );
+    }
     return out;
 }
 
@@ -652,7 +690,7 @@ function placeOnHost(list: WidgetSuggestion[], mode: DeviceInsertMode): WidgetSu
     }
     let tileCount = 0;
     for (const s of list) {
-        if (s.placement === 'tile' && ++tileCount > MAX_PRESELECTED_TILES) s.primary = false;
+        if (s.placement === 'tile' && s.primary && ++tileCount > MAX_PRESELECTED_TILES) s.primary = false;
     }
     return list;
 }
@@ -665,8 +703,11 @@ function placeOnHost(list: WidgetSuggestion[], mode: DeviceInsertMode): WidgetSu
 export function defaultInsertMode(device: DetectedDevice, objects: Objects): DeviceInsertMode {
     // Settings (countdown, choices) are no control of their own: two Shelly timers made every
     // plug a group.
-    // A remote's trigger buttons (single/double/hold) are no relays either.
-    const all = suggestWidgets(device, objects, 'separate').filter((s) => s.partType !== 'setting' && !isTrigger(s));
+    // A remote's trigger buttons (single/double/hold) are no relays either, nor are the further
+    // virtual channels of one relay.
+    const all = suggestWidgets(device, objects, 'separate').filter(
+        (s) => s.partType !== 'setting' && !isTrigger(s) && s.labelKey !== 'slot.CHANNEL',
+    );
     const controls = all.filter((s) => s.type !== 'value' && s.type !== 'binarysensor' && s.type !== 'windowcontact');
     // A device of sensors only (six floor heating valves) counts its sensors instead.
     const types = (controls.length ? controls : all.filter((s) => s.type === 'binarysensor')).map((s) => s.type);
@@ -693,6 +734,18 @@ export function suggestWidgets(
         for (const v of Object.values(s.options)) if (typeof v === 'string') used.add(v);
     }
     list = list.filter((s) => s.partType !== 'setting' || !used.has(s.datapoint));
+    // Every part of a device carries its battery: offered once.
+    const offered = new Set<string>();
+    list = list.filter((s) => {
+        if (!s.optional || !s.labelKey.startsWith('slot.')) return true;
+        if (
+            offered.has(s.datapoint) ||
+            list.some((o) => o.datapoint === s.datapoint && !o.labelKey.startsWith('slot.'))
+        )
+            return false;
+        offered.add(s.datapoint);
+        return true;
+    });
     return withHistoryDps(placeOnHost(mergeClimate(list), mode ?? defaultInsertMode(device, objects)), objects);
 }
 
@@ -710,7 +763,10 @@ function withHistoryDps(list: WidgetSuggestion[], objects: Objects): WidgetSugge
         const candidates = [
             s.type === 'value' || s.type === 'climate' ? s.datapoint : undefined,
             s.options.actualDatapoint,
-            ...list.filter((o) => o !== s && o.type === 'value' && partOf(o) === partOf(s)).map((o) => o.datapoint),
+            // Not the unticked ones: a contact's battery level is no history of the contact.
+            ...list
+                .filter((o) => o !== s && o.type === 'value' && !o.optional && partOf(o) === partOf(s))
+                .map((o) => o.datapoint),
         ];
         const hit = candidates.find(recorded);
         if (hit) s.historyDp = hit;
