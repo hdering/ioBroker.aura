@@ -3318,14 +3318,15 @@
     },
     {
         "id": "weather",
+        "format": 5,
         "kind": "topic",
         "title": {
             "de": "Wetter",
             "en": "Weather"
         },
         "description": {
-            "de": "Wetter jetzt, Prognose als Text und Kennzahlen, stündlich und täglich: Prognose neben dem, was dein Außenfühler gemessen hat. Daten von Open-Meteo, ohne Skript.",
-            "en": "Weather now, the outlook as text and figures, hourly and daily: the forecast next to what your outside sensor measured. Data from Open-Meteo, no script."
+            "de": "Wetter jetzt, Prognose vor animiertem Himmel und Kennzahlen, stündlich und täglich: Prognose neben dem, was dein Außenfühler gemessen hat. Daten von Open-Meteo, ohne Skript.",
+            "en": "Weather now, the outlook on an animated sky and figures, hourly and daily: the forecast next to what your outside sensor measured. Data from Open-Meteo, no script."
         },
         "sections": [
             {
@@ -3379,7 +3380,7 @@
                             "kind": "none"
                         },
                         "widget": "weather",
-                        "layout": "outlook",
+                        "layout": "effects",
                         "span": 2.6,
                         "options": {
                             "showTitle": false,

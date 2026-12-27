@@ -31,8 +31,9 @@ import { checkRecipe, type DashboardRecipe } from './dashboardRecipes';
  * 4: widgets energyflow, energyLive, energyBar (merged power slots), evccCar and evccStatus;
  *    slot field `row` (side by side inside a stack); slots with `same` are no longer listed
  *    in the assistant.
+ * 5: weather layout `effects`.
  */
-export const RECIPE_FORMAT = 4;
+export const RECIPE_FORMAT = 5;
 
 export const REMOTE_RECIPES_URL =
     'https://raw.githubusercontent.com/hdering/ioBroker.aura/main/dashboard-recipes/recipes.json';

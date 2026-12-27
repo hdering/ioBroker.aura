@@ -22,3 +22,4 @@
 - feat: Timer - each value to choose from per event can be opened to set an own value for every target datapoint, e.g. "Dimmed" = switch `true` + brightness `10` and "Bright" = `true` + `60` (#1135)
 - fix: Popups - a fullscreen popup fills the screen on older tablets too (browser or WebView before version 108); it shrank to a narrow bar without content (#1139)
 - feat: Popups - the close X can be hidden per click action or popup trigger, e.g. for a slideshow as screensaver (#1139)
+- feat: Page assistant - in the Weather template the outlook in the middle uses the new layout "Effects": current weather and forecast on an animated sky (#1089)
