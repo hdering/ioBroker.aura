@@ -574,6 +574,7 @@
     "test:mirror-auto-height": "node tools/tests/mirror-auto-height.mjs",
     "test:html-template-dblclick": "node tools/tests/html-template-dblclick.mjs",
     "test:iframe-zoom": "node tools/tests/iframe-zoom.mjs",
+    "test:panels-swipe-home-ui": "node tools/tests/panels-swipe-home-ui.mjs",
     "test:iframe-zoom-ui": "node tools/tests/iframe-zoom-ui.mjs",
     "test:iframe-sound-ui": "node tools/tests/iframe-sound-ui.mjs",
     "test:iframe-keepalive": "node tools/tests/iframe-keepalive.mjs",

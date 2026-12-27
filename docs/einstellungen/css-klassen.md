@@ -62,6 +62,7 @@ Ein Tab mit dem Slug `active` bekäme über `.aura-tab-<slug>` ebenfalls `.aura-
 | `.aura-title-collapse` | ausgeklappte, einklappbare Karte: ihre Titelzeile (Pfeil, Icon, Titel) |
 | `.aura-collapse-chevron` | Pfeil vorne in dieser Titelzeile |
 | `.aura-zoom-ctl` | Zoom-Tasten im iFrame-Widget (Option `iframeZoomControls`) |
+| `.aura-swipe-edge` | Wischrand über eingebetteten Seiten im Panels-Widget (Option `swipeEdges`) |
 | `.aura-sound-ctl` | Ton-Taste im iFrame-Widget (Option `iframeSoundControl`) |
 | `.aura-badge-corner` | Badge-Overlay in der Kartenecke |
 | `.aura-textwrap` | Karte mit aktivem Textumbruch (Option „Textumbruch") |

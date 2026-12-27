@@ -75,6 +75,7 @@ import {
     supportsAutoHeight,
     webComponentCanReportHeight,
 } from '../../utils/autoHeight';
+import { PanelsHomeConfig } from '../config/PanelsHomeConfig';
 import { Unavailable } from '../config/Unavailable';
 import { ContentAutoHeightBlockedContext } from '../../hooks/useContentAutoHeight';
 import { TOUCH_DRAG_HANDLE } from '../../hooks/useGridEditInteraction';
@@ -15213,6 +15214,11 @@ function WidgetFrameInner({
                                                     onToggle={() => set({ loop: !loop })}
                                                 />
                                                 <Toggle
+                                                    label={t('panels.opt.swipeEdges')}
+                                                    value={o.swipeEdges !== false}
+                                                    onToggle={() => set({ swipeEdges: o.swipeEdges === false })}
+                                                />
+                                                <Toggle
                                                     label={t('panels.opt.autoplay')}
                                                     value={autoplay}
                                                     onToggle={() => set({ autoplay: !autoplay })}
@@ -15249,6 +15255,7 @@ function WidgetFrameInner({
                                                         />
                                                     </div>
                                                 )}
+                                                <PanelsHomeConfig config={config} onChange={set} />
                                             </ConfigSection>
                                         </>
                                     );

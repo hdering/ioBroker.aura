@@ -16,3 +16,5 @@
 # admin news and README; the full list goes to the GitHub release notes. Betas ignore it.
 
 - feat: Energy flow - every node and the house can have their own click action (open a popup, jump to a tab, open a link …)
+- fix: Panels - slides with an embedded page (iFrame, HTML, camera, eCharts preset) can be swiped away on touch devices, using a narrow strip on the left and right edge (#288)
+- feat: Panels - return to a chosen panel after an adjustable time without interaction (#288)

@@ -5,6 +5,7 @@ import { useT } from '../../i18n';
 import { useTemplateStates } from '../../hooks/useTemplateValues';
 import { useTemplateSpecials } from '../../hooks/useTemplateSpecials';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
+import { SwipeEdges } from '../common/SwipeEdges';
 import { resolveSandboxAttr, type SandboxPreset } from '../../utils/iframeSandbox';
 import { iframeScrollingAttr, resolveHtmlInteractionMode } from '../../utils/iframeInteraction';
 import { resolveHtmlAssets } from '../../utils/assetUrl';
@@ -213,6 +214,7 @@ export function HtmlWidget({ config, onNeedsActionButton }: WidgetProps) {
                 {interactionMode === 'action' && (
                     <div className="absolute inset-0 z-[1]" style={{ pointerEvents: 'all' }} />
                 )}
+                {interactionMode !== 'action' && <SwipeEdges />}
             </div>
         </div>
     );

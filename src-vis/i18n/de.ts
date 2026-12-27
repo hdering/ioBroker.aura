@@ -4272,6 +4272,11 @@ export const de = {
         'Der Datenpunkt oben wird automatisch angelegt und wählt das sichtbare Panel. Leer lassen oder eigenen Datenpunkt eintragen.',
     'panels.opt.activeDpBase': 'Erstes Panel entspricht Wert',
     'panels.opt.activeDpWrite': 'Wert zurückschreiben',
+    'panels.opt.swipeEdges': 'Wischränder über eingebetteten Seiten (Touch)',
+    'panels.opt.homeReturn': 'Bei Inaktivität zu einem Panel wechseln',
+    'panels.opt.homeSlide': 'Ziel-Panel',
+    'panels.opt.homeDelay': 'Nach',
+    'panels.opt.homeAutoplay': 'Nicht möglich, solange automatisch weitergeblättert wird.',
 
     // ── Carousel Widget (Chip-Streifen) ───────────────────────────────────────────
     'carousel.items.title': 'Elemente',

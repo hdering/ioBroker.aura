@@ -1602,6 +1602,16 @@ export const WIDGET_OPTION_NOTES = {
         activeDp: { description: 'Datenpunkt, der das aktive Panel spiegelt bzw. auswählt.' },
         activeDpBase: { description: 'Nummer des ersten Panels in activeDp: 0 oder 1.' },
         activeDpWrite: { description: 'Beim Blättern auch in activeDp schreiben.' },
+        homeReturn: {
+            description:
+                'Nach homeReturnDelay Sekunden ohne Bedienung des Widgets zum Panel homeSlide wechseln. Wirkungslos bei autoplay.',
+        },
+        homeReturnDelay: { description: 'Sekunden ohne Bedienung bis zum Wechsel (homeReturn).' },
+        homeSlide: { description: 'Ziel-Panel für homeReturn, 1 = erstes Panel (unabhängig von activeDpBase).' },
+        swipeEdges: {
+            description:
+                'Schmale Wischränder links/rechts über bedienbaren eingebetteten Seiten (iFrame, HTML, Kamera, eCharts-Preset), nur auf Touch-Geräten. Aus: Dort kann nicht gewischt werden, dafür ist die Seite bis zum Rand bedienbar.',
+        },
     },
     input: {
         valueFactor: {

@@ -1427,6 +1427,18 @@ input[type='range']::-moz-range-thumb {
     }
 }
 
+/* Swipe strips over an embedded page inside a Panels slide (issue #288). Touch
+   only: with a mouse they would cover the page's scrollbar, and arrows are there. */
+.aura-swipe-edge {
+    display: none;
+    width: 24px;
+}
+@media (pointer: coarse) {
+    .aura-swipe-edges-on .aura-swipe-edge {
+        display: block;
+    }
+}
+
 /* Fold button of a collapsible widget (issue #676). Same reveal rules as the
    fullscreen button: permanently visible where there is no hover, only over the
    widget where a real pointer exists — many widgets draw their value into the

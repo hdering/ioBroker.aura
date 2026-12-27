@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { BarChart2, Maximize2, X } from 'lucide-react';
+import { SwipeEdges } from '../common/SwipeEdges';
 import type { WidgetProps } from '../../types';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
@@ -148,6 +149,7 @@ export function EChartsPresetWidget({ config, editMode, onNeedsActionButton }: W
                             allow="fullscreen"
                         />
                     )}
+                    <SwipeEdges />
                     {!editMode && (
                         <button
                             onClick={(e) => {

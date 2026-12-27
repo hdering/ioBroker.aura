@@ -4219,6 +4219,11 @@ export const en: Record<TranslationKey, string> = {
         'The datapoint above is created automatically and selects the visible panel. Leave empty or enter your own datapoint.',
     'panels.opt.activeDpBase': 'First panel matches value',
     'panels.opt.activeDpWrite': 'Write value back',
+    'panels.opt.swipeEdges': 'Swipe edges over embedded pages (touch)',
+    'panels.opt.homeReturn': 'Switch to a panel after inactivity',
+    'panels.opt.homeSlide': 'Target panel',
+    'panels.opt.homeDelay': 'After',
+    'panels.opt.homeAutoplay': 'Not available while autoplay is on.',
 
     // ── Carousel Widget (chip strip) ──────────────────────────────────────────────
     'carousel.items.title': 'Items',

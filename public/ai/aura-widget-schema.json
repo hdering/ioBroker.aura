@@ -22324,6 +22324,21 @@
           "type": "string",
           "description": "Verweis auf die Kinderliste je Panel-Slide, analog zum Gruppen-Widget."
         },
+        "homeReturn": {
+          "type": "boolean",
+          "default": false,
+          "description": "Nach homeReturnDelay Sekunden ohne Bedienung des Widgets zum Panel homeSlide wechseln. Wirkungslos bei autoplay."
+        },
+        "homeReturnDelay": {
+          "type": "number",
+          "default": 60,
+          "description": "Sekunden ohne Bedienung bis zum Wechsel (homeReturn)."
+        },
+        "homeSlide": {
+          "type": "number",
+          "default": 1,
+          "description": "Ziel-Panel für homeReturn, 1 = erstes Panel (unabhängig von activeDpBase)."
+        },
         "loop": {
           "type": "boolean",
           "default": false,
@@ -22338,6 +22353,11 @@
           "type": "boolean",
           "default": true,
           "description": "Punkte für die Panel-Auswahl anzeigen."
+        },
+        "swipeEdges": {
+          "type": "boolean",
+          "default": true,
+          "description": "Schmale Wischränder links/rechts über bedienbaren eingebetteten Seiten (iFrame, HTML, Kamera, eCharts-Preset), nur auf Touch-Geräten. Aus: Dort kann nicht gewischt werden, dafür ist die Seite bis zum Rand bedienbar."
         }
       }
     },
