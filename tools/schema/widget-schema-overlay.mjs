@@ -3119,6 +3119,13 @@ export const WIDGET_OPTION_NOTES = {
             description:
                 'Einheit aller Leistungswerte: "kW" (Standard), "W" (immer ganze Watt) oder "auto" (unter 1000 W in Watt, sonst kW).',
         },
+        socDecimals: {
+            type: 'number',
+            enum: [0, 1, 2],
+            default: 0,
+            description:
+                'Nachkommastellen der Ladestände von Hausspeicher und Fahrzeugen in allen Layouts (Standard 0). Das Ladelimit bleibt ganzzahlig.',
+        },
         autoScale: { description: 'Darstellung automatisch an die Kachelgröße anpassen.' },
         autoScaleMin: { description: 'Untere Grenze der automatischen Skalierung.' },
         autoScaleMax: { description: 'Obere Grenze der automatischen Skalierung.' },

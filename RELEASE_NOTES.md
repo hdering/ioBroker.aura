@@ -20,3 +20,4 @@
 - feat: Energy flow - every node and the house can have their own click action (open a popup, jump to a tab, open a link …)
 - fix: Panels - slides with an embedded page (iFrame, HTML, camera, eCharts preset) can be swiped away on touch devices, using a narrow strip on the left and right edge (#288)
 - feat: Panels - return to a chosen panel after an adjustable time without interaction (#288)
+- feat: evcc - the charge level of the battery and the vehicles can be shown with up to 2 decimals, in every layout (#1138)

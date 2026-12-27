@@ -3,6 +3,8 @@ import { VisibleFieldsSection, type VisibleField } from '../config/VisibleFields
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { Sun, Home, Zap, Battery, Car, Plug, PlugZap, Flame, Database, Plus, Trash2 } from 'lucide-react';
 import { useThemeEpoch } from '../../store/themeEpoch';
+import { useGlobalSettingsStore } from '../../store/globalSettingsStore';
+import { formatNum } from '../../utils/formatValue';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { useIoBroker, getObjectViewDirect, getObjectDirect, getStateDirect } from '../../hooks/useIoBroker';
 import { findPowerMeters, type MeterObject, type PowerMeter } from '../../utils/powerMeters';
@@ -74,7 +76,29 @@ function fmtDuration(ns: number): string {
     return `${m}:${String(s % 60).padStart(2, '0')} min`;
 }
 
-function fmtSoc(v: number): string {
+/** Decimals of the measured charge levels (option `socDecimals`): 0–2, anything else is 0. */
+export function normalizeSocDecimals(v: unknown): number {
+    const n = Math.round(Number(v));
+    return Number.isFinite(n) ? Math.max(0, Math.min(2, n)) : 0;
+}
+
+// Same reason as PowerUnitContext: charge levels are printed in many small components.
+const SocDecimalsContext = createContext(0);
+
+/** Charge level without its unit – the layouts differ in "64%" and "64 %". */
+function useSocNum(): (v: number) => string {
+    const decimals = useContext(SocDecimalsContext);
+    const format = useGlobalSettingsStore((s) => s.numberFormat);
+    return useCallback((v: number) => formatNum(v, decimals, format), [decimals, format]);
+}
+
+function useFmtSoc(): (v: number) => string {
+    const socNum = useSocNum();
+    return useCallback((v: number) => `${socNum(v)}%`, [socNum]);
+}
+
+/** Charge limits are set in whole percent, so they never carry decimals. */
+function fmtLimitSoc(v: number): string {
     return `${Math.round(v)}%`;
 }
 
@@ -615,6 +639,7 @@ function VertFlowArrow({
 function EnergyFlowRow({ site, showBattery, scale = 1 }: { site: SiteState; showBattery: boolean; scale?: number }) {
     const t = useT();
     const fmtKW = useFmtPower();
+    const fmtSoc = useFmtSoc();
     const hasSolar = site.pvPower > 10;
     const gridImport = site.gridPower > 10;
     const gridExport = site.gridPower < -10;
@@ -786,6 +811,7 @@ function EnergyFlowSVG({
 }) {
     const t = useT();
     const fmtKW = useFmtPower();
+    const fmtSoc = useFmtSoc();
     const hasSolar = site.pvPower > 10;
     const gridImport = site.gridPower > 10;
     const gridExport = site.gridPower < -10;
@@ -955,6 +981,7 @@ function EnergyFlowSVG({
 
 function CompactRow({ site, showBattery, scale = 1 }: { site: SiteState; showBattery: boolean; scale?: number }) {
     const fmtKW = useFmtPower();
+    const fmtSoc = useFmtSoc();
     const gridColor = site.gridPower > 0 ? '#ef4444' : site.gridPower < 0 ? '#10b981' : 'var(--text-secondary)';
     const battColor = site.batteryPower < 0 ? '#3b82f6' : '#f59e0b';
     const fs = 12 * scale;
@@ -988,6 +1015,7 @@ function CompactRow({ site, showBattery, scale = 1 }: { site: SiteState; showBat
 
 function BatteryView({ site, scale = 1 }: { site: SiteState; scale?: number }) {
     const fmtKW = useFmtPower();
+    const fmtSoc = useFmtSoc();
     const battCharge = site.batteryPower < -10;
     const battDisch = site.batteryPower > 10;
     const battColor = battCharge ? '#3b82f6' : battDisch ? '#f59e0b' : '#10b981';
@@ -1150,6 +1178,7 @@ function LoadpointCard({
     const t = useT();
     const { setState } = useIoBroker();
     const fmtKW = useFmtPower();
+    const fmtSoc = useFmtSoc();
 
     const [pendingMode, setPendingMode] = useState<string | null>(null);
     const [pendingAlways, setPendingAlways] = useState<boolean | null>(null);
@@ -1237,7 +1266,7 @@ function LoadpointCard({
                 </span>
                 {!isHeating && lp.vehicleSoc > 0 && (
                     <span style={{ color: accent }}>
-                        {fmtSoc(lp.vehicleSoc)}→{fmtSoc(lp.effectiveLimitSoc)}
+                        {fmtSoc(lp.vehicleSoc)}→{fmtLimitSoc(lp.effectiveLimitSoc)}
                     </span>
                 )}
                 {lp.charging && (
@@ -1338,7 +1367,7 @@ function LoadpointCard({
                                         style={{ background: '#6366f1', width: pendingDot, height: pendingDot }}
                                     />
                                 )}
-                                {fmtSoc(displayLimitSoc)}
+                                {fmtLimitSoc(displayLimitSoc)}
                             </button>
                             {lp.sessionSolarPercentage > 0 && (
                                 <span style={{ color: '#10b981' }}>· 🌿 {Math.round(lp.sessionSolarPercentage)}%</span>
@@ -1437,15 +1466,18 @@ function LoadpointCard({
 // ── EvccWidget ────────────────────────────────────────────────────────────────
 
 /**
- * The unit option is read here and handed to every formatter below through
- * PowerUnitContext; the real widget (EvccWidgetInner) sits underneath so it can
+ * The unit and the charge-level decimals are read here and handed to every formatter
+ * below through PowerUnitContext / SocDecimalsContext; the real widget (EvccWidgetInner) sits underneath so it can
  * use the hook for its own strings (the custom layout's `value` / `extraFields`).
  */
 export function EvccWidget(props: WidgetProps) {
     const unit = normalizePowerUnit(props.config.options?.powerUnit);
+    const socDecimals = normalizeSocDecimals(props.config.options?.socDecimals);
     return (
         <PowerUnitContext.Provider value={unit}>
-            <EvccWidgetInner {...props} />
+            <SocDecimalsContext.Provider value={socDecimals}>
+                <EvccWidgetInner {...props} />
+            </SocDecimalsContext.Provider>
         </PowerUnitContext.Provider>
     );
 }
@@ -1453,6 +1485,8 @@ export function EvccWidget(props: WidgetProps) {
 function EvccWidgetInner({ config }: WidgetProps) {
     const t = useT();
     const fmtKW = useFmtPower();
+    const fmtSoc = useFmtSoc();
+    const socNum = useSocNum();
     const { connected } = useIoBroker();
     const o = config.options ?? {};
     // `??`, not `||`: an EMPTY prefix is a deliberate state — the widget then runs
@@ -1728,6 +1762,7 @@ function EvccWidgetInner({ config }: WidgetProps) {
             showBattery={showBattery}
             consumers={barConsumers}
             fmt={fmtKW}
+            fmtSoc={socNum}
             scale={flowScale}
         />
     );
@@ -1772,7 +1807,7 @@ function EvccWidgetInner({ config }: WidgetProps) {
                                 : ('none' as const),
                       color: '#3b82f6',
                       ring: battSocKnown ? site.batterySoc : null,
-                      lines: battSocKnown ? [`${Math.round(site.batterySoc)} %`] : [],
+                      lines: battSocKnown ? [`${socNum(site.batterySoc)} %`] : [],
                   },
               ]
             : []),
@@ -1788,7 +1823,7 @@ function EvccWidgetInner({ config }: WidgetProps) {
                       dir: 'out',
                       color: lp.featureHeating ? '#f97316' : '#6366f1',
                       ring: socShown ? lp.vehicleSoc : null,
-                      lines: socShown ? [`${Math.round(lp.vehicleSoc)} %`] : [],
+                      lines: socShown ? [`${socNum(lp.vehicleSoc)} %`] : [],
                   };
               })
             : []),
@@ -2568,6 +2603,7 @@ export function EvccConfig({
     const lpCards = o.railLoadpointCards !== false;
 
     const powerUnit = normalizePowerUnit(o.powerUnit);
+    const socDecimals = normalizeSocDecimals(o.socDecimals);
     const autoScale = o.autoScale !== false;
     const sizeScale = (o.sizeScale as number) ?? 1;
     const headerScale = (o.headerScale as number) ?? 1;
@@ -2948,6 +2984,22 @@ export function EvccConfig({
                             <option value="kW">kW</option>
                             <option value="W">W</option>
                             <option value="auto">{t('evcc.powerUnitAuto')}</option>
+                        </select>
+                    </div>
+
+                    <div className="mb-3">
+                        <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
+                            {t('evcc.socDecimals')} <span style={{ opacity: 0.6 }}>{t('evcc.socDecimalsHint')}</span>
+                        </label>
+                        <select
+                            value={socDecimals}
+                            onChange={(e) => set({ socDecimals: Number(e.target.value) || undefined })}
+                            className={`aura-evcc-soc-decimals ${inputCls}`}
+                            style={inputSty}
+                        >
+                            <option value={0}>0</option>
+                            <option value={1}>1</option>
+                            <option value={2}>2</option>
                         </select>
                     </div>
 

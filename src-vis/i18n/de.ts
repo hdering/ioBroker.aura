@@ -4468,6 +4468,8 @@ export const de = {
     'evcc.pickDp': 'Datenpunkt wählen',
     'evcc.powerUnit': 'Einheit der Leistung',
     'evcc.powerUnitAuto': 'Automatisch (W unter 1000 W, sonst kW)',
+    'evcc.socDecimals': 'Nachkommastellen Ladestand',
+    'evcc.socDecimalsHint': '(Batterie und Fahrzeuge)',
     'evcc.slot.pv': 'Erzeugung',
     'evcc.slot.home': 'Hausverbrauch',
     'evcc.slot.grid': 'Netz',

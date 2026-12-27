@@ -16406,6 +16406,16 @@
           "default": 1,
           "description": "Skaliert die gesamte Darstellung (1 = Normalgröße)."
         },
+        "socDecimals": {
+          "type": "number",
+          "enum": [
+            0,
+            1,
+            2
+          ],
+          "default": 0,
+          "description": "Nachkommastellen der Ladestände von Hausspeicher und Fahrzeugen in allen Layouts (Standard 0). Das Ladelimit bleibt ganzzahlig."
+        },
         "sourceAdapter": {
           "type": "string",
           "default": "",

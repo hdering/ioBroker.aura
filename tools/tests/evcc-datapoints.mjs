@@ -69,6 +69,8 @@ async function show(options, values) {
     // Inject once more AFTER the mount: a value the widget was not subscribed to in
     // the previous scenario misses the pre-mount stateChange, and the cached value
     // from two scenarios ago would win.
+    // The widget draws nothing without a connection; simulated, so the test runs offline.
+    await page.evaluate((values) => window.__auraShot.simulateReconnect(values), values);
     await page.evaluate((values) => window.__auraShot.mock(values), values);
     await page.waitForTimeout(700);
 }
@@ -93,10 +95,7 @@ check('the battery charge level is shown', txt.includes('64%'), txt);
 check('and the battery power', txt.includes('0.9 kW'), txt);
 
 // ── the values follow the datapoints live ────────────────────────────────────
-await page.evaluate(
-    ([pv, home]) => window.__auraShot.mock({ [pv]: 6100, [home]: 2400 }),
-    [DP.pv, DP.home],
-);
+await page.evaluate(([pv, home]) => window.__auraShot.mock({ [pv]: 6100, [home]: 2400 }), [DP.pv, DP.home]);
 await page.waitForTimeout(500);
 txt = await text();
 check('a new production value arrives', txt.includes('6.1 kW'), txt);
@@ -111,13 +110,16 @@ check('the mapped value is shown', txt.includes('3.0 kW'), txt);
 check('the unmapped one stays at zero', txt.includes('0.00 kW'), txt);
 
 // ── no evcc instance at all: the point of the whole exercise ─────────────────
-await show({ ...ALL_DPS, evccPrefix: '' }, {
-    [DP.pv]: 5000,
-    [DP.home]: 800,
-    [DP.grid]: -4200,
-    [DP.soc]: 71,
-    [DP.battPower]: 0,
-});
+await show(
+    { ...ALL_DPS, evccPrefix: '' },
+    {
+        [DP.pv]: 5000,
+        [DP.home]: 800,
+        [DP.grid]: -4200,
+        [DP.soc]: 71,
+        [DP.battPower]: 0,
+    },
+);
 txt = await text();
 check('without any evcc prefix production still shows', txt.includes('5.0 kW'), txt);
 check('… consumption too', txt.includes('0.80 kW') || txt.includes('0.8 kW'), txt);
@@ -167,6 +169,7 @@ await page.evaluate(() => {
         { editMode: true },
     );
     window.__auraShot.setEditMode(true);
+    window.__auraShot.unfoldSections(); // the dialog opens with every section folded
 });
 await page.waitForTimeout(400);
 await page.locator('.aura-edit-chrome button').first().click();
@@ -183,10 +186,7 @@ check(
     'they sit under a source-neutral heading',
     (await dlg.locator('text=Datenpunkte').count()) > 0 && (await dlg.locator('text=Datenquelle').count()) > 0,
 );
-check(
-    'and the loadpoints say they need evcc',
-    (await dlg.locator('text=Ladepunkte (nur mit evcc)').count()) > 0,
-);
+check('and the loadpoints say they need evcc', (await dlg.locator('text=Ladepunkte (nur mit evcc)').count()) > 0);
 
 const opts = () => page.evaluate(() => window.__auraShot.widgetOptions('flow'));
 await dpField('pvPowerDatapoint').click();
@@ -204,6 +204,16 @@ await page.keyboard.press('Control+a');
 await page.keyboard.press('Backspace');
 await page.waitForTimeout(400);
 eq('clearing a field removes the override', (await opts()).pvPowerDatapoint, undefined);
+
+// Decimals of the charge level (#1138): stored as a number, 0 drops the option.
+const socSel = dlg.locator('select.aura-evcc-soc-decimals');
+eq('the panel offers the charge level decimals', await socSel.count(), 1);
+await socSel.selectOption('1');
+await page.waitForTimeout(400);
+eq('picking one stores it', (await opts()).socDecimals, 1);
+await socSel.selectOption('0');
+await page.waitForTimeout(400);
+eq('back to 0 removes the option', (await opts()).socDecimals, undefined);
 
 check('no page errors', pageErrors.length === 0, pageErrors.join(' | '));
 

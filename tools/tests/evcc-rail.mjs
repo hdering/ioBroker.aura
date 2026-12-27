@@ -260,6 +260,44 @@ check('many: a narrower tile shrinks the nodes further', ks.narrow < ks.wide && 
     eq('flow: still the old SVG, no rail diagram', old, [true, false]);
 }
 
+// ── socDecimals: every layout prints the charge levels with it (#1138) ───────
+{
+    const base = { pv: 1000, home: 1000, grid: 0, batt: 0, soc: 10.6, lp1: 0 };
+    const vehicle = { [`${PREFIX}.loadpoint.1.status.vehicleSoc`]: 71.25 };
+    const lines = async (opts) => {
+        const r = await read(await show({ ...base, opts, extra: vehicle }));
+        return ['battery', 'lp1'].map((k) => r.nodes.find((x) => x.key === k).lines[0]);
+    };
+    eq('socDecimals unset: whole percent', await lines({}), ['11 %', '71 %']);
+    eq('socDecimals 1: battery and vehicle', await lines({ socDecimals: 1 }), ['10.6 %', '71.3 %']);
+    for (const layout of ['default', 'flow', 'bar', 'battery', 'compact']) {
+        const id = `soc-${layout}`;
+        await page.evaluate(
+            ([id, layout, dps, prefix]) =>
+                window.__auraShot.showWidgets([
+                    {
+                        id,
+                        type: 'evcc',
+                        title: 'Energie',
+                        layout,
+                        datapoint: '',
+                        gridPos: { x: 0, y: 0, w: 16, h: 14 },
+                        options: { evccPrefix: prefix, loadpointCount: 1, socDecimals: 1, ...dps },
+                    },
+                ]),
+            [id, layout, DPS, PREFIX],
+        );
+        await page.waitForFunction((id) => !!document.querySelector(`.aura-widget-${id}`), id, { timeout: 10000 });
+        await page.evaluate((v) => window.__auraShot.simulateReconnect(v), { 'demo.flow.soc': 10.6 });
+        await page.waitForTimeout(300);
+        await page.evaluate((v) => window.__auraShot.mock(v), { 'demo.flow.soc': 10.6 });
+        await page.waitForTimeout(500);
+        const text = await page.evaluate((id) => document.querySelector(`.aura-widget-${id}`).textContent, id);
+        check(`socDecimals 1: layout ${layout}`, text.includes('10.6%'), text);
+        await shot(id, id);
+    }
+}
+
 check('no page errors', pageErrors.length === 0, pageErrors.join(' | '));
 await browser.close();
 const failed = results.filter((r) => !r.ok);

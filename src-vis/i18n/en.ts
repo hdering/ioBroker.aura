@@ -4415,6 +4415,8 @@ export const en: Record<TranslationKey, string> = {
     'evcc.pickDp': 'Pick datapoint',
     'evcc.powerUnit': 'Power unit',
     'evcc.powerUnitAuto': 'Automatic (W below 1000 W, else kW)',
+    'evcc.socDecimals': 'Charge level decimals',
+    'evcc.socDecimalsHint': '(battery and vehicles)',
     'evcc.slot.pv': 'Production',
     'evcc.slot.home': 'House consumption',
     'evcc.slot.grid': 'Grid',
