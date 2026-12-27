@@ -564,6 +564,112 @@ const json = (v) => (v ? JSON.parse(v) : null);
         assert.strictEqual(ctx.a._timerWatchList('w1').length, 0);
     });
 
+    // ── follow without switching back (#1134) ────────────────────────────────
+    const FORGOTTEN = {
+        clauses: [
+            { datapoint: 'x.0.light', operator: 'active', value: '' },
+            { datapoint: 'x.0.motion', operator: 'inactive', value: '' },
+            { datapoint: 'x.0.motion', operator: 'unchangedFor', value: '2' },
+            { datapoint: 'x.0.light', operator: 'unchangedFor', value: '2' },
+        ],
+        follow: true,
+        followBack: false,
+    };
+    const NIGHT_MOTION = {
+        ...daily(
+            { clauses: [{ datapoint: 'x.0.motion', operator: 'active', value: '' }], follow: true },
+            SUNSET,
+            SUNRISE,
+        ),
+        id: 'n1',
+    };
+    const forgotten = () => ({ ...daily(FORGOTTEN, hm(0, 0), hm(0, 0)), id: 'f1', value: 'false' });
+    /** The light follows the writes, as the real datapoint would. */
+    const lightCtx = (events, extra = {}) => {
+        const ctx = makeAdapter(
+            { allowEventConditions: true, allowEventValue: true, events, ...extra },
+            { 'x.0.light': false, 'x.0.motion': false },
+        );
+        sun(ctx.a);
+        ctx.a._timerSkippedStarts = new Set();
+        ctx.lc['x.0.light'] = ctx.lc['x.0.motion'] = at(8, 0);
+        const write = ctx.a.setForeignStateAsync;
+        ctx.a.setForeignStateAsync = async (id, val) => {
+            await write(id, val);
+            if (ctx.foreign[id] !== val) ctx.lc[id] = clock;
+            ctx.foreign[id] = val;
+        };
+        return ctx;
+    };
+
+    await test('no switching back: a forgotten light goes off every time, all day', async () => {
+        const ctx = lightCtx([NIGHT_MOTION, forgotten()]);
+        await runUntil(ctx.a, 10, 5);
+        assert.deepStrictEqual(ctx.writes, [], 'watching without a start of its own (created at noon, restart)');
+        await change(ctx, 'x.0.light', true, 10, 10); // by hand, no motion seen
+        await runUntil(ctx.a, 10, 20);
+        await change(ctx, 'x.0.light', true, 11, 0); // again
+        await change(ctx, 'x.0.motion', true, 11, 1);
+        await change(ctx, 'x.0.motion', false, 11, 5);
+        await runUntil(ctx.a, 11, 30);
+        assert.deepStrictEqual(ctx.writes, ['10:12 x.0.light=false', '11:07 x.0.light=false']);
+
+        // At night the motion event works beside it, and midnight writes nothing by itself.
+        await change(ctx, 'x.0.motion', true, 18, 0);
+        await change(ctx, 'x.0.motion', false, 18, 3);
+        await runUntilTs(ctx.a, at(0, 30, 15));
+        assert.deepStrictEqual(ctx.writes.slice(2), ['18:00 x.0.light=true', '18:03 x.0.light=false']);
+
+        // The next day too.
+        clock = at(0, 30, 15);
+        ctx.lc['x.0.light'] = clock;
+        ctx.foreign['x.0.light'] = true;
+        await runUntilTs(ctx.a, at(8, 0, 15));
+        assert.deepStrictEqual(ctx.writes.slice(4), ['00:32 x.0.light=false']);
+    });
+
+    await test('no switching back: neither the end of the range nor reapply writes the opposite', async () => {
+        const ev = { ...forgotten(), ...{ trigger: { kind: 'dailyRange', from: hm(10, 5), to: hm(10, 30) } } };
+        const ctx = lightCtx([ev]);
+        await change(ctx, 'x.0.light', true, 10, 10);
+        await runUntil(ctx.a, 10, 40);
+        assert.deepStrictEqual(ctx.writes, ['10:12 x.0.light=false']);
+        await ctx.a._timerReapply('w1', 'button');
+        assert.strictEqual(ctx.writes.length, 1);
+        assert.strictEqual(ctx.states['timers.w1.nextRun'] || '', '', 'no planned write');
+        assert.strictEqual(ctx.a._timerWatchList('w1').length, 0);
+    });
+
+    await test('no switching back: watches again after a pause', async () => {
+        const ctx = lightCtx([forgotten()]);
+        await runUntil(ctx.a, 10, 5);
+        ctx.a._timerState.get('w1').pausedUntil = at(10, 20);
+        await change(ctx, 'x.0.light', true, 10, 10);
+        await runUntil(ctx.a, 10, 19);
+        assert.deepStrictEqual(ctx.writes, []);
+        await runUntil(ctx.a, 10, 25);
+        assert.strictEqual(ctx.writes.length, 1);
+    });
+
+    await test('edited while on: the condition still switches it back', async () => {
+        clock = at(20, 0);
+        const ctx = lightCtx([NIGHT_MOTION]);
+        ctx.a._timerAdoptSoon = new Map();
+        await ctx.a._timerAdoptRunningRanges('w1');
+        await change(ctx, 'x.0.motion', true, 20, 5);
+        assert.deepStrictEqual(ctx.writes, ['20:05 x.0.light=true']);
+        const moved = { ...NIGHT_MOTION, trigger: { ...NIGHT_MOTION.trigger, from: { ...SUNSET, offsetMin: 10 } } };
+        ctx.a._ingestTimerState(
+            'aura.0.timers.w1.config',
+            JSON.stringify({ targetDp: 'x.0.light', value: 'true', allowEventConditions: true, events: [moved] }),
+        );
+        ctx.a._timerAdoptSoon.set('w1', 1); // the take-over is pending …
+        await change(ctx, 'x.0.motion', false, 20, 6); // … when the motion ends
+        ctx.a._timerAdoptSoon.delete('w1');
+        await ctx.a._timerAdoptRunningRanges('w1');
+        assert.deepStrictEqual(ctx.writes, ['20:05 x.0.light=true', '20:06 x.0.light=false']);
+    });
+
     await test('without catch-up or follow nothing is watched', async () => {
         const ctx = makeAdapter(
             { allowEventConditions: true, events: [event('e1', 10, 5, { clauses: [HOME] })] },

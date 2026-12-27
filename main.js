@@ -13,6 +13,7 @@ const { timerEventAnnouncement, timerHasWork } = require('./lib/timerAnnounce');
 const { nextDueWrite } = require('./lib/timerNext');
 const {
     watchMode,
+    isOneWay,
     followOffDelayMs,
     catchUpWindowEnd,
     watchEvent,
@@ -6651,8 +6652,15 @@ class Aura extends utils.Adapter {
      * 18:00 did nothing until the next evening. It now follows from here, as if its
      * start had found the condition not met: met now = switched on, else nothing written.
      * A start left out with "skip next write" stays left out.
+     *
+     * An event edited while its target was on keeps that: a condition that has stopped
+     * holding meanwhile still switches it back (#1134).
+     *
+     * @param {string} widgetId the timer
+     * @param {boolean} [oneWayOnly] only events that never switch back (#1134): they watch
+     *   whenever their range runs, also after a restart, a pause or a holiday value
      */
-    async _timerAdoptRunningRanges(widgetId) {
+    async _timerAdoptRunningRanges(widgetId, oneWayOnly = false) {
         const entry = this._timerState.get(widgetId);
         const payload = entry?.payload;
         if (!entry || !entry.enabled || !payload || !Array.isArray(payload.events)) return;
@@ -6662,15 +6670,19 @@ class Aura extends utils.Adapter {
         const holidays = await this._resolveSpecialDays(payload.holidaysDp);
         const vacation = await this._resolveSpecialDays(payload.vacationDp);
         const exc = activeException(payload, holidays, vacation, this._currentDayKey(new Date(nowMs)));
+        if (oneWayOnly && exc) return;
         const astroAt = this._timerAstroAt();
+        const has = (ev) => auraShared.timerEventHasConditions(ev, payload);
         let adopted = 0;
         for (const ev of payload.events) {
             if (!ev || !ev.enabled || !ev.trigger) continue;
             if (ev.trigger.kind !== 'range' && ev.trigger.kind !== 'dailyRange') continue;
             if (suppressedByException(ev, exc)) continue;
-            if (watchMode(ev, auraShared.timerEventHasConditions(ev, payload)) !== 'follow') continue;
-            const sig = triggerSig(ev);
-            if (this._timerWatchList(widgetId).some((w) => w.eventId === ev.id && w.sig === sig)) continue;
+            if (watchMode(ev, has(ev)) !== 'follow') continue;
+            const oneWay = isOneWay(ev, has(ev));
+            if (oneWayOnly && !oneWay) continue;
+            const known = this._timerWatchList(widgetId).find((w) => w.eventId === ev.id);
+            if (known && watchEvent(known, payload, has)) continue;
             // The event's own last write: its start (range running) or its end (range over).
             const last = lastDueWrite({ ...payload, events: [ev] }, new Date(nowMs), holidays, vacation, astroAt);
             if (!last || last.invert) continue;
@@ -6680,8 +6692,13 @@ class Aura extends utils.Adapter {
             this.log.debug(
                 `[timers] ${payload.title || widgetId}: ${ev.label || ev.id} — range running, follows its condition from now`,
             );
+            const wasOn = !oneWay && known?.mode === 'follow' && known.on === true && !known.oneWay;
             await this._timerWatchQueue(() =>
-                this._timerWatchAdd(widgetId, ev, 'follow', last.ts, toTs, { on: false }),
+                this._timerWatchAdd(widgetId, ev, 'follow', last.ts, toTs, {
+                    on: wasOn,
+                    ...(wasOn ? { announced: true } : {}),
+                    ...(oneWay ? { oneWay: true } : {}),
+                }),
             );
             adopted++;
         }
@@ -6705,7 +6722,7 @@ class Aura extends utils.Adapter {
                 const astro = (event, date, offsetMin) => this._computeAstroDate(event, date, offsetMin);
                 // Paused: the first write after the pause; a skipped write is left out (#1096).
                 const next = nextWithPause(
-                    (from) => nextDueWrite(payload, from, hol, vac, astro),
+                    (from) => nextDueWrite(this._timerPlanned(payload), from, hol, vac, astro),
                     new Date(),
                     this._timerPauseEnd(entry, Date.now()),
                     entry.skip,
@@ -7013,7 +7030,7 @@ class Aura extends utils.Adapter {
 
     /** Write what the regular schedule wrote last (see lastDueWrite); false when nothing is due. */
     async _writeLastDue(widgetId, payload, now, holidays, vacation, source) {
-        const last = lastDueWrite(payload, now, holidays, vacation, (event, date, offsetMin) =>
+        const last = lastDueWrite(this._timerPlanned(payload), now, holidays, vacation, (event, date, offsetMin) =>
             this._computeAstroDate(event, date, offsetMin),
         );
         if (!last) return false;
@@ -7239,10 +7256,27 @@ class Aura extends utils.Adapter {
         return hit || null;
     }
 
+    /**
+     * The payload without the events that never switch back (#1134): they write when their
+     * condition comes true, not at a planned moment — so they are no "next" write, end no
+     * catch-up window and leave nothing to re-apply (their range end would write the opposite).
+     */
+    _timerPlanned(payload) {
+        if (!payload || !Array.isArray(payload.events)) return payload;
+        const oneWay = (ev) => isOneWay(ev, auraShared.timerEventHasConditions(ev, payload));
+        return payload.events.some(oneWay)
+            ? { ...payload, events: payload.events.filter((ev) => !oneWay(ev)) }
+            : payload;
+    }
+
     /** The timer's next planned write after ts — the latest end of a catch-up window. */
     _timerNextWriteAfter(payload, ts, holidays, vacation) {
-        const next = nextDueWrite(payload, new Date(ts), holidays, vacation, (event, date, offsetMin) =>
-            this._computeAstroDate(event, date, offsetMin),
+        const next = nextDueWrite(
+            this._timerPlanned(payload),
+            new Date(ts),
+            holidays,
+            vacation,
+            (event, date, offsetMin) => this._computeAstroDate(event, date, offsetMin),
         );
         return next ? next.ts : null;
     }
@@ -7270,6 +7304,11 @@ class Aura extends utils.Adapter {
         let wrote = false;
         for (const w of list) {
             const ev = watchEvent(w, payload, has);
+            if (!ev && w.on && !w.oneWay && this._timerAdoptSoon?.has(widgetId)) {
+                // Just edited while on: the take-over in a moment needs to know (#1134).
+                keep.push(w);
+                continue;
+            }
             if (!ev) {
                 // Edited, switched off or deleted: the waiting ends, nothing is written.
                 await this._timerWatchEnded(widgetId, w);
@@ -7698,12 +7737,19 @@ class Aura extends utils.Adapter {
                 // Conditions (#1107): checked at the moment of the event; not met = left out,
                 // or waiting for them (catch-up), or the range following them (follow).
                 let followFrom = null;
+                let oneWay = false;
                 if (auraShared.timerEventHasConditions(ev, payload)) {
                     const name = `${payload.title || widgetId}: ${ev.label || ev.id}`;
                     const mode = watchMode(ev, true);
+                    oneWay = isOneWay(ev, true);
                     if (c.invert) {
                         // A range following its condition ends as its condition left it.
                         const follow = await this._timerWatchQueue(() => this._timerWatchTake(widgetId, ev));
+                        if (oneWay) {
+                            // Never switches back (#1134): the watching just ends.
+                            this._timerFired.add(c.key);
+                            continue;
+                        }
                         if (follow) {
                             if (!follow.on) {
                                 this._timerFired.add(c.key);
@@ -7751,7 +7797,7 @@ class Aura extends utils.Adapter {
                                         mode,
                                         c.ts,
                                         untilTs,
-                                        mode === 'follow' ? { on: false } : {},
+                                        mode === 'follow' ? { on: false, ...(oneWay ? { oneWay: true } : {}) } : {},
                                     ),
                                 );
                             } else if (c.isOnce) {
@@ -7779,7 +7825,11 @@ class Aura extends utils.Adapter {
                 // The range now follows its condition until its end (#1107).
                 if (followFrom !== null) {
                     await this._timerWatchQueue(() =>
-                        this._timerWatchAdd(widgetId, ev, 'follow', c.ts, followFrom, { on: true, announced: true }),
+                        this._timerWatchAdd(widgetId, ev, 'follow', c.ts, followFrom, {
+                            on: true,
+                            announced: true,
+                            ...(oneWay ? { oneWay: true } : {}),
+                        }),
                     );
                 }
 
@@ -7788,6 +7838,9 @@ class Aura extends utils.Adapter {
                 }
             }
         }
+
+        // Events that never switch back watch whenever their range runs (#1134).
+        await this._timerAdoptRunningRanges(widgetId, true);
 
         // Waiting / following events (#1107): an exception, an edit or the end of a window
         // ends them; a condition change between the ticks was handled on its own.

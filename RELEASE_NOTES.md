@@ -15,6 +15,8 @@
 # (about 10 bullets, same style). The stable release then puts only the summary into the
 # admin news and README; the full list goes to the GitHub release notes. Betas ignore it.
 
+- feat: Timer - a period that follows its condition can be set to "Do not switch back": it then switches every time the condition becomes true, e.g. a forgotten light goes off whenever there was no motion for 2 minutes (#1134)
+- fix: Timer - editing an event while it had switched the light on no longer leaves the light on (#1134)
 - feat: Energy flow - every node and the house can have their own click action (open a popup, jump to a tab, open a link …)
 - fix: Panels - slides with an embedded page (iFrame, HTML, camera, eCharts preset) can be swiped away on touch devices, using a narrow strip on the left and right edge (#288)
 - feat: Panels - return to a chosen panel after an adjustable time without interaction (#288)

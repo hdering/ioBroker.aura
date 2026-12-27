@@ -5716,6 +5716,10 @@ export const de = {
     'timer.follow': 'Während des Zeitraums der Bedingung folgen',
     'timer.followHint':
         'Fällt die Bedingung im Zeitraum weg, wird zurückgeschaltet; ist sie wieder erfüllt, wird wieder eingeschaltet. Das Ende schaltet nur zurück, was noch an ist.',
+    'timer.followOneWay': 'Nicht zurückschalten',
+    'timer.followOneWayHint':
+        'Schaltet jedes Mal, wenn die Bedingung erfüllt wird, und sonst nie – auch nicht am Ende. Z. B. vergessenes Licht: Wert „Aus“, wenn Licht an und 2 Min keine Bewegung.',
+    'timer.followOffOneWay': 'Ohne Zurückschalten gibt es keinen Nachlauf.',
     'timer.followOff': 'Nachlauf',
     'timer.followOffHint':
         'So lange bleibt es nach dem Wegfall der Bedingung noch an. Ist sie in der Zeit wieder erfüllt, bleibt es an. 0 = sofort zurück.',

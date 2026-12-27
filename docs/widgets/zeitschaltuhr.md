@@ -142,6 +142,7 @@ Ein Ereignis kann beim Auslösen etwas ansagen — z. B. täglich 7:00 „Die M�
 | Nicht nachholen | Standard — entfällt |
 | Für eine Dauer | wartet N Minuten (Standard 60) und schaltet, sobald die Bedingung erfüllt ist |
 | Bis Uhrzeit | wartet bis zur nächsten angegebenen Uhrzeit, z. B. Sonnenuntergang → `23:00` |
+| Häufigkeit | einmal je Ereignis — für „immer wieder“ siehe **Nicht zurückschalten** |
 | Grenze | höchstens bis zur nächsten Schaltung der Uhr bzw. zum Ende des Zeitraums |
 | Anzeige | „wartet auf Bedingung bis 23:00“ ⏳ · danach „nachgeholt“ |
 | Ende | Pause, Ausschalten, Feiertags-/Urlaubswert oder Bearbeiten des Ereignisses beenden das Warten |
@@ -162,6 +163,18 @@ Beispiel „Licht aus, wenn 10 Minuten keine Bewegung war“ — Ereignis `23:00
 | wieder erfüllt | Startwert wird geschrieben |
 | Ende des Zeitraums | schaltet nur zurück, was noch an ist |
 | Plan erneut anwenden | schreibt Start- oder Endwert je nach Bedingung |
+| **Nicht zurückschalten** | schaltet jedes Mal, wenn die Bedingung erfüllt wird; bei Wegfall und am Ende passiert nichts |
+
+Beispiel „vergessenes Licht den ganzen Tag über ausschalten“ — Auslöser **Täglich** `00:00` bis `00:00`, Wert **Aus**:
+
+| | |
+| --- | --- |
+| WENN | Licht `Ist aktiv` |
+| UND | Bewegungsmelder `Ist inaktiv` |
+| UND | Bewegungsmelder `Unverändert seit` `2` min |
+| UND | Licht `Unverändert seit` `2` min |
+| Während des Zeitraums der Bedingung folgen | an |
+| Nicht zurückschalten | an |
 
 ### In Popup-Ansicht oder Gerätekarte
 

@@ -299,6 +299,11 @@ export function isRangeTrigger(t: TimerTrigger | undefined): boolean {
     return t?.kind === 'range' || t?.kind === 'dailyRange';
 }
 
+/** Whether the event writes the opposite too: a range, unless it never switches back (#1134). */
+function switchesBack(ev: TimerEvent): boolean {
+    return isRangeTrigger(ev.trigger) && !(ev.conditions?.follow === true && ev.conditions.followBack === false);
+}
+
 /** A recurring trigger: fires on weekdays, so its rows show them. */
 function isWeekdayTrigger(t: TimerTrigger): boolean {
     return t.kind === 'time' || t.kind === 'astro' || t.kind === 'dailyRange';
@@ -1035,7 +1040,7 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
                                     raw={effectiveEventValue(ev.value, targetValue, allowEventValue, allowedValues)}
                                     choices={eventValueList}
                                     meta={targetMeta}
-                                    isRange={isRangeTrigger(ev.trigger)}
+                                    isRange={switchesBack(ev)}
                                 />
                             )}
                             {allowEventAnnounce && <AnnounceBadge text={ev.announce} />}
@@ -1336,7 +1341,7 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
                                 raw={effectiveEventValue(ev.value, targetValue, allowEventValue, allowedValues)}
                                 choices={eventValueList}
                                 meta={targetMeta}
-                                isRange={isRangeTrigger(ev.trigger)}
+                                isRange={switchesBack(ev)}
                                 iconOnly
                             />
                         )}
@@ -1469,7 +1474,7 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
                                             )}
                                             choices={eventValueList}
                                             meta={targetMeta}
-                                            isRange={isRangeTrigger(ev.trigger)}
+                                            isRange={switchesBack(ev)}
                                             iconOnly
                                         />
                                     )}

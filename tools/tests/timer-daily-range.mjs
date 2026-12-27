@@ -123,7 +123,10 @@ const save = (page) => page.locator('.fixed').getByRole('button', { name: 'Speic
     const follow = page.locator('[data-testid="timer-event-follow"]');
     await follow.waitFor({ timeout: 5000 });
     check('follow: offered on a daily range', (await follow.count()) === 1);
-    check('off delay: hidden without follow', (await page.locator('[data-testid="timer-event-follow-off"]').count()) === 0);
+    check(
+        'off delay: hidden without follow',
+        (await page.locator('[data-testid="timer-event-follow-off"]').count()) === 0,
+    );
     await follow.check();
     const off = page.locator('[data-testid="timer-event-follow-off"]');
     await off.fill('2');
@@ -135,6 +138,23 @@ const save = (page) => page.locator('.fixed').getByRole('button', { name: 'Speic
         'follow: saved with off delay',
         ev?.conditions?.follow === true && ev?.conditions?.followOffMin === 2,
         JSON.stringify(ev?.conditions),
+    );
+
+    // Do not switch back (#1134): saved as followBack false, the off delay goes.
+    await page.locator('.aura-widget-row').getByText(/ – /).first().click();
+    await follow.waitFor({ timeout: 5000 });
+    await page.locator('[data-testid="timer-event-follow-oneway"]').check();
+    await page.locator('[data-testid="timer-event-follow-off"]').scrollIntoViewIfNeeded();
+    await page.screenshot({ path: 'tools/tests/out/timer-daily-range-oneway.png' });
+    await save(page);
+    await page.waitForTimeout(300);
+    const one = await savedEvent(page);
+    check(
+        'do not switch back: saved, no off delay',
+        one?.conditions?.follow === true &&
+            one?.conditions?.followBack === false &&
+            one?.conditions?.followOffMin === undefined,
+        JSON.stringify(one?.conditions),
     );
 
     await page.locator('.aura-widget-row').getByText(/ – /).first().click();

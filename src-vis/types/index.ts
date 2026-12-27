@@ -288,6 +288,7 @@ export interface TimerEventConditions {
     catchUpMinutes?: number; // catchUp 'minutes': how long the event waits, 1–1440, default 60
     catchUpUntil?: string; // catchUp 'until': "HH:mm", the first such moment after the event (01:00 after a sunset = that night)
     follow?: boolean; // range only: during the range the target follows the condition — end value when it stops holding, start value when it holds again; the range end only switches back what is still on
+    followBack?: boolean; // follow only: false = never switches back — the event writes its value every time the condition becomes true during the range, and nothing when it stops holding or at the range end (#1134); default true
     followOffMin?: number; // follow only: minutes the target stays on after the condition stopped holding, cancelled when it holds again (#1117); unset/0 = at once
 }
 

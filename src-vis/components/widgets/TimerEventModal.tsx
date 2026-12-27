@@ -172,13 +172,15 @@ function withConditions(ev: TimerEvent, allow: boolean | undefined): TimerEvent 
     // Catching up / following only with what they need (#1107); follow only on a range.
     const follow = conditions?.follow === true && isRange(ev.trigger);
     const catchUp = follow ? undefined : conditions?.catchUp;
-    const offMin = follow ? clampFollowOffMinutes(conditions?.followOffMin) : 0;
+    const oneWay = follow && conditions?.followBack === false;
+    const offMin = follow && !oneWay ? clampFollowOffMinutes(conditions?.followOffMin) : 0;
     return {
         ...rest,
         conditions: {
             clauses,
             logic: conditions?.logic ?? 'AND',
             ...(follow ? { follow: true } : {}),
+            ...(oneWay ? { followBack: false } : {}),
             ...(offMin ? { followOffMin: offMin } : {}),
             ...(catchUp === 'minutes'
                 ? { catchUp, catchUpMinutes: clampCatchUpMinutes(conditions?.catchUpMinutes) }
@@ -783,6 +785,7 @@ function ConditionWatch({
     const hasClauses = (c?.clauses ?? []).some((cl) => cl.datapoint.trim() !== '');
     const range = isRange(event.trigger);
     const follow = range && c?.follow === true;
+    const oneWay = follow && c?.followBack === false;
     const mode = c?.catchUp ?? '';
     return (
         <Unavailable reason={hasClauses ? undefined : tr('timer.catchUpNeedsCondition')}>
@@ -803,31 +806,56 @@ function ConditionWatch({
                         </p>
                         {follow && (
                             <div className="mt-1.5">
-                                <label className={labelCls} style={labelStyle}>
-                                    {tr('timer.followOff')}
-                                </label>
-                                <div className="flex items-center gap-1 w-28">
+                                <label className="flex items-center gap-2 text-xs cursor-pointer">
                                     <input
-                                        type="number"
-                                        min={0}
-                                        max={1440}
-                                        value={c?.followOffMin ?? 0}
-                                        onChange={(e) => patchConditions({ followOffMin: Number(e.target.value) || 0 })}
-                                        className={`w-20 ${inputCls}`}
-                                        style={inputStyle}
-                                        data-testid="timer-event-follow-off"
+                                        type="checkbox"
+                                        checked={oneWay}
+                                        onChange={(e) =>
+                                            patchConditions({ followBack: e.target.checked ? false : undefined })
+                                        }
+                                        data-testid="timer-event-follow-oneway"
                                     />
-                                    <span className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                                        {tr('timer.min')}
-                                    </span>
-                                </div>
+                                    <span>{tr('timer.followOneWay')}</span>
+                                </label>
                                 <p
                                     className="text-[10px] mt-0.5"
                                     style={{ color: 'var(--text-secondary)', opacity: 0.7 }}
                                 >
-                                    {tr('timer.followOffHint')}
+                                    {tr('timer.followOneWayHint')}
                                 </p>
                             </div>
+                        )}
+                        {follow && (
+                            <Unavailable reason={oneWay ? tr('timer.followOffOneWay') : undefined}>
+                                <div className="mt-1.5">
+                                    <label className={labelCls} style={labelStyle}>
+                                        {tr('timer.followOff')}
+                                    </label>
+                                    <div className="flex items-center gap-1 w-28">
+                                        <input
+                                            type="number"
+                                            min={0}
+                                            max={1440}
+                                            value={c?.followOffMin ?? 0}
+                                            onChange={(e) =>
+                                                patchConditions({ followOffMin: Number(e.target.value) || 0 })
+                                            }
+                                            className={`w-20 ${inputCls}`}
+                                            style={inputStyle}
+                                            data-testid="timer-event-follow-off"
+                                        />
+                                        <span className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                                            {tr('timer.min')}
+                                        </span>
+                                    </div>
+                                    <p
+                                        className="text-[10px] mt-0.5"
+                                        style={{ color: 'var(--text-secondary)', opacity: 0.7 }}
+                                    >
+                                        {tr('timer.followOffHint')}
+                                    </p>
+                                </div>
+                            </Unavailable>
                         )}
                     </div>
                 )}

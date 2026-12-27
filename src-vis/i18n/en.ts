@@ -5652,6 +5652,10 @@ export const en: Record<TranslationKey, string> = {
     'timer.follow': 'Follow the condition during the period',
     'timer.followHint':
         'If the condition stops holding during the period, it switches back; once it holds again, it switches on again. The end only switches back what is still on.',
+    'timer.followOneWay': 'Do not switch back',
+    'timer.followOneWayHint':
+        'Switches every time the condition becomes true and never otherwise – not at the end either. E.g. a forgotten light: value "Off" if the light is on and there was no motion for 2 min.',
+    'timer.followOffOneWay': 'Without switching back there is no off delay.',
     'timer.followOff': 'Off delay',
     'timer.followOffHint':
         'How long it stays on after the condition stopped holding. If it holds again meanwhile, it stays on. 0 = switch back at once.',
