@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo } from 'react';
+import { useState, useEffect, useLayoutEffect, useMemo } from 'react';
 import { Cloud, Loader } from 'lucide-react';
 import type { WidgetProps, CustomGrid } from '../../types';
 import { useDatapoint } from '../../hooks/useDatapoint';
@@ -12,6 +12,7 @@ import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../la
 import { useScaledPx } from '../../contexts/UiScaleContext';
 import { systemLocation } from '../../hooks/systemLocation';
 import { WeatherForecastLayout } from './WeatherForecastLayouts';
+import { WeatherEffects, useNight } from './WeatherEffects';
 
 // ── Default 3×3 grid used when layout='custom' has no overrides ──────────────
 export const DEFAULT_WEATHER_GRID: CustomGrid = [
@@ -105,11 +106,11 @@ function getWeatherInfo(code: number, t: TFn): { desc: string; emoji: string } {
     if (code === 2) return { desc: t('weather.partlyCloudy'), emoji: '⛅' };
     if (code === 3) return { desc: t('weather.overcast'), emoji: '☁️' };
     if (code === 45 || code === 48) return { desc: t('weather.fog'), emoji: '🌫️' };
-    if (code >= 51 && code <= 55) return { desc: t('weather.drizzle'), emoji: '🌦️' };
-    if (code >= 61 && code <= 65) return { desc: t('weather.rain'), emoji: '🌧️' };
-    if (code >= 71 && code <= 75) return { desc: t('weather.snow'), emoji: '❄️' };
+    if (code >= 51 && code <= 57) return { desc: t('weather.drizzle'), emoji: '🌦️' };
+    if (code >= 61 && code <= 67) return { desc: t('weather.rain'), emoji: '🌧️' };
+    if ((code >= 71 && code <= 77) || code === 85 || code === 86) return { desc: t('weather.snow'), emoji: '❄️' };
     if (code >= 80 && code <= 82) return { desc: t('weather.showers'), emoji: '🌦️' };
-    if (code === 95) return { desc: t('weather.thunderstorm'), emoji: '⛈️' };
+    if (code >= 95 && code <= 99) return { desc: t('weather.thunderstorm'), emoji: '⛈️' };
     return { desc: t('weather.unknown'), emoji: '🌡️' };
 }
 
@@ -213,6 +214,9 @@ function WarningsPanel({
     );
 }
 
+/** Below this the text is no longer readable; the widget scrolls instead. */
+const MIN_SCALE = 0.55;
+
 // ── Main widget ───────────────────────────────────────────────────────────────
 export function WeatherWidget({ config }: WidgetProps) {
     const t = useT();
@@ -250,6 +254,11 @@ export function WeatherWidget({ config }: WidgetProps) {
     const adapterPath = (opts.adapterLocationPath as string) ?? '';
     const useAdapter = dataSource === 'adapter' && adapterPath.length > 0;
     const layout = config.layout ?? 'default';
+    // Layout „Effekte“, or the same sky behind a custom grid.
+    const showEffects = (opts.showEffects as boolean) ?? false;
+    const onSky = layout === 'effects' || (layout === 'custom' && showEffects);
+    const night = useNight(lat, lon, onSky);
+    const effectAnimation = (opts.effectAnimation as boolean) ?? true;
     const showTitle = opts.showTitle !== false;
     const showIcon = opts.showIcon !== false;
     const iconSize = useScaledPx((opts.iconSize as number) || 20);
@@ -269,18 +278,19 @@ export function WeatherWidget({ config }: WidgetProps) {
     const [warningsLoading, setWarnLoading] = useState(false);
 
     // ── Responsive sizing: scale font/icon/bar with widget dimensions ────────
-    const containerRef = useRef<HTMLDivElement>(null);
+    // State, not a ref: loading, content and the sky's wrapper are different elements, and the
+    // observer has to follow the one that is mounted.
+    const [container, setContainer] = useState<HTMLDivElement | null>(null);
     const [size, setSize] = useState({ w: 260, h: 200 });
     useEffect(() => {
-        if (!containerRef.current) return;
-        const el = containerRef.current;
+        if (!container) return;
         const ro = new ResizeObserver((entries) => {
             const r = entries[0].contentRect;
             if (r.width > 0 && r.height > 0) setSize({ w: r.width, h: r.height });
         });
-        ro.observe(el);
+        ro.observe(container);
         return () => ro.disconnect();
-    }, [layout]);
+    }, [container]);
     // Scale from the limiting dimension so content never overflows the widget.
     // Height baseline includes header (~64px) + per-row (~22px) for shown
     // forecast rows + optional title row (~22px). Width baseline ~260px.
@@ -315,7 +325,10 @@ export function WeatherWidget({ config }: WidgetProps) {
     const scaleW = size.w / (layout === 'minimal' ? 120 : 260);
     const scaleH = Math.max(1, size.h - gapExtraPx) / baseContentH;
     const scaleCap = showWarnings ? 1.5 : 2.4; // keep the weather block from eating the warnings' space
-    const scaleAuto = Math.max(0.55, Math.min(scaleCap, Math.min(scaleW, scaleH)));
+    // The baseline is an estimate: gaps do not scale and a long place name wraps. `fit` takes back
+    // what it was off by (measured below), so the widget does not start with a scrollbar.
+    const [fit, setFit] = useState(1);
+    const scaleAuto = Math.max(MIN_SCALE, Math.min(scaleCap, Math.min(scaleW, scaleH)) * fit);
     const scale = scaleAuto * fontScale;
     const fs = (rem: number) => `${rem * scale}rem`;
     // Warnings stay readable but never balloon with the widget, so two alerts fit
@@ -419,6 +432,18 @@ export function WeatherWidget({ config }: WidgetProps) {
     const loading: boolean = useAdapter ? adapter.loading : onlineLoading;
     const error: boolean = useAdapter ? adapter.error : onlineError;
 
+    // ── Shrink until the content fits (layouts that stack current weather + forecast) ──
+    // Not with an own font factor above 1 (asked for, may scroll) and not with warnings, which
+    // scroll in a region of their own.
+    const fits = (layout === 'default' || layout === 'card' || layout === 'effects') && !showWarnings && fontScale <= 1;
+    useLayoutEffect(() => setFit(1), [container, size, config.options, config.title, data, localTemp, lang, fits]);
+    useLayoutEffect(() => {
+        if (!fits || !container || scaleAuto <= MIN_SCALE) return;
+        const { clientHeight, scrollHeight } = container;
+        if (clientHeight > 0 && scrollHeight > clientHeight)
+            setFit((f) => f * Math.min(0.97, clientHeight / scrollHeight));
+    }, [container, size, config.options, config.title, data, localTemp, lang, fits, scaleAuto]);
+
     // ── DWD warnings (Brightsky) — fetch (state declared above for scaling) ───
     useEffect(() => {
         if (!showWarnings) {
@@ -466,7 +491,7 @@ export function WeatherWidget({ config }: WidgetProps) {
     // ── Warnings-only mode ────────────────────────────────────────────────────
     if (!showWeather && showWarnings) {
         return (
-            <div ref={containerRef} className="aura-widget-row aura-scroll flex flex-col h-full gap-1.5 overflow-auto">
+            <div ref={setContainer} className="aura-widget-row aura-scroll flex flex-col h-full gap-1.5 overflow-auto">
                 {locationName && (
                     <div
                         className="shrink-0 font-semibold"
@@ -493,7 +518,7 @@ export function WeatherWidget({ config }: WidgetProps) {
     );
     if (layout === 'outlook' || layout === 'stats') {
         return (
-            <div ref={containerRef} className="aura-widget-row flex flex-col h-full gap-1.5">
+            <div ref={setContainer} className="aura-widget-row flex flex-col h-full gap-1.5">
                 {showTitle && config.title && (
                     <p
                         className="aura-widget-title truncate shrink-0"
@@ -512,7 +537,7 @@ export function WeatherWidget({ config }: WidgetProps) {
         if (localTemp !== null) {
             return (
                 <div
-                    ref={containerRef}
+                    ref={setContainer}
                     className="aura-widget-row flex flex-col items-center justify-center h-full gap-1"
                 >
                     <span
@@ -526,7 +551,7 @@ export function WeatherWidget({ config }: WidgetProps) {
         }
         return (
             <div
-                ref={containerRef}
+                ref={setContainer}
                 className="aura-widget-row flex items-center justify-center h-full"
                 style={{ color: 'var(--text-secondary)', fontSize: fs(0.75) }}
             >
@@ -538,7 +563,7 @@ export function WeatherWidget({ config }: WidgetProps) {
     // ── Loading state (online weather) ────────────────────────────────────────
     if (showWeather && loading && !data) {
         return (
-            <div ref={containerRef} className="aura-widget-row flex items-center justify-center h-full">
+            <div ref={setContainer} className="aura-widget-row flex items-center justify-center h-full">
                 <Loader size={24 * scale} className="animate-spin" style={{ color: 'var(--text-secondary)' }} />
             </div>
         );
@@ -547,7 +572,7 @@ export function WeatherWidget({ config }: WidgetProps) {
     if (showWeather && !data) {
         return (
             <div
-                ref={containerRef}
+                ref={setContainer}
                 className="aura-widget-row flex flex-col items-center justify-center h-full gap-2"
                 style={{ color: 'var(--text-secondary)' }}
             >
@@ -563,8 +588,28 @@ export function WeatherWidget({ config }: WidgetProps) {
     const tempStr = `${displayTemp}°C`;
 
     const cur = data!.current;
-    const info = getWeatherInfo(cur.weather_code, t);
+    // A moon in the sky and „sunny“ next to it would contradict each other.
+    const info =
+        night && cur.weather_code === 0
+            ? { desc: t('weather.clear'), emoji: '🌙' }
+            : getWeatherInfo(cur.weather_code, t);
     const feel = `${Math.round(cur.apparent_temperature)}°`;
+
+    const withSky = (content: React.ReactElement) =>
+        onSky ? (
+            <WeatherEffects
+                code={cur.weather_code}
+                precipitation={cur.precipitation}
+                cloudCover={cur.cloud_cover}
+                windSpeed={cur.wind_speed_10m}
+                night={night}
+                animate={effectAnimation}
+            >
+                {content}
+            </WeatherEffects>
+        ) : (
+            content
+        );
 
     // ── Forecast items (computed early so custom layout can render them) ─────
     const startIdx = showToday ? 0 : 1;
@@ -608,7 +653,9 @@ export function WeatherWidget({ config }: WidgetProps) {
                         ? `linear-gradient(to right, ${minCol ?? maxCol}, ${maxCol ?? minCol})`
                         : fc.isToday
                           ? 'linear-gradient(to right, var(--accent), color-mix(in srgb, var(--accent) 75%, transparent))'
-                          : 'linear-gradient(to right, #06b6d4, #3b82f6)';
+                          : onSky
+                            ? 'linear-gradient(to right, #9fdcff, #ffffff)'
+                            : 'linear-gradient(to right, #06b6d4, #3b82f6)';
                     const showRainCol = showRainProb || showRainAmount;
                     const rainEl = showRainCol ? (
                         <span
@@ -970,9 +1017,9 @@ export function WeatherWidget({ config }: WidgetProps) {
             );
         }
 
-        return (
+        return withSky(
             // Measured like the layouts' root, so the components above scale the same way.
-            <div ref={containerRef} className="w-full h-full">
+            <div ref={setContainer} className="w-full h-full">
                 <CustomGridView
                     config={{ ...config, options: { ...opts, customGrid } }}
                     value={displayTemp ? `${displayTemp}°C` : ''}
@@ -1053,14 +1100,14 @@ export function WeatherWidget({ config }: WidgetProps) {
                         ...perDayComponents,
                     }}
                 />
-            </div>
+            </div>,
         );
     }
 
     // ── MINIMAL ──────────────────────────────────────────────────────────────
     if (layout === 'minimal') {
         return (
-            <div ref={containerRef} className="aura-widget-row flex flex-col h-full gap-1.5">
+            <div ref={setContainer} className="aura-widget-row flex flex-col h-full gap-1.5">
                 <div className="flex flex-col items-center justify-center flex-1 gap-1">{currentBigBlock}</div>
                 {showWarnings && (
                     <div className="shrink-0 min-h-0 aura-scroll overflow-auto">
@@ -1074,19 +1121,19 @@ export function WeatherWidget({ config }: WidgetProps) {
     // ── COMPACT ───────────────────────────────────────────────────────────────
     if (layout === 'compact') {
         return (
-            <div ref={containerRef} className="aura-widget-row flex items-center gap-2 h-full">
+            <div ref={setContainer} className="aura-widget-row flex items-center gap-2 h-full">
                 {currentLineBlock}
             </div>
         );
     }
 
-    // ── DEFAULT / CARD ────────────────────────────────────────────────────────
+    // ── DEFAULT / CARD / EFFECTS (the same content on an animated sky) ────────────────────────────────────────────────────────
     // With warnings the card itself does NOT scroll — the warnings region below
     // is the only scroller — so the last alert can never be clipped a few px by
     // the card's own overflow. Without warnings, keep the card scrollable.
-    return (
+    return withSky(
         <div
-            ref={containerRef}
+            ref={setContainer}
             className={`aura-widget-row flex flex-col h-full gap-2 ${showWarnings ? 'overflow-hidden' : 'aura-scroll overflow-auto'}`}
         >
             <HeaderGroup>
@@ -1125,9 +1172,14 @@ export function WeatherWidget({ config }: WidgetProps) {
             {/* ── Weather warnings — own flex region: grows with the widget, scrolls internally ── */}
             {showWarnings && (
                 <div className="flex-1 min-h-0 aura-scroll overflow-auto">
-                    <WarningsPanel warnings={warnings} loading={warningsLoading} t={t} scale={warnScale} />
+                    <div
+                        className={onSky ? 'rounded-lg' : undefined}
+                        style={onSky ? { background: 'rgba(10,18,32,0.6)' } : undefined}
+                    >
+                        <WarningsPanel warnings={warnings} loading={warningsLoading} t={t} scale={warnScale} />
+                    </div>
                 </div>
             )}
-        </div>
+        </div>,
     );
 }

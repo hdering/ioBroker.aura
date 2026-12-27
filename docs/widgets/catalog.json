@@ -1532,10 +1532,11 @@
       "hint": "Wetterdaten vom ioBroker-Wetter-Adapter anzeigen.",
       "defaultGrid": {
         "w": 12,
-        "h": 6
+        "h": 8
       },
       "layouts": [
         "default",
+        "effects",
         "compact",
         "minimal",
         "outlook",

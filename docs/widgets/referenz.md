@@ -44,7 +44,7 @@ Nicht nur das Default-Layout verwenden: jedes Widget kann in **allen** unten gel
 | Widget | `type` | Layouts | Default-Grid (w×h) |
 | --- | --- | --- | --- |
 | [Uhrzeit](./uhrzeit) | `clock` | `default` · `card` · `minimal` · `custom` | 11×6 |
-| [Wetter](./wetter) | `weather` | `default` · `compact` · `minimal` · `outlook` · `stats` · `custom` | 12×6 |
+| [Wetter](./wetter) | `weather` | `default` · `effects` · `compact` · `minimal` · `outlook` · `stats` · `custom` | 12×8 |
 | [Kalender](./kalender) | `calendar` | `default` · `card` · `compact` · `minimal` · `agenda` · `custom` | 12×6 |
 | [evcc – Laden & Energie](./evcc) | `evcc` | `default` · `compact` · `flow` · `rail` · `bar` · `battery` · `production` · `consumption` · `loadpoints` · `custom` | 12×6 |
 | [Energiefluss](./energyflow) | `energyflow` | `default` | 12×6 |

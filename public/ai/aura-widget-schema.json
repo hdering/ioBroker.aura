@@ -28467,11 +28467,12 @@
       "addMode": "free",
       "hint": "Wetterdaten vom ioBroker-Wetter-Adapter anzeigen",
       "defaultSize": {
-        "w": 10,
-        "h": 5
+        "w": 12,
+        "h": 8
       },
       "layouts": [
         "default",
+        "effects",
         "compact",
         "minimal",
         "outlook",
@@ -28480,6 +28481,35 @@
       ],
       "customFromLayout": {
         "default": {
+          "cols": 1,
+          "rows": 3,
+          "cells": [
+            {
+              "type": "component",
+              "componentKey": "title-row",
+              "align": "left",
+              "valign": "top"
+            },
+            {
+              "type": "component",
+              "componentKey": "current",
+              "align": "left",
+              "valign": "top"
+            },
+            {
+              "type": "component",
+              "componentKey": "forecast",
+              "align": "left",
+              "valign": "top"
+            }
+          ],
+          "rowSizes": [
+            "auto",
+            "auto",
+            "auto"
+          ]
+        },
+        "effects": {
           "cols": 1,
           "rows": 3,
           "cells": [
@@ -28578,6 +28608,16 @@
             "1fr"
           ]
         }
+      },
+      "customFromLayoutOptions": {
+        "default": {},
+        "effects": {
+          "showEffects": true
+        },
+        "compact": {},
+        "minimal": {},
+        "outlook": {},
+        "stats": {}
       },
       "customGridComponents": [
         "current",
@@ -28684,6 +28724,11 @@
           "default": "online",
           "description": "\"online\" holt die Daten selbst, \"adapter\" liest sie aus adapterLocationPath."
         },
+        "effectAnimation": {
+          "type": "boolean",
+          "default": true,
+          "description": "Layout \"effects\" bzw. showEffects: false zeichnet den Himmel als stehendes Bild, z. B. für schwache Wandtablets."
+        },
         "feelsLikeStyle": {
           "type": "string",
           "enum": [
@@ -28745,6 +28790,11 @@
         "showCondition": {
           "type": "boolean",
           "default": true
+        },
+        "showEffects": {
+          "type": "boolean",
+          "default": false,
+          "description": "Nur im Custom-Layout: animierter Himmel hinter dem Raster (Regen, Schnee, Sonne, Wolken, Nebel, Gewitter, nachts Mond und Sterne), passend zum aktuellen Wetter. Das Layout \"effects\" hat ihn immer."
         },
         "showForecast": {
           "type": "boolean",

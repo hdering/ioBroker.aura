@@ -1304,7 +1304,7 @@ Praxis als Fehlauskunft gemeldet worden. Der Messstand kann sie jetzt
 
 - **weather**: die Vorhersage wird über `page.route` aus einer festen Antwort
   bedient (über das echte open-meteo hingen die Zeilenhöhen am Netz und am
-  Wetter). Gemessen: 92 px + 17 px je Vorhersagetag, Layout „card“ genauso;
+  Wetter). Gemessen: 88 px + 16 px je Vorhersagetag, Layout „card“ und „effects“ genauso;
   `forecastDays` liest `itemCount` direkt aus den Optionen (Standard 5), also
   braucht niemand `items=N`.
 - **statusoverview**: seine Zeilen kommen aus der Datenpunkt-Erkennung, nicht aus

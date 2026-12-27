@@ -2336,6 +2336,11 @@ export const de = {
     'wf.weather.tempThresholdsEmpty': 'Keine Farbschwellen konfiguriert',
     'wf.weather.showCondition': 'Wetterbeschreibung',
     'wf.weather.showHumidityLabel': 'Wort „Luftfeuchtigkeit“',
+    'wf.weather.showEffects': 'Wettereffekte',
+    'wf.weather.showEffectsHint': 'Himmel hinter dem Inhalt, passend zum aktuellen Wetter.',
+    'wf.weather.effectAnimation': 'Effekte animieren',
+    'wf.weather.effectAnimationHint': 'Aus = stehendes Bild, z. B. für schwache Tablets.',
+    'wf.weather.effectAnimationOnly': 'Nur im Layout „Effekte“ oder im Custom-Layout mit Wettereffekten.',
     'wf.weather.feelsLikeStyle': '„Gefühlt“ Darstellung',
     'wf.weather.feelsLikeStyleText': 'Text („Gefühlt …“)',
     'wf.weather.feelsLikeStyleIcon': 'Icon (🌡️ …)',
@@ -4003,6 +4008,7 @@ export const de = {
 
     // ── Weather Widget ────────────────────────────────────────────────────────────
     'weather.sunny': 'Sonnig',
+    'weather.clear': 'Klar',
     'weather.mainlyClear': 'Überwiegend klar',
     'weather.partlyCloudy': 'Leicht bewölkt',
     'weather.cloudy': 'Bewölkt',
@@ -6412,6 +6418,7 @@ export const de = {
     'widgetLayouts.knobArc': 'Bogen',
     'widgetLayouts.tiles': 'Kacheln',
     'widgetLayouts.cards': 'Karten',
+    'widgetLayouts.weatherEffects': 'Effekte',
     'widgetLayouts.weatherOutlook': 'Prognose-Text',
     'widgetLayouts.weatherStats': 'Kennzahlen',
     'widgetLayouts.powerFlow': 'Stromfluss',

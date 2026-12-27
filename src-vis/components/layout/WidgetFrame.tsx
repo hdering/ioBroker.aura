@@ -2913,6 +2913,9 @@ function WeatherConfigSection({ o, set, onOpenPicker, onOpenAdapterPicker, layou
     const warningsScale = (o.warningsScale as number) ?? 1;
     const forecastRowGap = (o.forecastRowGap as number) ?? 0;
     const forecastWrap = (o.forecastWrap as boolean) ?? false;
+    const showEffects = (o.showEffects as boolean) ?? false;
+    const effectAnimation = (o.effectAnimation as boolean) ?? true;
+    const hasEffects = layout === 'effects' || (layout === 'custom' && showEffects);
     const tempThresholds = (o.forecastTempThresholds as [number, string][] | undefined) ?? [];
     const setTempThresholds = (next: [number, string][]) =>
         set({ forecastTempThresholds: next.length ? next : undefined });
@@ -3338,6 +3341,52 @@ function WeatherConfigSection({ o, set, onOpenPicker, onOpenAdapterPicker, layou
             </ConfigSection>
             <ConfigSection title={t('cfg.section.look')} sectionKey="look">
                 <>
+                    {layout === 'custom' && (
+                        <div className="flex items-start justify-between gap-2">
+                            <div>
+                                <label className="text-[11px] block" style={{ color: 'var(--text-secondary)' }}>
+                                    {t('wf.weather.showEffects')}
+                                </label>
+                                <p className="text-[10px]" style={{ color: 'var(--text-secondary)', opacity: 0.6 }}>
+                                    {t('wf.weather.showEffectsHint')}
+                                </p>
+                            </div>
+                            <button
+                                onClick={() => set({ showEffects: showEffects ? undefined : true })}
+                                data-aura-weather-toggle="showEffects"
+                                className="relative w-9 h-5 rounded-full transition-colors shrink-0 mt-0.5"
+                                style={{ background: showEffects ? 'var(--accent)' : 'var(--app-border)' }}
+                            >
+                                <span
+                                    className="absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform"
+                                    style={{ left: showEffects ? '18px' : '2px' }}
+                                />
+                            </button>
+                        </div>
+                    )}
+                    <Unavailable reason={hasEffects ? undefined : t('wf.weather.effectAnimationOnly')}>
+                        <div className="flex items-start justify-between gap-2">
+                            <div>
+                                <label className="text-[11px] block" style={{ color: 'var(--text-secondary)' }}>
+                                    {t('wf.weather.effectAnimation')}
+                                </label>
+                                <p className="text-[10px]" style={{ color: 'var(--text-secondary)', opacity: 0.6 }}>
+                                    {t('wf.weather.effectAnimationHint')}
+                                </p>
+                            </div>
+                            <button
+                                onClick={() => set({ effectAnimation: !effectAnimation })}
+                                data-aura-weather-toggle="effectAnimation"
+                                className="relative w-9 h-5 rounded-full transition-colors shrink-0 mt-0.5"
+                                style={{ background: effectAnimation ? 'var(--accent)' : 'var(--app-border)' }}
+                            >
+                                <span
+                                    className="absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform"
+                                    style={{ left: effectAnimation ? '18px' : '2px' }}
+                                />
+                            </button>
+                        </div>
+                    </Unavailable>
                     <div>
                         <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
                             {t('wf.weather.feelsLikeStyle')}

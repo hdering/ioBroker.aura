@@ -2081,6 +2081,14 @@ export const WIDGET_OPTION_NOTES = {
                 'Luftdruck (auf Meereshöhe reduziert, hPa) hinter Luftfeuchte/Bewölkung in der Zeile des aktuellen Wetters. Im Custom-Layout als Feld "pressure" / "pressureValue".',
         },
         refreshMinutes: { description: 'Abstand der Aktualisierung in Minuten.' },
+        showEffects: {
+            description:
+                'Nur im Custom-Layout: animierter Himmel hinter dem Raster (Regen, Schnee, Sonne, Wolken, Nebel, Gewitter, nachts Mond und Sterne), passend zum aktuellen Wetter. Das Layout "effects" hat ihn immer.',
+        },
+        effectAnimation: {
+            description:
+                'Layout "effects" bzw. showEffects: false zeichnet den Himmel als stehendes Bild, z. B. für schwache Wandtablets.',
+        },
     },
     aircontrol: {
         deviceType: {

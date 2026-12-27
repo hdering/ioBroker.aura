@@ -141,7 +141,14 @@ const CASES = [
     },
     {
         type: 'weather',
-        layouts: { default: [10, 9], compact: [10, 2], minimal: [8, 5], outlook: [12, 9], stats: [12, 7] },
+        layouts: {
+            default: [10, 9],
+            effects: [10, 9],
+            compact: [10, 2],
+            minimal: [8, 5],
+            outlook: [12, 9],
+            stats: [12, 7],
+        },
         // A fixed place: without an ioBroker connection the system location never answers.
         options: { forecastDays: 3, latitude: 48.1, longitude: 11.6 },
         val: null,

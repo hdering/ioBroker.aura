@@ -16,6 +16,20 @@ Kein Haupt-Datenpunkt. Die Wetterdaten kommen aus der gewählten Quelle (`dataSo
 ### Default / Card
 Kopfzeile mit Emoji, Bedingung, Temperatur, Luftfeuchte und Gefühlt-Zeile, darunter die Vorhersage-Zeilen.
 
+### Effekte
+Inhalt wie Default, dahinter ein animierter Himmel passend zum aktuellen Wetter.
+
+![](./assets/wetter/effekte.png)
+
+| Wetter | Effekt |
+| --- | --- |
+| klar | Sonne mit Strahlen, nachts Mond und Sterne |
+| bewölkt / bedeckt | ziehende Wolken |
+| Niesel, Regen, Schauer | fallender Regen, Menge und Schräglage nach Stärke und Wind |
+| Schnee | Schneeflocken |
+| Nebel | Nebelschwaden |
+| Gewitter | Regen und Blitze |
+
 ### Compact
 Eine Zeile: Emoji, Temperatur und Bedingung — für schmale Zellen.
 
@@ -81,6 +95,13 @@ DWD-Unwetterwarnungen über Brightsky (nur online-bezogen auf `latitude`/`longit
 | Option | Standard | |
 | --- | --- | --- |
 | `showWarnings` | `false` | Wetterwarnungen anzeigen |
+
+### Effekte
+
+| Option | Standard | |
+| --- | --- | --- |
+| `effectAnimation` | `true` | `false` = stehendes Bild, z. B. für schwache Tablets |
+| `showEffects` | `false` | Himmel auch hinter dem Custom-Layout |
 
 ### Custom-Layout
 

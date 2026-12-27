@@ -70,6 +70,7 @@
     "test:feed-parse": "node tools/tests/feed-parse.mjs",
     "test:feed-news": "node tools/tests/feed-news.mjs",
     "test:feed-widget": "node tools/tests/feed-widget.mjs",
+    "test:weather-effects": "node tools/tests/weather-effects.mjs",
     "test:custom-grid-presets": "node tools/tests/custom-grid-presets-logic.mjs",
     "test:custom-grid-from-layout": "node tools/tests/custom-grid-from-layout.mjs",
     "test:web-extension": "node tools/tests/web-extension.mjs",

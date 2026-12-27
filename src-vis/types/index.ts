@@ -181,6 +181,8 @@ export type WidgetLayout =
     | 'outlook'
     /** Energy flow: the same nodes as water pipes — flow rate instead of power, l/min, m³/h */
     | 'water'
+    /** Weather: the default content on an animated sky — rain, snow, sunshine, clouds, fog, lightning. */
+    | 'effects'
     /** Weather: six figures — next rain, frost, high, low, gusts, pressure trend (#1089). */
     | 'stats';
 

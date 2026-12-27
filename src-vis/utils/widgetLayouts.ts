@@ -64,7 +64,8 @@ const LAYOUTS: Record<string, WidgetLayout[]> = {
     shutter: ['default', 'compact', 'minimal', 'circle', 'custom'],
     clock: ['default', 'card', 'minimal', 'custom'],
     // Prognose-Text and Kennzahlen (#1089): the same place, the hourly forecast as text / figures.
-    weather: ['default', 'compact', 'minimal', 'outlook', 'stats', 'custom'],
+    // Effekte: the default content on an animated sky that follows the weather.
+    weather: ['default', 'effects', 'compact', 'minimal', 'outlook', 'stats', 'custom'],
     timer: ['default', 'compact', 'custom'],
     countdown: ['default', 'compact', 'custom'],
     // Same scenes, drawn as a list (default) or as tiles (card).
@@ -174,7 +175,11 @@ const LABEL_PER_TYPE: Record<string, Partial<Record<WidgetLayout, TranslationKey
     },
     slideshow: { default: 'widgetLayouts.slideshow', viewer: 'widgetLayouts.viewer' },
     lock: { card: 'widgetLayouts.lockLarge' },
-    weather: { outlook: 'widgetLayouts.weatherOutlook', stats: 'widgetLayouts.weatherStats' },
+    weather: {
+        effects: 'widgetLayouts.weatherEffects',
+        outlook: 'widgetLayouts.weatherOutlook',
+        stats: 'widgetLayouts.weatherStats',
+    },
     energyflow: { default: 'widgetLayouts.powerFlow', water: 'widgetLayouts.waterFlow' },
 };
 

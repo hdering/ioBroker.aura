@@ -616,7 +616,10 @@ const COUNTED = [
         counts: [2, 4, 6],
         build: (n) => ({ options: { forecastDays: n } }),
         variantCounts: [2, 6],
-        variants: [{ key: 'card', layout: 'card', label: 'Layout "card"' }],
+        variants: [
+            { key: 'card', layout: 'card', label: 'Layout "card"' },
+            { key: 'effects', layout: 'effects', label: 'Layout "effects"' },
+        ],
         // „compact“ and „minimal“ draw the CURRENT conditions on one line and no
         // forecast at all (measured: identical at two and at six days), and they
         // scale that line into whatever box they get. Counting days for them
@@ -1341,7 +1344,8 @@ const SKIP = {
     trash: 'Zeilen entstehen erst zur Laufzeit',
     trashSchedule: 'Zeilen entstehen erst zur Laufzeit',
     evcc: 'Inhalt kommt aus einer evcc-Instanz',
-    energyflow: 'Höhe folgt der Zahl der Knoten je Seite (links/rechts gestapelt), Knoten mit parent oben/unten brauchen eine Reihe mehr; bei zu wenig Breite wird gleichmäßig verkleinert, der Rest scrollt',
+    energyflow:
+        'Höhe folgt der Zahl der Knoten je Seite (links/rechts gestapelt), Knoten mit parent oben/unten brauchen eine Reihe mehr; bei zu wenig Breite wird gleichmäßig verkleinert, der Rest scrollt',
     echartsPreset: 'rendert ein gespeichertes eCharts-Preset',
     timer: 'Zeilen entstehen erst zur Laufzeit',
     alarm: 'Zeilen entstehen erst zur Laufzeit',
@@ -1370,6 +1374,8 @@ const CONTENT = {
     chart: { need: '.recharts-line, .recharts-area, .recharts-bar', what: 'die Kurve', plot: '.recharts-surface' },
     echart: { plot: '[_echarts_instance_]' },
     chips: { need: '.aura-chip, button', what: 'die Chips' },
+    // Without it the loading spinner was measured: 2 px for every number of days.
+    weather: { need: '.aura-widget-row .tabular-nums', what: 'das aktuelle Wetter' },
     // The loading/empty notice is a single row — two rows means history arrived.
     historytable: { need: 'tbody tr:nth-child(2)', what: 'die Zeilen' },
     // Discovery runs after the mount; two equal readings of the loading panel
@@ -1475,6 +1481,9 @@ await page.evaluate(
     { rows: contactRows(), states: contactStates() },
 );
 
+/** A fixed place: without one the weather widget waits for ioBroker's, which never answers offline. */
+const PLACE_FOR = { weather: { latitude: 48.1, longitude: 11.6 } };
+
 async function render(type, { rows, cols, datapoint, options, mock, sendTo, layout, fontScale }) {
     const wid = `m${++widSeq}`;
     const cfg = {
@@ -1483,7 +1492,7 @@ async function render(type, { rows, cols, datapoint, options, mock, sendTo, layo
         title: 'Messung',
         datapoint: datapoint ?? DP_FOR[type] ?? (schema.widgets[type].addMode === 'free' ? '' : DP),
         gridPos: { x: 0, y: 0, w: cols, h: rows },
-        options: options ?? OPTIONS_FOR[type] ?? {},
+        options: { ...PLACE_FOR[type], ...(options ?? OPTIONS_FOR[type] ?? {}) },
         ...(layout ? { layout } : {}),
     };
     await page.evaluate(

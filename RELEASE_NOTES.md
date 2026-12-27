@@ -16,3 +16,6 @@
 # admin news and README; the full list goes to the GitHub release notes. Betas ignore it.
 
 - feat: Energy flow - nodes can hang behind another node ("Connected to"), e.g. appliances behind a sub-distribution or PV strings behind an inverter; a node without its own datapoint shows their sum, one with a datapoint can show the rest
+- feat: Weather - new layout "Effects": an animated sky behind the widget that follows the current weather (rain, snow, sunshine, clouds, fog, thunderstorm, moon and stars at night); can be frozen for slow tablets and is also available behind the custom layout
+- fix: Weather - a newly added widget no longer starts with a scrollbar: it is added larger, and the content shrinks to fit its tile
+- fix: Weather - freezing rain, snow showers, snow grains and thunderstorms with hail are named instead of shown as "unknown"

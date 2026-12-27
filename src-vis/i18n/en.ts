@@ -2306,6 +2306,11 @@ export const en: Record<TranslationKey, string> = {
     'wf.weather.tempThresholdsEmpty': 'No thresholds configured',
     'wf.weather.showCondition': 'Weather condition text',
     'wf.weather.showHumidityLabel': '"Humidity" label',
+    'wf.weather.showEffects': 'Weather effects',
+    'wf.weather.showEffectsHint': 'Sky behind the content, following the current weather.',
+    'wf.weather.effectAnimation': 'Animate effects',
+    'wf.weather.effectAnimationHint': 'Off = still picture, e.g. for slow tablets.',
+    'wf.weather.effectAnimationOnly': 'Only in the Effects layout or in a custom layout with weather effects.',
     'wf.weather.feelsLikeStyle': '"Feels like" display',
     'wf.weather.feelsLikeStyleText': 'Text ("Feels like …")',
     'wf.weather.feelsLikeStyleIcon': 'Icon (🌡️ …)',
@@ -3950,6 +3955,7 @@ export const en: Record<TranslationKey, string> = {
 
     // ── Weather Widget ────────────────────────────────────────────────────────────
     'weather.sunny': 'Sunny',
+    'weather.clear': 'Clear',
     'weather.mainlyClear': 'Mainly Clear',
     'weather.partlyCloudy': 'Partly Cloudy',
     'weather.cloudy': 'Cloudy',
@@ -6346,6 +6352,7 @@ export const en: Record<TranslationKey, string> = {
     'widgetLayouts.knobArc': 'Arc',
     'widgetLayouts.tiles': 'Tiles',
     'widgetLayouts.cards': 'Cards',
+    'widgetLayouts.weatherEffects': 'Effects',
     'widgetLayouts.weatherOutlook': 'Outlook text',
     'widgetLayouts.weatherStats': 'Key figures',
     'widgetLayouts.powerFlow': 'Power flow',

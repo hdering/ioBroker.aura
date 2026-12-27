@@ -2,7 +2,7 @@ import type { CustomCell, CustomGridDef, WidgetLayout } from '../../types';
 import { GridBuilder } from './gridBuilder';
 import { titleCell, type Opts } from './common';
 
-// Weather: default (= card), compact, minimal, outlook, stats. The standard layouts scale their
+// Weather: default (= card), effects, compact, minimal, outlook, stats. The standard layouts scale their
 // fonts with the widget size, which fixed-size text cells cannot follow — the
 // widget therefore offers its layout pieces as components drawn with the same
 // scale ('title-row', 'current', 'current-line', 'current-big', 'forecast',
@@ -16,6 +16,11 @@ const piece = (componentKey: string, extra: Partial<CustomCell> = {}): CustomCel
     ...extra,
 });
 
+/** „Effekte“ as a custom grid keeps its sky; a grid from any other layout has none. */
+export function weatherOptionPatch(layout: WidgetLayout): Opts {
+    return { showEffects: layout === 'effects' ? true : undefined };
+}
+
 export function buildWeatherGrid(layout: WidgetLayout, o: Opts): CustomGridDef | null {
     const showTitle = o.showTitle !== false;
     const showIcon = o.showIcon !== false;
@@ -23,6 +28,7 @@ export function buildWeatherGrid(layout: WidgetLayout, o: Opts): CustomGridDef |
     const showWarnings = (o.showWarnings as boolean) ?? false;
     switch (layout) {
         case 'default':
+        case 'effects': // the sky behind it comes from weatherOptionPatch
         case 'card': {
             // Title row, current conditions, forecast, warnings — stacked from the top.
             const b = new GridBuilder(1);
