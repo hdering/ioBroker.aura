@@ -15,6 +15,7 @@ import { AuraIcon } from '../common/AuraIcon';
 import { ColorPicker } from '../common/ColorPicker';
 import { lucidePascalToIconify } from '../../utils/iconifyLoader';
 import { mergeStatesIntoEntries, readCommonStates } from '../../utils/commonStates';
+import { cleanValueChoice, withChoiceIds } from '../../utils/timerValue';
 import { getObjectDirect } from '../../hooks/useIoBroker';
 import { useT } from '../../i18n';
 
@@ -41,15 +42,31 @@ interface Props {
     free: boolean;
     /** Main target, for „Aus Datenpunkt übernehmen“. */
     targetDp: string;
+    /** Further targets: each gets its own value column (#1135). */
+    extraTargetDps: string[];
+    /** What a further target gets for a main value when its cell stays empty. */
+    extraDefault: (index: number, raw: string) => string;
     /** Empty list → undefined, so an unused option leaves no trace in the config. */
     onChange: (patch: { eventValues?: TimerEventValueOption[]; eventValueFree?: boolean }) => void;
 }
 
-export function TimerValueListEditor({ values, free, targetDp, onChange }: Props) {
+/** Column titles: the last part of each id, with the part before it where that is not unique. */
+function columnTitles(ids: string[]): string[] {
+    const last = ids.map((id) => id.split('.').pop() ?? id);
+    return ids.map((id, i) =>
+        last.indexOf(last[i]) === last.lastIndexOf(last[i]) ? last[i] : id.split('.').slice(-2).join('.'),
+    );
+}
+
+const newId = () => Math.random().toString(36).slice(2, 10);
+
+export function TimerValueListEditor({ values, free, targetDp, extraTargetDps, extraDefault, onChange }: Props) {
     const t = useT();
     const [open, setOpen] = useState(false);
     const list = values ?? [];
-    const summary = list.length ? list.map((v) => v.label || v.value).join(' · ') : t('cfg.timer.eventValuesAuto');
+    const names = list.map((v) => v.label || v.value).filter((s) => s.trim() !== '');
+    const summary = names.length ? names.join(' · ') : t('cfg.timer.eventValuesAuto');
+    const columns = extraTargetDps.filter((dp) => dp.trim()).length;
 
     return (
         <div className="flex items-center justify-between gap-2 pt-1">
@@ -72,12 +89,19 @@ export function TimerValueListEditor({ values, free, targetDp, onChange }: Props
             {open && (
                 <ConfigModal
                     title={t('cfg.timer.eventValues')}
-                    maxWidth={560}
+                    maxWidth={Math.min(960, 560 + columns * 102)}
                     maxHeight={620}
                     padded
                     onClose={() => setOpen(false)}
                 >
-                    <ValueListBody values={list} free={free} targetDp={targetDp} onChange={onChange} />
+                    <ValueListBody
+                        values={list}
+                        free={free}
+                        targetDp={targetDp}
+                        extraTargetDps={extraTargetDps}
+                        extraDefault={extraDefault}
+                        onChange={onChange}
+                    />
                 </ConfigModal>
             )}
         </div>
@@ -88,24 +112,28 @@ function ValueListBody({
     values,
     free,
     targetDp,
+    extraTargetDps,
+    extraDefault,
     onChange,
-}: {
-    values: TimerEventValueOption[];
-    free: boolean;
-    targetDp: string;
-    onChange: Props['onChange'];
-}) {
+}: Omit<Props, 'values'> & { values: TimerEventValueOption[] }) {
     const t = useT();
+    // Index as in extraTargetDps; a row without a datapoint yet has no column.
+    const extras = extraTargetDps.map((dp, index) => ({ dp: dp.trim(), index })).filter((x) => x.dp);
+    const titles = columnTitles([targetDp.trim(), ...extras.map((x) => x.dp)]);
     const [iconFor, setIconFor] = useState<number | null>(null);
     const [importNote, setImportNote] = useState<string | null>(null);
 
     const setList = (next: TimerEventValueOption[]) =>
         onChange({
-            eventValues: next.length ? next : undefined,
+            eventValues: next.length ? withChoiceIds(next, newId) : undefined,
             eventValueFree: next.length ? free || undefined : undefined,
         });
     const patchRow = (i: number, p: Partial<TimerEventValueOption>) =>
-        setList(values.map((v, j) => (j === i ? clean({ ...v, ...p }) : v)));
+        setList(values.map((v, j) => (j === i ? cleanValueChoice({ ...v, ...p }) : v)));
+    const setExtraValue = (i: number, index: number, raw: string) => {
+        const extraValues = extraTargetDps.map((_, j) => (j === index ? raw : (values[i].extraValues?.[j] ?? '')));
+        patchRow(i, { extraValues });
+    };
     const move = (i: number, d: -1 | 1) => {
         const j = i + d;
         if (j < 0 || j >= values.length) return;
@@ -131,7 +159,9 @@ function ValueListBody({
                 return;
             }
             setList(
-                mergeStatesIntoEntries(values.map(withLabel), states, (value, label) => ({ value, label })).map(clean),
+                mergeStatesIntoEntries(values.map(withLabel), states, (value, label) => ({ value, label })).map(
+                    cleanValueChoice,
+                ),
             );
         } catch {
             setImportNote(t('cfg.timer.eventValuesNoStates'));
@@ -142,11 +172,24 @@ function ValueListBody({
         <div className="space-y-3">
             <p className={hintCls} style={hintStyle}>
                 {t('cfg.timer.eventValuesIntro')}
+                {extras.length > 0 && ` ${t('cfg.timer.eventValuesPerTarget')}`}
             </p>
             {values.length > 0 && (
-                <div className="space-y-1.5">
+                <div className="space-y-1.5 overflow-x-auto pb-1">
                     <div className="flex items-center gap-1.5 text-[10px]" style={{ color: 'var(--text-secondary)' }}>
-                        <span className="w-24 shrink-0">{t('cfg.timer.eventValueValue')}</span>
+                        <span className="w-24 shrink-0 truncate" title={targetDp || undefined}>
+                            {extras.length > 0 && titles[0] ? titles[0] : t('cfg.timer.eventValueValue')}
+                        </span>
+                        {extras.map((x, k) => (
+                            <span
+                                key={x.index}
+                                className="w-24 shrink-0 truncate"
+                                title={x.dp}
+                                data-testid="timer-value-extra-title"
+                            >
+                                {titles[k + 1]}
+                            </span>
+                        ))}
                         <span className="flex-1">{t('cfg.timer.eventValueLabel')}</span>
                     </div>
                     {values.map((v, i) => (
@@ -159,13 +202,26 @@ function ValueListBody({
                                 className={`${inputCls} font-mono`}
                                 style={{ ...inputStyle, width: 96, flex: 'none' }}
                             />
+                            {extras.map((x) => (
+                                <input
+                                    key={x.index}
+                                    type="text"
+                                    value={v.extraValues?.[x.index] ?? ''}
+                                    onChange={(e) => setExtraValue(i, x.index, e.target.value)}
+                                    placeholder={v.value.trim() ? extraDefault(x.index, v.value) : ''}
+                                    title={x.dp}
+                                    className={`${inputCls} font-mono`}
+                                    style={{ ...inputStyle, width: 96, flex: 'none' }}
+                                    data-testid="timer-value-extra"
+                                />
+                            ))}
                             <input
                                 type="text"
                                 value={v.label ?? ''}
                                 onChange={(e) => patchRow(i, { label: e.target.value })}
                                 placeholder={t('cfg.timer.eventValueLabelPh')}
                                 className={inputCls}
-                                style={inputStyle}
+                                style={{ ...inputStyle, minWidth: 96 }}
                             />
                             <button
                                 onClick={() => setIconFor(i)}
@@ -277,13 +333,4 @@ function ValueListBody({
 /** mergeStatesIntoEntries needs a label field on every entry. */
 function withLabel(v: TimerEventValueOption): TimerEventValueOption & { label: string } {
     return { ...v, label: v.label ?? '' };
-}
-
-/** Drops empty optional fields, so the stored entry stays minimal. */
-function clean(v: TimerEventValueOption): TimerEventValueOption {
-    const out: TimerEventValueOption = { value: v.value };
-    if (v.label) out.label = v.label;
-    if (v.icon) out.icon = v.icon;
-    if (v.color) out.color = v.color;
-    return out;
 }

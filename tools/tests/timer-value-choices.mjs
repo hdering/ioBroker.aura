@@ -131,6 +131,56 @@ eq('21,5 matches 21.5 (decimal comma, as the adapter)', V.eventValueAllowed('21,
 eq('find the list entry of a raw value', V.findTimerValueChoice('17.0', list)?.label, 'Eco');
 eq('no entry for an unlisted value', V.findTimerValueChoice('5', list), undefined);
 
+// ── Own values per further target (#1135) ───────────────────────────────────
+const scenes = [
+    { id: 'dim', value: 'true', extraValues: ['10'], label: 'Gedimmt' },
+    { id: 'hell', value: 'true', extraValues: ['60'], label: 'Hell' },
+    { id: 'aus', value: 'false', label: 'Aus' },
+];
+const label = (ev, list = scenes) => V.resolveEventValue(ev, 'true', true, list, null).choice?.label;
+eq('the id tells entries with the same value apart', label({ value: 'true', valueId: 'hell' }), 'Hell');
+eq('an event without id goes by value', label({ value: 'true' }), 'Gedimmt');
+eq('the default is not named after an entry with own values', label({}), undefined);
+eq('a deleted entry does not become another one', label({ value: 'true', valueId: 'weg' }), undefined);
+eq('a plain entry still names the default', label({}, [{ value: 'true', label: 'An' }]), 'An');
+eq(
+    'the entry decides the value, also after an edit',
+    V.resolveEventValue({ value: 'true', valueId: 'x' }, '1', true, [{ id: 'x', value: '7' }], ['7']).raw,
+    '7',
+);
+eq('no choice without allowEventValue', V.resolveEventValue({ value: 'false' }, '1', false, scenes, null).raw, '1');
+let ids = 0;
+const nextId = () => `n${++ids}`;
+eq(
+    'ids are given to every entry once one has own values, kept ones stay',
+    V.withChoiceIds(
+        [
+            { value: 'true', extraValues: ['5'] },
+            { id: 'k', value: 'false' },
+        ],
+        nextId,
+    ).map((c) => c.id),
+    ['n1', 'k'],
+);
+eq('plain lists stay without ids', V.withChoiceIds([{ value: '21' }], nextId), [{ value: '21' }]);
+eq('trailing empty extra values are dropped', V.cleanValueChoice({ value: '1', extraValues: ['', '3', ''] }), {
+    value: '1',
+    extraValues: ['', '3'],
+});
+eq(
+    'removing a target drops its column',
+    V.dropExtraColumn(
+        [
+            { value: '1', extraValues: ['a', 'b'] },
+            { value: '2', extraValues: ['c'] },
+        ],
+        0,
+    ),
+    [{ value: '1', extraValues: ['b'] }, { value: '2' }],
+);
+eq('plain lists are not published', V.publishedValueChoices([{ value: '21', label: 'x' }]), undefined);
+eq('published without label', V.publishedValueChoices(scenes)[1], { id: 'hell', value: 'true', extraValues: ['60'] });
+
 const failed = results.filter((r) => !r.ok);
 for (const r of results) console.log(`${r.ok ? '  ok ' : 'FAIL '} ${r.name}${r.ok ? '' : ` — ${r.detail}`}`);
 console.log(`timer-value-choices: ${results.length - failed.length}/${results.length} passed`);

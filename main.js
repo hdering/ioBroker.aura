@@ -37,6 +37,7 @@ const {
     suppressedByException,
     filterPasses: timerFilterPasses,
     eventBaseValue,
+    eventValueChoice,
     lastDueWrite,
 } = require('./lib/timerException');
 const { handleAuthDiscovery, handleMcpRequest } = require('./lib/mcp/httpEndpoint');
@@ -6908,7 +6909,7 @@ class Aura extends utils.Adapter {
         const values = Array.isArray(payload.extraTargetValues) ? payload.extraTargetValues : [];
         const all = [
             { id: payload.targetDp, delayMs: 0, own: null },
-            ...extras.map((id, i) => ({ id, delayMs: delays[i], own: values[i] })),
+            ...extras.map((id, i) => ({ id, delayMs: delays[i], own: values[i], extraIndex: i })),
         ];
         const seen = new Set();
         const out = [];
@@ -6917,7 +6918,7 @@ class Aura extends utils.Adapter {
             const id = it.id.trim();
             if (seen.has(id)) continue;
             seen.add(id);
-            out.push({ id, delayMs: clampDelay(it.delayMs), own: it.own });
+            out.push({ id, delayMs: clampDelay(it.delayMs), own: it.own, extraIndex: it.extraIndex });
         }
         return out;
     }
@@ -6953,11 +6954,18 @@ class Aura extends utils.Adapter {
     async _writeTarget(widgetId, payload, baseValue, ev, override, source = 'event') {
         const val = override !== undefined ? override : this._parseValue(baseValue);
         const name = ev.label || ev.id;
-        const items = this._timerTargetItems(payload).map(({ id, delayMs, own }) => ({
-            id,
-            delayMs,
-            val: this._timerTargetValue(payload, own, val),
-        }));
+        // The chosen list entry may name a value per further target (#1135). Not when switching
+        // back (override): that always writes the on/off columns.
+        const chosen = override === undefined ? eventValueChoice(ev, payload)?.extraValues : null;
+        const items = this._timerTargetItems(payload).map(({ id, delayMs, own, extraIndex }) => {
+            const raw = extraIndex === undefined ? undefined : chosen?.[extraIndex];
+            const hasRaw = typeof raw === 'string' && raw.trim() !== '';
+            return {
+                id,
+                delayMs,
+                val: hasRaw ? this._parseValue(raw) : this._timerTargetValue(payload, own, val),
+            };
+        });
         const write = async (id, targetVal) => {
             try {
                 await this.setForeignStateAsync(id, targetVal, false);

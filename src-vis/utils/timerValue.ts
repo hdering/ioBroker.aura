@@ -96,7 +96,10 @@ export function mismatchedTimerValue(raws: string[], type: string | undefined): 
 
 /** One entry of the admin's value list for events (#1110). */
 export interface TimerValueChoice {
+    id?: string;
     value: string;
+    /** Own value per further target, index as extraTargetDps (#1135). */
+    extraValues?: string[];
     label?: string;
     icon?: string;
     color?: string;
@@ -114,6 +117,91 @@ export function findTimerValueChoice(
 ): TimerValueChoice | undefined {
     if (!choices?.length || raw == null || raw === '') return undefined;
     return choices.find((c) => sameRawTimerValue(c.value, raw));
+}
+
+/** Whether an entry writes own values to the further targets (#1135). */
+export function hasExtraValues(c: TimerValueChoice): boolean {
+    return !!c.extraValues?.some((v) => typeof v === 'string' && v.trim() !== '');
+}
+
+/**
+ * The list entry an event chose — mirror of lib/timerException.js eventValueChoice (#1135).
+ * The id wins, as several entries may share a value (true + 10, true + 60). An event
+ * without id goes by value; one whose entry was deleted never slips to another entry
+ * that writes different values to the further targets.
+ */
+export function chosenEventValue<C extends TimerValueChoice>(
+    ev: { value?: string; valueId?: string },
+    choices: C[] | undefined,
+): C | undefined {
+    if (!choices?.length || !ev.value) return undefined;
+    const byId = ev.valueId ? choices.find((c) => c.id === ev.valueId && c.value.trim() !== '') : undefined;
+    return (
+        byId ??
+        choices.find(
+            (c) => c.value.trim() !== '' && sameRawTimerValue(c.value, ev.value) && !(ev.valueId && hasExtraValues(c)),
+        )
+    );
+}
+
+/** What an event writes to the main target, and the list entry that describes it (#1135). */
+export function resolveEventValue(
+    ev: { value?: string; valueId?: string },
+    widgetDefault: string | undefined,
+    allowEventValue: boolean,
+    choices: TimerValueChoice[] | undefined,
+    allowed?: string[] | null,
+): { raw: string; choice?: TimerValueChoice } {
+    const own = allowEventValue ? chosenEventValue(ev, choices) : undefined;
+    if (own) return { raw: own.value, choice: own };
+    const raw = effectiveEventValue(ev.value, widgetDefault, allowEventValue, allowed);
+    // The default writes the on/off columns, so an entry with own values does not describe it.
+    return {
+        raw,
+        choice: findTimerValueChoice(
+            raw,
+            choices?.filter((c) => !hasExtraValues(c)),
+        ),
+    };
+}
+
+/** An entry as stored: no empty optional fields, no trailing empty extra values. */
+export function cleanValueChoice<C extends TimerValueChoice>(v: C): TimerValueChoice {
+    const extra = (v.extraValues ?? []).map((x) => x ?? '');
+    while (extra.length && extra[extra.length - 1].trim() === '') extra.pop();
+    return {
+        ...(v.id ? { id: v.id } : {}),
+        value: v.value,
+        ...(extra.length ? { extraValues: extra } : {}),
+        ...(v.label ? { label: v.label } : {}),
+        ...(v.icon ? { icon: v.icon } : {}),
+        ...(v.color ? { color: v.color } : {}),
+    };
+}
+
+/** Once an entry has own values for the further targets, every entry needs an id: values may repeat (#1135). */
+export function withChoiceIds(list: TimerValueChoice[], newId: () => string): TimerValueChoice[] {
+    return list.some(hasExtraValues) ? list.map((c) => (c.id ? c : { id: newId(), ...c })) : list;
+}
+
+/** The list without the column of a removed further target. */
+export function dropExtraColumn(list: TimerValueChoice[] | undefined, index: number): TimerValueChoice[] | undefined {
+    return list?.map((c) => cleanValueChoice({ ...c, extraValues: c.extraValues?.filter((_, i) => i !== index) }));
+}
+
+/** The entries for the adapter — only when one has an id or own values, plain lists go by value. */
+export function publishedValueChoices(
+    list: TimerValueChoice[] | undefined,
+): { id?: string; value: string; extraValues?: string[] }[] | undefined {
+    const out = (list ?? [])
+        .filter((c) => c.value.trim() !== '')
+        .map(cleanValueChoice)
+        .map(({ id, value, extraValues }) => ({
+            ...(id ? { id } : {}),
+            value: value.trim(),
+            ...(extraValues ? { extraValues } : {}),
+        }));
+    return out.some((c) => c.id || c.extraValues) ? out : undefined;
 }
 
 /**

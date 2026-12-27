@@ -25,6 +25,7 @@ const corePath = require.resolve('@iobroker/adapter-core');
 require.cache[corePath] = { id: corePath, filename: corePath, loaded: true, exports: { Adapter: FakeAdapter } };
 
 const createAdapter = require('../main.js');
+const { eventBaseValue } = require('../lib/timerException');
 
 const ALL = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 
@@ -307,6 +308,42 @@ const payload = {
         // Without own values nothing changes.
         delete p.extraTargetValues;
         assert.deepStrictEqual((await fire('21')).brightness, 21);
+    });
+
+    await test('a list entry writes its own value to each further target (#1135)', async () => {
+        const { a, writes } = makeAdapter({});
+        const p = {
+            targetDp: 'x.0.on',
+            value: 'true',
+            allowEventValue: true,
+            allowedEventValues: ['true', 'true', 'false'],
+            extraTargetDps: ['', 'x.0.b', 'x.0.c'],
+            extraTargetValues: [{}, { on: '5', off: '0' }, { on: '1', off: '2' }],
+            eventValueChoices: [
+                { id: 'dim', value: 'true', extraValues: ['', '10'] },
+                { id: 'hell', value: 'true', extraValues: ['', '60', '3'] },
+                { id: 'aus', value: 'false' },
+            ],
+        };
+        const fire = async (ev, invert, payload = p) => {
+            writes.length = 0;
+            const base = eventBaseValue(ev, payload);
+            const override = invert ? a._timerWriteValue(payload, base, true) : undefined;
+            await a._writeTarget('w1', payload, base, { id: 'e', ...ev }, override);
+            return writes.map((w) => w.val);
+        };
+        const dim = { value: 'true', valueId: 'dim' };
+        const hell = { value: 'true', valueId: 'hell' };
+        assert.deepStrictEqual(await fire(dim), [true, 10, 1]);
+        assert.deepStrictEqual(await fire(hell), [true, 60, 3]);
+        assert.deepStrictEqual(await fire({ value: 'false', valueId: 'aus' }), [false, 0, 2]);
+        // The end of a range writes the off values.
+        assert.deepStrictEqual(await fire(hell, true), [false, 0, 2]);
+        // No own value, or a deleted entry: the on/off columns.
+        assert.deepStrictEqual(await fire({}), [true, 5, 1]);
+        assert.deepStrictEqual(await fire({ value: 'true', valueId: 'gone' }), [true, 5, 1]);
+        assert.deepStrictEqual(await fire({ value: 'true' }), [true, 10, 1]);
+        assert.deepStrictEqual(await fire(hell, false, { ...p, allowEventValue: false }), [true, 5, 1]);
     });
 
     console.log(`timer-exception-adapter: ${n} tests passed`);

@@ -19,3 +19,4 @@
 - feat: Weather - new layout "Effects": an animated sky behind the widget that follows the current weather (rain, snow, sunshine, clouds, fog, thunderstorm, moon and stars at night); can be frozen for slow tablets and is also available behind the custom layout
 - fix: Weather - a newly added widget no longer starts with a scrollbar: it is added larger, and the content shrinks to fit its tile
 - fix: Weather - freezing rain, snow showers, snow grains and thunderstorms with hail are named instead of shown as "unknown"
+- feat: Timer - the values to choose from per event have one column per target datapoint, e.g. "Dimmed" = switch `true` + brightness `10` and "Bright" = `true` + `60` (#1135)

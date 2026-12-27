@@ -168,6 +168,7 @@
     "test:adapterstatus-sizes": "node tools/tests/adapterstatus-sizes.mjs",
     "test:menu-header": "node tools/tests/menu-header.mjs",
     "test:timer-extra-targets": "node tools/tests/timer-extra-targets.mjs",
+    "test:timer-target-values": "node tools/tests/timer-target-values.mjs",
     "test:timer-shared-template": "node tools/tests/timer-shared-template.mjs",
     "test:timer-switch-display": "node tools/tests/timer-switch-display.mjs",
     "test:timer-collapsed-status": "node tools/tests/timer-collapsed-status.mjs",

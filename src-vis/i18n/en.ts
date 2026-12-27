@@ -7963,6 +7963,8 @@ export const en: Record<TranslationKey, string> = {
     'cfg.timer.eventValuesIntro':
         'The event dialog offers these values as buttons. Without a list it follows the target datapoint: on/off for a boolean, the states from common.states, a number field with unit for numbers.',
     'cfg.timer.eventValuesNeedTarget': 'Choose a target datapoint first.',
+    'cfg.timer.eventValuesPerTarget':
+        'Each datapoint has its own column; an empty field takes the on or off value of that datapoint. The end of a range always writes the off value.',
     'cfg.timer.eventValuesNoStates': 'The datapoint names no states (common.states) and is not a boolean.',
     'cfg.timer.announceAll': 'all devices',
     'cfg.timer.announceDevice': 'the device the event was saved on',

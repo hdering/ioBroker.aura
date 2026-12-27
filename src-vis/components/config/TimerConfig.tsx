@@ -21,7 +21,13 @@ import { TimerValueListEditor } from './TimerValueListEditor';
 import { TimerTimeZoneHint } from '../widgets/TimerTimeZoneHint';
 import type { AnnouncementOutput } from '../../utils/announcements';
 import { useTimerTargetMetas } from '../../hooks/useTimerTargetMeta';
-import { cleanExtraTargetValues, extraTargetValue, mismatchedTimerValue, timerOnOff } from '../../utils/timerValue';
+import {
+    cleanExtraTargetValues,
+    dropExtraColumn,
+    extraTargetValue,
+    mismatchedTimerValue,
+    timerOnOff,
+} from '../../utils/timerValue';
 
 /** A translation whose <b>…</b> parts render bold. */
 function withBold(text: string): React.ReactNode {
@@ -339,15 +345,17 @@ export function TimerConfig({ config, onConfigChange }: Props) {
             ),
         });
     // Everything the main target can get, to tell values its type does not take.
-    const mainValues = [
-        main.on,
-        ...(allowEventValue ? ((o.eventValues as TimerEventValueOption[] | undefined) ?? []).map((v) => v.value) : []),
-    ];
+    const eventValues = o.eventValues as TimerEventValueOption[] | undefined;
+    const listed = allowEventValue ? (eventValues ?? []).filter((v) => v.value.trim() !== '') : [];
+    const mainValues = [main.on, ...listed.map((v) => v.value)];
     const metas = useTimerTargetMetas([targetDp, ...extraTargetDps].map((id) => id.trim()));
     const mainType = metas[targetDp.trim()]?.type;
     const extraMismatch = (i: number) =>
         mismatchedTimerValue(
-            [...mainValues, main.off].map((raw) => extraTargetValue(ownOf(i), raw, main)),
+            [
+                ...[main.on, main.off].map((raw) => extraTargetValue(ownOf(i), raw, main)),
+                ...listed.map((v) => v.extraValues?.[i]?.trim() || extraTargetValue(ownOf(i), v.value, main)),
+            ],
             metas[extraTargetDps[i].trim()]?.type,
         );
     const removeExtra = (i: number) => {
@@ -358,6 +366,7 @@ export function TimerConfig({ config, onConfigChange }: Props) {
             extraTargetDps: dps.length > 0 ? dps : undefined,
             ...delaysPatch(delays),
             extraTargetValues: cleanExtraTargetValues(values),
+            ...(eventValues ? { eventValues: dropExtraColumn(eventValues, i) } : {}),
         });
     };
     const [staggerStep, setStaggerStep] = useState('2');
@@ -602,9 +611,11 @@ export function TimerConfig({ config, onConfigChange }: Props) {
                         </div>
                         <Unavailable reason={allowEventValue ? undefined : t('cfg.timer.eventValuesFirst')}>
                             <TimerValueListEditor
-                                values={o.eventValues as TimerEventValueOption[] | undefined}
+                                values={eventValues}
                                 free={o.eventValueFree === true}
                                 targetDp={targetDp}
+                                extraTargetDps={extraTargetDps}
+                                extraDefault={(i, raw) => extraTargetValue(ownOf(i), raw, main)}
                                 onChange={(patch) => setOpts(patch)}
                             />
                         </Unavailable>

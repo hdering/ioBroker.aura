@@ -256,6 +256,7 @@ export interface TimerEvent {
     blockFromMin?: number; // filter='blocked': start of blocked window (minutes since 00:00)
     blockToMin?: number; // filter='blocked': end of blocked window
     value?: string; // per-event override — only honored when allowEventValue is on
+    valueId?: string; // id of the chosen eventValues entry (#1135), needed when several entries share a value; the entry then decides what is written
     announce?: string; // text or sound file announced when the event fires ([[id]] = a value); only with allowEventAnnounce (#918)
     announceClients?: string[]; // devices that announce it — set to the device that saved the event; ignored with announceTarget 'all'
     /**
@@ -275,7 +276,9 @@ export interface TimerExtraTargetValue {
 
 /** One value an event may write (#1110) — see TimerWidgetOptions.eventValues. */
 export interface TimerEventValueOption {
+    id?: string; // stable id the event keeps in valueId; needed when two entries share a value, e.g. true + 10 and true + 60 (#1135)
     value: string; // written as the widget value: true/false, number or text
+    extraValues?: string[]; // own value per extraTargetDps index (#1135); empty or missing = the on/off value of that target (extraTargetValues)
     label?: string; // shown instead of the raw value
     icon?: string; // icon on the button and in the event list
     color?: string; // colour of the button and the badge

@@ -8043,6 +8043,8 @@ export const de = {
     'cfg.timer.eventValuesIntro':
         'Diese Werte bietet der Ereignis-Dialog als Knöpfe an. Ohne Liste richtet er sich nach dem Ziel-Datenpunkt: Ein/Aus bei Boolean, die Zustände aus common.states, ein Zahlenfeld mit Einheit bei Zahlen.',
     'cfg.timer.eventValuesNeedTarget': 'Erst einen Ziel-Datenpunkt wählen.',
+    'cfg.timer.eventValuesPerTarget':
+        'Jeder Datenpunkt hat eine eigene Spalte; ein leeres Feld nimmt „Bei Ein“ bzw. „Bei Aus“ des Datenpunkts. Das Ende eines Zeitraums schreibt immer „Bei Aus“.',
     'cfg.timer.eventValuesNoStates': 'Der Datenpunkt nennt keine Zustände (common.states) und ist kein Boolean.',
     'cfg.timer.announceAll': 'allen Geräten',
     'cfg.timer.announceDevice': 'dem Gerät, auf dem das Ereignis gespeichert wurde',

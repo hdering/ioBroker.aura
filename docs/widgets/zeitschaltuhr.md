@@ -79,6 +79,7 @@ Frei plaziert in einer Zellenmatrix. Verfügbare Komponenten: `icon`, `master`, 
 | `value` | `true` | **Bei Ein**: Wert beim Auslösen — genau ein Wert, `true / 5` ginge als Text an alle Ziele |
 | `allowEventValue` | `false` | Anwender setzt pro Ereignis einen eigenen Wert — siehe [Wert pro Ereignis](#wert-pro-ereignis) |
 | `eventValues` | — | **Werte zur Auswahl** („Werte festlegen…“): Wert · Beschriftung · Icon · Farbe; „Aus Datenpunkt übernehmen“ liest `common.states` |
+| `eventValues[].extraValues` | — | Eigener Wert je weiterem Ziel-DP, eine Spalte pro Datenpunkt — siehe [Mehrere Datenpunkte](#mehrere-datenpunkte) |
 | `eventValueFree` | `false` | Zusätzlich freie Eingabe neben der Liste |
 | `reapplyOnStart` | `false` | Beim Adapterstart den Wert schreiben, der laut Plan gerade gilt — siehe [Plan erneut anwenden](#plan-erneut-anwenden) |
 
@@ -309,6 +310,22 @@ Nur mit `allowEventValue`. Leer = `value`.
 | sonst | Ein · Aus + Textfeld |
 
 Mit `eventValues` ohne `eventValueFree` schreibt der Adapter nur gelistete Werte; ein anderer Ereigniswert fällt auf `value` zurück. Die Ereignisliste zeigt Beschriftung, Icon und Farbe des Werts.
+
+#### Mehrere Datenpunkte
+
+Mit weiteren Ziel-DPs hat **Werte zur Auswahl** eine Spalte je Datenpunkt, z. B. Schalter + Helligkeit:
+
+| STATE | brightness | Beschriftung |
+| --- | --- | --- |
+| `true` | `10` | Gedimmt |
+| `true` | `60` | Hell |
+| `false` | `0` | Aus |
+
+| Fall | geschrieben wird |
+| --- | --- |
+| Feld leer | **Bei Ein** bzw. **Bei Aus** des Datenpunkts |
+| Ende eines Zeitraums | immer **Bei Aus** |
+| Eintrag geändert | gilt für alle Ereignisse, die ihn gewählt haben |
 
 ### Wochentage
 

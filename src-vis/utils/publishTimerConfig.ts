@@ -57,6 +57,7 @@ export interface TimerConfigPayload {
     offValue?: string; // widget-level: "off" value, written at the end of a range; unset = the opposite of value (#1135)
     allowEventValue?: boolean; // when true, backend honors per-event ev.value overrides
     allowedEventValues?: string[]; // with allowEventValue: only these per-event values are honored, others fall back to value (#1110)
+    eventValueChoices?: { id?: string; value: string; extraValues?: string[] }[]; // with allowEventValue: list entries that write own values to the further targets, found by ev.valueId (#1135)
     allowEventAnnounce?: boolean; // when true, backend announces ev.announce (#918)
     allowEventConditions?: boolean; // when true, backend checks ev.conditions at the event (#1107)
     announceTarget?: 'device' | 'all'; // device = ev.announceClients, all = every device

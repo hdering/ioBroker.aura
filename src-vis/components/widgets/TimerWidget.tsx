@@ -50,9 +50,10 @@ import { contentPositionClass } from '../../utils/widgetUtils';
 import {
     allowedEventValues,
     classifyTimerValue,
-    effectiveEventValue,
     eventValueInput,
-    findTimerValueChoice,
+    hasExtraValues,
+    publishedValueChoices,
+    resolveEventValue,
     parseTimerValue,
     type TimerValueChoice,
 } from '../../utils/timerValue';
@@ -333,14 +334,14 @@ function ValueBadge({
     raw,
     isRange,
     iconOnly,
-    choices,
+    choice,
     meta,
 }: {
     raw: string;
     isRange?: boolean;
     iconOnly?: boolean;
-    /** The admin's value list (#1110): a listed value shows its label, icon and colour. */
-    choices?: TimerValueChoice[];
+    /** The entry of the admin's value list (#1110): shows its label, icon and colour. */
+    choice?: TimerValueChoice;
     /** The target's unit and states, so "21 °C" or "Komfort" instead of a bare number. */
     meta?: TargetMeta;
 }) {
@@ -348,7 +349,8 @@ function ValueBadge({
     const kind = classifyTimerValue(raw);
     const sz = iconOnly ? 12 : 11;
 
-    if (isRange && kind !== 'other') {
+    // An entry with own values per target is named even here: "Dimmed" and "Bright" are both "on" (#1135).
+    if (isRange && kind !== 'other' && !(choice && hasExtraValues(choice))) {
         return (
             <span className="flex items-center gap-0.5 shrink-0" title={t('timer.rangeSwitches')}>
                 <Power size={sz} style={{ color: 'var(--accent-green)' }} />
@@ -357,7 +359,6 @@ function ValueBadge({
         );
     }
 
-    const choice = findTimerValueChoice(raw, choices);
     if (choice && (choice.label || choice.icon || choice.color)) {
         const color = choice.color || 'var(--text-secondary)';
         const text = choice.label || raw;
@@ -713,6 +714,7 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
             offValue,
             allowEventValue,
             allowedEventValues: allowedValues ?? undefined,
+            eventValueChoices: allowEventValue ? publishedValueChoices(eventValueList) : undefined,
             allowEventAnnounce: allowEventAnnounce || undefined,
             allowEventConditions: allowEventConditions || undefined,
             announceTarget: allowEventAnnounce ? announceTarget : undefined,
@@ -743,6 +745,7 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
         offValue,
         allowEventValue,
         allowedValues,
+        eventValueList,
         allowEventAnnounce,
         allowEventConditions,
         announceTarget,
@@ -1037,8 +1040,13 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
                             </span>
                             {targets.length > 0 && (
                                 <ValueBadge
-                                    raw={effectiveEventValue(ev.value, targetValue, allowEventValue, allowedValues)}
-                                    choices={eventValueList}
+                                    {...resolveEventValue(
+                                        ev,
+                                        targetValue,
+                                        allowEventValue,
+                                        eventValueList,
+                                        allowedValues,
+                                    )}
                                     meta={targetMeta}
                                     isRange={switchesBack(ev)}
                                 />
@@ -1338,8 +1346,7 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
                         {runMarker(ev.id)}
                         {targets.length > 0 && (
                             <ValueBadge
-                                raw={effectiveEventValue(ev.value, targetValue, allowEventValue, allowedValues)}
-                                choices={eventValueList}
+                                {...resolveEventValue(ev, targetValue, allowEventValue, eventValueList, allowedValues)}
                                 meta={targetMeta}
                                 isRange={switchesBack(ev)}
                                 iconOnly
@@ -1466,13 +1473,13 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
                                     {runMarker(ev.id)}
                                     {targets.length > 0 && (
                                         <ValueBadge
-                                            raw={effectiveEventValue(
-                                                ev.value,
+                                            {...resolveEventValue(
+                                                ev,
                                                 targetValue,
                                                 allowEventValue,
+                                                eventValueList,
                                                 allowedValues,
                                             )}
-                                            choices={eventValueList}
                                             meta={targetMeta}
                                             isRange={switchesBack(ev)}
                                             iconOnly

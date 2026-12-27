@@ -28,7 +28,7 @@ import { ClauseList, newClause } from '../config/ConditionEditor';
 import { Unavailable } from '../config/Unavailable';
 import { AuraIcon } from '../common/AuraIcon';
 import { lucidePascalToIconify } from '../../utils/iconifyLoader';
-import { sameRawTimerValue, type EventValueInput } from '../../utils/timerValue';
+import { chosenEventValue, type EventValueInput, type ResolvedValueChoice } from '../../utils/timerValue';
 import { TimerTimeZoneHint } from './TimerTimeZoneHint';
 
 interface Props {
@@ -258,13 +258,14 @@ export function TimerEventModal({
     const themeVars = usePortalThemeVars();
     const dialogZ = useWidgetDialogZ();
     // Without valueInput (older callers) the popup keeps on/off + free text.
-    const choices = valueInput?.choices ?? [
-        { value: 'true', builtin: 'on' as const },
-        { value: 'false', builtin: 'off' as const },
+    const choices: ResolvedValueChoice[] = valueInput?.choices ?? [
+        { value: 'true', builtin: 'on' },
+        { value: 'false', builtin: 'off' },
     ];
+    const chosen = chosenEventValue(event, choices);
     const freeInput = valueInput ? valueInput.free : 'text';
     // On/off + free text is the classic hint; a list or a number field says what it offers.
-    const onOff = choices.length === 2 && choices.every((c) => 'builtin' in c && c.builtin);
+    const onOff = choices.length === 2 && choices.every((c) => c.builtin);
     const valueHintKey: TranslationKey =
         onOff && freeInput !== 'number'
             ? 'timer.valueHint'
@@ -575,7 +576,12 @@ export function TimerEventModal({
                             {choices.length > 0 && (
                                 <div className="flex flex-wrap gap-1.5 mb-1.5" data-testid="timer-value-choices">
                                     {choices.map((c) => {
-                                        const active = sameRawTimerValue(event.value, c.value);
+                                        const active = c === chosen;
+                                        // Everything the entry writes: "true · 10" (#1135).
+                                        const written = [
+                                            c.value,
+                                            ...(c.extraValues ?? []).filter((v) => v.trim()),
+                                        ].join(' · ');
                                         const color =
                                             c.color ||
                                             (c.builtin === 'on'
@@ -593,8 +599,14 @@ export function TimerEventModal({
                                                   : c.label || c.value;
                                         return (
                                             <button
-                                                key={c.value}
-                                                onClick={() => patch({ value: active ? '' : c.value })}
+                                                key={c.id ?? c.value}
+                                                onClick={() =>
+                                                    patch(
+                                                        active
+                                                            ? { value: '', valueId: undefined }
+                                                            : { value: c.value, valueId: c.id },
+                                                    )
+                                                }
                                                 className="flex-1 min-w-[72px] flex items-center justify-center gap-1 px-2 py-1.5 text-[11px] rounded-lg transition-colors"
                                                 style={{
                                                     background: active ? color : 'var(--app-bg)',
@@ -602,8 +614,8 @@ export function TimerEventModal({
                                                     border: `1px solid ${active ? color : 'var(--app-border)'}`,
                                                 }}
                                                 title={
-                                                    c.label && c.label !== c.value
-                                                        ? `${c.label} = ${c.value}`
+                                                    c.label && c.label !== written
+                                                        ? `${c.label} = ${written}`
                                                         : undefined
                                                 }
                                                 aria-pressed={active}
@@ -625,7 +637,7 @@ export function TimerEventModal({
                                         type="number"
                                         inputMode="decimal"
                                         value={event.value ?? ''}
-                                        onChange={(e) => patch({ value: e.target.value })}
+                                        onChange={(e) => patch({ value: e.target.value, valueId: undefined })}
                                         min={valueInput?.min}
                                         max={valueInput?.max}
                                         step={valueInput?.step ?? 'any'}
@@ -649,7 +661,7 @@ export function TimerEventModal({
                                 <input
                                     type="text"
                                     value={event.value ?? ''}
-                                    onChange={(e) => patch({ value: e.target.value })}
+                                    onChange={(e) => patch({ value: e.target.value, valueId: undefined })}
                                     placeholder={
                                         defaultValue
                                             ? tr('timer.defaultValue', { value: defaultValue })

@@ -2795,7 +2795,9 @@ export const WIDGET_OPTION_NOTES = {
         eventValues: {
             description:
                 'Werte, die das Ereignis-Popup je Schaltzeit anbietet (#1110), statt der Automatik aus dem Ziel-DP — z. B. beim Thermostat [{value:"21",label:"Komfort"},{value:"17",label:"Eco"}]. ' +
-                'value = geschriebener Wert (wie value: true/false, Zahl, Text), label/icon/color = Knopf und Badge in der Ereignisliste. Wirkt nur mit allowEventValue.',
+                'value = geschriebener Wert (wie value: true/false, Zahl, Text), label/icon/color = Knopf und Badge in der Ereignisliste. Wirkt nur mit allowEventValue. ' +
+                'Mit extraTargetDps (#1135): extraValues = eigener Wert je weiterem Ziel-DP, gleicher Index — z. B. [{id:"dim",value:"true",extraValues:["10"],label:"Gedimmt"},{id:"hell",value:"true",extraValues:["60"],label:"Hell"},{id:"aus",value:"false",label:"Aus"}]. ' +
+                'Leerer Eintrag = Ein-/Aus-Wert aus extraTargetValues; das Ende eines Zeitraums schreibt immer die Aus-Werte. Teilen sich Einträge denselben value, braucht jeder eine eigene id, und das Ereignis nennt sie: events[] mit value "true" UND valueId "hell".',
         },
         eventValueFree: {
             description:
