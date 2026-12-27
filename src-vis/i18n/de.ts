@@ -7420,6 +7420,10 @@ export const de = {
         'Wird im Popup als {{dp}} übergeben; daraus abgeleitet {{parent}} (Strang), {{parent2}} (eine Ebene höher) und {{name}}. Für Universal-Widgets ohne Datenpunkt hier den DP setzen.',
     'cfg.clickAction.leaveWarning': 'Aura wird verlassen – alle nicht gespeicherten Änderungen gehen verloren.',
     'cfg.clickAction.hideTitle': 'Titel ausblenden',
+    'cfg.clickAction.hideClose': 'Schließen-X ausblenden',
+    'cfg.clickAction.hideCloseHint': 'Schließt dann per Tipp neben das Popup, Esc oder Auto-Schließen.',
+    'cfg.clickAction.hideCloseHintFullscreen':
+        'Im Vollbild gibt es keinen Rand zum Danebentippen: Auto-Schließen setzen oder das Popup über seinen Trigger schließen lassen, sonst bleibt nur Esc.',
     'cfg.clickAction.customTitle': 'Custom Popup-Titel (leer = Widget-Titel)',
     'cfg.clickAction.widgetTitle': 'Widget-Titel',
     'cfg.clickAction.titleHint1': 'u. a. werden ersetzt,',

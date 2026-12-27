@@ -220,6 +220,8 @@ export const KEY_DESCRIPTIONS = {
     rowPopupHeight: 'Höhe des Zeilen-Popups in px.',
     rowPopupFullscreen: 'Zeilen-Popup füllt den ganzen Bildschirm; rowPopupWidth/rowPopupHeight entfallen.',
     rowPopupHideTitle: 'Titelzeile des Zeilen-Popups ausblenden.',
+    rowPopupHideClose:
+        'Schließen-X des Zeilen-Popups ausblenden. Im Vollbild dazu rowPopupAutoCloseSec setzen, sonst schließt nur Esc.',
     rowPopupBackdropDim: 'Abdunklung des Hintergrunds hinter dem Zeilen-Popup, 0–100.',
     rowPopupAutoCloseSec: 'Zeilen-Popup nach so vielen Sekunden schließen. 0 = nie.',
     rowPopupAutoCloseCountdown:

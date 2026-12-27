@@ -35,6 +35,7 @@ Jedes Gerät meldet seinen Zustand in `aura.0.clients.<ID>.idle.active` (`true` 
 | Popup-View | Die Ruhe-Ansicht aus Schritt 2 |
 | Titel ausblenden | An |
 | Vollbild | An — ganzer Bildschirm ohne Rand und Rahmen |
+| Schließen-X ausblenden | An, wenn das X im Bild stört — die nächste Eingabe schließt das Popup trotzdem |
 | Gültig auf Geräten | Optional, z. B. nur das Wandtablet; leer = alle |
 | Nur in Layout / Nur auf Tab | Optional |
 

@@ -2,6 +2,18 @@
 @tailwind components;
 @tailwind utilities;
 
+/* 1 % of the dynamic viewport height. Browsers before Chrome/WebView 108 and Safari 15.4
+ * do not know `dvh` and drop the whole declaration: a fullscreen popup then collapsed to
+ * its content (#1139). Write heights as calc(100 * var(--aura-dvh)), never as `dvh`. */
+:root {
+    --aura-dvh: 1vh;
+}
+@supports (height: 1dvh) {
+    :root {
+        --aura-dvh: 1dvh;
+    }
+}
+
 /* Ensure full-height flex layout works on all mobile browsers */
 html,
 body,

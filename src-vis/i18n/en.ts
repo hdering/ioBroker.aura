@@ -7348,6 +7348,10 @@ export const en: Record<TranslationKey, string> = {
         'Passed to the popup as {{dp}}; derived from it: {{parent}} (branch), {{parent2}} (one level up) and {{name}}. For universal widgets without a datapoint, set the DP here.',
     'cfg.clickAction.leaveWarning': 'Aura will be left – all unsaved changes will be lost.',
     'cfg.clickAction.hideTitle': 'Hide title',
+    'cfg.clickAction.hideClose': 'Hide close X',
+    'cfg.clickAction.hideCloseHint': 'It then closes by a tap beside the popup, Esc or auto-close.',
+    'cfg.clickAction.hideCloseHintFullscreen':
+        'Fullscreen leaves no edge to tap beside: set auto-close or let the trigger close the popup, otherwise only Esc is left.',
     'cfg.clickAction.customTitle': 'Custom popup title (empty = widget title)',
     'cfg.clickAction.widgetTitle': 'Widget title',
     'cfg.clickAction.titleHint1': 'and others are replaced,',

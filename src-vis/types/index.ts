@@ -591,6 +591,7 @@ export interface CellPopupOptions {
     width?: number; // popup width in px; unset = view/global
     height?: number; // popup height in px; unset = view/global
     fullscreen?: boolean; // popup covers the whole screen; width/height are ignored
+    hideClose?: boolean; // hide the close X; the popup then closes by backdrop tap (not in fullscreen), Escape, auto-close or its trigger
     autoCloseSec?: number; // 0 = never close automatically, >0 = seconds; unset = view/global
     autoCloseCountdown?: PopupCountdownPosition; // corner where the seconds until auto-close run down; 'off' = none; unset = view/global
     transparency?: number; // popup transparency in % (0 = opaque)
@@ -741,6 +742,7 @@ export type ClickAction =
 // options.clickAction?: ClickAction
 // options.popupTitle?: string      – override header title in popup
 // options.popupHideTitle?: boolean  – hide the title bar entirely
+// options.popupHideClose?: boolean  – hide the close X (backdrop tap, Escape, auto-close or the trigger still close it)
 // options.popupFullscreen?: boolean – popup covers the whole screen (no margin/corners); width/height are ignored;
 //   a lone widget without content height (iframe, camera, chart …) then fills it edge to edge
 // options.popupShowHistory?: boolean – show history icon in popup header

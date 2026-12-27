@@ -291,6 +291,8 @@ function PopupDialog({ onClose, custom, ...initial }: Props) {
 
     const isIframe = action.kind === 'popup-iframe';
     const hideTitle = !!widget.options?.popupHideTitle;
+    // Without the X: backdrop, Escape, auto-close or the trigger close it (#1139).
+    const hideClose = !!widget.options?.popupHideClose;
     // The heading gets both placeholder layers, exactly like the widgets inside a popup
     // view: `{{parent}}` & co. resolved here against the popup's main datapoint (for a
     // list row that is the clicked row), `[[dp]]` resolved live by DynamicTitle below.
@@ -441,7 +443,7 @@ function PopupDialog({ onClose, custom, ...initial }: Props) {
                         opacity: transparency > 0 ? 1 - transparency / 100 : undefined,
                         visibility: held ? 'hidden' : undefined,
                         ...(fullscreen
-                            ? { width: '100vw', height: '100dvh' }
+                            ? { width: '100vw', height: 'calc(100 * var(--aura-dvh))' }
                             : {
                                   width: isIframe
                                       ? undefined
@@ -452,11 +454,11 @@ function PopupDialog({ onClose, custom, ...initial }: Props) {
                                   maxHeight: isIframe
                                       ? undefined
                                       : customHeight
-                                        ? `min(85dvh, ${customHeight}px)`
-                                        : '85dvh',
+                                        ? `min(calc(85 * var(--aura-dvh)), ${customHeight}px)`
+                                        : 'calc(85 * var(--aura-dvh))',
                                   height:
                                       (sizedView || customFills) && customHeight
-                                          ? `min(85dvh, ${customHeight}px)`
+                                          ? `min(calc(85 * var(--aura-dvh)), ${customHeight}px)`
                                           : undefined,
                               }),
                     }}
@@ -466,21 +468,23 @@ function PopupDialog({ onClose, custom, ...initial }: Props) {
                     onKeyDown={armTimer}
                 >
                     {backgroundImage && <BackgroundImageLayer image={backgroundImage} />}
-                    {/* Close button — always absolute top-right of popup */}
-                    <button
-                        type="button"
-                        onClick={onClose}
-                        title={t('common.close')}
-                        aria-label={t('common.close')}
-                        className="absolute top-2.5 right-2.5 z-20 w-7 h-7 flex items-center justify-center rounded-lg hover:opacity-70 transition-opacity"
-                        style={{
-                            color: 'var(--text-secondary)',
-                            background: 'var(--app-bg)',
-                            border: `1px solid ${DEFAULT_POPUP_BORDER}`,
-                        }}
-                    >
-                        <X size={13} />
-                    </button>
+                    {/* Close button — absolute top-right of popup, unless switched off (#1139) */}
+                    {!hideClose && (
+                        <button
+                            type="button"
+                            onClick={onClose}
+                            title={t('common.close')}
+                            aria-label={t('common.close')}
+                            className="absolute top-2.5 right-2.5 z-20 w-7 h-7 flex items-center justify-center rounded-lg hover:opacity-70 transition-opacity"
+                            style={{
+                                color: 'var(--text-secondary)',
+                                background: 'var(--app-bg)',
+                                border: `1px solid ${DEFAULT_POPUP_BORDER}`,
+                            }}
+                        >
+                            <X size={13} />
+                        </button>
+                    )}
 
                     {countdown && <PopupCountdown position={countdown} deadlineRef={deadlineRef} />}
 

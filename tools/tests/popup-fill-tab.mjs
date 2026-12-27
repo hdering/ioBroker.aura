@@ -175,6 +175,32 @@ check(
     JSON.stringify(embed),
 );
 
+// 8. Browsers without `dvh` (WebView < 108) drop such a declaration: heights go through
+//    --aura-dvh, which falls back to vh there (#1139).
+await open({ popupFullscreen: true }, [image('pw-h', { fillTab: true })]);
+const dialog = () =>
+    page.evaluate(() => {
+        const el = document.querySelector('[data-aura-click-popup] > div');
+        return {
+            height: el.style.height,
+            px: Math.round(el.getBoundingClientRect().height),
+            close: !!el.querySelector(':scope > button'),
+        };
+    });
+const shown = await dialog();
+check(
+    'Vollbild-Höhe läuft über --aura-dvh, nicht über dvh',
+    shown.height.includes('var(--aura-dvh)') && !/\ddvh/.test(shown.height) && near(shown.px, 900),
+    JSON.stringify(shown),
+);
+
+// 9. The close X can be switched off; Escape still closes.
+await open({ popupFullscreen: true, popupHideClose: true }, [image('pw-i', { fillTab: true })]);
+check('Schließen-X: normal da, mit popupHideClose weg', shown.close && !(await dialog()).close);
+await page.keyboard.press('Escape');
+await settle();
+check('ohne X schließt Escape weiterhin', (await page.locator('[data-aura-click-popup]').count()) === 0);
+
 check('keine Seitenfehler', pageErrors.length === 0, pageErrors.join(' | '));
 
 await browser.close();

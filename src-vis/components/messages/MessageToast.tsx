@@ -127,7 +127,7 @@ export function MessageToast({ msg, onClose, embedded }: Props) {
     const body = (() => {
         if (view) {
             return (
-                <div className="max-h-[60dvh] overflow-auto">
+                <div className="max-h-[calc(60*var(--aura-dvh))] overflow-auto">
                     <TabEmbedBody
                         viewId={view.id}
                         triggerWidget={{ ...newTriggerHost(), title: msg.title ?? '', datapoint: msg.dp ?? '' }}
@@ -175,8 +175,8 @@ export function MessageToast({ msg, onClose, embedded }: Props) {
                 width: embedded ? '100%' : `min(calc(100vw - 24px), ${width}px)`,
                 // A given height is a height, not just a ceiling — the field is
                 // labelled "Höhe", so a short message has to grow to fill it.
-                height: !embedded && msg.height ? `min(85dvh, ${msg.height}px)` : undefined,
-                maxHeight: embedded ? undefined : '85dvh',
+                height: !embedded && msg.height ? `min(calc(85 * var(--aura-dvh)), ${msg.height}px)` : undefined,
+                maxHeight: embedded ? undefined : 'calc(85 * var(--aura-dvh))',
             }}
             onPointerEnter={() => setPaused(true)}
             onPointerLeave={() => setPaused(false)}

@@ -189,6 +189,7 @@ export function ClickActionEditor({ config, onConfigChange, popupOnly, hidePopup
     const popupWidth = o.popupWidth as number | undefined;
     const popupHeight = o.popupHeight as number | undefined;
     const popupFullscreen = !!o.popupFullscreen;
+    const popupHideClose = !!o.popupHideClose;
     const popupAutoCloseSec = o.popupAutoCloseSec as number | undefined;
     const popupAutoCloseCountdown = o.popupAutoCloseCountdown as PopupCountdownPosition | undefined;
     const popupTransparency = o.popupTransparency as number | undefined;
@@ -1059,6 +1060,25 @@ export function ClickActionEditor({ config, onConfigChange, popupOnly, hidePopup
                         onChange={(v) => setOpts({ popupFullscreen: v || undefined })}
                         label={t('slideshow.fullscreen')}
                     />
+                    <div>
+                        <Toggle
+                            checked={popupHideClose}
+                            onChange={(v) => setOpts({ popupHideClose: v || undefined })}
+                            label={t('cfg.clickAction.hideClose')}
+                        />
+                        {popupHideClose && (
+                            <p
+                                className="text-[10px] mt-1 leading-tight"
+                                style={{ color: 'var(--text-secondary)', opacity: 0.7 }}
+                            >
+                                {t(
+                                    popupFullscreen
+                                        ? 'cfg.clickAction.hideCloseHintFullscreen'
+                                        : 'cfg.clickAction.hideCloseHint',
+                                )}
+                            </p>
+                        )}
+                    </div>
                     {!popupFullscreen && (
                         <div className="flex gap-2">
                             <div className="flex-1">

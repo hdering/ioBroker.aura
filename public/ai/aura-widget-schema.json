@@ -2618,6 +2618,10 @@
           "type": "boolean",
           "description": "popup covers the whole screen; width/height are ignored"
         },
+        "hideClose": {
+          "type": "boolean",
+          "description": "hide the close X; the popup then closes by backdrop tap (not in fullscreen), Escape, auto-close or its trigger"
+        },
         "autoCloseSec": {
           "type": "number",
           "description": "0 = never close automatically, >0 = seconds; unset = view/global"
@@ -9569,6 +9573,10 @@
         "rowPopupHeight": {
           "type": "number",
           "description": "Höhe des Zeilen-Popups in px."
+        },
+        "rowPopupHideClose": {
+          "type": "boolean",
+          "description": "Schließen-X des Zeilen-Popups ausblenden. Im Vollbild dazu rowPopupAutoCloseSec setzen, sonst schließt nur Esc."
         },
         "rowPopupHideTitle": {
           "type": "boolean",
@@ -18839,6 +18847,10 @@
           "type": "number",
           "description": "Höhe des Zeilen-Popups in px."
         },
+        "rowPopupHideClose": {
+          "type": "boolean",
+          "description": "Schließen-X des Zeilen-Popups ausblenden. Im Vollbild dazu rowPopupAutoCloseSec setzen, sonst schließt nur Esc."
+        },
         "rowPopupHideTitle": {
           "type": "boolean",
           "description": "Titelzeile des Zeilen-Popups ausblenden."
@@ -20489,6 +20501,10 @@
         "rowPopupHeight": {
           "type": "number",
           "description": "Höhe des Zeilen-Popups in px."
+        },
+        "rowPopupHideClose": {
+          "type": "boolean",
+          "description": "Schließen-X des Zeilen-Popups ausblenden. Im Vollbild dazu rowPopupAutoCloseSec setzen, sonst schließt nur Esc."
         },
         "rowPopupHideTitle": {
           "type": "boolean",
@@ -25436,6 +25452,10 @@
         "rowPopupHeight": {
           "type": "number",
           "description": "Höhe des Zeilen-Popups in px."
+        },
+        "rowPopupHideClose": {
+          "type": "boolean",
+          "description": "Schließen-X des Zeilen-Popups ausblenden. Im Vollbild dazu rowPopupAutoCloseSec setzen, sonst schließt nur Esc."
         },
         "rowPopupHideTitle": {
           "type": "boolean",

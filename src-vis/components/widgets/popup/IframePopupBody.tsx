@@ -53,7 +53,11 @@ export function IframePopupBody({ action, width, height, fill, dpId }: Props) {
             ref={boxRef}
             style={{
                 width: fill ? '100%' : width ? `min(calc(100vw - 48px), ${width}px)` : 'min(88vw, 860px)',
-                height: fill ? '100%' : height ? `min(calc(100dvh - 120px), ${height}px)` : 'min(80vh, 680px)',
+                height: fill
+                    ? '100%'
+                    : height
+                      ? `min(calc(100 * var(--aura-dvh) - 120px), ${height}px)`
+                      : 'min(80vh, 680px)',
                 position: 'relative',
             }}
         >
