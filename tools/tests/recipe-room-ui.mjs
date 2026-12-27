@@ -71,7 +71,7 @@ for (const el of await dlg.locator('input[type=checkbox][data-aura-recipe]').all
     }
 }
 check(
-    'dev server: held back templates are offered',
+    'the rooms are offered',
     (await dlg.locator('[data-aura-recipe-toggle-all="rooms"]').count()) === 1,
 );
 await dlg.locator('[data-aura-recipe-toggle-all="rooms"]').click();

@@ -1,6 +1,6 @@
 {
-    "format": 2,
-    "updated": "2026-12-15",
+    "format": 6,
+    "updated": "2026-12-27",
     "recipes": [
         {
             "id": "start",
@@ -2828,7 +2828,7 @@
         },
         {
             "id": "room",
-            "hidden": true,
+            "format": 6,
             "kind": "room",
             "title": {
                 "de": "Räume",
