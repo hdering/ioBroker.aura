@@ -1,5 +1,5 @@
 // Time switch: values per event for several target datapoints (#1135) — the value list
-// has a column per datapoint, entries may share the main value, and the event keeps
+// opens to one field per datapoint, entries may share the main value, and the event keeps
 // which entry it chose.
 //
 //   npm run dev            (or set AURA_BASE)
@@ -48,7 +48,7 @@ async function open(widget) {
     const ctx = await browser.newContext({ viewport: { width: 1200, height: 900 } });
     const page = await ctx.newPage();
     page.on('pageerror', (e) => pageErrors.push(e.message));
-    await page.goto(`${BASE}/?shot=1`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${BASE}/?shot=1`, { waitUntil: 'domcontentloaded', timeout: 90000 });
     await page.waitForFunction(() => !!window.__auraShot?.ready, null, { timeout: 90000 });
     await page.evaluate(
         ([w, objects]) => {
@@ -68,7 +68,9 @@ async function open(widget) {
 }
 
 const editor = async () => {
-    const { page, ctx, options } = await open(timer({ extraTargetDps: ['demo.x.y', 'demo.lampe.brightness'] }));
+    // 15 targets: the fields must stay inside the dialog (they were columns first).
+    const lamps = Array.from({ length: 13 }, (_, i) => `demo.lampe${i + 1}.brightness`);
+    const { page, ctx, options } = await open(timer({ extraTargetDps: ['demo.x.y', ...lamps] }));
     await page.evaluate(() => {
         window.__auraShot.setEditMode(true);
         window.__auraShot.unfoldSections();
@@ -77,24 +79,28 @@ const editor = async () => {
     await page.locator('.aura-edit-chrome button').first().click();
     await page.locator('button:text-is("Bearbeiten")').click();
     await page.locator('button[data-field="eventValues"]').click();
-    const add = page.getByTestId('timer-value-add');
     const row = (i) => page.getByTestId('timer-value-row').nth(i);
+    const field = (i, target) => row(i).getByTestId('timer-value-target').nth(target).locator('input');
     for (const [i, [value, extra, label]] of [
         ['true', '10', 'Gedimmt'],
         ['true', '60', 'Hell'],
         ['false', '', 'Aus'],
     ].entries()) {
-        await add.click();
-        await row(i).locator('input').nth(0).fill(value);
-        if (extra) await row(i).getByTestId('timer-value-extra').nth(1).fill(extra);
-        await row(i).locator('input').nth(3).fill(label);
+        await page.getByTestId('timer-value-add').click();
+        if (i === 0) same('editor: a new entry without value says so', await summaries(page), ['Wert fehlt']);
+        await field(i, 0).fill(value);
+        if (extra) await field(i, 2).fill(extra);
+        await row(i).getByTestId('timer-value-label').fill(label);
     }
     await page.waitForTimeout(300);
-    same(
-        'editor: one column per further datapoint',
-        await page.getByTestId('timer-value-extra-title').allInnerTexts(),
-        ['y', 'brightness'],
-    );
+    const open1 = page.getByTestId('timer-value-targets');
+    check('editor: one entry open at a time', (await open1.count()) === 1);
+    check('editor: a line per datapoint', (await page.getByTestId('timer-value-target').count()) === 15);
+    same('editor: folded entries say what they write', await summaries(page), [
+        'true · 1 eigener Wert',
+        'true · 1 eigener Wert',
+        'false',
+    ]);
     const list = (await options()).eventValues;
     same(
         'editor: own values stored at the index of their datapoint',
@@ -106,17 +112,35 @@ const editor = async () => {
         ],
     );
     check('editor: every entry has its own id', new Set(list.map((v) => v.id).filter(Boolean)).size === 3);
+    await row(1).getByTestId('timer-value-toggle').click();
+    same(
+        'editor: an empty field shows what the datapoint gets',
+        [await field(1, 1).getAttribute('placeholder'), await field(1, 2).inputValue()],
+        ['5', '60'],
+    );
+    await row(1).locator('button[aria-label="Nach oben"]').click();
+    check('editor: a moved entry stays open', (await field(0, 2).inputValue()) === '60');
+    const overflow = await page
+        .getByTestId('timer-value-row')
+        .first()
+        .evaluate((el) => {
+            for (let p = el; p; p = p.parentElement)
+                if (p.scrollWidth > p.clientWidth + 1) return p.className || p.tagName;
+            return '';
+        });
+    check('editor: no sideways scrolling with 15 datapoints', overflow === '', overflow);
     await page.screenshot({ path: 'tools/tests/out/timer-target-values-editor.png' });
     await page.keyboard.press('Escape');
     await page.locator('button[title="Datenpunkt entfernen"]').first().click();
     await page.waitForTimeout(300);
     same(
-        'editor: removing a datapoint drops its column',
+        'editor: removing a datapoint drops its value',
         (await options()).eventValues.map((v) => v.extraValues ?? null),
-        [['10'], ['60'], null],
+        [['60'], ['10'], null],
     );
     await ctx.close();
 };
+const summaries = async (page) => (await page.getByTestId('timer-value-summary').allInnerTexts()).map((s) => s.trim());
 
 const popup = async () => {
     const { page, ctx, options } = await open(
