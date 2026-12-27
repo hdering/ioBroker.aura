@@ -5,7 +5,9 @@
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="manifest" href="./manifest.webmanifest" />
+    <!-- use-credentials: without it the browser asks for the manifest without cookies and
+         a web adapter with login answers with its login page, so no app install (#1140) -->
+    <link rel="manifest" href="./manifest.webmanifest" crossorigin="use-credentials" />
     <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -76,7 +78,7 @@
         }
       } catch (e) {}
     </script>
-    <script type="module" crossorigin src="./assets/index-CNR9oTXd.js"></script>
+    <script type="module" crossorigin src="./assets/index-C6GYL_7G.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/react-okGu5lkI.js">
     <link rel="modulepreload" crossorigin href="./assets/react-dom-DrD5giaT.js">
     <link rel="modulepreload" crossorigin href="./assets/router-CZ0wQQY5.js">
