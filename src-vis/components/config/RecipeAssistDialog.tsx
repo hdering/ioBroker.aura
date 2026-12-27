@@ -33,7 +33,7 @@ import {
 } from 'lucide-react';
 import { useT, type TranslationKey } from '../../i18n';
 import { useConfigStore } from '../../store/configStore';
-import { useDashboardStore } from '../../store/dashboardStore';
+import { useDashboardStore, type RecipePageChange } from '../../store/dashboardStore';
 import { useGroupDefsStore } from '../../store/groupDefsStore';
 import { withSuppressedDirty } from '../../store/persistManager';
 import { useEffectiveSettings } from '../../hooks/useEffectiveSettings';
@@ -60,20 +60,32 @@ import { instantiatePreset, commitPresetGroupDefs } from '../../utils/widgetExpo
 import type { WidgetConfig } from '../../types';
 import recipesJson from '../../data/dashboardRecipes.json';
 import { loadRecipes, readSeenRecipes, recipeNews, type RecipeSourceResult } from '../../utils/recipeSource';
-import { pageFingerprint, recipeOrigin } from '../../utils/recipeOrigin';
+import { pageFingerprint, recipeOrigin, recipeRevision } from '../../utils/recipeOrigin';
+import {
+    countWidgetRefs,
+    findRecipeUpdates,
+    keptWidgetIds,
+    updateAnswers,
+    updatePicks,
+    type RecipeUpdate,
+} from '../../utils/recipeUpdate';
+import { remapWidgetRefs } from '../../utils/widgetCopy';
+import { historyGroup } from '../../store/editHistory';
+import { usePopupConfigStore } from '../../store/popupConfigStore';
 import { useRecipeNewsStore } from '../../store/recipeNewsStore';
 import { ConfigModal } from './ConfigModal';
 import { WidgetFrame } from '../layout/WidgetFrame';
 import { RecipeWizardPanel, visibleSteps } from './RecipeWizard';
 import { DatapointPicker } from './DatapointPicker';
 import { PreviewWidgetsContext } from '../../contexts/PreviewWidgetsContext';
-import { AssistCard, AssistHeader, StatusPill } from './AssistUi';
+import { AssistCard, AssistHeader, Segmented, StatusPill } from './AssistUi';
 
 /**
  * "Seiten-Assistent" (#1089): new tabs from dashboard recipes. The user picks recipes
  * (start page, energy, one page per room), sees per slot what was found in ioBroker,
  * settles the ambiguous ones, and gets a live preview of each page in the size the
- * guidelines set. Only new tabs are created; nothing existing is touched.
+ * guidelines set. New pages become new tabs. A page made here earlier is offered again when its
+ * template has a newer version, and replaced only on request (utils/recipeUpdate).
  */
 
 /** The recipes shipped with this build: the fallback, and what shows until the published copy is in. */
@@ -89,11 +101,30 @@ const SCROLLER_PAD = 32;
 const ROOM_CHROME_PX = 80;
 const HEADER_PX = 64;
 
+/** The grid for an existing page: as wide as the pages of its section are. */
+function gridFor(grid: RecipeGrid, u: Pick<RecipeUpdate, 'cols'>): RecipeGrid {
+    return u.cols >= 24 ? { ...grid, cols: u.cols } : grid;
+}
+
 interface PageDef {
     key: string;
     recipe: DashboardRecipe;
     resolved: ResolvedRecipe;
+    /** An existing page built again from a newer template. */
+    update?: PageUpdate;
 }
+
+/** An existing page with a newer template, and what it starts from. */
+interface PageUpdate extends RecipeUpdate {
+    /** The page's own recipe (a room's is made for it). */
+    page: DashboardRecipe;
+    picks: Record<string, string[]>;
+    off: ReadonlySet<string>;
+    answers?: Record<string, Record<string, unknown>>;
+}
+
+/** What happens to an existing page: its widgets are swapped, or the new page goes behind it. */
+type UpdateMode = 'replace' | 'new';
 
 const inputStyle: React.CSSProperties = {
     background: 'var(--app-bg)',
@@ -1030,15 +1061,23 @@ function PageList({
     const t = useT();
     const groups: { key: string; title: string; pages: PageDef[] }[] = [];
     for (const p of pages) {
-        const key = p.recipe.kind === 'room' ? 'rooms' : p.recipe.group ? `group:${p.recipe.group.id}` : 'single';
+        const key = p.update
+            ? 'updates'
+            : p.recipe.kind === 'room'
+              ? 'rooms'
+              : p.recipe.group
+                ? `group:${p.recipe.group.id}`
+                : 'single';
         let g = groups.find((x) => x.key === key);
         if (!g) {
             const title =
-                key === 'rooms'
-                    ? recipeText(p.recipe.title, lang)
-                    : p.recipe.group
-                      ? recipeText(p.recipe.group.title, lang)
-                      : t('recipeAssist.singlePages');
+                key === 'updates'
+                    ? t('recipeAssist.updates')
+                    : key === 'rooms'
+                      ? recipeText(p.recipe.title, lang)
+                      : p.recipe.group
+                        ? recipeText(p.recipe.group.title, lang)
+                        : t('recipeAssist.singlePages');
             g = { key, title, pages: [] };
             groups.push(g);
         }
@@ -1089,7 +1128,7 @@ function PageList({
                                         p.recipe.kind === 'room' ? House : (RECIPE_ICON[p.recipe.id] ?? LayoutGrid);
                                     return <PIcon size={14} className="shrink-0" style={{ opacity: on ? 1 : 0.7 }} />;
                                 })()}
-                                <span className="flex-1 truncate">{page?.name ?? p.key}</span>
+                                <span className="flex-1 truncate">{p.update?.tabName ?? page?.name ?? p.key}</span>
                                 {p.resolved.summary.ambiguous > 0 && (
                                     <CircleHelp
                                         size={12}
@@ -1106,6 +1145,109 @@ function PageList({
                 </div>
             ))}
         </div>
+    );
+}
+
+/** Step 1: pages made here earlier whose template has a newer version. */
+function UpdateList({
+    updates,
+    isOn,
+    toggle,
+    skip,
+}: {
+    updates: PageUpdate[];
+    isOn: (u: PageUpdate) => boolean;
+    toggle: (u: PageUpdate) => void;
+    skip: (u: PageUpdate, on: boolean) => void;
+}) {
+    const t = useT();
+    const [showSkipped, setShowSkipped] = useState(false);
+    const open = updates.filter((u) => !u.skipped);
+    const skipped = updates.filter((u) => u.skipped);
+    if (!updates.length) return null;
+    const row = (u: PageUpdate) => {
+        const Icon = u.recipe.kind === 'room' ? House : (RECIPE_ICON[u.recipe.id] ?? LayoutGrid);
+        return (
+            <div
+                key={u.key}
+                className="flex items-center gap-2 px-2.5 py-1.5 text-xs"
+                style={{ borderTop: '1px solid var(--app-border)', color: 'var(--text-primary)' }}
+                data-aura-recipe-update={u.tabName}
+            >
+                <label className="flex items-center gap-2 flex-1 min-w-0 cursor-pointer">
+                    <input
+                        type="checkbox"
+                        checked={!u.skipped && isOn(u)}
+                        disabled={u.skipped}
+                        onChange={() => toggle(u)}
+                        style={{ accentColor: 'var(--accent)' }}
+                    />
+                    <Icon size={14} className="shrink-0" style={{ color: 'var(--text-secondary)' }} />
+                    <span className="truncate font-medium">{u.tabName}</span>
+                    <span className="truncate" style={{ color: 'var(--text-secondary)' }}>
+                        {u.sectionName}
+                    </span>
+                </label>
+                <StatusPill
+                    tone={u.changed ? 'warn' : 'ok'}
+                    text={t(u.changed ? 'recipeAssist.updChanged' : 'recipeAssist.updUnchanged')}
+                />
+                <button
+                    type="button"
+                    onClick={() => skip(u, !u.skipped)}
+                    className="px-2 py-1 rounded-lg text-[11px] hover:opacity-80"
+                    style={{ color: 'var(--accent)' }}
+                    data-aura-recipe-update-skip
+                >
+                    {t(u.skipped ? 'recipeAssist.updUnskip' : 'recipeAssist.updSkip')}
+                </button>
+            </div>
+        );
+    };
+    return (
+        <section className="w-full flex flex-col gap-2 shrink-0" data-aura-recipe-updates>
+            <div className="flex items-center gap-2.5">
+                <span
+                    className="flex items-center justify-center rounded-lg shrink-0"
+                    style={{
+                        width: 30,
+                        height: 30,
+                        background: 'color-mix(in srgb, var(--accent) 14%, transparent)',
+                        color: 'var(--accent)',
+                    }}
+                >
+                    <RefreshCw size={16} />
+                </span>
+                <div className="min-w-0 flex-1">
+                    <div className="text-sm font-semibold" style={{ color: 'var(--text-primary)' }}>
+                        {t('recipeAssist.updates')}
+                    </div>
+                    <div className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                        {t('recipeAssist.updatesNote')}
+                    </div>
+                </div>
+                {skipped.length > 0 && (
+                    <button
+                        type="button"
+                        onClick={() => setShowSkipped((x) => !x)}
+                        className="text-[11px] px-2 py-1 rounded-lg"
+                        style={{ color: 'var(--text-secondary)' }}
+                        data-aura-recipe-update-skipped
+                    >
+                        {t('recipeAssist.updSkipped', { n: skipped.length })}
+                    </button>
+                )}
+            </div>
+            {(open.length > 0 || showSkipped) && (
+                <div
+                    className="rounded-xl overflow-hidden"
+                    style={{ background: 'var(--app-surface)', border: '1px solid var(--app-border)', marginTop: 0 }}
+                >
+                    {open.map(row)}
+                    {showSkipped && skipped.map(row)}
+                </div>
+            )}
+        </section>
     );
 }
 
@@ -1233,9 +1375,44 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
     const [answers, setAnswers] = useState<Record<string, Record<string, Record<string, unknown>>>>({});
     const [steps, setSteps] = useState<Record<string, number>>({});
     const answersOf = useCallback(
-        (p: { key: string; recipe: DashboardRecipe }) => answers[p.key] ?? p.recipe.wizard?.answers ?? {},
+        (p: { key: string; recipe: DashboardRecipe; update?: PageUpdate }) =>
+            answers[p.key] ?? p.update?.answers ?? p.recipe.wizard?.answers ?? {},
         [answers],
     );
+
+    // ── pages made here earlier whose template has a newer version ──────────────
+    const layout = useDashboardStore((s) => s.layouts.find((l) => l.id === s.activeLayoutId) ?? s.layouts[0]);
+    /** Ticked or not by the user; without: pages nobody edited are ticked. */
+    const [updateOn, setUpdateOn] = useState<Record<string, boolean>>({});
+    const [updateMode, setUpdateMode] = useState<Record<string, UpdateMode>>({});
+    const [viewOld, setViewOld] = useState(false);
+    const isUpdateOn = useCallback((u: RecipeUpdate) => !u.skipped && (updateOn[u.key] ?? !u.changed), [updateOn]);
+    const modeOf = (u: RecipeUpdate): UpdateMode => updateMode[u.key] ?? (u.changed ? 'new' : 'replace');
+    // Offline without a copy the shipped templates may be older than the page: no offer then.
+    const updatesReady = !sourceLoading && source.source !== 'bundled';
+    const updates: PageUpdate[] = useMemo(() => {
+        if (!ctx || !layout || !updatesReady) return [];
+        // The preview keeps its own group defs in the store; the pages' ones are read once here.
+        const defs = useGroupDefsStore.getState().defs;
+        return findRecipeUpdates(layout.sections, RECIPES, defs).flatMap((u) => {
+            const { room } = u.note;
+            if (room && !ctx.rooms.includes(room)) return [];
+            const page = room ? roomRecipeFor(u.recipe, ctx, room) : u.recipe;
+            const picks = updatePicks(page, resolveRecipe(page, ctx, { room }), u.note, ctx);
+            const upd = { ...u, page, picks, off: new Set(u.note.off), answers: updateAnswers(page, u.note) };
+            const built = buildRecipePage(page, resolveRecipe(page, ctx, { room, picks }), ctx, gridFor(grid, u), {
+                lang,
+                off: upd.off,
+                answers: upd.answers ?? page.wizard?.answers,
+            });
+            // Nothing to build, or the new version makes the very same page.
+            if (!built.widgets.length) return [];
+            if (!u.changed && pageFingerprint(built.widgets, built.groupDefs) === u.note.print) return [];
+            return [upd];
+        });
+    }, [ctx, layout, updatesReady, RECIPES, grid, lang]);
+    const offOf = (key: string): ReadonlySet<string> =>
+        slotsOff[key] ?? updates.find((u) => u.key === key)?.off ?? new Set<string>();
 
     const roomRecipe = RECIPES.find((r) => r.kind === 'room');
     const roomPages = useMemo(() => {
@@ -1247,6 +1424,16 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
     const pages: PageDef[] = useMemo(() => {
         if (!ctx) return [];
         const out: PageDef[] = [];
+        for (const u of updates) {
+            if (!isUpdateOn(u)) continue;
+            const chosen = { ...u.picks, ...picks[u.key] };
+            out.push({
+                key: u.key,
+                recipe: u.page,
+                resolved: resolveRecipe(u.page, ctx, { room: u.note.room, picks: chosen }),
+                update: u,
+            });
+        }
         for (const recipe of RECIPES) {
             if (!chosenRecipes.has(recipe.id)) continue;
             if (recipe.kind === 'room') {
@@ -1262,15 +1449,15 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
             }
         }
         return out;
-    }, [ctx, RECIPES, chosenRecipes, roomPages, roomsOff, picks]);
+    }, [ctx, RECIPES, chosenRecipes, roomPages, roomsOff, picks, updates, isUpdateOn]);
 
     const built: Record<string, RecipePage> = useMemo(() => {
         if (!ctx) return {};
         const out: Record<string, RecipePage> = {};
         for (const p of pages)
-            out[p.key] = buildRecipePage(p.recipe, p.resolved, ctx, grid, {
+            out[p.key] = buildRecipePage(p.recipe, p.resolved, ctx, p.update ? gridFor(grid, p.update) : grid, {
                 lang,
-                off: slotsOff[p.key],
+                off: slotsOff[p.key] ?? p.update?.off,
                 answers: answersOf(p),
             });
         return out;
@@ -1281,7 +1468,7 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
 
     const toggleSlot = (key: string, slotId: string) =>
         setSlotsOff((all) => {
-            const n = new Set(all[key] ?? []);
+            const n = new Set(all[key] ?? offOf(key));
             if (n.has(slotId)) n.delete(slotId);
             else n.add(slotId);
             return { ...all, [key]: n };
@@ -1292,7 +1479,7 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
     const chooseMany = (key: string, slotId: string, ids: string[]) => {
         setPicks((all) => ({ ...all, [key]: { ...all[key], [slotId]: ids } }));
         setSlotsOff((all) => {
-            const n = new Set(all[key] ?? []);
+            const n = new Set(all[key] ?? offOf(key));
             if (ids.length) n.delete(slotId);
             else n.add(slotId);
             return { ...all, [key]: n };
@@ -1349,7 +1536,7 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
 
     const setAnswer = (p: PageDef, ansKey: string, patch: Record<string, unknown>) =>
         setAnswers((all) => {
-            const cur = all[p.key] ?? p.recipe.wizard?.answers ?? {};
+            const cur = all[p.key] ?? p.update?.answers ?? p.recipe.wizard?.answers ?? {};
             return { ...all, [p.key]: { ...cur, [ansKey]: { ...cur[ansKey], ...patch } } };
         });
 
@@ -1359,6 +1546,41 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
     const updateTab = useDashboardStore((s) => s.updateTab);
     const updateWidgetInLayoutTab = useDashboardStore((s) => s.updateWidgetInLayoutTab);
     const nonEmpty = pages.filter((p) => built[p.key]?.widgets.length);
+    /** Pages whose widgets are swapped; the others become new tabs. */
+    const updating = nonEmpty.filter((p) => p.update && modeOf(p.update) === 'replace').length;
+
+    /** The existing page as it is, for „Current“, and the click actions elsewhere that would lose their widget. */
+    const { oldPage, lostRefs } = useMemo((): { oldPage?: RecipePage; lostRefs: number } => {
+        const u = active?.update;
+        const old = layout?.sections.find((x) => x.id === u?.sectionId)?.tabs.find((x) => x.id === u?.tabId);
+        if (!u || !old || phase !== 'preview') return { lostRefs: 0 };
+        const { defs } = useGroupDefsStore.getState();
+        const groupDefs = Object.assign(
+            {},
+            ...old.widgets.map((w) => defsOfWidget(w, defs)),
+        ) as RecipePage['groupDefs'];
+        const kept = new Set(keptWidgetIds(old.widgets, activePage?.widgets ?? []).values());
+        const gone = new Set(old.widgets.map((w) => w.id).filter((id) => !kept.has(id)));
+        const elsewhere = [
+            useDashboardStore
+                .getState()
+                .layouts.map((l) => l.sections.map((sec) => sec.tabs.filter((x) => x !== old).map((x) => x.widgets))),
+            Object.entries(defs).filter(([id]) => !groupDefs[id] && !id.startsWith('recipe-preview-')),
+            usePopupConfigStore.getState().views,
+        ];
+        return {
+            oldPage: {
+                name: old.name,
+                widgets: old.widgets,
+                groupDefs,
+                rowsUsed: Math.max(0, ...old.widgets.map((w) => w.gridPos.y + w.gridPos.h)),
+                overflow: false,
+                skipped: [],
+                links: {},
+            },
+            lostRefs: countWidgetRefs(elsewhere, gone),
+        };
+    }, [active, activePage, layout, phase]);
 
     /** The page's widgets with fresh ids (group defs committed), and old id → new id. */
     const instantiate = (page: RecipePage) => {
@@ -1387,15 +1609,73 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
         recipeOrigin(
             RECIPES.find((r) => r.id === p.recipe.id) ?? p.recipe,
             p.resolved,
-            { picks: picks[p.key], off: slotsOff[p.key], answers: answers[p.key] },
+            {
+                // Chosen by the user: now, or when the page was made.
+                picks: { ...Object.fromEntries((p.update?.note.picked ?? []).map((id) => [id, []])), ...picks[p.key] },
+                off: slotsOff[p.key] ?? p.update?.off,
+                answers: answers[p.key] ?? p.update?.answers,
+            },
             pageFingerprint(widgets, useGroupDefsStore.getState().defs),
         );
 
-    const create = () => {
+    /** The chosen updates as store changes; group defs are committed on the way. */
+    const updateChanges = (): RecipePageChange[] =>
+        nonEmpty.flatMap((p, i) => {
+            const u = p.update;
+            const section = layout?.sections.find((sec) => sec.id === u?.sectionId);
+            const old = section?.tabs.find((tab) => tab.id === u?.tabId);
+            if (!u || !layout || !section || !old) return [];
+            const { widgets: made, idMap } = instantiate(built[p.key]);
+            const asNew = modeOf(u) === 'new';
+            const kept = asNew ? new Map<string, string>() : keptWidgetIds(old.widgets, made);
+            // Tiles that open another page of the group: the one in the same section.
+            const target = new Map<string, string>();
+            for (const [id, recipeId] of Object.entries(built[p.key].links)) {
+                const tab = section.tabs.find((x) => x.recipe?.id === recipeId && x.id !== old.id);
+                if (tab) target.set(idMap[id], tab.id);
+            }
+            const linked = made.map((w): WidgetConfig => {
+                const tabId = target.get(w.id);
+                const clickAction = { kind: 'link-tab', layoutId: layout.id, sectionId: section.id, tabId };
+                return {
+                    ...w,
+                    id: kept.get(w.id) ?? w.id,
+                    ...(tabId ? { options: { ...w.options, clickAction } } : {}),
+                };
+            });
+            const widgets = remapWidgetRefs(linked, kept);
+            return [
+                {
+                    sectionId: u.sectionId,
+                    tabId: u.tabId,
+                    widgets,
+                    recipe: originOf(p, widgets),
+                    ...(asNew
+                        ? {
+                              asNew: {
+                                  id: `tab-${Date.now()}-u${i}`,
+                                  name: t('recipeAssist.updSuffix', { name: old.name }),
+                              },
+                          }
+                        : {}),
+                },
+            ];
+        });
+
+    const createPages = () => {
+        const changes = updateChanges();
+        if (layout && changes.length) {
+            const st = useDashboardStore.getState();
+            st.applyRecipePages(layout.id, changes);
+            const [first] = changes;
+            if (nonEmpty.every((p) => p.update))
+                st.setActiveLayoutAndTab(layout.id, first.asNew?.id ?? first.tabId, first.sectionId);
+        }
         // Single pages: new tabs in the section that is open. Groups (Energie) and the rooms:
         // one NEW section each, its tabs in recipe order. Nothing existing is changed.
         const sections = new Map<string, { title: string; icon?: string; pages: PageDef[] }>();
         for (const p of nonEmpty) {
+            if (p.update) continue;
             if (p.recipe.kind === 'room') {
                 const key = `room:${p.recipe.id}`;
                 if (!sections.has(key))
@@ -1442,19 +1722,20 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
             });
             // A tile on the overview opens its detail tab: the ids exist only now.
             const st = useDashboardStore.getState();
-            const layout = st.layouts.find((l) => l.id === st.activeLayoutId);
-            const sectionId = layout?.activeSectionId;
-            if (!layout || !sectionId) continue;
+            const target = st.layouts.find((l) => l.id === st.activeLayoutId);
+            const sectionId = target?.activeSectionId;
+            if (!target || !sectionId) continue;
+            const layoutId = target.id;
             for (const m of made) {
                 for (const [oldId, recipeId] of Object.entries(built[m.p.key].links)) {
-                    const target = made.find((x) => x.p.recipe.id === recipeId && x !== m);
+                    const detail = made.find((x) => x.p.recipe.id === recipeId && x !== m);
                     const widgetId = m.idMap[oldId];
                     const widget = m.widgets.find((w) => w.id === widgetId);
-                    if (!target || !widget) continue;
-                    updateWidgetInLayoutTab(layout.id, m.tabId, widgetId, {
+                    if (!detail || !widget) continue;
+                    updateWidgetInLayoutTab(layoutId, m.tabId, widgetId, {
                         options: {
                             ...widget.options,
-                            clickAction: { kind: 'link-tab', layoutId: layout.id, sectionId, tabId: target.tabId },
+                            clickAction: { kind: 'link-tab', layoutId, sectionId, tabId: detail.tabId },
                         },
                     });
                 }
@@ -1462,7 +1743,7 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
             // Last: the links just set belong to the page as built.
             const tabs = useDashboardStore
                 .getState()
-                .layouts.find((l) => l.id === layout.id)
+                .layouts.find((l) => l.id === layoutId)
                 ?.sections.find((s) => s.id === sectionId)?.tabs;
             for (const m of made) {
                 const tab = tabs?.find((x) => x.id === m.tabId);
@@ -1471,6 +1752,8 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
         }
         onClose();
     };
+    /** One step for undo, however many pages. */
+    const create = () => historyGroup(createPages);
 
     return (
         <ConfigModal
@@ -1517,9 +1800,25 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
                         <PhaseBar phase={phase} canGo={(p) => p === 'choose' || pages.length > 0} onGo={goPhase} />
                         {phase === 'choose' && (
                             <div
-                                className="flex-1 min-h-0 overflow-y-auto p-3 flex justify-center"
+                                className="flex-1 min-h-0 overflow-y-auto p-3 flex flex-col gap-6"
                                 data-aura-recipe-phase="choose"
                             >
+                                <UpdateList
+                                    updates={updates}
+                                    isOn={isUpdateOn}
+                                    toggle={(u) => setUpdateOn((all) => ({ ...all, [u.key]: !isUpdateOn(u) }))}
+                                    skip={(u, on) =>
+                                        layout &&
+                                        useDashboardStore
+                                            .getState()
+                                            .skipRecipeUpdate(
+                                                layout.id,
+                                                u.sectionId,
+                                                u.tabId,
+                                                on ? recipeRevision(u.recipe) : undefined,
+                                            )
+                                    }
+                                />
                                 <RecipePicker
                                     wide
                                     recipes={RECIPES}
@@ -1570,7 +1869,7 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
                                                         ? ` · ${recipeText(active.recipe.group.title, lang)}`
                                                         : ''
                                                 }`}
-                                                name={activePage?.name ?? ''}
+                                                name={active.update?.tabName ?? activePage?.name ?? ''}
                                                 summary={active.resolved.summary}
                                                 wizard={!!active.recipe.wizard}
                                             />
@@ -1664,9 +1963,7 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
                                                                         expect={slotExpectation(slot, t, lang)}
                                                                         many={!!slot.many}
                                                                         result={r}
-                                                                        off={
-                                                                            slotsOff[active.key]?.has(slot.id) ?? false
-                                                                        }
+                                                                        off={offOf(active.key).has(slot.id)}
                                                                         skip={
                                                                             activePage?.skipped.find(
                                                                                 (s) => s.slotId === slot.id,
@@ -1769,7 +2066,7 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
                                                         ? ` · ${recipeText(active.recipe.group.title, lang)}`
                                                         : ''
                                                 }`}
-                                                name={activePage?.name ?? ''}
+                                                name={active.update?.tabName ?? activePage?.name ?? ''}
                                                 summary={active.resolved.summary}
                                                 wizard={!!active.recipe.wizard}
                                                 pills={
@@ -1806,9 +2103,74 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
                                                 }
                                             />
                                         )}
+                                        {active?.update && (
+                                            <div
+                                                className="flex items-center gap-3 flex-wrap rounded-xl px-3 py-2 text-xs shrink-0"
+                                                style={{
+                                                    background: 'var(--app-surface)',
+                                                    border: '1px solid var(--app-border)',
+                                                    color: 'var(--text-secondary)',
+                                                }}
+                                                data-aura-recipe-update-bar
+                                            >
+                                                <Segmented<UpdateMode>
+                                                    value={modeOf(active.update)}
+                                                    onChange={(m) =>
+                                                        setUpdateMode((all) => ({ ...all, [active.key]: m }))
+                                                    }
+                                                    options={[
+                                                        { value: 'replace', label: t('recipeAssist.updReplace') },
+                                                        { value: 'new', label: t('recipeAssist.updAsNew') },
+                                                    ]}
+                                                    attr="data-aura-recipe-update-mode"
+                                                />
+                                                <span className="flex-1 min-w-[200px] flex flex-col gap-0.5">
+                                                    {modeOf(active.update) === 'new' ? (
+                                                        t('recipeAssist.updAsNewHint')
+                                                    ) : (
+                                                        <>
+                                                            <span>{t('recipeAssist.updReplaceHint')}</span>
+                                                            {active.update.changed && (
+                                                                <span
+                                                                    className="flex items-center gap-1 font-medium"
+                                                                    style={{ color: 'var(--accent-red)' }}
+                                                                    data-aura-recipe-update-lose
+                                                                >
+                                                                    <AlertTriangle size={13} />
+                                                                    {t('recipeAssist.updLoseEdits')}
+                                                                </span>
+                                                            )}
+                                                            {lostRefs > 0 && (
+                                                                <span
+                                                                    className="flex items-center gap-1"
+                                                                    style={{ color: 'var(--accent-red)' }}
+                                                                    data-aura-recipe-update-refs
+                                                                >
+                                                                    <AlertTriangle size={13} />
+                                                                    {t('recipeAssist.updLoseRefs', { n: lostRefs })}
+                                                                </span>
+                                                            )}
+                                                        </>
+                                                    )}
+                                                </span>
+                                                <Segmented<'new' | 'old'>
+                                                    value={viewOld ? 'old' : 'new'}
+                                                    onChange={(v) => setViewOld(v === 'old')}
+                                                    options={[
+                                                        { value: 'old', label: t('recipeAssist.updViewOld') },
+                                                        { value: 'new', label: t('recipeAssist.updViewNew') },
+                                                    ]}
+                                                    attr="data-aura-recipe-update-view"
+                                                />
+                                            </div>
+                                        )}
                                         <AssistCard
                                             title={t('recipeAssist.phase.preview')}
-                                            aside={t('recipeAssist.previewHint')}
+                                            aside={t(
+                                                oldPage && viewOld
+                                                    ? 'recipeAssist.updViewOldHint'
+                                                    : 'recipeAssist.previewHint',
+                                            )}
                                             asideGrow
                                             style={{ flex: 1, minHeight: 0 }}
                                             bodyClassName="overflow-auto p-3"
@@ -1833,8 +2195,9 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
                                             ) : (
                                                 activePage && (
                                                     <RecipePagePreview
-                                                        page={activePage}
-                                                        grid={grid}
+                                                        key={oldPage && viewOld ? 'old' : 'new'}
+                                                        page={(viewOld && oldPage) || activePage}
+                                                        grid={active?.update ? gridFor(grid, active.update) : grid}
                                                         fill={!!active?.resolved.room}
                                                     />
                                                 )
@@ -1849,7 +2212,7 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
 
                 <div className="flex items-center gap-2 px-3 py-2" style={{ borderTop: '1px solid var(--app-border)' }}>
                     <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                        {t('recipeAssist.onlyNew')}
+                        {t(pages.some((p) => p.update) ? 'recipeAssist.updOnly' : 'recipeAssist.onlyNew')}
                     </span>
                     <span
                         className="text-xs flex items-center gap-1"
@@ -1894,7 +2257,11 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
                             className="px-3 py-1.5 rounded-lg text-sm font-medium text-white disabled:opacity-40"
                             style={{ background: 'var(--accent)' }}
                         >
-                            {t('recipeAssist.create', { n: nonEmpty.length })}
+                            {!updating
+                                ? t('recipeAssist.create', { n: nonEmpty.length })
+                                : updating === nonEmpty.length
+                                  ? t('recipeAssist.updApply', { n: updating })
+                                  : t('recipeAssist.updApplyBoth', { n: updating, m: nonEmpty.length - updating })}
                         </button>
                     ) : (
                         <button

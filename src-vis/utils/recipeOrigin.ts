@@ -1,8 +1,7 @@
 /**
  * Where a tab made by the page assistant came from (#1089): stored on the tab, so a later
- * version can offer to rebuild the page from a newer template with the same datapoints.
- * Only written so far; the plan for the update itself: pages made before this carry nothing
- * and cannot be recognised.
+ * version can offer to rebuild the page from a newer template with the same datapoints
+ * (utils/recipeUpdate). Pages made before this carry nothing and cannot be recognised.
  */
 import type { WidgetConfig } from '../types';
 import type { DashboardRecipe, ResolvedRecipe } from './dashboardRecipes';
@@ -19,6 +18,7 @@ export interface RecipeOrigin {
     off?: string[]; // slots the user switched off
     answers?: Record<string, Record<string, unknown>>; // what the user entered in the wizard's forms
     print: string; // fingerprint of the widgets as built: a different one now = edited since
+    skip?: string; // template version the user passed over: not offered again
 }
 
 /**

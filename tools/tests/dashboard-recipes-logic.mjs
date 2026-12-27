@@ -32,6 +32,7 @@ await build({
             "export { findPresence } from './src-vis/utils/presenceDetect.ts';",
             "export { mergeRemoteRecipes, loadRecipes, RECIPE_FORMAT, recipeNews, readSeenRecipes, markRecipesSeen } from './src-vis/utils/recipeSource.ts';",
             "export { pageFingerprint, recipeOrigin, recipeRevision } from './src-vis/utils/recipeOrigin.ts';",
+            "export { countWidgetRefs, findRecipeUpdates, keptWidgetIds, updateAnswers, updatePicks } from './src-vis/utils/recipeUpdate.ts';",
             "export { buildRecipePage, roomLabel, shortName } from './src-vis/utils/recipeWidgets.ts';",
             "export { default as recipes } from './src-vis/data/dashboardRecipes.json';",
         ].join('\n'),
@@ -934,6 +935,134 @@ console.log('room page: status band and lists');
         'another grid: fits it as well',
         [tight(build('Wohnen', [], coarse)), build('Wohnen', [], coarse).rowsUsed],
         [true, 24],
+    );
+}
+
+console.log('updating a page from a newer template');
+{
+    const widget = (id, title, extra = {}) => ({
+        id,
+        type: 'value',
+        title,
+        datapoint: '',
+        gridPos: { x: 0, y: 0, w: 30, h: 2 },
+        ...extra,
+    });
+    const recipe = { id: 'a', title: 'A', kind: 'topic', sections: [] };
+    const rev = R.recipeRevision(recipe);
+    const widgets = [widget('w1', 'One')];
+    const note = { id: 'a', rev: 'old', made: '2026-12-27', slots: {}, print: R.pageFingerprint(widgets, {}) };
+    const tab = (id, patch = {}) => ({ id, name: id, widgets, recipe: note, ...patch });
+    const found = R.findRecipeUpdates(
+        [
+            {
+                id: 's',
+                name: 'S',
+                tabs: [
+                    tab('stale'),
+                    tab('edited', { widgets: [widget('w1', 'Mine')] }),
+                    tab('current', { recipe: { ...note, rev } }),
+                    tab('skipped', { recipe: { ...note, skip: rev } }),
+                    tab('skippedOlder', { recipe: { ...note, skip: 'older' } }),
+                    tab('byHand', { recipe: undefined }),
+                    tab('withdrawn', { recipe: { ...note, id: 'gone' } }),
+                    tab('locked', { pinProtected: true }),
+                ],
+            },
+        ],
+        [recipe],
+        {},
+    );
+    eq(
+        'offered: older version only',
+        found.map((u) => [u.tabId, u.changed, u.skipped]),
+        [
+            ['stale', false, false],
+            ['edited', true, false],
+            ['skipped', false, true],
+            ['skippedOlder', false, false],
+        ],
+    );
+    eq('columns of the section', found[0].cols, 30);
+
+    const slot = (id, patch = {}) => ({ id, label: id, widget: 'value', need: {}, ...patch });
+    const page = {
+        ...recipe,
+        sections: [
+            {
+                id: 'x',
+                title: 'x',
+                slots: [
+                    slot('one'),
+                    slot('gone'),
+                    slot('all', { many: true }),
+                    slot('mine', { many: true }),
+                    slot('twin', { same: 'one' }),
+                    slot('fresh'),
+                ],
+            },
+        ],
+    };
+    const res = (slotId, ...chosen) => ({
+        slotId,
+        status: 'found',
+        chosen,
+        candidates: chosen.map((id) => ({ id })),
+        warnings: [],
+    });
+    const now = {
+        recipeId: 'a',
+        sections: [
+            {
+                sectionId: 'x',
+                slots: [
+                    res('one', 'b'),
+                    res('gone', 'c'),
+                    res('all', 'l1', 'l2', 'l3'),
+                    res('mine', 'm1', 'm2'),
+                    res('fresh', 'f'),
+                ],
+            },
+        ],
+        summary: {},
+    };
+    eq(
+        'datapoints: kept while they exist, a whole kind searched again, own choice kept',
+        R.updatePicks(
+            page,
+            now,
+            {
+                ...note,
+                slots: { one: ['a'], gone: ['lost'], all: ['l1', 'l2'], mine: ['m1'], twin: ['a'], old: ['z'] },
+                picked: ['mine'],
+            },
+            { objects: { a: {} }, instances: new Map() },
+        ),
+        { one: ['a'], mine: ['m1'] },
+    );
+    eq(
+        'wizard: own answers over the new presets',
+        R.updateAnswers(
+            { ...recipe, wizard: { steps: [], answers: { p: { price: 1, fee: 2 }, q: { n: 1 } } } },
+            { ...note, answers: { p: { price: 9 } } },
+        ),
+        { p: { price: 9, fee: 2 }, q: { n: 1 } },
+    );
+    const kept = R.keptWidgetIds(
+        [widget('o1', 'One'), widget('o2', 'Old name', { datapoint: 'x.0.a' }), widget('o3', 'Gone')],
+        [widget('n0', 'Added'), widget('n1', 'New name', { datapoint: 'x.0.a' }), widget('n2', 'One')],
+    );
+    eq('the same widget keeps its id', [...kept].sort(), [
+        ['n1', 'o2'],
+        ['n2', 'o1'],
+    ]);
+    eq(
+        'click actions left without their widget',
+        R.countWidgetRefs(
+            [{ options: { clickAction: { widgetId: 'o3' } } }, { list: [{ widgetId: 'o1' }] }],
+            new Set(['o3']),
+        ),
+        1,
     );
 }
 

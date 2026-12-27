@@ -127,8 +127,10 @@ steht `roomPage.ts`. Seit Format 6.
 ## Herkunft einer Seite (`tab.recipe`)
 
 Der Assistent merkt sich am Tab, woraus er entstand (`utils/recipeOrigin.ts`): Vorlage, Raum,
-Stand der Vorlage, Datenpunkte je Slot, Auswahl des Nutzers, Prüfsumme der Widgets. Daraus lässt
-sich die Seite später neu bauen (Plan: `C:\projects\tools\plans\seiten-aktualisieren-aus-vorlage-1089.md`).
+Stand der Vorlage, Datenpunkte je Slot, Auswahl des Nutzers, Prüfsumme der Widgets. Weicht der
+Stand der Vorlage ab, bietet der Assistent die Seite unter „Aktualisierungen“ an (`utils/recipeUpdate.ts`).
+- **Jede inhaltliche Änderung an einem Rezept löst dieses Angebot aus**, sofern die Seite dadurch
+  anders aussieht. Kleinkram bündeln.
 - **Slot-IDs und Rezept-IDs nie umbenennen**: Angelegte Seiten verweisen darauf.
 - Ändert sich nur der Code hinter einer Vorlage (z. B. `roomPage.ts`), bleibt ihr Stand gleich.
   Soll das als neue Fassung zählen, `rev` im Rezept hochzählen.

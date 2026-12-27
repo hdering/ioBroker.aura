@@ -327,6 +327,16 @@ export interface Tab {
     recipe?: RecipeOrigin; // made by the page assistant: template, choices and fingerprint (#1089)
 }
 
+/** One page built again from a newer template (applyRecipePages). */
+export interface RecipePageChange {
+    sectionId: string;
+    tabId: string;
+    widgets: WidgetConfig[];
+    recipe: RecipeOrigin;
+    /** Leave the page alone and put the new one behind it. */
+    asNew?: { id: string; name: string };
+}
+
 /** Where a linked tab takes its content from — tab ids are only unique per section. */
 /**
  * Visibility per ioBroker user (#1091): only the named users and the members of
@@ -603,6 +613,14 @@ interface DashboardState {
     // ── Tab CRUD (on active section of activeLayoutId) ───────────────────────
     addTab: (name: string) => void;
     addTabFromImport: (tabData: Omit<Tab, 'id'>) => void;
+    /**
+     * Pages built again from a newer template (#1089), in any section of `layoutId`: the
+     * widgets replaced (everything else of the tab stays), or with `asNew` a tab of its own
+     * behind the old one, which is then not offered this version again.
+     */
+    applyRecipePages: (layoutId: string, changes: RecipePageChange[]) => void;
+    /** Pass over a template version for one page; `undefined` offers it again. */
+    skipRecipeUpdate: (layoutId: string, sectionId: string, tabId: string, rev: string | undefined) => void;
     removeTab: (id: string) => void;
     renameTab: (id: string, name: string) => void;
     updateTab: (
@@ -1174,10 +1192,53 @@ export const useDashboardStore = create<DashboardState>()(
                 }));
             },
 
+            applyRecipePages: (layoutId, changes) =>
+                set((s) => ({
+                    layouts: patchLayout(s.layouts, layoutId, (l) => ({
+                        ...l,
+                        sections: l.sections.map((sec) => {
+                            let tabs = sec.tabs;
+                            for (const c of changes) {
+                                const at = c.sectionId === sec.id ? tabs.findIndex((tb) => tb.id === c.tabId) : -1;
+                                if (at < 0) continue;
+                                const old = tabs[at];
+                                const { widgets, recipe } = c;
+                                const next: Tab[] = c.asNew
+                                    ? [
+                                          old.recipe ? { ...old, recipe: { ...old.recipe, skip: recipe.rev } } : old,
+                                          {
+                                              id: c.asNew.id,
+                                              name: c.asNew.name,
+                                              slug: uniqueTabSlug(slugify(c.asNew.name), tabs),
+                                              ...(old.icon ? { icon: old.icon } : {}),
+                                              widgets,
+                                              recipe,
+                                          },
+                                      ]
+                                    : [{ ...old, widgets, recipe }];
+                                tabs = [...tabs.slice(0, at), ...next, ...tabs.slice(at + 1)];
+                            }
+                            return tabs === sec.tabs ? sec : { ...sec, tabs };
+                        }),
+                    })),
+                })),
+
+            skipRecipeUpdate: (layoutId, sectionId, tabId, rev) =>
+                set((s) => ({
+                    layouts: patchSection(s.layouts, layoutId, sectionId, (sec) => ({
+                        ...sec,
+                        tabs: sec.tabs.map((tb) =>
+                            tb.id === tabId && tb.recipe ? { ...tb, recipe: { ...tb.recipe, skip: rev } } : tb,
+                        ),
+                    })),
+                })),
+
             addTabFromImport: (tabData) => {
-                const id = `tab-${Date.now()}`;
+                let id = `tab-${Date.now()}`;
                 set((s) => ({
                     layouts: patchActiveSection(s, (sec) => {
+                        // Several pages added in one go share the millisecond.
+                        for (let n = 2; sec.tabs.some((tb) => tb.id === id); n++) id = `tab-${Date.now()}-${n}`;
                         const slug = uniqueTabSlug(tabData.slug || slugify(tabData.name), sec.tabs);
                         return { ...sec, tabs: [...sec.tabs, { ...tabData, id, slug }], activeTabId: id };
                     }),
