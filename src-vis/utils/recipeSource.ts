@@ -222,7 +222,7 @@ export interface RecipeNews {
 }
 
 /** FNV-1a over the recipe's JSON: enough to tell „same“ from „changed“. */
-function hashText(s: string): string {
+export function hashText(s: string): string {
     let h = 0x811c9dc5;
     for (let i = 0; i < s.length; i++) {
         h ^= s.charCodeAt(i);

@@ -19,3 +19,4 @@
 - feat: Tab bar and section menu bar - "Hide scroll bar" now also works on tablets, not only on phones (#440)
 - feat: Page assistant - new template "Rooms": one page per room from the rooms and functions in ioBroker, with a status band (temperature, humidity, windows, lights, motion, faults), lists for lights and shutters, thermostat, climate history and media player; the pages fill the screen from a 1280 x 800 tablet upwards and use two columns below that (#1089)
 - feat: Page assistant - no longer marked as beta (#1089)
+- feat: Page assistant - new pages remember the template and the datapoints they were made from, so that a later version can offer to update them; pages created earlier do not have this (#1089)

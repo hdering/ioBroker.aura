@@ -124,6 +124,16 @@ steht `roomPage.ts`. Seit Format 6.
 - Nachmessen: `node tools/tests/room-page-fit.mjs --dump <ordner>` meldet Scrollen und gekürzte
   Texte; `recipe-room-ui.mjs` klickt den Assistenten bis zum Anlegen durch.
 
+## Herkunft einer Seite (`tab.recipe`)
+
+Der Assistent merkt sich am Tab, woraus er entstand (`utils/recipeOrigin.ts`): Vorlage, Raum,
+Stand der Vorlage, Datenpunkte je Slot, Auswahl des Nutzers, Prüfsumme der Widgets. Daraus lässt
+sich die Seite später neu bauen (Plan: `C:\projects\tools\plans\seiten-aktualisieren-aus-vorlage-1089.md`).
+- **Slot-IDs und Rezept-IDs nie umbenennen**: Angelegte Seiten verweisen darauf.
+- Ändert sich nur der Code hinter einer Vorlage (z. B. `roomPage.ts`), bleibt ihr Stand gleich.
+  Soll das als neue Fassung zählen, `rev` im Rezept hochzählen.
+- Die Notiz nennt Datenpunkte. Bei PIN-Tabs gehört sie in den Tresor, nie auf den Stub.
+
 ## Prüfen, bevor veröffentlicht wird
 
 1. `node tools/tests/dashboard-recipes-logic.mjs`: Der Test prüft alle Rezepte der Quelle mit

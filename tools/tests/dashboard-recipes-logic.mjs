@@ -31,6 +31,7 @@ await build({
             "export { periodWindow } from './src-vis/utils/periodWindow.ts';",
             "export { findPresence } from './src-vis/utils/presenceDetect.ts';",
             "export { mergeRemoteRecipes, loadRecipes, RECIPE_FORMAT, recipeNews, readSeenRecipes, markRecipesSeen } from './src-vis/utils/recipeSource.ts';",
+            "export { pageFingerprint, recipeOrigin, recipeRevision } from './src-vis/utils/recipeOrigin.ts';",
             "export { buildRecipePage, roomLabel, shortName } from './src-vis/utils/recipeWidgets.ts';",
             "export { default as recipes } from './src-vis/data/dashboardRecipes.json';",
         ].join('\n'),
@@ -861,6 +862,64 @@ console.log('room page: status band and lists');
         build('WC', ['temperature', 'humidity', 'windows', 'alerts', 'lights', 'heating', 'chart']).widgets.length,
         0,
     );
+    // The note on the tab is enough to build the same page again.
+    const print = (p) => R.pageFingerprint(p.widgets, p.groupDefs);
+    const rebuilt = (recipe, resolved, page, choice = {}) => {
+        const o = JSON.parse(JSON.stringify(R.recipeOrigin(roomRecipe, resolved, choice, print(page))));
+        const again = R.resolveRecipe(recipe, c, { room: o.room, picks: o.slots });
+        return [o, R.buildRecipePage(recipe, again, c, G, { off: new Set(o.off ?? []) })];
+    };
+    for (const room of c.rooms) {
+        const rec = R.roomRecipeFor(roomRecipe, c, room);
+        const [o, page] = rebuilt(rec, R.resolveRecipe(rec, c, { room }), build(room));
+        eq(
+            `${room}: rebuilt from its note, the same page`,
+            [o.id, o.room, print(page) === o.print],
+            ['room', room, true],
+        );
+    }
+    {
+        const rec = R.roomRecipeFor(roomRecipe, c, 'Wohnen');
+        const picks = { lights: ['x.0.WohnenDecke.1.V'] };
+        const res = R.resolveRecipe(rec, c, { room: 'Wohnen', picks });
+        const off = new Set(['chart']);
+        const page = R.buildRecipePage(rec, res, c, G, { off });
+        const [o, again] = rebuilt(rec, res, page, { picks, off });
+        eq('note: the choices of the user', [o.slots.lights, o.picked, o.off], [picks.lights, ['lights'], ['chart']]);
+        eq('rebuilt with the choices of the user', print(again) === o.print, true);
+        const copy = JSON.parse(JSON.stringify(page));
+        copy.widgets.forEach((w) => (w.id = `copy-${w.id}`));
+        eq('fingerprint: fresh ids are no change', print(copy) === o.print, true);
+        copy.widgets[0].title = 'Mine';
+        eq('fingerprint: an edited widget is one', print(copy) === o.print, false);
+        const group = (n) => ({ g: [{ id: `c${n}`, type: 'value', title: 'A', options: {} }] });
+        const host = [{ id: 'h', type: 'group', title: '', options: { defId: 'g' } }];
+        eq(
+            'fingerprint: group children, ids aside',
+            R.pageFingerprint(host, group(1)) === R.pageFingerprint(host, group(2)),
+            true,
+        );
+        const other = group(1);
+        other.g[0].title = 'B';
+        eq(
+            'fingerprint: an edited child is a change',
+            R.pageFingerprint(host, group(1)) === R.pageFingerprint(host, other),
+            false,
+        );
+        const published = R.mergeRemoteRecipes({ recipes: R.recipes }, []).recipes;
+        eq(
+            'template fingerprint: shipped = published copy',
+            published
+                .filter((r) => R.recipeRevision(r) !== R.recipeRevision(R.recipes.find((x) => x.id === r.id)))
+                .map((r) => r.id),
+            [],
+        );
+        eq(
+            'template fingerprint: a changed one differs',
+            R.recipeRevision({ ...roomRecipe, icon: 'X' }) === R.recipeRevision(roomRecipe),
+            false,
+        );
+    }
     const coarse = {
         cols: 62,
         rows: 22,

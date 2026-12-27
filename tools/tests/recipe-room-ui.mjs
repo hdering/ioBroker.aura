@@ -34,6 +34,8 @@ const check = (name, ok, detail = '') => {
 
 const browser = await chromium.launch();
 const page = await (await browser.newContext({ viewport: { width: 2000, height: 1200 } })).newPage();
+// The checks look modules up by their loaded URL; the browser keeps 250 entries otherwise.
+await page.addInitScript(() => performance.setResourceTimingBufferSize(5000));
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 const tab = { id: 't', name: 'Start', slug: 'start', widgets: [] };
@@ -70,10 +72,7 @@ for (const el of await dlg.locator('input[type=checkbox][data-aura-recipe]').all
         await el.click();
     }
 }
-check(
-    'the rooms are offered',
-    (await dlg.locator('[data-aura-recipe-toggle-all="rooms"]').count()) === 1,
-);
+check('the rooms are offered', (await dlg.locator('[data-aura-recipe-toggle-all="rooms"]').count()) === 1);
 await dlg.locator('[data-aura-recipe-toggle-all="rooms"]').click();
 await dlg.locator('[data-aura-recipe-next]').click();
 check('no choice of layouts any more', (await dlg.locator('[data-aura-room-layout]').count()) === 0);
@@ -105,6 +104,42 @@ check(
         JSON.stringify({ gridWidthMode: 'fluid', gridHeightMode: 'fill', tabletBreakpoint: 1280, tabletCols: 2 }),
     JSON.stringify(made[1]?.settings),
 );
+// Every page carries its note, and showing the page in the editor does not count as an edit.
+for (const name of ['Oscar', 'Wohnzimmer', 'GaesteWC']) {
+    await page.evaluate(async (name) => {
+        const url = performance.getEntriesByType('resource').find((r) => /store\/dashboardStore\.ts/.test(r.name)).name;
+        const { useDashboardStore } = await import(/* @vite-ignore */ url);
+        const st = useDashboardStore.getState();
+        const sec = st.layouts[0].sections[1];
+        st.setActiveLayoutAndTab(st.layouts[0].id, sec.tabs.find((x) => x.name === name).id, sec.id);
+    }, name);
+    await page.waitForTimeout(2000);
+}
+const notes = await page.evaluate(async () => {
+    const at = (re) => performance.getEntriesByType('resource').find((r) => re.test(r.name)).name;
+    const { useDashboardStore } = await import(/* @vite-ignore */ at(/store\/dashboardStore\.ts/));
+    const { useGroupDefsStore } = await import(/* @vite-ignore */ at(/store\/groupDefsStore\.ts/));
+    const { pageFingerprint } = await import(/* @vite-ignore */ at(/utils\/recipeOrigin\.ts/));
+    const { defs } = useGroupDefsStore.getState();
+    return useDashboardStore.getState().layouts[0].sections[1].tabs.map((x) => ({
+        name: x.name,
+        room: x.recipe?.room,
+        rev: x.recipe?.rev,
+        same: x.recipe?.print === pageFingerprint(x.widgets, defs),
+        bytes: JSON.stringify(x.recipe ?? {}).length,
+    }));
+});
+check(
+    'every page notes its room and template',
+    notes.every((n) => n.room === n.name && n.rev),
+    JSON.stringify(notes),
+);
+check(
+    'looking at the pages is no edit',
+    notes.every((n) => n.same),
+    JSON.stringify(notes.filter((n) => !n.same)),
+);
+console.log(`       note: ${Math.max(...notes.map((n) => n.bytes))} bytes at most`);
 check('no page errors', !errors.length, errors.slice(0, 3).join(' | '));
 await browser.close();
 process.exit(failed ? 1 : 0);

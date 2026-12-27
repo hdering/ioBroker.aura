@@ -60,6 +60,7 @@ import { instantiatePreset, commitPresetGroupDefs } from '../../utils/widgetExpo
 import type { WidgetConfig } from '../../types';
 import recipesJson from '../../data/dashboardRecipes.json';
 import { loadRecipes, readSeenRecipes, recipeNews, type RecipeSourceResult } from '../../utils/recipeSource';
+import { pageFingerprint, recipeOrigin } from '../../utils/recipeOrigin';
 import { useRecipeNewsStore } from '../../store/recipeNewsStore';
 import { ConfigModal } from './ConfigModal';
 import { WidgetFrame } from '../layout/WidgetFrame';
@@ -1355,6 +1356,7 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
     // ── create the tabs ─────────────────────────────────────────────────────────
     const addTabFromImport = useDashboardStore((s) => s.addTabFromImport);
     const addSectionFromImport = useDashboardStore((s) => s.addSectionFromImport);
+    const updateTab = useDashboardStore((s) => s.updateTab);
     const updateWidgetInLayoutTab = useDashboardStore((s) => s.updateWidgetInLayoutTab);
     const nonEmpty = pages.filter((p) => built[p.key]?.widgets.length);
 
@@ -1380,6 +1382,15 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
         return { widgets, idMap };
     };
 
+    /** What a later update of the page needs: template, choices, and the widgets as built. */
+    const originOf = (p: PageDef, widgets: WidgetConfig[]) =>
+        recipeOrigin(
+            RECIPES.find((r) => r.id === p.recipe.id) ?? p.recipe,
+            p.resolved,
+            { picks: picks[p.key], off: slotsOff[p.key], answers: answers[p.key] },
+            pageFingerprint(widgets, useGroupDefsStore.getState().defs),
+        );
+
     const create = () => {
         // Single pages: new tabs in the section that is open. Groups (Energie) and the rooms:
         // one NEW section each, its tabs in recipe order. Nothing existing is changed.
@@ -1400,7 +1411,8 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
                     });
                 sections.get(key)!.pages.push(p);
             } else {
-                addTabFromImport({ name: built[p.key].name, slug: '', widgets: instantiate(built[p.key]).widgets });
+                const { widgets } = instantiate(built[p.key]);
+                addTabFromImport({ name: built[p.key].name, slug: '', widgets, recipe: originOf(p, widgets) });
             }
         }
         let seq = 0;
@@ -1446,6 +1458,15 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
                         },
                     });
                 }
+            }
+            // Last: the links just set belong to the page as built.
+            const tabs = useDashboardStore
+                .getState()
+                .layouts.find((l) => l.id === layout.id)
+                ?.sections.find((s) => s.id === sectionId)?.tabs;
+            for (const m of made) {
+                const tab = tabs?.find((x) => x.id === m.tabId);
+                if (tab) updateTab(m.tabId, { recipe: originOf(m.p, tab.widgets) });
             }
         }
         onClose();

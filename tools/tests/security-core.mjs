@@ -506,6 +506,19 @@ const fullConfig = () => ({
     ok(tabOf(open).badgeAggregate.enabled === true, 'and the full decoration is back');
 }
 
+// ── #1089: the page assistant's note names datapoints — vault only ───────────
+{
+    const cfg = fullConfig();
+    const tab = (c) => c.layouts[0].sections[2].tabs[1];
+    tab(cfg).recipe = { id: 'room', slots: { lights: ['hm-rpc.0.X.1.STATE'] } };
+    const { publicConfig, protected: list } = vault.splitDashboard(cfg);
+    ok(tab(publicConfig).recipe === undefined, 'recipe note is not on the public stub');
+    const entry = list.find((x) => x.key === 'tab:sTabLock:tPin');
+    ok(entry.content.recipe.id === 'room', 'recipe note is in the vault');
+    vault.restoreView(publicConfig, 'tab:sTabLock:tPin', entry.content);
+    ok(tab(publicConfig).recipe.id === 'room', 'recipe note is back without the PIN');
+}
+
 // ── Named PINs (codes): one PIN, many views ───────────────────────────────────
 {
     // Migration: a section with its own PIN and a tab linked to it share one PIN.

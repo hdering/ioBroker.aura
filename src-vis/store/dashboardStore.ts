@@ -7,6 +7,7 @@ import { cloneWidget, finishClone, makeIdDeduper, newCloneScope, remapWidgetRefs
 import { migrateTimerStatusItems, withStatusColumnsItems } from '../utils/headerItems';
 import { slugify } from '../utils/slugify';
 import type { WidgetConfig, WidgetCondition, BadgeDef, BadgeAggregate, BackgroundImage } from '../types';
+import type { RecipeOrigin } from '../utils/recipeOrigin';
 import { KEEP_PIN, type PinProtected, type PinRelock } from '../utils/pinLock';
 import type { AllVars } from '../themes';
 import type { SwipeAction } from '../utils/swipeNav';
@@ -323,6 +324,7 @@ export interface Tab {
      * badges are this tab's own; the content and the PIN are the original's.
      */
     link?: TabLink;
+    recipe?: RecipeOrigin; // made by the page assistant: template, choices and fingerprint (#1089)
 }
 
 /** Where a linked tab takes its content from — tab ids are only unique per section. */
@@ -632,6 +634,7 @@ interface DashboardState {
                 | 'backgroundImage'
                 // Re-point a linked tab (#896) at another original.
                 | 'link'
+                | 'recipe'
             >
         >,
     ) => void;
@@ -1073,6 +1076,7 @@ export const useDashboardStore = create<DashboardState>()(
                                             conditions: c.conditions,
                                             badges: c.badges,
                                             badgeAggregate: c.badgeAggregate,
+                                            recipe: c.recipe,
                                             pin: tEntry.open ? undefined : KEEP_PIN,
                                             pinProtected: undefined,
                                             pinLength: undefined,
