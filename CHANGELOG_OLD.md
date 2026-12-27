@@ -1,5 +1,8 @@
 # Changelog (older entries)
 
+## 1.22.6 (2026-12-12)
+- 🌟 **New feature:** Status datapoints - battery can now be read as a voltage (`batteryMode` voltage with a threshold in V), and the lock widget picks up the HomeMatic `OPERATING_VOLTAGE` of an HmIP-DLD ([#1092](https://github.com/hdering/ioBroker.aura/issues/1092))
+
 ## 1.22.5 (2026-12-12)
 - 🐛 **Bug fix:** Door lock - a lock widget that already has its datapoint (e.g. an HmIP-DLD) is detected when its editor opens, instead of staying on the default preset that neither shows the state nor locks ([#1092](https://github.com/hdering/ioBroker.aura/issues/1092))
 

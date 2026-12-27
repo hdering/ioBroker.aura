@@ -171,6 +171,15 @@ So the path of any release is: `-nextN` test build → **Latest** (published, on
 
 _Older releases: see [CHANGELOG_OLD.md](CHANGELOG_OLD.md)._
 
+### 1.28.1 (2026-12-27)
+- 🌟 **New feature:** Timer - a period that follows its condition can be set to "Do not switch back": it then switches every time the condition becomes true, e.g. a forgotten light goes off whenever there was no motion for 2 minutes ([#1134](https://github.com/hdering/ioBroker.aura/issues/1134))
+- 🐛 **Bug fix:** Timer - editing an event while it had switched the light on no longer leaves the light on ([#1134](https://github.com/hdering/ioBroker.aura/issues/1134))
+- 🌟 **New feature:** Energy flow - every node and the house can have their own click action (open a popup, jump to a tab, open a link …)
+- 🐛 **Bug fix:** Panels - slides with an embedded page (iFrame, HTML, camera, eCharts preset) can be swiped away on touch devices, using a narrow strip on the left and right edge ([#288](https://github.com/hdering/ioBroker.aura/issues/288))
+- 🌟 **New feature:** Panels - return to a chosen panel after an adjustable time without interaction ([#288](https://github.com/hdering/ioBroker.aura/issues/288))
+- 🌟 **New feature:** evcc - the charge level of the battery and the vehicles can be shown with up to 2 decimals, in every layout ([#1138](https://github.com/hdering/ioBroker.aura/issues/1138))
+
+
 ### 1.28.0 (2026-12-26)
 - 🌟 **New feature:** Access protection - sections, tabs and widgets can be limited to ioBroker users and groups, kept server-side; choose "PIN only" (as before), "ioBroker users only" or "Both" on the page or in the start assistant. Needs AURA behind the web instance (`/aura/`) with authentication; the web instance has to restart once after the update ([#1091](https://github.com/hdering/ioBroker.aura/issues/1091))
 - 🌟 **New feature:** Access protection - per user or group a start layout and read-only, an overview of everything restricted, locked items optionally shown with a padlock ([#1091](https://github.com/hdering/ioBroker.aura/issues/1091))
@@ -349,10 +358,6 @@ _Older releases: see [CHANGELOG_OLD.md](CHANGELOG_OLD.md)._
 - 🌟 **New feature:** Add device - the feedback for can cover a whole adapter (one section per device kind) and, on request, current values (numbers and true/false only); serial numbers, MAC addresses and names in the datapoint paths are replaced by placeholders, and the text stays below the size of a GitHub comment ([#1098](https://github.com/hdering/ioBroker.aura/issues/1098))
 
 
-### 1.22.6 (2026-12-12)
-- 🌟 **New feature:** Status datapoints - battery can now be read as a voltage (`batteryMode` voltage with a threshold in V), and the lock widget picks up the HomeMatic `OPERATING_VOLTAGE` of an HmIP-DLD ([#1092](https://github.com/hdering/ioBroker.aura/issues/1092))
-
-
 ## License
 
 MIT License
@@ -364,6 +369,7 @@ Permission is hereby granted, free of charge, to any person obtaining a copy of 
 The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
 
 
 
