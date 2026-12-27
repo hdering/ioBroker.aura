@@ -16,6 +16,7 @@ import { Unavailable } from './Unavailable';
 import { getStateDirect } from '../../hooks/useIoBroker';
 import { partActionFromEditorOptions, partActionToEditorOptions, type PartClickAction } from '../../utils/cellPopup';
 import { splitDpRef } from '../../utils/dpRef';
+import { flowParents } from '../../utils/energyFlowLayout';
 import { isPowerState } from '../../utils/powerMeters';
 import type { DatapointEntry } from '../../hooks/useDatapointList';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
@@ -134,7 +135,7 @@ function useFlowT(water: boolean) {
 
 /** Order of the side groups: as one reads the diagram, top to bottom. */
 const SIDE_ORDER: EnergyFlowSide[] = ['top', 'left', 'right', 'bottom'];
-const sideOf = (n: EnergyFlowNode): EnergyFlowSide => n.side ?? ENERGY_FLOW_DEFAULT_SIDE[n.role];
+const ownSide = (n: EnergyFlowNode): EnergyFlowSide => n.side ?? ENERGY_FLOW_DEFAULT_SIDE[n.role];
 
 /** Small house with the one side marked, as the group header's glyph. */
 function SideGlyph({ side }: { side: EnergyFlowSide }) {
@@ -236,16 +237,20 @@ function NodesEditor({
     const t = useFlowT(water);
     const [iconFor, setIconFor] = useState<string | null>(null);
     const [openId, setOpenId] = useState<string | null>(null);
+    const parents = flowParents(value);
+    const kidsOf = (id: string) => value.filter((n) => parents.get(n.id) === id);
     const patch = (id: string, p: Partial<EnergyFlowNode>) =>
         onChange(value.map((n) => (n.id === id ? { ...n, ...p } : n)));
-    /** Order only counts within a side: step past the neighbour on the same side. */
+    /** Nodes that share an order: the same side of the house, or behind the same node. */
+    const placeOf = (n: EnergyFlowNode) => parents.get(n.id) ?? `side:${ownSide(n)}`;
+    /** Order only counts within a place: step past the neighbour there. */
     const move = (id: string, d: -1 | 1) => {
         const i = value.findIndex((n) => n.id === id);
-        const side = sideOf(value[i]);
-        const same = value.map((n, k) => (sideOf(n) === side ? k : -1)).filter((k) => k >= 0);
+        const place = placeOf(value[i]);
+        const same = value.map((n, k) => (placeOf(n) === place ? k : -1)).filter((k) => k >= 0);
         const j = same[same.indexOf(i) + d];
         if (j === undefined) return;
-        // Move past the neighbour only; nodes on other sides keep their places.
+        // Move past the neighbour only; nodes elsewhere keep their places.
         const next = value.filter((_, k) => k !== i);
         next.splice(j, 0, value[i]);
         onChange(next);
@@ -262,9 +267,11 @@ function NodesEditor({
         [t, water],
     );
     const iconBtn = 'w-7 h-7 rounded-md flex items-center justify-center shrink-0 hover:opacity-80 disabled:opacity-25';
-    const groups = SIDE_ORDER.map((side) => ({ side, nodes: value.filter((n) => sideOf(n) === side) })).filter(
-        (g) => g.nodes.length,
-    );
+    const groups = SIDE_ORDER.map((side) => ({
+        side,
+        nodes: value.filter((n) => !parents.has(n.id) && ownSide(n) === side),
+    })).filter((g) => g.nodes.length);
+    const nameOf = (n: EnergyFlowNode) => n.label || t(`energyflow.role.${n.role}`);
 
     const renderNode = (n: EnergyFlowNode, idx: number, count: number) => {
         const Icon = getWidgetIcon(n.icon || (water ? WATER_ROLE_ICON : ROLE_ICON)[n.role], null);
@@ -273,6 +280,8 @@ function NodesEditor({
         const palette = water ? WATER_FLOW_COLOR : ENERGY_FLOW_COLOR;
         const tint = n.color || (water ? palette[n.role === 'grid' ? 'import' : n.role] : ROLE_TINT[n.role]);
         const dp = splitDpRef(n.powerDatapoint).id;
+        const parent = parents.get(n.id);
+        const hasKids = kidsOf(n.id).length > 0;
         return (
             <div
                 key={n.id}
@@ -308,9 +317,13 @@ function NodesEditor({
                         <span className="block text-[11px] truncate" style={labelSty}>
                             {t(`energyflow.role.${n.role}`)}
                             {' · '}
-                            <span className="font-mono" style={dp ? undefined : { color: '#ef4444' }}>
-                                {dp || t('energyflow.noDp')}
-                            </span>
+                            {!dp && hasKids ? (
+                                t('energyflow.sumOfChildren')
+                            ) : (
+                                <span className="font-mono" style={dp ? undefined : { color: '#ef4444' }}>
+                                    {dp || t('energyflow.noDp')}
+                                </span>
+                            )}
                         </span>
                     </button>
                     <button
@@ -335,7 +348,14 @@ function NodesEditor({
                     </button>
                     <button
                         type="button"
-                        onClick={() => onChange(value.filter((x) => x.id !== n.id))}
+                        onClick={() =>
+                            // What hung behind it docks at the house again.
+                            onChange(
+                                value
+                                    .filter((x) => x.id !== n.id)
+                                    .map((x) => (x.parent === n.id ? { ...x, parent: undefined } : x)),
+                            )
+                        }
                         className={`aura-energyflow-node-remove ${iconBtn}`}
                         style={{ color: 'var(--text-secondary)' }}
                         title={t('energyflow.remove')}
@@ -391,35 +411,59 @@ function NodesEditor({
                                 </select>
                             </div>
                             <div>
+                                <Unavailable reason={parent ? t('energyflow.sideFromParent') : null}>
+                                    <label className={labelCls} style={labelSty}>
+                                        {t('energyflow.side')}
+                                    </label>
+                                    <select
+                                        value={n.side ?? ''}
+                                        onChange={(e) =>
+                                            patch(n.id, {
+                                                side: (e.target.value || undefined) as EnergyFlowSide | undefined,
+                                            })
+                                        }
+                                        className={`aura-energyflow-node-side ${inputCls}`}
+                                        style={inputSty}
+                                    >
+                                        <option value="">
+                                            {t('energyflow.sideAuto', {
+                                                side: t(`energyflow.side.${ENERGY_FLOW_DEFAULT_SIDE[n.role]}`),
+                                            })}
+                                        </option>
+                                        {SIDES.map((s) => (
+                                            <option key={s} value={s}>
+                                                {t(`energyflow.side.${s}`)}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </Unavailable>
+                            </div>
+                        </div>
+                        <div>
+                            <Unavailable reason={hasKids ? t('energyflow.parentHasChildren') : null}>
                                 <label className={labelCls} style={labelSty}>
-                                    {t('energyflow.side')}
+                                    {t('energyflow.parent')}
                                 </label>
                                 <select
-                                    value={n.side ?? ''}
-                                    onChange={(e) =>
-                                        patch(n.id, {
-                                            side: (e.target.value || undefined) as EnergyFlowSide | undefined,
-                                        })
-                                    }
-                                    className={`aura-energyflow-node-side ${inputCls}`}
+                                    value={parent ?? ''}
+                                    onChange={(e) => patch(n.id, { parent: e.target.value || undefined })}
+                                    className={`aura-energyflow-node-parent ${inputCls}`}
                                     style={inputSty}
                                 >
-                                    <option value="">
-                                        {t('energyflow.sideAuto', {
-                                            side: t(`energyflow.side.${ENERGY_FLOW_DEFAULT_SIDE[n.role]}`),
-                                        })}
-                                    </option>
-                                    {SIDES.map((s) => (
-                                        <option key={s} value={s}>
-                                            {t(`energyflow.side.${s}`)}
-                                        </option>
-                                    ))}
+                                    <option value="">{t('energyflow.house')}</option>
+                                    {value
+                                        .filter((x) => x.id !== n.id && !parents.has(x.id))
+                                        .map((x) => (
+                                            <option key={x.id} value={x.id}>
+                                                {nameOf(x)}
+                                            </option>
+                                        ))}
                                 </select>
-                            </div>
+                            </Unavailable>
                         </div>
                         <DpField
                             label={t('energyflow.power')}
-                            hint={t(`energyflow.powerHint.${n.role}`)}
+                            hint={hasKids ? t('energyflow.powerHintSum') : t(`energyflow.powerHint.${n.role}`)}
                             optionKey="ef-power"
                             presetFilter={powerOnly}
                             placeholder={t('cfg.cellEditor.eg', { example: 'shelly.0.plug.power' })}
@@ -437,6 +481,17 @@ function NodesEditor({
                             />
                             {t('energyflow.invert')}
                         </label>
+                        <Unavailable reason={hasKids && dp ? null : t('energyflow.restNeeds')}>
+                            <label className="flex items-center gap-2 text-[11px] cursor-pointer" style={labelSty}>
+                                <input
+                                    type="checkbox"
+                                    className="aura-energyflow-node-rest"
+                                    checked={!!n.showRest}
+                                    onChange={(e) => patch(n.id, { showRest: e.target.checked || undefined })}
+                                />
+                                {t('energyflow.showRest')}
+                            </label>
+                        </Unavailable>
                         <div className="aura-energyflow-node-colors flex items-end gap-4">
                             <ColorField
                                 label={t(n.role === 'grid' ? 'energyflow.colorImport' : 'energyflow.color')}
@@ -534,7 +589,22 @@ function NodesEditor({
                         {t(`energyflow.side.${g.side}`)}
                         <span className="font-normal opacity-70">· {g.nodes.length}</span>
                     </div>
-                    {g.nodes.map((n, i) => renderNode(n, i, g.nodes.length))}
+                    {g.nodes.map((n, i) => {
+                        const kids = kidsOf(n.id);
+                        return (
+                            <div key={n.id} className="space-y-1.5">
+                                {renderNode(n, i, g.nodes.length)}
+                                {kids.length > 0 && (
+                                    <div
+                                        className="aura-energyflow-children space-y-1.5 ml-4 pl-2.5"
+                                        style={{ borderLeft: '2px solid var(--app-border)' }}
+                                    >
+                                        {kids.map((c, j) => renderNode(c, j, kids.length))}
+                                    </div>
+                                )}
+                            </div>
+                        );
+                    })}
                 </div>
             ))}
             <button
@@ -575,6 +645,14 @@ export function EnergyFlowConfig({
     const o = config.options ?? {};
     const set = (patch: Record<string, unknown>) => onConfigChange({ ...config, options: { ...o, ...patch } });
     const nodes = (o.nodes as EnergyFlowNode[] | undefined) ?? [];
+    const parents = flowParents(nodes);
+    /** Where a node sits, for the summary: its side, or the node it hangs behind. */
+    const placeLabel = (n: EnergyFlowNode) => {
+        const p = nodes.find((x) => x.id === parents.get(n.id));
+        return p
+            ? t('energyflow.behind', { name: p.label || t(`energyflow.role.${p.role}`) })
+            : t(`energyflow.side.${ownSide(n)}`);
+    };
     const setNodes = (v: EnergyFlowNode[]) => set({ nodes: v.length ? v : undefined });
     const instances = useEnergyInstances();
     const [open, setOpen] = useState(false);
@@ -612,8 +690,7 @@ export function EnergyFlowConfig({
                             <ul className="aura-energyflow-summary space-y-0.5">
                                 {nodes.map((n) => (
                                     <li key={n.id} className="text-[11px] truncate" style={labelSty}>
-                                        {n.label || t(`energyflow.role.${n.role}`)} ·{' '}
-                                        {t(`energyflow.side.${n.side ?? ENERGY_FLOW_DEFAULT_SIDE[n.role]}`)}
+                                        {n.label || t(`energyflow.role.${n.role}`)} · {placeLabel(n)}
                                     </li>
                                 ))}
                             </ul>

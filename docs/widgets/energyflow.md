@@ -15,6 +15,7 @@ Das Haus in der Mitte, rundherum beliebige Knoten – PV, Netz, Speicher, Verbra
 | `role` | `source` · `grid` · `battery` · `consumer` | Richtung: Erzeuger fließen ins Haus, Verbraucher hinaus; Netz positiv = Bezug, Speicher positiv = Entladen |
 | `side` | `top` · `bottom` · `left` · `right` | leer = nach Rolle: Erzeuger oben, Netz rechts, Speicher links, Verbraucher unten |
 | `label`, `icon` | | Name und Icon; leer = nach Rolle |
+| `parent` | Haus · Knoten | „Hängt an“: Knoten sitzt hinter einem anderen, siehe unten |
 | `powerDatapoint` | W/kW | Einheit aus `common.unit`, JSON-Pfad erlaubt (`…status.battery?power`) |
 | `invert` | | Vorzeichen umkehren |
 | `socDatapoint` | % | Ladestand als Ring (Speicher, Fahrzeug) |
@@ -22,6 +23,20 @@ Das Haus in der Mitte, rundherum beliebige Knoten – PV, Netz, Speicher, Verbra
 | `energy2Datapoint` | Wh/kWh | nur Netz (Einspeisung) und Speicher (entladen) |
 | `color` | | Linienfarbe; leer = nach Rolle |
 | `clickAction`, `popup` | | Klick-Aktion des Knotens (Popup, Tab, Link …); aus = Klick-Aktion des Widgets |
+
+## Knoten hinter Knoten
+
+Unterverteilung → Herd, Wechselrichter → PV-Strings: **Hängt an** auf den anderen Knoten stellen.
+
+![](./assets/energyflow/children.png)
+
+| | |
+| --- | --- |
+| Seite | die des Elternknotens, eine Reihe weiter außen |
+| Ebenen | eine |
+| Haus | zählt nur Knoten, die direkt am Haus hängen |
+| Elternknoten ohne `powerDatapoint` | zeigt die Summe der Knoten dahinter |
+| `showRest` | Zeile „Rest“: eigener Wert minus Knoten dahinter |
 
 ## Übernehmen
 

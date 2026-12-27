@@ -1287,8 +1287,10 @@ export interface EnergyFlowNode {
     role: 'source' | 'grid' | 'battery' | 'consumer'; // source (PV …) flows into the house, consumer out of it; grid: positive = import, battery: positive = discharging
     label: string; // name on the chip above the circle
     icon?: string; // icon name; empty = by role (sun, pole, battery, plug)
-    side?: EnergyFlowSide; // empty = by role: source top, grid right, battery left, consumer bottom. Order on a side = order of the list
-    powerDatapoint: string; // power, W or kW (read from common.unit); may carry a JSON path (status.battery?power)
+    side?: EnergyFlowSide; // empty = by role: source top, grid right, battery left, consumer bottom. Order on a side = order of the list. Ignored with parent
+    parent?: string; // id of the node this one hangs behind (sub-distribution -> oven, inverter -> PV string); empty = the house. Drawn one row further out on the parent's side; one level only; does not count towards the house
+    powerDatapoint: string; // power, W or kW (read from common.unit); may carry a JSON path (status.battery?power). Empty on a node others hang behind = sum of those
+    showRest?: boolean; // line "Rest" = own power minus the nodes behind it; needs powerDatapoint and at least one node with parent = this id
     invert?: boolean; // flip the sign of powerDatapoint (a meter that reports the other way round)
     socDatapoint?: string; // state of charge in %, drawn as a ring (battery, vehicle)
     energyDatapoint?: string; // daily energy, Wh or kWh (read from common.unit); grid: import, battery: charged

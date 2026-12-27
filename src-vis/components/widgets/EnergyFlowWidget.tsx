@@ -9,6 +9,7 @@ import { useDashboardStore } from '../../store/dashboardStore';
 import { cellPopupOpts } from '../../utils/cellPopup';
 import type { RowPopupOptions } from '../../utils/rowClickAction';
 import { splitDpRef } from '../../utils/dpRef';
+import { flowParents } from '../../utils/energyFlowLayout';
 import { energyUnitFactor } from '../../utils/energySources';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { EnergyFlowDiagram, type FlowIconKind, type FlowNodeView } from './EnergyFlowDiagram';
@@ -23,6 +24,9 @@ import { formatPower, normalizePowerUnit, parsePower, useCssFontScale, usePowerF
  * Layout `water` (Wasserfluss): the same nodes with flow rates instead of power
  * (l/min, l/h, m³/h — normalised to l/min from common.unit), drawn as pipes;
  * daily values keep their datapoint's unit (l, m³).
+ *
+ * A node can hang behind another one (`parent`): it does not count towards the
+ * house, and a parent without a datapoint shows the sum of what hangs behind it.
  */
 
 export const ENERGY_FLOW_DEFAULT_SIDE: Record<EnergyFlowNode['role'], EnergyFlowSide> = {
@@ -123,7 +127,12 @@ export function EnergyFlowWidget({ config }: WidgetProps) {
     const palette = water ? WATER_FLOW_COLOR : ENERGY_FLOW_COLOR;
     const roleLabel = (role: EnergyFlowNode['role']) =>
         t(water ? `energyflow.water.role.${role}` : `energyflow.role.${role}`);
-    const nodes = ((o.nodes as EnergyFlowNode[] | undefined) ?? []).filter((n) => trimRef(n.powerDatapoint));
+    const allNodes = (o.nodes as EnergyFlowNode[] | undefined) ?? [];
+    const parents = flowParents(allNodes);
+    // Shown: nodes with a datapoint, and those without one that others hang behind.
+    const measured = allNodes.filter((n) => trimRef(n.powerDatapoint));
+    const withKids = new Set(measured.map((n) => parents.get(n.id)));
+    const nodes = allNodes.filter((n) => trimRef(n.powerDatapoint) || withKids.has(n.id));
     const unit = normalizePowerUnit(o.powerUnit);
     const flowUnit = ((o.flowUnit as WaterFlowUnit | undefined) ?? 'l/min') as WaterFlowUnit;
     const fmt = (v: number) => (water ? formatFlow(v, flowUnit) : formatPower(v, unit));
@@ -172,15 +181,36 @@ export function EnergyFlowWidget({ config }: WidgetProps) {
         return [label ? `${label} ${text}` : text];
     };
 
+    const byId = new Map(allNodes.map((n) => [n.id, n]));
+    const ownPower = (n: EnergyFlowNode) => (power(trimRef(n.powerDatapoint)) ?? 0) * (n.invert ? -1 : 1);
+    /** What a measured node sends towards the house; negative = takes from it. */
+    const towardsHouse = (n: EnergyFlowNode) => {
+        const p = ownPower(n);
+        return n.role === 'consumer' ? -Math.max(0, p) : n.role === 'source' ? Math.max(0, p) : p;
+    };
+    const kidsTowardsHouse = (n: EnergyFlowNode) =>
+        measured.filter((c) => parents.get(c.id) === n.id).reduce((sum, c) => sum + towardsHouse(c), 0);
+    /** „Rest“: what the node measures beyond the nodes behind it. */
+    const restLine = (n: EnergyFlowNode): string[] => {
+        if (!n.showRest || !withKids.has(n.id) || power(trimRef(n.powerDatapoint)) == null) return [];
+        const own = towardsHouse(n);
+        const sign = n.role === 'consumer' || own < 0 ? -1 : 1;
+        // Meters do not report at the same moment: a small negative rest is noise.
+        return [`${t('energyflow.rest')} ${fmt(Math.max(0, sign * (own - kidsTowardsHouse(n))))}`];
+    };
+
     let inflow = 0;
     const views: FlowNodeView[] = nodes.map((n) => {
-        const p = (power(trimRef(n.powerDatapoint)) ?? 0) * (n.invert ? -1 : 1);
+        const parent = parents.get(n.id);
+        const anchor = (parent && byId.get(parent)) || n;
+        const p = ownPower(n);
         const socRaw = trimRef(n.socDatapoint) ? parsePower(states[trimRef(n.socDatapoint)]?.val) : null;
         const soc = socRaw != null && Number.isFinite(socRaw) ? socRaw : null;
         const label = n.label || roleLabel(n.role);
         const base = {
             key: n.id,
-            side: n.side ?? ENERGY_FLOW_DEFAULT_SIDE[n.role],
+            parent,
+            side: anchor.side ?? ENERGY_FLOW_DEFAULT_SIDE[anchor.role],
             label,
             icon: (water ? WATER_ICON : ROLE_ICON)[n.role],
             customIcon: n.icon || undefined,
@@ -197,10 +227,28 @@ export function EnergyFlowWidget({ config }: WidgetProps) {
                   )
                 : undefined,
         };
-        const socLine = soc != null ? [`${Math.round(soc)} %`] : [];
+        const socLine = [...(soc != null ? [`${Math.round(soc)} %`] : []), ...restLine(n)];
+        if (!trimRef(n.powerDatapoint)) {
+            // No meter of its own: the sum behind it, in whichever direction it flows.
+            const sum = kidsTowardsHouse(n);
+            if (n.role !== 'consumer' || sum > 0) inflow += sum;
+            return {
+                ...base,
+                power: Math.abs(sum),
+                dir: sum > 0 ? 'in' : sum < 0 ? 'out' : 'none',
+                color:
+                    n.role === 'grid'
+                        ? sum < 0
+                            ? n.colorExport || palette.export
+                            : n.color || palette.import
+                        : n.color || palette[n.role],
+                lines: [...socLine, ...energyLine(n.energyDatapoint)],
+            };
+        }
+        // Only what docks at the house counts there; the rest is part of its parent.
+        if (!parent && n.role !== 'consumer') inflow += towardsHouse(n);
         switch (n.role) {
             case 'source':
-                inflow += Math.max(0, p);
                 return {
                     ...base,
                     power: Math.max(0, p),
@@ -209,19 +257,18 @@ export function EnergyFlowWidget({ config }: WidgetProps) {
                     lines: [...socLine, ...energyLine(n.energyDatapoint)],
                 };
             case 'grid':
-                inflow += p;
                 return {
                     ...base,
                     power: Math.abs(p),
                     dir: p > 0 ? 'in' : p < 0 ? 'out' : 'none',
                     color: p < 0 ? n.colorExport || palette.export : n.color || palette.import,
                     lines: [
+                        ...restLine(n),
                         ...energyLine(n.energyDatapoint, t('energyflow.import')),
                         ...energyLine(n.energy2Datapoint, t(water ? 'energyflow.water.export' : 'energyflow.export')),
                     ],
                 };
             case 'battery':
-                inflow += p;
                 return {
                     ...base,
                     power: Math.abs(p),

@@ -177,7 +177,7 @@ Diese vier setzt jedes Widget selbst — sie sind der Weg, Titel, Icon oder Wert
 | `.aura-custom-grid` | Raster des Benutzerdefinierten Widgets |
 | `.aura-custom-cell-<index>` | eine Zelle darin, von `0` an gezählt |
 | `.aura-custom-cell-clickable` | Hülle um eine Zelle mit Klick-Aktion (`display: contents`) — die Zelle selbst trifft `.aura-custom-cell-clickable > *` |
-| `.aura-evcc-flow-node` · `.aura-evcc-flow-node-clickable` | Energiefluss: ein Knoten (`data-node` = Id), Knoten mit eigener Klick-Aktion |
+| `.aura-evcc-flow-node` · `.aura-evcc-flow-node-clickable` | Energiefluss: ein Knoten (`data-node` = Id, `data-parent` = Id des Knotens, hinter dem er hängt), Knoten mit eigener Klick-Aktion |
 | `.aura-evcc-flow-house` · `.aura-evcc-flow-house-clickable` | Energiefluss: das Haus, Haus mit eigener Klick-Aktion |
 | `.aura-fill-segments-value` | Füllstand, Layout LED-Segmente: der Wert unter oder neben den Segmenten |
 | `.aura-slideshow` · `.aura-slideshow-stage` | Diashow: Widget, Bildfläche; `data-aura-slideshow-paused` solange angehalten |

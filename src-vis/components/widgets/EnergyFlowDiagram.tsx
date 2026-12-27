@@ -52,6 +52,8 @@ export type FlowIconKind =
 export interface FlowNodeView {
     key: string;
     side: FlowSide;
+    /** Key of the node this one hangs behind (on the same side); undefined = the house. */
+    parent?: string;
     label: string;
     icon: FlowIconKind;
     /** Icon name from the icon picker; wins over `icon`. */
@@ -97,7 +99,7 @@ const TEXT_GAP = 3;
 const ACTIVE_W = 10;
 const powerSpeed = (w: number) => 28 + Math.min(110, w / 40);
 /** Water: bigger circles — a flow rate and its unit („12.5“ over „l/min“) need the room. */
-const WATER_GEOMETRY = { ...BASE_GEOMETRY, r: 28, houseR: 36, cellW: 90 };
+const WATER_GEOMETRY = { ...BASE_GEOMETRY, r: 28, houseR: 36, cellW: 90, dock: 7 };
 
 /**
  * The value in a circle. Water puts the unit on its own smaller line under the
@@ -143,13 +145,14 @@ function ValueText({
 
 function boxFor(n: FlowNodeView): FlowNodeBox {
     const lines = n.lines.length * LINE_H;
+    const base = { key: n.key, side: n.side, parent: n.parent };
     switch (n.side) {
         case 'top':
-            return { key: n.key, side: n.side, above: CHIP_H + lines + TEXT_GAP, below: 0 };
+            return { ...base, above: CHIP_H + lines + TEXT_GAP, below: 0 };
         case 'bottom':
-            return { key: n.key, side: n.side, above: 0, below: TEXT_GAP + CHIP_H + lines };
+            return { ...base, above: 0, below: TEXT_GAP + CHIP_H + lines };
         default:
-            return { key: n.key, side: n.side, above: CHIP_H + TEXT_GAP, below: lines ? TEXT_GAP + lines : 0 };
+            return { ...base, above: CHIP_H + TEXT_GAP, below: lines ? TEXT_GAP + lines : 0 };
     }
 }
 
@@ -366,6 +369,7 @@ export function EnergyFlowDiagram({
             busGap: geo.busGap * s,
             gap: geo.gap * s,
             corner: geo.corner * s,
+            dock: geo.dock * s,
         };
         const boxes = nodes.map((n) => {
             const b = boxFor(n);
@@ -379,7 +383,7 @@ export function EnergyFlowDiagram({
             ? {}
             : {
                   // The geometry is linear in s, so is the width it needs.
-                  maxWidth: Math.ceil(flowNaturalWidth(nodes, geo) * s),
+                  maxWidth: Math.ceil(flowNaturalWidth(nodes.map(boxFor), geo) * s),
                   marginLeft: align === 'left' ? undefined : 'auto',
                   marginRight: align === 'right' ? undefined : 'auto',
               };
@@ -487,7 +491,8 @@ export function EnergyFlowDiagram({
                         {l}
                     </span>
                 ));
-                const d = 2 * g.r;
+                const d = 2 * p.r;
+                const ck = (k * p.r) / g.r; // what is drawn inside the circle shrinks with it
                 // The SOC ring is a sibling of the bordered circle inside an unbordered box of the
                 // same size: as a child of the circle it would be placed inside the border (padding
                 // box) and sit shifted right and down by the border width.
@@ -512,11 +517,11 @@ export function EnergyFlowDiagram({
                                 boxSizing: 'border-box',
                             }}
                         >
-                            <NodeIcon kind={n.icon} custom={n.customIcon} size={Math.round(15 * k)} />
+                            <NodeIcon kind={n.icon} custom={n.customIcon} size={Math.round(15 * ck)} />
                             <ValueText
                                 className="aura-evcc-flow-value"
                                 text={fmt(n.power)}
-                                size={9 * k}
+                                size={9 * ck}
                                 water={water}
                             />
                             {level != null && <span className="aura-evcc-flow-level" hidden data-level={level} />}
@@ -532,10 +537,11 @@ export function EnergyFlowDiagram({
                         key={n.key}
                         className={`aura-evcc-flow-node aura-evcc-flow-${n.side}${n.click ? ' aura-evcc-flow-node-clickable' : ''}`}
                         data-node={n.key}
+                        data-parent={n.parent}
                         style={{
                             position: 'absolute',
                             left: p.x - g.cellW / 2,
-                            top: p.y - g.r - box.above * k,
+                            top: p.y - p.r - box.above * k,
                             width: g.cellW,
                             display: 'flex',
                             flexDirection: 'column',

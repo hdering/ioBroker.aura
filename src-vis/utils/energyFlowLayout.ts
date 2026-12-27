@@ -10,6 +10,10 @@
  * Top and bottom spread over the full width, left and right stack in the middle
  * band. The diagram is as tall as its content; when the width is too small for a
  * side, everything shrinks by one common factor `k` (the circles keep one size).
+ *
+ * A node may hang behind another one (`parent`, one level): it sits one row or
+ * column further out on the same side, a little smaller, and its line ends at the
+ * parent instead of the house.
  */
 
 export type FlowSide = 'top' | 'bottom' | 'left' | 'right';
@@ -18,6 +22,8 @@ export const FLOW_SIDES: readonly FlowSide[] = ['top', 'bottom', 'left', 'right'
 export interface FlowNodeBox {
     key: string;
     side: FlowSide;
+    /** Key of the node this one hangs behind (same side, itself at the house). */
+    parent?: string;
     /** Height of what is drawn above the circle (label, values), px at k = 1. */
     above: number;
     /** Height of what is drawn below the circle, px at k = 1. */
@@ -37,9 +43,11 @@ export interface FlowGeometry {
     gap: number;
     /** Corner radius of the lines. */
     corner: number;
+    /** Gap between a parent's text and the line docking there (thick pipes need more). */
+    dock: number;
 }
 
-export const BASE_GEOMETRY: FlowGeometry = { r: 23, houseR: 31, cellW: 84, busGap: 14, gap: 8, corner: 10 };
+export const BASE_GEOMETRY: FlowGeometry = { r: 23, houseR: 31, cellW: 84, busGap: 14, gap: 8, corner: 10, dock: 2 };
 
 export interface PlacedNode {
     key: string;
@@ -47,7 +55,9 @@ export interface PlacedNode {
     /** Circle centre. */
     x: number;
     y: number;
-    /** Line from the node to the house (points, node first) and as SVG path. */
+    /** Circle radius: a node behind another one is smaller. */
+    r: number;
+    /** Line from the node to the house or its parent (points, node first) and as SVG path. */
     points: [number, number][];
     d: string;
     /** Path length, px. */
@@ -64,6 +74,58 @@ export interface FlowLayout {
     nodes: PlacedNode[];
 }
 
+/** Circle size of a node behind another one, relative to a node at the house. */
+export const CHILD_SCALE = 0.87;
+
+/**
+ * Which node hangs behind which: child id → parent id. One level: whatever hangs
+ * behind a child is taken to that child's parent. Unknown parents and loops are
+ * dropped, those nodes dock at the house.
+ */
+export function flowParents(nodes: { id: string; parent?: string }[]): Map<string, string> {
+    const byId = new Map(nodes.map((n) => [n.id, n]));
+    const out = new Map<string, string>();
+    for (const n of nodes) {
+        const seen = new Set([n.id]);
+        let top: string | undefined;
+        let next = n.parent;
+        while (next && byId.has(next)) {
+            if (seen.has(next)) {
+                top = undefined;
+                break;
+            }
+            seen.add(next);
+            top = next;
+            next = byId.get(next)?.parent;
+        }
+        if (top) out.set(n.id, top);
+    }
+    return out;
+}
+
+/** A node at the house with the nodes behind it and the cells it takes along its side. */
+interface FlowBranch<T> {
+    node: T;
+    kids: T[];
+    /** First cell and number of cells on the side; the node sits in their middle. */
+    start: number;
+    cells: number;
+}
+
+function branchesOf<T extends Pick<FlowNodeBox, 'key' | 'side' | 'parent'>>(nodes: T[], side: FlowSide) {
+    let start = 0;
+    const list: FlowBranch<T>[] = nodes
+        .filter((n) => n.side === side && !n.parent)
+        .map((node) => {
+            const kids = nodes.filter((n) => n.parent === node.key);
+            const cells = Math.max(1, kids.length);
+            const b = { node, kids, start, cells };
+            start += cells;
+            return b;
+        });
+    return { list, cells: start, kids: list.flatMap((b) => b.kids) };
+}
+
 function scaleGeometry(g: FlowGeometry, k: number): FlowGeometry {
     return {
         r: g.r * k,
@@ -72,6 +134,7 @@ function scaleGeometry(g: FlowGeometry, k: number): FlowGeometry {
         busGap: g.busGap * k,
         gap: g.gap * k,
         corner: g.corner * k,
+        dock: g.dock * k,
     };
 }
 
@@ -132,111 +195,175 @@ export function reversePath(points: [number, number][], r: number): string {
     return roundedPath([...points].reverse(), r);
 }
 
+type WidthNode = Pick<FlowNodeBox, 'key' | 'side' | 'parent'>;
+
+/** Width needed left and right of the house centre; a column of nodes behind others widens only its side. */
+function halfWidths(nodes: WidthNode[], base: FlowGeometry): { left: number; right: number } {
+    const left = branchesOf(nodes, 'left');
+    const right = branchesOf(nodes, 'right');
+    const half = base.houseR + (left.cells || right.cells ? base.cellW + 2 * base.busGap : base.busGap);
+    const outer = base.cellW + base.busGap;
+    return { left: half + (left.kids.length ? outer : 0), right: half + (right.kids.length ? outer : 0) };
+}
+
+/** Width the diagram needs at k = 1: wider only spreads the nodes, narrower shrinks it. */
+export function flowNaturalWidth(nodes: WidthNode[], base: FlowGeometry = BASE_GEOMETRY): number {
+    const half = halfWidths(nodes, base);
+    return Math.max(
+        branchesOf(nodes, 'top').cells * base.cellW,
+        branchesOf(nodes, 'bottom').cells * base.cellW,
+        half.left + half.right,
+        1,
+    );
+}
+
 /**
  * Places `nodes` around the house in a box `width` wide. The text heights in the
  * boxes are at k = 1; the renderer multiplies them by the returned `k`.
  */
-/** Width the diagram needs at k = 1: wider only spreads the nodes, narrower shrinks it. */
-export function flowNaturalWidth(nodes: Pick<FlowNodeBox, 'side'>[], base: FlowGeometry = BASE_GEOMETRY): number {
-    const count = (side: FlowSide) => nodes.filter((n) => n.side === side).length;
-    const sideW = count('left') || count('right') ? base.cellW + 2 * base.busGap : base.busGap;
-    return Math.max(count('top') * base.cellW, count('bottom') * base.cellW, 2 * (base.houseR + sideW), 1);
-}
-
 export function layoutFlow(nodes: FlowNodeBox[], width: number, base: FlowGeometry = BASE_GEOMETRY): FlowLayout {
-    const by = (side: FlowSide) => nodes.filter((n) => n.side === side);
-    const top = by('top');
-    const bottom = by('bottom');
-    const left = by('left');
-    const right = by('right');
+    const topB = branchesOf(nodes, 'top');
+    const bottomB = branchesOf(nodes, 'bottom');
+    const leftB = branchesOf(nodes, 'left');
+    const rightB = branchesOf(nodes, 'right');
+    const top = topB.list.map((b) => b.node);
+    const bottom = bottomB.list.map((b) => b.node);
 
     // ── how wide it has to be at k = 1 ──
     const need = flowNaturalWidth(nodes, base);
     const W = Math.max(1, width);
     const k = Math.min(1, W / need);
     const g = scaleGeometry(base, k);
+    const kidR = g.r * CHILD_SCALE;
 
     const cellH = (n: FlowNodeBox) => (n.above + n.below) * k + 2 * g.r;
     const maxOf = (list: FlowNodeBox[], f: (n: FlowNodeBox) => number) => list.reduce((m, n) => Math.max(m, f(n)), 0);
 
     // ── vertical bands ──
+    // Nodes behind others: a row of their own, outside the one at the house.
+    const rowH = (list: FlowNodeBox[]) =>
+        list.length ? maxOf(list, (n) => n.above * k) + 2 * kidR + maxOf(list, (n) => n.below * k) + 2 * g.busGap : 0;
+    const topKidsH = rowH(topB.kids);
     const topAbove = maxOf(top, (n) => n.above * k);
-    const topH = top.length ? topAbove + 2 * g.r + maxOf(top, (n) => n.below * k) : 0;
+    const topH = top.length ? topKidsH + topAbove + 2 * g.r + maxOf(top, (n) => n.below * k) : 0;
     const bottomAbove = maxOf(bottom, (n) => n.above * k);
     const bottomH = bottom.length ? bottomAbove + 2 * g.r + maxOf(bottom, (n) => n.below * k) : 0;
     // Left and right columns are laid out around the house's centre line: the
     // circles sit at an even pitch, symmetric to it, so a single node lies exactly
     // on it and its line runs straight — centring the whole cell (text above and
     // below differ) put a small jog into the line.
-    const pitch = (list: FlowNodeBox[]) => maxOf(list, cellH) + g.gap;
-    const halfSpan = (list: FlowNodeBox[]) =>
-        list.length
-            ? ((list.length - 1) / 2) * pitch(list) + g.r + maxOf(list, (n) => Math.max(n.above, n.below) * k)
-            : 0;
-    const middleH = Math.max(2 * halfSpan(left), 2 * halfSpan(right), 2 * g.houseR + 2 * g.busGap);
+    type Side = typeof leftB;
+    const all = (s: Side) => [...s.list.map((b) => b.node), ...s.kids];
+    const pitch = (s: Side) => maxOf(all(s), cellH) + g.gap;
+    const halfSpan = (s: Side) =>
+        s.cells ? ((s.cells - 1) / 2) * pitch(s) + g.r + maxOf(all(s), (n) => Math.max(n.above, n.below) * k) : 0;
+    const middleH = Math.max(2 * halfSpan(leftB), 2 * halfSpan(rightB), 2 * g.houseR + 2 * g.busGap);
 
     const mTop = top.length ? topH + 2 * g.busGap : 0;
     const mBottom = mTop + middleH;
-    const height = mBottom + (bottom.length ? 2 * g.busGap + bottomH : 0);
+    const bottomEnd = mBottom + (bottom.length ? 2 * g.busGap + bottomH : 0);
+    const height = bottomEnd + rowH(bottomB.kids);
 
-    const cx = W / 2;
+    // In the middle; an outer column on one side pushes the house aside only when it gets tight.
+    const half = halfWidths(nodes, g);
+    const cx = Math.max(half.left, Math.min(W / 2, W - half.right));
     const cy = mTop + middleH / 2;
     const busTop = topH + g.busGap;
     const busBottom = mBottom + g.busGap;
-    const busLeft = g.cellW + g.busGap;
-    const busRight = W - g.cellW - g.busGap;
 
     const placed: PlacedNode[] = [];
-    const add = (n: FlowNodeBox, x: number, y: number, points: [number, number][]) => {
+    const add = (n: FlowNodeBox, x: number, y: number, r: number, points: [number, number][]) => {
         const pts = simplify(points);
         placed.push({
             key: n.key,
             side: n.side,
             x,
             y,
+            r,
             points: pts,
             d: roundedPath(pts, g.corner),
             length: polylineLength(pts),
         });
     };
 
-    // Top and bottom: evenly over the full width.
-    top.forEach((n, i) => {
-        const x = ((i + 0.5) * W) / top.length;
-        const y = topAbove + g.r;
-        add(n, x, y, [
+    // Top and bottom: evenly over the full width. The line of a node behind another
+    // one ends at the parent's text, which sits between the two circles.
+    const kidTopAbove = maxOf(topB.kids, (n) => n.above * k);
+    const kidBottomAbove = maxOf(bottomB.kids, (n) => n.above * k);
+    topB.list.forEach(({ node: n, kids, start, cells }) => {
+        const x = ((start + cells / 2) * W) / topB.cells;
+        const y = topKidsH + topAbove + g.r;
+        add(n, x, y, g.r, [
             [x, y + g.r],
             [x, busTop],
             [cx, busTop],
             [cx, cy - g.houseR],
         ]);
+        kids.forEach((c, i) => {
+            const kx = ((start + i + 0.5) * W) / topB.cells;
+            const ky = kidTopAbove + kidR;
+            const bus = topKidsH - g.busGap;
+            add(c, kx, ky, kidR, [
+                [kx, ky + kidR],
+                [kx, bus],
+                [x, bus],
+                [x, y - g.r - n.above * k - g.dock],
+            ]);
+        });
     });
-    bottom.forEach((n, i) => {
-        const x = ((i + 0.5) * W) / bottom.length;
+    bottomB.list.forEach(({ node: n, kids, start, cells }) => {
+        const x = ((start + cells / 2) * W) / bottomB.cells;
         const y = mBottom + 2 * g.busGap + bottomAbove + g.r;
-        add(n, x, y, [
+        add(n, x, y, g.r, [
             [x, y - g.r],
             [x, busBottom],
             [cx, busBottom],
             [cx, cy + g.houseR],
         ]);
+        kids.forEach((c, i) => {
+            const kx = ((start + i + 0.5) * W) / bottomB.cells;
+            const ky = bottomEnd + 2 * g.busGap + kidBottomAbove + kidR;
+            const bus = bottomEnd + g.busGap;
+            add(c, kx, ky, kidR, [
+                [kx, ky - kidR],
+                [kx, bus],
+                [x, bus],
+                [x, y + g.r + n.below * k + g.dock],
+            ]);
+        });
     });
 
-    // Left and right: stacked, spread evenly over the middle band.
-    const column = (list: FlowNodeBox[], x: number, busX: number, dir: 1 | -1) => {
-        const step = pitch(list);
-        list.forEach((n, i) => {
-            const y = cy + (i - (list.length - 1) / 2) * step;
-            add(n, x, y, [
+    // Left and right: stacked, spread evenly over the middle band; nodes behind
+    // others in a column of their own at the outer edge.
+    const column = (s: Side, edge: number, dir: 1 | -1) => {
+        const step = pitch(s);
+        const at = (cell: number) => cy + (cell - (s.cells - 1) / 2) * step;
+        const inner = edge + dir * (s.kids.length ? g.cellW + g.busGap : 0);
+        const x = inner + (dir * g.cellW) / 2;
+        const busX = inner + dir * (g.cellW + g.busGap);
+        const kx = edge + (dir * g.cellW) / 2;
+        const kidBus = edge + dir * (g.cellW + g.busGap / 2);
+        s.list.forEach(({ node: n, kids, start, cells }) => {
+            const y = at(start + (cells - 1) / 2);
+            add(n, x, y, g.r, [
                 [x + dir * g.r, y],
                 [busX, y],
                 [busX, cy],
                 [cx - dir * g.houseR, cy],
             ]);
+            kids.forEach((c, i) => {
+                const ky = at(start + i);
+                add(c, kx, ky, kidR, [
+                    [kx + dir * kidR, ky],
+                    [kidBus, ky],
+                    [kidBus, y],
+                    [x - dir * g.r, y],
+                ]);
+            });
         });
     };
-    column(left, g.cellW / 2, busLeft, 1);
-    column(right, W - g.cellW / 2, busRight, -1);
+    column(leftB, 0, 1);
+    column(rightB, W, -1);
 
     return { k, geometry: g, width: W, height, house: { x: cx, y: cy }, nodes: placed };
 }
