@@ -17,6 +17,7 @@
  */
 
 import { objectName, type DetectedDevice, type DetectedPart, type DetectObject } from './deviceDetect';
+import { isLogged } from './meterDetect';
 import type {
     DashboardRecipe,
     RecipeContext,
@@ -56,35 +57,23 @@ export interface RoomPlan {
     humidity?: SlotCandidate;
 }
 
-/**
- * How a room page is laid out (the user picks one per room):
- *  - `lists`: thermostats on top, one list per function in two columns;
- *  - `status`: a compact band of the room's state (temperature, humidity and thermostat one
- *    under the other, beside what is open or on), each two tiles wide; a small room's things
- *    follow as tiles in the same band, a big one's (LARGE_ROOM_ROWS or more) as ONE list
- *    with a heading per function;
- *  - `split`: what the room reports on the left (thermostat, windows, alarms, sensors),
- *    what is switched on the right (lights, shutters, sockets).
- */
-export type RoomLayout = 'lists' | 'status' | 'split';
-export const ROOM_LAYOUTS: RoomLayout[] = ['status', 'lists', 'split'];
-export const DEFAULT_ROOM_LAYOUT: RoomLayout = 'status';
+/** What a thing is on the room page, whatever function it is filed under. */
+export type RoomRole =
+    | 'windows'
+    | 'motion'
+    | 'lights'
+    | 'switches'
+    /** A floor heating valve, a switch filed under heating. */
+    | 'heating'
+    | 'shutters'
+    | 'media'
+    /** Smoke, locks, further sensors, metering plugs, a script's states. */
+    | 'more';
 
-/** Parts that are operated rather than watched. */
-const CONTROL_TYPES = new Set([
-    'light',
-    'dimmer',
-    'ct',
-    'hue',
-    'rgb',
-    'rgbSingle',
-    'rgbwSingle',
-    'cie',
-    'socket',
-    'blind',
-    'media',
-    'vacuumCleaner',
-]);
+const LIGHT_TYPES = new Set(['light', 'dimmer', 'ct', 'hue', 'rgb', 'rgbSingle', 'rgbwSingle', 'cie']);
+const LIGHT_NAME = /licht|light|beleucht|lamp/i;
+const HEAT_NAME = /heiz|heat/i;
+const METER_NAME = /energie|energy|strom|power|verbrauch/i;
 
 function textOf(t: RecipeText, lang: string): string {
     return typeof t === 'string' ? t : (t[lang] ?? t.en ?? t.de ?? Object.values(t)[0] ?? '');
@@ -430,9 +419,26 @@ export function roomPlan(recipe: DashboardRecipe, ctx: RecipeContext, room: stri
     return plan;
 }
 
-/** Slot id of a group (picks and switched-off slots are kept by it). */
-export function roomSlotId(key: string): string {
-    return `g-${key.replace(/[^a-zA-Z0-9äöüÄÖÜß]+/g, '-')}`;
+/**
+ * The role of a room's thing: by its detected type, and for a switch by its function (a relay
+ * filed under Licht is a light, one under Heizung heats). A plug filed under energy only
+ * measures something (the TV): it is watched, not switched.
+ */
+export function roomRole(c: SlotCandidate): RoomRole {
+    const type = c.partType ?? '';
+    const fn = c.group ?? '';
+    if (WINDOW_TYPES.has(type)) return 'windows';
+    if (type === 'motion') return 'motion';
+    if (LIGHT_TYPES.has(type)) return 'lights';
+    if (type === 'blind') return 'shutters';
+    if (type === 'media') return 'media';
+    if (type === 'valve') return 'heating';
+    if (type === 'socket') {
+        if (LIGHT_NAME.test(fn)) return 'lights';
+        if (HEAT_NAME.test(fn)) return 'heating';
+        return METER_NAME.test(fn) ? 'more' : 'switches';
+    }
+    return 'more';
 }
 
 /** The candidates of one group of the room plan (the need `{ kind: 'room' }`). */
@@ -452,181 +458,81 @@ export function roomGroupCandidates(
             return plan.temperature ? [plan.temperature] : [];
         case 'humidity':
             return plan.humidity ? [plan.humidity] : [];
-        case '*':
-            return plan.groups.flatMap((g) => g.items);
-        case 'control':
-        case 'report':
-            return plan.groups.filter((g) => isControl(g) === (group === 'control')).flatMap((g) => g.items);
+        case 'faults':
+            // Things that can report an empty battery or that they are out of reach.
+            return [...plan.thermostats, ...plan.groups.flatMap((g) => g.items)].filter((c) =>
+                ctx.devices
+                    .find((d) => d.id === c.deviceId)
+                    ?.parts.some((p) => p.states.some((x) => x.name === 'UNREACH' || x.name === 'LOWBAT')),
+            );
+        case 'climate':
+            // What the climate chart can draw: only what a history adapter records.
+            return [plan.temperature, plan.humidity].filter(
+                (c): c is SlotCandidate => !!c && isLogged(ctx.objects[c.id]),
+            );
         default:
-            return plan.groups.find((g) => g.key === group)?.items ?? [];
+            return plan.groups
+                .flatMap((g) => g.items)
+                .filter((c) => {
+                    // The reading the band shows already is no further sensor.
+                    if (c.id === plan.temperature?.id || c.id === plan.humidity?.id) return false;
+                    return group.split('+').includes(roomRole(c));
+                });
     }
 }
 
-/** A group of mostly switched things (lights, shutters, sockets) rather than watched ones. */
-function isControl(g: RoomGroup): boolean {
-    const n = g.items.filter((c) => c.partType && CONTROL_TYPES.has(c.partType)).length;
-    return n * 2 > g.items.length;
-}
-
-/** From this many things on, a room shows them as a list instead of tiles. */
-export const LARGE_ROOM_ROWS = 10;
-
-/** Height of one compact row in the state band, px. */
-const COMPACT_PX = 62;
-
-const T = {
-    heating: { de: 'Heizung', en: 'Heating' },
+const T: Record<string, RecipeText> = {
     temperature: { de: 'Temperatur', en: 'Temperature' },
-    humidity: { de: 'Luftfeuchte', en: 'Humidity' },
-    state: { de: 'Zustand', en: 'State' },
-    report: { de: 'Melden', en: 'Reports' },
-    control: { de: 'Bedienen', en: 'Controls' },
+    humidity: { de: 'Feuchte', en: 'Humidity' },
+    windows: { de: 'Fenster', en: 'Windows' },
+    lightsOn: { de: 'Licht an', en: 'Lights on' },
+    motion: { de: 'Bewegung', en: 'Motion' },
+    alerts: { de: 'Störungen', en: 'Faults' },
+    lights: { de: 'Licht & Schalter', en: 'Lights & switches' },
+    shutters: { de: 'Rollläden', en: 'Shutters' },
+    heating: { de: 'Heizung', en: 'Heating' },
+    chart: { de: 'Klimaverlauf', en: 'Climate history' },
+    more: { de: 'Weitere Geräte', en: 'More devices' },
+    media: { de: 'Medien', en: 'Media' },
 };
 
-/** The page recipe of one room in `layout` (see RoomLayout). */
-export function roomRecipeFor(
-    recipe: DashboardRecipe,
-    ctx: RecipeContext,
-    room: string,
-    layout: RoomLayout = DEFAULT_ROOM_LAYOUT,
-): DashboardRecipe {
-    const plan = roomPlan(recipe, ctx, room);
-    const need = (group: string) => ({ kind: 'room' as const, recipe: recipe.id, group });
-    const thermostats: RecipeSlot = {
-        id: 'thermostats',
-        label: T.heating,
-        need: need('thermostats'),
-        many: true,
-        widget: 'device',
-        icon: 'Thermometer',
+/**
+ * The page recipe of one room: a status band, the things to operate as two lists, the
+ * climate, the media players. Only slots the room has something for; how they share the
+ * page is up to the page builder (utils/roomPage), after the user switched some off.
+ */
+export function roomRecipeFor(recipe: DashboardRecipe, ctx: RecipeContext, room: string): DashboardRecipe {
+    roomPlan(recipe, ctx, room);
+    const found = (group: string) => roomGroupCandidates(ctx, room, recipe.id, group);
+    const slots: RecipeSlot[] = [];
+    const add = (id: string, group: string, widget: string, icon: string, many = true) => {
+        if (!found(group).length) return;
+        slots.push({
+            id,
+            label: T[id] ?? T.more,
+            need: { kind: 'room', recipe: recipe.id, group },
+            many,
+            widget,
+            icon,
+        });
     };
-    const sections: RecipeSection[] = [];
-
-    if (layout === 'status') {
-        // Left: the room's climate, one compact row each; right: what is open or on.
-        const climate: RecipeSlot[] = [];
-        const compact = { layout: 'compact', height: COMPACT_PX, stack: 'climate', tileSpan: 2 };
-        // The thermostat shows the actual temperature itself.
-        if (plan.temperature && !plan.thermostats.length)
-            climate.push({
-                id: 'temperature',
-                label: T.temperature,
-                need: need('temperature'),
-                widget: 'value',
-                icon: 'mdi:thermometer',
-                ...compact,
-            });
-        if (plan.humidity)
-            climate.push({
-                id: 'humidity',
-                label: T.humidity,
-                need: need('humidity'),
-                widget: 'value',
-                icon: 'mdi:water-percent',
-                ...compact,
-            });
-        if (plan.thermostats.length) climate.push({ ...thermostats, ...compact });
-        const band: RecipeSlot[] = [...climate];
-        // One row per reading and per thermostat (the thermostat slot makes one widget each).
-        const rows = Math.max(2, climate.length - (plan.thermostats.length ? 1 : 0) + plan.thermostats.length);
-        if (plan.groups.length)
-            band.push({
-                id: 'state',
-                label: T.state,
-                need: need('*'),
-                many: true,
-                widget: 'statusoverview',
-                tileSpan: 2,
-                height: rows * COMPACT_PX + (rows - 1) * 8,
-                options: { catWindow: true, catAlarm: true, catLight: true, showTitle: false },
-            });
-        const count = plan.groups.reduce((a, g) => a + g.items.length, 0);
-        // A small room: its tiles follow the state in the same band, beside it while there is room.
-        const small = count > 0 && count < LARGE_ROOM_ROWS;
-        if (small) band.push({ id: 'all', label: room, need: need('*'), many: true, widget: 'tiles' });
-        if (band.length) sections.push({ id: 'state', title: T.state, header: false, slots: band });
-        if (count && !small)
-            sections.push({
-                id: 'list',
-                title: room,
-                layout: 'columns',
-                header: false,
-                slots: [
-                    {
-                        id: 'all',
-                        label: room,
-                        need: need('*'),
-                        many: true,
-                        widget: 'list',
-                        groupBy: 'group',
-                        icon: 'House',
-                        options: { showTitle: false },
-                    },
-                ],
-            });
-        return { ...recipe, sections };
+    add('temperature', 'temperature', 'value', 'mdi:thermometer', false);
+    add('humidity', 'humidity', 'value', 'mdi:water-percent', false);
+    add('windows', 'windows', 'windowcontact', 'AppWindow');
+    if (found('lights').length > 1) add('lightsOn', 'lights', 'statusoverview', 'Lightbulb');
+    add('motion', 'motion', 'binarysensor', 'mdi:motion-sensor');
+    add('alerts', 'faults', 'statusoverview', 'TriangleAlert');
+    // A heating valve alone is nothing to operate: it goes with the further devices.
+    const operated = found('lights+switches').length > 0;
+    add('lights', operated ? 'lights+switches+heating' : 'lights+switches', 'list', 'Lightbulb');
+    add('shutters', 'shutters', 'list', 'Blinds');
+    if (found('thermostats').length) {
+        add('heating', 'thermostats', 'device', 'Thermometer');
     }
-
-    if (layout === 'split') {
-        // Left column: what the room reports; the other columns: what is operated.
-        const left: RecipeSlot[] = [];
-        if (plan.thermostats.length) left.push({ ...thermostats, column: 0 });
-        if (plan.groups.some((g) => !isControl(g)))
-            left.push({
-                id: 'report',
-                label: T.report,
-                need: need('report'),
-                many: true,
-                widget: 'list',
-                groupBy: 'group',
-                icon: 'Eye',
-                column: 0,
-                options: { showTitle: false },
-            });
-        const right: RecipeSlot[] = plan.groups.some((g) => isControl(g))
-            ? [
-                  {
-                      id: 'control',
-                      label: T.control,
-                      need: need('control'),
-                      many: true,
-                      widget: 'list',
-                      groupBy: 'group',
-                      icon: 'SlidersHorizontal',
-                      options: { showTitle: false },
-                  },
-              ]
-            : [];
-        sections.push({ id: 'split', title: room, layout: 'columns', header: false, slots: [...left, ...right] });
-        return { ...recipe, sections };
-    }
-
-    // lists
-    const climate = recipe.sections.find((s) => s.id === 'climate');
-    if (plan.thermostats.length)
-        sections.push({
-            id: 'climate',
-            title: climate?.title ?? { de: 'Klima', en: 'Climate' },
-            icon: 'Thermometer',
-            header: false,
-            slots: [thermostats],
-        });
-    if (plan.groups.length)
-        sections.push({
-            id: 'lists',
-            title: room,
-            layout: 'columns',
-            header: false,
-            slots: plan.groups.map((g) => ({
-                id: roomSlotId(g.key),
-                label: g.title,
-                need: need(g.key),
-                many: true,
-                widget: 'list',
-                icon: g.icon,
-            })),
-        });
-    return { ...recipe, sections };
+    add('chart', 'climate', 'chart', 'mdi:chart-line');
+    add('more', operated ? 'more' : 'more+heating', 'list', 'Plug');
+    add('media', 'media', 'device', 'Music');
+    return { ...recipe, sections: [{ id: 'room', title: room, layout: 'room', header: false, slots }] };
 }
 
 /** Whether `room` has anything to show. */

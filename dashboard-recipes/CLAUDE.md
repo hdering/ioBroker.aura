@@ -110,6 +110,19 @@ gehen über `link` am Slot, nicht über Optionen.
 - Farben pro Medium kommen aus dem Code (`TONE` in recipeWidgets.ts: Strom rot, Gas gelb,
   Wasser blau), nicht aus dem Rezept.
 
+## Raumseiten (Rezept `room`)
+
+Ein Aufbau für alle Räume, keine Auswahl: Statusband, zwei Listen (Licht/Schalter und
+Rollläden), Klima, Mediaplayer. Was im Raum ist, bestimmt `roomEnums.ts` (`roomRole`), wie es
+steht `roomPage.ts`. Seit Format 6.
+- Fehlt ein Block oder schaltet ihn der Nutzer ab, füllen die Nachbarn Breite und Höhe.
+- Die Seite endet bei 1280 × 800 (`tabletRows`), größere Bildschirme strecken sie. Der
+  Assistent stellt dafür im neuen Bereich „Fensterhöhe füllen“ und zwei Spalten unter 1280 px ein.
+- Heizkreise und Heizungsschalter sind neben einem Thermostat nur Anzeige, ohne Thermostat
+  schaltbar. Wird die Seite sonst zu lang, entfallen sie neben dem Thermostat.
+- Nachmessen: `node tools/tests/room-page-fit.mjs --dump <ordner>` meldet Scrollen und gekürzte
+  Texte; `recipe-room-ui.mjs` klickt den Assistenten bis zum Anlegen durch.
+
 ## Prüfen, bevor veröffentlicht wird
 
 1. `node tools/tests/dashboard-recipes-logic.mjs`: Der Test prüft alle Rezepte der Quelle mit

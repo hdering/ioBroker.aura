@@ -79,11 +79,6 @@ export interface RecipeSlot {
      * side by their spans (current data next to the day's balance under the energy bar).
      */
     row?: string;
-    /**
-     * Width in room tiles (two tiles per list column, see recipeWidgets): the widget keeps it
-     * on every page width instead of stretching over a short band row.
-     */
-    tileSpan?: number;
     /** Missing → ask for a datapoint instead of dropping the slot. */
     required?: boolean;
     /** Widget type the slot becomes (`clock`, `value`, `chart`, `windowcontact` …). */
@@ -127,11 +122,8 @@ export interface RecipeSlot {
      * (only when it is recorded).
      */
     state?: string;
-    /**
-     * Lists: one divider per room, the rows under it (rooms in enum order). `group`: one
-     * divider per candidate `group` (room pages: per function), in candidate order.
-     */
-    groupBy?: 'room' | 'group';
+    /** Lists: one divider per room, the rows under it (rooms in enum order). */
+    groupBy?: 'room';
     /**
      * Options filled from other slots' choices (a wizard step picks the counters, the widget
      * gets them): option → slot id and shape. `counters`: every chosen state as a counter
@@ -174,8 +166,12 @@ export interface RecipeWizard {
 export interface RecipeSection {
     id: string;
     title: RecipeText;
-    /** `band`: side by side, full width, one height (default). `columns`: columns, stacked. */
-    layout?: 'band' | 'columns';
+    /**
+     * `band`: side by side, full width, one height (default). `columns`: columns, stacked.
+     * `room`: a room page, laid out by utils/roomPage (built by roomRecipeFor, not written in
+     * a recipe file).
+     */
+    layout?: 'band' | 'columns' | 'room';
     /** `columns`: how many (1–4); default from the page width (recipeWidgets columnsFor). */
     columns?: number;
     /** Draw a header above the section (default true when the page has several sections). */

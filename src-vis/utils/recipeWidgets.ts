@@ -33,6 +33,7 @@ import { adapterState, recipeText } from './dashboardRecipes';
 import { buildDeviceInsert, suggestWidgets } from './deviceWidgetMap';
 import type { DetectedDevice, DetectedPart } from './deviceDetect';
 import { hostsGroupDef } from './groupTypes';
+import { roomBoxes } from './roomPage';
 import type { SitePower } from './meterDetect';
 
 export interface RecipeGrid {
@@ -47,6 +48,10 @@ export interface RecipeGrid {
     fontScale?: number;
     /** Width of the page in px (the guidelines' or design width); sets how many columns lists get. */
     width?: number;
+    /** Column width in px (gridSnapX); room pages stay narrow enough for a small tablet. */
+    colWidth?: number;
+    /** Rows a 1280 × 800 tablet shows; room pages end there and larger screens stretch them. */
+    tabletRows?: number;
 }
 
 /** A list column should be about this wide (px at font scale 1): narrower cuts names, wider looks blown up. */
@@ -97,7 +102,7 @@ export interface BuildPageOptions {
 type SlotIndex = Map<string, { slot: RecipeSlot; res: SlotResult }>;
 
 /** One widget before placement: its share of a band and the height it needs in px. */
-interface Piece {
+export interface Piece {
     widget: Omit<WidgetConfig, 'id' | 'gridPos'>;
     span: number;
     /** Height the content needs, px. A band stretches every piece to its tallest one. */
@@ -111,8 +116,6 @@ interface Piece {
     stack?: string;
     /** Slot's `row` key: inside a stack, pieces with the same key stand side by side. */
     row?: string;
-    /** A tile: a short row keeps its width (see widths). */
-    keepSpan?: boolean;
     /** The slot that made it (for `sourceSlot`). */
     slotId?: string;
     /** `options.sourceWidget` points at the widget of this slot. */
@@ -143,8 +146,7 @@ function stackPieces(pieces: Piece[], grid: RecipeGrid): Piece[] {
     for (const p of pieces) {
         const last = out[out.length - 1];
         if (p.stack && last?.children && last.stack === p.stack) last.children.push(p);
-        else if (p.stack)
-            out.push({ widget: p.widget, span: p.span, px: p.px, stack: p.stack, keepSpan: p.keepSpan, children: [p] });
+        else if (p.stack) out.push({ widget: p.widget, span: p.span, px: p.px, stack: p.stack, children: [p] });
         else out.push(p);
     }
     for (const s of out) {
@@ -219,19 +221,11 @@ const SPAN: Partial<Record<string, number>> = {
     mediaplayer: 3,
 };
 
-/** Height of a room tile, px. */
-const TILE_PX = 132;
-
 /** Device widgets without a compact layout: they keep their own look and height. */
 const NO_COMPACT = new Set(['climate', 'aircontrol']);
 
 /** A band holds at most this many shares; more pieces wrap into a second full-width row. */
 const BAND_SHARES = 6;
-
-/** Band shares of one room tile: two per list column, six in a row on a wide page. */
-function tileSpan(grid: RecipeGrid): number {
-    return BAND_SHARES / (2 * columnsFor(grid));
-}
 
 const POWER_ICON: Record<string, string> = {
     pv: 'mdi:solar-power',
@@ -340,6 +334,9 @@ const ALARM_TYPES = new Set(['fireAlarm', 'floodAlarm']);
 
 const WINDOW_TYPES = new Set(['window', 'windowTilt', 'door']);
 
+/** Lights whose main state is a colour or a colour temperature. */
+const COLOR_LIGHTS = new Set(['ct', 'hue', 'rgb', 'rgbSingle', 'rgbwSingle', 'cie']);
+
 const LIGHT_TYPES = new Set(['light', 'dimmer', 'ct', 'hue', 'rgb', 'rgbSingle', 'rgbwSingle', 'cie']);
 
 const GENERIC_WORDS =
@@ -349,15 +346,15 @@ function needsOf(slot: RecipeSlot) {
     return Array.isArray(slot.need) ? slot.need : [slot.need];
 }
 
-function rowsFor(px: number, grid: RecipeGrid): number {
+export function rowsFor(px: number, grid: RecipeGrid): number {
     return Math.max(1, Math.ceil((px + grid.gap) / (grid.rowHeight + grid.gap)));
 }
 
-function deviceOf(ctx: RecipeContext, deviceId: string | undefined): DetectedDevice | undefined {
+export function deviceOf(ctx: RecipeContext, deviceId: string | undefined): DetectedDevice | undefined {
     return deviceId ? ctx.devices.find((d) => d.id === deviceId) : undefined;
 }
 
-function unitOf(ctx: RecipeContext, id: string): string | undefined {
+export function unitOf(ctx: RecipeContext, id: string): string | undefined {
     const u = ctx.objects[id]?.common?.unit;
     return typeof u === 'string' && u.trim() ? u.trim() : undefined;
 }
@@ -405,19 +402,23 @@ export function roomLabel(room: string, lang: string): string {
 }
 
 /** The part a candidate stands for. */
-function partOf(ctx: RecipeContext, c: SlotCandidate): DetectedPart | undefined {
+export function partOf(ctx: RecipeContext, c: SlotCandidate): DetectedPart | undefined {
     return deviceOf(ctx, c.deviceId)?.parts.find((p) => p.mainId === c.id);
 }
 
 /** A list row for a detected part: label, icon, the control its type wants, unreachable in red. */
-function listEntry(ctx: RecipeContext, c: SlotCandidate, room: string | undefined): Record<string, unknown> {
+export function listEntry(ctx: RecipeContext, c: SlotCandidate, room: string | undefined): Record<string, unknown> {
     const part = partOf(ctx, c);
     const type = part?.type ?? c.partType ?? '';
     const entry: Record<string, unknown> = { id: c.id, label: shortName(c.name, room), displayType: 'auto' };
     const icon = PART_ICON[type];
     if (icon) entry.icon = icon;
     if (LIGHT_TYPES.has(type) || type === 'socket') {
-        const level = /\.LEVEL$|brightness/i.test(c.id);
+        // A colour light's main state is its colour: the row dims it, or switches it.
+        const own = (...names: string[]) => part?.states.find((x) => names.includes(x.name))?.id;
+        const main = COLOR_LIGHTS.has(type) ? (own('DIMMER', 'BRIGHTNESS') ?? own('ON')) : undefined;
+        if (main) entry.id = main;
+        const level = type === 'dimmer' || (!!main && main !== own('ON')) || /\.LEVEL$|brightness/i.test(c.id);
         if (level) {
             entry.displayType = 'slider';
             entry.sliderMin = 0;
@@ -539,30 +540,6 @@ function listEntry(ctx: RecipeContext, c: SlotCandidate, room: string | undefine
     return entry;
 }
 
-/** Rows under one divider per candidate `group`, in the order the groups first appear. */
-function groupRowsByGroup(items: { c: SlotCandidate; row: Record<string, unknown> }[]): Record<string, unknown>[] {
-    const by = new Map<string, Record<string, unknown>[]>();
-    for (const { c, row } of items) {
-        const g = c.group ?? '';
-        if (!by.has(g)) by.set(g, []);
-        by.get(g)!.push(row);
-    }
-    const out: Record<string, unknown>[] = [];
-    let n = 0;
-    for (const [g, rows] of by) {
-        out.push({
-            id: `divider:${++n}`,
-            divider: true,
-            dividerLabel: g,
-            dividerFontSize: 14,
-            dividerLine: true,
-            dividerColor: 'var(--accent)',
-        });
-        out.push(...rows);
-    }
-    return out;
-}
-
 /** Rows under one divider per room, rooms in enum order, the rest under „Ohne Raum“ last. */
 function groupRowsByRoom(
     ctx: RecipeContext,
@@ -676,7 +653,12 @@ function groupedListPx(rows: number, dividers: number, grid: RecipeGrid): number
 
 /** The device as the assistant would insert it, limited to the part the slot found. */
 /** `ignore`: the part is no thing of its own here (a thermostat's window detection) — no message. */
-function devicePiece(ctx: RecipeContext, c: SlotCandidate, title: string, span: number): Piece | null | 'ignore' {
+export function devicePiece(
+    ctx: RecipeContext,
+    c: SlotCandidate,
+    title: string,
+    span: number,
+): Piece | null | 'ignore' {
     const device = deviceOf(ctx, c.deviceId);
     if (!device) return null;
     const list = suggestWidgets(device, ctx.objects);
@@ -705,7 +687,14 @@ function devicePiece(ctx: RecipeContext, c: SlotCandidate, title: string, span: 
     };
 }
 
-function valueTile(title: string, dp: string, unit: string, decimals: number, icon: string, iconColor?: string): Piece {
+export function valueTile(
+    title: string,
+    dp: string,
+    unit: string,
+    decimals: number,
+    icon: string,
+    iconColor?: string,
+): Piece {
     return {
         widget: {
             type: 'value',
@@ -1955,41 +1944,6 @@ function sectionPieces(
                 continue;
             }
 
-            // A small room's things as tiles: each device as the device assistant draws it,
-            // a loose state as a value tile.
-            if (slot.widget === 'tiles') {
-                // Two tiles per list column: six in a row on a wide page, four on a narrow one.
-                const span = tileSpan(grid);
-                for (const id of res.chosen) {
-                    const c = res.candidates.find((x) => x.id === id);
-                    if (!c) continue;
-                    const name = shortName(c.name, room);
-                    const p = c.deviceId ? devicePiece(ctx, c, name, span) : null;
-                    if (p === 'ignore') continue;
-                    const unit = unitOf(ctx, id) ?? '';
-                    const tile = p ?? valueTile(name, id, unit, unit === '%' ? 0 : 1, 'mdi:information-outline');
-                    tile.span = span;
-                    tile.keepSpan = true;
-                    // All tiles of a room at one small height; a lock as its bar.
-                    tile.px = TILE_PX;
-                    if (tile.widget.type === 'lock') tile.widget.layout = 'compact';
-                    pieces.push(tile);
-                }
-                continue;
-            }
-
-            // A room's reading (its temperature, its humidity) as a tile.
-            if (slot.widget === 'value' && needs.some((n) => n.kind === 'room')) {
-                const id = res.chosen[0];
-                const unit = unitOf(ctx, id) ?? '';
-                const p = valueTile(title, id, unit, unit === '%' ? 0 : 1, slot.icon ?? 'mdi:thermometer');
-                if (slot.span) p.span = slot.span;
-                if (slot.layout) p.widget.layout = slot.layout as WidgetConfig['layout'];
-                if (slot.height) p.px = slot.height;
-                pieces.push(p);
-                continue;
-            }
-
             if (needs.some((n) => n.kind === 'presence')) {
                 pieces.push(presencePiece(res.chosen, ctx, title, lang, grid, slot.span));
                 continue;
@@ -2007,16 +1961,13 @@ function sectionPieces(
                                 deviceOf(ctx, c.deviceId)?.parts.some((p) => p.type === 'thermostat')
                             ),
                     );
-                const grouped = (slot.groupBy === 'room' && !room) || slot.groupBy === 'group';
-                const rows =
-                    slot.groupBy === 'group'
-                        ? groupRowsByGroup(found.map((c) => ({ c, row: listEntry(ctx, c, room) })))
-                        : slot.groupBy === 'room' && !room
-                          ? groupRowsByRoom(
-                                ctx,
-                                found.map((c) => ({ c, row: listEntry(ctx, c, undefined) })),
-                            )
-                          : found.map((c) => listEntry(ctx, c, room));
+                const grouped = slot.groupBy === 'room' && !room;
+                const rows = grouped
+                    ? groupRowsByRoom(
+                          ctx,
+                          found.map((c) => ({ c, row: listEntry(ctx, c, undefined) })),
+                      )
+                    : found.map((c) => listEntry(ctx, c, room));
                 const types = new Set(res.candidates.map((c) => c.partType));
                 const options: Record<string, unknown> = {
                     icon: slot.icon ?? 'List',
@@ -2213,10 +2164,6 @@ function sectionPieces(
                 if (piece && slot.stack) piece.stack = slot.stack;
                 if (piece && slot.row) piece.row = slot.row;
                 if (piece && slot.column !== undefined) piece.column = slot.column;
-                if (piece && slot.tileSpan) {
-                    piece.span = slot.tileSpan * tileSpan(grid);
-                    piece.keepSpan = true;
-                }
             }
         }
     }
@@ -2263,10 +2210,9 @@ function sectionPieces(
  * stretched by at most half again and stays left — a lone widget at full width looks
  * blown up.
  */
-function widths(spans: number[], cols: number, keep = false): number[] {
+function widths(spans: number[], cols: number): number[] {
     const total = spans.reduce((a, b) => a + b, 0);
-    // `keep`: a short last row of tiles keeps the tiles' width instead of stretching them.
-    const scale = keep ? 1 : Math.min(BAND_SHARES / total, 1.5);
+    const scale = Math.min(BAND_SHARES / total, 1.5);
     const fills = total * scale >= BAND_SHARES - 1e-6;
     // Round the edges, not each width: the same shares end in the same column in every row
     // (a 3-share card lines up with two 1.5-share tiles above it, also with an odd column count).
@@ -2438,7 +2384,7 @@ export function buildRecipePage(
     const built = recipe.sections
         .map((section) => {
             const result = sections.find((s) => s.sectionId === section.id);
-            if (!result) return null;
+            if (!result || section.layout === 'room') return null;
             const pieces = sectionPieces(
                 section,
                 result,
@@ -2455,22 +2401,14 @@ export function buildRecipePage(
         })
         .filter((s): s is { section: RecipeSection; pieces: Piece[] } => !!s);
 
-    // A room page: sections with one or two widgets share a band without their own header —
-    // a header line per lone thermostat or window makes a small room look torn apart.
-    if (resolved.room) {
-        const merged: typeof built = [];
-        for (const item of built) {
-            const small = item.pieces.length <= 2 && item.section.layout !== 'columns';
-            const last = merged[merged.length - 1];
-            if (small && last && last.section.id.startsWith('small:')) last.pieces.push(...item.pieces);
-            else if (small)
-                merged.push({
-                    section: { ...item.section, id: `small:${item.section.id}`, header: false },
-                    pieces: [...item.pieces],
-                });
-            else merged.push(item);
-        }
-        built.splice(0, built.length, ...merged);
+    // A room page lays itself out: what the room lacks (or the user switched off) leaves its
+    // place to the rest.
+    for (const section of recipe.sections.filter((x) => x.layout === 'room')) {
+        const result = sections.find((x) => x.sectionId === section.id);
+        if (!result) continue;
+        for (const b of roomBoxes(section, result, ctx, grid, resolved.room ?? '', lang, options.off))
+            place(b.piece, b.x, b.y, b.w, b.h);
+        y = widgets.reduce((n, w) => Math.max(n, w.gridPos.y + w.gridPos.h), y);
     }
 
     const headerRows = rowsFor(76, grid);
@@ -2575,7 +2513,6 @@ export function buildRecipePage(
             const ws = widths(
                 row.map((p) => p.span),
                 cols,
-                row.every((p) => p.keepSpan),
             );
             const h = Math.max(...row.map((p) => rowsFor(p.px, grid)));
             let x = 0;

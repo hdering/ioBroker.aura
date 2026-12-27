@@ -3456,6 +3456,7 @@
     },
     {
         "id": "room",
+        "format": 6,
         "hidden": true,
         "kind": "room",
         "title": {

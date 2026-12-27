@@ -631,22 +631,251 @@ eq('room recipe: the room page has its own recipe', !!rooms[0].recipe, true);
     );
     eq('room plan: rows carry their heading', plan.groups[2].items[0].group, 'Licht');
     eq('room plan: a rest state named by its parent', plan.groups[3].items[0].name, 'Pool ph');
-    for (const layout of ['status', 'lists', 'split']) {
-        const page = R.roomRecipeFor(roomRecipe, ectx, 'Bad', layout);
-        const r = R.resolveRecipe(page, ectx, { room: 'Bad' });
-        const ids = r.sections.flatMap((x) => x.slots).flatMap((x) => x.chosen);
-        eq(
-            `room layout ${layout}: every row on the page`,
-            [
-                'hm-rpc.0.L.1.STATE',
-                'hm-rpc.0.K.1.STATE',
-                'hm-rpc.0.S.1.STATE',
-                'hm-rpc.0.W.1.STATE',
-                '0_userdata.0.Pool.ph',
-            ].every((id) => ids.includes(id)),
-            true,
+    const page = R.roomRecipeFor(roomRecipe, ectx, 'Bad');
+    const r = R.resolveRecipe(page, ectx, { room: 'Bad' });
+    const ids = r.sections.flatMap((x) => x.slots).flatMap((x) => x.chosen);
+    eq(
+        'room page: every row on the page',
+        [
+            'hm-rpc.0.L.1.STATE',
+            'hm-rpc.0.K.1.STATE',
+            'hm-rpc.0.S.1.STATE',
+            'hm-rpc.0.W.1.STATE',
+            '0_userdata.0.Pool.ph',
+        ].every((id) => ids.includes(id)),
+        true,
+    );
+}
+
+console.log('room page: status band and lists');
+{
+    const st = (name, id) => ({ name, id });
+    const objs = {};
+    const devs = [];
+    const members = [];
+    const state = (id, common) => (objs[id] = { _id: id, type: 'state', common });
+    const logged = { custom: { 'influxdb.0': { enabled: true } } };
+    /** One device `x.0.<key>` with one part; `extra`: further states by slot name. */
+    const dev = (room, key, name, type, common = {}, extra = {}, fn) => {
+        const id = `x.0.${room}${key}`;
+        const main = `${id}.1.V`;
+        state(main, { type: 'boolean', write: true, ...common });
+        const states = [st('SET', main), st('UNREACH', `${id}.0.UNREACH`)];
+        for (const [slot, c] of Object.entries(extra)) {
+            state(`${id}.1.${slot}`, { type: 'number', ...c });
+            states.push(st(slot, `${id}.1.${slot}`));
+        }
+        devs.push({
+            id,
+            name: `${room}.${name}`,
+            objectType: 'device',
+            rooms: [room],
+            funcs: [],
+            parts: [{ type, mainId: main, states }],
+        });
+        members.push([room, id]);
+        if (fn)
+            (objs[`enum.functions.${fn}`] ??= {
+                _id: `enum.functions.${fn}`,
+                type: 'enum',
+                common: { name: fn, members: [] },
+            }).common.members.push(main);
+        return main;
+    };
+    const num = { type: 'number', min: 0, max: 100 };
+    const wall = (room) =>
+        dev(
+            room,
+            'T',
+            'Wandthermostat',
+            'thermostat',
+            { type: 'number' },
+            {
+                ACTUAL: { unit: '°C', ...logged },
+                HUMIDITY: { unit: '% rF', ...logged },
+            },
         );
-    }
+    // A big room: lights, shutters, three contacts, a TV plug, smoke.
+    wall('Wohnen');
+    for (const n of ['Decke', 'Traeger', 'Wand']) dev('Wohnen', n, `Licht.${n}`, 'light', {}, {}, 'Licht');
+    const led = dev('Wohnen', 'LED', 'LEDStreifen', 'hue', num, { DIMMER: { ...num, write: true } }, 'Licht');
+    for (const n of ['links', 'rechts', 'mitte']) dev('Wohnen', `R${n}`, `Rolladen.Terrasse.${n}`, 'blind', num);
+    for (const n of ['links', 'rechts']) dev('Wohnen', `F${n}`, `Fenster.Kontakt.${n}`, 'window', { write: false });
+    dev('Wohnen', 'FT', 'Fenster.Fensterkontakt', 'window', { write: false });
+    dev('Wohnen', 'TV', 'TV', 'socket', {}, { ELECTRIC_POWER: { unit: 'W' } }, 'Energie');
+    dev('Wohnen', 'P', 'Praesenzmelder', 'motion', { write: false });
+    dev('Wohnen', 'S', 'Rauchmelder', 'fireAlarm', { write: false });
+    // A small one with a thermostat, no shutter; its heating relay only reports.
+    wall('WC');
+    dev('WC', 'L', 'Licht', 'light', {}, {}, 'Licht');
+    const relay = dev('WC', 'H', 'Heizung', 'socket', {}, {}, 'Heizung');
+    dev('WC', 'F', 'Fenster', 'window', { write: false });
+    // No thermostat: the valve is switched here. No window contact.
+    dev('Kueche', 'L', 'Licht', 'light', {}, {}, 'Licht');
+    const valve = dev('Kueche', 'V', 'Fußbodenheizung', 'valve', {}, {}, 'Heizung');
+    // One device only.
+    dev('Dach', 'L', 'Licht', 'light', {}, {}, 'Licht');
+    // Media, no lights.
+    dev('Musik', 'M', 'Echo', 'media', { type: 'boolean' }, { STATE: { type: 'boolean' } });
+    // More than one screen holds.
+    for (let i = 1; i <= 16; i++) dev('Halle', `L${i}`, `Licht.Reihe${i}`, 'light', {}, {}, 'Licht');
+    for (const room of new Set(members.map(([r]) => r)))
+        objs[`enum.rooms.${room}`] = {
+            _id: `enum.rooms.${room}`,
+            type: 'enum',
+            common: { name: room, members: members.filter(([r]) => r === room).map(([, id]) => id) },
+        };
+    const c = R.buildRecipeContext(objs, { devices: devs, lang: 'de' });
+    const G = { cols: 104, rows: 36, rowHeight: 20, gap: 8, fontScale: 1.3, width: 1878, colWidth: 10, tabletRows: 26 };
+    const build = (room, off, grid = G) => {
+        const rec = R.roomRecipeFor(roomRecipe, c, room);
+        return R.buildRecipePage(rec, R.resolveRecipe(rec, c, { room }), c, grid, { off: new Set(off ?? []) });
+    };
+    const titles = (p) => p.widgets.map((w) => w.title);
+    const byTitle = (p, t) => p.widgets.find((w) => w.title === t);
+    /** Every row of the page covers the full width without gap or overlap. */
+    const tight = (p) => {
+        const width = Math.max(...p.widgets.map((w) => w.gridPos.x + w.gridPos.w));
+        const byY = new Map();
+        p.widgets.forEach((w) => byY.set(w.gridPos.y, [...(byY.get(w.gridPos.y) ?? []), w.gridPos]));
+        let y = 0;
+        for (const [top, row] of [...byY].sort((a, b) => a[0] - b[0])) {
+            let x = 0;
+            for (const g of row.sort((a, b) => a.x - b.x)) {
+                if (g.x !== x || g.h !== row[0].h) return false;
+                x += g.w;
+            }
+            if (x !== width || top !== y) return false;
+            y += row[0].h;
+        }
+        return y === p.rowsUsed;
+    };
+
+    const big = build('Wohnen');
+    eq('big room: the blocks in order', titles(big), [
+        'Temperatur',
+        'Feuchte',
+        'Fenster',
+        'Licht an',
+        'Bewegung',
+        'Störungen',
+        'Licht',
+        'Fenster & Rollläden',
+        'Heizung',
+        'Klimaverlauf',
+        'Weitere Geräte',
+    ]);
+    eq('big room: ends with the tablet screen', big.rowsUsed, 26);
+    eq(
+        'page never wider than a 1280 px tablet can shrink',
+        Math.max(...big.widgets.map((w) => w.gridPos.x + w.gridPos.w)) * 18 + 8 <= 1600,
+        true,
+    );
+    eq('three contacts: one figure', byTitle(big, 'Fenster').type, 'statusoverview');
+    const shutters = byTitle(big, 'Fenster & Rollläden').options;
+    eq(
+        'shutter rows by name, each with its window',
+        shutters.entries.map((e) => [e.label, e.subDps?.[0].id]),
+        [
+            ['Terrasse links', 'x.0.WohnenFlinks.1.V'],
+            ['Terrasse mitte', undefined],
+            ['Terrasse rechts', 'x.0.WohnenFrechts.1.V'],
+        ],
+    );
+    eq('shutters: group buttons', shutters.groupActionType, 'shutter');
+    const lamps = byTitle(big, 'Licht').options;
+    eq('lights only: group switch', lamps.groupActionType, 'switch');
+    const strip = lamps.entries.find((e) => e.label === 'LED Streifen');
+    eq(
+        'a colour light is dimmed, its hue left alone',
+        [strip.id, strip.displayType, strip.id === led],
+        ['x.0.WohnenLED.1.DIMMER', 'slider', false],
+    );
+    eq(
+        'label: umlaut',
+        lamps.entries.some((e) => e.label === 'Träger'),
+        true,
+    );
+    const tv = byTitle(big, 'Weitere Geräte').options.entries.find((e) => e.label === 'TV');
+    eq(
+        'a metering plug shows its power, no switch',
+        [tv.id, tv.displayType, tv.writable],
+        ['x.0.WohnenTV.1.ELECTRIC_POWER', 'value', false],
+    );
+    eq('unreachable from the detected state', JSON.stringify(lamps.entries[0].conditions).includes('.0.UNREACH'), true);
+    eq('chart: one decimal on the widget', byTitle(big, 'Klimaverlauf').options.decimals, 1);
+    eq(
+        'each row starts a block on narrow screens',
+        big.widgets.filter((w) => w.tabletBandCols === 2).map((w) => w.title),
+        ['Licht', 'Heizung'],
+    );
+
+    const wc = build('WC');
+    eq('small room: the thermostat beside the list, the history below', titles(wc), [
+        'Temperatur',
+        'Feuchte',
+        'Fenster',
+        'Störungen',
+        'Licht & Heizung',
+        'Heizung',
+        'Klimaverlauf',
+    ]);
+    eq('one contact: its own tile', byTitle(wc, 'Fenster').type, 'windowcontact');
+    const rowOf = (p, id) => p.widgets.flatMap((w) => w.options.entries ?? []).find((e) => e.id === id);
+    eq(
+        'heating relay beside a thermostat only reports',
+        [rowOf(wc, relay).displayType, rowOf(wc, relay).writable],
+        ['states', false],
+    );
+    const kitchen = build('Kueche');
+    eq(
+        'no thermostat: the valve can be switched',
+        [rowOf(kitchen, valve).displayType, rowOf(kitchen, valve).writable],
+        ['switch', undefined],
+    );
+    eq('one device: status and one plain list', titles(build('Dach')), ['Störungen', 'Licht']);
+    eq('one device: no giant boxed row', byTitle(build('Dach'), 'Licht').options.rowStyle, undefined);
+    const music = build('Musik');
+    const bar = music.widgets.at(-1);
+    eq(
+        'media: a bar over the full width',
+        [bar.type, bar.layout, bar.gridPos.x, bar.gridPos.h],
+        ['mediaplayer', 'compact', 0, 3],
+    );
+    const hall = build('Halle');
+    eq('too much for a screen: longer page, rows keep their height', hall.rowsUsed > 26, true);
+
+    for (const room of c.rooms) eq(`${room}: no gap, rows level`, tight(build(room)), true);
+    eq(
+        'switched off: the thermostat leaves its place',
+        [titles(build('WC', ['heating'])).includes('Heizung'), tight(build('WC', ['heating']))],
+        [false, true],
+    );
+    eq(
+        'switched off: no status band',
+        build('WC', ['temperature', 'humidity', 'windows', 'alerts']).widgets[0].title,
+        'Licht & Heizung',
+    );
+    eq(
+        'switched off: everything',
+        build('WC', ['temperature', 'humidity', 'windows', 'alerts', 'lights', 'heating', 'chart']).widgets.length,
+        0,
+    );
+    const coarse = {
+        cols: 62,
+        rows: 22,
+        rowHeight: 20,
+        gap: 10,
+        fontScale: 1,
+        width: 1248,
+        colWidth: 20,
+        tabletRows: 24,
+    };
+    eq(
+        'another grid: fits it as well',
+        [tight(build('Wohnen', [], coarse)), build('Wohnen', [], coarse).rowsUsed],
+        [true, 24],
+    );
 }
 
 console.log('period windows');

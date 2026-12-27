@@ -52,9 +52,9 @@ import {
     type ResolvedRecipe,
     type SlotResult,
 } from '../../utils/dashboardRecipes';
-import { DEFAULT_ROOM_LAYOUT, ROOM_LAYOUTS, roomRecipeFor, type RoomLayout } from '../../utils/roomEnums';
+import { roomRecipeFor } from '../../utils/roomEnums';
 import { buildRecipePage, defsOfWidget, type RecipeGrid, type RecipePage } from '../../utils/recipeWidgets';
-import { colsForWidth } from '../../utils/gridColumns';
+import { colsForWidth, gridRows } from '../../utils/gridColumns';
 import { hostsGroupDef } from '../../utils/groupTypes';
 import { instantiatePreset, commitPresetGroupDefs } from '../../utils/widgetExportImport';
 import type { WidgetConfig } from '../../types';
@@ -81,6 +81,9 @@ const BUNDLED = (recipesJson as unknown as DashboardRecipe[]).filter((r) => !r.h
 /** Room around the screen the scroller and the header take (estimate, as in the editor's guidelines). */
 const SCREEN_CHROME_PX = 140;
 const SCROLLER_PAD = 32;
+/** What a room page loses of a tablet's height: the tab bar and the scroller's padding; the header where it is on. */
+const ROOM_CHROME_PX = 80;
+const HEADER_PX = 64;
 
 interface PageDef {
     key: string;
@@ -362,7 +365,6 @@ function PageHeader({
     summary,
     wizard,
     pills,
-    extra,
 }: {
     icon: LucideIcon;
     over: string;
@@ -370,7 +372,6 @@ function PageHeader({
     summary: Record<'found' | 'ambiguous' | 'missing', number>;
     wizard: boolean;
     /** Shown before the pills (a room page's layout choice). */
-    extra?: ReactNode;
     /** Replaces the found/check/missing pills (the preview shows its own). */
     pills?: ReactNode;
 }) {
@@ -383,7 +384,6 @@ function PageHeader({
             data-aura-recipe-page-title
             right={
                 <>
-                    {extra}
                     {pills ??
                         (!wizard && (
                             <>
@@ -407,35 +407,6 @@ function PageHeader({
                 </>
             }
         />
-    );
-}
-
-/** A room page's layout: one button per RoomLayout, the chosen one filled. */
-function RoomLayoutPicker({ value, onChange }: { value: RoomLayout; onChange: (l: RoomLayout) => void }) {
-    const t = useT();
-    return (
-        <div
-            className="flex items-center rounded-lg overflow-hidden text-xs"
-            style={{ border: '1px solid var(--app-border)' }}
-            data-aura-room-layout={value}
-        >
-            {ROOM_LAYOUTS.map((l) => (
-                <button
-                    key={l}
-                    type="button"
-                    className="px-2.5 py-1"
-                    title={t(`recipeAssist.roomLayoutHint.${l}`)}
-                    data-aura-room-layout-btn={l}
-                    onClick={() => onChange(l)}
-                    style={{
-                        background: l === value ? 'var(--accent)' : 'transparent',
-                        color: l === value ? '#fff' : 'var(--text-primary)',
-                    }}
-                >
-                    {t(`recipeAssist.roomLayout.${l}`)}
-                </button>
-            ))}
-        </div>
     );
 }
 
@@ -1188,7 +1159,19 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
         const height = settings.guidelinesHeight ?? 800;
         const cols = sectionCols >= 24 ? sectionCols : colsForWidth(width - SCROLLER_PAD, snapX, gap);
         const rows = Math.max(4, Math.floor((height - SCREEN_CHROME_PX - SCROLLER_PAD + gap) / (rowHeight + gap)));
-        return { cols, rows, rowHeight, gap, fontScale: settings.fontScale ?? 1, width: width - SCROLLER_PAD };
+        // Room pages end where a 1280 × 800 tablet does and stretch from there („fill“).
+        const chrome = ROOM_CHROME_PX + (settings.showHeader ? HEADER_PX : 0);
+        const tabletRows = Math.max(4, Math.floor((Math.min(height, 800) - chrome + gap) / (rowHeight + gap)));
+        return {
+            cols,
+            rows,
+            rowHeight,
+            gap,
+            fontScale: settings.fontScale ?? 1,
+            width: width - SCROLLER_PAD,
+            colWidth: snapX,
+            tabletRows,
+        };
     }, [settings, sectionCols]);
 
     // ── recipes: the published copy, fetched on opening (utils/recipeSource) ────
@@ -1239,16 +1222,6 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
     // ── recipes, rooms, choices ─────────────────────────────────────────────────
     const [chosenRecipes, setChosenRecipes] = useState<Set<string>>(() => new Set());
     const [roomsOff, setRoomsOff] = useState<Set<string>>(() => new Set());
-    /** Layout per room page; the default (localStorage `aura-room-layout` for the preview tool) for the rest. */
-    const [roomLayouts, setRoomLayouts] = useState<Record<string, RoomLayout>>({});
-    const defaultRoomLayout = useMemo<RoomLayout>(() => {
-        const stored = typeof localStorage !== 'undefined' ? localStorage.getItem('aura-room-layout') : null;
-        return ROOM_LAYOUTS.includes(stored as RoomLayout) ? (stored as RoomLayout) : DEFAULT_ROOM_LAYOUT;
-    }, []);
-    const layoutOf = useCallback(
-        (room: string) => roomLayouts[room] ?? defaultRoomLayout,
-        [roomLayouts, defaultRoomLayout],
-    );
     const [picks, setPicks] = useState<Record<string, Record<string, string[]>>>({});
     const [slotsOff, setSlotsOff] = useState<Record<string, Set<string>>>({});
     const [activeKey, setActiveKey] = useState('');
@@ -1277,7 +1250,7 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
                     if (roomsOff.has(room)) continue;
                     const key = `room:${room}`;
                     // The room's own page recipe: its groups come from its enums (utils/roomEnums).
-                    const page = roomRecipeFor(recipe, ctx, room, layoutOf(room));
+                    const page = roomRecipeFor(recipe, ctx, room);
                     out.push({ key, recipe: page, resolved: resolveRecipe(page, ctx, { room, picks: picks[key] }) });
                 }
             } else {
@@ -1285,7 +1258,7 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
             }
         }
         return out;
-    }, [ctx, RECIPES, chosenRecipes, roomPages, roomsOff, picks, layoutOf]);
+    }, [ctx, RECIPES, chosenRecipes, roomPages, roomsOff, picks]);
 
     const built: Record<string, RecipePage> = useMemo(() => {
         if (!ctx) return {};
@@ -1440,6 +1413,17 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
                 icon: sec.icon,
                 tabs: made.map((m) => ({ id: m.tabId, name: built[m.p.key].name, slug: '', widgets: m.widgets })),
                 activeTabId: made[0].tabId,
+                // Room pages fill the window; below 1280 px they flow into two columns.
+                ...(sec.pages[0].recipe.kind === 'room'
+                    ? {
+                          settings: {
+                              gridWidthMode: 'fluid' as const,
+                              gridHeightMode: 'fill' as const,
+                              tabletBreakpoint: 1280,
+                              tabletCols: 2,
+                          },
+                      }
+                    : {}),
             });
             // A tile on the overview opens its detail tab: the ids exist only now.
             const st = useDashboardStore.getState();
@@ -1565,19 +1549,6 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
                                                 name={activePage?.name ?? ''}
                                                 summary={active.resolved.summary}
                                                 wizard={!!active.recipe.wizard}
-                                                extra={
-                                                    active.resolved.room ? (
-                                                        <RoomLayoutPicker
-                                                            value={layoutOf(active.resolved.room)}
-                                                            onChange={(l) =>
-                                                                setRoomLayouts((all) => ({
-                                                                    ...all,
-                                                                    [active.resolved.room as string]: l,
-                                                                }))
-                                                            }
-                                                        />
-                                                    ) : undefined
-                                                }
                                             />
                                         )}
                                         <div
@@ -1777,19 +1748,6 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
                                                 name={activePage?.name ?? ''}
                                                 summary={active.resolved.summary}
                                                 wizard={!!active.recipe.wizard}
-                                                extra={
-                                                    active.resolved.room ? (
-                                                        <RoomLayoutPicker
-                                                            value={layoutOf(active.resolved.room)}
-                                                            onChange={(l) =>
-                                                                setRoomLayouts((all) => ({
-                                                                    ...all,
-                                                                    [active.resolved.room as string]: l,
-                                                                }))
-                                                            }
-                                                        />
-                                                    ) : undefined
-                                                }
                                                 pills={
                                                     <>
                                                         <StatusPill
@@ -1849,7 +1807,13 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
                                                     />
                                                 </div>
                                             ) : (
-                                                activePage && <RecipePagePreview page={activePage} grid={grid} />
+                                                activePage && (
+                                                    <RecipePagePreview
+                                                        page={activePage}
+                                                        grid={grid}
+                                                        fill={!!active?.resolved.room}
+                                                    />
+                                                )
                                             )}
                                         </AssistCard>
                                     </div>
@@ -1938,10 +1902,19 @@ let previewSeq = 0;
  * dialog has. The dashed line marks the bottom of the guidelines' screen. Group children
  * live in groupDefsStore under ids of the preview's own (as in DeviceAssistPreview).
  */
-function RecipePagePreview({ page, grid }: { page: RecipePage; grid: RecipeGrid }) {
+function RecipePagePreview({ page, grid, fill }: { page: RecipePage; grid: RecipeGrid; fill?: boolean }) {
     const settings = useEffectiveSettings(useActiveLayoutId());
     const colW = settings.gridSnapX ?? 20;
-    const { rowHeight, gap } = grid;
+    const { gap } = grid;
+    // Room pages stretch to the window (their section's „fill“): so does the preview.
+    const rowHeight = gridRows({
+        mode: fill && grid.rows > 0 ? 'fill' : 'fixed',
+        rowHeight: grid.rowHeight,
+        gap,
+        scaleX: 1,
+        height: grid.rows * (grid.rowHeight + gap) - gap,
+        usedRows: page.rowsUsed,
+    }).rowHeight;
     const [prefix] = useState(() => `recipe-preview-${++previewSeq}`);
 
     const key = JSON.stringify(page);
@@ -1989,9 +1962,9 @@ function RecipePagePreview({ page, grid }: { page: RecipePage; grid: RecipeGrid 
     const inertRef = useCallback((el: HTMLDivElement | null) => el?.setAttribute('inert', ''), []);
     const byId = useMemo(() => new Map(config.widgets.map((w) => [w.id, w])), [config]);
 
-    const width = grid.cols * (colW + gap) + gap;
-    const rows = Math.max(page.rowsUsed, grid.rows);
-    const height = rows * (rowHeight + gap) + gap;
+    const cols = fill ? Math.max(1, ...page.widgets.map((w) => w.gridPos.x + w.gridPos.w)) : grid.cols;
+    const width = cols * (colW + gap) + gap;
+    const height = Math.max(page.rowsUsed * (rowHeight + gap), grid.rows * (grid.rowHeight + gap)) + gap;
     const scale = avail > 0 ? Math.min(1, avail / width) : 1;
     const px = (cells: number, unit: number) => cells * (unit + gap);
 
@@ -2019,7 +1992,7 @@ function RecipePagePreview({ page, grid }: { page: RecipePage; grid: RecipeGrid 
                                     position: 'absolute',
                                     left: 0,
                                     right: 0,
-                                    top: px(grid.rows, rowHeight) + gap / 2,
+                                    top: px(grid.rows, grid.rowHeight) + gap / 2,
                                     borderTop: '2px dashed var(--accent-red)',
                                     opacity: 0.6,
                                     zIndex: 5,

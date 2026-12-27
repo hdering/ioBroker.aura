@@ -32,8 +32,9 @@ import { checkRecipe, type DashboardRecipe } from './dashboardRecipes';
  *    slot field `row` (side by side inside a stack); slots with `same` are no longer listed
  *    in the assistant.
  * 5: weather layout `effects`.
+ * 6: room pages as status band and lists (utils/roomPage): older versions keep their own copy.
  */
-export const RECIPE_FORMAT = 5;
+export const RECIPE_FORMAT = 6;
 
 export const REMOTE_RECIPES_URL =
     'https://raw.githubusercontent.com/hdering/ioBroker.aura/main/dashboard-recipes/recipes.json';
