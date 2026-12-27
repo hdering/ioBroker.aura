@@ -456,7 +456,7 @@ const ON_SKY = {
     '--text-primary': '#ffffff',
     '--text-secondary': 'rgba(255,255,255,0.92)',
     '--accent': '#ffe08a',
-    textShadow: '0 1px 2px rgba(0,0,0,0.45)',
+    textShadow: '0 1px 2px rgba(0,20,50,0.6), 0 0 6px rgba(0,20,50,0.4)',
 } as CSSProperties;
 
 export function WeatherEffects({
@@ -499,7 +499,9 @@ export function WeatherEffects({
                 {/* Keeps the text readable where a cloud or the sun is behind it. */}
                 <div
                     className="absolute inset-0"
-                    style={{ background: 'linear-gradient(to right, rgba(8,18,34,0.34), rgba(8,18,34,0.12))' }}
+                    style={{
+                        background: `linear-gradient(to right, rgba(8,18,34,${scene.veil[0]}), rgba(8,18,34,${scene.veil[1]}))`,
+                    }}
                 />
             </div>
             {children}

@@ -21,6 +21,8 @@ export interface WeatherScene {
     wind: number;
     /** Sky gradient, top to bottom. */
     sky: [string, string];
+    /** Dark veil over the sky, left and right (0–1): keeps the white text readable. */
+    veil: [number, number];
 }
 
 export interface WeatherSceneInput {
@@ -32,13 +34,25 @@ export interface WeatherSceneInput {
 }
 
 const SKY: Record<WeatherSceneKind, { day: [string, string]; night: [string, string] }> = {
-    clear: { day: ['#1f6fc4', '#5aa7e0'], night: ['#0a1330', '#26386b'] },
-    cloudy: { day: ['#2f73b5', '#6d9fc8'], night: ['#0e1731', '#2b3b63'] },
-    overcast: { day: ['#4b6076', '#7b8fa2'], night: ['#151c2b', '#323e52'] },
+    clear: { day: ['#2f8fe6', '#8fcbf5'], night: ['#0a1330', '#26386b'] },
+    cloudy: { day: ['#4a97dc', '#a3cdec'], night: ['#0e1731', '#2b3b63'] },
+    overcast: { day: ['#64809b', '#9bb0c3'], night: ['#151c2b', '#323e52'] },
     fog: { day: ['#5d6b78', '#8a97a2'], night: ['#1b2230', '#3d4857'] },
-    rain: { day: ['#33485e', '#5d7488'], night: ['#0f1826', '#2a394c'] },
-    snow: { day: ['#4f6a86', '#8199b0'], night: ['#17223a', '#3f5170'] },
+    rain: { day: ['#486580', '#7d97ad'], night: ['#0f1826', '#2a394c'] },
+    snow: { day: ['#6688a8', '#a0b9d0'], night: ['#17223a', '#3f5170'] },
     thunder: { day: ['#262f42', '#4d5870'], night: ['#0b101d', '#283048'] },
+};
+
+const DARK_VEIL: [number, number] = [0.34, 0.12];
+/** By day only a hint, otherwise a sunny sky looks like dusk; more where white clouds or fog are behind the text. */
+const VEIL: Record<WeatherSceneKind, [number, number]> = {
+    clear: [0.12, 0],
+    cloudy: [0.18, 0],
+    overcast: [0.2, 0.05],
+    fog: DARK_VEIL,
+    rain: [0.12, 0],
+    snow: [0.24, 0.08],
+    thunder: DARK_VEIL,
 };
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
@@ -115,5 +129,6 @@ export function weatherScene(input: WeatherSceneInput): WeatherScene {
         light: lightByKind[kind],
         wind: clamp01((windSpeed ?? 0) / 60),
         sky: SKY[kind][night ? 'night' : 'day'],
+        veil: night ? DARK_VEIL : VEIL[kind],
     };
 }
