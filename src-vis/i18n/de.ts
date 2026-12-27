@@ -339,7 +339,7 @@ export const de = {
     'settings.tabBar.alignCenter': 'Mitte',
     'settings.tabBar.alignRight': 'Rechts',
     'settings.tabBar.alignStretch': 'Gleichmäßig',
-    'settings.tabBar.hideMobileScrollbar': 'Laufleiste ausblenden (mobil)',
+    'settings.tabBar.hideMobileScrollbar': 'Laufleiste ausblenden (Handy und Tablet)',
     'settings.tabBar.showSingle': 'Leiste schon ab einem Tab anzeigen',
     'settings.tabBar.hidden': 'Tableiste im Frontend ausblenden',
     'settings.tabBar.hiddenHint': 'Tabs bleiben über ihre Adresse erreichbar. Im Editor bleibt die Leiste sichtbar.',

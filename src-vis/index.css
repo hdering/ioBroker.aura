@@ -932,6 +932,17 @@ iframe {
 .aura-tab-scroll--mobile::-webkit-scrollbar {
     display: none;
 }
+/* "Hide scroll bar" option: tablets are wider than the mobile breakpoint and get
+   the native scrollbar, so it has to go there too (#440). Touch only - with a
+   mouse the bar is what scrolls the row. */
+@media (pointer: coarse) {
+    .aura-tab-scroll--nobar {
+        scrollbar-width: none;
+    }
+    .aura-tab-scroll--nobar::-webkit-scrollbar {
+        display: none;
+    }
+}
 .aura-tab-scroll-ind {
     position: absolute;
     bottom: 3px;

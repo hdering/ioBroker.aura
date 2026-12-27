@@ -526,6 +526,7 @@
     "test:section-bar-width": "node tools/tests/section-bar-width.mjs",
     "test:tab-bar-item-width": "node tools/tests/tab-bar-item-width.mjs",
     "test:tab-bar-autoscroll": "node tools/tests/tab-bar-autoscroll.mjs",
+    "test:tab-bar-hide-scrollbar": "node tools/tests/tab-bar-hide-scrollbar.mjs",
     "test:image-source": "node tools/tests/image-source.mjs",
     "test:image-reload-trigger": "node tools/tests/image-reload-trigger.mjs",
     "test:image-fallback": "node tools/tests/image-fallback.mjs",

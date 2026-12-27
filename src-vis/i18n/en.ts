@@ -337,7 +337,7 @@ export const en: Record<TranslationKey, string> = {
     'settings.tabBar.alignCenter': 'Center',
     'settings.tabBar.alignRight': 'Right',
     'settings.tabBar.alignStretch': 'Even',
-    'settings.tabBar.hideMobileScrollbar': 'Hide scroll bar (mobile)',
+    'settings.tabBar.hideMobileScrollbar': 'Hide scroll bar (phone and tablet)',
     'settings.tabBar.showSingle': 'Show bar with a single tab',
     'settings.tabBar.hidden': 'Hide tab bar in the frontend',
     'settings.tabBar.hiddenHint': 'Tabs stay reachable through their address. The editor keeps showing the bar.',

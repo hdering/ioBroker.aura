@@ -16,3 +16,4 @@
 # admin news and README; the full list goes to the GitHub release notes. Betas ignore it.
 
 - fix: Install as app - Aura can also be installed as an app when the web adapter requires a login; the browser got the login page instead of the app manifest (#1140)
+- feat: Tab bar and section menu bar - "Hide scroll bar" now also works on tablets, not only on phones (#440)
