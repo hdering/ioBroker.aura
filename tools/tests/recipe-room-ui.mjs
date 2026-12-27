@@ -36,12 +36,6 @@ const browser = await chromium.launch();
 const page = await (await browser.newContext({ viewport: { width: 2000, height: 1200 } })).newPage();
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
-// The template may still be held back in the source (`hidden`): offered here all the same.
-await page.route('**/data/dashboardRecipes.json*', async (route) => {
-    const res = await route.fetch();
-    const body = (await res.text()).replace(/"?hidden"?:\s*(true|!0)/g, 'hidden: false');
-    await route.fulfill({ response: res, body });
-});
 const tab = { id: 't', name: 'Start', slug: 'start', widgets: [] };
 const layout = {
     id: 'l',
@@ -76,6 +70,10 @@ for (const el of await dlg.locator('input[type=checkbox][data-aura-recipe]').all
         await el.click();
     }
 }
+check(
+    'dev server: held back templates are offered',
+    (await dlg.locator('[data-aura-recipe-toggle-all="rooms"]').count()) === 1,
+);
 await dlg.locator('[data-aura-recipe-toggle-all="rooms"]').click();
 await dlg.locator('[data-aura-recipe-next]').click();
 check('no choice of layouts any more', (await dlg.locator('[data-aura-room-layout]').count()) === 0);

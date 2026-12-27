@@ -54,10 +54,11 @@ Plätzen, Texten, Reihenfolgen, Spans oder Höhen, oder wenn ein Rezept vorhande
 `"hidden": true` am Rezept, nicht eine höhere Format-Nummer. Bei einer höheren Nummer würde
 AURA auf die mitgelieferte Fassung zurückfallen und sie trotzdem zeigen.
 - In der Quelle: Das Rezept bleibt erhalten, wird aber nicht angeboten (gerade: `room`).
+  Nur der Dev-Server zeigt es trotzdem.
 - In der veröffentlichten Datei zieht `{ "id": "…", "hidden": true }` auch die mitgelieferte
   Fassung bei allen Installationen zurück, z. B. bei einer fehlerhaften Vorlage.
 
-Im Dev-Server (`npm run dev`) zeigt der Assistent immer die lokale Quelle, auch Unveröffentlichtes.
+Im Dev-Server (`npm run dev`) zeigt der Assistent immer die lokale Quelle, auch Unveröffentlichtes und Ausgeblendetes (`hidden`).
 Unten steht dann „Vorlagen aus dem Quellcode“. Den GitHub-Weg im Dev testen:
 `localStorage.setItem('aura-recipes-remote', '1')`.
 

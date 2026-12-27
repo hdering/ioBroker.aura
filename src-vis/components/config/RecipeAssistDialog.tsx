@@ -76,7 +76,10 @@ import { AssistCard, AssistHeader, StatusPill } from './AssistUi';
  */
 
 /** The recipes shipped with this build: the fallback, and what shows until the published copy is in. */
-const BUNDLED = (recipesJson as unknown as DashboardRecipe[]).filter((r) => !r.hidden);
+const SOURCE_FILE = recipesJson as unknown as DashboardRecipe[];
+const BUNDLED = SOURCE_FILE.filter((r) => !r.hidden);
+/** The dev server offers every template of the source file, held back ones (`hidden`) included. */
+const LOCAL_SOURCE = import.meta.env.DEV && localStorage.getItem('aura-recipes-remote') !== '1';
 
 /** Room around the screen the scroller and the header take (estimate, as in the editor's guidelines). */
 const SCREEN_CHROME_PX = 140;
@@ -1176,8 +1179,8 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
 
     // ── recipes: the published copy, fetched on opening (utils/recipeSource) ────
     const [source, setSource] = useState<RecipeSourceResult>(() => ({
-        recipes: BUNDLED,
-        source: 'bundled',
+        recipes: LOCAL_SOURCE ? SOURCE_FILE : BUNDLED,
+        source: LOCAL_SOURCE ? 'local' : 'bundled',
         rejected: [],
     }));
     const [sourceLoading, setSourceLoading] = useState(true);
@@ -1189,8 +1192,8 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
         // The dev server shows the source file as it is, unpublished changes included; the
         // published copy would replace them. localStorage aura-recipes-remote=1 tries the
         // GitHub path in dev too.
-        if (import.meta.env.DEV && localStorage.getItem('aura-recipes-remote') !== '1') {
-            setSource({ recipes: BUNDLED, source: 'local', rejected: [] });
+        if (LOCAL_SOURCE) {
+            setSource({ recipes: SOURCE_FILE, source: 'local', rejected: [] });
             setSourceLoading(false);
             return;
         }
