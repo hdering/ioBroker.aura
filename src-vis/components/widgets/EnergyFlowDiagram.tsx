@@ -72,7 +72,7 @@ export interface FlowNodeView {
 
 export interface EnergyFlowDiagramProps {
     nodes: FlowNodeView[];
-    house: { power: number; lines: string[] };
+    house: { power: number; lines: string[]; click?: RowClickProps };
     fmt: (w: number) => string;
     /** Size factor (flowScale × auto scale × font scale). */
     scale?: number;
@@ -572,7 +572,7 @@ export function EnergyFlowDiagram({
             })}
 
             <div
-                className="aura-evcc-flow-house flex flex-col items-center justify-center"
+                className={`aura-evcc-flow-house flex flex-col items-center justify-center${house.click ? ' aura-evcc-flow-house-clickable' : ''}`}
                 style={{
                     position: 'absolute',
                     left: layout.house.x - g.houseR,
@@ -584,7 +584,9 @@ export function EnergyFlowDiagram({
                     border: `${(water ? 3 : 2) * k}px solid var(--app-border)`,
                     color: 'var(--text-primary)',
                     boxSizing: 'border-box',
+                    cursor: house.click ? 'pointer' : undefined,
                 }}
+                {...house.click}
             >
                 <NodeIcon kind="home" size={Math.round(17 * k)} />
                 <ValueText text={fmt(house.power)} size={10.5 * k} water={water} />

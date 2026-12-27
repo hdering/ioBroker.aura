@@ -5,7 +5,7 @@
  */
 import { useCallback, useMemo, useState, type CSSProperties } from 'react';
 import { ArrowDown, ArrowUp, ChevronDown, MousePointerClick, Plus, Trash2, Sparkles } from 'lucide-react';
-import type { EnergyFlowNode, EnergyFlowSide, WidgetConfig } from '../../types';
+import type { CellPopupOptions, ClickAction, EnergyFlowNode, EnergyFlowSide, WidgetConfig } from '../../types';
 import { useT } from '../../i18n';
 import { de, type TranslationKey } from '../../i18n/de';
 import { ConfigSection, SubGroup } from './ConfigSection';
@@ -14,7 +14,7 @@ import { ConfigModal } from './ConfigModal';
 import { IconPickerModal } from './IconPickerModal';
 import { Unavailable } from './Unavailable';
 import { getStateDirect } from '../../hooks/useIoBroker';
-import { partActionFromEditorOptions, partActionToEditorOptions } from '../../utils/cellPopup';
+import { partActionFromEditorOptions, partActionToEditorOptions, type PartClickAction } from '../../utils/cellPopup';
 import { splitDpRef } from '../../utils/dpRef';
 import { isPowerState } from '../../utils/powerMeters';
 import type { DatapointEntry } from '../../hooks/useDatapointList';
@@ -152,6 +152,76 @@ function SideGlyph({ side }: { side: EnergyFlowSide }) {
     );
 }
 
+/** "Klick-Aktion" button of a node or the house; opens the standard editor in its own popup. */
+function PartClickButton({
+    config,
+    name,
+    datapoint,
+    part,
+    onChange,
+    className,
+}: {
+    config: WidgetConfig;
+    name: string;
+    datapoint: string;
+    part: PartClickAction;
+    onChange: (v: PartClickAction) => void;
+    className: string;
+}) {
+    const t = useT();
+    const [open, setOpen] = useState(false);
+    const on = !!part.clickAction;
+    return (
+        <>
+            <button
+                type="button"
+                onClick={() => setOpen(true)}
+                className={`${className} w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-xs font-medium hover:opacity-90`}
+                style={{
+                    background: on ? 'var(--accent)' : 'var(--app-bg)',
+                    border: `1px solid ${on ? 'var(--accent)' : 'var(--app-border)'}`,
+                    color: on ? '#fff' : 'var(--text-primary)',
+                }}
+            >
+                <span className="flex items-center gap-1.5">
+                    <MousePointerClick size={14} />
+                    {t('wf.menu.clickAction')}
+                </span>
+                <span
+                    className="text-[10px] px-1.5 py-0.5 rounded-full"
+                    style={{
+                        background: on ? '#ffffff33' : 'var(--app-border)',
+                        color: on ? '#fff' : 'var(--text-secondary)',
+                    }}
+                >
+                    {on ? t('design.override.on') : t('design.override.off')}
+                </span>
+            </button>
+            <p className="text-[10px] mt-1" style={labelSty}>
+                {t('energyflow.clickHint')}
+            </p>
+            {open && (
+                <ConfigModal
+                    title={`${t('wf.menu.clickAction')} · ${name}`}
+                    maxWidth={480}
+                    maxHeight={560}
+                    padded
+                    onClose={() => setOpen(false)}
+                >
+                    <ClickActionEditor
+                        config={{
+                            ...config,
+                            datapoint: splitDpRef(datapoint).id,
+                            options: partActionToEditorOptions(part),
+                        }}
+                        onConfigChange={(next) => onChange(partActionFromEditorOptions(next.options))}
+                    />
+                </ConfigModal>
+            )}
+        </>
+    );
+}
+
 function NodesEditor({
     config,
     value,
@@ -165,7 +235,6 @@ function NodesEditor({
 }) {
     const t = useFlowT(water);
     const [iconFor, setIconFor] = useState<string | null>(null);
-    const [clickFor, setClickFor] = useState<string | null>(null);
     const [openId, setOpenId] = useState<string | null>(null);
     const patch = (id: string, p: Partial<EnergyFlowNode>) =>
         onChange(value.map((n) => (n.id === id ? { ...n, ...p } : n)));
@@ -182,7 +251,6 @@ function NodesEditor({
         onChange(next);
     };
     const editing = value.find((n) => n.id === iconFor);
-    const clicking = value.find((n) => n.id === clickFor);
     const powerOnly = useMemo(
         () => ({
             label: t('energyflow.powerOnly'),
@@ -436,33 +504,14 @@ function NodesEditor({
                             </Unavailable>
                         </div>
                         <div style={{ borderTop: '1px dashed var(--app-border)', paddingTop: 10 }}>
-                            <button
-                                type="button"
-                                onClick={() => setClickFor(n.id)}
-                                className="aura-energyflow-node-click w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-xs font-medium hover:opacity-90"
-                                style={{
-                                    background: n.clickAction ? 'var(--accent)' : 'var(--app-bg)',
-                                    border: `1px solid ${n.clickAction ? 'var(--accent)' : 'var(--app-border)'}`,
-                                    color: n.clickAction ? '#fff' : 'var(--text-primary)',
-                                }}
-                            >
-                                <span className="flex items-center gap-1.5">
-                                    <MousePointerClick size={14} />
-                                    {t('wf.menu.clickAction')}
-                                </span>
-                                <span
-                                    className="text-[10px] px-1.5 py-0.5 rounded-full"
-                                    style={{
-                                        background: n.clickAction ? '#ffffff33' : 'var(--app-border)',
-                                        color: n.clickAction ? '#fff' : 'var(--text-secondary)',
-                                    }}
-                                >
-                                    {n.clickAction ? t('design.override.on') : t('design.override.off')}
-                                </span>
-                            </button>
-                            <p className="text-[10px] mt-1" style={labelSty}>
-                                {t('energyflow.clickHint')}
-                            </p>
+                            <PartClickButton
+                                config={config}
+                                name={n.label || t(`energyflow.role.${n.role}`)}
+                                datapoint={n.powerDatapoint}
+                                part={n}
+                                onChange={(v) => patch(n.id, v)}
+                                className="aura-energyflow-node-click"
+                            />
                         </div>
                     </div>
                 )}
@@ -509,24 +558,6 @@ function NodesEditor({
                     }}
                     onClose={() => setIconFor(null)}
                 />
-            )}
-            {clicking && (
-                <ConfigModal
-                    title={`${t('wf.menu.clickAction')} · ${clicking.label || t(`energyflow.role.${clicking.role}`)}`}
-                    maxWidth={480}
-                    maxHeight={560}
-                    padded
-                    onClose={() => setClickFor(null)}
-                >
-                    <ClickActionEditor
-                        config={{
-                            ...config,
-                            datapoint: splitDpRef(clicking.powerDatapoint).id,
-                            options: partActionToEditorOptions(clicking),
-                        }}
-                        onConfigChange={(next) => patch(clicking.id, partActionFromEditorOptions(next.options))}
-                    />
-                </ConfigModal>
             )}
         </div>
     );
@@ -645,6 +676,19 @@ export function EnergyFlowConfig({
                             className={inputCls}
                             style={inputSty}
                         />
+                        <div>
+                            <PartClickButton
+                                config={config}
+                                name={t('energyflow.house')}
+                                datapoint={(o.homePowerDatapoint as string) ?? ''}
+                                part={{
+                                    clickAction: o.homeClickAction as ClickAction | undefined,
+                                    popup: o.homePopup as CellPopupOptions | undefined,
+                                }}
+                                onChange={(v) => set({ homeClickAction: v.clickAction, homePopup: v.popup })}
+                                className="aura-energyflow-house-click"
+                            />
+                        </div>
                     </div>
                 </SubGroup>
             </ConfigSection>

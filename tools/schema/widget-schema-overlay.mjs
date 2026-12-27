@@ -3030,6 +3030,14 @@ export const WIDGET_OPTION_NOTES = {
                 'Hausverbrauch in der Mitte (W/kW). Leer = Summe aus source + grid + battery, also alles, was ins Haus fließt.',
         },
         homeEnergyDatapoint: { description: 'Tageszähler des Hausverbrauchs (Wh/kWh), unter dem Wert im Haus.' },
+        homeClickAction: {
+            description:
+                'Klick auf das Haus in der Mitte: dieselben Arten wie options.clickAction (Popup oder Sprung zu einem Tab), {dp} = homePowerDatapoint. Leer = Klick-Aktion des Widgets.',
+        },
+        homePopup: {
+            description:
+                'Popup-Einstellungen zu homeClickAction (title, width, height, fullscreen …), Felder wie popup eines Knotens.',
+        },
         powerUnit: {
             type: 'string',
             enum: ['kW', 'W', 'auto'],

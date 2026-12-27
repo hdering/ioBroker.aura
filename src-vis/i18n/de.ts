@@ -4385,8 +4385,7 @@ export const de = {
     'energyflow.powerHint.consumer': '(W/kW)',
     'energyflow.more': 'Ladestand und Tageswerte (optional)',
     'energyflow.name': 'Name',
-    'energyflow.clickHint':
-        'Klick auf diesen Knoten öffnet ein eigenes Popup oder springt zu einem Tab. Aus = Klick-Aktion des Widgets.',
+    'energyflow.clickHint': 'Klick öffnet ein eigenes Popup oder springt zu einem Tab. Aus = Klick-Aktion des Widgets.',
     'energyflow.noDp': 'kein Datenpunkt',
     'energyflow.invert': 'Vorzeichen umkehren',
     'energyflow.color': 'Farbe, wenn Strom fließt',

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Zap } from 'lucide-react';
-import type { EnergyFlowNode, EnergyFlowSide, WidgetProps } from '../../types';
+import type { CellPopupOptions, ClickAction, EnergyFlowNode, EnergyFlowSide, WidgetProps } from '../../types';
 import { useT } from '../../i18n';
 import { useTemplateStates } from '../../hooks/useTemplateValues';
 import { getObjectDirect } from '../../hooks/useIoBroker';
@@ -249,6 +249,20 @@ export function EnergyFlowWidget({ config }: WidgetProps) {
     // The house: its own datapoint, or what flows in from sources, grid and battery.
     const homeW = homeDp ? (power(homeDp) ?? 0) : inflow;
 
+    const homeAction = o.homeClickAction as ClickAction | undefined;
+    const homePopup = o.homePopup as CellPopupOptions | undefined;
+    const homeClick = homeAction
+        ? nodePopup.row(
+              splitDpRef(homeDp).id,
+              t('energyflow.house'),
+              undefined,
+              homeAction,
+              homePopup?.title,
+              homePopup?.hideTitle,
+              cellPopupOpts(homePopup),
+          )
+        : undefined;
+
     const showTitle = o.showTitle !== false && !!config.title;
     const showIcon = o.showIcon !== false;
     const WidgetIcon = getWidgetIcon(o.icon as string | undefined, Zap);
@@ -295,7 +309,7 @@ export function EnergyFlowWidget({ config }: WidgetProps) {
                 >
                     <EnergyFlowDiagram
                         nodes={views}
-                        house={{ power: Math.max(0, homeW), lines: energyLine(homeEnergyDp) }}
+                        house={{ power: Math.max(0, homeW), lines: energyLine(homeEnergyDp), click: homeClick }}
                         fmt={fmt}
                         scale={scale}
                         align={hAlign}

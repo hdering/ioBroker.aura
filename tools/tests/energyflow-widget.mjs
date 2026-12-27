@@ -519,6 +519,44 @@ const openEdit = async () => {
     check('click settings: off removes action and popup', !off.clickAction && !off.popup, JSON.stringify(off));
     for (let i = 0; i < 3; i++) await close();
 
+    // The house: own action, own editor button; without one the widget's action opens.
+    const house = (id) => page.locator(`.aura-widget-${id} .aura-evcc-flow-house`);
+    const h1 = await show({
+        nodes: NODES,
+        clickAction: html('Popup Widget'),
+        homeClickAction: html('Popup Haus'),
+        homePowerDatapoint: 'd.wash',
+    });
+    await house(h1).click();
+    await page.waitForTimeout(350);
+    const ht = await popupText();
+    check('click house: own popup titled Haus', /^Haus/.test(ht) && /Popup Haus/.test(ht), ht);
+    eq('click house: exactly one popup', await popups().count(), 1);
+    await close();
+    const h2 = await show({ nodes: NODES, clickAction: html('Popup Widget') });
+    await house(h2).click();
+    await page.waitForTimeout(350);
+    check("click house: without action the widget's", /Popup Widget/.test(await popupText()));
+    await close();
+    const h3 = await show({ nodes: NODES }, { edit: true });
+    await openEdit();
+    await page.locator('.aura-energyflow-house-click').click();
+    await action.waitFor({ timeout: 5000 });
+    const houseOpts = () =>
+        page.evaluate((id) => {
+            const o = window.__auraShot.widgetOptions(id);
+            return [o.homeClickAction?.kind ?? null, o.homePopup ?? null];
+        }, h3);
+    await action.selectOption('popup-html');
+    await page.waitForTimeout(350);
+    await page.locator('label:has(> span:text-is("Vollbild")) > div').last().click();
+    await page.waitForTimeout(350);
+    eq('click house settings: stored', await houseOpts(), ['popup-html', { fullscreen: true }]);
+    await action.selectOption('none');
+    await page.waitForTimeout(350);
+    eq('click house settings: off removes both', await houseOpts(), [null, null]);
+    for (let i = 0; i < 2; i++) await close();
+
     // The jump itself: a node linked to the tab the settings picked.
     const jump = await show({ nodes: NODES.map((x) => (x.id === 'wb' ? { ...x, clickAction: tab } : x)) });
     await page.evaluate(() => (window.location.hash = '#/'));

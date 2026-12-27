@@ -15023,10 +15023,20 @@
           ],
           "description": "Nur Layout \"water\": Einheit aller Durchflüsse, leer = l/min."
         },
+        "homeClickAction": {
+          "type": "object",
+          "ref": "ClickAction",
+          "description": "Klick auf das Haus in der Mitte: dieselben Arten wie options.clickAction (Popup oder Sprung zu einem Tab), {dp} = homePowerDatapoint. Leer = Klick-Aktion des Widgets."
+        },
         "homeEnergyDatapoint": {
           "type": "string",
           "description": "Tageszähler des Hausverbrauchs (Wh/kWh), unter dem Wert im Haus.",
           "datapoint": true
+        },
+        "homePopup": {
+          "type": "object",
+          "ref": "CellPopupOptions",
+          "description": "Popup-Einstellungen zu homeClickAction (title, width, height, fullscreen …), Felder wie popup eines Knotens."
         },
         "homePowerDatapoint": {
           "type": "string",

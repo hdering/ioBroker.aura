@@ -39,6 +39,7 @@ Das Haus in der Mitte, rundherum beliebige Knoten – PV, Netz, Speicher, Verbra
 | --- | --- |
 | `homePowerDatapoint` | Hausverbrauch; leer = Summe aus Erzeugern, Netz und Speicher |
 | `homeEnergyDatapoint` | Tageswert unter der Leistung |
+| `homeClickAction`, `homePopup` | Klick-Aktion des Hauses; aus = Klick-Aktion des Widgets |
 
 ## Optik
 

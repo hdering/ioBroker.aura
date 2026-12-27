@@ -15,4 +15,4 @@
 # (about 10 bullets, same style). The stable release then puts only the summary into the
 # admin news and README; the full list goes to the GitHub release notes. Betas ignore it.
 
-- feat: Energy flow - every node can have its own click action (open a popup, jump to a tab, open a link …)
+- feat: Energy flow - every node and the house can have their own click action (open a popup, jump to a tab, open a link …)
