@@ -2618,6 +2618,10 @@
           "type": "boolean",
           "description": "popup covers the whole screen; width/height are ignored"
         },
+        "hideClose": {
+          "type": "boolean",
+          "description": "hide the close X; the popup then closes by backdrop tap (not in fullscreen), Escape, auto-close or its trigger"
+        },
         "autoCloseSec": {
           "type": "number",
           "description": "0 = never close automatically, >0 = seconds; unset = view/global"
@@ -6711,6 +6715,10 @@
           "type": "string",
           "description": "per-event override — only honored when allowEventValue is on"
         },
+        "valueId": {
+          "type": "string",
+          "description": "id of the chosen eventValues entry (#1135), needed when several entries share a value; the entry then decides what is written"
+        },
         "announce": {
           "type": "string",
           "description": "text or sound file announced when the event fires ([[id]] = a value); only with allowEventAnnounce (#918)"
@@ -6917,10 +6925,21 @@
     "TimerEventValueOption": {
       "type": "object",
       "fields": {
+        "id": {
+          "type": "string",
+          "description": "stable id the event keeps in valueId; needed when two entries share a value, e.g. true + 10 and true + 60 (#1135)"
+        },
         "value": {
           "type": "string",
           "required": true,
           "description": "written as the widget value: true/false, number or text"
+        },
+        "extraValues": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "own value per extraTargetDps index (#1135); empty or missing = the on/off value of that target (extraTargetValues)"
         },
         "label": {
           "type": "string",
@@ -9554,6 +9573,10 @@
         "rowPopupHeight": {
           "type": "number",
           "description": "Höhe des Zeilen-Popups in px."
+        },
+        "rowPopupHideClose": {
+          "type": "boolean",
+          "description": "Schließen-X des Zeilen-Popups ausblenden. Im Vollbild dazu rowPopupAutoCloseSec setzen, sonst schließt nur Esc."
         },
         "rowPopupHideTitle": {
           "type": "boolean",
@@ -18824,6 +18847,10 @@
           "type": "number",
           "description": "Höhe des Zeilen-Popups in px."
         },
+        "rowPopupHideClose": {
+          "type": "boolean",
+          "description": "Schließen-X des Zeilen-Popups ausblenden. Im Vollbild dazu rowPopupAutoCloseSec setzen, sonst schließt nur Esc."
+        },
         "rowPopupHideTitle": {
           "type": "boolean",
           "description": "Titelzeile des Zeilen-Popups ausblenden."
@@ -20474,6 +20501,10 @@
         "rowPopupHeight": {
           "type": "number",
           "description": "Höhe des Zeilen-Popups in px."
+        },
+        "rowPopupHideClose": {
+          "type": "boolean",
+          "description": "Schließen-X des Zeilen-Popups ausblenden. Im Vollbild dazu rowPopupAutoCloseSec setzen, sonst schließt nur Esc."
         },
         "rowPopupHideTitle": {
           "type": "boolean",
@@ -25422,6 +25453,10 @@
           "type": "number",
           "description": "Höhe des Zeilen-Popups in px."
         },
+        "rowPopupHideClose": {
+          "type": "boolean",
+          "description": "Schließen-X des Zeilen-Popups ausblenden. Im Vollbild dazu rowPopupAutoCloseSec setzen, sonst schließt nur Esc."
+        },
         "rowPopupHideTitle": {
           "type": "boolean",
           "description": "Titelzeile des Zeilen-Popups ausblenden."
@@ -27298,7 +27333,7 @@
             "type": "object",
             "ref": "TimerEventValueOption"
           },
-          "description": "Werte, die das Ereignis-Popup je Schaltzeit anbietet (#1110), statt der Automatik aus dem Ziel-DP — z. B. beim Thermostat [{value:\"21\",label:\"Komfort\"},{value:\"17\",label:\"Eco\"}]. value = geschriebener Wert (wie value: true/false, Zahl, Text), label/icon/color = Knopf und Badge in der Ereignisliste. Wirkt nur mit allowEventValue."
+          "description": "Werte, die das Ereignis-Popup je Schaltzeit anbietet (#1110), statt der Automatik aus dem Ziel-DP — z. B. beim Thermostat [{value:\"21\",label:\"Komfort\"},{value:\"17\",label:\"Eco\"}]. value = geschriebener Wert (wie value: true/false, Zahl, Text), label/icon/color = Knopf und Badge in der Ereignisliste. Wirkt nur mit allowEventValue. Mit extraTargetDps (#1135): extraValues = eigener Wert je weiterem Ziel-DP, gleicher Index — z. B. [{id:\"dim\",value:\"true\",extraValues:[\"10\"],label:\"Gedimmt\"},{id:\"hell\",value:\"true\",extraValues:[\"60\"],label:\"Hell\"},{id:\"aus\",value:\"false\",label:\"Aus\"}]. Leerer Eintrag = Ein-/Aus-Wert aus extraTargetValues; das Ende eines Zeitraums schreibt immer die Aus-Werte. Teilen sich Einträge denselben value, braucht jeder eine eigene id, und das Ereignis nennt sie: events[] mit value \"true\" UND valueId \"hell\"."
         },
         "events": {
           "type": "array",
