@@ -1,5 +1,10 @@
 # Changelog (older entries)
 
+## 1.22.8 (2026-12-13)
+- 🌟 **New feature:** Lock - an optional door contact can block locking while the door is open, or ask before locking; the widget shows "Door open" ([#1092](https://github.com/hdering/ioBroker.aura/issues/1092))
+- 🐛 **Bug fix:** Add device - zigbee plugs with a countdown (e.g. BlitzWolf BW-SHP15 / TS011F_plug_3) are offered as a socket with power, current, voltage and energy again, instead of a slider on the countdown; a run time in seconds or minutes is no longer offered as a slider, and a slider no longer takes an unrelated number as its actual value ([#1098](https://github.com/hdering/ioBroker.aura/issues/1098))
+- 🐛 **Bug fix:** Add device - the feedback names the model of zigbee devices, and "Copy" works over plain HTTP as well ([#1098](https://github.com/hdering/ioBroker.aura/issues/1098))
+
 ## 1.22.7 (2026-12-12)
 - 🌟 **New feature:** Add device - the device list filters by adapter and device kind, can hide devices that are already on the dashboard (also via aliases) and remembers the filters when pinned ([#1098](https://github.com/hdering/ioBroker.aura/issues/1098))
 - 🌟 **New feature:** Add device - Fully Kiosk Browser tablets are offered as screen switch and brightness (0-255) with battery and reachability, instead of a socket; volume, screensaver, motion detection and kiosk lock are offered unticked ([#1098](https://github.com/hdering/ioBroker.aura/issues/1098))

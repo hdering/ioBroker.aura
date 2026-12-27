@@ -171,6 +171,15 @@ So the path of any release is: `-nextN` test build → **Latest** (published, on
 
 _Older releases: see [CHANGELOG_OLD.md](CHANGELOG_OLD.md)._
 
+### 1.28.3 (2026-12-27)
+- 🐛 **Bug fix:** Install as app - Aura can also be installed as an app when the web adapter requires a login; the browser got the login page instead of the app manifest ([#1140](https://github.com/hdering/ioBroker.aura/issues/1140))
+- 🌟 **New feature:** Tab bar and section menu bar - "Hide scroll bar" now also works on tablets, not only on phones ([#440](https://github.com/hdering/ioBroker.aura/issues/440))
+- 🌟 **New feature:** Page assistant - new template "Rooms": one page per room from the rooms and functions in ioBroker, with a status band (temperature, humidity, windows, lights, motion, faults), lists for lights and shutters, thermostat, climate history and media player; the pages fill the screen from a 1280 x 800 tablet upwards and use two columns below that ([#1089](https://github.com/hdering/ioBroker.aura/issues/1089))
+- 🌟 **New feature:** Page assistant - no longer marked as beta ([#1089](https://github.com/hdering/ioBroker.aura/issues/1089))
+- 🌟 **New feature:** Page assistant - pages made with it can be updated when their template gets a newer version: the assistant lists them, builds them again with your datapoints and shows the old and the new page; pages you edited are only replaced if you say so, otherwise the new page becomes a tab of its own, and a version can be skipped. Works for pages created from this version on ([#1089](https://github.com/hdering/ioBroker.aura/issues/1089))
+- 🌟 **New feature:** Weather - layout "Effects": the sky is brighter by day, above all in sunshine; night, fog and thunderstorm keep their dark sky
+
+
 ### 1.28.2 (2026-12-27)
 - 🌟 **New feature:** Energy flow - nodes can hang behind another node ("Connected to"), e.g. appliances behind a sub-distribution or PV strings behind an inverter; a node without its own datapoint shows their sum, one with a datapoint can show the rest
 - 🌟 **New feature:** Weather - new layout "Effects": an animated sky behind the widget that follows the current weather (rain, snow, sunshine, clouds, fog, thunderstorm, moon and stars at night); can be frozen for slow tablets and is also available behind the custom layout
@@ -356,12 +365,6 @@ _Older releases: see [CHANGELOG_OLD.md](CHANGELOG_OLD.md)._
 - 🌟 **New feature:** Add device - settings of a device that have no function of their own (a run time such as the zigbee `countdown`, values with fixed choices such as `power_outage_memory`) are offered unticked and go into the status row as number field or choice ([#1098](https://github.com/hdering/ioBroker.aura/issues/1098))
 
 
-### 1.22.8 (2026-12-13)
-- 🌟 **New feature:** Lock - an optional door contact can block locking while the door is open, or ask before locking; the widget shows "Door open" ([#1092](https://github.com/hdering/ioBroker.aura/issues/1092))
-- 🐛 **Bug fix:** Add device - zigbee plugs with a countdown (e.g. BlitzWolf BW-SHP15 / TS011F_plug_3) are offered as a socket with power, current, voltage and energy again, instead of a slider on the countdown; a run time in seconds or minutes is no longer offered as a slider, and a slider no longer takes an unrelated number as its actual value ([#1098](https://github.com/hdering/ioBroker.aura/issues/1098))
-- 🐛 **Bug fix:** Add device - the feedback names the model of zigbee devices, and "Copy" works over plain HTTP as well ([#1098](https://github.com/hdering/ioBroker.aura/issues/1098))
-
-
 ## License
 
 MIT License
@@ -373,6 +376,7 @@ Permission is hereby granted, free of charge, to any person obtaining a copy of 
 The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
 
 
 
