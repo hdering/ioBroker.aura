@@ -2,7 +2,7 @@
   "$meta": {
     "name": "AURA widget height metrics",
     "generator": "tools/schema/measure-widget-metrics.mjs",
-    "measured": "2026-12-27",
+    "measured": "2026-12-28",
     "reference": {
       "fontScale": 1,
       "widgetPaddingPx": 16
@@ -2224,6 +2224,21 @@
           }
         },
         {
+          "key": "circleHeaderRow",
+          "label": "Kopfzeile über dem Kreis (headerItems auf r1-* im Layout circle)",
+          "when": {
+            "path": "headerItems[].slot",
+            "startsWith": "r1-"
+          },
+          "layouts": [
+            "circle"
+          ],
+          "basePx": 24,
+          "fontScalePx": {
+            "basePx": 20
+          }
+        },
+        {
           "key": "headerRow2",
           "label": "zweite Kopfzeile (headerItems auf r2-*, titleRow 2 oder iconPlace r2-*)",
           "when": {
@@ -2695,6 +2710,21 @@
           }
         },
         {
+          "key": "circleHeaderRow",
+          "label": "Kopfzeile über dem Kreis (headerItems auf r1-* im Layout circle)",
+          "when": {
+            "path": "headerItems[].slot",
+            "startsWith": "r1-"
+          },
+          "layouts": [
+            "circle"
+          ],
+          "basePx": 24,
+          "fontScalePx": {
+            "basePx": 20
+          }
+        },
+        {
           "key": "headerRow2",
           "label": "zweite Kopfzeile (headerItems auf r2-*, titleRow 2 oder iconPlace r2-*)",
           "when": {
@@ -2866,6 +2896,21 @@
       "fontScalePx": 100,
       "atWidthPx": 200,
       "modifiers": [
+        {
+          "key": "circleHeaderRow",
+          "label": "Kopfzeile über dem Kreis (headerItems auf r1-* im Layout circle)",
+          "when": {
+            "path": "headerItems[].slot",
+            "startsWith": "r1-"
+          },
+          "layouts": [
+            "circle"
+          ],
+          "basePx": 24,
+          "fontScalePx": {
+            "basePx": 20
+          }
+        },
         {
           "key": "dialHeaderRow",
           "label": "Kopfzeile über der Skala (headerItems auf r1-* im Layout dial)",

@@ -1,7 +1,7 @@
 {
   "$meta": {
     "name": "AURA widget schema",
-    "auraVersion": "1.28.2",
+    "auraVersion": "1.28.3",
     "generator": "tools/schema/gen-widget-schema.mjs",
     "purpose": "Describes every AURA widget type so a JSON widget/tab config can be generated and pasted into the dashboard editor (\"Widget importieren\").",
     "usage": [
@@ -28863,6 +28863,15 @@
         "showWeather": {
           "type": "boolean",
           "default": true
+        },
+        "skyStyle": {
+          "type": "string",
+          "enum": [
+            "natural",
+            "bright"
+          ],
+          "default": "natural",
+          "description": "Layout \"effects\" bzw. showEffects: \"natural\" färbt den Himmel wie draußen (Regen und Gewitter dunkel, weiße Schrift), \"bright\" nimmt tagsüber bei jedem Wetter helle Pastellfarben mit dunkler Schrift – passend zu hellen Dashboards. Nachts sind beide dunkel."
         },
         "tempFontSize": {
           "type": "number",
