@@ -26,7 +26,8 @@ import { useGroupDefsStore } from '../../store/groupDefsStore';
 import { usePopupConfigStore } from '../../store/popupConfigStore';
 import { collectUsedDpIds } from '../../utils/dpReplace';
 import { deviceInstance, devicePlacement, expandAliasTargets, fullyPlaced } from '../../utils/deviceAssistFilters';
-import type { WidgetConfig, WidgetType } from '../../types';
+import type { WidgetConfig, WidgetLayout, WidgetType } from '../../types';
+import { getLayoutOptions } from '../../utils/widgetLayouts';
 import { WIDGET_BY_TYPE } from '../../widgetRegistry';
 import {
     cachedDeviceCatalog,
@@ -37,12 +38,16 @@ import {
 import type { DetectedDevice, DetectedPart } from '../../utils/deviceDetect';
 import {
     applyHistory,
+    applyLayouts,
     applyPlacements,
     buildDeviceInsert,
     defaultInsertMode,
+    historyFits,
     insertShape,
     insertTiles,
+    layoutChoices,
     placementChoices,
+    suggestionLayout,
     suggestWidgets,
     type DeviceInsertMode,
     type DevicePlacement,
@@ -284,15 +289,21 @@ export function DeviceAssistDialog({
     const placementKey = (deviceId: string, m: DeviceInsertMode, s: WidgetSuggestion) => `${deviceId}|${m}|${s.key}`;
     // "Verlauf" (#1098): a history chart below the tile, per device and suggestion.
     const [historyOn, setHistoryOn] = useState<Record<string, boolean>>({});
+    // The layout per suggestion; keyed with the widget type, as each type has its own layouts.
+    const [layoutPicks, setLayoutPicks] = useState<Record<string, WidgetLayout>>({});
+    const layoutKey = (deviceId: string, s: WidgetSuggestion) => `${deviceId}|${s.key}|${s.type}`;
     const suggestions = useMemo(
         () =>
             selected
                 ? applyHistory(
-                      applyPlacements(baseSuggestions, (s) => placements[`${selected.id}|${mode}|${s.key}`]),
+                      applyLayouts(
+                          applyPlacements(baseSuggestions, (s) => placements[`${selected.id}|${mode}|${s.key}`]),
+                          (s) => layoutPicks[layoutKey(selected.id, s)],
+                      ),
                       (s) => historyOn[`${selected.id}|${s.key}`],
                   )
                 : baseSuggestions,
-        [baseSuggestions, placements, selected, mode, historyOn],
+        [baseSuggestions, placements, selected, mode, historyOn, layoutPicks],
     );
     const canChooseMode = suggestions.length > 1;
 
@@ -331,7 +342,10 @@ export function DeviceAssistDialog({
     const ordered = [...suggestions].sort((a, b) => orderOf(a) - orderOf(b));
     const chosen = ordered.filter(isOn);
     const shape = insertShape(chosen);
-    const tileCount = insertTiles(chosen).tiles.length;
+    const tiles = insertTiles(chosen).tiles;
+    const tileCount = tiles.length;
+    // Only a tile has a layout; the header, status row and badges draw their entries themselves.
+    const tileKeys = new Set(tiles.map((s) => s.key));
 
     const move = (key: string, dir: -1 | 1) => {
         const idx = ordered.findIndex((s) => s.key === key);
@@ -352,9 +366,12 @@ export function DeviceAssistDialog({
         return {
             mode: m,
             list: applyHistory(
-                applyPlacements(
-                    suggestWidgets(d, objs, m, typeChoice(d.id)),
-                    (s) => placements[placementKey(d.id, m, s)],
+                applyLayouts(
+                    applyPlacements(
+                        suggestWidgets(d, objs, m, typeChoice(d.id)),
+                        (s) => placements[placementKey(d.id, m, s)],
+                    ),
+                    (s) => layoutPicks[layoutKey(d.id, s)],
                 ),
                 (s) => historyOn[`${d.id}|${s.key}`],
             ),
@@ -1201,7 +1218,7 @@ export function DeviceAssistDialog({
                                                             key={s.key}
                                                             data-suggestion-key={s.key}
                                                             data-suggestion-type={s.type}
-                                                            className="flex items-center gap-2.5 px-3 py-1.5"
+                                                            className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 px-3 py-1.5"
                                                             style={{
                                                                 minHeight: 50,
                                                                 borderTop:
@@ -1236,8 +1253,8 @@ export function DeviceAssistDialog({
                                                                 <Icon size={15} />
                                                             </span>
                                                             <div
-                                                                className="flex-1 min-w-0"
-                                                                style={{ opacity: on ? 1 : 0.5 }}
+                                                                className="min-w-0"
+                                                                style={{ flex: '1 1 130px', opacity: on ? 1 : 0.5 }}
                                                             >
                                                                 <div
                                                                     className="text-[13px] font-medium truncate"
@@ -1267,114 +1284,159 @@ export function DeviceAssistDialog({
                                                                         '—'}
                                                                 </div>
                                                             </div>
-                                                            {s.historyDp && s.placement === 'tile' && (
-                                                                <label
-                                                                    className="flex items-center gap-1 text-xs shrink-0"
-                                                                    style={{ color: 'var(--text-secondary)' }}
-                                                                    title={t('deviceAssist.historyHint', {
-                                                                        dp: s.historyDp,
-                                                                    })}
-                                                                >
-                                                                    <input
-                                                                        type="checkbox"
-                                                                        data-aura-device-history={s.key}
-                                                                        checked={s.history === true}
-                                                                        disabled={!on}
-                                                                        style={checkStyle}
-                                                                        onChange={(e) =>
-                                                                            setHistoryOn((prev) => ({
-                                                                                ...prev,
-                                                                                [`${selected.id}|${s.key}`]:
-                                                                                    e.target.checked,
-                                                                            }))
+                                                            <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
+                                                                {s.historyDp && s.placement === 'tile' && (
+                                                                    <label
+                                                                        className="flex items-center gap-1 text-xs shrink-0"
+                                                                        style={{
+                                                                            color: 'var(--text-secondary)',
+                                                                            opacity: historyFits(s) ? 1 : 0.5,
+                                                                        }}
+                                                                        title={
+                                                                            historyFits(s)
+                                                                                ? t('deviceAssist.historyHint', {
+                                                                                      dp: s.historyDp,
+                                                                                  })
+                                                                                : t('deviceAssist.historyNotInLayout')
                                                                         }
-                                                                    />
-                                                                    {t('deviceAssist.history')}
-                                                                </label>
-                                                            )}
-                                                            {s.alternatives && s.alternatives.length > 1 && (
-                                                                <select
-                                                                    data-aura-device-widget-type={s.key}
-                                                                    value={s.type}
-                                                                    disabled={!on}
-                                                                    title={t('deviceAssist.widgetTypeHint')}
-                                                                    onChange={(e) =>
-                                                                        setWidgetTypes((prev) => ({
-                                                                            ...prev,
-                                                                            [`${selected.id}|${s.key}`]: e.target
-                                                                                .value as WidgetType,
-                                                                        }))
-                                                                    }
-                                                                    className="text-xs rounded-lg px-1.5 py-1 shrink-0"
-                                                                    style={inputStyle}
-                                                                >
-                                                                    {s.alternatives.map((wt) => (
-                                                                        <option key={wt} value={wt}>
-                                                                            {WIDGET_BY_TYPE[wt]?.label ?? wt}
-                                                                        </option>
-                                                                    ))}
-                                                                </select>
-                                                            )}
-                                                            {(() => {
-                                                                const opts = placementChoices(s, suggestions);
-                                                                if (opts.length < 2)
-                                                                    return (
-                                                                        <StatusPill
-                                                                            tone="info"
-                                                                            text={t(placeLabel('tile', s))}
+                                                                    >
+                                                                        <input
+                                                                            type="checkbox"
+                                                                            data-aura-device-history={s.key}
+                                                                            checked={s.history === true}
+                                                                            disabled={!on || !historyFits(s)}
+                                                                            style={checkStyle}
+                                                                            onChange={(e) =>
+                                                                                setHistoryOn((prev) => ({
+                                                                                    ...prev,
+                                                                                    [`${selected.id}|${s.key}`]:
+                                                                                        e.target.checked,
+                                                                                }))
+                                                                            }
                                                                         />
-                                                                    );
-                                                                return (
+                                                                        {t('deviceAssist.history')}
+                                                                    </label>
+                                                                )}
+                                                                {s.alternatives && s.alternatives.length > 1 && (
                                                                     <select
-                                                                        data-aura-device-placement={s.key}
-                                                                        value={s.placement}
+                                                                        data-aura-device-widget-type={s.key}
+                                                                        value={s.type}
                                                                         disabled={!on}
-                                                                        title={t('deviceAssist.placeHint')}
+                                                                        title={t('deviceAssist.widgetTypeHint')}
                                                                         onChange={(e) =>
-                                                                            setPlacements((prev) => ({
+                                                                            setWidgetTypes((prev) => ({
                                                                                 ...prev,
-                                                                                [placementKey(selected.id, mode, s)]: e
-                                                                                    .target.value as DevicePlacement,
+                                                                                [`${selected.id}|${s.key}`]: e.target
+                                                                                    .value as WidgetType,
                                                                             }))
                                                                         }
                                                                         className="text-xs rounded-lg px-1.5 py-1 shrink-0"
                                                                         style={inputStyle}
                                                                     >
-                                                                        {opts.map((p) => (
-                                                                            <option key={p} value={p}>
-                                                                                {t(placeLabel(p, s))}
+                                                                        {s.alternatives.map((wt) => (
+                                                                            <option key={wt} value={wt}>
+                                                                                {WIDGET_BY_TYPE[wt]?.label ?? wt}
                                                                             </option>
                                                                         ))}
                                                                     </select>
-                                                                );
-                                                            })()}
-                                                            <div
-                                                                className="flex shrink-0 rounded-lg overflow-hidden"
-                                                                style={{ border: '1px solid var(--app-border)' }}
-                                                            >
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={() => move(s.key, -1)}
-                                                                    disabled={i === 0}
-                                                                    title={t('deviceAssist.moveUp')}
-                                                                    className="p-1 hover:opacity-70 disabled:opacity-25"
-                                                                    style={{ color: 'var(--text-secondary)' }}
+                                                                )}
+                                                                {layoutChoices(s).length > 1 && (
+                                                                    <select
+                                                                        data-aura-device-layout={s.key}
+                                                                        value={suggestionLayout(s)}
+                                                                        disabled={!tileKeys.has(s.key)}
+                                                                        title={t(
+                                                                            !on || tileKeys.has(s.key)
+                                                                                ? 'deviceAssist.layoutHint'
+                                                                                : 'deviceAssist.layoutOnlyTile',
+                                                                        )}
+                                                                        aria-label={t('wf.edit.layout')}
+                                                                        onChange={(e) =>
+                                                                            setLayoutPicks((prev) => ({
+                                                                                ...prev,
+                                                                                [layoutKey(selected.id, s)]: e.target
+                                                                                    .value as WidgetLayout,
+                                                                            }))
+                                                                        }
+                                                                        className="text-xs rounded-lg px-1.5 py-1 shrink-0 disabled:opacity-50"
+                                                                        style={inputStyle}
+                                                                    >
+                                                                        {getLayoutOptions(s.type, t)
+                                                                            .filter((l) =>
+                                                                                layoutChoices(s).includes(l.value),
+                                                                            )
+                                                                            .map((l) => (
+                                                                                <option key={l.value} value={l.value}>
+                                                                                    {l.label}
+                                                                                </option>
+                                                                            ))}
+                                                                    </select>
+                                                                )}
+                                                                {(() => {
+                                                                    const opts = placementChoices(s, suggestions);
+                                                                    if (opts.length < 2)
+                                                                        return (
+                                                                            <StatusPill
+                                                                                tone="info"
+                                                                                text={t(placeLabel('tile', s))}
+                                                                            />
+                                                                        );
+                                                                    return (
+                                                                        <select
+                                                                            data-aura-device-placement={s.key}
+                                                                            value={s.placement}
+                                                                            disabled={!on}
+                                                                            title={t('deviceAssist.placeHint')}
+                                                                            onChange={(e) =>
+                                                                                setPlacements((prev) => ({
+                                                                                    ...prev,
+                                                                                    [placementKey(
+                                                                                        selected.id,
+                                                                                        mode,
+                                                                                        s,
+                                                                                    )]: e.target
+                                                                                        .value as DevicePlacement,
+                                                                                }))
+                                                                            }
+                                                                            className="text-xs rounded-lg px-1.5 py-1 shrink-0"
+                                                                            style={inputStyle}
+                                                                        >
+                                                                            {opts.map((p) => (
+                                                                                <option key={p} value={p}>
+                                                                                    {t(placeLabel(p, s))}
+                                                                                </option>
+                                                                            ))}
+                                                                        </select>
+                                                                    );
+                                                                })()}
+                                                                <div
+                                                                    className="flex shrink-0 rounded-lg overflow-hidden"
+                                                                    style={{ border: '1px solid var(--app-border)' }}
                                                                 >
-                                                                    <ArrowUp size={13} />
-                                                                </button>
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={() => move(s.key, 1)}
-                                                                    disabled={i === ordered.length - 1}
-                                                                    title={t('deviceAssist.moveDown')}
-                                                                    className="p-1 hover:opacity-70 disabled:opacity-25"
-                                                                    style={{
-                                                                        color: 'var(--text-secondary)',
-                                                                        borderLeft: '1px solid var(--app-border)',
-                                                                    }}
-                                                                >
-                                                                    <ArrowDown size={13} />
-                                                                </button>
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => move(s.key, -1)}
+                                                                        disabled={i === 0}
+                                                                        title={t('deviceAssist.moveUp')}
+                                                                        className="p-1 hover:opacity-70 disabled:opacity-25"
+                                                                        style={{ color: 'var(--text-secondary)' }}
+                                                                    >
+                                                                        <ArrowUp size={13} />
+                                                                    </button>
+                                                                    <button
+                                                                        type="button"
+                                                                        onClick={() => move(s.key, 1)}
+                                                                        disabled={i === ordered.length - 1}
+                                                                        title={t('deviceAssist.moveDown')}
+                                                                        className="p-1 hover:opacity-70 disabled:opacity-25"
+                                                                        style={{
+                                                                            color: 'var(--text-secondary)',
+                                                                            borderLeft: '1px solid var(--app-border)',
+                                                                        }}
+                                                                    >
+                                                                        <ArrowDown size={13} />
+                                                                    </button>
+                                                                </div>
                                                             </div>
                                                         </div>
                                                     );

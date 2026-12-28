@@ -1010,6 +1010,23 @@ console.log('\nadapter rules');
     valid('enum valid', { ...mode, id: 'x', gridPos: { x: 0, y: 0, w: 8, h: 4 }, title: 'x' });
 }
 
+// ── layout per suggestion ──
+{
+    const id = 'hm-rpc.1.000A95699C7334';
+    const list = sugg(id);
+    const pick = (layout) => M.applyLayouts(list, (s) => (s.type === 'thermostat' ? layout : undefined));
+    const built = M.buildDeviceInsert(devices[id], pick('dial')).widget;
+    eq('layout: goes into the widget', [built.type, built.layout], ['thermostat', 'dial']);
+    eq('layout: valid', validateWidget(built, schema, {}).errors ?? [], []);
+    eq(
+        'layout: the default one stays unset',
+        M.buildDeviceInsert(devices[id], pick('default')).widget.layout,
+        undefined,
+    );
+    eq('layout: an unknown one is ignored', M.buildDeviceInsert(devices[id], pick('wave')).widget.layout, undefined);
+    check('layout: custom is not offered', !M.layoutChoices(list[0]).includes('custom'));
+}
+
 // ── sizes on the target grid (#1098) ──
 eq('size: the base grid keeps the cells', M.sizeOnGrid(8, 9, { rowHeight: 20, gap: 10 }), [8, 9]);
 eq('size: no grid keeps the cells', M.sizeOnGrid(8, 9), [8, 9]);

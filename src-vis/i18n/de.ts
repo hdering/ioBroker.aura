@@ -3456,6 +3456,9 @@ export const de = {
     'deviceAssist.history': 'Verlauf',
     'deviceAssist.historyHint':
         'Verlaufsdiagramm von {dp} unter der Kachel (wird von einem History-Adapter aufgezeichnet).',
+    'deviceAssist.historyNotInLayout': 'In diesem Layout ist kein Verlauf möglich.',
+    'deviceAssist.layoutHint': 'Layout dieser Kachel. „Custom“ lässt sich nach dem Einfügen im Editor wählen.',
+    'deviceAssist.layoutOnlyTile': 'Ein Layout gibt es nur für eine eigene Kachel.',
     'deviceAssist.widgetTypeHint':
         'Widget-Typ für diese Datenpunkte, z. B. Wandthermostat als Thermostat oder als Raumklima mit einstellbarem Soll.',
     'deviceAssist.preview': 'Vorschau',

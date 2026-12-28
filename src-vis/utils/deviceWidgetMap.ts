@@ -19,7 +19,7 @@
  *
  * Pure: no stores, no registry, no i18n. Titles come from the caller (`titleFor`).
  */
-import type { WidgetConfig, WidgetType } from '../types';
+import type { WidgetConfig, WidgetLayout, WidgetType } from '../types';
 import type { DetectedDevice, DetectedPart, DetectObject } from './deviceDetect';
 import { CHANNEL_SLOT, partState } from './deviceDetect';
 import { isLogged } from './meterDetect';
@@ -27,6 +27,7 @@ import { buildCustomGridFromLayout, hasCustomGridPreset } from './customGridPres
 import { withOwnChartRow } from './embedCell';
 import { detectLockDps, type LockDpEntry } from './lock';
 import { buildDpMap, getProfile } from './climateProfiles';
+import { defaultLayoutFor, getAvailableLayouts } from './widgetLayouts';
 
 /** `badge`: the window badge (windowDp); `marker`: a value badge on the corner (options.badges). */
 export type DevicePlacement = 'tile' | 'header' | 'badge' | 'status' | 'marker';
@@ -104,6 +105,13 @@ const SIZE: Partial<Record<WidgetType, [number, number]>> = {
     mediaplayer: [14, 6],
     camera: [10, 5],
     slider: [8, 4],
+};
+
+/** Layouts that need more room than the widget's default size (device-assist-sizes.mjs). */
+const LAYOUT_SIZE: Partial<Record<WidgetType, Partial<Record<WidgetLayout, [number, number]>>>> = {
+    // The dial shares its height with the header values and the presets: at 6 rows it was a 70 px ring.
+    thermostat: { dial: [10, 9] },
+    shutter: { minimal: [8, 6] },
 };
 
 /**
@@ -774,12 +782,46 @@ function withHistoryDps(list: WidgetSuggestion[], objects: Objects): WidgetSugge
     return list;
 }
 
+/** The layout a suggestion is drawn in: the chosen one, else what the widget falls back to. */
+export function suggestionLayout(s: WidgetSuggestion): WidgetLayout {
+    return (s.layout as WidgetLayout | undefined) ?? defaultLayoutFor(s.type);
+}
+
+/**
+ * The layouts the user may pick for a suggestion: all of the widget's own except `custom`,
+ * which is a grid to be built in the editor, not a finished look.
+ */
+export function layoutChoices(s: WidgetSuggestion): WidgetLayout[] {
+    return getAvailableLayouts(s.type).filter((l) => l !== 'custom');
+}
+
+/**
+ * The suggestions with the user's layouts where they picked one; a layout the widget does
+ * not have (or its default one) leaves the suggestion as it is. New objects.
+ */
+export function applyLayouts(
+    list: WidgetSuggestion[],
+    chosenLayout: (s: WidgetSuggestion) => WidgetLayout | undefined,
+): WidgetSuggestion[] {
+    return list.map((s) => {
+        const layout = chosenLayout(s);
+        if (!layout || layout === suggestionLayout(s) || !layoutChoices(s).includes(layout)) return s;
+        const [w, h] = LAYOUT_SIZE[s.type]?.[layout] ?? [s.w, s.h];
+        return { ...s, layout, w: Math.max(s.w, w), h: Math.max(s.h, h) };
+    });
+}
+
+/** Can the history chart be drawn below this tile? It needs the layout as a custom grid. */
+export function historyFits(s: WidgetSuggestion): boolean {
+    return !!s.historyDp && hasCustomGridPreset(s.type, suggestionLayout(s));
+}
+
 /** The suggestions with the user's history choice applied (#1098); new objects. */
 export function applyHistory(
     list: WidgetSuggestion[],
     chosen: (s: WidgetSuggestion) => boolean | undefined,
 ): WidgetSuggestion[] {
-    return list.map((s) => (s.historyDp && chosen(s) ? { ...s, history: true } : s));
+    return list.map((s) => (historyFits(s) && chosen(s) ? { ...s, history: true } : s));
 }
 
 /** Rows a history chart adds below a tile, on the base grid. */

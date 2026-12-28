@@ -64,6 +64,19 @@ function inserts(grid) {
             list.push({ device: d.id, mode, ...built });
         }
     }
+    // Every layout the dialog offers, once per widget type.
+    const seen = new Set();
+    for (const d of devices) {
+        for (const s of M.suggestWidgets(d, objects, 'separate')) {
+            if (seen.has(s.type)) continue;
+            seen.add(s.type);
+            for (const layout of M.layoutChoices(s)) {
+                const chosen = M.applyLayouts([s], () => layout);
+                const built = M.buildDeviceInsert(d, chosen, { titleFor: (x) => x.labelKey, grid });
+                list.push({ device: d.id, mode: `layout ${layout}`, ...built });
+            }
+        }
+    }
     return list;
 }
 

@@ -3410,6 +3410,9 @@ export const en: Record<TranslationKey, string> = {
         'Where this part goes: a tile of its own, or into the header, the status row, a badge on the corner or the window badge of the first tile.',
     'deviceAssist.history': 'History',
     'deviceAssist.historyHint': 'History chart of {dp} below the tile (recorded by a history adapter).',
+    'deviceAssist.historyNotInLayout': 'This layout cannot show a history chart.',
+    'deviceAssist.layoutHint': 'Layout of this tile. "Custom" can be chosen in the editor after inserting.',
+    'deviceAssist.layoutOnlyTile': 'Only a tile of its own has a layout.',
     'deviceAssist.widgetTypeHint':
         'Widget type for these datapoints, e.g. a wall thermostat as thermostat or as room climate with an adjustable setpoint.',
     'deviceAssist.preview': 'Preview',

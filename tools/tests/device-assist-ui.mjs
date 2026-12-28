@@ -150,6 +150,21 @@ try {
     await page.screenshot({ path: 'tools/tests/out/device-assist-widget-type.png' });
     await dlg.locator('[data-aura-device-widget-type]').selectOption('thermostat');
     eq('back to the thermostat', await types(), ['thermostat', 'value', 'windowcontact']);
+    // Layout per tile: the widget's own layouts, redrawn in the preview, kept per widget type.
+    const layoutSel = dlg.locator('[data-aura-device-layout="0:main"]');
+    eq(
+        'layouts of the thermostat, without custom',
+        await layoutSel.locator('option').evaluateAll((os) => os.map((o) => o.value)),
+        ['default', 'compact', 'minimal', 'dial', 'circle'],
+    );
+    const previewHtml = () => dlg.locator('[data-aura-device-preview]').innerHTML();
+    const before = await previewHtml();
+    await layoutSel.selectOption('dial');
+    await page.waitForTimeout(300);
+    check('the preview follows the layout', (await previewHtml()) !== before);
+    const offTile = dlg.locator('[data-suggestion-type="value"] [data-aura-device-layout]');
+    check('a header value: layout greyed out', await offTile.isDisabled());
+    await page.screenshot({ path: 'tools/tests/out/device-assist-layout.png' });
     eq(
         'result: one tile',
         await dlg.locator('[data-aura-device-result]').getAttribute('data-aura-device-result'),
@@ -172,6 +187,7 @@ try {
         thermo?.options.headerItems?.map((h) => [h.source, h.dp, h.unit]),
         [['dp', `${WTH}.1.HUMIDITY`, '% rF']],
     );
+    eq('inserted with the chosen layout', thermo?.layout, 'dial');
     eq('window state as badge', thermo?.options.windowDp, `${WTH}.1.WINDOW_STATE`);
     eq('battery badge', thermo?.options.batteryDp, `${WTH}.0.LOW_BAT`);
 
