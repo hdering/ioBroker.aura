@@ -14,3 +14,5 @@
 # Long list before a stable release: put a '## Summary' block above an '## All changes' heading
 # (about 10 bullets, same style). The stable release then puts only the summary into the
 # admin news and README; the full list goes to the GitHub release notes. Betas ignore it.
+
+- fix: Web adapter extension - the local socket is no longer created in `iobroker-data`, where it made the ioBroker backup report an error (#1141)

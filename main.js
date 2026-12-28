@@ -53,7 +53,7 @@ const {
     ownPortNumber,
 } = require('./lib/serverBind');
 const { syncOwnInstanceObject } = require('./lib/ownInstanceObject');
-const { ipcPath, defaultDataRoot, removeStaleSocket, isPipe } = require('./lib/ipcEndpoint');
+const { ipcPath, legacySocketPath, defaultDataRoot, removeStaleSocket, isPipe } = require('./lib/ipcEndpoint');
 const { mergeRenderReport, pruneBackups, renderReportEntry } = require('./lib/mcp/auraConfig');
 const { generateServerSecret } = require('./lib/security/authCore');
 const {
@@ -3749,7 +3749,12 @@ class Aura extends utils.Adapter {
             };
         });
         try {
-            where = ipcPath(this.namespace, defaultDataRoot());
+            const dataRoot = defaultDataRoot();
+            const legacy = legacySocketPath(this.namespace, dataRoot);
+            if (legacy) {
+                removeStaleSocket(legacy);
+            }
+            where = ipcPath(this.namespace, dataRoot);
             if (!where) {
                 this.log.debug('aura: no ioBroker data directory - no local socket for the web extension');
                 return Promise.resolve(false);
