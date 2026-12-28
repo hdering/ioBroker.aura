@@ -120,7 +120,7 @@ class SceneRenderer {
                 : [];
 
         const dark = s.kind === 'rain' || s.kind === 'thunder';
-        const rgb = s.night ? '120,135,165' : dark ? '165,178,194' : '255,255,255';
+        const rgb = s.night ? '120,135,165' : dark ? (s.bright ? '160,177,198' : '165,178,194') : '255,255,255';
         const sprites = s.clouds > 0 || s.fog > 0 ? [cloudSprite(rgb), cloudSprite(rgb), cloudSprite(rgb)] : [];
         const clouds = s.clouds > 0 ? Math.round(1 + s.clouds * 6) : 0;
         this.puffs = Array.from({ length: clouds }, (_, i) => {
@@ -313,7 +313,7 @@ class SceneRenderer {
         if (!this.drops.length) return;
         const slant = this.slant();
         g.lineCap = 'round';
-        g.strokeStyle = '#d6e8fa';
+        g.strokeStyle = this.s.bright ? '#6b8cab' : '#d6e8fa';
         // Three depths, one path each, instead of a stroke per drop.
         for (let layer = 0; layer < 3; layer++) {
             const lo = layer / 3;
@@ -352,7 +352,7 @@ class SceneRenderer {
     }
 
     private drawBolt() {
-        const { g, w, h, bolt } = this;
+        const { g, w, h, s, bolt } = this;
         if (!bolt) return;
         const fade = 1 - bolt.age / 0.7;
         g.fillStyle = `rgba(220,228,255,${0.28 * fade * fade})`;
@@ -362,7 +362,8 @@ class SceneRenderer {
             [6, 0.2],
             [1.8, 0.95],
         ]) {
-            g.strokeStyle = `rgba(235,240,255,${alpha * fade})`;
+            // A white bolt would vanish in the bright sky.
+            g.strokeStyle = `rgba(${s.bright ? '108,78,190' : '235,240,255'},${alpha * fade})`;
             g.lineWidth = width;
             g.beginPath();
             bolt.points.forEach(([x, y], i) => (i ? g.lineTo(x, y) : g.moveTo(x, y)));
@@ -459,12 +460,21 @@ const ON_SKY = {
     textShadow: '0 1px 2px rgba(0,20,50,0.6), 0 0 6px rgba(0,20,50,0.4)',
 } as CSSProperties;
 
+// The bright sky is pastel in every theme: dark text in every theme.
+const ON_BRIGHT_SKY = {
+    '--text-primary': '#14263a',
+    '--text-secondary': '#30455b',
+    '--accent': '#8a4200',
+    textShadow: '0 0 4px rgba(255,255,255,0.55)',
+} as CSSProperties;
+
 export function WeatherEffects({
     code,
     precipitation,
     cloudCover,
     windSpeed,
     night,
+    bright,
     animate,
     children,
 }: {
@@ -473,19 +483,24 @@ export function WeatherEffects({
     cloudCover?: number;
     windSpeed?: number;
     night: boolean;
+    bright: boolean;
     animate: boolean;
     children: ReactNode;
 }) {
     const scene = useMemo(
-        () => weatherScene({ code, precipitation, cloudCover, windSpeed, night }),
-        [code, precipitation, cloudCover, windSpeed, night],
+        () => weatherScene({ code, precipitation, cloudCover, windSpeed, night, bright }),
+        [code, precipitation, cloudCover, windSpeed, night, bright],
     );
     return (
-        <div className="relative w-full h-full" style={{ isolation: 'isolate', ...ON_SKY }}>
+        <div
+            className="relative w-full h-full"
+            style={{ isolation: 'isolate', ...(scene.bright ? ON_BRIGHT_SKY : ON_SKY) }}
+        >
             <div
                 aria-hidden
                 data-aura-weather-scene={scene.kind}
                 data-night={scene.night}
+                data-bright={scene.bright}
                 className="aura-weather-sky absolute overflow-hidden pointer-events-none"
                 style={{
                     // Out over the card's padding, up to its border.

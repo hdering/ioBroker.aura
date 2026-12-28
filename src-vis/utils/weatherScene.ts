@@ -9,6 +9,8 @@ export type WeatherSceneKind = 'clear' | 'cloudy' | 'overcast' | 'fog' | 'rain' 
 export interface WeatherScene {
     kind: WeatherSceneKind;
     night: boolean;
+    /** Pastel daytime sky with dark text on it (option skyStyle „bright“); never at night. */
+    bright: boolean;
     /** Amounts 0–1. */
     clouds: number;
     rain: number;
@@ -31,6 +33,7 @@ export interface WeatherSceneInput {
     cloudCover?: number;
     windSpeed?: number;
     night?: boolean;
+    bright?: boolean;
 }
 
 const SKY: Record<WeatherSceneKind, { day: [string, string]; night: [string, string] }> = {
@@ -41,6 +44,17 @@ const SKY: Record<WeatherSceneKind, { day: [string, string]; night: [string, str
     rain: { day: ['#486580', '#7d97ad'], night: ['#0f1826', '#2a394c'] },
     snow: { day: ['#6688a8', '#a0b9d0'], night: ['#17223a', '#3f5170'] },
     thunder: { day: ['#262f42', '#4d5870'], night: ['#0b101d', '#283048'] },
+};
+
+/** skyStyle „bright“, by day: light enough for dark text everywhere, so it needs no veil. */
+const BRIGHT_SKY: Record<WeatherSceneKind, [string, string]> = {
+    clear: ['#9fd2fa', '#dff1fe'],
+    cloudy: ['#aed5f3', '#e4f1fb'],
+    overcast: ['#c3d0dc', '#e6ecf1'],
+    fog: ['#ccd3d9', '#e8ebee'],
+    rain: ['#b7cadb', '#dde7ef'],
+    snow: ['#a9c8e4', '#d3e3f1'],
+    thunder: ['#b3b9d0', '#d9dce9'],
 };
 
 const DARK_VEIL: [number, number] = [0.34, 0.12];
@@ -97,6 +111,7 @@ function kindOf(code: number, cloudCover?: number): WeatherSceneKind {
 
 export function weatherScene(input: WeatherSceneInput): WeatherScene {
     const { code, precipitation, cloudCover, windSpeed, night = false } = input;
+    const bright = !!input.bright && !night;
     const kind = kindOf(code, cloudCover);
     const falling = clamp01(Math.max(LEVEL[code] ?? 0, (precipitation ?? 0) / 6));
     const showers = (code >= 80 && code <= 82) || code === 85 || code === 86;
@@ -121,6 +136,7 @@ export function weatherScene(input: WeatherSceneInput): WeatherScene {
     return {
         kind,
         night,
+        bright,
         clouds: cloudsByKind[kind],
         rain: kind === 'rain' || kind === 'thunder' ? falling : 0,
         snow: kind === 'snow' ? falling : 0,
@@ -128,7 +144,7 @@ export function weatherScene(input: WeatherSceneInput): WeatherScene {
         thunder: kind === 'thunder',
         light: lightByKind[kind],
         wind: clamp01((windSpeed ?? 0) / 60),
-        sky: SKY[kind][night ? 'night' : 'day'],
-        veil: night ? DARK_VEIL : VEIL[kind],
+        sky: bright ? BRIGHT_SKY[kind] : SKY[kind][night ? 'night' : 'day'],
+        veil: bright ? [0, 0] : night ? DARK_VEIL : VEIL[kind],
     };
 }

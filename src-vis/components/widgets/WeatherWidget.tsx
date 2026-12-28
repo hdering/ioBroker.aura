@@ -257,7 +257,13 @@ export function WeatherWidget({ config }: WidgetProps) {
     // Layout „Effekte“, or the same sky behind a custom grid.
     const showEffects = (opts.showEffects as boolean) ?? false;
     const onSky = layout === 'effects' || (layout === 'custom' && showEffects);
+    const skyStyle = (opts.skyStyle as 'natural' | 'bright') ?? 'natural';
     const night = useNight(lat, lon, onSky);
+    const brightSky = onSky && skyStyle === 'bright' && !night;
+    // On the bright sky the accent is a dark text colour, too heavy for a bar.
+    const todayBar = brightSky
+        ? 'linear-gradient(to right, #f59e0b, #fbbf24)'
+        : 'linear-gradient(to right, var(--accent), color-mix(in srgb, var(--accent) 75%, transparent))';
     const effectAnimation = (opts.effectAnimation as boolean) ?? true;
     const showTitle = opts.showTitle !== false;
     const showIcon = opts.showIcon !== false;
@@ -603,6 +609,7 @@ export function WeatherWidget({ config }: WidgetProps) {
                 cloudCover={cur.cloud_cover}
                 windSpeed={cur.wind_speed_10m}
                 night={night}
+                bright={brightSky}
                 animate={effectAnimation}
             >
                 {content}
@@ -652,8 +659,8 @@ export function WeatherWidget({ config }: WidgetProps) {
                     const barBg = haveThreshold
                         ? `linear-gradient(to right, ${minCol ?? maxCol}, ${maxCol ?? minCol})`
                         : fc.isToday
-                          ? 'linear-gradient(to right, var(--accent), color-mix(in srgb, var(--accent) 75%, transparent))'
-                          : onSky
+                          ? todayBar
+                          : onSky && !brightSky
                             ? 'linear-gradient(to right, #9fdcff, #ffffff)'
                             : 'linear-gradient(to right, #06b6d4, #3b82f6)';
                     const showRainCol = showRainProb || showRainAmount;
@@ -967,7 +974,7 @@ export function WeatherWidget({ config }: WidgetProps) {
             const barBg = haveThr
                 ? `linear-gradient(to right, ${minCol ?? maxCol}, ${maxCol ?? minCol})`
                 : i === 0
-                  ? 'linear-gradient(to right, var(--accent), color-mix(in srgb, var(--accent) 75%, transparent))'
+                  ? todayBar
                   : 'linear-gradient(to right, #06b6d4, #3b82f6)';
             perDayComponents[`tempBar${i}`] = (
                 <div className="flex items-center gap-1.5 w-full">
@@ -1174,7 +1181,11 @@ export function WeatherWidget({ config }: WidgetProps) {
                 <div className="flex-1 min-h-0 aura-scroll overflow-auto">
                     <div
                         className={onSky ? 'rounded-lg' : undefined}
-                        style={onSky ? { background: 'rgba(10,18,32,0.6)' } : undefined}
+                        style={
+                            onSky
+                                ? { background: brightSky ? 'rgba(255,255,255,0.65)' : 'rgba(10,18,32,0.6)' }
+                                : undefined
+                        }
                     >
                         <WarningsPanel warnings={warnings} loading={warningsLoading} t={t} scale={warnScale} />
                     </div>

@@ -21,6 +21,10 @@ Inhalt wie Default, dahinter ein animierter Himmel passend zum aktuellen Wetter.
 
 ![](./assets/wetter/effekte.png)
 
+Mit `skyStyle: bright`:
+
+![](./assets/wetter/effekte-hell.png)
+
 | Wetter | Effekt |
 | --- | --- |
 | klar | Sonne mit Strahlen, nachts Mond und Sterne |
@@ -100,6 +104,7 @@ DWD-Unwetterwarnungen über Brightsky (nur online-bezogen auf `latitude`/`longit
 
 | Option | Standard | |
 | --- | --- | --- |
+| `skyStyle` | `natural` | `bright` = tagsüber bei jedem Wetter helle Farben mit dunkler Schrift; nachts dunkel |
 | `effectAnimation` | `true` | `false` = stehendes Bild, z. B. für schwache Tablets |
 | `showEffects` | `false` | Himmel auch hinter dem Custom-Layout |
 

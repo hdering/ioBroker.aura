@@ -2087,6 +2087,10 @@ export const WIDGET_OPTION_NOTES = {
             description:
                 'Nur im Custom-Layout: animierter Himmel hinter dem Raster (Regen, Schnee, Sonne, Wolken, Nebel, Gewitter, nachts Mond und Sterne), passend zum aktuellen Wetter. Das Layout "effects" hat ihn immer.',
         },
+        skyStyle: {
+            description:
+                'Layout "effects" bzw. showEffects: "natural" färbt den Himmel wie draußen (Regen und Gewitter dunkel, weiße Schrift), "bright" nimmt tagsüber bei jedem Wetter helle Pastellfarben mit dunkler Schrift – passend zu hellen Dashboards. Nachts sind beide dunkel.',
+        },
         effectAnimation: {
             description:
                 'Layout "effects" bzw. showEffects: false zeichnet den Himmel als stehendes Bild, z. B. für schwache Wandtablets.',

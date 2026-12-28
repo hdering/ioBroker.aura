@@ -53,6 +53,24 @@ check('heavy rain is more than drizzle', weatherScene({ code: 65 }).rain > weath
 check('no rain under a clear sky', weatherScene({ code: 0, precipitation: 3 }).rain === 0);
 check('unknown code → clouds', weatherScene({ code: 42 }).kind === 'cloudy');
 
+const allCodes = Object.values(KINDS).flat();
+check(
+    'bright: every day sky is light and unveiled',
+    allCodes.every((code) => {
+        const s = weatherScene({ code, bright: true });
+        const light = s.sky.every((c) => [1, 3, 5].every((i) => parseInt(c.slice(i, i + 2), 16) >= 0x90));
+        return s.bright && light && s.veil[0] === 0 && s.veil[1] === 0;
+    }),
+);
+check(
+    'bright: the night stays as it is',
+    allCodes.every(
+        (code) =>
+            JSON.stringify(weatherScene({ code, night: true, bright: true })) ===
+            JSON.stringify(weatherScene({ code, night: true })),
+    ),
+);
+
 // ── The widget ───────────────────────────────────────────────────────────────
 let code = 0;
 const NOON = Date.UTC(2026, 5, 21, 11);
@@ -183,6 +201,29 @@ for (const [name, c, at] of [
     await shot(card, label.replaceAll(' ', '-'));
 }
 
+for (const [name, c, at] of [
+    ['clear', 0, NOON],
+    ['cloudy', 2, NOON],
+    ['overcast', 3, NOON],
+    ['fog', 45, NOON],
+    ['rain', 63, NOON],
+    ['snow', 75, NOON],
+    ['thunder', 95, NOON],
+    ['rain', 63, NIGHT],
+]) {
+    code = c;
+    const day = at === NOON;
+    const label = `bright ${name}${day ? '' : ' at night'}`;
+    const card = await show(page, { at, options: { skyStyle: 'bright', showWarnings: name === 'thunder' }, h: 11 });
+    const sky = card.locator('[data-aura-weather-scene]');
+    check(`${label}: bright by day only`, (await sky.getAttribute('data-bright')) === String(day));
+    const text = await card
+        .locator('.aura-widget-row')
+        .evaluate((el) => getComputedStyle(el).getPropertyValue('--text-primary').trim());
+    check(`${label}: ${day ? 'dark' : 'white'} text`, text === (day ? '#14263a' : '#ffffff'), text);
+    await shot(card, label.replaceAll(' ', '-'));
+}
+
 code = 63;
 {
     const card = await show(page, { options: { effectAnimation: false } });
@@ -254,6 +295,41 @@ for (const layout of ['default', 'effects']) {
     const still = await open({ reducedMotion: 'reduce' });
     const card = await show(still);
     check('reduced motion: stands still', (await card.locator('canvas').getAttribute('data-running')) === 'false');
+}
+// The option in the edit dialog: usable with effects, greyed out without them.
+for (const layout of ['effects', 'default']) {
+    code = 63;
+    const dialog = await open();
+    await dialog.evaluate(() => window.__auraShot.unfoldSections());
+    const card = await show(dialog, { layout });
+    const id = `wx${seq}`;
+    await dialog.evaluate(() => window.__auraShot.setEditMode(true));
+    await dialog.waitForTimeout(600);
+    const edited = dialog.locator(`.aura-widget-${id}`);
+    await edited.hover();
+    await dialog.locator('.aura-edit-chrome button').first().click();
+    await dialog.locator('button:text-is("Bearbeiten")').click();
+    const select = dialog.locator('.aura-widget-edit-modal [data-aura-weather-select="skyStyle"]');
+    await select.waitFor({ state: 'attached', timeout: 10000 });
+    const usable = await select.evaluate(
+        (el) => !el.closest('fieldset[disabled], [inert]') && !el.matches(':disabled'),
+    );
+    check(
+        `dialog, ${layout}: sky ${layout === 'effects' ? 'usable' : 'greyed out'}`,
+        usable === (layout === 'effects'),
+    );
+    if (layout === 'effects') {
+        const stored = () => dialog.evaluate((id) => window.__auraShot.widgetOptions(id)?.skyStyle, id);
+        await select.selectOption('bright');
+        await dialog.waitForTimeout(500);
+        check('dialog: „Bright“ is stored', (await stored()) === 'bright');
+        check('dialog: the sky follows', (await card.locator('[data-bright="true"]').count()) > 0);
+        if (OUT) await dialog.screenshot({ path: path.join(OUT, 'dialog.png') });
+        await select.selectOption('natural');
+        await dialog.waitForTimeout(500);
+        check('dialog: „Natural“ stores nothing', (await stored()) === undefined);
+    }
+    await dialog.context().close();
 }
 check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 await browser.close();

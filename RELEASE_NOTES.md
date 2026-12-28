@@ -16,3 +16,4 @@
 # admin news and README; the full list goes to the GitHub release notes. Betas ignore it.
 
 - fix: Web adapter extension - the local socket is no longer created in `iobroker-data`, where it made the ioBroker backup report an error (#1141)
+- feat: Weather - layout "Effects": new option "Sky" with the choice "Bright": light colors and dark text by day in any weather, so rain and thunderstorm no longer stand out dark on a light dashboard
