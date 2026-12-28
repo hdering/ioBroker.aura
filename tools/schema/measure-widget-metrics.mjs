@@ -1165,6 +1165,15 @@ const controlSizeModifiers = (pagingKey) =>
         ];
     });
 
+/** The circle menu has its title below the circle, so header items get a row above it. */
+const CIRCLE_HEADER_MODIFIER = {
+    key: 'circleHeaderRow',
+    label: 'Kopfzeile über dem Kreis (headerItems auf r1-* im Layout circle)',
+    layout: 'circle',
+    when: { path: 'headerItems[].slot', startsWith: 'r1-' },
+    options: { headerItems: [{ id: 'm-r1', source: 'text', text: '55 %', slot: 'r1-right' }] },
+};
+
 const MIN_MODIFIERS = {
     // The Auswahlfeld's dropdown sets the height of the row it sits in (#679), so
     // a bigger control raises the whole widget's minimum. Two entries rather than
@@ -1182,6 +1191,7 @@ const MIN_MODIFIERS = {
             when: { path: 'selectSize', equals: 'lg' },
             options: { selectSize: 'lg' },
         },
+        CIRCLE_HEADER_MODIFIER,
     ],
     // The subtitle is a line of its own under the title, and the measured header has
     // none. Reported from use: a framed header with a subtitle was answered "h=2 ist
@@ -1215,6 +1225,7 @@ const MIN_MODIFIERS = {
     // on row 1 get a row of their own above it — measured in "dial", against "dial".
     // The scale shrinks into whatever is left; the row takes ~24 px from it.
     thermostat: [
+        CIRCLE_HEADER_MODIFIER,
         {
             key: 'dialHeaderRow',
             label: 'Kopfzeile über der Skala (headerItems auf r1-* im Layout dial)',
@@ -1315,6 +1326,7 @@ const MIN_MODIFIERS = {
             when: { path: 'positionPresets', nonEmpty: true },
             options: { positionPresets: [{ pos: 0 }, { pos: 50 }, { pos: 100 }] },
         },
+        CIRCLE_HEADER_MODIFIER,
     ],
 };
 

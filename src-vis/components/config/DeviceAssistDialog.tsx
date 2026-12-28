@@ -702,7 +702,12 @@ export function DeviceAssistDialog({
     const HeaderIcon = (chosen[0] && WIDGET_BY_TYPE[chosen[0].type]?.Icon) || Cpu;
 
     return (
-        <ConfigModal title={t('deviceAssist.title')} maxWidth={1480} storageKey="aura-device-assist" onClose={onClose}>
+        <ConfigModal
+            title={t('deviceAssist.title')}
+            maxWidth={2400}
+            storageKey="aura-device-assist-v2"
+            onClose={onClose}
+        >
             <div data-aura-device-assist className="flex flex-col" style={{ minHeight: 0, height: '100%' }}>
                 <div
                     data-aura-device-beta-notice

@@ -110,8 +110,9 @@ const SIZE: Partial<Record<WidgetType, [number, number]>> = {
 /** Layouts that need more room than the widget's default size (device-assist-sizes.mjs). */
 const LAYOUT_SIZE: Partial<Record<WidgetType, Partial<Record<WidgetLayout, [number, number]>>>> = {
     // The dial shares its height with the header values and the presets: at 6 rows it was a 70 px ring.
-    thermostat: { dial: [10, 9] },
-    shutter: { minimal: [8, 6] },
+    thermostat: { dial: [10, 9], circle: [10, 7] },
+    shutter: { minimal: [8, 6], circle: [8, 6] },
+    enum: { circle: [8, 6] },
 };
 
 /**
