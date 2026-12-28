@@ -6,8 +6,11 @@ import { join } from 'node:path';
 
 const BASE = process.env.AURA_BASE ?? 'http://127.0.0.1:5231';
 
-/** `also`: matches further object ids to serve besides the devices of the rooms. */
-export async function openEditor(dump, also = /^$/) {
+/**
+ * `also`: matches further object ids to serve besides the devices of the rooms.
+ * `before`: prepares the page (routes, init scripts) before it loads.
+ */
+export async function openEditor(dump, also = /^$/, before = undefined) {
     const objects = JSON.parse(readFileSync(join(dump, 'objects.json'), 'utf8'));
     const roots = new Set(
         Object.values(objects)
@@ -26,6 +29,7 @@ export async function openEditor(dump, also = /^$/) {
     const page = await (await browser.newContext({ viewport: { width: 2000, height: 1200 } })).newPage();
     // The checks look modules up by their loaded URL; the browser keeps 250 entries otherwise.
     await page.addInitScript(() => performance.setResourceTimingBufferSize(5000));
+    await before?.(page);
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     const tab = { id: 't', name: 'Start', slug: 'start', widgets: [] };

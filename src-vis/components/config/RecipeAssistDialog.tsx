@@ -59,7 +59,7 @@ import { hostsGroupDef } from '../../utils/groupTypes';
 import { instantiatePreset, commitPresetGroupDefs } from '../../utils/widgetExportImport';
 import type { WidgetConfig } from '../../types';
 import recipesJson from '../../data/dashboardRecipes.json';
-import { loadRecipes, readSeenRecipes, recipeNews, type RecipeSourceResult } from '../../utils/recipeSource';
+import { loadRecipes, type RecipeSourceResult } from '../../utils/recipeSource';
 import { pageFingerprint, recipeOrigin, recipeRevision } from '../../utils/recipeOrigin';
 import {
     countWidgetRefs,
@@ -470,20 +470,40 @@ function TriCheck({
     return <input ref={ref} type="checkbox" checked={on} onChange={onChange} className="shrink-0" {...rest} />;
 }
 
-/** „Neu“ / „Geändert“ beside a recipe published since the assistant was last opened. */
-function FreshTag({ kind }: { kind: 'new' | 'changed' }) {
+/** „Neu“ / „Geändert“ beside a recipe until the user confirms it (`onSeen`: a click on it). */
+function FreshTag({ kind, onSeen }: { kind: 'new' | 'changed'; onSeen?: () => void }) {
     const t = useT();
+    const text = t(kind === 'new' ? 'recipeAssist.freshNew' : 'recipeAssist.freshChanged');
+    const className = 'shrink-0 px-1 rounded text-[10px] font-semibold leading-4';
+    const style = {
+        background: 'color-mix(in srgb, var(--accent) 18%, transparent)',
+        color: 'var(--accent)',
+    };
+    if (!onSeen) {
+        return (
+            <span data-aura-recipe-fresh={kind} className={className} style={style}>
+                {text}
+            </span>
+        );
+    }
     return (
-        <span
+        <button
+            type="button"
             data-aura-recipe-fresh={kind}
-            className="shrink-0 px-1 rounded text-[10px] font-semibold leading-4"
-            style={{
-                background: 'color-mix(in srgb, var(--accent) 18%, transparent)',
-                color: 'var(--accent)',
+            className={`${className} flex items-center gap-0.5 hover:opacity-70`}
+            style={style}
+            title={t('recipeAssist.freshSeen')}
+            aria-label={`${text} – ${t('recipeAssist.freshSeen')}`}
+            onClick={(e) => {
+                // The tag sits in the card's label: confirming must not tick the template.
+                e.preventDefault();
+                e.stopPropagation();
+                onSeen();
             }}
         >
-            {t(kind === 'new' ? 'recipeAssist.freshNew' : 'recipeAssist.freshChanged')}
-        </span>
+            {text}
+            <Check size={10} />
+        </button>
     );
 }
 
@@ -502,12 +522,15 @@ interface PickerGroup {
         title: string;
         hint?: string;
         fresh?: 'new' | 'changed';
+        /** Confirms the „new“ / „changed“ mark. */
+        onSeen?: () => void;
         on: boolean;
         toggle: () => void;
         attrs: Record<string, string>;
     }[];
     /** Set when the group stands for one recipe (the rooms) and that one is new or changed. */
     fresh?: 'new' | 'changed';
+    onSeen?: () => void;
     /** The group's own switch: all on / all off. */
     toggleAll: () => void;
     attrs: Record<string, string>;
@@ -609,10 +632,13 @@ function RecipePicker({
     loading,
     reload,
     fresh,
+    onSeen,
 }: {
     /** Step 1 of the assistant: the whole width, descriptions shown under each template. */
     wide?: boolean;
     fresh: Map<string, 'new' | 'changed'>;
+    /** The user confirms one marked recipe, or all of them (no id). */
+    onSeen: (id?: string) => void;
     recipes: DashboardRecipe[];
     lang: string;
     chosen: Set<string>;
@@ -646,6 +672,7 @@ function RecipePicker({
                     title: recipeText(r.title, lang),
                     note: t('recipeAssist.noteRooms'),
                     fresh: fresh.get(r.id),
+                    onSeen: () => onSeen(r.id),
                     attrs: { 'data-aura-recipe': r.id },
                     toggleAll: () => {
                         setRoomsOff(() => new Set());
@@ -697,13 +724,14 @@ function RecipePicker({
                 title: recipeText(r.title, lang),
                 hint: recipeText(r.description, lang),
                 fresh: fresh.get(r.id),
+                onSeen: () => onSeen(r.id),
                 on: chosen.has(r.id),
                 attrs: { 'data-aura-recipe': r.id },
                 toggle: () => setRecipe(r.id, !chosen.has(r.id)),
             });
         }
         return out;
-    }, [recipes, chosen, rooms, roomsOff, lang, t, setChosen, setRoomsOff, fresh]);
+    }, [recipes, chosen, rooms, roomsOff, lang, t, setChosen, setRoomsOff, fresh, onSeen]);
 
     const q = query.trim().toLowerCase();
     const match = (x: { title: string; hint?: string }) =>
@@ -737,6 +765,28 @@ function RecipePicker({
                     </label>
                 </div>
 
+                {fresh.size > 0 && (
+                    <div
+                        className="flex items-center gap-3 flex-wrap rounded-lg px-3 py-2 text-xs"
+                        style={{
+                            background: 'color-mix(in srgb, var(--accent) 10%, transparent)',
+                            color: 'var(--text-primary)',
+                        }}
+                        data-aura-recipe-news-bar={fresh.size}
+                    >
+                        <span className="flex-1 min-w-0">{t('recipeAssist.newsHint', { n: fresh.size })}</span>
+                        <button
+                            type="button"
+                            onClick={() => onSeen()}
+                            className="flex items-center gap-1 px-2.5 py-1 rounded-lg font-medium hover:opacity-80"
+                            style={{ background: 'var(--accent)', color: '#fff' }}
+                            data-aura-recipe-news-seen
+                        >
+                            <Check size={12} /> {t('recipeAssist.freshSeenAll')}
+                        </button>
+                    </div>
+                )}
+
                 {groups.map((g) => {
                     const groupHit = match({ title: g.title });
                     const items = groupHit ? g.items : g.items.filter(match);
@@ -766,7 +816,7 @@ function RecipePicker({
                                         >
                                             {g.title}
                                         </span>
-                                        {g.fresh && <FreshTag kind={g.fresh} />}
+                                        {g.fresh && <FreshTag kind={g.fresh} onSeen={g.onSeen} />}
                                         {n > 0 && (
                                             <span
                                                 className="text-[10px] font-semibold tabular-nums px-1.5 rounded-full"
@@ -864,7 +914,7 @@ function RecipePicker({
                                                         >
                                                             {i.title}
                                                         </span>
-                                                        {i.fresh && <FreshTag kind={i.fresh} />}
+                                                        {i.fresh && <FreshTag kind={i.fresh} onSeen={i.onSeen} />}
                                                     </span>
                                                     {i.hint && (
                                                         <span
@@ -1327,8 +1377,9 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
         rejected: [],
     }));
     const [sourceLoading, setSourceLoading] = useState(true);
-    /** Recipes published since the assistant was last opened: marked „new“ / „changed“. */
-    const [fresh, setFresh] = useState<Map<string, 'new' | 'changed'>>(() => new Map());
+    /** Recipes published since the user last confirmed: marked „new“ / „changed“ until then. */
+    const news = useRecipeNewsStore((s) => s.news);
+    const fresh = useMemo(() => new Map(news.map((n) => [n.id, n.kind])), [news]);
     const channel = useConfigStore((s) => s.frontend.recipeChannel) ?? 'published';
     useEffect(() => {
         let live = true;
@@ -1346,10 +1397,7 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
                 if (!live) return;
                 setSource(r);
                 if (r.source !== 'remote' && r.source !== 'cache') return;
-                // Marked in the list while the dialog is open; the button's hint goes now.
-                const news = recipeNews(r.recipes, readSeenRecipes(BUNDLED));
-                setFresh(new Map(news.map((n) => [n.id, n.kind])));
-                useRecipeNewsStore.getState().markSeen(r.recipes);
+                useRecipeNewsStore.getState().compare(r.recipes);
             })
             .finally(() => live && setSourceLoading(false));
         return () => {
@@ -1357,6 +1405,7 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
         };
     }, [channel]);
     const RECIPES = source.recipes;
+    const confirmSeen = useCallback((id?: string) => useRecipeNewsStore.getState().markSeen(RECIPES, id), [RECIPES]);
     const sourceDate = source.updated
         ? new Date(`${source.updated}T12:00:00`).toLocaleDateString(lang, {
               day: '2-digit',
@@ -1831,6 +1880,7 @@ export function RecipeAssistDialog({ onClose }: { onClose: () => void }) {
                                     loading={loading}
                                     reload={reload}
                                     fresh={fresh}
+                                    onSeen={confirmSeen}
                                 />
                             </div>
                         )}

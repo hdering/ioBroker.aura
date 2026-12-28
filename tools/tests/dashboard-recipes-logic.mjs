@@ -1863,8 +1863,17 @@ console.log('published recipes (fetched from GitHub)');
                 { id: 'garden', kind: 'new' },
             ],
         );
-        R.markRecipesSeen(later.recipes);
-        eq('after opening the assistant: no hint', R.recipeNews(later.recipes, R.readSeenRecipes(bundled)), []);
+        eq(
+            'an update that ships them keeps the unconfirmed hint',
+            R.recipeNews(later.recipes, R.readSeenRecipes(later.recipes)).length,
+            2,
+        );
+        R.markRecipesSeen(later.recipes, bundled, 'garden');
+        eq('one confirmed: the other stays', R.recipeNews(later.recipes, R.readSeenRecipes(bundled)), [
+            { id: 'gas', kind: 'changed' },
+        ]);
+        R.markRecipesSeen(later.recipes, bundled);
+        eq('all confirmed: no hint', R.recipeNews(later.recipes, R.readSeenRecipes(bundled)), []);
         const again = R.mergeRemoteRecipes({ recipes: [garden, gas] }, bundled);
         eq(
             'gas changed back, water back again: both news against what was seen',

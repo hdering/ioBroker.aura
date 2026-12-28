@@ -9694,6 +9694,8 @@ export const en: Record<TranslationKey, string> = {
     'recipeAssist.newsBadge': '{n} new',
     'recipeAssist.freshNew': 'New',
     'recipeAssist.freshChanged': 'Changed',
+    'recipeAssist.freshSeen': 'Mark as seen',
+    'recipeAssist.freshSeenAll': 'Mark all as seen',
     'recipeAssist.title': 'Page assistant',
     'recipeAssist.intro': 'Pick templates. Aura looks up in ioBroker what belongs on them and creates new tabs.',
     'recipeAssist.failed': 'The objects could not be loaded from ioBroker.',

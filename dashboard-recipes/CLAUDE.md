@@ -24,7 +24,7 @@ Eine Code-Änderung auf main ohne Veröffentlichung erreicht niemanden vor dem n
 
 Jede veröffentlichte Änderung an einem Rezept (auch nur ein Text) zeigt allen Nutzern einen
 Punkt am Button „Seiten-Assistent“ und „Neu“/„Geändert“ im Dialog (`recipeNews`,
-`store/recipeNewsStore.ts`). Kleinkram also sammeln und gebündelt veröffentlichen.
+`store/recipeNewsStore.ts`), bis der Nutzer ihn dort bestätigt. Kleinkram also sammeln und gebündelt veröffentlichen.
 
 ## Format-Nummer — die wichtigste Regel
 

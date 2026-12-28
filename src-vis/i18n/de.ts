@@ -9784,6 +9784,8 @@ export const de = {
     'recipeAssist.newsBadge': '{n} neu',
     'recipeAssist.freshNew': 'Neu',
     'recipeAssist.freshChanged': 'Geändert',
+    'recipeAssist.freshSeen': 'Als gesehen markieren',
+    'recipeAssist.freshSeenAll': 'Alle als gesehen markieren',
     'recipeAssist.title': 'Seiten-Assistent',
     'recipeAssist.intro': 'Wähle Vorlagen. Aura sucht in ioBroker, was hineingehört, und legt daraus neue Tabs an.',
     'recipeAssist.failed': 'Die Objekte aus ioBroker konnten nicht geladen werden.',

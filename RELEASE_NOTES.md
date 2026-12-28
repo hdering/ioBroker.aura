@@ -20,3 +20,4 @@
 - feat: Editor - "Copy / move …" can also place a widget as a mirror: the target shows the original live instead of an independent copy
 - feat: Device assistant - the layout of each widget can be chosen before inserting, with live preview; the dialog uses the full window width
 - fix: Thermostat, shutter and selection field - layout "Circle menu": values in the header no longer overlap the status symbols
+- fix: Page assistant - the "New" / "Changed" mark of a template stays until it is confirmed (per template or all at once) instead of disappearing after the first opening (#1089)

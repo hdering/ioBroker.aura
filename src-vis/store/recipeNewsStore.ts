@@ -11,30 +11,34 @@ const SHIPPED = recipesJson as unknown as DashboardRecipe[];
 const CHECK_EVERY_MS = 6 * 60 * 60 * 1000;
 
 interface RecipeNewsState {
-    /** Recipes published since the user last opened the page assistant. */
+    /** Recipes published since the user last confirmed the news in the page assistant. */
     news: RecipeNews[];
     /** Fetches the published file and compares it with what the user saw. Never rejects. */
     check: () => Promise<void>;
-    /** The assistant showed these recipes: the hint goes. */
-    markSeen: (recipes: DashboardRecipe[]) => void;
+    /** Compares freshly loaded recipes with what the user confirmed. */
+    compare: (recipes: DashboardRecipe[]) => void;
+    /** The user confirmed all of these recipes, or only the one with `id`: its hint goes. */
+    markSeen: (recipes: DashboardRecipe[], id?: string) => void;
 }
 
 /**
  * The hint on the page assistant's button (#1089): something new or changed in the
- * published recipe file since the assistant was last opened in this browser.
+ * published recipe file that the user has not confirmed as seen in this browser. Opening
+ * the assistant alone does not count.
  */
-export const useRecipeNewsStore = create<RecipeNewsState>((set) => ({
+export const useRecipeNewsStore = create<RecipeNewsState>((set, get) => ({
     news: [],
     check: async () => {
         // The dev server shows its own source file; the published copy is no news there.
         if (import.meta.env.DEV && localStorage.getItem('aura-recipes-remote') !== '1') return;
         const r = await loadRecipes(SHIPPED, fetch, useConfigStore.getState().frontend.recipeChannel);
         if (r.source !== 'remote' && r.source !== 'cache') return;
-        set({ news: recipeNews(r.recipes, readSeenRecipes(SHIPPED)) });
+        get().compare(r.recipes);
     },
-    markSeen: (recipes) => {
-        markRecipesSeen(recipes);
-        set({ news: [] });
+    compare: (recipes) => set({ news: recipeNews(recipes, readSeenRecipes(SHIPPED)) }),
+    markSeen: (recipes, id) => {
+        markRecipesSeen(recipes, SHIPPED, id);
+        set((s) => ({ news: id === undefined ? [] : s.news.filter((n) => n.id !== id) }));
     },
 }));
 

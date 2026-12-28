@@ -211,11 +211,11 @@ export async function loadRecipes(
     }
 }
 
-// ── what is new since the user last looked (the hint on the assistant's button) ──────────
+// ── what is new since the user last confirmed (the hint on the assistant's button) ──────────
 
 const SEEN_KEY = 'aura-dashboard-recipes-seen';
 
-/** A recipe that differs from what the user last saw in the assistant. */
+/** A recipe that differs from what the user last confirmed as seen in the assistant. */
 export interface RecipeNews {
     id: string;
     kind: 'new' | 'changed';
@@ -250,9 +250,10 @@ export function recipeNews(recipes: DashboardRecipe[], seen: Record<string, stri
 }
 
 /**
- * What the user saw last. Before the first look that is the shipped set, cleaned the same
- * way a published copy is: a fresh installation gets no hint for what it already brings,
- * only for what was published after its build.
+ * What the user confirmed last. Before the first look that is the shipped set, cleaned the
+ * same way a published copy is: a fresh installation gets no hint for what it already brings,
+ * only for what was published after its build. That start is stored: an update of AURA that
+ * ships the new templates must not take away a hint nobody confirmed.
  */
 export function readSeenRecipes(bundled: DashboardRecipe[]): Record<string, string> {
     try {
@@ -261,14 +262,22 @@ export function readSeenRecipes(bundled: DashboardRecipe[]): Record<string, stri
     } catch {
         // unreadable: start from the shipped set
     }
-    return recipeSignatures(mergeRemoteRecipes({ recipes: bundled }, []).recipes);
+    const start = recipeSignatures(mergeRemoteRecipes({ recipes: bundled }, []).recipes);
+    writeSeen(start);
+    return start;
 }
 
-/** The user has looked at these: no hint for them any more. */
-export function markRecipesSeen(recipes: DashboardRecipe[]): void {
+function writeSeen(seen: Record<string, string>): void {
     try {
-        localStorage.setItem(SEEN_KEY, JSON.stringify(recipeSignatures(recipes)));
+        localStorage.setItem(SEEN_KEY, JSON.stringify(seen));
     } catch {
         // storage blocked: the hint comes back next time, nothing worse
     }
+}
+
+/** The user confirmed these recipes, or only the one with `id`: no hint for them any more. */
+export function markRecipesSeen(recipes: DashboardRecipe[], bundled: DashboardRecipe[], id?: string): void {
+    const now = recipeSignatures(recipes);
+    if (id === undefined) writeSeen(now);
+    else if (id in now) writeSeen({ ...readSeenRecipes(bundled), [id]: now[id] });
 }

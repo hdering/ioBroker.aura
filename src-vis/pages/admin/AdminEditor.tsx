@@ -2054,7 +2054,7 @@ export function AdminEditor() {
         assistOpenedRef.current = true;
         setShowRecipeAssist(true);
     }, [configLoaded, searchParams]);
-    // Hint on the page assistant's button: recipes published since it was last opened (#1089).
+    // Hint on the page assistant's button: new or changed recipes until the user confirms them there (#1089).
     const recipeNews = useRecipeNewsStore((st) => st.news);
     useEffect(() => startRecipeNewsWatch(), []);
     const [showImport, setShowImport] = useState(false);
