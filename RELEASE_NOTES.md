@@ -14,10 +14,3 @@
 # Long list before a stable release: put a '## Summary' block above an '## All changes' heading
 # (about 10 bullets, same style). The stable release then puts only the summary into the
 # admin news and README; the full list goes to the GitHub release notes. Betas ignore it.
-
-- fix: Web adapter extension - the local socket is no longer created in `iobroker-data`, where it made the ioBroker backup report an error (#1141)
-- feat: Weather - layout "Effects": new option "Sky" with the choice "Bright": light colors and dark text by day in any weather, so rain and thunderstorm no longer stand out dark on a light dashboard
-- feat: Editor - "Copy / move …" can also place a widget as a mirror: the target shows the original live instead of an independent copy
-- feat: Device assistant - the layout of each widget can be chosen before inserting, with live preview; the dialog uses the full window width
-- fix: Thermostat, shutter and selection field - layout "Circle menu": values in the header no longer overlap the status symbols
-- fix: Page assistant - the "New" / "Changed" mark of a template stays until it is confirmed (per template or all at once) instead of disappearing after the first opening (#1089)
