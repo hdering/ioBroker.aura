@@ -62,7 +62,8 @@ Jedes Widget bietet über sein Menü (Chevron) `Bearbeiten`, `Bedingungen`, `Kli
 | Element | Wirkung |
 | --- | --- |
 | Hier duplizieren | Kopie an derselben Stelle (Tab bzw. Gruppe), ohne Dialog |
-| Verschieben / Kopieren | Modus des Dialogs; der zuletzt gewählte bleibt |
+| Verschieben / Kopieren / Als Spiegel kopieren | Modus des Dialogs; der zuletzt gewählte bleibt |
+| Als Spiegel kopieren | legt am Ziel ein [Spiegel-Widget](../widgets/spiegel) an, das das Original live zeigt; ausgegraut bei Widgets in Gruppen und Popups und bei Spiegeln |
 | Ziel | jeder Tab (Tab-Ebene) und jede Gruppe in jedem Layout/Bereich, verschachtelte eingerückt, Popup-Views |
 | Ziel suchen | filtert nach Tab- und Gruppennamen |
 | ausgegraut | aktueller Ort (nur beim Verschieben), die Gruppe selbst und ihre Untergruppen, Panels und Gerätekarten |

@@ -12,11 +12,15 @@ import { hostsGroupDef } from './groupTypes';
 import { collapsibleWidget } from './widgetCollapse';
 import { hasExpandedHeaderItems } from './headerItems';
 import { copyWidget, freshWidgetId } from './widgetCopy';
+import { createWidgetMirror, findDashboardWidget, mirrorTargetWidgetId } from './mirrorSource';
 
 // "Kopieren / Verschieben …" (#1066): move or copy a widget between tabs, groups
-// (in any tab, nested ones included) and custom popup views. Everything here
+// (in any tab, nested ones included) and custom popup views — or place a live
+// mirror of it there. Everything here
 // works on the stores directly — a target group in another tab is not mounted,
 // so nothing can rely on GroupWidget's own handlers for it.
+
+export type RelocateMode = 'move' | 'copy' | 'mirror';
 
 /** Where a widget lives or goes. */
 export type RelocateLoc =
@@ -79,10 +83,20 @@ export function indexDefHosts(layouts: DashboardLayout[], defs: Defs): Map<strin
     return out;
 }
 
-/** Defs reachable from `widget` itself (its own children, grandchildren …). */
-export function ownDefIds(widget: WidgetConfig, defs: Defs): Set<string> {
+/**
+ * Defs reachable from `widget` itself (its own children, grandchildren …). With
+ * `layouts` also through widget mirrors on the way: a mirror of the widget placed
+ * in such a def would end up showing itself.
+ */
+export function ownDefIds(widget: WidgetConfig, defs: Defs, layouts?: DashboardLayout[]): Set<string> {
     const out = new Set<string>();
     const walk = (w: WidgetConfig) => {
+        const targetId = layouts && mirrorTargetWidgetId(w);
+        const target = targetId ? findDashboardWidget(layouts, targetId) : undefined;
+        if (target) {
+            if (target.type !== 'mirror') walk(target);
+            return;
+        }
         if (!hostsGroupDef(w) || out.has(w.options.defId)) return;
         out.add(w.options.defId);
         for (const c of defs[w.options.defId] ?? []) walk(c);
@@ -190,12 +204,18 @@ export function sameLoc(a: RelocateLoc | null, b: RelocateLoc | null): boolean {
     return false;
 }
 
+/** Why the widget cannot be mirrored: it is a mirror itself, or a mirror cannot find it (tab-level sources only). */
+export function mirrorUnavailable(widget: WidgetConfig, source: RelocateLoc | null): 'isMirror' | 'notOnTab' | null {
+    if (widget.type === 'mirror') return 'isMirror';
+    return source?.kind === 'tab' ? null : 'notOnTab';
+}
+
 export type RelocateBlock = 'here' | 'self' | 'onlyGroups' | null;
 
 /** Why a target cannot take the widget in this mode, or null when it can. */
 export function relocateBlock(
     target: RelocateLoc,
-    ctx: { widgetId: string; ownDefs: Set<string>; source: RelocateLoc | null; mode: 'move' | 'copy' },
+    ctx: { widgetId: string; ownDefs: Set<string>; source: RelocateLoc | null; mode: RelocateMode },
 ): RelocateBlock {
     if (target.kind === 'group') {
         if (target.hostId === ctx.widgetId || ctx.ownDefs.has(target.defId)) return 'self';
@@ -332,36 +352,41 @@ function addTo(target: RelocateLoc, widget: WidgetConfig): void {
 }
 
 /**
- * Move or copy `widget` from `source` to `target` — one undo step. A move keeps
+ * Move, copy or mirror `widget` from `source` to `target` — one undo step. A move keeps
  * the id (references to the widget stay valid), except into a popup view, whose
  * widgets carry their own `pw-` ids. A copy is a self-contained clone (nested
- * group defs included).
+ * group defs included). A mirror stays linked to `widget` and shows it live.
  */
 export function relocateWidget(args: {
     widget: WidgetConfig;
     source: RelocateLoc | null;
     target: RelocateLoc;
-    mode: 'move' | 'copy';
+    mode: RelocateMode;
 }): boolean {
     const { widget, source, target, mode } = args;
     const defs = useGroupDefsStore.getState().defs;
-    const block = relocateBlock(target, { widgetId: widget.id, ownDefs: ownDefIds(widget, defs), source, mode });
+    const layouts = useDashboardStore.getState().layouts;
+    const ownDefs = ownDefIds(widget, defs, mode === 'mirror' ? layouts : undefined);
+    const block = relocateBlock(target, { widgetId: widget.id, ownDefs, source, mode });
     if (block) return false;
     if (mode === 'move' && !source) return false;
+    if (mode === 'mirror' && mirrorUnavailable(widget, source)) return false;
     historyGroup(
         () => {
             const toView = target.kind === 'view';
             const placed =
-                mode === 'copy'
-                    ? copyWidget(widget, toView ? freshWidgetId('pw-') : undefined)
-                    : toView
-                      ? { ...widget, id: freshWidgetId('pw-') }
-                      : widget;
+                mode === 'mirror'
+                    ? createWidgetMirror(widget, freshWidgetId(toView ? 'pw-' : undefined))
+                    : mode === 'copy'
+                      ? copyWidget(widget, toView ? freshWidgetId('pw-') : undefined)
+                      : toView
+                        ? { ...widget, id: freshWidgetId('pw-') }
+                        : widget;
             // Remove first: a move within one container list must not see the widget twice.
             if (mode === 'move' && source) removeFrom(source, widget.id);
             addTo(target, placed);
         },
-        mode === 'move' ? 'Widget verschieben' : 'Widget kopieren',
+        mode === 'move' ? 'Widget verschieben' : mode === 'mirror' ? 'Widget spiegeln' : 'Widget kopieren',
     );
     return true;
 }

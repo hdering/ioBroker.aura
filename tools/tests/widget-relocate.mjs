@@ -13,6 +13,8 @@
 //   7. Blocked targets: the own place (move only), the group itself, panels.
 //   8. Search filters the tree and opens the paths to the matches.
 //   9. One undo step restores both stores.
+//  11. Copy as mirror: a mirror widget pointing at the original, on a tab and in a group;
+//      greyed out for group children and for mirrors; never into the group itself.
 //
 //   AURA_IOBROKER_URL=http://127.0.0.1:9 npx vite --port 5199    (or set AURA_BASE)
 //   AURA_BASE=http://localhost:5199 node tools/tests/widget-relocate.mjs
@@ -308,6 +310,49 @@ check(
 );
 await page.keyboard.press('Escape');
 await page.waitForTimeout(200);
+
+// 11. Copy as mirror.
+await reset();
+await openPicker('w1');
+await pick('g:grpB:defB', 'mirror');
+let m = (await page.evaluate(() => window.__auraShot.groupDefChildren('defB'))).at(-1);
+check(
+    m.type === 'mirror' && m.options.targetWidgetId === 'w1' && m.id !== 'w1' && (await tabHas('w1')),
+    '11. a mirror of the widget sits in group B, the original stays',
+    JSON.stringify(m),
+);
+check(m.gridPos.w === 9 && m.gridPos.h === 3, '11. ... in the size of the original');
+check(
+    (await page.locator(`.aura-widget-${m.id}`).first().innerText()).includes('Temperatur'),
+    '11. ... and shows its content',
+);
+await openPicker(m.id);
+const mirrorBtn = page.locator('[data-relocate-mode="mirror"]');
+check(await mirrorBtn.isDisabled(), '11. a mirror cannot be mirrored');
+check(
+    (await page.locator('[data-relocate-mode="copy"]').getAttribute('aria-checked')) === 'true',
+    '11. ... the remembered mode falls back to copy',
+);
+await page.keyboard.press('Escape');
+await page.waitForTimeout(200);
+await openPicker('a1');
+check(await mirrorBtn.isDisabled(), '11. a group child cannot be mirrored');
+check((await page.locator('[data-relocate-mirror-note]').count()) === 1, '11. ... and the dialog says why');
+await page.keyboard.press('Escape');
+await page.waitForTimeout(200);
+// Group A mirrored into B: B now shows A, so a mirror of B must not go into A.
+await openPicker('grpA');
+await mirrorBtn.click();
+check((await block('g:grpA:defA')) === 'self', '11. a group is not mirrored into itself');
+await pick('g:grpB:defB', 'mirror');
+await openPicker('grpB');
+await mirrorBtn.click();
+check((await block('g:grpA:defA')) === 'self', '11. ... nor into a group it already mirrors');
+await pick('t:L2:T3', 'mirror');
+check(
+    (await page.evaluate(() => window.__auraShot.tabPin('S2', 'T3').widgets)) === 2,
+    '11. a group mirror lands on a tab of another layout',
+);
 
 if (errors.length) console.log('  page errors:', errors.slice(0, 3));
 check(errors.length === 0, 'no page errors');

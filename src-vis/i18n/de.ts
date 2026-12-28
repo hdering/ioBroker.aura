@@ -1883,6 +1883,12 @@ export const de = {
     'wf.menu.relocate': 'Kopieren / Verschieben …',
     'relocate.title': '„{name}“ kopieren / verschieben',
     'relocate.search': 'Ziel suchen …',
+    'relocate.mirror': 'Als Spiegel kopieren',
+    'relocate.mirrorHint': 'Zeigt dieses Widget live am Ziel an – Änderungen am Original wirken dort mit.',
+    'relocate.noMirror.isMirror':
+        'Als Spiegel nicht möglich: Das Widget ist selbst ein Spiegel – Kopieren ergibt einen weiteren Spiegel derselben Quelle.',
+    'relocate.noMirror.notOnTab':
+        'Als Spiegel nicht möglich: Nur Widgets direkt auf einem Tab lassen sich spiegeln, nicht in Gruppen oder Popups.',
     'relocate.kind.group': 'Gruppe',
     'relocate.kind.panels': 'Panels',
     'relocate.kind.devicecard': 'Gerätekarte',

@@ -1858,6 +1858,12 @@ export const en: Record<TranslationKey, string> = {
     'wf.menu.relocate': 'Copy / move …',
     'relocate.title': 'Copy / move “{name}”',
     'relocate.search': 'Search target …',
+    'relocate.mirror': 'Copy as mirror',
+    'relocate.mirrorHint': 'Shows this widget live at the target – changes to the original apply there too.',
+    'relocate.noMirror.isMirror':
+        'Mirroring not possible: this widget is a mirror itself – copying it creates another mirror of the same source.',
+    'relocate.noMirror.notOnTab':
+        'Mirroring not possible: only widgets placed directly on a tab can be mirrored, not those in groups or popups.',
     'relocate.kind.group': 'Group',
     'relocate.kind.panels': 'Panels',
     'relocate.kind.devicecard': 'Device card',

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { WidgetConfig } from '../../types';
 import { useDashboardStore } from '../../store/dashboardStore';
 import { tabFitOf, tabSourceLocked } from '../widgets/TabMirror';
+import { mirrorFrameOptions } from '../../utils/mirrorSource';
 import { useT } from '../../i18n';
 
 const inputCls = 'w-full text-xs rounded-lg px-2.5 py-2 focus:outline-none';
@@ -263,11 +264,7 @@ function WidgetSourcePicker({ config, onConfigChange }: Props) {
             options: {
                 ...config.options,
                 targetWidgetId: id,
-                transparent: target.options?.transparent,
-                transparency: target.options?.transparency,
-                styleOverride: target.options?.styleOverride,
-                bgImage: target.options?.bgImage,
-                textSize: target.options?.textSize,
+                ...mirrorFrameOptions(target),
             },
         });
     };
