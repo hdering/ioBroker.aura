@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { getStateFromCache, useIoBroker } from './useIoBroker';
+import { getStateFromCache, isStateFresh, useIoBroker } from './useIoBroker';
 import {
     resolveJsonSeriesEntries,
     type EChartSeriesConfig,
@@ -74,7 +74,7 @@ export function useJsonSeriesFanOut(
         }
         if (!connected) return;
         const unsubs = templates.map((s) => {
-            if (!getStateFromCache(s.datapointId)) {
+            if (!isStateFresh(s.datapointId)) {
                 getState(s.datapointId)
                     .then((state) => apply(s, state?.val))
                     .catch(() => undefined);

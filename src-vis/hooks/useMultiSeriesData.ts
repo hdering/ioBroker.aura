@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
-import { getHistoryDirect, getStateFromCache, getObjectDirect, type HistoryEntry } from './useIoBroker';
+import { getHistoryDirect, getStateFromCache, getObjectDirect, isStateFresh, type HistoryEntry } from './useIoBroker';
 import { detectHistoryAdapters, TOTAL_FLOOR_MS, type DetectedAdapter } from './useChartHistory';
 import { applyValueTransform, transformMagnitude, transformSign } from '../utils/valueTransform';
 import { parseCommonStates } from '../utils/chartAxis';
@@ -1902,8 +1902,8 @@ export function useMultiSeriesData(
             if (s.source === 'formula') {
                 const readState = (id: string): Promise<ioBrokerState | null> => {
                     const cached = getStateFromCache(id);
-                    if (cached) return Promise.resolve(cached);
-                    return getState ? getState(id).catch(() => null) : Promise.resolve(null);
+                    if (!getState || isStateFresh(id)) return Promise.resolve(cached);
+                    return getState(id).catch(() => cached);
                 };
                 loadFormulaSeries(s, series, readState).then((r) => {
                     if (stale()) return;
@@ -2003,12 +2003,12 @@ export function useMultiSeriesData(
                     });
                 };
                 const cachedJson = getStateFromCache(s.datapointId);
-                if (cachedJson) applyJson(cachedJson);
-                else if (getState)
+                if (cachedJson || !getState) applyJson(cachedJson);
+                // A cached value nobody kept current is only the first paint.
+                if (getState && !isStateFresh(s.datapointId))
                     getState(s.datapointId)
                         .then(applyJson)
-                        .catch(() => applyJson(null));
-                else applyJson(null);
+                        .catch(() => applyJson(cachedJson));
                 return;
             }
 
@@ -2033,14 +2033,11 @@ export function useMultiSeriesData(
                         return next;
                     });
                 };
-                if (cached) {
-                    seedFromState(cached);
-                } else if (getState) {
+                if (cached || !getState) seedFromState(cached);
+                if (getState && !isStateFresh(s.datapointId)) {
                     getState(s.datapointId)
                         .then(seedFromState)
-                        .catch(() => seedFromState(null));
-                } else {
-                    seedFromState(null);
+                        .catch(() => seedFromState(cached));
                 }
                 return;
             }
@@ -2389,12 +2386,11 @@ export function useMultiSeriesData(
                             });
                         };
                         const cached = getStateFromCache(s.datapointId);
-                        if (cached) finish(cached);
-                        else if (getState)
+                        if (!getState || isStateFresh(s.datapointId)) finish(cached);
+                        else
                             getState(s.datapointId)
                                 .then(finish)
-                                .catch(() => finish(null));
-                        else finish(null);
+                                .catch(() => finish(cached));
                     })
                     .catch((err: unknown) => {
                         if (stale()) return;

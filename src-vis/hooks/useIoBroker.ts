@@ -174,6 +174,11 @@ export function getStateFromCache(id: string): ioBrokerState | null {
 // a datapoint that changed while the popup was closed kept its old cached value,
 // and the mount-time `getState` was skipped precisely because the cache had an
 // entry. Reopening showed the value from the previous open. (issue #528)
+//
+// Subscribing alone does not make an old entry current: an ID gets in here with the
+// first value confirmed SINCE it was subscribed. Otherwise the first consumer to
+// subscribe vouched for a value it was still re-reading itself, and every consumer
+// after it kept showing that old value until the next stateChange.
 const maintained = new Set<string>();
 
 // When each cache entry was last confirmed against the server. Lets a value that
@@ -188,14 +193,21 @@ const maintained = new Set<string>();
 const verifiedAt = new Map<string, number>();
 const FRESH_TTL_MS = 3000;
 
+// What the subscribers of an ID held when a revalidation pass began, until they are told
+// something newer. The pass compares with this instead of the cache: a consumer that
+// re-reads the ID first has already updated the cache, but told nobody else.
+const heldBySubscribers = new Map<string, ioBrokerState | undefined>();
+
 /** Record an authoritative value: from a fetch, or pushed live by the server. */
 function cacheState(id: string, state: ioBrokerState): void {
     stateCache.set(id, state);
     verifiedAt.set(id, Date.now());
+    if (subscribers.has(id)) maintained.add(id);
 }
 
 /** Hand a state to the subscribers of its ID and of every pattern that matches it. */
 function notifyState(id: string, state: ioBrokerState): void {
+    heldBySubscribers.delete(id);
     subscribers.get(id)?.forEach((fn) => fn(state, id));
     if (statePatterns.size === 0) return;
     for (const [pattern, regex] of statePatterns) {
@@ -203,8 +215,8 @@ function notifyState(id: string, state: ioBrokerState): void {
     }
 }
 
-/** True when the cached value for `id` can be trusted without a round-trip: either a
- *  live subscription is keeping it current, or it was confirmed within FRESH_TTL_MS.
+/** True when the cached value for `id` can be trusted without a round-trip: either it
+ *  was confirmed under a live subscription that keeps it current, or within FRESH_TTL_MS.
  *  A stale cached value is still worth rendering immediately (no null-flash), but has
  *  to be re-fetched to confirm. */
 export function isStateFresh(id: string): boolean {
@@ -398,7 +410,19 @@ export { isValidStateId } from '../utils/stateId';
 
 /** Fetch multiple state IDs in parallel and warm the cache. Returns when all have resolved (or 4 s timeout). */
 export function prefetchStates(ids: string[], onProgress?: (loaded: number, total: number) => void): Promise<void> {
-    const unique = [...new Set(ids.filter(Boolean))].filter((id) => !stateCache.has(id));
+    return readStates(
+        ids.filter((id) => !stateCache.has(id)),
+        onProgress,
+    );
+}
+
+/** Like prefetchStates, but also reads again what is cached and nobody kept current. */
+export function confirmStates(ids: string[]): Promise<void> {
+    return readStates(ids.filter((id) => !isStateFresh(id)));
+}
+
+function readStates(ids: string[], onProgress?: (loaded: number, total: number) => void): Promise<void> {
+    const unique = [...new Set(ids.filter(Boolean))];
     if (unique.length === 0) return Promise.resolve();
     let loaded = 0;
     const total = unique.length;
@@ -505,6 +529,9 @@ function revalidateStates(s: IoBrokerSocket): void {
         return;
     }
     setRefreshing(true);
+    for (const id of ids) {
+        if (subscribers.has(id) && !heldBySubscribers.has(id)) heldBySubscribers.set(id, stateCache.get(id));
+    }
     let pending = ids.length;
     const settle = (): void => {
         if (--pending === 0 && gen === refreshGen) setRefreshing(false);
@@ -519,7 +546,8 @@ function revalidateStates(s: IoBrokerSocket): void {
                 settle();
                 if (!state) return;
                 const next = state as ioBrokerState;
-                const prev = stateCache.get(id);
+                const prev = heldBySubscribers.has(id) ? heldBySubscribers.get(id) : stateCache.get(id);
+                heldBySubscribers.delete(id);
                 cacheState(id, next);
                 // Only wake subscribers on an actual change — a reconnect on a
                 // large dashboard would otherwise re-render every widget.
@@ -854,10 +882,7 @@ function createSocket(url: string): IoBrokerSocket {
                 subscribers.delete(id);
             }
         });
-        subscribers.forEach((_callbacks, id) => {
-            s.emit('subscribe', id);
-            maintained.add(id);
-        });
+        subscribers.forEach((_callbacks, id) => s.emit('subscribe', id));
         revalidateStates(s);
         // Objects: subscribe again and hand out the current object - it may have changed while offline.
         // A pattern names no object to read: its subscribers hear of the next change.
@@ -1445,7 +1470,7 @@ export function subscribeStateDirect(id: string, callback: StateChangeHandler): 
         getSocket().emit('subscribe', id);
         // The reconnect handler subscribes every key again, a pattern included.
         if (isIdPattern(id)) statePatterns.set(id, idPatternToRegExp(id));
-        else maintained.add(id);
+        else if (isStateFresh(id)) maintained.add(id);
     }
     subscribers.get(id)!.add(callback);
     return () => {
@@ -1477,8 +1502,6 @@ export function subscribeDpValue(
     const deliver = (state: ioBrokerState): void => {
         callback(resolveDpValue(state?.val, path) as ioBrokerState['val'], state);
     };
-    // Capture freshness BEFORE subscribing — subscribing is what marks the ID as
-    // maintained, so asking afterwards would always say "fresh".
     const fresh = isStateFresh(id);
     const unsubscribe = subscribeStateDirect(id, deliver);
     // Prime with the current value. A bare `subscribe` only yields *changes*: the
@@ -1570,12 +1593,12 @@ export function getStateChecked(id: string, timeoutMs = 10000): Promise<{ ok: bo
 
 /**
  * Current value of a datapoint, prefetch cache first and a fetch only when the
- * cache holds nothing. For one-shot readers — freezing the `[[dp]]` tokens of a
+ * cache holds nothing or a value nobody kept current. For one-shot readers — freezing the `[[dp]]` tokens of a
  * condition's message, where a token pointing at the datapoint that just
- * triggered is always cached and must not wait on the socket.
+ * triggered is always fresh and must not wait on the socket.
  */
 export async function readValueDirect(id: string): Promise<unknown> {
-    return (getStateFromCache(id) ?? (await getStateDirect(id)))?.val;
+    return (isStateFresh(id) ? getStateFromCache(id) : await getStateDirect(id))?.val;
 }
 
 /** Set a state value without a React hook. */

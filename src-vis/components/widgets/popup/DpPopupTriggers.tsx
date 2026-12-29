@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import type { ClickAction, ConditionClause, WidgetConfig } from '../../../types';
-import { subscribeDpValue, setStateDirect } from '../../../hooks/useIoBroker';
+import { isStateFresh, subscribeDpValue, setStateDirect } from '../../../hooks/useIoBroker';
 import { useConnectionStore } from '../../../store/connectionStore';
 import { useDashboardStore } from '../../../store/dashboardStore';
 import {
@@ -13,6 +13,7 @@ import { usePopupRuntimeStore } from '../../../store/popupRuntimeStore';
 import { isScreenshotMode } from '../../../store/persistManager';
 import { evaluateClause } from '../../../utils/conditionEval';
 import { combineClauseHits } from '../../../utils/clauseLogic';
+import { splitDpRef } from '../../../utils/dpRef';
 import { WidgetClickPopup } from './WidgetClickPopup';
 
 /** Delay before writing the reset value back to the trigger DP.
@@ -189,8 +190,12 @@ export function DpPopupTriggers({ layoutId, tabId }: Props) {
             }
         }
 
-        const unsubs = [...consumers.entries()].map(([dp, rules]) =>
-            subscribeDpValue(dp, (value) => {
+        const unsubs = [...consumers.entries()].map(([dp, rules]) => {
+            // A cached value nobody kept current is no baseline: the read that follows
+            // it would pass for a change and open the popup for something long past.
+            let confirmed = isStateFresh(splitDpRef(dp).id);
+            const unsub = subscribeDpValue(dp, (value) => {
+                if (!confirmed) return;
                 valuesRef.current.set(dp, value);
                 for (const rule of rules) {
                     // The evaluation that completes priming still only sets the
@@ -200,8 +205,11 @@ export function DpPopupTriggers({ layoutId, tabId }: Props) {
                     evaluate(rule);
                     if (waiting && !waiting.size) pending.delete(rule.id);
                 }
-            }),
-        );
+            });
+            // The cached value is delivered while subscribing, everything after is current.
+            confirmed = true;
+            return unsub;
+        });
 
         return () => {
             window.clearTimeout(graceTimer);

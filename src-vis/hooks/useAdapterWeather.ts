@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useIoBroker, getStateFromCache, prefetchStates } from './useIoBroker';
+import { useIoBroker, getStateFromCache, confirmStates } from './useIoBroker';
 import type { ioBrokerState } from '../types';
 
 // Shape mirrors the Open-Meteo REST response shape used by WeatherWidget.
@@ -154,8 +154,8 @@ export function useAdapterWeather(prefix: string): {
         if (!prefix || !connected) return;
         let cancelled = false;
 
-        // Warm cache for any IDs not already cached.
-        void prefetchStates(ids).then(() => {
+        // Read what is not cached yet or was not kept current since the last visit.
+        void confirmStates(ids).then(() => {
             if (cancelled) return;
             setStates((prev) => {
                 const m = new Map(prev);
