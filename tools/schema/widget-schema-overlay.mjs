@@ -2089,7 +2089,7 @@ export const WIDGET_OPTION_NOTES = {
         },
         skyStyle: {
             description:
-                'Layout "effects" bzw. showEffects: "natural" färbt den Himmel wie draußen (Regen und Gewitter dunkel, weiße Schrift), "bright" nimmt tagsüber bei jedem Wetter helle Pastellfarben mit dunkler Schrift – passend zu hellen Dashboards. Nachts sind beide dunkel.',
+                'Layout "effects" bzw. showEffects: "auto" (Standard) richtet sich nach dem Theme: im hellen Theme helle Pastellfarben mit dunkler Schrift, im dunklen Theme dunkler Himmel mit weißer Schrift, jeweils tags und nachts. "natural" färbt den Himmel wie draußen (tags blau, Regen und Gewitter dunkel, nachts dunkel; weiße Schrift), "bright" ist unabhängig vom Theme tagsüber hell und nachts dunkel.',
         },
         effectAnimation: {
             description:

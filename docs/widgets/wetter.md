@@ -21,7 +21,7 @@ Inhalt wie Default, dahinter ein animierter Himmel passend zum aktuellen Wetter.
 
 ![](./assets/wetter/effekte.png)
 
-Mit `skyStyle: bright`:
+Im hellen Theme:
 
 ![](./assets/wetter/effekte-hell.png)
 
@@ -104,7 +104,7 @@ DWD-Unwetterwarnungen über Brightsky (nur online-bezogen auf `latitude`/`longit
 
 | Option | Standard | |
 | --- | --- | --- |
-| `skyStyle` | `natural` | `bright` = tagsüber bei jedem Wetter helle Farben mit dunkler Schrift; nachts dunkel |
+| `skyStyle` | `auto` | `auto` = hell oder dunkel wie das Theme · `natural` = wie draußen · `bright` = tagsüber hell, nachts dunkel |
 | `effectAnimation` | `true` | `false` = stehendes Bild, z. B. für schwache Tablets |
 | `showEffects` | `false` | Himmel auch hinter dem Custom-Layout |
 

@@ -2914,7 +2914,7 @@ function WeatherConfigSection({ o, set, onOpenPicker, onOpenAdapterPicker, layou
     const forecastRowGap = (o.forecastRowGap as number) ?? 0;
     const forecastWrap = (o.forecastWrap as boolean) ?? false;
     const showEffects = (o.showEffects as boolean) ?? false;
-    const skyStyle = (o.skyStyle as 'natural' | 'bright') ?? 'natural';
+    const skyStyle = (o.skyStyle as 'auto' | 'natural' | 'bright') ?? 'auto';
     const effectAnimation = (o.effectAnimation as boolean) ?? true;
     const hasEffects = layout === 'effects' || (layout === 'custom' && showEffects);
     const tempThresholds = (o.forecastTempThresholds as [number, string][] | undefined) ?? [];
@@ -3373,12 +3373,13 @@ function WeatherConfigSection({ o, set, onOpenPicker, onOpenAdapterPicker, layou
                             <select
                                 value={skyStyle}
                                 onChange={(e) =>
-                                    set({ skyStyle: e.target.value === 'natural' ? undefined : e.target.value })
+                                    set({ skyStyle: e.target.value === 'auto' ? undefined : e.target.value })
                                 }
                                 data-aura-weather-select="skyStyle"
                                 className={iCls}
                                 style={iSty}
                             >
+                                <option value="auto">{t('wf.weather.skyStyleAuto')}</option>
                                 <option value="natural">{t('wf.weather.skyStyleNatural')}</option>
                                 <option value="bright">{t('wf.weather.skyStyleBright')}</option>
                             </select>

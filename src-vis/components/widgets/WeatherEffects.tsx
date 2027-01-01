@@ -120,7 +120,15 @@ class SceneRenderer {
                 : [];
 
         const dark = s.kind === 'rain' || s.kind === 'thunder';
-        const rgb = s.night ? '120,135,165' : dark ? (s.bright ? '160,177,198' : '165,178,194') : '255,255,255';
+        const rgb = s.bright
+            ? dark
+                ? '178,194,213'
+                : '255,255,255'
+            : s.night || s.dark
+              ? '120,135,165'
+              : dark
+                ? '165,178,194'
+                : '255,255,255';
         const sprites = s.clouds > 0 || s.fog > 0 ? [cloudSprite(rgb), cloudSprite(rgb), cloudSprite(rgb)] : [];
         const clouds = s.clouds > 0 ? Math.round(1 + s.clouds * 6) : 0;
         this.puffs = Array.from({ length: clouds }, (_, i) => {
@@ -452,7 +460,7 @@ export function useNight(lat: number, lon: number, enabled: boolean): boolean {
     return enabled && SunCalc.getPosition(new Date(now), lat, lon).altitude < -0.8;
 }
 
-// The sky is always coloured, whatever the theme: light text in every theme.
+// On a natural or dark sky: light text, whatever the theme.
 const ON_SKY = {
     '--text-primary': '#ffffff',
     '--text-secondary': 'rgba(255,255,255,0.92)',
@@ -460,7 +468,7 @@ const ON_SKY = {
     textShadow: '0 1px 2px rgba(0,20,50,0.6), 0 0 6px rgba(0,20,50,0.4)',
 } as CSSProperties;
 
-// The bright sky is pastel in every theme: dark text in every theme.
+// On the pastel sky: dark text, whatever the theme.
 const ON_BRIGHT_SKY = {
     '--text-primary': '#14263a',
     '--text-secondary': '#30455b',
@@ -475,6 +483,7 @@ export function WeatherEffects({
     windSpeed,
     night,
     bright,
+    dark,
     animate,
     children,
 }: {
@@ -484,12 +493,13 @@ export function WeatherEffects({
     windSpeed?: number;
     night: boolean;
     bright: boolean;
+    dark: boolean;
     animate: boolean;
     children: ReactNode;
 }) {
     const scene = useMemo(
-        () => weatherScene({ code, precipitation, cloudCover, windSpeed, night, bright }),
-        [code, precipitation, cloudCover, windSpeed, night, bright],
+        () => weatherScene({ code, precipitation, cloudCover, windSpeed, night, bright, dark }),
+        [code, precipitation, cloudCover, windSpeed, night, bright, dark],
     );
     return (
         <div
@@ -501,6 +511,7 @@ export function WeatherEffects({
                 data-aura-weather-scene={scene.kind}
                 data-night={scene.night}
                 data-bright={scene.bright}
+                data-dark={scene.dark}
                 className="aura-weather-sky absolute overflow-hidden pointer-events-none"
                 style={{
                     // Out over the card's padding, up to its border.

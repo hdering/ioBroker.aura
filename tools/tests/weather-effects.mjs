@@ -63,12 +63,19 @@ check(
     }),
 );
 check(
-    'bright: the night stays as it is',
-    allCodes.every(
-        (code) =>
-            JSON.stringify(weatherScene({ code, night: true, bright: true })) ===
-            JSON.stringify(weatherScene({ code, night: true })),
-    ),
+    'bright: the night is light too, but not the same as the day',
+    allCodes.every((code) => {
+        const s = weatherScene({ code, night: true, bright: true });
+        const light = s.sky.every((c) => [1, 3, 5].every((i) => parseInt(c.slice(i, i + 2), 16) >= 0x90));
+        return light && s.sky[0] !== weatherScene({ code, bright: true }).sky[0];
+    }),
+);
+check(
+    'dark: every day sky is dark',
+    allCodes.every((code) => {
+        const s = weatherScene({ code, dark: true });
+        return s.dark && s.sky.every((c) => parseInt(c.slice(1, 3), 16) < 0x50 && parseInt(c.slice(3, 5), 16) < 0x70);
+    }),
 );
 
 // ── The widget ───────────────────────────────────────────────────────────────
@@ -185,7 +192,7 @@ for (const [name, c, at] of [
 ]) {
     code = c;
     const label = `${name}${at === NIGHT ? ' at night' : ''}`;
-    const card = await show(page, { at });
+    const card = await show(page, { at, options: { skyStyle: 'natural' } });
     const sky = card.locator('[data-aura-weather-scene]');
     check(`${label}: scene`, (await sky.getAttribute('data-aura-weather-scene')) === name);
     check(`${label}: day/night`, (await sky.getAttribute('data-night')) === String(at === NIGHT));
@@ -222,6 +229,38 @@ for (const [name, c, at] of [
         .evaluate((el) => getComputedStyle(el).getPropertyValue('--text-primary').trim());
     check(`${label}: ${day ? 'dark' : 'white'} text`, text === (day ? '#14263a' : '#ffffff'), text);
     await shot(card, label.replaceAll(' ', '-'));
+}
+
+// Without the option the theme decides, by day and at night – also when it switches while shown.
+for (const theme of ['light', 'dark']) {
+    await page.evaluate((id) => window.__auraShot.setTheme(id), theme);
+    for (const [name, c, at] of [
+        ['clear', 0, NOON],
+        ['cloudy', 2, NOON],
+        ['overcast', 3, NOON],
+        ['fog', 45, NOON],
+        ['rain', 63, NOON],
+        ['snow', 75, NOON],
+        ['thunder', 95, NOON],
+        ['clear', 0, NIGHT],
+        ['cloudy', 2, NIGHT],
+        ['rain', 63, NIGHT],
+    ]) {
+        code = c;
+        const label = `${theme} theme ${name}${at === NIGHT ? ' at night' : ''}`;
+        const card = await show(page, { at });
+        const sky = card.locator('[data-aura-weather-scene]');
+        const got = [await sky.getAttribute('data-bright'), await sky.getAttribute('data-dark')].join();
+        check(`${label}: sky`, got === (theme === 'light' ? 'true,false' : 'false,true'), got);
+        await shot(card, label.replaceAll(' ', '-'));
+    }
+}
+{
+    code = 0;
+    const card = await show(page);
+    await page.evaluate(() => window.__auraShot.setTheme('light'));
+    await page.waitForTimeout(400);
+    check('theme switch: the sky follows', (await card.locator('[data-bright="true"]').count()) === 1);
 }
 
 code = 63;
@@ -327,7 +366,10 @@ for (const layout of ['effects', 'default']) {
         if (OUT) await dialog.screenshot({ path: path.join(OUT, 'dialog.png') });
         await select.selectOption('natural');
         await dialog.waitForTimeout(500);
-        check('dialog: „Natural“ stores nothing', (await stored()) === undefined);
+        check('dialog: „Natural“ is stored', (await stored()) === 'natural');
+        await select.selectOption('auto');
+        await dialog.waitForTimeout(500);
+        check('dialog: „Like the theme“ stores nothing', (await stored()) === undefined);
     }
     await dialog.context().close();
 }

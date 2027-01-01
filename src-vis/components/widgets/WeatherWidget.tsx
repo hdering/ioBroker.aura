@@ -13,6 +13,7 @@ import { useScaledPx } from '../../contexts/UiScaleContext';
 import { systemLocation } from '../../hooks/systemLocation';
 import { WeatherForecastLayout } from './WeatherForecastLayouts';
 import { WeatherEffects, useNight } from './WeatherEffects';
+import { useIsDarkTheme } from '../../contexts/BrightnessContext';
 
 // ── Default 3×3 grid used when layout='custom' has no overrides ──────────────
 export const DEFAULT_WEATHER_GRID: CustomGrid = [
@@ -257,9 +258,11 @@ export function WeatherWidget({ config }: WidgetProps) {
     // Layout „Effekte“, or the same sky behind a custom grid.
     const showEffects = (opts.showEffects as boolean) ?? false;
     const onSky = layout === 'effects' || (layout === 'custom' && showEffects);
-    const skyStyle = (opts.skyStyle as 'natural' | 'bright') ?? 'natural';
+    // „auto“ follows the theme, so the widget matches the dashboard around it by day and at night.
+    const skyStyle = (opts.skyStyle as 'auto' | 'natural' | 'bright') ?? 'auto';
+    const darkTheme = useIsDarkTheme();
     const night = useNight(lat, lon, onSky);
-    const brightSky = onSky && skyStyle === 'bright' && !night;
+    const brightSky = onSky && (skyStyle === 'auto' ? !darkTheme : skyStyle === 'bright' && !night);
     // On the bright sky the accent is a dark text colour, too heavy for a bar.
     const todayBar = brightSky
         ? 'linear-gradient(to right, #f59e0b, #fbbf24)'
@@ -610,6 +613,7 @@ export function WeatherWidget({ config }: WidgetProps) {
                 windSpeed={cur.wind_speed_10m}
                 night={night}
                 bright={brightSky}
+                dark={skyStyle === 'auto' && darkTheme}
                 animate={effectAnimation}
             >
                 {content}
