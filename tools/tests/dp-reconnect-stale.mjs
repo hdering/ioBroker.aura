@@ -64,6 +64,10 @@ await page.evaluate(
     },
     [DP, at(T1), widget],
 );
+await page.locator('.aura-widget-w-lc').first().waitFor();
+await settle();
+// The first connect, if the dev server has no ioBroker. It only reaches mounted widgets.
+await page.evaluate(() => window.__auraShot.simulateReconnect({}));
 await settle();
 const first = await shown();
 check('first mount shows the first update', first.includes('02.01.26'), `got "${first}"`);

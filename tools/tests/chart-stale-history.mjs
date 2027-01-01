@@ -47,6 +47,20 @@ const setup = (dp) =>
         [dp, rows, DELAY],
     );
 
+// Charts read history only while connected: play the connect, if the dev server has no ioBroker.
+// It only reaches mounted widgets and charts load lazily, so it is repeated until the curve is there.
+const connectUntil = (drawn) =>
+    page.waitForFunction(
+        (drawn) => {
+            window.__auraShot.simulateReconnect({});
+            return drawn === 'echart'
+                ? (window.__auraShot.chartSeries()?.[0]?.points ?? 0) > 0
+                : !!document.querySelector('.react-grid-item .recharts-curve');
+        },
+        drawn,
+        { timeout: 20000, polling: 200 },
+    );
+
 // ── 1. Advanced chart: chips 30 Tage → 24 Std in quick succession ───────────────
 {
     const dp = 'demo.stale1';
@@ -78,9 +92,7 @@ const setup = (dp) =>
             },
         ]);
     }, dp);
-    await page.waitForFunction(() => (window.__auraShot.chartSeries?.()?.[0]?.points ?? 0) > 0, null, {
-        timeout: 20000,
-    });
+    await connectUntil('echart');
     const item = page.locator('.react-grid-item').first();
     await item.locator('button:text-is("30 Tage")').first().click();
     await page.waitForTimeout(150);
@@ -111,6 +123,7 @@ const setup = (dp) =>
         options: { historyInstance: 'sql.0', historyRange },
     });
     await page.evaluate((w) => window.__auraShot.showWidgets([w]), simple('24h'));
+    await connectUntil('chart');
     await page.waitForTimeout(800);
     await page.evaluate((w) => window.__auraShot.showWidgets([w]), simple('30d'));
     await page.waitForTimeout(150);

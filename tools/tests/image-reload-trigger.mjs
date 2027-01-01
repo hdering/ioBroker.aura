@@ -4,9 +4,9 @@
 //   npm run dev            (or set AURA_BASE)
 //   node tools/tests/image-reload-trigger.mjs
 //
-// Needs a CONNECTED dev server (proxy target = a live ioBroker): live updates of
-// a datapoint only reach `useDatapoint` while the socket is up. The harness blocks
-// writes to the instance; the datapoints below are fantasy ids fed through mock().
+// Live updates of a datapoint only reach `useDatapoint` while the socket is up, so
+// the connect is simulated - no live ioBroker needed. The harness blocks writes to
+// the instance; the datapoints below are fantasy ids fed through mock().
 // Checked: the refresh interval also works for a datapoint source, writing the
 // same path to the source DP reloads, a trigger DP reloads a fixed URL, and the
 // camera reloads both a snapshot and an iframe stream on the trigger.
@@ -45,6 +45,9 @@ async function show(type, options, values = {}) {
         },
         [{ id, type, title: 'Reload', datapoint: '', gridPos: { x: 0, y: 0, w: 14, h: 10 }, options }, values],
     );
+    // The widgets load lazily, and the connect only reaches mounted ones.
+    await page.locator(`.aura-widget-${id} :is(img, iframe)`).first().waitFor({ state: 'attached' });
+    await page.evaluate(() => window.__auraShot.simulateReconnect({}));
     await page.waitForTimeout(800);
     return id;
 }
