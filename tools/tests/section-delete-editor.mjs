@@ -58,6 +58,23 @@ const warning = page.getByTestId('section-delete-warning');
 const confirm = page.getByTestId('section-delete-confirm');
 await trash('s-eg').waitFor({ state: 'visible', timeout: 20000 });
 
+const height = async (sel) => (await page.locator(sel).first().boundingBox()).height;
+const chipH = await height('.aura-section-manage-chip');
+const tabH = await height('.aura-tab-manage-row');
+check('section chips are as tall as tab chips', Math.abs(chipH - tabH) < 0.5, `${chipH} / ${tabH}`);
+const rowH = (sel) =>
+    page
+        .locator(sel)
+        .first()
+        .evaluate((el) => el.closest('.px-6').getBoundingClientRect().height);
+const rows = [await rowH('.aura-section-manage-chip'), await rowH('.aura-tab-manage-row')];
+check('both rows are equally tall', Math.abs(rows[0] - rows[1]) < 0.5, rows.join(' / '));
+if (process.env.SHOT_BAR) await page.screenshot({ path: process.env.SHOT_BAR });
+await page.locator('[data-aura-section-rename="s-eg"]').click();
+const editH = await height('.aura-section-manage-chip');
+check('renaming keeps the height', Math.abs(editH - chipH) < 0.5, `${editH} / ${chipH}`);
+await page.keyboard.press('Escape');
+
 const input = page.locator('[data-aura-section-rename-input]');
 const chip = (name) => page.getByRole('button', { name, exact: true });
 const rename = async (id, name, key) => {

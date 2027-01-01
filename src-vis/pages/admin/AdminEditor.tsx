@@ -304,7 +304,7 @@ const SectionSwitcher = memo(function SectionSwitcher() {
 
     return (
         <div
-            className="flex items-center gap-1.5 px-3 py-1.5 overflow-x-auto"
+            className="flex items-center gap-2 px-6 py-2 shrink-0 overflow-x-auto"
             style={{ background: 'var(--app-bg)', borderBottom: '1px solid var(--app-border)' }}
         >
             <a
@@ -321,7 +321,8 @@ const SectionSwitcher = memo(function SectionSwitcher() {
                 return (
                     <div
                         key={sec.id}
-                        className="shrink-0 flex items-center gap-0.5 rounded-full pl-2.5 pr-1 py-0.5 transition-colors"
+                        // Same height and spacing as the tab chips in the row below.
+                        className="aura-section-manage-chip shrink-0 flex items-center gap-1 rounded-full pl-2.5 pr-2 py-1 transition-colors"
                         style={{
                             background: isActive ? 'var(--accent)' : 'var(--app-surface)',
                             border: `1px solid ${isActive ? 'var(--accent)' : 'var(--app-border)'}`,
@@ -349,7 +350,8 @@ const SectionSwitcher = memo(function SectionSwitcher() {
                                 style={{
                                     background: 'var(--app-bg)',
                                     color: 'var(--text-primary)',
-                                    border: '1px solid var(--accent)',
+                                    // A shadow, not a border: the chip must not grow while renaming.
+                                    boxShadow: '0 0 0 1px var(--accent)',
                                 }}
                             />
                         ) : (
