@@ -233,7 +233,7 @@ function OrderPanel({ layoutId, mode }: { layoutId: string; mode: FlowMode }) {
 
 // ── SectionSwitcher ─────────────────────────────────────────────────────────────
 // Switch between the sections ("Bereiche") of the active layout while editing, and
-// add or delete them inline. Full section management (rename, icon, reorder) lives
+// add, rename or delete them inline. Full section management (icon, slug, reorder) lives
 // on the Layouts admin page.
 const SectionSwitcher = memo(function SectionSwitcher() {
     const t = useT();
@@ -261,6 +261,9 @@ const SectionSwitcher = memo(function SectionSwitcher() {
     const [newName, setNewName] = useState('');
     const [settingsSectionId, setSettingsSectionId] = useState<string | null>(null);
     const [deleteSectionId, setDeleteSectionId] = useState<string | null>(null);
+    const renameSection = useDashboardStore((s) => s.renameSection);
+    const [renamingId, setRenamingId] = useState<string | null>(null);
+    const renameCancelled = useRef(false);
     const [badgesOpen, setBadgesOpen] = useState(false);
     const [sectionCondOpen, setSectionCondOpen] = useState(false);
     const [panelPos, setPanelPos] = useState<{ top: number; left: number } | null>(null);
@@ -324,13 +327,40 @@ const SectionSwitcher = memo(function SectionSwitcher() {
                             border: `1px solid ${isActive ? 'var(--accent)' : 'var(--app-border)'}`,
                         }}
                     >
-                        <button
-                            onClick={() => setActiveSection(sec.id)}
-                            className="text-xs font-medium"
-                            style={{ color: isActive ? '#fff' : 'var(--text-secondary)' }}
-                        >
-                            {sec.name}
-                        </button>
+                        {renamingId === sec.id ? (
+                            <input
+                                autoFocus
+                                defaultValue={sec.name}
+                                aria-label={t('sections.rename')}
+                                data-aura-section-rename-input=""
+                                onFocus={(e) => e.currentTarget.select()}
+                                onKeyDown={(e) => {
+                                    // Both keys end in onBlur, the single place that commits.
+                                    if (e.key === 'Escape') renameCancelled.current = true;
+                                    if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur();
+                                }}
+                                onBlur={(e) => {
+                                    const name = e.currentTarget.value.trim();
+                                    if (!renameCancelled.current && name && name !== sec.name)
+                                        renameSection(sec.id, name);
+                                    setRenamingId(null);
+                                }}
+                                className="text-xs rounded-full px-2 w-32 focus:outline-none"
+                                style={{
+                                    background: 'var(--app-bg)',
+                                    color: 'var(--text-primary)',
+                                    border: '1px solid var(--accent)',
+                                }}
+                            />
+                        ) : (
+                            <button
+                                onClick={() => setActiveSection(sec.id)}
+                                className="text-xs font-medium"
+                                style={{ color: isActive ? '#fff' : 'var(--text-secondary)' }}
+                            >
+                                {sec.name}
+                            </button>
+                        )}
                         <button
                             ref={(el) => {
                                 if (el) gearRefs.current.set(sec.id, el);
@@ -348,6 +378,18 @@ const SectionSwitcher = memo(function SectionSwitcher() {
                             }}
                         >
                             <Settings size={11} />
+                        </button>
+                        <button
+                            onClick={() => {
+                                renameCancelled.current = false;
+                                setRenamingId(sec.id);
+                            }}
+                            title={t('sections.rename')}
+                            data-aura-section-rename={sec.id}
+                            className="p-0.5 rounded-full hover:opacity-70 flex items-center shrink-0"
+                            style={{ color: isActive ? '#fff' : 'var(--text-secondary)' }}
+                        >
+                            <Edit3 size={11} />
                         </button>
                         <button
                             onClick={() => setDeleteSectionId(sec.id)}

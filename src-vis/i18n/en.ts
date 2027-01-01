@@ -1003,6 +1003,7 @@ export const en: Record<TranslationKey, string> = {
     'sections.one': 'Section',
     'sections.count': '{count} sections',
     'sections.countOne': '1 section',
+    'sections.rename': 'Rename section',
     'sections.delete': 'Delete section',
     'sections.deleteAsk': 'Delete section "{name}"?',
     'sections.deleteEmpty': 'The section only contains one empty tab.',

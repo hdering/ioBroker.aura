@@ -1,4 +1,4 @@
-// Deleting a section from the editor's section bar: warning with the tab names,
+// Renaming and deleting a section from the editor's section bar: warning with the tab names,
 // linked tabs elsewhere, blank sections, and the last section being locked.
 //
 //   npm run dev            (oder AURA_BASE setzen)
@@ -57,6 +57,24 @@ const dialog = page.getByTestId('section-delete-dialog');
 const warning = page.getByTestId('section-delete-warning');
 const confirm = page.getByTestId('section-delete-confirm');
 await trash('s-eg').waitFor({ state: 'visible', timeout: 20000 });
+
+const input = page.locator('[data-aura-section-rename-input]');
+const chip = (name) => page.getByRole('button', { name, exact: true });
+const rename = async (id, name, key) => {
+    await page.locator(`[data-aura-section-rename="${id}"]`).click();
+    await input.fill(name);
+    if (key) await page.keyboard.press(key);
+    else await page.getByText('Dashboard-Editor').last().click();
+    await input.waitFor({ state: 'detached' });
+};
+await rename('s-og', 'Oben', 'Enter');
+check('Enter renames', (await chip('Oben').count()) === 1 && (await chip('OG').count()) === 0);
+await rename('s-og', 'Falsch', 'Escape');
+check('Escape keeps the name', (await chip('Oben').count()) === 1 && (await chip('Falsch').count()) === 0);
+await rename('s-og', '   ', 'Enter');
+check('a blank name is ignored', (await chip('Oben').count()) === 1);
+await rename('s-og', 'Dach', null);
+check('leaving the field renames', (await chip('Dach').count()) === 1);
 
 await trash('s-eg').click();
 await dialog.waitFor({ state: 'visible' });

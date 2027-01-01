@@ -1019,6 +1019,7 @@ export const de = {
     'sections.one': 'Bereich',
     'sections.count': '{count} Bereiche',
     'sections.countOne': '1 Bereich',
+    'sections.rename': 'Bereich umbenennen',
     'sections.delete': 'Bereich löschen',
     'sections.deleteAsk': 'Bereich „{name}“ löschen?',
     'sections.deleteEmpty': 'Der Bereich enthält nur einen leeren Tab.',
