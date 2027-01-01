@@ -77,14 +77,14 @@ Mit eigenem Port aus und **Alten Port weiterleiten (Übergang)** an:
 | Admin-Anmeldung | Einmal neu anmelden |
 | Bearbeitungsverlauf | Rückgängig/Wiederholen der letzten Sitzung bleibt am alten Port |
 
-## Schalter und Symbole sind größer als in 1.0.x
+## Größe von Schaltern und Symbolen
 
-Die Schriftgröße skaliert jetzt auch Symbole und Bedienelemente. Steht sie nicht auf 100 %, brauchen Listen mehr Höhe und zeigen am Ende weniger Zeilen.
+Die Schriftgröße skaliert jetzt auch Symbole und Bedienelemente. Beim Update von 1.0.x mit geänderter Schriftgröße setzt Aura deren Größe einmalig auf 100 %, damit die Dashboards aussehen wie bisher. Ein eigener Wert bleibt unverändert.
 
 | Wunsch | Einstellung |
 | --- | --- |
-| Aussehen wie in 1.0.x | Admin → Frontend-Design → Typografie → **Symbole & Bedienelemente** auf 100 % |
-| Größere Bedienelemente behalten | Betroffene Widgets im Editor höher ziehen |
+| Bedienelemente wachsen mit der Schrift | Admin → Frontend-Design → Typografie → **An Schriftgröße koppeln**; Listen brauchen dann mehr Höhe |
+| Aussehen wie in 1.0.x (z. B. nach einem Update über eine Zwischenversion) | Admin → Frontend-Design → Typografie → **Symbole & Bedienelemente** auf 100 % |
 
 ## Mehrere Aura-Instanzen
 

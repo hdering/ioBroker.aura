@@ -54,6 +54,7 @@ const {
     ownPortNumber,
 } = require('./lib/serverBind');
 const { syncOwnInstanceObject } = require('./lib/ownInstanceObject');
+const { pinControlScale } = require('./lib/controlScaleUpgrade');
 const { ipcPath, legacySocketPath, defaultDataRoot, removeStaleSocket, isPipe } = require('./lib/ipcEndpoint');
 const { mergeRenderReport, pruneBackups, renderReportEntry } = require('./lib/mcp/auraConfig');
 const { generateServerSecret } = require('./lib/security/authCore');
@@ -5319,7 +5320,7 @@ class Aura extends utils.Adapter {
      * chosen one, else the first one found), and keeps the port when none can.
      *
      * @param {Record<string, any>} native the instance's native, before the change
-     * @returns {Promise<{ ownPort: boolean, webInstance?: string, reason: string }>} the decision and its log line
+     * @returns {Promise<{ ownPort: boolean, webInstance?: string, established?: boolean, reason: string }>} the decision and its log line
      */
     async _decideOwnPort(native) {
         let established = false;
@@ -5335,6 +5336,7 @@ class Aura extends utils.Adapter {
             const via = String(native.webInstance || '') || (await this._pickWebInstance(true));
             return {
                 ownPort: true,
+                established: true,
                 ...(via ? { webInstance: via } : {}),
                 reason: `aura: existing installation keeps its own port ${native.port || 8095} — it is deprecated; ${
                     via
@@ -5355,6 +5357,28 @@ class Aura extends utils.Adapter {
             webInstance: web,
             reason: `aura: new installation — no port of its own, Aura is reached through ${web} (<web>/aura/)`,
         };
+    }
+
+    /**
+     * Update from before 1.5.0: icons and controls keep their size although the
+     * font size scales them since 1.13.0 (lib/controlScaleUpgrade.js).
+     */
+    async _keepControlSize() {
+        try {
+            const [app, dashboard] = await Promise.all([
+                this.getStateAsync('config.app-config'),
+                this.getStateAsync('config.dashboard'),
+            ]);
+            const val = pinControlScale(app?.val, dashboard?.val);
+            if (val) {
+                await this.setStateAsync('config.app-config', { val, ack: true });
+                this.log.info(
+                    'aura: the font size now scales icons and controls too — set "Icons & controls" to 100 % so the dashboards look as before (Frontend Design → Typography)',
+                );
+            }
+        } catch (e) {
+            this.log.warn(`aura: could not keep the size of icons and controls: ${e.message}`);
+        }
     }
 
     /**
@@ -5509,7 +5533,15 @@ class Aura extends utils.Adapter {
                 encrypt: (value) => this.encrypt(value),
                 clearResetAdminPin: this.config.resetAdminPin === true,
                 localLinks: (webInstance, ownPort) => this._wantLocalLinks(webInstance, ownPort),
-                decideOwnPort: (native) => this._decideOwnPort(native),
+                decideOwnPort: async (native) => {
+                    const decision = await this._decideOwnPort(native);
+                    // Without `native.ownPort` the version before was older than 1.5.0. Runs
+                    // before the write of the instance object, which restarts this instance.
+                    if (decision.established) {
+                        await this._keepControlSize();
+                    }
+                    return decision;
+                },
             });
             // This run holds what js-controller decrypted and the values from before
             // the migrations; put the real ones in place before anything reads them.

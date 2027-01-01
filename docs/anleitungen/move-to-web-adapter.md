@@ -77,14 +77,14 @@ With the own port off and **Forward the old port (transition)** on:
 | Admin login | Log in once more |
 | Edit history | Undo/redo of the last session stays at the old port |
 
-## Switches and icons are larger than in 1.0.x
+## Size of switches and icons
 
-The font size now scales icons and controls as well. If it is not 100 %, lists need more height and show fewer rows at the end.
+The font size now scales icons and controls as well. When updating from 1.0.x with a changed font size, Aura sets their size to 100 % once, so the dashboards look as before. A value of your own stays.
 
 | Goal | Setting |
 | --- | --- |
-| Look as in 1.0.x | Admin → Frontend Design → Typography → **Icons & controls** to 100 % |
-| Keep the larger controls | Make the affected widgets taller in the editor |
+| Controls grow with the font | Admin → Frontend Design → Typography → **Link to font size**; lists then need more height |
+| Look as in 1.0.x (e.g. after an update via a version in between) | Admin → Frontend Design → Typography → **Icons & controls** to 100 % |
 
 ## Several Aura instances
 
