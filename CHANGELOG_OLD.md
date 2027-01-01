@@ -1,5 +1,9 @@
 # Changelog (older entries)
 
+## 1.23.1 (2026-12-15)
+- 🌟 **New feature:** Page assistant - a dot on the editor's "Page assistant" button shows templates published since it was last opened; the new and changed ones are marked in the dialog ([#1089](https://github.com/hdering/ioBroker.aura/issues/1089))
+- 🌟 **New feature:** Page assistant - new templates: Windows & doors, Smoke and water detectors, Cameras (Security); Adapters & instances, Scripts, Logs, Messages, Network from UniFi or a FRITZ!Box (System); Batteries moves to System ([#1089](https://github.com/hdering/ioBroker.aura/issues/1089))
+
 ## 1.23.0 (2026-12-14)
 - 🌟 **New feature:** HTML - the static HTML field is now the code editor of the CSS & JS tab: syntax highlighting, a Format button (placeholders like `{dp}` stay intact), a live syntax check and suggestions for `aura.` inside `<script>` and `onclick` ([#1103](https://github.com/hdering/ioBroker.aura/issues/1103))
 - 🐛 **Bug fix:** Code editor - Escape closes the suggestion list or search panel instead of the whole edit dialog

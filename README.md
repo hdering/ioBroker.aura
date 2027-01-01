@@ -172,6 +172,17 @@ So the path of any release is: `-nextN` test build → **Latest** (published, on
 
 _Older releases: see [CHANGELOG_OLD.md](CHANGELOG_OLD.md)._
 
+### 2.0.1 (2027-01-01)
+- ⚠️ **Breaking change:** Coming from 1.0.x - Aura moves into the web adapter (`<web-port>/aura/`). Existing installations keep port `8095` for now: check the web instance at the top of the Aura settings, move your devices, then switch off "Own port (deprecated)". Guide: https://hdering.github.io/ioBroker.aura/anleitungen/move-to-web-adapter ([#997](https://github.com/hdering/ioBroker.aura/issues/997))
+- 🌟 **New feature:** Update from 1.0.x - with a font size other than 100 % the size of icons and controls is set to 100 % once, so lists and dashboards look as before; change it under Frontend Design - Typography - "Icons & controls"
+- 🐛 **Bug fix:** Update from 1.0.x - a free web instance is now entered automatically, so `/aura/` works right after the update; before, it showed "Aura is not running" until one was chosen ([#997](https://github.com/hdering/ioBroker.aura/issues/997))
+- 🐛 **Bug fix:** Forwarding the old port - a device that does not trust the HTTPS certificate of the web instance stays on a page that explains it and tries again, instead of ending on the browser's error page ([#997](https://github.com/hdering/ioBroker.aura/issues/997))
+- 🐛 **Bug fix:** Forwarding the old port - the device settings now also come along when the web instance asks for a login (web adapter 9.2.1 or newer) ([#997](https://github.com/hdering/ioBroker.aura/issues/997))
+- 🐛 **Bug fix:** Restored installation without its data folder keeps port `8095` instead of being treated as a new one ([#997](https://github.com/hdering/ioBroker.aura/issues/997))
+- 🌟 **New feature:** Settings - a note below the web instance says what its HTTPS certificate or login means for wall tablets and kiosks before the own port is switched off ([#997](https://github.com/hdering/ioBroker.aura/issues/997))
+- 🌟 **New feature:** Weather - layout "Effects": the sky now follows the theme by default: light colors with dark text in a light theme, a dark sky with white text in a dark theme, by day and at night; the previous look is available as "Sky" = "Natural"
+
+
 ### 2.0.0 (2027-01-01)
 - 🐛 **Bug fix:** Advanced chart - consumption bars match the selected range (7 days = 7 bars, 1 year = 12 months), and a period picked in the calendar no longer shows an empty day at the end ([#1142](https://github.com/hdering/ioBroker.aura/issues/1142))
 - 🌟 **New feature:** Install as app - the admin, a layout or a section can be installed as an app of its own with its own name; the app starts on that page and keeps a `?client=` id, and the admin has its own icon ([#1149](https://github.com/hdering/ioBroker.aura/issues/1149))
@@ -363,11 +374,6 @@ _Older releases: see [CHANGELOG_OLD.md](CHANGELOG_OLD.md)._
 - 🐛 **Bug fix:** Device assistant - only add-on sensors are ticked by their live value; diagnostics such as a zigbee chip temperature stay unticked. Zigbee wireless buttons offer single/double/triple/hold as momentary buttons (not ticked) and show when the last press happened; the HmIP-SLO light sensor also offers average, highest and lowest illuminance and its battery voltage (not ticked); Shelly 3EM phase voltages are named L1-L3 and no longer listed twice; a device whose main tile is unticked keeps its header values on one widget instead of becoming loose tiles, a group wraps after four tiles per row, and a zigbee light group is one light instead of a second one on its hue/saturation ([#1098](https://github.com/hdering/ioBroker.aura/issues/1098))
 
 
-### 1.23.1 (2026-12-15)
-- 🌟 **New feature:** Page assistant - a dot on the editor's "Page assistant" button shows templates published since it was last opened; the new and changed ones are marked in the dialog ([#1089](https://github.com/hdering/ioBroker.aura/issues/1089))
-- 🌟 **New feature:** Page assistant - new templates: Windows & doors, Smoke and water detectors, Cameras (Security); Adapters & instances, Scripts, Logs, Messages, Network from UniFi or a FRITZ!Box (System); Batteries moves to System ([#1089](https://github.com/hdering/ioBroker.aura/issues/1089))
-
-
 ## License
 
 MIT License
@@ -379,6 +385,7 @@ Permission is hereby granted, free of charge, to any person obtaining a copy of 
 The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
 
 
 

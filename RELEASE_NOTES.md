@@ -14,11 +14,3 @@
 # Long list before a stable release: put a '## Summary' block above an '## All changes' heading
 # (about 10 bullets, same style). The stable release then puts only the summary into the
 # admin news and README; the full list goes to the GitHub release notes. Betas ignore it.
-- breaking: Coming from 1.0.x - Aura moves into the web adapter (`<web-port>/aura/`). Existing installations keep port `8095` for now: check the web instance at the top of the Aura settings, move your devices, then switch off "Own port (deprecated)". Guide: https://hdering.github.io/ioBroker.aura/anleitungen/move-to-web-adapter (#997)
-- feat: Update from 1.0.x - with a font size other than 100 % the size of icons and controls is set to 100 % once, so lists and dashboards look as before; change it under Frontend Design - Typography - "Icons & controls"
-- fix: Update from 1.0.x - a free web instance is now entered automatically, so `/aura/` works right after the update; before, it showed "Aura is not running" until one was chosen (#997)
-- fix: Forwarding the old port - a device that does not trust the HTTPS certificate of the web instance stays on a page that explains it and tries again, instead of ending on the browser's error page (#997)
-- fix: Forwarding the old port - the device settings now also come along when the web instance asks for a login (web adapter 9.2.1 or newer) (#997)
-- fix: Restored installation without its data folder keeps port `8095` instead of being treated as a new one (#997)
-- feat: Settings - a note below the web instance says what its HTTPS certificate or login means for wall tablets and kiosks before the own port is switched off (#997)
-- feat: Weather - layout "Effects": the sky now follows the theme by default: light colors with dark text in a light theme, a dark sky with white text in a dark theme, by day and at night; the previous look is available as "Sky" = "Natural"
