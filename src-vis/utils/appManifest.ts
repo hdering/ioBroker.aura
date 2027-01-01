@@ -5,6 +5,10 @@
  * user installs, so they follow the page that is open. The adapter builds the manifest
  * for the query (lib/appManifest.js); an installed app opens `?start=<route>`, which
  * takeStartRoute() turns into the hash before the router exists.
+ *
+ * iPadOS ignores what changes here after the page has loaded: there only a page opened
+ * with `?start=` installs as an app of its own, the adapter writes the same into its HTML.
+ * So the parameter stays in the address for as long as it names the open page.
  */
 import { useDashboardStore } from '../store/dashboardStore';
 
@@ -17,14 +21,26 @@ export function takeStartRoute(): void {
     const query = new URLSearchParams(search);
     const start = query.get('start');
     if (start === null) return;
+    if (hash.length > 1 || !START_ROUTE.test(start)) return;
+    replaceUrl(`${pathname}${search}#${start}`);
+}
+
+function replaceUrl(url: string): void {
+    try {
+        window.history.replaceState(window.history.state, '', url);
+    } catch {
+        /* sandboxed page: the address stays as it is */
+    }
+}
+
+/** Drop `?start=` once another page is open. */
+function dropStaleStart(start: string): void {
+    const { pathname, search, hash } = window.location;
+    const query = new URLSearchParams(search);
+    if (!query.has('start') || query.get('start') === start) return;
     query.delete('start');
     const rest = query.toString();
-    const target = hash.length > 1 || !START_ROUTE.test(start) ? hash : `#${start}`;
-    try {
-        window.history.replaceState(window.history.state, '', `${pathname}${rest ? `?${rest}` : ''}${target}`);
-    } catch {
-        /* sandboxed page: starts at the root */
-    }
+    replaceUrl(`${pathname}${rest ? `?${rest}` : ''}${hash}`);
 }
 
 /** The page an app installed here starts with; '' = Aura's root. The tab is left out. */
@@ -55,10 +71,26 @@ function setAttr(selector: string, attr: string, value: string): void {
     if (el && el.getAttribute(attr) !== value) el.setAttribute(attr, value);
 }
 
+// The adapter delivers the page with the right icon inlined, the only form iOS 27 loads.
+// Keep it while the page it was made for is open.
+const delivered = {
+    icon: document.head.querySelector('link[rel="apple-touch-icon"]')?.getAttribute('href') ?? '',
+    start: new URLSearchParams(window.location.search).get('start') ?? '',
+};
+
+function touchIcon(admin: boolean): string {
+    if (admin === (delivered.start === '/admin') && delivered.icon.startsWith('data:')) return delivered.icon;
+    return admin ? './apple-touch-icon-admin.png' : './apple-touch-icon.png';
+}
+
 function applyAppManifest(route: string): void {
     const start = startRoute(route);
+    dropStaleStart(start);
     const admin = start === '/admin';
-    const name = admin ? 'Aura Admin' : (start && viewName(start)) || 'Aura';
+    const known = admin ? 'Aura Admin' : start && viewName(start);
+    // Layouts not loaded yet: the adapter has already written the right name.
+    if (start && !known && start === delivered.start) return;
+    const name = known || 'Aura';
     const query = new URLSearchParams();
     if (start) {
         query.set('start', start);
@@ -69,7 +101,7 @@ function applyAppManifest(route: string): void {
     const qs = query.toString();
     // Relative to the page, like every other file: Aura may run below /aura/.
     setAttr('link[rel="manifest"]', 'href', `./manifest.webmanifest${qs ? `?${qs}` : ''}`);
-    setAttr('link[rel="apple-touch-icon"]', 'href', admin ? './apple-touch-icon-admin.png' : './apple-touch-icon.png');
+    setAttr('link[rel="apple-touch-icon"]', 'href', touchIcon(admin));
     setAttr('meta[name="apple-mobile-web-app-title"]', 'content', name);
 }
 

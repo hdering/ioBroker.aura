@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
 const SunCalc = require('suncalc');
-const { appManifest } = require('./lib/appManifest');
+const { inlineTouchIcon, appManifest, appHead, appName, startRoute } = require('./lib/appManifest');
 const { CountdownEngine, COUNTDOWN_STATE_DEFS, countdownAnnouncement } = require('./lib/countdowns');
 const auraShared = require('./lib/shared/auraShared');
 const { timerEventAnnouncement, timerHasWork } = require('./lib/timerAnnounce');
@@ -1020,6 +1020,25 @@ const COMPRESSIBLE = new Set(['.js', '.mjs', '.css', '.json', '.svg', '.txt', '.
 /** Compressed copies, by file + encoding + size; www/ only changes with an update (restart). */
 const compressedCache = new Map();
 
+/** Home screen icons as data: URIs, by file name; www/ only changes with an update (restart). */
+const touchIcons = new Map();
+
+/**
+ * @param {string} file a PNG in www/
+ * @returns {string | null} the file as a data: URI, null when it cannot be read
+ */
+function touchIconUri(file) {
+    if (!touchIcons.has(file)) {
+        try {
+            const png = fs.readFileSync(path.join(WWW_DIR, file));
+            touchIcons.set(file, `data:image/png;base64,${png.toString('base64')}`);
+        } catch {
+            return null;
+        }
+    }
+    return touchIcons.get(file);
+}
+
 /**
  * The encoding to answer with: brotli, else gzip, else none.
  *
@@ -1143,6 +1162,7 @@ function serveStatic(
     search = '',
     method = 'GET',
     acceptEncoding = '',
+    startPageName = '',
 ) {
     const rel = pathname === '/' ? 'index.html' : pathname.slice(1);
     const abs = path.join(WWW_DIR, rel);
@@ -1168,7 +1188,8 @@ function serveStatic(
             base === '/'
                 ? `<script>window.__AURA_SOCKET_URL__=${JSON.stringify(socketUrl)};window.__AURA_NAMESPACE__=${JSON.stringify(ns)}</script>`
                 : `<script>window.__AURA_BASE__=${JSON.stringify(base)};window.__AURA_NAMESPACE__=${JSON.stringify(ns)}</script>`;
-        const html = data.toString('utf8').replace('</head>', `${injection}</head>`);
+        const page = inlineTouchIcon(appHead(data.toString('utf8'), search, startPageName), touchIconUri);
+        const html = page.replace('</head>', () => `${injection}</head>`);
         // Always asked again: it names the current bundle files.
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
         res.end(html, 'utf8');
@@ -3412,17 +3433,29 @@ class Aura extends utils.Adapter {
             }
 
             const isSecure = req.socket.encrypted === true || req.headers['x-forwarded-proto'] === 'https';
-            serveStatic(
-                pathname,
-                res,
-                req.headers.host,
-                isSecure,
-                this.config.socketUrl || '',
-                this.namespace,
-                base,
-                parsedUrl.search,
-                req.method,
-                String(req.headers['accept-encoding'] || ''),
+            const serve = (startPageName = '') =>
+                serveStatic(
+                    pathname,
+                    res,
+                    req.headers.host,
+                    isSecure,
+                    this.config.socketUrl || '',
+                    this.namespace,
+                    base,
+                    parsedUrl.search,
+                    req.method,
+                    String(req.headers['accept-encoding'] || ''),
+                    startPageName,
+                );
+            const start = pathname === '/' || pathname === '/index.html' ? startRoute(parsedUrl.search) : '';
+            if (!start) {
+                serve();
+                return;
+            }
+            // The page of an app with its own start page carries its name (#1149).
+            this.getStateAsync('config.dashboard').then(
+                (st) => serve(appName(start, st && st.val)),
+                () => serve(appName(start, null)),
             );
         };
 

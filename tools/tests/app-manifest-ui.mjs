@@ -47,13 +47,25 @@ eq('the manifest follows the navigation', /start=%2Fview%2Fdefault&/.test(h.mani
 eq('a layout has the Aura icon', h.icon, './apple-touch-icon.png');
 
 await open('?client=ipad&start=%2Fview%2Ftablet');
-eq('an installed layout starts on its route', await here(), '?client=ipad#/view/tablet');
+eq('an installed layout starts on its route', await here(), '?client=ipad&start=%2Fview%2Ftablet#/view/tablet');
+await page.evaluate(() => (window.location.hash = '#/admin/login'));
+await page.waitForFunction(() => !window.location.search.includes('start'), null, { timeout: 15000 });
+eq('another page drops the start page from the address', await here(), '?client=ipad#/admin/login');
 await open('?start=%2Fadmin');
-eq('an installed admin starts in the admin', (await here()).startsWith('#/admin'), true);
+eq('an installed admin starts in the admin', (await here()).startsWith('?start=%2Fadmin#/admin'), true);
 await open('?start=%2Fadmin#/view/tablet');
 eq('a route in the hash wins', await here(), '#/view/tablet');
 await open('?start=https%3A%2F%2Fevil.example');
 eq('a foreign start page is ignored', await here(), '');
+
+// The adapter writes the name into the page; it must survive until the layouts are loaded.
+await page.route(/\?start=%2Fview%2Fnot-loaded$/, async (route) => {
+    const res = await route.fetch();
+    const body = (await res.text()).replace('app-title" content="Aura"', 'app-title" content="Flur"');
+    await route.fulfill({ response: res, body });
+});
+await open('?start=%2Fview%2Fnot-loaded');
+eq('the delivered name stays while the layout is unknown', (await head()).title, 'Flur');
 
 await browser.close();
 console.log(failed ? `\n${failed} failed` : '\nall passed');

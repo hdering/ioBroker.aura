@@ -20,3 +20,4 @@
 - feat: Icon selection - new source "Used in this project" lists the icons already in use, most used first (#1150)
 - fix: Icon inventory - icons of widgets inside groups are now included and preloaded for offline devices (#1150)
 - feat: Dashboard editor - sections can be renamed and deleted right in the section bar; deleting warns with a list of the tabs they still contain
+- fix: Install as app - the home screen icon shows again on iOS and iPadOS 27 (#1149)

@@ -9,7 +9,7 @@
 const assert = require('assert');
 const fs = require('fs');
 const path = require('path');
-const { appManifest } = require('../lib/appManifest');
+const { inlineTouchIcon, appManifest, appHead, appName } = require('../lib/appManifest');
 
 // ── Stub @iobroker/adapter-core before main.js pulls it in ────────────────────
 class FakeAdapter {
@@ -60,6 +60,33 @@ for (const bad of ['//evil.example', 'https://evil.example', '/admin/../x', '/vi
     assert.strictEqual(build(`?start=${encodeURIComponent(bad)}`), base, bad);
 }
 assert.strictEqual(build(`?start=/view/a&name=${'x'.repeat(500)}`).name.length, 60);
+
+// The page itself carries name, icon and manifest: iPadOS reads the delivered HTML only.
+const index = fs.readFileSync(path.join(__dirname, '../index.html'), 'utf8');
+assert.strictEqual(appHead(index, '', ''), index);
+const adminPage = appHead(index, '?client=ipad&start=/admin', appName('/admin', null));
+assert.ok(adminPage.includes('href="./manifest.webmanifest?start=%2Fadmin&amp;name=Aura+Admin&amp;client=ipad"'));
+assert.ok(adminPage.includes('sizes="180x180" href="./apple-touch-icon-admin.png"'));
+assert.ok(adminPage.includes('name="apple-mobile-web-app-title" content="Aura Admin"'));
+assert.ok(adminPage.includes('<title>Aura Admin</title>'));
+const dashboard = JSON.stringify({
+    state: { layouts: [{ slug: 'tablet', name: 'A "$&" <b>', sections: [{ slug: 'flur', name: 'Flur' }] }] },
+});
+assert.strictEqual(appName('/view/tablet/s/flur', dashboard), 'Flur');
+assert.strictEqual(appName('/view/nope', dashboard), '');
+assert.strictEqual(appName('/view/tablet', null), '');
+const viewPage = appHead(index, '?start=/view/tablet', appName('/view/tablet', dashboard));
+assert.ok(viewPage.includes('app-title" content="A &quot;$&amp;&quot; &lt;b&gt;"'));
+assert.ok(viewPage.includes('href="/apple-touch-icon.png"'));
+
+// iOS 27 loads no icon from the network: it is part of the page.
+const icon = (html) => /rel="apple-touch-icon"[^>]* href="([^"]*)"/.exec(html)[1];
+assert.strictEqual(icon(inlineTouchIcon(index, (f) => `data:${f}`)), 'data:apple-touch-icon.png');
+assert.strictEqual(icon(inlineTouchIcon(adminPage, (f) => `data:${f}`)), 'data:apple-touch-icon-admin.png');
+assert.strictEqual(
+    inlineTouchIcon(index, () => null),
+    index,
+);
 
 // Delivery: the query decides, the plain file stays the file.
 const serve = (search, method = 'GET') =>
