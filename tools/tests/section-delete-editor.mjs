@@ -71,6 +71,9 @@ const rows = [await rowH('.aura-section-manage-chip'), await rowH('.aura-tab-man
 check('both rows are equally tall', Math.abs(rows[0] - rows[1]) < 0.5, rows.join(' / '));
 if (process.env.SHOT_BAR) await page.screenshot({ path: process.env.SHOT_BAR });
 await page.locator('[data-aura-section-rename="s-eg"]').click();
+const caret = () => page.evaluate(() => [document.activeElement.selectionStart, document.activeElement.selectionEnd]);
+const secCaret = await caret();
+check('the name is not selected', secCaret[0] === secCaret[1], secCaret.join('-'));
 const editH = await height('[data-aura-section-rename-input]');
 if (process.env.SHOT_EDIT) await page.screenshot({ path: process.env.SHOT_EDIT });
 const rowEdit = await page

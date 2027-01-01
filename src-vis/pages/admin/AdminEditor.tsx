@@ -327,7 +327,6 @@ const SectionSwitcher = memo(function SectionSwitcher() {
                                 defaultValue={sec.name}
                                 aria-label={t('sections.rename')}
                                 data-aura-section-rename-input=""
-                                onFocus={(e) => e.currentTarget.select()}
                                 onKeyDown={(e) => {
                                     // Both keys end in onBlur, the single place that commits.
                                     if (e.key === 'Escape') renameCancelled.current = true;
