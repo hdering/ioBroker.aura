@@ -108,6 +108,7 @@ const { isBlockedHost, guardedLookup, isCrossSite } = require('./lib/proxyGuard'
 const { createProxyJar, readCookie, foreignCookies, targetOrigin } = require('./lib/proxyJar');
 const { createMovedHandler, isSocketUpgrade } = require('./lib/portRedirect');
 const { webInstanceNote } = require('./lib/webInstanceNote');
+const { buildVisuAppCode } = require('./lib/visuApp');
 const { createTtsProxy } = require('./lib/ttsProxy');
 const { speechBaseFor } = require('./lib/speechBase');
 const { createStatusDiscovery } = require('./lib/statusDiscovery');
@@ -2039,6 +2040,30 @@ class Aura extends utils.Adapter {
         const web = id ? await this._webInstanceNative() : null;
         const info = { instance: id || null, found: !!web, auth: !!(web && web.auth) };
         return web ? { ...info, port: web.port, secure: web.secure } : info;
+    }
+
+    /**
+     * @returns {Promise<string>} the QR code for the ioBroker Visu app, empty when it cannot be made
+     */
+    async _visuAppCode() {
+        try {
+            return await buildVisuAppCode(
+                {
+                    getObject: (id) => this.getForeignObjectAsync(id),
+                    getInstances: async (adapter) =>
+                        Object.values(
+                            (await this.getForeignObjectsAsync(`system.adapter.${adapter}.*`, 'instance')) || {},
+                        ),
+                    isAlive: async (id) => !!(await this.getForeignStateAsync(`system.adapter.${id}.alive`))?.val,
+                    sendTo: (id, command, message) => this.sendToAsync(id, command, message, { timeout: 5000 }),
+                    debug: (text) => this.log.debug(text),
+                },
+                String(this.config.webInstance || '').trim(),
+            );
+        } catch (e) {
+            this.log.warn(`aura: cannot create the QR code for the Visu app: ${e?.message || e}`);
+            return '';
+        }
     }
 
     /** Log once per start or switch when a mode with users runs without any login. */
@@ -9251,6 +9276,13 @@ class Aura extends utils.Adapter {
                         lang: await this._systemLanguage(),
                     }),
                 );
+                return;
+            }
+
+            // The QR code for the ioBroker Visu app under that note. It may contain the ioBroker.pro
+            // password, so only the admin gets it, and neither the code nor its content is logged.
+            if (msg.command === 'qrCode') {
+                reply(String(msg.from || '').startsWith('system.adapter.admin.') ? await this._visuAppCode() : '');
                 return;
             }
 
