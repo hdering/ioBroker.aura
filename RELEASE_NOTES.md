@@ -14,14 +14,3 @@
 # Long list before a stable release: put a '## Summary' block above an '## All changes' heading
 # (about 10 bullets, same style). The stable release then puts only the summary into the
 # admin news and README; the full list goes to the GitHub release notes. Betas ignore it.
-- fix: Advanced chart - consumption bars match the selected range (7 days = 7 bars, 1 year = 12 months), and a period picked in the calendar no longer shows an empty day at the end (#1142)
-- feat: Install as app - the admin, a layout or a section can be installed as an app of its own with its own name; the app starts on that page and keeps a `?client=` id, and the admin has its own icon (#1149)
-- feat: Icon inventory - click a missing icon to see where it is used, with a link to the widget, tab, popup or menu (#1150)
-- feat: Icon selection - new source "Used in this project" lists the icons already in use, most used first (#1150)
-- fix: Icon inventory - icons of widgets inside groups are now included and preloaded for offline devices (#1150)
-- feat: Dashboard editor - sections can be renamed and deleted right in the section bar; deleting warns with a list of the tabs they still contain
-- feat: Tabs - new tab setting "Grid fills the screen": the widgets of a single tab share the full width and height, or keep the fixed grid, independent of the section (#1147)
-- fix: Install as app - the home screen icon now also shows on iPhone and iPad behind a login or a self-signed certificate (#1149)
-- fix: Section title - the text was missing in the stacked view on older iPads (Safari 15)
-- feat: Settings - a QR code under the web instance sets up the ioBroker Visu app with the address, the ioBroker.pro account and Aura as the application (#1151)
-- fix: Templates (`htmlTemplate`), HTML widgets, charts, the adapter weather and several widgets on one datapoint no longer keep an old value after opening a tab or after a reconnect; a popup trigger no longer opens its popup for a change from before its tab was opened

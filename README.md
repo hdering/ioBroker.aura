@@ -171,6 +171,20 @@ So the path of any release is: `-nextN` test build → **Latest** (published, on
 
 _Older releases: see [CHANGELOG_OLD.md](CHANGELOG_OLD.md)._
 
+### 2.0.0 (2027-01-01)
+- 🐛 **Bug fix:** Advanced chart - consumption bars match the selected range (7 days = 7 bars, 1 year = 12 months), and a period picked in the calendar no longer shows an empty day at the end ([#1142](https://github.com/hdering/ioBroker.aura/issues/1142))
+- 🌟 **New feature:** Install as app - the admin, a layout or a section can be installed as an app of its own with its own name; the app starts on that page and keeps a `?client=` id, and the admin has its own icon ([#1149](https://github.com/hdering/ioBroker.aura/issues/1149))
+- 🌟 **New feature:** Icon inventory - click a missing icon to see where it is used, with a link to the widget, tab, popup or menu ([#1150](https://github.com/hdering/ioBroker.aura/issues/1150))
+- 🌟 **New feature:** Icon selection - new source "Used in this project" lists the icons already in use, most used first ([#1150](https://github.com/hdering/ioBroker.aura/issues/1150))
+- 🐛 **Bug fix:** Icon inventory - icons of widgets inside groups are now included and preloaded for offline devices ([#1150](https://github.com/hdering/ioBroker.aura/issues/1150))
+- 🌟 **New feature:** Dashboard editor - sections can be renamed and deleted right in the section bar; deleting warns with a list of the tabs they still contain
+- 🌟 **New feature:** Tabs - new tab setting "Grid fills the screen": the widgets of a single tab share the full width and height, or keep the fixed grid, independent of the section ([#1147](https://github.com/hdering/ioBroker.aura/issues/1147))
+- 🐛 **Bug fix:** Install as app - the home screen icon now also shows on iPhone and iPad behind a login or a self-signed certificate ([#1149](https://github.com/hdering/ioBroker.aura/issues/1149))
+- 🐛 **Bug fix:** Section title - the text was missing in the stacked view on older iPads (Safari 15)
+- 🌟 **New feature:** Settings - a QR code under the web instance sets up the ioBroker Visu app with the address, the ioBroker.pro account and Aura as the application ([#1151](https://github.com/hdering/ioBroker.aura/issues/1151))
+- 🐛 **Bug fix:** Templates (`htmlTemplate`), HTML widgets, charts, the adapter weather and several widgets on one datapoint no longer keep an old value after opening a tab or after a reconnect; a popup trigger no longer opens its popup for a change from before its tab was opened
+
+
 ### 1.28.4 (2026-12-28)
 - 🐛 **Bug fix:** Web adapter extension - the local socket is no longer created in `iobroker-data`, where it made the ioBroker backup report an error ([#1141](https://github.com/hdering/ioBroker.aura/issues/1141))
 - 🌟 **New feature:** Weather - layout "Effects": new option "Sky" with the choice "Bright": light colors and dark text by day in any weather, so rain and thunderstorm no longer stand out dark on a light dashboard
@@ -353,20 +367,6 @@ _Older releases: see [CHANGELOG_OLD.md](CHANGELOG_OLD.md)._
 - 🌟 **New feature:** Page assistant - new templates: Windows & doors, Smoke and water detectors, Cameras (Security); Adapters & instances, Scripts, Logs, Messages, Network from UniFi or a FRITZ!Box (System); Batteries moves to System ([#1089](https://github.com/hdering/ioBroker.aura/issues/1089))
 
 
-### 1.23.0 (2026-12-14)
-- 🌟 **New feature:** HTML - the static HTML field is now the code editor of the CSS & JS tab: syntax highlighting, a Format button (placeholders like `{dp}` stay intact), a live syntax check and suggestions for `aura.` inside `<script>` and `onclick` ([#1103](https://github.com/hdering/ioBroker.aura/issues/1103))
-- 🐛 **Bug fix:** Code editor - Escape closes the suggestion list or search panel instead of the whole edit dialog
-- 🐛 **Bug fix:** Thermostat, Climate - quick +/- taps now add up and the setpoint is written once after the last tap; the new value stays shown until the device confirms it instead of jumping back
-- 🐛 **Bug fix:** Faster refresh after a wake-up - a dead connection after a long absence is replaced after 1.5 s instead of 3 s
-- 🌟 **New feature:** Page assistant (beta) - new tabs from templates filled with your own devices: a start page, an Energy section (overview, electricity, gas, water), a Security section (batteries) and one tab per room; shows what was found per slot, lets you pick where several match and previews each page at the size of the guidelines; the templates are fetched from GitHub when the assistant opens, so new pages arrive without an update (offline: the last fetched or the built-in ones) ([#1089](https://github.com/hdering/ioBroker.aura/issues/1089))
-- 🌟 **New feature:** Page assistant - new template "Weather": weather now with the outside sensor, outlook text, key figures, hourly and daily charts of forecast next to measured ([#1089](https://github.com/hdering/ioBroker.aura/issues/1089))
-- 🌟 **New feature:** Advanced chart - new series source "Weather": the Open-Meteo forecast of a place (temperature, rain probability, precipitation, wind, gusts, pressure, humidity, clouds hourly; high, low, rain, gusts, sunshine per day), 14 days back and 16 ahead, the past optionally as the forecast of the day before - forecast next to measured without a script ([#1089](https://github.com/hdering/ioBroker.aura/issues/1089))
-- 🌟 **New feature:** Advanced chart - "Max"/"Min" of a history series per calendar day (week, month …): the measured daily high and low as one point per day ([#1089](https://github.com/hdering/ioBroker.aura/issues/1089))
-- 🌟 **New feature:** Weather - new layouts "Outlook text" (now, next 24 h, rain in 48 h, wind, pressure trend, week in six lines) and "Key figures" (next rain, frost, high, low, gusts, pressure trend) ([#1089](https://github.com/hdering/ioBroker.aura/issues/1089))
-- 🐛 **Bug fix:** Weather - without a place of its own the widget uses the one from the ioBroker system settings instead of Munich
-- 🌟 **New feature:** Value - new "Show" setting: the current rate computed from the last 15 minutes ("now", per hour: m³/h, kW), consumption today, yesterday, this/last week, this/last month or this/last year, counted from the meter's history (needs a history adapter on the datapoint, the tile says so when there is none); the page assistant uses it for gas/water today and this month, and for "now" when a meter has no rate state of its own ([#1089](https://github.com/hdering/ioBroker.aura/issues/1089))
-
-
 ## License
 
 MIT License
@@ -378,6 +378,7 @@ Permission is hereby granted, free of charge, to any person obtaining a copy of 
 The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
 
 
 
