@@ -49,6 +49,7 @@ import { BackgroundImageButton } from '../../components/config/BackgroundImageFi
 import { BackgroundImageLayer, BG_IMAGE_HOST_STYLE } from '../../components/common/BackgroundImageLayer';
 import { tabBgImage } from '../../utils/backgroundImage';
 import { findLinkSource, linkSourceLabel, linksTo } from '../../utils/tabLink';
+import { tabGridModes } from '../../utils/gridColumns';
 import { KEEP_PIN } from '../../utils/pinLock';
 import { PinCodeSelect, PinRemoveButton } from '../../components/config/PinCodeSelect';
 import { useMcpReleaseStore } from '../../store/mcpReleaseStore';
@@ -1331,6 +1332,39 @@ const TabBar = memo(function TabBar() {
                                     }}
                                 />
                             </div>
+                            {/* Grid of this tab: the section's, filling the window, or fixed (#1147) */}
+                            <label className="flex items-center gap-2" title={t('editor.tabMgmt.gridFillHint')}>
+                                <span className="flex-1 min-w-0 text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                                    {t('editor.tabMgmt.gridFill')}
+                                </span>
+                                <select
+                                    value={
+                                        settingsTab.gridFill === undefined ? '' : settingsTab.gridFill ? 'on' : 'off'
+                                    }
+                                    onChange={(e) =>
+                                        updateTab(settingsTabId, {
+                                            gridFill: e.target.value === '' ? undefined : e.target.value === 'on',
+                                        })
+                                    }
+                                    data-aura-tab-grid-fill=""
+                                    className="shrink-0 h-7 text-xs rounded-lg px-2 focus:outline-none cursor-pointer"
+                                    style={{
+                                        background: 'var(--app-bg)',
+                                        color: 'var(--text-primary)',
+                                        border: '1px solid var(--app-border)',
+                                    }}
+                                >
+                                    <option value="">
+                                        {t(
+                                            settingsTab.link
+                                                ? 'editor.tabMgmt.gridFillLinked'
+                                                : 'editor.tabMgmt.gridFillInherit',
+                                        )}
+                                    </option>
+                                    <option value="on">{t('editor.tabMgmt.gridFillOn')}</option>
+                                    <option value="off">{t('editor.tabMgmt.gridFillOff')}</option>
+                                </select>
+                            </label>
                             <div className="flex items-center gap-2">
                                 <span className="text-[11px] shrink-0" style={{ color: 'var(--text-secondary)' }}>
                                     {t('bgImage.label')}
@@ -1995,6 +2029,12 @@ export function AdminEditor() {
             sec?.tabs.find((x) => x.id === sec.activeTabId),
         );
     });
+    // The edited tab may fill the window or stay fixed on its own (#1147).
+    const activeTabGridFill = useDashboardStore((s) => {
+        const l = s.layouts.find((x) => x.id === s.activeLayoutId) ?? s.layouts[0];
+        const sec = l.sections.find((x) => x.id === l.activeSectionId) ?? l.sections[0];
+        return sec?.tabs.find((x) => x.id === sec.activeTabId)?.gridFill;
+    });
     // A linked tab (#896) has no widgets of its own — the canvas points to the original.
     const activeLink = useStoreWithEqualityFn(
         useDashboardStore,
@@ -2342,7 +2382,7 @@ export function AdminEditor() {
                 {/* Fluid grid as in the frontend, on the guidelines' target size (#981).
                     Greyed with the reason on the fixed grid, where there is nothing to scale. */}
                 {(() => {
-                    const fluidGrid = (editorSettings.gridWidthMode ?? 'fixed') === 'fluid';
+                    const { fluid: fluidGrid, heightMode } = tabGridModes(editorSettings, activeTabGridFill);
                     const on = fluidGrid && (frontend.editorFluidPreview ?? false);
                     return (
                         <div className="relative">
@@ -2394,7 +2434,7 @@ export function AdminEditor() {
                                     data-aura-fluid-preview-hint=""
                                 >
                                     {t(
-                                        editorSettings.gridHeightMode === 'fill'
+                                        heightMode === 'fill'
                                             ? 'editor.fluidPreview.hintFill'
                                             : 'editor.fluidPreview.hint',
                                         { w: guidelinesWidthEff, h: guidelinesHeightEff },

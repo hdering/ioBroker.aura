@@ -1354,7 +1354,8 @@ export default function App() {
                 if (!tb.link) return tb;
                 const src = findLinkSource(allLayouts, tb.link);
                 const srcTab = src && contentOfSection(src.section).find((x) => x.id === src.tab.id);
-                return { ...tb, widgets: srcTab?.widgets ?? [] };
+                // How the grid fills the window belongs to the widgets (#1147) — unless the link says otherwise.
+                return { ...tb, widgets: srcTab?.widgets ?? [], gridFill: tb.gridFill ?? srcTab?.gridFill };
             }),
         [contentOfSection, allLayouts],
     );

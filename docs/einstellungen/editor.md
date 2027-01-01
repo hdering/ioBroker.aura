@@ -21,7 +21,7 @@ WYSIWYG-Editor für die Tabs und Widgets des gewählten Layouts. Widgets werden 
 | Schloss | Bedienelemente der Widgets sperren (Standard) oder freigeben |
 | Hilfslinien | Rote Ziellinien ein-/ausblenden |
 | Datenpunkte ersetzen | Datenpunkt-Ids über alle Widgets suchen und ersetzen, siehe [Datenpunkte suchen & ersetzen](#datenpunkte-suchen-ersetzen) |
-| Wie im Frontend skalieren | Nur bei „Fensterbreite füllen“: Raster gestreckt wie im Frontend auf der Zielgröße der Hilfslinien (Breite × Höhe). Gespeichert wird weiter in Rasterzellen; beim Einschalten erklärt ein kurzer Hinweis darunter die Vorschau. Bei Höhe „Bildschirm füllen“ ändern sich beim Verschieben die angezeigten Höhen aller Widgets mit |
+| Wie im Frontend skalieren | Nur bei „Fensterbreite füllen“ oder einem Tab mit „Raster füllt den Bildschirm“: Raster gestreckt wie im Frontend auf der Zielgröße der Hilfslinien (Breite × Höhe). Gespeichert wird weiter in Rasterzellen; beim Einschalten erklärt ein kurzer Hinweis darunter die Vorschau. Bei Höhe „Bildschirm füllen“ ändern sich beim Verschieben die angezeigten Höhen aller Widgets mit |
 | Strg+Alt halten (Mac: ⌘+⌥) | Vorschau ohne Bearbeiten-Buttons |
 
 ## Bedienelemente sperren

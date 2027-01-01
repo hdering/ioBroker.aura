@@ -292,6 +292,13 @@ export const en: Record<TranslationKey, string> = {
     'menuItem.idleReturn.showIconHint': 'The remaining time then only shows in the tooltip.',
     'menuItem.idleReturn.background': 'With background',
     'editor.tabMgmt.idleReturnExempt': 'Never leave automatically',
+    'editor.tabMgmt.gridFill': 'Grid fills the screen',
+    'editor.tabMgmt.gridFillHint':
+        'On: the widgets of this tab share the full width and height, their grid sizes count as proportions. "Stretch at most to" does not apply then; a tab taller than the screen still scrolls. Off: fixed grid. Tablets and phones keep their column flow.',
+    'editor.tabMgmt.gridFillInherit': 'Like section',
+    'editor.tabMgmt.gridFillLinked': 'Like original',
+    'editor.tabMgmt.gridFillOn': 'On',
+    'editor.tabMgmt.gridFillOff': 'Off',
 
     'settings.header.items': 'Header elements',
     'settings.header.itemsHint': 'Clock, datapoints, text or any widget — as many as you like.',
@@ -1738,7 +1745,8 @@ export const en: Record<TranslationKey, string> = {
     'editor.fluidPreview.off':
         'Scale like the frontend — show the fluid grid on the target size {w} × {h} (guidelines)',
     'editor.fluidPreview.on': 'Scaled like the frontend on {w} × {h} — click for the fixed design grid',
-    'editor.fluidPreview.needsFluid': 'Scale like the frontend — only with the fluid grid (Settings → Grid)',
+    'editor.fluidPreview.needsFluid':
+        'Scale like the frontend — only with the fluid grid (Layouts → Grid or Tab Settings → Grid fills the screen)',
     'editor.lock.off': 'Controls unlocked — clicks switch real devices. Click to lock.',
     'editor.mobile.title': 'Mobile Order',
     'editor.mobile.hint': 'Single column below the mobile breakpoint',
@@ -4540,7 +4548,8 @@ export const en: Record<TranslationKey, string> = {
     'wf.edit.size.derivedHeight': 'The height is derived from the source or the content.',
     'cfg.fillTab': 'Fill tab',
     'cfg.fillTabHint': 'The widget fills the whole tab area',
-    'cfg.fillTabBlocked': 'Remove the other widgets from this tab first ({n})',
+    'cfg.fillTabBlocked':
+        'Remove the other widgets from this tab first ({n}). For several widgets: Tab Settings → "Grid fills the screen"',
     'cfg.fillTabHintPopup': 'The widget fills the whole popup – the screen in fullscreen, otherwise the set popup size',
     'cfg.fillTabBlockedPopup': 'Remove the other widgets from this popup view first ({n})',
     'cfg.fillTabMargin': 'Keep edge margin',

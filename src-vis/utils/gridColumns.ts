@@ -125,6 +125,37 @@ export function gridRows(input: GridRowsInput): { rowHeight: number; scale: numb
     return { rowHeight, scale: 1 };
 }
 
+/** The grid settings a tab can override on its own (#1147). */
+export interface TabGridSettings {
+    gridWidthMode?: GridWidthMode;
+    fluidDesignWidth?: number;
+    fluidPerTab?: boolean;
+    fluidMaxScale?: number;
+    gridHeightMode?: GridHeightMode;
+}
+
+/**
+ * Width and height mode of one tab (#1147). `gridFill` unset = the section's settings.
+ * `true` = the tab's own content is 100 % of the width and the height, with no stretch
+ * cap: the cap protects sparsely filled tabs, and this tab asked to be filled.
+ * `false` = the fixed grid, whatever the section does.
+ */
+export function tabGridModes(settings: TabGridSettings, gridFill: boolean | undefined) {
+    if (gridFill === true)
+        return { fluid: true, designWidth: 0, perTab: true, maxScale: 0, heightMode: 'fill' as GridHeightMode };
+    const fluid = gridFill !== false && (settings.gridWidthMode ?? 'fixed') === 'fluid';
+    const designWidth = settings.fluidDesignWidth ?? 0;
+    return {
+        fluid,
+        designWidth,
+        // "Jeder Tab füllt die Breite" (#1095) — automatic design width only.
+        perTab: fluid && !!settings.fluidPerTab && !(designWidth > 0),
+        maxScale: settings.fluidMaxScale ?? 0,
+        // The rows stretch only together with the columns (#413).
+        heightMode: fluid ? (settings.gridHeightMode ?? 'fixed') : ('fixed' as GridHeightMode),
+    };
+}
+
 /** Bottom row of a layout after react-grid-layout's vertical compaction. */
 export function compactedRows(items: readonly { x: number; y: number; w: number; h: number }[]): number {
     const sorted = [...items].sort((a, b) => (a.y !== b.y ? a.y - b.y : a.x - b.x));

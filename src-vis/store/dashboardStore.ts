@@ -316,6 +316,8 @@ export interface Tab {
     accessProtected?: boolean; // adapter marker on a stub whose content only some users get (#1091)
     accessLocked?: boolean; // stub drawn with a padlock and „no permission“ (adapter option accessShowLocked)
     idleReturnExempt?: boolean; // never left automatically by the idle-return timer (#638)
+    /** Grid fills the window in width and height (true) or stays fixed (false); unset = the section's grid settings (#1147). */
+    gridFill?: boolean;
     /** Background image behind this tab's widgets; unset = the section's, then the layout's (#442). */
     backgroundImage?: BackgroundImage;
     /**
@@ -635,6 +637,7 @@ interface DashboardState {
                 | 'disabled'
                 | 'hidden'
                 | 'idleReturnExempt'
+                | 'gridFill'
                 | 'conditions'
                 | 'access'
                 | 'pin'

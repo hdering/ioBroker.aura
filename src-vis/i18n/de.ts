@@ -293,6 +293,13 @@ export const de = {
     'menuItem.idleReturn.showIconHint': 'Die Restzeit steht dann nur noch im Tooltip.',
     'menuItem.idleReturn.background': 'Mit Hintergrund',
     'editor.tabMgmt.idleReturnExempt': 'Nie automatisch verlassen',
+    'editor.tabMgmt.gridFill': 'Raster füllt den Bildschirm',
+    'editor.tabMgmt.gridFillHint':
+        'An: Die Widgets dieses Tabs teilen sich die volle Breite und Höhe, ihre Größen im Raster gelten als Verhältnis. „Höchstens strecken auf“ gilt dann nicht; ein Tab, der höher als der Bildschirm ist, scrollt weiter. Aus: festes Raster. Auf Tablet und Handy gelten weiter die Spalten-Flüsse.',
+    'editor.tabMgmt.gridFillInherit': 'Wie Bereich',
+    'editor.tabMgmt.gridFillLinked': 'Wie Original',
+    'editor.tabMgmt.gridFillOn': 'An',
+    'editor.tabMgmt.gridFillOff': 'Aus',
 
     'settings.header.items': 'Elemente im Header',
     'settings.header.itemsHint': 'Uhrzeit, Datenpunkte, Text oder ein beliebiges Widget — beliebig viele.',
@@ -1762,7 +1769,8 @@ export const de = {
     'editor.fluidPreview.off':
         'Wie im Frontend skalieren — das fließende Raster auf der Zielgröße {w} × {h} (Hilfslinien) zeigen',
     'editor.fluidPreview.on': 'Skaliert wie im Frontend auf {w} × {h} — klicken für das feste Design-Raster',
-    'editor.fluidPreview.needsFluid': 'Wie im Frontend skalieren — nur bei fließendem Raster (Einstellungen → Raster)',
+    'editor.fluidPreview.needsFluid':
+        'Wie im Frontend skalieren — nur bei fließendem Raster (Layouts → Raster oder Tab-Einstellungen → Raster füllt den Bildschirm)',
     'editor.lock.off': 'Bedienelemente entsperrt — Klicks schalten echte Geräte. Klicken zum Sperren.',
     'editor.mobile.title': 'Mobile-Reihenfolge',
     'editor.mobile.hint': 'Einspaltig unterhalb des Mobile-Breakpoints',
@@ -4593,7 +4601,8 @@ export const de = {
     'wf.edit.size.derivedHeight': 'Die Höhe wird aus der Quelle bzw. dem Inhalt abgeleitet.',
     'cfg.fillTab': 'Tab ausfüllen',
     'cfg.fillTabHint': 'Das Widget füllt den gesamten Tab-Bereich aus',
-    'cfg.fillTabBlocked': 'Entferne zuerst die anderen Widgets aus diesem Tab ({n})',
+    'cfg.fillTabBlocked':
+        'Entferne zuerst die anderen Widgets aus diesem Tab ({n}). Für mehrere Widgets: Tab-Einstellungen → „Raster füllt den Bildschirm“',
     'cfg.fillTabHintPopup':
         'Das Widget füllt das ganze Popup – bei Vollbild den Bildschirm, sonst die eingestellte Popup-Größe',
     'cfg.fillTabBlockedPopup': 'Entferne zuerst die anderen Widgets aus dieser Popup-View ({n})',

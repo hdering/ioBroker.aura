@@ -6566,7 +6566,27 @@ check('each kind advertises exactly the fields it really has', () => {
         'badges',
         'badgeAggregate',
         'backgroundImage',
+        'gridFill',
     ]);
+});
+
+check('a tab fills the screen or stays fixed on its own (#1147)', () => {
+    const on = updateNode(LAYOUTS, 'tab', 't1', { gridFill: true });
+    assert.equal(on.error, undefined);
+    const tab = on.layouts[0].sections[0].tabs[0];
+    assert.equal(tab.gridFill, true);
+    assert.match(updateNode(LAYOUTS, 'tab', 't1', { gridFill: 'on' }).error, /true .* false .* null/);
+    const cleared = updateNode(on.layouts, 'tab', 't1', { gridFill: null });
+    assert.ok(!('gridFill' in cleared.layouts[0].sections[0].tabs[0]));
+
+    const filled = designCanvas({ frontend: TABLET, tab, tabCount: 2 });
+    assert.deepEqual([filled.widthMode, filled.heightMode, filled.maxCols], ['fluid', 'fill', null]);
+    assert.match(renderCanvas(filled), /gridFill: true/);
+    const fluid = { ...TABLET, gridWidthMode: 'fluid', gridHeightMode: 'fill' };
+    const fixed = designCanvas({ frontend: fluid, tab: { gridFill: false }, tabCount: 2 });
+    assert.deepEqual([fixed.widthMode, fixed.heightMode], ['fixed', 'fixed']);
+    assert.ok(fixed.maxCols > 0, 'the fixed grid has a right edge again');
+    assert.equal(designCanvas({ frontend: fluid, tab: {}, tabCount: 2 }).tabFill, false);
 });
 
 check('a background image is stored on every level and its shape is checked', () => {

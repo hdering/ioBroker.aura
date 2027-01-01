@@ -21,3 +21,4 @@
 - fix: Icon inventory - icons of widgets inside groups are now included and preloaded for offline devices (#1150)
 - feat: Dashboard editor - sections can be renamed and deleted right in the section bar; deleting warns with a list of the tabs they still contain
 - fix: Install as app - the home screen icon shows again on iOS and iPadOS 27 (#1149)
+- feat: Tabs - new tab setting "Grid fills the screen": the widgets of a single tab share the full width and height, or keep the fixed grid, independent of the section (#1147)

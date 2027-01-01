@@ -56,7 +56,7 @@ import { TabChainProvider } from '../../contexts/TabChainContext';
 import { mirrorFollowsSourceSize, mirrorTargetWidgetId, withSourceSize } from '../../utils/mirrorSource';
 import { flowBands, flowGridTemplate, flowModeFor, normalizeFlowFill } from '../../utils/flowOrder';
 import { useFlowHeights } from '../../hooks/useFlowHeights';
-import { compactedRows, gridColumns, gridRows } from '../../utils/gridColumns';
+import { compactedRows, gridColumns, gridRows, tabGridModes } from '../../utils/gridColumns';
 import { GridRowHeightContext, GridScaleContext } from '../../contexts/GridScaleContext';
 import { useViewportWidth } from '../../hooks/useViewportWidth';
 import { useLandscapeLow } from '../../hooks/useLandscapeLow';
@@ -577,11 +577,7 @@ export function Dashboard({
     // guidelines' target device instead of the editor's own (smaller) area — otherwise
     // the stretch would follow the admin window, not the wall tablet. Display only: the
     // grid units (x/y/w/h) are the same on every pitch, so edits store as before.
-    const fluidPreview =
-        editMode &&
-        !embedded &&
-        (settings.editorFluidPreview ?? false) &&
-        (settings.gridWidthMode ?? 'fixed') === 'fluid';
+    const fluidPreviewOn = editMode && !embedded && (settings.editorFluidPreview ?? false);
     // The scroller's padding (sm:p-4) sits inside the device as well.
     const SCROLLER_PAD = 32;
     const previewWidth = Math.max(200, guidelinesWidth - guidelinesMenuInset - SCROLLER_PAD - scrollGutter);
@@ -592,47 +588,49 @@ export function Dashboard({
             (tabBarVisible && tabBarResolved.position === 'bottom' ? GUIDELINES_CHROME.tabBar : 0) -
             SCROLLER_PAD,
     );
-    const fluidMode = (settings.gridWidthMode ?? 'fixed') === 'fluid' && (!editMode || fluidPreview);
+    // Each tab may fill the window or stay fixed on its own (#1147); the plain editor is always fixed.
+    type GridTab = { widgets?: WidgetConfig[]; gridFill?: boolean };
+    const modesFor = (tab: GridTab | undefined) =>
+        tabGridModes(settings, editMode && !fluidPreviewOn ? false : tab?.gridFill);
     // Centred grid (#1104): frontend only — the editor stays the left-aligned design view
     // with room to drag further right; a tab mirror keeps the box it is given.
     const centerGrid = !editMode && !embedded && (settings.gridCenter ?? false);
-    const columnsFor = (usedCols: number) =>
-        gridColumns({
-            mode: fluidMode ? 'fluid' : 'fixed',
-            width: fluidPreview ? previewWidth : rglWidth,
-            snapX,
-            gap: MARGIN,
-            usedCols,
-            designWidth: settings.fluidDesignWidth ?? 0,
-            minScale: settings.fluidMinScale ?? 0.6,
-            maxScale: settings.fluidMaxScale ?? 0,
-            center: centerGrid,
-        });
-    const sectionGridCols = columnsFor(minCols);
     // "Jeder Tab füllt die Breite" (#1095): on the auto design width every tab takes its OWN
     // rightmost edge as 100 % — a narrower tab no longer keeps the gap the widest tab of the
     // section leaves it. Off (default), one extent for all tabs: a widget is equally wide on each.
-    const perTabFluid = fluidMode && !!settings.fluidPerTab && !((settings.fluidDesignWidth ?? 0) > 0);
-    const gridColsFor = (tab: { widgets?: WidgetConfig[] }) =>
-        perTabFluid ? columnsFor(usedColsOf(tab.widgets ?? [])) : sectionGridCols;
-    const activeGridTab = perTabFluid ? tabs.find((t) => t.id === activeTabId) : undefined;
-    const gridCols = activeGridTab ? gridColsFor(activeGridTab) : sectionGridCols;
+    const gridColsFor = (tab: GridTab | undefined) => {
+        const modes = modesFor(tab);
+        return gridColumns({
+            mode: modes.fluid ? 'fluid' : 'fixed',
+            width: modes.fluid && fluidPreviewOn ? previewWidth : rglWidth,
+            snapX,
+            gap: MARGIN,
+            usedCols: modes.perTab ? usedColsOf(tab?.widgets ?? []) : minCols,
+            designWidth: modes.designWidth,
+            minScale: settings.fluidMinScale ?? 0.6,
+            maxScale: modes.maxScale,
+            center: centerGrid,
+        });
+    };
+    const activeGridTab = tabs.find((t) => t.id === activeTabId);
+    const gridCols = gridColsFor(activeGridTab);
+    const fluidPreview = fluidPreviewOn && gridCols.fluid;
     const effectiveRglWidth = gridCols.rglWidth;
     // Vertical counterpart (#413): only together with the fluid width, frontend only.
-    const heightMode = gridCols.fluid
-        ? noFillRows && settings.gridHeightMode === 'fill'
-            ? 'fixed'
-            : (settings.gridHeightMode ?? 'fixed')
-        : 'fixed';
-    const rowsFor = (usedRows: number, scaleX = gridCols.scale) =>
+    const heightModeFor = (tab: GridTab | undefined) => {
+        const mode = modesFor(tab).heightMode;
+        return noFillRows && mode === 'fill' ? 'fixed' : mode;
+    };
+    const heightMode = heightModeFor(activeGridTab);
+    const rowsFor = (tab: GridTab, usedRows: number, scaleX: number) =>
         gridRows({
-            mode: heightMode,
+            mode: heightModeFor(tab),
             rowHeight: cellSize,
             gap: MARGIN,
             scaleX,
-            height: fluidPreview ? previewHeight : containerHeight,
+            height: fluidPreviewOn ? previewHeight : containerHeight,
             usedRows,
-            maxScale: settings.fluidMaxScale ?? 0,
+            maxScale: modesFor(tab).maxScale,
         });
 
     // Rescaling when snapX changes is handled in AdminSettings via rescaleAllWidgetsX.
@@ -1372,7 +1370,8 @@ export function Dashboard({
                                             // carry the stretched slack, and the tab may end a little above the
                                             // bottom edge instead.
                                             const tabRows = rowsFor(
-                                                heightMode === 'fill' ? compactedRows(designLayout) : 0,
+                                                tab,
+                                                heightModeFor(tab) === 'fill' ? compactedRows(designLayout) : 0,
                                                 tabGrid.scale,
                                             );
                                             const stretchedRowPx =

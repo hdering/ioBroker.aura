@@ -1971,6 +1971,11 @@ jedes Tabs bis zum unteren Rand (nie stauchen, `fluidMaxScale` deckelt).
 px-Höhen dann ein Minimum sind; das Zeilenbudget (`maxRows`) bleibt gültig, weil
 `fill` nie staucht.
 
+**Ein Tab für sich (#1147).** `gridFill` am Tab (`aura_update_node`, kind `tab`) schlägt
+die Einstellungen des Bereichs: `true` = der eigene Inhalt ist 100 % der Breite und Höhe,
+ohne `fluidMaxScale`; `false` = festes Raster; `null` = wie Bereich. `hostOf()` reicht den
+Tab an `designCanvas()` durch, das `tabFill` meldet; `aura_dashboard` nennt den Wert am Tab.
+
 **Zentriertes Raster (#1104).** `gridCenter: true` (3-stufig) setzt ein Raster, das
 schmaler als das Fenster ist, im Frontend mittig statt links — das feste Raster auf
 genau seine belegten Spalten, das fluid-Raster nur, wenn `fluidMaxScale` es deckelt.
