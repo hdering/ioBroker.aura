@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
 const SunCalc = require('suncalc');
+const { appManifest } = require('./lib/appManifest');
 const { CountdownEngine, COUNTDOWN_STATE_DEFS, countdownAnnouncement } = require('./lib/countdowns');
 const auraShared = require('./lib/shared/auraShared');
 const { timerEventAnnouncement, timerHasWork } = require('./lib/timerAnnounce');
@@ -1203,6 +1204,13 @@ function serveStatic(
         }
         if (rel === 'index.html') {
             serveIndex(data);
+            return;
+        }
+        // Admin, layouts and ?client= links install as apps of their own (#1149).
+        if (rel === 'manifest.webmanifest' && search.length > 1) {
+            const body = JSON.stringify(appManifest(JSON.parse(data.toString('utf8')), search, sanitizeClientId));
+            res.writeHead(200, { 'Content-Type': MIME_TYPES['.webmanifest'], 'Cache-Control': 'no-cache' });
+            res.end(method === 'HEAD' ? undefined : body);
             return;
         }
         const ext = path.extname(abs).toLowerCase();

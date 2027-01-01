@@ -16,6 +16,7 @@ import { setWidgetRegistryTranslator } from './widgetRegistry';
 import { ThemeProvider } from './ThemeProvider';
 import { lazyWithReload, installChunkErrorRecovery } from './utils/lazyWithReload';
 import { setScreenshotMode, isScreenshotMode } from './store/persistManager';
+import { followAppManifest, takeStartRoute } from './utils/appManifest';
 import { applyCachedThemeMode } from './utils/themeModeCache';
 import { publishScrollbarGutter } from './utils/scrollbarGutter';
 // Side-effect import: points @iconify/react at Aura's own /icons endpoint before
@@ -125,6 +126,9 @@ function lazyRoute(Comp: ComponentType): JSX.Element {
     );
 }
 
+// An installed app starts with ?start=<route>; the router reads the hash on creation.
+takeStartRoute();
+
 const router = createHashRouter([
     { path: '/', element: <App /> },
     { path: '/tab/:tabSlug', element: <App /> },
@@ -157,6 +161,8 @@ const router = createHashRouter([
         ],
     },
 ]);
+
+followAppManifest(router);
 
 // Remove the pre-React boot screen once JS has loaded and React is about to paint.
 const bootEl = document.getElementById('aura-boot');

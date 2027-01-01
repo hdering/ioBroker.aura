@@ -15,6 +15,24 @@ Aura bringt ein Web-App-Manifest mit (ab v0.90.0). Installiert öffnet sich Aura
 
 „Braucht HTTPS“ heißt: `https://` mit einem **gültigen** Zertifikat oder `localhost`. Das selbst signierte Standardzertifikat von ioBroker reicht nicht.
 
+## Admin, Layouts und Client-ID als eigene Apps
+
+Die App startet mit der Seite, die beim Installieren offen ist. So lassen sich mehrere Apps nebeneinander anlegen.
+
+| Geöffnete Seite | Name | Icon | Startet mit |
+| --- | --- | --- | --- |
+| `/aura/` | Aura | Blau | Erstes Layout |
+| `/aura/#/admin` | Aura Admin | Rot mit Zahnrad | Admin |
+| `/aura/#/view/<layout>` | Name des Layouts | Blau | Dieses Layout |
+| `/aura/#/view/<layout>/s/<bereich>` | Name des Bereichs | Blau | Dieser Bereich |
+| Alle mit `?client=<id>` | wie oben | wie oben | wie oben, mit dieser Client-ID |
+
+| | |
+| --- | --- |
+| Tab | Wird nicht übernommen, die App startet mit dem Standard-Tab |
+| Bereits installierte App | Bleibt wie sie ist; für eine andere Startseite neu hinzufügen |
+| Chrome / Edge | Ist schon eine Aura-App installiert, bietet der Browser für eine zweite unter Umständen „In App öffnen“ statt „Installieren“ an |
+
 ## „Diese App kann nicht installiert werden“
 
 Chrome unter Android über `http://<iobroker-ip>:8082/aura/` zeigt im Menü:
@@ -49,8 +67,7 @@ Mehrere Adressen durch Komma trennen. Das Flag gilt nur für dieses Gerät und d
 
 | | |
 | --- | --- |
-| Startseite | Die App startet immer mit `/` (erstes Layout), ohne `?client=` und ohne `#/<layout>` aus der URL beim Installieren |
-| Feste Client-ID | In der installierten App: Admin → Verbundene Geräte → ✎ beim eigenen Gerät; `?client=` wird nicht gespeichert ([Client-ID](../einstellungen/settings#client-id)) |
-| iOS | Die Home-Bildschirm-App hat einen eigenen Speicher, getrennt von Safari – feste ID dort neu vergeben |
+| Feste Client-ID | In der installierten App: Admin → Verbundene Geräte → ✎ beim eigenen Gerät; oder mit `?client=<id>` in der Adresse installieren ([Client-ID](../einstellungen/settings#client-id)) |
+| iOS | Die Home-Bildschirm-App hat einen eigenen Speicher, getrennt von Safari – feste ID und Anmeldung dort neu vergeben |
 | Anderes Layout | Per Skript `aura.0.clients.<ID>.navigate.url` |
 | Push-Nachrichten | Gibt es nicht – bräuchten einen Service Worker und HTTPS. Stattdessen Telegram, Pushover o. Ä. oder [Meldungen](../einstellungen/meldungen) in Aura |

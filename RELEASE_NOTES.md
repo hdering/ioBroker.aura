@@ -15,3 +15,4 @@
 # (about 10 bullets, same style). The stable release then puts only the summary into the
 # admin news and README; the full list goes to the GitHub release notes. Betas ignore it.
 - fix: Advanced chart - consumption bars match the selected range (7 days = 7 bars, 1 year = 12 months), and a period picked in the calendar no longer shows an empty day at the end (#1142)
+- feat: Install as app - the admin, a layout or a section can be installed as an app of its own with its own name; the app starts on that page and keeps a `?client=` id, and the admin has its own icon (#1149)
