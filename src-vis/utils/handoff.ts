@@ -32,6 +32,8 @@ export const HANDOFF_KEYS = [
 ];
 
 export const HANDOFF_PREFIX = '#aura-handoff=';
+/** Left by `/aura/handoff` (receiverPage) when a login page came in between. */
+export const HANDOFF_PENDING = 'aura-handoff-pending';
 const MAX_TOTAL = 64 * 1024;
 
 interface HandoffPayload {
@@ -78,19 +80,47 @@ function connectionWithoutUrl(raw: string): string | null {
     }
 }
 
+/** The hand-over `/aura/handoff` kept for after the login, once. */
+function takePending(session: Storage | null): { data: string; referrer: string } | null {
+    try {
+        const raw = session?.getItem(HANDOFF_PENDING);
+        if (!session || !raw) return null;
+        session.removeItem(HANDOFF_PENDING);
+        const p = JSON.parse(raw) as { data?: unknown; referrer?: unknown };
+        return typeof p?.data === 'string' && typeof p.referrer === 'string'
+            ? { data: p.data, referrer: p.referrer }
+            : null;
+    } catch {
+        return null;
+    }
+}
+
+function tabStorage(): Storage | null {
+    try {
+        return window.sessionStorage;
+    } catch {
+        return null;
+    }
+}
+
 /**
- * Applies a hand-over in the URL, if there is one, and puts the original fragment
- * (the route) back. Returns the keys that were taken over.
+ * Applies a hand-over in the URL - or the one kept over a login -, if there is
+ * one, and puts the original fragment (the route) back. Returns the keys that
+ * were taken over.
  */
 export function applyHandoff(
     loc: Location = window.location,
     storage: Storage = window.localStorage,
     referrer: string = document.referrer,
+    session: Storage | null = tabStorage(),
 ): string[] {
-    if (!loc.hash.startsWith(HANDOFF_PREFIX)) return [];
-    const payload = decode(loc.hash.slice(HANDOFF_PREFIX.length));
+    const inUrl = loc.hash.startsWith(HANDOFF_PREFIX);
+    const pending = takePending(session);
+    if (!inUrl && !pending) return [];
+    const payload = decode(inUrl ? loc.hash.slice(HANDOFF_PREFIX.length) : pending!.data);
+    const trusted = !!payload && fromSameHost(payload.from, inUrl ? referrer : pending!.referrer, loc);
     const taken: string[] = [];
-    if (payload && fromSameHost(payload.from, referrer, loc)) {
+    if (payload && trusted) {
         for (const key of HANDOFF_KEYS) {
             let value = payload.items[key];
             if (typeof value !== 'string') continue;
@@ -105,6 +135,8 @@ export function applyHandoff(
             }
         }
     }
+    // A kept one from elsewhere, or a route already in the URL: nothing to put back.
+    if (!inUrl && (!trusted || (loc.hash && loc.hash !== '#/'))) return taken;
     const hash = payload && typeof payload.hash === 'string' && payload.hash.startsWith('#') ? payload.hash : '';
     try {
         history.replaceState(history.state, '', `${loc.pathname}${loc.search}${hash}`);

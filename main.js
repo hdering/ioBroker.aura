@@ -106,7 +106,7 @@ const { createMediaLibrary, parseRange } = require('./lib/mediaLibrary');
 const { createFeedProxy } = require('./lib/feedProxy');
 const { isBlockedHost, guardedLookup, isCrossSite } = require('./lib/proxyGuard');
 const { createProxyJar, readCookie, foreignCookies, targetOrigin } = require('./lib/proxyJar');
-const { createMovedHandler, isSocketUpgrade } = require('./lib/portRedirect');
+const { createMovedHandler, isSocketUpgrade, receiverPage } = require('./lib/portRedirect');
 const { webInstanceNote } = require('./lib/webInstanceNote');
 const { buildVisuAppCode } = require('./lib/visuApp');
 const { createTtsProxy } = require('./lib/ttsProxy');
@@ -2979,6 +2979,17 @@ class Aura extends utils.Adapter {
                 return;
             }
 
+            // A device coming from the old port, before web's login (lib/portRedirect.js).
+            if (pathname === '/handoff' && (req.method === 'GET' || req.method === 'HEAD')) {
+                res.writeHead(200, {
+                    'Content-Type': 'text/html; charset=utf-8',
+                    'Cache-Control': 'no-store',
+                    'X-Content-Type-Options': 'nosniff',
+                });
+                res.end(req.method === 'HEAD' ? undefined : receiverPage());
+                return;
+            }
+
             // MCP endpoint for AI assistants. Off unless enabled in the instance
             // config, and it refuses everything without a token — this server has
             // no authentication of its own, so an open /mcp would hand the whole
@@ -3717,7 +3728,7 @@ class Aura extends utils.Adapter {
             full: handler,
             target: async () => {
                 const web = await this._webInstanceNative();
-                return web ? { port: Number(web.port) || 8082, secure: !!web.secure } : null;
+                return web ? { port: Number(web.port) || 8082, secure: !!web.secure, auth: !!web.auth } : null;
             },
             port,
             onVisit: (ip, proxied) => {
@@ -5300,8 +5311,10 @@ class Aura extends utils.Adapter {
     /**
      * First start with a version that knows `native.ownPort` (#997): keep the own
      * port or go without it. An installation that has been running (its PIN vault
-     * exists) keeps the port — kiosk URLs, bookmarks, reverse proxies and MCP
-     * clients point at it; the admin can switch it off. A new installation goes
+     * exists, or a dashboard is stored - a restore may miss the data folder) keeps
+     * the port — kiosk URLs, bookmarks, reverse proxies and MCP clients point at
+     * it; the admin can switch it off. It gets a free web instance on this host
+     * as well, so <web>/aura/ works before anything is moved. A new installation goes
      * without when a web instance on this host can carry the extension (the
      * chosen one, else the first one found), and keeps the port when none can.
      *
@@ -5315,10 +5328,19 @@ class Aura extends utils.Adapter {
         } catch {
             established = true;
         }
+        if (!established) {
+            established = await this._hasStoredDashboard();
+        }
         if (established) {
+            const via = String(native.webInstance || '') || (await this._pickWebInstance(true));
             return {
                 ownPort: true,
-                reason: `aura: existing installation keeps its own port ${native.port || 8095} — it is deprecated; Aura is also reachable through a web instance (<web>/aura/), and the port can be switched off in the instance settings`,
+                ...(via ? { webInstance: via } : {}),
+                reason: `aura: existing installation keeps its own port ${native.port || 8095} — it is deprecated; ${
+                    via
+                        ? `Aura is now also reachable through ${via} (<web>/aura/). Move the devices there, then switch the port off in the instance settings`
+                        : 'no free web instance on this host — add one and choose it in the instance settings to reach Aura as <web>/aura/'
+                }`,
             };
         }
         const web = String(native.webInstance || '') || (await this._pickWebInstance());
@@ -5336,12 +5358,29 @@ class Aura extends utils.Adapter {
     }
 
     /**
+     * Whether a dashboard is stored that is more than the empty one a new
+     * installation is created with (`def` in io-package.json).
+     *
+     * @returns {Promise<boolean>} true for an installation that has been used
+     */
+    async _hasStoredDashboard() {
+        try {
+            const st = await this.getStateAsync('config.dashboard');
+            const val = String(st?.val ?? '').replace(/\s+/g, '');
+            return !!val && !['{}', 'null', '{"widgets":[]}'].includes(val);
+        } catch {
+            return false;
+        }
+    }
+
+    /**
      * A web instance on this host for the extension: enabled before disabled,
      * then the lowest number. '' when there is none.
      *
+     * @param {boolean} [enabledOnly] leave disabled ones out
      * @returns {Promise<string>} e.g. `web.0`
      */
-    async _pickWebInstance() {
+    async _pickWebInstance(enabledOnly = false) {
         let objects = {};
         try {
             objects = (await this.getForeignObjectsAsync('system.adapter.web.*', 'instance')) || {};
@@ -5359,7 +5398,8 @@ class Aura extends utils.Adapter {
                 (a, b) =>
                     Number(b.enabled) - Number(a.enabled) || a.id.localeCompare(b.id, undefined, { numeric: true }),
             );
-        return list.length ? list[0].id : '';
+        const usable = enabledOnly ? list.filter((w) => w.enabled) : list;
+        return usable.length ? usable[0].id : '';
     }
 
     /**
@@ -9268,12 +9308,20 @@ class Aura extends utils.Adapter {
             // "Web adapter extension"). Empty value = extension off.
             // The note under that dropdown: web instances other Aura instances use.
             if (msg.command === 'webInstanceNote') {
-                const chosen = String(msg.message?.webInstance || '');
+                const named = String(msg.message?.webInstance || '');
+                const chosen = /^web\.\d+$/.test(named) ? named : '';
+                // What changes for the devices, while they still come over the own port.
+                const moving = chosen && this.config.ownPort !== false;
+                const web = moving
+                    ? (await this.getForeignObjectAsync(`system.adapter.${chosen}`).catch(() => null))?.native
+                    : null;
                 reply(
                     webInstanceNote({
                         taken: await this._webInstancesOfOtherAura(),
-                        chosen: /^web\.\d+$/.test(chosen) ? chosen : '',
+                        chosen,
                         lang: await this._systemLanguage(),
+                        https: !!web?.secure && !this.config.secure,
+                        login: !!web?.auth,
                     }),
                 );
                 return;

@@ -285,8 +285,8 @@ async function visit(label, url, expectBase) {
         blocked: window.__auraBootBlocked === true,
     }));
     check(
-        'without Aura: the splash says Aura is not running',
-        /Aura (läuft nicht|is not running)/.test(state.text),
+        'without Aura: the splash says Aura is not reachable here',
+        /Aura (ist hier nicht erreichbar|is not reachable here)/.test(state.text),
         state.text,
     );
     check('without Aura: the explanation is shown', state.detail);

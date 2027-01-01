@@ -211,7 +211,44 @@ try {
         aura._vaultCreatedNow = false;
         objects = { 'system.adapter.web.0': webObj('host-a') };
         let d = await aura._decideOwnPort({ port: 8095 });
-        check('a running installation keeps its port', d.ownPort === true && !d.webInstance, JSON.stringify(d));
+        check(
+            'a running installation keeps its port and gets the web instance as well',
+            d.ownPort === true && d.webInstance === 'web.0' && d.reason.includes('web.0'),
+            JSON.stringify(d),
+        );
+        objects = { 'system.adapter.web.0': webObj('host-a', false), 'system.adapter.web.1': webObj('host-b') };
+        d = await aura._decideOwnPort({ port: 8095 });
+        check(
+            '…not a disabled one or one on another host',
+            d.ownPort === true && !d.webInstance && d.reason.includes('no free web instance'),
+            JSON.stringify(d),
+        );
+        objects = {
+            'system.adapter.web.0': webObj('host-a'),
+            'system.adapter.aura.1': { native: { webInstance: 'web.0' } },
+        };
+        d = await aura._decideOwnPort({ port: 8095 });
+        check('…nor one another Aura instance uses', d.ownPort === true && !d.webInstance, JSON.stringify(d));
+        // restored without the data folder: no security.json, but a dashboard
+        aura._vaultCreatedNow = true;
+        objects = { 'system.adapter.web.0': webObj('host-a') };
+        const getState = aura.getStateAsync;
+        for (const [val, kept] of [
+            ['{"state":{"layouts":[{"id":"default"}]},"version":3}', true],
+            ['{"widgets":[]}', false],
+            ['{ "widgets": [] }', false],
+            ['', false],
+            [null, false],
+        ]) {
+            aura.getStateAsync = async (id) => (id === 'config.dashboard' ? { val } : null);
+            d = await aura._decideOwnPort({ port: 8095 });
+            check(
+                `no vault file, stored dashboard ${JSON.stringify(val)}: ${kept ? 'existing' : 'new'} installation`,
+                d.ownPort === kept,
+                JSON.stringify(d),
+            );
+        }
+        aura.getStateAsync = getState;
         aura._vaultCreatedNow = true;
         objects = {
             'system.adapter.web.0': webObj('host-b'),
@@ -288,6 +325,20 @@ try {
         delete objects['system.adapter.aura.0'];
         n = await note('');
         check('…and stays invisible when nothing is taken', n?.text === '' && n.style?.display === 'none');
+        objects['system.adapter.web.0'].native = { port: 8082, secure: true, auth: true };
+        n = await note('web.0');
+        check(
+            'the note says what HTTPS and a login of the chosen web instance mean for the devices',
+            /web\.0 nutzt HTTPS/.test(n?.text || '') && /web\.0 verlangt eine Anmeldung/.test(n.text),
+            n?.text,
+        );
+        aura.config = { secure: true };
+        n = await note('web.0');
+        check('…no HTTPS hint when the own port speaks HTTPS too', !/HTTPS/.test(n.text) && /Anmeldung/.test(n.text));
+        aura.config = { ownPort: false };
+        n = await note('web.0');
+        check('…none once the own port is off', n?.text === '' && n.style?.display === 'none', n?.text);
+        aura.config = {};
         objects['system.adapter.aura.1'] = saved;
         aura.sendTo = (_from, _cmd, data) => (list = data);
         const web0 = (list || []).find((o) => o.value === 'web.0');

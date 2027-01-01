@@ -15,6 +15,7 @@ import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import fs from 'node:fs';
 import http from 'node:http';
+import https from 'node:https';
 import net from 'node:net';
 import os from 'node:os';
 import { build } from 'esbuild';
@@ -84,6 +85,21 @@ const check = (name, ok, detail = '') => {
     results.push(ok);
     console.log(`${ok ? '  ok  ' : '  FAIL'} ${name}${!ok && detail ? ` - ${detail}` : ''}`);
 };
+/** A self-signed certificate no browser knows. */
+function selfSigned() {
+    const forge = require('node-forge');
+    const keys = forge.pki.rsa.generateKeyPair(2048);
+    const c = forge.pki.createCertificate();
+    c.publicKey = keys.publicKey;
+    c.serialNumber = '01';
+    c.validity.notBefore = new Date(Date.now() - 86400_000);
+    c.validity.notAfter = new Date(Date.now() + 30 * 86400_000);
+    const name = [{ name: 'commonName', value: '127.0.0.1' }];
+    c.setSubject(name);
+    c.setIssuer(name);
+    c.sign(keys.privateKey, forge.md.sha256.create());
+    return { key: forge.pki.privateKeyToPem(keys.privateKey), cert: forge.pki.certificateToPem(c) };
+}
 const freePort = () =>
     new Promise((resolve) => {
         const s = net.createServer().listen(0, '127.0.0.1', () => {
@@ -140,12 +156,31 @@ const bundle = await build({
     platform: 'browser',
 });
 const handoffJs = bundle.outputFiles[0].text;
+let loginOn = false;
 const webPort = await freePort();
 const web = http
     .createServer((req, res) => {
         if (req.url.startsWith('/aura/handoff.js')) {
             res.writeHead(200, { 'Content-Type': 'text/javascript' });
             res.end(handoffJs);
+            return;
+        }
+        // web's login: in front of everything but the public path, drops the fragment
+        if (req.url.startsWith('/aura/handoff')) {
+            res.writeHead(200, { 'Content-Type': 'text/html' });
+            res.end(portRedirect.receiverPage());
+            return;
+        }
+        if (loginOn && !/in=1/.test(req.headers.cookie || '') && req.url.startsWith('/aura/')) {
+            res.writeHead(302, { Location: `/login?href=${encodeURIComponent(req.url)}` });
+            res.end();
+            return;
+        }
+        if (req.url.startsWith('/login')) {
+            res.writeHead(200, { 'Content-Type': 'text/html' });
+            res.end(
+                "<!doctype html><button onclick=\"document.cookie='in=1;path=/';location.href=new URLSearchParams(location.search).get('href')\">in</button>",
+            );
             return;
         }
         if (req.url.startsWith('/aura/')) {
@@ -157,6 +192,15 @@ const web = http
         res.end();
     })
     .listen(webPort, '127.0.0.1');
+// the same over HTTPS with a self-signed certificate
+const tlsPort = await freePort();
+const pem = selfSigned();
+const webTls = https
+    .createServer(pem, (_req, res) => {
+        res.writeHead(200, { 'Content-Type': 'text/html' });
+        res.end('<!doctype html><title>tls</title>');
+    })
+    .listen(tlsPort, '127.0.0.1');
 // a foreign page on another host name, linking to the new origin with a hand-over
 const foreignPort = await freePort();
 const foreign = http
@@ -334,6 +378,78 @@ try {
             await q.waitForFunction(() => !location.hash.startsWith('#aura-handoff='), null, { timeout: 5000 });
             const forgedVal = await q.evaluate(() => localStorage.getItem('aura-message-defaults'));
             check(`${name}: a hand-over from a foreign page is ignored`, forgedVal === null, forgedVal);
+            await q.goto(`http://localhost:${foreignPort}/`);
+            await q.evaluate((href) => {
+                const a = document.getElementById('go');
+                a.href = href;
+                a.click();
+            }, `http://127.0.0.1:${webPort}/aura/handoff#aura-handoff=${forged}`);
+            await q.waitForURL(`http://127.0.0.1:${webPort}/aura/`, { timeout: 10000 });
+            const viaReceiver = await q.evaluate(() => [
+                localStorage.getItem('aura-message-defaults'),
+                sessionStorage.getItem('aura-handoff-pending'),
+                location.hash,
+            ]);
+            check(
+                `${name}: …through the hand-over page as well, nothing left behind`,
+                JSON.stringify(viaReceiver) === '[null,null,""]',
+                JSON.stringify(viaReceiver),
+            );
+
+            // the web instance asks for a login: the settings survive it
+            loginOn = true;
+            objects['system.adapter.web.0'].native.auth = true;
+            const ctx2 = await browser.newContext();
+            await ctx2.addInitScript(
+                ({ origin, items }) => {
+                    if (location.origin === origin)
+                        for (const [k, v] of Object.entries(items)) localStorage.setItem(k, v);
+                },
+                { origin: oldOrigin, items: seed },
+            );
+            const l = await ctx2.newPage();
+            await l.goto(`${oldOrigin}/?client=kitchen#/tab/lights`);
+            await l.waitForURL(`http://127.0.0.1:${webPort}/login**`, { timeout: 10000 });
+            await l.click('button');
+            await l.waitForURL(`http://127.0.0.1:${webPort}/aura/**`, { timeout: 10000 });
+            await l
+                .waitForFunction(() => localStorage.getItem('aura-iframe-zoom'), null, { timeout: 5000 })
+                .catch(() => {});
+            const after = await l.evaluate(() => ({
+                url: location.pathname + location.search + location.hash,
+                zoom: localStorage.getItem('aura-iframe-zoom'),
+                name: JSON.parse(localStorage.getItem('aura-connection') || '{}').state?.clientName,
+                left: sessionStorage.getItem('aura-handoff-pending'),
+            }));
+            check(
+                `${name}: with a login in between the settings and the route still arrive`,
+                after.url === '/aura/?client=kitchen#/tab/lights' &&
+                    after.zoom === '{"a":1.5}' &&
+                    after.name === 'Kitchen' &&
+                    after.left === null,
+                JSON.stringify(after),
+            );
+            loginOn = false;
+            objects['system.adapter.web.0'].native.auth = false;
+
+            // HTTPS with a certificate the device does not trust: explained, not an error page
+            objects['system.adapter.web.0'].native = { port: tlsPort, secure: true };
+            for (const trust of [false, true]) {
+                const c3 = await browser.newContext({ ignoreHTTPSErrors: trust, locale: 'en-US' });
+                const s = await c3.newPage();
+                await s.goto(`${oldOrigin}/#/tab/lights`);
+                await s.waitForTimeout(1500);
+                const state = { url: s.url(), text: await s.innerText('body') };
+                check(
+                    `${name}: HTTPS, certificate ${trust ? 'trusted: forwarded' : 'unknown: stays on the page and says why'}`,
+                    trust
+                        ? state.url.startsWith(`https://127.0.0.1:${tlsPort}/aura/`)
+                        : state.url.startsWith(oldOrigin) && /cannot open the new address/.test(state.text),
+                    JSON.stringify(state).slice(0, 300),
+                );
+                await c3.close();
+            }
+            objects['system.adapter.web.0'].native = { port: webPort, secure: false };
         } finally {
             await browser.close();
         }
@@ -343,6 +459,7 @@ try {
     aura._httpServer?.closeAllConnections?.();
     await new Promise((r) => (aura._ipcServer ? aura._ipcServer.close(() => r()) : r()));
     web.close();
+    webTls.close();
     foreign.close();
     fs.rmSync(dataRoot, { recursive: true, force: true });
 }

@@ -427,9 +427,9 @@ function upgrade(path) {
         express(),
     );
     eq(
-        'MCP off: only the keyed proxy is public',
+        'MCP off: only the keyed proxy and the hand-over page are public',
         off.publicRoutes().map((r) => r.path),
-        ['/aura/proxy'],
+        ['/aura/proxy', '/aura/handoff'],
     );
     // Only a key-shaped `t` or the path form passes; Aura checks the MAC (#1047).
     const k = 'AAAAAAAAAAAAAAAAAAAAAA.BBBBBBBBBBBBBBBBBBBBBB';
@@ -464,9 +464,9 @@ function upgrade(path) {
     );
     routes = ext4.publicRoutes();
     eq(
-        'MCP on: /aura/mcp and the keyed proxy are the public paths',
+        'MCP on: /aura/mcp, the keyed proxy and the hand-over page are the public paths',
         routes.map((r) => r.path),
-        ['/aura/proxy', '/aura/mcp'],
+        ['/aura/proxy', '/aura/handoff', '/aura/mcp'],
     );
     const port4 = await listen(web4);
     const req4 = (path, { method = 'GET', headers = {}, body } = {}) =>
@@ -481,6 +481,16 @@ function upgrade(path) {
             r.on('error', reject);
             r.end(body);
         });
+    for (const [path, method, ok] of [
+        ['/aura/handoff', 'GET', true],
+        ['/aura/handoff?client=kitchen', 'GET', true],
+        ['/aura/handoff/x', 'GET', false],
+        ['/aura/handoff', 'POST', false],
+        ['/aura/', 'GET', false],
+    ]) {
+        const r = await req4(path, { method });
+        eq(`hand-over page: ${method} ${path} ${ok ? 'in front of' : 'behind'} the login`, r.status !== 401, ok);
+    }
     const rpc = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' });
     const r = await req4('/aura/mcp', {
         method: 'POST',

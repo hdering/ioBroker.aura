@@ -40,13 +40,13 @@ function showNotice(): void {
     if (spinner) spinner.style.display = 'none';
     if (bar) bar.style.display = 'none';
     if (text) {
-        text.textContent = de ? 'Aura läuft nicht' : 'Aura is not running';
+        text.textContent = de ? 'Aura ist hier nicht erreichbar' : 'Aura is not reachable here';
         text.className = 'is-error';
     }
     if (detail) {
         detail.textContent = de
-            ? 'Diese Seite kommt nicht vom Aura-Server. Ist die Aura-Instanz gestartet – und für diese Adresse die Web-Adapter-Erweiterung eingeschaltet? Die Seite lädt neu, sobald Aura wieder antwortet.'
-            : 'This page was not served by the Aura server. Is the Aura instance running — and the web adapter extension switched on for this address? The page reloads as soon as Aura answers again.';
+            ? 'Diese Seite kommt nicht vom Aura-Server. Ist die Aura-Instanz gestartet und in ihren Einstellungen ganz oben diese Web-Instanz gewählt? Die Seite lädt neu, sobald Aura wieder antwortet.'
+            : 'This page was not served by the Aura server. Is the Aura instance running, and is this web instance chosen at the top of its settings? The page reloads as soon as Aura answers again.';
     }
     if (btn) btn.onclick = () => window.location.reload();
     if (diag) diag.hidden = false;

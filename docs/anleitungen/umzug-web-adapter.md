@@ -1,5 +1,7 @@
 # Umzug auf den Web-Adapter
 
+[English version](./move-to-web-adapter)
+
 Aura läuft über eine Web-Instanz als `<web-port>/aura/`, z. B. `http://192.168.1.10:8082/aura/`. Der eigene Port `8095` ist veraltet und entfällt in einer kommenden Hauptversion ([#997](https://github.com/hdering/ioBroker.aura/issues/997)).
 
 | | vorher | jetzt |
@@ -16,7 +18,7 @@ Port und `https://` richten sich nach der gewählten Web-Instanz.
 
 | Installation | Nach dem Update |
 | --- | --- |
-| Bestehend | Port `8095` läuft unverändert weiter, bis **Eigener Port (veraltet)** abgeschaltet wird |
+| Bestehend (z. B. Stable 1.0.x) | Port `8095` läuft unverändert weiter, bis **Eigener Port (veraltet)** abgeschaltet wird. Eine freie, aktive Web-Instanz auf demselben Host wird zusätzlich eingetragen (ab 2.0.1), `/aura/` geht also sofort. Beim ersten Start startet die Instanz einmal zusätzlich neu |
 | Neu, Web-Instanz auf demselben Host | Kein eigener Port, Web-Instanz automatisch gewählt |
 | Neu, keine Web-Instanz auf dem Host | Eigener Port wie bisher |
 
@@ -24,7 +26,7 @@ Port und `https://` richten sich nach der gewählten Web-Instanz.
 
 | Schritt | |
 | --- | --- |
-| 1. Web-Instanz wählen | ioBroker-Admin → Instanzen → Aura → ganz oben **Web-Instanz (/aura/)**. Für Visu App und Fernzugriff die Instanz aus `cloud.0` (meist `web.0`) |
+| 1. Web-Instanz prüfen | ioBroker-Admin → Instanzen → Aura → ganz oben **Web-Instanz (/aura/)**; ist das Feld leer, eine wählen. Hinweise zu HTTPS und Anmeldung stehen direkt darunter. Für Visu App und Fernzugriff die Instanz aus `cloud.0` (meist `web.0`) |
 | 2. Neue Adresse testen | `http://<ip>:<web-port>/aura/` öffnen, Adminbereich unter `…/aura/#/admin` |
 | 3. Geräte umstellen | Siehe [Checkliste](#checkliste) |
 | 4. Eigenen Port abschalten | Reverse Proxy vorher umstellen (siehe Checkliste). Abschnitt **Aura-Server** → **Eigener Port (veraltet)** aus → Rückfrage bestätigen → Speichern. Die Option verschwindet danach |
@@ -35,13 +37,26 @@ Port und `https://` richten sich nach der gewählten Web-Instanz.
 
 | Was | Umstellen |
 | --- | --- |
+| HTTPS der Web-Instanz | Jedes Gerät muss dem Zertifikat vertrauen, siehe [HTTPS und Zertifikat](#https-und-zertifikat) |
 | Lesezeichen | Neue Adresse speichern |
 | Kiosk / Fully Kiosk | Start-URL auf `…/aura/` (inkl. `?client=…`, falls gesetzt) |
 | Homescreen-App (PWA) | Alte App entfernen, unter der neuen Adresse neu hinzufügen ([Als App installieren](./als-app)) |
 | Reverse Proxy (nginx, NPM, Caddy) | **Vor** dem Abschalten des eigenen Ports: Ziel auf den Port der Web-Instanz, ganze Domain (nicht nur `/aura/`), WebSockets an, Umleitung `/` → `/aura/` nur per `$request_uri` – [Reverse Proxy](./reverse-proxy). Die Weiterleitung des alten Ports greift hinter einem Proxy nicht, die Seite sagt dann, was umzustellen ist |
 | KI-Clients (MCP) | Konfigurationsblock in der Instanz-Konfiguration neu kopieren ([MCP](../einstellungen/mcp#web-instanz)) |
 | Skripte mit Links | `navigate.url`, Benachrichtigungen, Links in anderen Visus |
-| Anmeldung der Web-Instanz | Ist sie aktiv, gilt sie jetzt auch für Aura. Für Kiosk-Geräte ohne Login eine eigene Web-Instanz ohne Anmeldung anlegen (nicht über die Cloud erreichbar) |
+| Anmeldung der Web-Instanz | Ist sie aktiv, gilt sie jetzt auch für Aura: Jedes Gerät sieht nach der Weiterleitung zuerst die Login-Seite, danach sind seine Einstellungen da. Für Kiosk-Geräte ohne Login eine eigene Web-Instanz ohne Anmeldung anlegen (nicht über die Cloud erreichbar) |
+
+## HTTPS und Zertifikat
+
+Lief Aura bisher über `http://<ip>:8095/` und nutzt die Web-Instanz HTTPS, ist das Zertifikat für die Geräte neu. Das selbst signierte Standardzertifikat von ioBroker kennt kein Gerät.
+
+| Möglichkeit | |
+| --- | --- |
+| Zertifikat akzeptieren | Vor dem Abschalten des eigenen Ports `https://<ip>:<web-port>/aura/` auf jedem Gerät einmal öffnen und die Warnung bestätigen. Kiosk-Browser haben dafür meist eine Einstellung (SSL-Fehler ignorieren) |
+| Gültiges Zertifikat | In der Web-Instanz hinterlegen oder einen [Reverse Proxy](./reverse-proxy) davorsetzen |
+| Web-Instanz ohne HTTPS | Eigene Web-Instanz nur fürs Heimnetz anlegen, z. B. `web.1` auf Port `8083`, und in Aura wählen |
+
+Kann ein Gerät die neue Adresse nicht öffnen, bleibt es auf der Seite des alten Ports. Sie nennt den Grund und versucht es alle 10 Sekunden erneut (ab 2.0.1).
 
 ## Alten Port weiterleiten
 
@@ -74,8 +89,10 @@ Mit eigenem Port aus und **Alten Port weiterleiten (Übergang)** an:
 
 | Problem | Lösung |
 | --- | --- |
-| `/aura/` zeigt die Startseite des Web-Adapters | Web-Instanz in der Aura-Instanz nicht gewählt oder nicht gespeichert |
-| `/aura/` zeigt „Aura läuft nicht“ | Aura-Instanz starten; die Seite lädt von selbst neu |
+| `/aura/` zeigt „Aura ist hier nicht erreichbar“ | Aura-Instanz starten und in ihren Einstellungen diese Web-Instanz wählen; die Seite lädt von selbst neu |
+| „Dieses Gerät kann die neue Adresse nicht öffnen“ | [Zertifikat](#https-und-zertifikat) akzeptieren; läuft die Web-Instanz? |
+| Kiosk bleibt auf der Login-Seite | Web-Instanz ohne Anmeldung verwenden (siehe [Checkliste](#checkliste)) |
+| Geräte-Einstellungen fehlen nach der Anmeldung | Web-Adapter älter als 9.2.1: aktualisieren |
 | Port `8095` ist nach dem Abschalten trotzdem offen | Keine nutzbare Web-Instanz auf dem Host – Grund steht im Log (`opening port 8095 anyway`) |
 | „Aura has moved into the web adapter“ statt Weiterleitung | Aufruf kommt über einen Reverse Proxy, der noch auf Port 8095 zeigt – [Proxy umstellen](./reverse-proxy) |
 | Seite unter /aura/ ohne Live-Werte (hinter Proxy) | Proxy leitet nur `/aura/` weiter oder lenkt `/?sid=…` um – [Reverse Proxy](./reverse-proxy#probleme) |

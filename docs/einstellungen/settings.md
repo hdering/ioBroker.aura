@@ -85,7 +85,7 @@ Aura läuft über eine Web-Instanz als `<web-port>/aura/` – auch für die ioBr
 | Socket | Die Web-Instanz braucht ihren integrierten Socket (Standard) – darüber laufen die Live-Werte |
 | HTTPS, Zertifikat | Kommen von der Web-Instanz |
 | Anmeldung | Ist in der Web-Instanz die Anmeldung aktiv, gilt sie zusätzlich zu den Aura-PINs. Ausnahme: der [MCP-Endpunkt](mcp#web-instanz) `/aura/mcp` prüft nur seinen Token (Web-Adapter neuer als 9.2.0) |
-| Aura gestoppt | `/aura/` zeigt „Aura läuft nicht“ und lädt von selbst neu, sobald Aura wieder läuft; die Web-Instanz läuft weiter |
+| Aura gestoppt | `/aura/` zeigt „Aura ist hier nicht erreichbar“ und lädt von selbst neu, sobald Aura wieder läuft; die Web-Instanz läuft weiter |
 | Multihost | Die Web-Instanz muss auf demselben Host laufen wie Aura (lokaler Socket). Auf einem anderen Host öffnet Aura seinen eigenen Port |
 | Fremde Seiten | Über Auras Proxy eingebettete Seiten (iFrame mit Proxy, Feed-Artikel) laufen abgeschottet in einem eigenen Ursprung und sehen weder die Cookies noch den Speicher des Web-Adapters |
 

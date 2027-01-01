@@ -26,11 +26,11 @@ protection · screensaver · home screen app · AI access via a built-in MCP ser
 
 ![Aura energy tab: evcc energy flow, PV yield per day, production and consumption](https://raw.githubusercontent.com/hdering/ioBroker.aura/main/docs/public/readme/energy-dark.png)
 
-> ⚠️ **Version 1.7.0 and newer (Latest repository): port 8095 is deprecated.** Aura now runs inside
+> ⚠️ **Coming from 1.0.x: port 8095 is deprecated.** Since version 1.5 Aura runs inside
 > the web adapter at `http://<iobroker-ip>:<web-port>/aura/` (usually port 8082). Existing
-> installations keep port 8095 for now - switch to the web adapter with the
-> [moving guide](https://hdering.github.io/ioBroker.aura/anleitungen/umzug-web-adapter) (German).
-> **Stable 1.0.x is not affected** and still opens at `http://<iobroker-ip>:8095/`.
+> installations keep port 8095 for now and can move their devices step by step:
+> [moving guide](https://hdering.github.io/ioBroker.aura/anleitungen/move-to-web-adapter)
+> ([German](https://hdering.github.io/ioBroker.aura/anleitungen/umzug-web-adapter)).
 
 ---
 
@@ -55,15 +55,16 @@ Aura is served by the **web adapter** (`iobroker.web`, 8.0.0 or newer, installed
 
 | Setting | Default | Meaning |
 |---------|---------|---------|
-| **Web instance (/aura/)** | picked automatically on a new installation | The `iobroker.web` instance Aura runs in. Its port, HTTPS, certificate and login apply to Aura. For the Visu App and remote access through ioBroker.pro choose the instance set in `cloud.0` (usually `web.0`) |
+| **Web instance (/aura/)** | picked automatically | The `iobroker.web` instance Aura runs in. Its port, HTTPS, certificate and login apply to Aura. For the Visu App and remote access through ioBroker.pro choose the instance set in `cloud.0` (usually `web.0`) |
 
 One web instance serves one Aura instance. A second Aura instance needs a web instance of its own
 (e.g. `web.1` on another port).
 
 > **Coming from port 8095?** Existing installations keep their own port until **Own port (deprecated)**
 > is switched off; the old port then forwards every device to `/aura/` and takes its settings along.
-> Checklist (kiosks, bookmarks, home screen app, reverse proxy, MCP):
-> [Moving to the web adapter](https://hdering.github.io/ioBroker.aura/anleitungen/umzug-web-adapter) (German).
+> If the web instance uses HTTPS or a login, prepare wall tablets and kiosks first.
+> Checklist (certificate, kiosks, bookmarks, home screen app, reverse proxy, MCP):
+> [Moving to the web adapter](https://hdering.github.io/ioBroker.aura/anleitungen/move-to-web-adapter).
 
 **If anything does not work — a blank dashboard, widgets with a load error, images that stay
 empty — press *Check backend* in the instance settings first.** It tests the instance, the
