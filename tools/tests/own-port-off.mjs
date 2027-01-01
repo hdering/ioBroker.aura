@@ -334,7 +334,7 @@ try {
         );
         aura.config = { secure: true };
         n = await note('web.0');
-        check('…no HTTPS hint when the own port speaks HTTPS too', !/HTTPS/.test(n.text) && /Anmeldung/.test(n.text));
+        check('…also when the own port speaks HTTPS (exceptions count per port)', /HTTPS/.test(n.text));
         aura.config = { ownPort: false };
         n = await note('web.0');
         check('…none once the own port is off', n?.text === '' && n.style?.display === 'none', n?.text);

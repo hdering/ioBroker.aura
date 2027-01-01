@@ -48,7 +48,7 @@ Port und `https://` richten sich nach der gewählten Web-Instanz.
 
 ## HTTPS und Zertifikat
 
-Lief Aura bisher über `http://<ip>:8095/` und nutzt die Web-Instanz HTTPS, ist das Zertifikat für die Geräte neu. Das selbst signierte Standardzertifikat von ioBroker kennt kein Gerät.
+Lief Aura bisher über `http://<ip>:8095/` und nutzt die Web-Instanz HTTPS, ist das Zertifikat für die Geräte neu. Das selbst signierte Standardzertifikat von ioBroker kennt kein Gerät. Lief der eigene Port schon mit HTTPS, gilt das trotzdem: Browser merken sich eine bestätigte Warnung je Port.
 
 | Möglichkeit | |
 | --- | --- |
@@ -76,6 +76,15 @@ Mit eigenem Port aus und **Alten Port weiterleiten (Übergang)** an:
 | Gleicher Hostname | Client-ID kommt nur mit, wenn alte und neue Adresse denselben Namen bzw. dieselbe IP nutzen |
 | Admin-Anmeldung | Einmal neu anmelden |
 | Bearbeitungsverlauf | Rückgängig/Wiederholen der letzten Sitzung bleibt am alten Port |
+
+## Schalter und Symbole sind größer als in 1.0.x
+
+Die Schriftgröße skaliert jetzt auch Symbole und Bedienelemente. Steht sie nicht auf 100 %, brauchen Listen mehr Höhe und zeigen am Ende weniger Zeilen.
+
+| Wunsch | Einstellung |
+| --- | --- |
+| Aussehen wie in 1.0.x | Admin → Frontend-Design → Typografie → **Symbole & Bedienelemente** auf 100 % |
+| Größere Bedienelemente behalten | Betroffene Widgets im Editor höher ziehen |
 
 ## Mehrere Aura-Instanzen
 

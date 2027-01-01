@@ -201,6 +201,15 @@ const webTls = https
         res.end('<!doctype html><title>tls</title>');
     })
     .listen(tlsPort, '127.0.0.1');
+// the old port with HTTPS, forwarding to an address that does not answer
+const oldTlsPort = await freePort();
+const closedPort = await freePort();
+const oldTls = https
+    .createServer(pem, (_req, res) => {
+        res.writeHead(200, { 'Content-Type': 'text/html' });
+        res.end(portRedirect.handoffPage({ port: closedPort, secure: true }));
+    })
+    .listen(oldTlsPort, '127.0.0.1');
 // a foreign page on another host name, linking to the new origin with a hand-over
 const foreignPort = await freePort();
 const foreign = http
@@ -450,6 +459,19 @@ try {
                 await c3.close();
             }
             objects['system.adapter.web.0'].native = { port: webPort, secure: false };
+            // the own port already spoke HTTPS: its certificate exception does not count for the web port
+            const c4 = await browser.newContext({ ignoreHTTPSErrors: true, locale: 'en-US' });
+            const t = await c4.newPage();
+            await t.goto(`https://127.0.0.1:${oldTlsPort}/#/tab/lights`);
+            // firefox retries a refused connection for a few seconds
+            await t.waitForSelector('#blocked h2', { timeout: 10000 }).catch(() => {});
+            check(
+                `${name}: from HTTPS as well: an address that does not open is explained`,
+                t.url().startsWith(`https://127.0.0.1:${oldTlsPort}/`) &&
+                    /cannot open the new address/.test(await t.innerText('body')),
+                t.url(),
+            );
+            await c4.close();
         } finally {
             await browser.close();
         }
@@ -460,6 +482,7 @@ try {
     await new Promise((r) => (aura._ipcServer ? aura._ipcServer.close(() => r()) : r()));
     web.close();
     webTls.close();
+    oldTls.close();
     foreign.close();
     fs.rmSync(dataRoot, { recursive: true, force: true });
 }

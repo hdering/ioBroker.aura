@@ -48,7 +48,7 @@ Port and `https://` follow the chosen web instance.
 
 ## HTTPS and certificate
 
-If Aura was opened as `http://<ip>:8095/` and the web instance uses HTTPS, the certificate is new to the devices. No device knows the self-signed default certificate of ioBroker.
+If Aura was opened as `http://<ip>:8095/` and the web instance uses HTTPS, the certificate is new to the devices. No device knows the self-signed default certificate of ioBroker. This also applies when the own port already used HTTPS: browsers remember a confirmed warning per port.
 
 | Option | |
 | --- | --- |
@@ -76,6 +76,15 @@ With the own port off and **Forward the old port (transition)** on:
 | Same host name | The client ID only comes along when the old and the new address use the same name or IP |
 | Admin login | Log in once more |
 | Edit history | Undo/redo of the last session stays at the old port |
+
+## Switches and icons are larger than in 1.0.x
+
+The font size now scales icons and controls as well. If it is not 100 %, lists need more height and show fewer rows at the end.
+
+| Goal | Setting |
+| --- | --- |
+| Look as in 1.0.x | Admin → Frontend Design → Typography → **Icons & controls** to 100 % |
+| Keep the larger controls | Make the affected widgets taller in the editor |
 
 ## Several Aura instances
 

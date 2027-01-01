@@ -9320,7 +9320,7 @@ class Aura extends utils.Adapter {
                         taken: await this._webInstancesOfOtherAura(),
                         chosen,
                         lang: await this._systemLanguage(),
-                        https: !!web?.secure && !this.config.secure,
+                        https: !!web?.secure,
                         login: !!web?.auth,
                     }),
                 );
