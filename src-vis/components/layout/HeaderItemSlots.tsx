@@ -48,6 +48,40 @@ export function HeaderItemView({ item, onAction }: { item: ResolvedHeaderItem; o
         );
     }
     const ItemIcon = item.icon ? getWidgetIcon(item.icon, null) : null;
+    if (item.onPress) {
+        const onPress = item.onPress;
+        // A small button in the widget's accent (status overview "Alle aus"); the
+        // negative margin keeps the row's height like a chip.
+        const color = item.color || 'var(--accent)';
+        return (
+            <button
+                type="button"
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                    e.stopPropagation();
+                    onPress();
+                }}
+                className={`nodrag aura-header-item aura-header-item-button ${item.placeClass ?? ''} pointer-events-auto inline-flex items-center gap-1 shrink-0 whitespace-nowrap rounded-md px-2.5 py-1 -my-1 text-xs font-semibold`}
+                style={{
+                    '--aura-header-item-color': color,
+                    background: `color-mix(in srgb, ${color} 18%, var(--widget-bg, var(--app-surface)))`,
+                    ...(item.textSize
+                        ? { fontSize: `calc(${item.textSize}px * var(--font-scale, 1))`, lineHeight: 1.25 }
+                        : {}),
+                }}
+                data-header-item={item.id}
+            >
+                {ItemIcon && (
+                    <ItemIcon
+                        size={item.iconSize ?? 13}
+                        className="aura-header-item-icon shrink-0"
+                        style={{ '--aura-header-item-icon-color': item.iconColor }}
+                    />
+                )}
+                {item.text}
+            </button>
+        );
+    }
     return (
         <span
             className={`aura-header-item ${item.placeClass ?? ''} inline-flex items-center gap-1 min-w-0 text-xs font-medium tabular-nums${

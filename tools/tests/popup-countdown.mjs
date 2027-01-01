@@ -11,6 +11,7 @@
 //   2. It only appears while an auto-close is actually pending.
 //   3. It runs down, and pointer activity inside the popup pushes it back up.
 //   4. Each corner lands in its corner; top-right stays clear of the close button.
+//   5. It also closes on time when the widget behind it keeps getting new values.
 //
 // Popups are opened through the datapoint triggers like popup-padding.mjs.
 import os from 'node:os';
@@ -190,6 +191,41 @@ await open(action({ popupAutoCloseSec: 2, popupAutoCloseCountdown: 'top-left' })
 await page.mouse.move(5, 5);
 await page.waitForTimeout(2600);
 check('Popup schließt nach Ablauf', !(await measure()).open);
+
+// ── 7. New values of the widget behind the popup do not start the time over ────
+// Opened by a click this time: only then is that widget's frame the popup's opener.
+await page.evaluate(
+    ([opts, vs]) => {
+        window.__auraShot.dpTriggers([]);
+        window.__auraShot.popupViews(vs);
+        window.__auraShot.mock({ 'demo.live': 0 });
+        const widget = {
+            id: 'w-live',
+            type: 'value',
+            title: 'Live',
+            datapoint: 'demo.live',
+            gridPos: { x: 0, y: 0, w: 8, h: 4 },
+            options: opts,
+        };
+        const tab = { id: 't-cd', name: 'T', slug: 't', widgets: [widget] };
+        const section = { id: 'sec-cd', name: 'S', slug: 's', activeTabId: 't-cd', tabs: [tab] };
+        window.__auraShot.seed({
+            layouts: [{ id: 'l-cd', name: 'CD', slug: 'cd', activeSectionId: 'sec-cd', sections: [section] }],
+        });
+        window.location.hash = '#/view/cd/s/s/tab/t';
+    },
+    [action({ popupAutoCloseSec: 2, popupAutoCloseCountdown: 'top-left' }), view()],
+);
+await settle();
+await page.locator('.aura-widget-w-live').click();
+await page.mouse.move(5, 5);
+await settle();
+check('Klick auf das Widget öffnet das Popup', (await measure()).open);
+for (let i = 1; i <= 8; i++) {
+    await page.evaluate((v) => window.__auraShot.mock({ 'demo.live': v }), i);
+    await page.waitForTimeout(300);
+}
+check('Popup schließt trotz laufender Wertänderungen', !(await measure()).open);
 
 check('keine Seitenfehler', pageErrors.length === 0, pageErrors.join(' | '));
 

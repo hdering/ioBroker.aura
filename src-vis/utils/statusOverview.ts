@@ -343,6 +343,11 @@ export interface StatusOverviewOptions extends RowPopupOptions {
     categoryColors?: Partial<Record<CategoryKey, string>>;
     /** Per-category background colour for attention rows/tiles (default: tint of the highlight colour). */
     categoryBgColors?: Partial<Record<CategoryKey, string>>;
+    lightTapOff?: boolean; // layout 'columns': a tap on a light row switches it off, the header item "Alle aus" all of them (default true)
+    confirmAction?: boolean; // layout 'columns': ask before switching lights off (default false)
+    confirmText?: string; // question of that confirmation; empty = the general one
+    showIcon?: boolean; // header setting (Kopfzeile): layouts 'columns' and 'figure' draw the symbol before the title (default true)
+    icon?: string; // header setting (Kopfzeile): own title symbol; empty = bell, battery when only batteries are on
     cardMinWidth?: number; // card layout: min tile width in px (default 96)
     cardTextWrap?: boolean; // card layout: long values wrap onto more lines (also inside long words) instead of ending in "…"
     /** Horizontal alignment of the rows/tiles/pills (default 'left'; mainly relevant for the Minimal layout). */
@@ -1379,6 +1384,15 @@ export function latchEnabled(opts: StatusOverviewOptions, cat: CategoryKey): boo
     if (cat === 'battery')
         return (opts.latchBattery === true || opts.trackBatteryChanges === true) && opts.catBattery !== false;
     return latchRemembers(opts, cat);
+}
+
+/**
+ * Widget ids of the assistants' previews (recipe page, device assistant): shown for a
+ * moment in a dialog, never stored — they register nothing with the adapter (#1131).
+ * Same pattern as lib/statusLatch.js PREVIEW_SOURCE_RE.
+ */
+export function isPreviewWidgetId(id: string): boolean {
+    return /(^|~)(recipe-preview-|device-assist-preview-)/.test(id);
 }
 
 /** Does the adapter remember a hint of this category until it is closed (the Merkliste)? */

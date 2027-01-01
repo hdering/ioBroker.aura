@@ -196,7 +196,7 @@ Alle Optionen werden im Editor unter **Widget bearbeiten** gesetzt.
 | `echartSeries[].ownAxisShow`   | `false`      | eigene Skala beschriften — außen auf der Seite aus `yAxisIndex`, in der Farbe der Serie |
 | `echartSeries[].smooth`        | `true`       | geglättete Linie (nur Linie/Fläche)                                                                                                                                                                                |
 | `echartSeries[].step`          | boolescher DP: `true`, sonst `false` | Treppenkurve — jeder Wert gilt bis zum nächsten (nur Linie/Fläche, ersetzt `smooth`) |
-| `echartSeries[].valueLabels`   | `common.states` des DP | Texte statt Zahlen, z. B. `0=An; 1=Aus` — im Tooltip, an den Werten und im aktuellen Wert; an der Achse, wenn alle Serien darauf dieselben Texte haben. Leer = Texte aus `common.states` (nicht bei ƒx-Umrechnung) |
+| `echartSeries[].valueLabels`   | `common.states` des DP | Texte statt Zahlen, z. B. `0=An; 1=Aus` — im Tooltip, an den Werten und im aktuellen Wert; an der Achse, wenn alle Serien darauf dieselben Texte haben. Zwischenstufen ohne Text bleiben dort leer (z. B. die 2 bei `0=aus; 1=Stufe 1; 3=Stufe 3`). Leer = Texte aus `common.states` (nicht bei ƒx-Umrechnung) |
 | `echartSeries[].stack`         | `false`      | Serie auf die anderen gestapelten Serien derselben Y-Achse addieren (siehe unten)                                                                                                                                  |
 | `echartSeries[].aggregate`     | `average`    | `average` · `minmax` · `max` · `min` · `total` · `delta` · `none` — `minmax` erhält echte Extremwerte mit echten Zeitstempeln (empfohlen für änderungsbasiert geloggte Zähler wie Tagesregen), `delta` siehe unten |
 | `echartSeries[].deltaBucket`   | `hour`       | `auto` · `hour` · `day` · `week` · `month` · `year` — Zeiteinheit für `aggregate: delta`                                                                                                                           |
@@ -349,6 +349,19 @@ Bilder dazu: [Beispiele](#beispiele).
 | bis 180 Tage | pro Woche   |
 | bis 1 Jahr   | pro Monat   |
 | darüber      | pro Jahr    |
+
+### Energie aus Leistung (W)
+
+Manche Geräte melden nur die momentane Leistung in W, aber keinen Zählerstand — z. B. ein Speicher, der Lade- und Entladeleistung liefert, oder ein Zwischenstecker. Mit `aggregate: delta` und **Datenpunkt liefert: Leistung** (`deltaSource: power`) zeichnet das Diagramm trotzdem Balken mit der Energie je Stunde, Tag, Woche oder Monat: die Fläche unter der Leistungskurve.
+
+|                  |                                                                                                                                  |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| Voraussetzung    | der Datenpunkt wird von einem Verlaufs-Adapter mitgeschrieben                                                                    |
+| Einheit          | W ergibt Wh; beim Umschalten wird Faktor `0.001` und Einheit `kWh` eingetragen (für kW: Faktor `1`)                              |
+| Genauigkeit      | etwas ungenauer als ein echter Zähler — gelesen werden Mittelwerte in feinen Schritten (1 min bis ca. 30 min je nach Zeitraum) |
+| laufender Balken | wächst mit dem regelmäßigen Nachladen, nicht mit jedem Live-Wert                                                                 |
+
+Zusammen mit einer [Formel-Reihe](#formel-reihe) wird jeder Eingang zuerst für sich aufsummiert, dann gerechnet. So entsteht z. B. der Wirkungsgrad eines Speichers je Tag oder Monat: Eingänge `rein` (Ladeleistung) und `raus` (Entladeleistung), Formel `raus / rein * 100`, Einheit `%`.
 
 ### Vorjahresvergleich
 

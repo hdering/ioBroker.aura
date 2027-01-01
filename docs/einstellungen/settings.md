@@ -17,6 +17,7 @@ Allgemeine Einstellungen: Frontend, Grid, Sicherheit und Backup.
 | Admin-Basis-URL | Relative Bildpfade in JSON-Tabellen-Widgets auflösen |
 | Verbundene Geräte | Liste der Clients; umbenennen, feste ID vergeben, entfernen |
 | Backup & Restore | Manuelles Backup laden/importieren (enthält die [eigenen Icons](./editor#eigene-icons)); Auto-Backups (Anzahl, Wiederherstellen). Jeder Eintrag nennt neben Datum und Uhrzeit die Aura-Version, die ihn geschrieben hat, und trägt sie auch im Dateinamen (`backup-2026-09-21T14-34-07-891Z-v0.66.0.json.gz`). Schreibt ein Skript oder ein anderes Werkzeug einen `aura.0.config.*`-Datenpunkt ohne `ack`, sichert der Adapter den vorherigen Stand automatisch in dieselbe Liste („Fremder Schreibzugriff von …“, höchstens alle 30 s je Datenpunkt) |
+| ioBroker-Backup (BackItUp) | Das normale ioBroker-Backup enthält alles: Dashboards und Einstellungen, eigene Icons, Auto-Backups und den Datenordner `iobroker-data/aura.0` (PINs als Hash, Inhalte geschützter Bereiche). Den Datenordner erst ab der Version nach 1.27.4 — danach ein neues Backup anlegen. Windows-Host: js-controller lässt den Datenordner aus, dort von Hand kopieren |
 | Alles zurücksetzen | Löscht Dashboards, Widgets, Themes und Einstellungen — nicht rückgängig |
 
 ## Admin-PIN zurücksetzen
@@ -77,6 +78,7 @@ Aura läuft über eine Web-Instanz als `<web-port>/aura/` – auch für die ioBr
 | --- | --- |
 | Liste leer | Füllt sich erst, wenn die Aura-Instanz läuft |
 | Eine Web-Instanz je Aura-Instanz | Eine schon belegte Web-Instanz ist in der Liste markiert, darunter steht ein gelber Hinweis (rot, wenn sie trotzdem gewählt ist) |
+| Visu App einrichten | **QR-Code für die ioBroker Visu App anzeigen** und in der App unter Einstellungen → **Lokal** scannen: Adresse und Aura als Anwendung sind dann eingestellt (ab App 3.3.3 unter Android, 2.5.2 unter iOS). Mit einer bei ioBroker.pro angemeldeten `cloud`-Instanz enthält der Code auch das Konto mit Passwort, also niemandem zeigen |
 | Visu App / ioBroker.pro | Dieselbe Web-Instanz wählen, die im Cloud-Adapter (`cloud.0`) eingetragen ist – meist `web.0`. Der Cloud-Adapter leitet nur **eine** Web-Instanz weiter; Aura, vis und andere Apps müssen alle über sie laufen |
 | Eigene Web-Instanz | Z. B. `web.1` nur für Aura: geht lokal, aber nicht über die Cloud. `cloud.0` auf `web.1` umstellen macht Aura erreichbar, vis dann nicht mehr ([#688](https://github.com/hdering/ioBroker.aura/issues/688)) |
 | Neustarts | Die gewählte Web-Instanz startet bei jedem Start, Stopp und Speichern der Aura-Instanz neu (technisch bedingt) – andere Web-Instanzen nicht |
@@ -133,6 +135,7 @@ Für Kiosk-Tablets, die beides löschen, die ID fest in die Start-URL schreiben 
 | --- | --- |
 | Einstellungen → Verbundene Geräte | Beim eigenen Gerät auf ✎, Feld **Feste ID für dieses Gerät** |
 | Beim Aufruf | `http://<host>:<web-port>/aura/?client=wohnzimmer-tablet` |
+| Beim Aufruf eines Tabs | `http://<host>:<web-port>/aura/?client=wohnzimmer-tablet#/view/<layout>` – hinter dem `#` angehängt gilt der Parameter auch, Aura setzt ihn vor das `#` |
 | Erlaubt | `a–z`, `0–9`, `-`, `_`, max. 40 Zeichen; `register`, `resolution`, `deleteRequest` sind belegt |
 
 | | ✎ (Feste ID) | `?client=` |

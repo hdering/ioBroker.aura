@@ -62,11 +62,14 @@ Ein Tab mit dem Slug `active` bekäme über `.aura-tab-<slug>` ebenfalls `.aura-
 | `.aura-title-collapse` | ausgeklappte, einklappbare Karte: ihre Titelzeile (Pfeil, Icon, Titel) |
 | `.aura-collapse-chevron` | Pfeil vorne in dieser Titelzeile |
 | `.aura-zoom-ctl` | Zoom-Tasten im iFrame-Widget (Option `iframeZoomControls`) |
+| `.aura-swipe-edge` | Wischrand über eingebetteten Seiten im Panels-Widget (Option `swipeEdges`) |
 | `.aura-sound-ctl` | Ton-Taste im iFrame-Widget (Option `iframeSoundControl`) |
 | `.aura-badge-corner` | Badge-Overlay in der Kartenecke |
 | `.aura-textwrap` | Karte mit aktivem Textumbruch (Option „Textumbruch") |
 | `.aura-devicecard-link` | Editor: farbiger Rahmen verknüpfter [Gerätekarten](../widgets/geraetekarte) |
 | `.aura-devicecard-badge` | Editor: Hinweis „Aufbau geteilt mit …“ auf dem Rahmen einer Gerätekarte |
+| `.aura-payback-link` | Editor: farbiger Rahmen eines Amortisations-Sets (durchgezogen = Datenquelle, gestrichelt = liest davon) |
+| `.aura-payback-badge` | Editor: Hinweis „Datenquelle für …“ bzw. „Daten von: …“ auf dem Rahmen |
 
 ## Kopfzeile des Widgets
 
@@ -174,6 +177,8 @@ Diese vier setzt jedes Widget selbst — sie sind der Weg, Titel, Icon oder Wert
 | `.aura-custom-grid` | Raster des Benutzerdefinierten Widgets |
 | `.aura-custom-cell-<index>` | eine Zelle darin, von `0` an gezählt |
 | `.aura-custom-cell-clickable` | Hülle um eine Zelle mit Klick-Aktion (`display: contents`) — die Zelle selbst trifft `.aura-custom-cell-clickable > *` |
+| `.aura-evcc-flow-node` · `.aura-evcc-flow-node-clickable` | Energiefluss: ein Knoten (`data-node` = Id, `data-parent` = Id des Knotens, hinter dem er hängt), Knoten mit eigener Klick-Aktion |
+| `.aura-evcc-flow-house` · `.aura-evcc-flow-house-clickable` | Energiefluss: das Haus, Haus mit eigener Klick-Aktion |
 | `.aura-fill-segments-value` | Füllstand, Layout LED-Segmente: der Wert unter oder neben den Segmenten |
 | `.aura-slideshow` · `.aura-slideshow-stage` | Diashow: Widget, Bildfläche; `data-aura-slideshow-paused` solange angehalten |
 | `.aura-slideshow-layer` · `.aura-slideshow-media` · `.aura-slideshow-backdrop` | Diashow: eine Bild-Ebene (`data-anim` = laufender Übergang), das Bild/Video, der unscharfe Hintergrund |

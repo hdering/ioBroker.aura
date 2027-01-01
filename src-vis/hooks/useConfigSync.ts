@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef } from 'react';
 import { getStateDirect, getStateFromCache, revalidateItself, subscribeStateDirect } from './useIoBroker';
 import { NS } from '../utils/namespace';
-import { useDashboardStore } from '../store/dashboardStore';
+import { useDashboardStore, type DashboardLayout } from '../store/dashboardStore';
+import { accessEntries } from '../store/accessStore';
+import { accessNodesOf, inflateAccessLayouts } from '../utils/accessContent';
 import { hydrateGroupDefs } from '../store/groupDefsStore';
 import { hydrateWidgetPresets } from '../store/widgetPresetsStore';
 import {
@@ -77,6 +79,17 @@ export function applyOneState(key: SyncStoreKey, raw: string, readOnly: boolean)
                     // adapter's redacted copy would empty them until the vault merge
                     // refills them, unmounting every widget in between (#740).
                     if (!readOnly) carried = carryProtectedContent(state.layouts as unknown[], current.layouts);
+                    // Restricted views (#1091): fill their stubs before the store takes the
+                    // copy, so a remote update does not unmount them on the way.
+                    // The editor's own copy wins over the cached vault read (it may hold
+                    // what was just saved); then the vault is read again.
+                    const own = readOnly ? {} : accessNodesOf(current.layouts);
+                    const before = state.layouts;
+                    state.layouts = inflateAccessLayouts(state.layouts as unknown as DashboardLayout[], {
+                        ...accessEntries(),
+                        ...own,
+                    }) as unknown as Array<Record<string, unknown>>;
+                    if (!readOnly && state.layouts !== before && Object.keys(own).length) carried = true;
                 }
                 parsed.state = state;
                 remoteStr = JSON.stringify(parsed);

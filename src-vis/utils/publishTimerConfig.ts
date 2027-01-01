@@ -19,7 +19,7 @@ import {
     onDisconnectedSinceChange,
     devWritesBlocked,
 } from '../hooks/useIoBroker';
-import type { TimerEvent } from '../types';
+import type { TimerEvent, TimerExtraTargetValue } from '../types';
 import { NS } from './namespace';
 import { instanceBase } from './templateInstanceKey';
 
@@ -52,10 +52,17 @@ export interface TimerConfigPayload {
     targetDp?: string; // widget-level: where to write when an event fires
     extraTargetDps?: string[]; // further DPs written with the same value (#774)
     extraTargetDelays?: number[]; // ms after the trigger per extraTargetDps index (#974)
+    extraTargetValues?: TimerExtraTargetValue[]; // own on/off value per extraTargetDps index (#1135)
     value?: string; // widget-level: what to write (parsed bool/number/string)
+    offValue?: string; // widget-level: "off" value, written at the end of a range; unset = the opposite of value (#1135)
     allowEventValue?: boolean; // when true, backend honors per-event ev.value overrides
+    allowedEventValues?: string[]; // with allowEventValue: only these per-event values are honored, others fall back to value (#1110)
+    eventValueChoices?: { id?: string; value: string; extraValues?: string[] }[]; // with allowEventValue: list entries that write own values to the further targets, found by ev.valueId (#1135)
     allowEventAnnounce?: boolean; // when true, backend announces ev.announce (#918)
+    allowEventConditions?: boolean; // when true, backend checks ev.conditions at the event (#1107)
     announceTarget?: 'device' | 'all'; // device = ev.announceClients, all = every device
+    announceOutputs?: { dp: string; volume?: number }[]; // text also into these DPs: Alexa, SayIt, Sonos (#918)
+    announceNoDevices?: boolean; // only the announceOutputs speak, no Aura device
     holidaysDp?: string;
     vacationDp?: string;
     holidaysValue?: string; // exception value while holidaysDp marks today (#757)

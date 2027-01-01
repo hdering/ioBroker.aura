@@ -36,6 +36,7 @@ export function useStatusFields(config: WidgetConfig): StatusFields {
     let battery = '';
     if (r.battDpId) {
         if (r.battMode === 'percent') battery = r.battPercent === null ? '–' : `${Math.round(r.battPercent)}%`;
+        else if (r.battMode === 'voltage') battery = r.battVoltText ?? '–';
         else battery = r.isBattLow ? t('statusFields.batteryLow') : t('common.ok');
     }
     const reach = r.reachDpId ? (r.isUnreach ? t('statusOverview.cat.unreach') : t('statusFields.reachable')) : '';

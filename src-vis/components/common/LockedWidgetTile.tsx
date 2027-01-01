@@ -12,11 +12,12 @@
  * could save it back without its PIN. The editor gets the content from the vault
  * merge after the admin login instead.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Lock } from 'lucide-react';
 import type { WidgetConfig } from '../../types';
 import { useT } from '../../i18n';
-import { pinUnlock } from '../../utils/pinApi';
+import { pinOpen, pinUnlock } from '../../utils/pinApi';
+import { isPinExempt, useAccessStore } from '../../store/accessStore';
 import { widgetPinKey } from '../../utils/pinLock';
 import { readActionPin } from '../../utils/actionPin';
 import { useUnlockContentStore } from '../../store/unlockContentStore';
@@ -28,6 +29,27 @@ export function LockedWidgetTile({ config, editMode }: { config: WidgetConfig; e
     const t = useT();
     const [prompt, setPrompt] = useState<PinKeypadState | null>(null);
     const key = widgetPinKey(config.id);
+    // "ioBroker users only" (#1091): no PIN - the widget opens for the logged-in viewer.
+    // The same for a device or user exempt from its PIN (#1100).
+    const opensItself = useAccessStore((s) => s.me?.mode === 'iobroker' || isPinExempt(s.me, config.pinCode));
+    const [openFailed, setOpenFailed] = useState(false);
+    useEffect(() => {
+        if (!opensItself || editMode || openFailed) return;
+        let cancelled = false;
+        void pinOpen(key).then((res) => {
+            if (cancelled) return;
+            if (!res.ok) {
+                setOpenFailed(true);
+                return;
+            }
+            const { content, pinRelock, unlockToken } = res.result;
+            useUnlockContentStore.getState().setContent(key, content, pinRelock, unlockToken || undefined);
+            usePinStore.getState().unlock(key, pinRelock);
+        });
+        return () => {
+            cancelled = true;
+        };
+    }, [opensItself, editMode, openFailed, key]);
 
     const open = () => {
         // Clicks inside the keypad bubble up here through the portal — never restart it.

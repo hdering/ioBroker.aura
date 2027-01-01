@@ -47,6 +47,8 @@ import { InputWidget } from './InputWidget';
 import { AlarmWidget } from './AlarmWidget';
 import { ChipsWidget } from './ChipsWidget';
 import { EnergiebilanzWidget } from './EnergiebilanzWidget';
+import { PaybackWidget } from './PaybackWidget';
+import { EnergyFlowWidget } from './EnergyFlowWidget';
 import { HttpRequestWidget } from './HttpRequestWidget';
 import { ButtonWidget } from './ButtonWidget';
 import { StatusOverviewWidget } from './StatusOverviewWidget';
@@ -75,6 +77,9 @@ const HistoryTableWidget = lazyWithReload(() =>
 const SlideshowWidget = lazyWithReload(() => import('./SlideshowWidget').then((m) => ({ default: m.SlideshowWidget })));
 const FeedWidget = lazyWithReload(() => import('./FeedWidget').then((m) => ({ default: m.FeedWidget })));
 const ScenesWidget = lazyWithReload(() => import('./ScenesWidget').then((m) => ({ default: m.ScenesWidget })));
+const AutomationWidget = lazyWithReload(() =>
+    import('./AutomationWidget').then((m) => ({ default: m.AutomationWidget })),
+);
 const AnnouncementsWidget = lazyWithReload(() =>
     import('./AnnouncementsWidget').then((m) => ({ default: m.AnnouncementsWidget })),
 );
@@ -132,6 +137,8 @@ export function getWidgetMap() {
         alarm: AlarmWidget,
         chips: ChipsWidget,
         energiebilanz: EnergiebilanzWidget,
+        payback: PaybackWidget,
+        energyflow: EnergyFlowWidget,
         httpRequest: HttpRequestWidget,
         button: ButtonWidget,
         map: MapWidget,
@@ -143,6 +150,7 @@ export function getWidgetMap() {
         devicecard: DeviceCardWidget,
         historytable: HistoryTableWidget,
         scenes: ScenesWidget,
+        automation: AutomationWidget,
         announcements: AnnouncementsWidget,
         slideshow: SlideshowWidget,
         feed: FeedWidget,

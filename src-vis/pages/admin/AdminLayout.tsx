@@ -10,6 +10,7 @@ import {
     LayoutDashboard,
     Settings,
     LogOut,
+    UserCheck,
     PenSquare,
     Save,
     Layers,
@@ -30,8 +31,9 @@ import {
     Activity,
     Shapes,
 } from 'lucide-react';
-import { useAuthStore, logout, adminToken, verifyAdminSession } from '../../store/authStore';
-import { vaultRead, vaultSetMcp } from '../../utils/pinApi';
+import { useAuthStore, logout, adminToken, verifyAdminSession, loadAdminStatus } from '../../store/authStore';
+import { vaultReadAll, vaultSetMcp } from '../../utils/pinApi';
+import { installAccessContent, useAccessStore } from '../../store/accessStore';
 import { onVaultRefreshRequest } from '../../utils/protectedCarryOver';
 import { useMcpReleaseStore } from '../../store/mcpReleaseStore';
 import { useThemeStore } from '../../store/themeStore';
@@ -59,6 +61,10 @@ import { useGroupDefsStore } from '../../store/groupDefsStore';
 import { useConfigStore } from '../../store/configStore';
 import { usePopupConfigStore } from '../../store/popupConfigStore';
 import { loadConfigUntilComplete, applyRaw } from '../../utils/configLoader';
+import { markAdminConfigLoaded } from '../../utils/adminConfigLoaded';
+import { checkInstallation } from '../../utils/installGuard';
+import { SetupWizard } from '../../components/setup/SetupWizard';
+import { offerSetupWizardIfFresh } from '../../store/setupWizardStore';
 import { useAdminPrefsStore } from '../../store/adminPrefsStore';
 import {
     useIoBroker,
@@ -166,7 +172,10 @@ function useProtectedContentMerge(connected: boolean) {
                 l.sections.some(
                     (sec) =>
                         sec.pinProtected ||
-                        sec.tabs.some((t) => t.pinProtected || (t.widgets ?? []).some((w) => w.pinProtected)),
+                        sec.accessProtected ||
+                        sec.tabs.some(
+                            (t) => t.pinProtected || t.accessProtected || (t.widgets ?? []).some((w) => w.pinProtected),
+                        ),
                 ),
             ),
         [layouts],
@@ -190,9 +199,16 @@ function useProtectedContentMerge(connected: boolean) {
         if (!token) return;
         refreshWantedRef.current = false;
         busyRef.current = true;
-        vaultRead(token)
-            .then((sections) => {
-                if (!sections) return;
+        // Restricted views (#1091) are filled from the same read — and first: the PIN
+        // views inside them only exist once their stubs are.
+        installAccessContent();
+        vaultReadAll(token)
+            .then((full) => {
+                if (!full) return;
+                const sections = full.sections;
+                useAccessStore
+                    .getState()
+                    .setEntries(Object.fromEntries(Object.entries(full.access).map(([key, e]) => [key, e.node])));
                 merge(sections);
                 // Same read, the other half of it: which views the admin released
                 // for the MCP server (the switch in the section/tab panel).
@@ -346,8 +362,18 @@ export function AdminLayout() {
         autoSyncedRef.current = true;
         // Retries while reads fail (adapter still restarting after an update). Group
         // defs / presets count as loaded only once ioBroker actually answered (#800).
-        void loadConfigUntilComplete(true).then((result) => {
+        // A config copy of another ioBroker installation on this address is dropped
+        // first — it would otherwise show, and below even be pushed into an empty
+        // instance (#1099). The page reloads then.
+        void checkInstallation().then(async (reloading) => {
+            if (reloading) return;
+            const result = await loadConfigUntilComplete(true);
             adminConfigLoadedRef.current = true;
+            markAdminConfigLoaded();
+            // A fresh installation (seeded layout, no widget, assistant never finished)
+            // gets the start assistant. Only after a complete load — a failed read
+            // looks just like an empty dashboard.
+            if (result.complete) offerSetupWizardIfFresh();
             // The loaded config is the base — nothing before it can be undone …
             resetEditHistory();
             // … except the steps a reload interrupted: they come back from IndexedDB
@@ -648,6 +674,7 @@ export function AdminLayout() {
                             >
                                 <BookOpen size={17} /> {t('admin.nav.docs')}
                             </a>
+                            <LoggedInAs />
                             <button
                                 onClick={logout}
                                 className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium opacity-60 hover:opacity-100 transition-opacity"
@@ -745,8 +772,38 @@ export function AdminLayout() {
                     </div>
                     {/* Portal target: inside admin container so portals inherit admin theme CSS vars */}
                     <div ref={setPortalTarget} />
+                    <SetupWizard save={save} />
                 </div>
             </PortalTargetContext.Provider>
         </PortalThemeContext.Provider>
+    );
+}
+
+/**
+ * "ioBroker users only" (#1091): the backend is opened by the ioBroker login, so
+ * say whose - the admin PIN names nobody.
+ */
+function LoggedInAs() {
+    const t = useT();
+    const info = useAuthStore((s) => s.loginInfo);
+    useEffect(() => {
+        void loadAdminStatus();
+    }, []);
+    if (!info || info.mode !== 'iobroker' || !info.iobrokerUser) return null;
+    return (
+        <div
+            className="flex items-center gap-3 px-3 py-2 text-sm"
+            style={{ color: 'var(--text-secondary)' }}
+            data-aura-logged-in-as
+            title={t('admin.nav.loggedInAsHint')}
+        >
+            <UserCheck size={17} className="shrink-0" />
+            <span className="min-w-0 leading-tight">
+                {t('admin.nav.loggedInAs')}{' '}
+                <strong className="break-words" style={{ color: 'var(--text-primary)', overflowWrap: 'anywhere' }}>
+                    {info.iobrokerUser}
+                </strong>
+            </span>
+        </div>
     );
 }

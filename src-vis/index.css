@@ -2,6 +2,18 @@
 @tailwind components;
 @tailwind utilities;
 
+/* 1 % of the dynamic viewport height. Browsers before Chrome/WebView 108 and Safari 15.4
+ * do not know `dvh` and drop the whole declaration: a fullscreen popup then collapsed to
+ * its content (#1139). Write heights as calc(100 * var(--aura-dvh)), never as `dvh`. */
+:root {
+    --aura-dvh: 1vh;
+}
+@supports (height: 1dvh) {
+    :root {
+        --aura-dvh: 1dvh;
+    }
+}
+
 /* Ensure full-height flex layout works on all mobile browsers */
 html,
 body,
@@ -920,6 +932,17 @@ iframe {
 .aura-tab-scroll--mobile::-webkit-scrollbar {
     display: none;
 }
+/* "Hide scroll bar" option: tablets are wider than the mobile breakpoint and get
+   the native scrollbar, so it has to go there too (#440). Touch only - with a
+   mouse the bar is what scrolls the row. */
+@media (pointer: coarse) {
+    .aura-tab-scroll--nobar {
+        scrollbar-width: none;
+    }
+    .aura-tab-scroll--nobar::-webkit-scrollbar {
+        display: none;
+    }
+}
 .aura-tab-scroll-ind {
     position: absolute;
     bottom: 3px;
@@ -1427,6 +1450,18 @@ input[type='range']::-moz-range-thumb {
     }
 }
 
+/* Swipe strips over an embedded page inside a Panels slide (issue #288). Touch
+   only: with a mouse they would cover the page's scrollbar, and arrows are there. */
+.aura-swipe-edge {
+    display: none;
+    width: 24px;
+}
+@media (pointer: coarse) {
+    .aura-swipe-edges-on .aura-swipe-edge {
+        display: block;
+    }
+}
+
 /* Fold button of a collapsible widget (issue #676). Same reveal rules as the
    fullscreen button: permanently visible where there is no hover, only over the
    widget where a real pointer exists — many widgets draw their value into the
@@ -1637,4 +1672,19 @@ input[type='range']::-moz-range-thumb {
     border-width: 0 !important;
     border-radius: 0 !important;
     box-shadow: none !important;
+}
+
+/* Weather widget, layout Kennzahlen (#1089): six figures as 3 × 2, narrow as 2 × 3. */
+@container (max-width: 320px) {
+    .aura-weather-stats {
+        --wx-cols: 2;
+    }
+}
+
+/* The box of a section title in the stacked view (Dashboard.tsx, growToContent) only has a
+ * min-height. Safari 15 resolves the frame's height: 100% in there against the page's
+ * scroll box, 850 px instead of 80, and the centred title ends up behind the widgets
+ * below. As a grid item the frame is stretched to the box anyway. */
+[data-aura-grow] > .aura-widget {
+    height: auto;
 }

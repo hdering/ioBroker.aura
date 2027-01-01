@@ -78,6 +78,44 @@ const ADAPTER_BATTERY_DEFAULTS: Record<string, { type: string; quantity?: number
     worx: { type: 'Akku' }, // Worx Landroid robotic mowers
 };
 
+/**
+ * Adapters whose sub-devices are channels under a hub `device` object (X-Sense: the base
+ * station is the device, each detector a channel below it). For these the channel is the
+ * physical device - grouping by the device object would fold every detector into the hub.
+ */
+const CHANNEL_IS_DEVICE_ADAPTERS = new Set(['xsense']);
+
+/**
+ * Adapters that keep the device model in a state below the device/channel instead of in
+ * `native` (X-Sense: `<channel>.type` = "XS01-M"). The index is built from objects only;
+ * the loaders read these states and hand them to applyModelStates (#1120).
+ */
+export const MODEL_STATE_BY_ADAPTER: Record<string, string> = {
+    xsense: 'type',
+};
+
+/** The state ids whose value is the model of an index entry still without one. */
+export function modelStateIds(index: Map<string, DeviceModel>): string[] {
+    const out: string[] = [];
+    for (const [id, e] of index) {
+        if (e.model || e.modelId) continue;
+        const st = MODEL_STATE_BY_ADAPTER[id.split('.')[0] ?? ''];
+        if (st) out.push(`${id}.${st}`);
+    }
+    return out;
+}
+
+/** Write the values read for modelStateIds() into the index as model (and model id). */
+export function applyModelStates(index: Map<string, DeviceModel>, values: Record<string, unknown>): void {
+    for (const [id, e] of index) {
+        const st = MODEL_STATE_BY_ADAPTER[id.split('.')[0] ?? ''];
+        if (!st || e.model || e.modelId) continue;
+        const v = values[`${id}.${st}`];
+        const model = typeof v === 'string' && v.trim() ? v.trim() : undefined;
+        if (model) index.set(id, { ...e, model, modelId: model });
+    }
+}
+
 function fuzzyMatch(entryModel: string, deviceModel: string, method: BatteryLibEntry['matchMethod']): boolean {
     if (!entryModel || !deviceModel) return false;
     if (method === 'startswith') return deviceModel.startsWith(entryModel);
@@ -141,6 +179,11 @@ export function extractDeviceModel(obj: ioBrokerObject, adapter: string): Omit<D
         // adapter default below (built-in rechargeable).
         const serial = obj._id.split('.').pop();
         return { manufacturer: 'eufy', model: undefined, modelId: serial };
+    }
+    if (adapter === 'xsense') {
+        // `native` is empty and the name is the user's own; the model comes from the
+        // `type` state (MODEL_STATE_BY_ADAPTER).
+        return { manufacturer: 'X-Sense', model: undefined, modelId: undefined };
     }
     // generic
     return {
@@ -221,12 +264,13 @@ export function deviceModelsAbove(dpIds: Iterable<string>, index: Map<string, De
  */
 export function resolveDeviceIdForDp(dpId: string, index: Map<string, DeviceModel>): string {
     const parts = dpId.split('.');
+    const channelWins = CHANNEL_IS_DEVICE_ADAPTERS.has(parts[0] ?? '');
     let nearestChannel: string | null = null;
     for (let i = parts.length - 1; i >= 2; i--) {
         const id = parts.slice(0, i).join('.');
         const e = index.get(id);
         if (!e) continue;
-        if (e.kind === 'device') return id; // device wins
+        if (e.kind === 'device' || channelWins) return id; // device wins (or the channel, see CHANNEL_IS_DEVICE_ADAPTERS)
         if (!nearestChannel) nearestChannel = id;
     }
     if (nearestChannel) return nearestChannel;

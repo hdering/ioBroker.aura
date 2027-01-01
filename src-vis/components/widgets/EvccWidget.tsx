@@ -3,6 +3,8 @@ import { VisibleFieldsSection, type VisibleField } from '../config/VisibleFields
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { Sun, Home, Zap, Battery, Car, Plug, PlugZap, Flame, Database, Plus, Trash2 } from 'lucide-react';
 import { useThemeEpoch } from '../../store/themeEpoch';
+import { useGlobalSettingsStore } from '../../store/globalSettingsStore';
+import { formatNum } from '../../utils/formatValue';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { useIoBroker, getObjectViewDirect, getObjectDirect, getStateDirect } from '../../hooks/useIoBroker';
 import { findPowerMeters, type MeterObject, type PowerMeter } from '../../utils/powerMeters';
@@ -13,7 +15,9 @@ import type { WidgetProps, WidgetConfig, ioBrokerState, EvccBarConsumer } from '
 import { useT } from '../../i18n';
 import { CustomGridView } from './CustomGridView';
 import { EnergyBarView, type EnergyBarConsumer } from './EvccEnergyBar';
+import { EnergyFlowDiagram, type FlowNodeView } from './EnergyFlowDiagram';
 import { DatapointPicker } from '../config/DatapointPicker';
+import type { DatapointEntry } from '../../hooks/useDatapointList';
 import { ConfigModal } from '../config/ConfigModal';
 import { IconPickerModal } from '../config/IconPickerModal';
 import { Unavailable } from '../config/Unavailable';
@@ -32,9 +36,9 @@ import {
 
 // ── helpers ───────────────────────────────────────────────────────────────────
 
-type PowerUnit = 'kW' | 'W' | 'auto';
+export type PowerUnit = 'kW' | 'W' | 'auto';
 
-function normalizePowerUnit(v: unknown): PowerUnit {
+export function normalizePowerUnit(v: unknown): PowerUnit {
     return v === 'W' || v === 'auto' ? v : 'kW';
 }
 
@@ -45,7 +49,7 @@ function normalizePowerUnit(v: unknown): PowerUnit {
  * and a locale-grouped "1.234 W" next to "1.2 kW" would read as the same number.
  * `auto` compares the rounded value, so 999.6 W shows "1.0 kW", not "1000 W".
  */
-function formatPower(w: number, unit: PowerUnit): string {
+export function formatPower(w: number, unit: PowerUnit): string {
     const rounded = Math.round(w);
     if (unit === 'W' || (unit === 'auto' && Math.abs(rounded) < 1000)) {
         return `${rounded} W`;
@@ -72,7 +76,29 @@ function fmtDuration(ns: number): string {
     return `${m}:${String(s % 60).padStart(2, '0')} min`;
 }
 
-function fmtSoc(v: number): string {
+/** Decimals of the measured charge levels (option `socDecimals`): 0–2, anything else is 0. */
+export function normalizeSocDecimals(v: unknown): number {
+    const n = Math.round(Number(v));
+    return Number.isFinite(n) ? Math.max(0, Math.min(2, n)) : 0;
+}
+
+// Same reason as PowerUnitContext: charge levels are printed in many small components.
+const SocDecimalsContext = createContext(0);
+
+/** Charge level without its unit – the layouts differ in "64%" and "64 %". */
+function useSocNum(): (v: number) => string {
+    const decimals = useContext(SocDecimalsContext);
+    const format = useGlobalSettingsStore((s) => s.numberFormat);
+    return useCallback((v: number) => formatNum(v, decimals, format), [decimals, format]);
+}
+
+function useFmtSoc(): (v: number) => string {
+    const socNum = useSocNum();
+    return useCallback((v: number) => `${socNum(v)}%`, [socNum]);
+}
+
+/** Charge limits are set in whole percent, so they never carry decimals. */
+function fmtLimitSoc(v: number): string {
     return `${Math.round(v)}%`;
 }
 
@@ -81,7 +107,7 @@ function fmtSoc(v: number): string {
 // only as JSON objects like {"power":-9.2,...}. Extract the numeric power from a
 // value that may be a plain number, a JSON object string, or a numeric string.
 // Since adapter 0.2.9 the JSON keys are capitalized (`Power`), so accept both.
-function parsePower(raw: unknown): number | null {
+export function parsePower(raw: unknown): number | null {
     if (raw == null) return null;
     if (typeof raw === 'number') return Number.isFinite(raw) ? raw : null;
     const str = String(raw).trim();
@@ -144,7 +170,7 @@ export interface EnergyInstance {
  * One query for all instances, filtered here: a query per candidate adapter would
  * be twenty round-trips for a list that is usually two entries long.
  */
-function useEnergyInstances(): EnergyInstance[] | null {
+export function useEnergyInstances(): EnergyInstance[] | null {
     const [instances, setInstances] = useState<EnergyInstance[] | null>(null);
 
     useEffect(() => {
@@ -191,7 +217,7 @@ function useEnergyInstances(): EnergyInstance[] | null {
  * type, because evcc keeps some values as JSON strings. One object-view range query
  * over the instance; the caller narrows it down to numbers for the scoring.
  */
-async function readInstanceObjects(instance: string): Promise<CandidateState[]> {
+export async function readInstanceObjects(instance: string): Promise<CandidateState[]> {
     const res = await getObjectViewDirect('state', `${instance}.`, `${instance}.${KEY_END}`);
     return (res.rows ?? [])
         .filter((row) => String(row.id ?? '').startsWith(`${instance}.`))
@@ -248,7 +274,7 @@ function usePowerFactor(id: string): number {
 }
 
 /** usePowerFactor for a list of datapoints (the energy bar's consumers), by id. */
-function usePowerFactors(ids: string[]): Record<string, number> {
+export function usePowerFactors(ids: string[]): Record<string, number> {
     const key = ids.join('\u0000');
     const [factors, setFactors] = useState<Record<string, number>>({});
     useEffect(() => {
@@ -279,7 +305,7 @@ function usePowerFactors(ids: string[]): Record<string, number> {
  * App.tsx writes into a scoped <style> — and the theme epoch is what tells us the
  * variables in the DOM have changed (see store/themeEpoch).
  */
-function useCssFontScale(node: HTMLElement | null): number {
+export function useCssFontScale(node: HTMLElement | null): number {
     const epoch = useThemeEpoch();
     const [scale, setScale] = useState(1);
 
@@ -613,6 +639,7 @@ function VertFlowArrow({
 function EnergyFlowRow({ site, showBattery, scale = 1 }: { site: SiteState; showBattery: boolean; scale?: number }) {
     const t = useT();
     const fmtKW = useFmtPower();
+    const fmtSoc = useFmtSoc();
     const hasSolar = site.pvPower > 10;
     const gridImport = site.gridPower > 10;
     const gridExport = site.gridPower < -10;
@@ -784,6 +811,7 @@ function EnergyFlowSVG({
 }) {
     const t = useT();
     const fmtKW = useFmtPower();
+    const fmtSoc = useFmtSoc();
     const hasSolar = site.pvPower > 10;
     const gridImport = site.gridPower > 10;
     const gridExport = site.gridPower < -10;
@@ -953,6 +981,7 @@ function EnergyFlowSVG({
 
 function CompactRow({ site, showBattery, scale = 1 }: { site: SiteState; showBattery: boolean; scale?: number }) {
     const fmtKW = useFmtPower();
+    const fmtSoc = useFmtSoc();
     const gridColor = site.gridPower > 0 ? '#ef4444' : site.gridPower < 0 ? '#10b981' : 'var(--text-secondary)';
     const battColor = site.batteryPower < 0 ? '#3b82f6' : '#f59e0b';
     const fs = 12 * scale;
@@ -986,6 +1015,7 @@ function CompactRow({ site, showBattery, scale = 1 }: { site: SiteState; showBat
 
 function BatteryView({ site, scale = 1 }: { site: SiteState; scale?: number }) {
     const fmtKW = useFmtPower();
+    const fmtSoc = useFmtSoc();
     const battCharge = site.batteryPower < -10;
     const battDisch = site.batteryPower > 10;
     const battColor = battCharge ? '#3b82f6' : battDisch ? '#f59e0b' : '#10b981';
@@ -1148,6 +1178,7 @@ function LoadpointCard({
     const t = useT();
     const { setState } = useIoBroker();
     const fmtKW = useFmtPower();
+    const fmtSoc = useFmtSoc();
 
     const [pendingMode, setPendingMode] = useState<string | null>(null);
     const [pendingAlways, setPendingAlways] = useState<boolean | null>(null);
@@ -1235,7 +1266,7 @@ function LoadpointCard({
                 </span>
                 {!isHeating && lp.vehicleSoc > 0 && (
                     <span style={{ color: accent }}>
-                        {fmtSoc(lp.vehicleSoc)}→{fmtSoc(lp.effectiveLimitSoc)}
+                        {fmtSoc(lp.vehicleSoc)}→{fmtLimitSoc(lp.effectiveLimitSoc)}
                     </span>
                 )}
                 {lp.charging && (
@@ -1336,7 +1367,7 @@ function LoadpointCard({
                                         style={{ background: '#6366f1', width: pendingDot, height: pendingDot }}
                                     />
                                 )}
-                                {fmtSoc(displayLimitSoc)}
+                                {fmtLimitSoc(displayLimitSoc)}
                             </button>
                             {lp.sessionSolarPercentage > 0 && (
                                 <span style={{ color: '#10b981' }}>· 🌿 {Math.round(lp.sessionSolarPercentage)}%</span>
@@ -1435,15 +1466,18 @@ function LoadpointCard({
 // ── EvccWidget ────────────────────────────────────────────────────────────────
 
 /**
- * The unit option is read here and handed to every formatter below through
- * PowerUnitContext; the real widget (EvccWidgetInner) sits underneath so it can
+ * The unit and the charge-level decimals are read here and handed to every formatter
+ * below through PowerUnitContext / SocDecimalsContext; the real widget (EvccWidgetInner) sits underneath so it can
  * use the hook for its own strings (the custom layout's `value` / `extraFields`).
  */
 export function EvccWidget(props: WidgetProps) {
     const unit = normalizePowerUnit(props.config.options?.powerUnit);
+    const socDecimals = normalizeSocDecimals(props.config.options?.socDecimals);
     return (
         <PowerUnitContext.Provider value={unit}>
-            <EvccWidgetInner {...props} />
+            <SocDecimalsContext.Provider value={socDecimals}>
+                <EvccWidgetInner {...props} />
+            </SocDecimalsContext.Provider>
         </PowerUnitContext.Provider>
     );
 }
@@ -1451,6 +1485,8 @@ export function EvccWidget(props: WidgetProps) {
 function EvccWidgetInner({ config }: WidgetProps) {
     const t = useT();
     const fmtKW = useFmtPower();
+    const fmtSoc = useFmtSoc();
+    const socNum = useSocNum();
     const { connected } = useIoBroker();
     const o = config.options ?? {};
     // `??`, not `||`: an EMPTY prefix is a deliberate state — the widget then runs
@@ -1525,6 +1561,9 @@ function EvccWidgetInner({ config }: WidgetProps) {
     const homePowerDp = (o.homePowerDatapoint as string) ?? '';
     const { value: pvManual } = useDatapoint(pvPowerDp);
     const { value: homeManual } = useDatapoint(homePowerDp);
+    // Does an evcc instance publish the house consumption? Decides below whether
+    // the widget has to work it out from the balance.
+    const { value: evccHomeRaw } = useDatapoint(prefix ? `${prefix}.status.homePower` : '');
     // Adapters publish W or kW as they please, so normalise by the datapoint's own
     // unit — without it a 4.2 kW reading renders as "0.00 kW" and the flow line
     // stays dead, which looks exactly like a wrong datapoint.
@@ -1551,8 +1590,10 @@ function EvccWidgetInner({ config }: WidgetProps) {
     const dataLpCount = Math.max(loadpointCount, detectedLpCount);
     const { site: rawSite, loadpoints } = useEvccData(prefix, dataLpCount);
 
-    // Metered consumers of the bar (smart plugs and the like), read only there.
-    const meterDefs = layout === 'bar' ? ((o.barConsumers as EvccBarConsumer[] | undefined) ?? []) : [];
+    // Metered consumers (smart plugs and the like): their own bracket in the bar,
+    // their own node in the rail diagram. The custom grid may hold either.
+    const usesConsumers = layout === 'bar' || layout === 'rail' || layout === 'custom';
+    const meterDefs = usesConsumers ? ((o.barConsumers as EvccBarConsumer[] | undefined) ?? []) : [];
     const meterRefs = meterDefs.map((c) => (c.datapoint ?? '').trim()).filter(Boolean);
     const meterStates = useTemplateStates(meterRefs);
     const meterFactors = usePowerFactors(meterRefs.map((ref) => splitDpRef(ref).id));
@@ -1568,7 +1609,7 @@ function EvccWidgetInner({ config }: WidgetProps) {
         }
     })();
 
-    const site: SiteState = {
+    const siteWithOverrides: SiteState = {
         ...rawSite,
         ...(pvPowerOverride != null ? { pvPower: pvPowerOverride } : {}),
         ...(homePowerOverride != null ? { homePower: homePowerOverride } : {}),
@@ -1585,6 +1626,26 @@ function EvccWidgetInner({ config }: WidgetProps) {
                       : {}),
               }),
     };
+
+    // Without evcc most sources have no house consumption of their own: a Shelly 3EM
+    // measures only the grid, an inverter only PV and battery. The house is then the
+    // balance — what comes from PV, grid and battery, minus what goes to the cars (#629).
+    // Only when no datapoint is set AND no evcc instance publishes homePower, so an
+    // evcc setup keeps evcc's own number.
+    const deriveHome =
+        !homePowerDp && !!(pvPowerDp || gridPowerDp || batteryPowerDp) && parsePower(evccHomeRaw) == null;
+    const site: SiteState = deriveHome
+        ? {
+              ...siteWithOverrides,
+              homePower: Math.max(
+                  0,
+                  (siteWithOverrides.pvPower || 0) +
+                      (siteWithOverrides.gridPower || 0) +
+                      (siteWithOverrides.batteryPower || 0) -
+                      loadpoints.reduce((n, lp) => n + Math.max(0, lp.chargePower || 0), 0),
+              ),
+          }
+        : siteWithOverrides;
 
     // ── shared header element ────────────────────────────────────────────────
     const headerIcon = Math.max(10, Math.round(((o.iconSize as number) || 20) * headerScale));
@@ -1701,9 +1762,94 @@ function EvccWidgetInner({ config }: WidgetProps) {
             showBattery={showBattery}
             consumers={barConsumers}
             fmt={fmtKW}
+            fmtSoc={socNum}
             scale={flowScale}
         />
     );
+    // ── Rail diagram (layout `rail`, custom cell `flow-rail`) ─────────────────
+    // Fixed arrangement: PV top, grid right, battery left, loadpoints and the
+    // metered consumers below. Loadpoints only with an evcc instance.
+    const battSocKnown = !!(effectiveBattDp || batteryJson) && Number.isFinite(site.batterySoc);
+    const railNodes: FlowNodeView[] = [
+        {
+            key: 'pv',
+            side: 'top',
+            label: t('evcc.solar'),
+            icon: 'pv',
+            power: Math.max(0, site.pvPower),
+            dir: 'in',
+            color: '#f59e0b',
+            lines: [],
+        },
+        {
+            key: 'grid',
+            side: 'right',
+            label: t('evcc.gridLabel'),
+            icon: 'grid',
+            power: Math.abs(site.gridPower),
+            dir: site.gridPower > 0 ? 'in' : site.gridPower < 0 ? 'out' : 'none',
+            color: site.gridPower < 0 ? '#10b981' : '#ef4444',
+            lines: [],
+        },
+        ...(showBattery
+            ? [
+                  {
+                      key: 'battery',
+                      side: 'left' as const,
+                      label: t('evcc.bar.battery'),
+                      icon: 'battery' as const,
+                      power: Math.abs(site.batteryPower),
+                      dir:
+                          site.batteryPower > 0
+                              ? ('in' as const)
+                              : site.batteryPower < 0
+                                ? ('out' as const)
+                                : ('none' as const),
+                      color: '#3b82f6',
+                      ring: battSocKnown ? site.batterySoc : null,
+                      lines: battSocKnown ? [`${socNum(site.batterySoc)} %`] : [],
+                  },
+              ]
+            : []),
+        ...(prefix
+            ? visLps.map(({ lp, idx }): FlowNodeView => {
+                  const socShown = !lp.featureHeating && lp.connected && lp.vehicleSoc > 0;
+                  return {
+                      key: `lp${idx + 1}`,
+                      side: 'bottom',
+                      label: lp.title || lp.vehicleTitle || t('evcc.loadpoint', { n: idx + 1 }),
+                      icon: lp.featureHeating ? 'heat' : 'car',
+                      power: Math.max(0, Number(lp.chargePower) || 0),
+                      dir: 'out',
+                      color: lp.featureHeating ? '#f97316' : '#6366f1',
+                      ring: socShown ? lp.vehicleSoc : null,
+                      lines: socShown ? [`${socNum(lp.vehicleSoc)} %`] : [],
+                  };
+              })
+            : []),
+        ...meterParts.map(
+            (p): FlowNodeView => ({
+                key: p.key,
+                side: 'bottom',
+                label: p.label,
+                icon: 'plug',
+                customIcon: p.customIcon,
+                power: p.w,
+                dir: 'out',
+                color: '#06b6d4',
+                lines: [],
+            }),
+        ),
+    ];
+    const railDiagram = (
+        <EnergyFlowDiagram
+            nodes={railNodes}
+            house={{ power: Math.max(0, site.homePower), lines: [] }}
+            fmt={fmtKW}
+            scale={flowScale}
+        />
+    );
+
     const tariffEl =
         site.tariffGrid > 0 ? (
             <div className="text-right shrink-0" style={{ color: 'var(--text-secondary)', fontSize: 10 * tariffScale }}>
@@ -1735,6 +1881,7 @@ function EvccWidgetInner({ config }: WidgetProps) {
                                 />
                             </div>
                         ),
+                        'flow-rail': <div className="w-full shrink-0">{railDiagram}</div>,
                         'energy-bar': <div className="w-full">{energyBar}</div>,
                         'compact-row': (
                             <div className="w-full">
@@ -1874,6 +2021,24 @@ function EvccWidgetInner({ config }: WidgetProps) {
         );
     }
 
+    if (layout === 'rail') {
+        return (
+            <div
+                ref={boxRef}
+                className="aura-widget-row aura-scroll flex flex-col h-full overflow-auto"
+                style={{ gap: 8 * lpScale }}
+            >
+                {headerEl}
+                <div className="shrink-0">{railDiagram}</div>
+                {prefix &&
+                    o.railLoadpointCards !== false &&
+                    visLps.map(({ lp, idx }) => (
+                        <LoadpointCard key={idx} lp={lp} idx={idx} prefix={prefix} compact={false} scale={lpScale} />
+                    ))}
+            </div>
+        );
+    }
+
     if (layout === 'flow') {
         return (
             <div
@@ -1928,7 +2093,7 @@ function EvccWidgetInner({ config }: WidgetProps) {
  * and rebuilds it on each keystroke — the field loses focus and only the first
  * character ever arrives.
  */
-function DpField({
+export function DpField({
     label,
     hint,
     optionKey,
@@ -1937,10 +2102,13 @@ function DpField({
     onChange,
     className,
     style,
+    presetFilter,
 }: {
     label: string;
     hint?: string;
     optionKey: string;
+    /** Preset filter for the picker, switchable off there (see DatapointPicker). */
+    presetFilter?: { label: string; test: (dp: DatapointEntry) => boolean };
     placeholder: string;
     value: string;
     onChange: (v: string | undefined) => void;
@@ -1976,6 +2144,7 @@ function DpField({
             {picking && (
                 <DatapointPicker
                     currentValue={value}
+                    presetFilter={presetFilter}
                     onSelect={(id) => {
                         onChange(id || undefined);
                         setPicking(false);
@@ -2178,11 +2347,14 @@ function BarConsumersEditor({
     value,
     onChange,
     siteDatapoints,
+    layout,
     inputCls,
     inputSty,
 }: {
     value: EvccBarConsumer[];
     onChange: (v: EvccBarConsumer[]) => void;
+    /** Current layout: inHome is read by the bar only, so it is greyed out in the rail diagram. */
+    layout: string;
     /** The site's own datapoints (PV, house, grid, battery): never offered for import. */
     siteDatapoints: string[];
     inputCls: string;
@@ -2251,18 +2423,20 @@ function BarConsumersEditor({
                             className={inputCls}
                             style={inputSty}
                         />
-                        <label
-                            className="flex items-center gap-2 text-[11px] cursor-pointer"
-                            style={{ color: 'var(--text-secondary)' }}
-                        >
-                            <input
-                                type="checkbox"
-                                className="aura-evcc-consumer-inhome"
-                                checked={inHome}
-                                onChange={(e) => patch(c.id, { inHome: e.target.checked ? undefined : false })}
-                            />
-                            {t('evcc.bar.consumerInHome')}
-                        </label>
+                        <Unavailable reason={layout === 'rail' ? t('evcc.bar.onlyBar') : null}>
+                            <label
+                                className="flex items-center gap-2 text-[11px] cursor-pointer"
+                                style={{ color: 'var(--text-secondary)' }}
+                            >
+                                <input
+                                    type="checkbox"
+                                    className="aura-evcc-consumer-inhome"
+                                    checked={inHome}
+                                    onChange={(e) => patch(c.id, { inHome: e.target.checked ? undefined : false })}
+                                />
+                                {t('evcc.bar.consumerInHome')}
+                            </label>
+                        </Unavailable>
                     </div>
                 );
             })}
@@ -2320,7 +2494,7 @@ function BarConsumersEditor({
  * The five datapoints for `instance`, as option values. evcc by its known paths,
  * everything else — and whatever evcc left open — by scoring what it publishes.
  */
-async function findDatapoints(instance: string): Promise<Partial<Record<EnergySlot, string>>> {
+export async function findDatapoints(instance: string): Promise<Partial<Record<EnergySlot, string>>> {
     const all = await readInstanceObjects(instance);
     const evcc = isEvccInstance(instance);
     const out: Partial<Record<EnergySlot, string>> = evcc
@@ -2424,8 +2598,12 @@ export function EvccConfig({
     const groupLps = o.barGroupLoadpoints !== false;
     const barConsumers = (o.barConsumers as EvccBarConsumer[] | undefined) ?? [];
     const [consumersOpen, setConsumersOpen] = useState(false);
+    const layoutName = config.layout ?? 'default';
+    const consumerLayout = layoutName === 'bar' || layoutName === 'rail' || layoutName === 'custom';
+    const lpCards = o.railLoadpointCards !== false;
 
     const powerUnit = normalizePowerUnit(o.powerUnit);
+    const socDecimals = normalizeSocDecimals(o.socDecimals);
     const autoScale = o.autoScale !== false;
     const sizeScale = (o.sizeScale as number) ?? 1;
     const headerScale = (o.headerScale as number) ?? 1;
@@ -2624,7 +2802,7 @@ export function EvccConfig({
                         />
                         <DpField
                             label={t('evcc.homePowerDp')}
-                            hint={t('evcc.unitWatt')}
+                            hint={t('evcc.homePowerDpHint')}
                             optionKey="homePowerDatapoint"
                             placeholder={t('cfg.cellEditor.eg', { example: 'shelly.0.em.power' })}
                             value={(o.homePowerDatapoint as string) ?? ''}
@@ -2713,25 +2891,26 @@ export function EvccConfig({
                             </button>
                         ))}
                     </div>
-                </SubGroup>
-                <SubGroup title={t('evcc.bar.section')}>
-                    <Unavailable reason={config.layout === 'bar' ? null : t('evcc.bar.onlyBar')} className="space-y-2">
-                        <div className="flex items-center justify-between gap-2">
+                    <Unavailable reason={layoutName === 'rail' ? null : t('evcc.rail.onlyRail')} className="mt-2">
+                        <div className="flex items-center justify-between gap-2 mt-2">
                             <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                                {t('evcc.bar.groupLoadpoints')}{' '}
-                                <span style={{ opacity: 0.6 }}>{t('evcc.bar.groupLoadpointsHint')}</span>
+                                {t('evcc.rail.loadpointCards')}
                             </label>
                             <button
-                                onClick={() => set({ barGroupLoadpoints: !groupLps })}
-                                className="aura-evcc-group-lps relative w-9 h-5 rounded-full transition-colors shrink-0"
-                                style={{ background: groupLps ? 'var(--accent)' : 'var(--app-border)' }}
+                                onClick={() => set({ railLoadpointCards: lpCards ? false : undefined })}
+                                className="aura-evcc-rail-lp-cards relative w-9 h-5 rounded-full transition-colors shrink-0"
+                                style={{ background: lpCards ? 'var(--accent)' : 'var(--app-border)' }}
                             >
                                 <span
                                     className="absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform"
-                                    style={{ left: groupLps ? '18px' : '2px' }}
+                                    style={{ left: lpCards ? '18px' : '2px' }}
                                 />
                             </button>
                         </div>
+                    </Unavailable>
+                </SubGroup>
+                <SubGroup title={t('evcc.bar.consumers')}>
+                    <Unavailable reason={consumerLayout ? null : t('evcc.bar.onlyBarRail')} className="space-y-2">
                         <button
                             type="button"
                             onClick={() => setConsumersOpen(true)}
@@ -2762,11 +2941,32 @@ export function EvccConfig({
                                 ]
                                     .filter((x): x is string => typeof x === 'string' && !!x)
                                     .map((x) => splitDpRef(x).id)}
+                                layout={layoutName}
                                 inputCls={inputCls}
                                 inputSty={inputSty}
                             />
                         </ConfigModal>
                     )}
+                </SubGroup>
+                <SubGroup title={t('evcc.bar.section')}>
+                    <Unavailable reason={layoutName === 'bar' ? null : t('evcc.bar.onlyBar')} className="space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                            <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                                {t('evcc.bar.groupLoadpoints')}{' '}
+                                <span style={{ opacity: 0.6 }}>{t('evcc.bar.groupLoadpointsHint')}</span>
+                            </label>
+                            <button
+                                onClick={() => set({ barGroupLoadpoints: !groupLps })}
+                                className="aura-evcc-group-lps relative w-9 h-5 rounded-full transition-colors shrink-0"
+                                style={{ background: groupLps ? 'var(--accent)' : 'var(--app-border)' }}
+                            >
+                                <span
+                                    className="absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform"
+                                    style={{ left: groupLps ? '18px' : '2px' }}
+                                />
+                            </button>
+                        </div>
+                    </Unavailable>
                 </SubGroup>
             </ConfigSection>
             <ConfigSection title={t('cfg.section.look')} sectionKey="look">
@@ -2784,6 +2984,22 @@ export function EvccConfig({
                             <option value="kW">kW</option>
                             <option value="W">W</option>
                             <option value="auto">{t('evcc.powerUnitAuto')}</option>
+                        </select>
+                    </div>
+
+                    <div className="mb-3">
+                        <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
+                            {t('evcc.socDecimals')} <span style={{ opacity: 0.6 }}>{t('evcc.socDecimalsHint')}</span>
+                        </label>
+                        <select
+                            value={socDecimals}
+                            onChange={(e) => set({ socDecimals: Number(e.target.value) || undefined })}
+                            className={`aura-evcc-soc-decimals ${inputCls}`}
+                            style={inputSty}
+                        >
+                            <option value={0}>0</option>
+                            <option value={1}>1</option>
+                            <option value={2}>2</option>
                         </select>
                     </div>
 

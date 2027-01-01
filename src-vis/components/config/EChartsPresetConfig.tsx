@@ -20,6 +20,7 @@ export function EChartsPresetConfig({ config, onConfigChange }: Props) {
     const presetId = (o.presetId as string) ?? '';
     const darkMode = (o.darkMode as boolean) ?? true;
     const baseUrl = (o.baseUrl as string) ?? '';
+    const keepAlive = (o.keepAlive as boolean) ?? false;
 
     const [presets, setPresets] = useState<string[]>([]);
     const [loading, setLoading] = useState(false);
@@ -126,6 +127,22 @@ export function EChartsPresetConfig({ config, onConfigChange }: Props) {
                     <span
                         className="absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform"
                         style={{ left: darkMode ? '18px' : '2px' }}
+                    />
+                </button>
+            </div>
+
+            <div className="flex items-center justify-between">
+                <label className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                    {t('wf.frame.iframe.keepAlive')}
+                </label>
+                <button
+                    onClick={() => set({ keepAlive: !keepAlive })}
+                    className="relative w-9 h-5 rounded-full transition-colors"
+                    style={{ background: keepAlive ? 'var(--accent)' : 'var(--app-border)' }}
+                >
+                    <span
+                        className="absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform"
+                        style={{ left: keepAlive ? '18px' : '2px' }}
                     />
                 </button>
             </div>

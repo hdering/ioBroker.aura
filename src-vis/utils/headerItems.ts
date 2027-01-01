@@ -14,7 +14,13 @@
  *
  * Pure logic, testable without a browser (tools/tests/header-items-logic.mjs).
  */
-import type { WidgetHeaderItem, WidgetHeaderSource, WidgetHeaderSlot, WidgetConfig } from '../types';
+import type {
+    WidgetHeaderButton,
+    WidgetHeaderItem,
+    WidgetHeaderSource,
+    WidgetHeaderSlot,
+    WidgetConfig,
+} from '../types';
 import type { TranslationKey } from '../i18n';
 import { extractTemplateDpRefs } from './htmlTemplate';
 import { computeListStats } from './listStats';
@@ -39,7 +45,7 @@ export const HEADER_SLOTS: readonly WidgetHeaderSlot[] = [
     'r2-right',
 ];
 export const DEFAULT_HEADER_SLOT: WidgetHeaderSlot = 'r1-right';
-const SOURCES: readonly WidgetHeaderSource[] = ['dp', 'widget', 'text', 'action'];
+const SOURCES: readonly WidgetHeaderSource[] = ['dp', 'widget', 'text', 'action', 'button'];
 
 /** The stored items, with anything malformed dropped and an unknown slot moved right. */
 export function headerItems(options: Record<string, unknown> | undefined): WidgetHeaderItem[] {
@@ -345,6 +351,8 @@ const STATUS_TEXT_VAR_RE = new RegExp(`\\{(?:(?:${STATUS_CATS.join('|')})_)?(?:h
 /** True when an item shows a status count (as widget value or text variable). */
 export function itemUsesStatus(item: WidgetHeaderItem): boolean {
     if (item.source === 'widget') return (item.widgetValue ?? '').startsWith('status:');
+    // "Alle aus" shows only while lights are on — it reads the light count.
+    if (item.source === 'button') return item.button === 'lightsOff';
     if (item.source === 'text') return STATUS_TEXT_VAR_RE.test(item.text ?? '');
     return false;
 }
@@ -362,7 +370,7 @@ export const statusSeverityKey = (cat?: StatusCat) => (cat ? `status:${cat}:seve
  */
 export function statusSeverityFor(item: WidgetHeaderItem): string | null {
     if (item.source === 'widget') {
-        const m = /^status:(?:([a-z]+):)?hints$/.exec(item.widgetValue ?? '');
+        const m = /^status:(?:([a-z]+):)?(?:hints|summary)$/.exec(item.widgetValue ?? '');
         if (!m) return null;
         return m[1] ? statusSeverityKey(m[1] as StatusCat) : statusSeverityKey();
     }
@@ -386,6 +394,82 @@ export function headerShowsStatusHints(options: Record<string, unknown> | undefi
             ((i.source === 'widget' && i.widgetValue === statusKey('hints')) ||
                 (i.source === 'text' && HINTS_TEXT_VAR_RE.test(i.text ?? ''))),
     );
+}
+
+// ── Status overview, layout "Spalten" ───────────────────────────────────────
+// The short texts per category ("5 Lichter an", "2 offen") and the "Alle aus" button
+// are ordinary header items: the user moves, restyles or deletes them in the header
+// editor. The layout gets them once — on choosing it, or from the load migration for
+// widgets stored with it — and the marker keeps deleted ones from coming back.
+
+export const STATUS_COLUMNS_SEEDED = 'statusColumnsSeeded';
+
+/** Short text of a category: 'status:light:summary' → "5 Lichter an"; nothing at 0. */
+export const statusSummaryKey = (cat: StatusCat) => `status:${cat}:summary`;
+/** Key of the "Alle aus" handler the status overview body offers (store/widgetActionsStore). */
+export const STATUS_LIGHTS_OFF = 'status:light:allOff';
+
+/** The buttons a widget offers to its header (source 'button'). */
+export function headerButtonOptions(config: WidgetConfig): WidgetHeaderButton[] {
+    return config.type === 'statusoverview' && config.layout === 'columns' && statusCats(config).includes('light')
+        ? ['lightsOff']
+        : [];
+}
+
+const SUMMARY_RE = new RegExp(`^status:(${STATUS_CATS.join('|')}):summary$`);
+
+/** The category of a short-text widget value, or null. */
+export function statusSummaryCat(widgetValue: string | undefined): StatusCat | null {
+    const m = SUMMARY_RE.exec(widgetValue ?? '');
+    return m ? (m[1] as StatusCat) : null;
+}
+
+/** One short text per enabled category, then the lights-off button — all on the right of row 1. */
+export function statusColumnsItems(config: WidgetConfig, existing: WidgetHeaderItem[] = []): WidgetHeaderItem[] {
+    const taken = new Set(existing.map((i) => i.id));
+    const freeId = (base: string) => {
+        let id = base;
+        for (let n = 2; taken.has(id); n++) id = `${base}-${n}`;
+        taken.add(id);
+        return id;
+    };
+    const cats = statusCats(config);
+    const out: WidgetHeaderItem[] = cats.map((c) => ({
+        id: freeId(`hi-status-${c}`),
+        source: 'widget',
+        widgetValue: statusSummaryKey(c),
+        slot: 'r1-right',
+        chip: true,
+    }));
+    if (cats.includes('light')) {
+        out.push({
+            id: freeId('hi-status-lights-off'),
+            source: 'button',
+            button: 'lightsOff',
+            slot: 'r1-right',
+        });
+    }
+    return out;
+}
+
+/**
+ * A status overview in layout "Spalten" that never got its header items gets them
+ * (and the marker). Every other widget comes back unchanged (same object).
+ */
+export function withStatusColumnsItems<T extends Pick<WidgetConfig, 'type' | 'layout' | 'options'>>(w: T): T {
+    if (w.type !== 'statusoverview' || w.layout !== 'columns') return w;
+    const o = w.options ?? {};
+    if (o[STATUS_COLUMNS_SEEDED] === true) return w;
+    const stored = headerItems(o);
+    const raw = Array.isArray(o.headerItems) ? (o.headerItems as unknown[]) : [];
+    return {
+        ...w,
+        options: {
+            ...o,
+            headerItems: [...raw, ...statusColumnsItems(w as unknown as WidgetConfig, stored)],
+            [STATUS_COLUMNS_SEEDED]: true,
+        },
+    };
 }
 
 /** Text of a 'widget' item showing a status count — '' while the widget has published nothing. */
@@ -415,6 +499,7 @@ export function widgetValueOptions(config: WidgetConfig): WidgetValueOption[] {
         for (const c of statusCats(config)) {
             out.push({ key: statusKey('hints', c), labelKey: `hdr.val.status.${c}.hints` as TranslationKey });
             out.push({ key: statusKey('devices', c), labelKey: `hdr.val.status.${c}.devices` as TranslationKey });
+            out.push({ key: statusSummaryKey(c), labelKey: `hdr.val.status.${c}.summary` as TranslationKey });
         }
     }
     if (config.type === 'timer') {
@@ -463,11 +548,11 @@ export function itemUsesTimer(item: WidgetHeaderItem): boolean {
     return false;
 }
 
-/** The datapoints the time-switch values read: every target plus lastRun / nextRun. */
+/** The datapoints the time-switch values read: every target plus lastRun / lastSkip / nextRun. */
 export function timerHeaderRefs(config: Pick<WidgetConfig, 'type' | 'options'>, ns: string): string[] {
     if (config.type !== 'timer') return [];
-    const { lastRunId, nextRunId } = timerRunIds(config.options, ns);
-    return [...timerTargets(config.options), lastRunId, nextRunId].filter(Boolean);
+    const { lastRunId, lastSkipId, nextRunId } = timerRunIds(config.options, ns);
+    return [...timerTargets(config.options), lastRunId, lastSkipId, nextRunId].filter(Boolean);
 }
 
 /** True when an item reads the widget's own datapoint. */

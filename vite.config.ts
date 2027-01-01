@@ -107,6 +107,16 @@ function ioBrokerDevPlugin(): Plugin {
           tag: 'script',
           children: `window.__auraDevProxyTarget=${JSON.stringify(proxyTarget)};`,
           injectTo: 'head',
+        }, {
+          // Web adapter with authentication: without a session every request is
+          // redirected to its login page, and the socket just closes. Go there
+          // and come back to the same page. Automated browsers stay where they are.
+          tag: 'script',
+          children: `if(!navigator.webdriver&&!/[?&]shot=1/.test(location.href))
+fetch('/socket.io/?authcheck=1',{redirect:'manual',cache:'no-store'}).then(function(r){
+if(r.type==='opaqueredirect')location.replace('/login/index.html?href='+encodeURIComponent(location.pathname+location.search+location.hash));
+}).catch(function(){});`,
+          injectTo: 'head',
         }],
       };
     },
@@ -396,6 +406,22 @@ export default defineConfig({
         ws: true,
         changeOrigin: true,
         secure: false,
+      },
+      // Login page of a web adapter with authentication switched on. The socket
+      // answers „reauthenticate“ without a session, and that session has to be a
+      // cookie of the dev server's own origin (transformIndexHtml above sends the browser here).
+      // Cookies ignore the port, so one login covers every dev server on localhost.
+      // „Secure“ is dropped, the dev server speaks plain http.
+      '^/(login|logout|oauth)(/|\\?|$)': {
+        target: proxyTarget,
+        changeOrigin: true,
+        secure: false,
+        configure: (proxy) => {
+          proxy.on('proxyRes', (res) => {
+            const cookies = res.headers['set-cookie'];
+            if (cookies) res.headers['set-cookie'] = cookies.map((c) => c.replace(/;\s*secure/gi, ''));
+          });
+        },
       },
       // The server-side security API. Without this, /api/aura fell into vite's
       // SPA fallback — index.html with status 200, which the login page read as

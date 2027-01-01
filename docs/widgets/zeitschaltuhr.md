@@ -57,7 +57,8 @@ Frei plaziert in einer Zellenmatrix. Verfügbare Komponenten: `icon`, `master`, 
 | `showIcon` | `true` | Statussymbol anzeigen |
 | `showMasterSwitch` | `true` | Master-Schalter anzeigen |
 | `showEvents` | `true` | Ereignisliste anzeigen |
-| `showAddButton` | `true` | „+ Ereignis"-Button anzeigen |
+| `showAddButton` | `true` | „+ Ereignis"-Button anzeigen; bei leerer Ereignisliste immer sichtbar |
+| `autoHeight` | `false` | [Höhe an Inhalt anpassen](../einstellungen/editor#hohe-an-inhalt-anpassen) — nicht im Layout Custom |
 | `showTargetState` | `true` | aktueller Wert des Ziel-DPs im Kopf — siehe [Schaltanzeige](#schaltanzeige) |
 | `showLastRun` | `true` | letzte Schaltung in der Statuszeile + Haken am Ereignis |
 | `showNextRun` | `true` | nächste Schaltung in der Statuszeile + Pfeil am Ereignis |
@@ -71,12 +72,18 @@ Frei plaziert in einer Zellenmatrix. Verfügbare Komponenten: `icon`, `master`, 
 | Option | Standard | |
 | --- | --- | --- |
 | `targetDp` | — | Ziel-DP — ohne Ziel-DP feuert nichts |
-| `extraTargetDps` | — | Weitere Ziel-DPs („+ Weiterer Datenpunkt“), bekommen denselben Wert — z. B. mehrere Thermostate |
+| `extraTargetDps` | — | Weitere Ziel-DPs („+ Weiterer Datenpunkt“), bekommen denselben Wert — z. B. mehrere Thermostate — oder eigene (`extraTargetValues`) |
 | `extraTargetDelays` | — | Verzögerung je weiterem Ziel-DP in ms nach dem Auslösen (Feld „+ s“, Knopf „staffeln“) — z. B. Rollläden nacheinander anlaufen lassen; Ausschalten der Uhr verwirft offene Schaltungen |
-| `value` | `true` | Wert beim Auslösen |
+| `offValue` | Gegenteil von `value` | **Bei Aus** des ersten DP: Wert am Ende eines Zeitraums, z. B. Thermostat `21` / `17` |
+| `extraTargetValues` | — | Eigene Werte je weiterem Ziel-DP (**Bei Ein** / **Bei Aus**), z. B. Schalter `true` + Helligkeit `5` / `0`. Aus = `offValue`, `false`, `0` oder leer, auch am Ende eines Zeitraums; leeres Feld = gleicher Wert wie `targetDp` |
+| `value` | `true` | **Bei Ein**: Wert beim Auslösen — genau ein Wert, `true / 5` ginge als Text an alle Ziele |
+| `allowEventValue` | `false` | Anwender setzt pro Ereignis einen eigenen Wert — siehe [Wert pro Ereignis](#wert-pro-ereignis) |
+| `eventValues` | — | **Werte zur Auswahl** („Werte festlegen…“): Wert · Beschriftung · Icon · Farbe; „Aus Datenpunkt übernehmen“ liest `common.states` |
+| `eventValues[].extraValues` | — | Eigener Wert je weiterem Ziel-DP, Eintrag aufklappen — siehe [Mehrere Datenpunkte](#mehrere-datenpunkte) |
+| `eventValueFree` | `false` | Zusätzlich freie Eingabe neben der Liste |
 | `reapplyOnStart` | `false` | Beim Adapterstart den Wert schreiben, der laut Plan gerade gilt — siehe [Plan erneut anwenden](#plan-erneut-anwenden) |
 
-Beim Auslöser-Typ **Zeitraum** schreibt der Scheduler am Ende den invertierten Wert (`true → false`, `42 → 0`, sonst leerer String).
+Beim Auslöser-Typ **Zeitraum** schreibt der Scheduler am Ende `offValue`, ohne Vorgabe den invertierten Wert (`true → false`, `42 → 0`, sonst leerer String).
 
 ### Ansage
 
@@ -86,6 +93,8 @@ Ein Ereignis kann beim Auslösen etwas ansagen — z. B. täglich 7:00 „Die M�
 | --- | --- | --- |
 | `allowEventAnnounce` | `false` | Feld **Ansage** im Ereignis-Editor; die Zeitschaltuhr läuft dann auch ohne `targetDp` |
 | `announceTarget` | `device` | `device` = auf dem Gerät, auf dem das Ereignis gespeichert wurde · `all` = alle Geräte |
+| `announceOutputs` | – | **Ausgabe an Datenpunkte**: Text zusätzlich in Datenpunkte schreiben, z. B. Alexa, SayIt, Sonos — siehe unten |
+| `announceNoDevices` | `false` | Nur an die Datenpunkte, kein Aura-Gerät sagt an |
 
 | Ansage | |
 | --- | --- |
@@ -93,6 +102,80 @@ Ein Ereignis kann beim Auslösen etwas ansagen — z. B. täglich 7:00 „Die M�
 | Zeitraum | nur am Anfang |
 | mit `targetDp` | Wert schreiben **und** ansagen |
 | in der Liste | 📢-Symbol am Ereignis |
+
+#### Auf Alexa, SayIt oder Sonos
+
+**Ausgabe an Datenpunkte** im Widget-Editor, wie in **Admin → Ansagen**: Der fertige Text wird in jeden eingetragenen Datenpunkt geschrieben (ohne ack).
+
+**Lautsprecher suchen** listet alle gefundenen Alexa-Geräte (mit Namen aus der Alexa-App), Sonos-Lautsprecher, SayIt-Instanzen und jeden anderen beschreibbaren Datenpunkt mit Rolle `media.tts`. Antippen fügt ihn hinzu, nochmal antippen entfernt ihn. Ein freier Datenpunkt geht weiterhin über **Datenpunkt hinzufügen**.
+
+| Ziel | Datenpunkt |
+| --- | --- |
+| Alexa | `alexa2.0.Echo-Devices.<Seriennummer>.Commands.speak` |
+| SayIt | `sayit.0.tts.text` |
+| Sonos | `sonos.0.root.<IP>.tts` — bekommt eine MP3 der Online-Stimme, siehe [Sprachausgabe](../anleitungen/sprachausgabe) |
+
+| | |
+| --- | --- |
+| Lautstärke je Datenpunkt | `40` → `40;Text`; leer = nur der Text |
+| Nur an die Datenpunkte | `announceNoDevices` — „Ansage auf“ wirkt dann nicht |
+| Einstellbar | nur im Widget-Editor, für alle Ereignisse der Uhr gleich |
+
+### Bedingungen
+
+| Option | Standard | |
+| --- | --- | --- |
+| `allowEventConditions` | `false` | Abschnitt **Nur ausführen, wenn …** im Ereignis-Editor — Datenpunkt, Vergleich, UND/ODER, Klammern |
+
+| Fall | Verhalten |
+| --- | --- |
+| Bedingung erfüllt | Ereignis schaltet |
+| nicht erfüllt / Datenpunkt ohne Wert | Ereignis entfällt — „übersprungen – Bedingung nicht erfüllt“ |
+| Zeitraum | geprüft am Anfang; entfällt der Anfang, entfällt auch das Ende |
+| `Unverändert seit` 10 min | letzte Wertänderung des Datenpunkts ist mindestens 10 Minuten her |
+| `Geändert vor max.` 10 min | letzte Wertänderung ist höchstens 10 Minuten her |
+| Liste / nächste Schaltung | Filter-Symbol · „nur wenn Bedingung erfüllt“ |
+
+**Nachholen** (im Ereignis-Editor unter der Bedingung):
+
+| Einstellung | Verhalten |
+| --- | --- |
+| Nicht nachholen | Standard — entfällt |
+| Für eine Dauer | wartet N Minuten (Standard 60) und schaltet, sobald die Bedingung erfüllt ist |
+| Bis Uhrzeit | wartet bis zur nächsten angegebenen Uhrzeit, z. B. Sonnenuntergang → `23:00` |
+| Häufigkeit | einmal je Ereignis — für „immer wieder“ siehe **Nicht zurückschalten** |
+| Grenze | höchstens bis zur nächsten Schaltung der Uhr bzw. zum Ende des Zeitraums |
+| Anzeige | „wartet auf Bedingung bis 23:00“ ⏳ · danach „nachgeholt“ |
+| Ende | Pause, Ausschalten, Feiertags-/Urlaubswert oder Bearbeiten des Ereignisses beenden das Warten |
+
+Beispiel „Licht aus, wenn 10 Minuten keine Bewegung war“ — Ereignis `23:00`, Wert `false`:
+
+| | |
+| --- | --- |
+| WENN | Bewegungsmelder `Ist inaktiv` |
+| UND | Bewegungsmelder `Unverändert seit` `10` min |
+| Nachholen | Bis Uhrzeit, z. B. `06:00` |
+
+**Während des Zeitraums der Bedingung folgen** (nur Zeitraum):
+
+| Fall | Verhalten |
+| --- | --- |
+| Bedingung fällt im Zeitraum weg | Endwert wird geschrieben — „Bedingung geändert“ |
+| wieder erfüllt | Startwert wird geschrieben |
+| Ende des Zeitraums | schaltet nur zurück, was noch an ist |
+| Plan erneut anwenden | schreibt Start- oder Endwert je nach Bedingung |
+| **Nicht zurückschalten** | schaltet jedes Mal, wenn die Bedingung erfüllt wird; bei Wegfall und am Ende passiert nichts |
+
+Beispiel „vergessenes Licht den ganzen Tag über ausschalten“ — Auslöser **Täglich** `00:00` bis `00:00`, Wert **Aus**:
+
+| | |
+| --- | --- |
+| WENN | Licht `Ist aktiv` |
+| UND | Bewegungsmelder `Ist inaktiv` |
+| UND | Bewegungsmelder `Unverändert seit` `2` min |
+| UND | Licht `Unverändert seit` `2` min |
+| Während des Zeitraums der Bedingung folgen | an |
+| Nicht zurückschalten | an |
 
 ### In Popup-Ansicht oder Gerätekarte
 
@@ -212,7 +295,37 @@ Tipp auf einen Eintrag oder den **+ Ereignis**-Button öffnet das Modal. Schlie�
 | Zeit | `hour`, `minute` | tagesaktuell, kombiniert mit Wochentagen |
 | Astro | `event`, `offsetMin` | `sunrise` · `sunset` · `dawn` · `dusk` · `solarNoon` mit Offset in Minuten |
 | Einmalig | `iso` | feuert genau einmal, danach automatisch deaktiviert |
-| Zeitraum | `fromIso`, `toIso` | feuert am Start und am Ende (invertiert) |
+| Zeitraum | `fromIso`, `toIso` | feuert am Start und am Ende (`offValue` bzw. invertiert) |
+
+### Wert pro Ereignis
+
+Nur mit `allowEventValue`. Leer = `value`.
+
+| Ziel-DP / Einstellung | Auswahl im Editor |
+| --- | --- |
+| `eventValues` gesetzt | genau diese Werte als Knöpfe; mit `eventValueFree` zusätzlich ein Eingabefeld |
+| `boolean` | Ein · Aus |
+| mit `common.states` | die Zustände als Knöpfe + Eingabefeld |
+| `number` | Zahlenfeld mit Einheit, `min`/`max`/`step` |
+| sonst | Ein · Aus + Textfeld |
+
+Mit `eventValues` ohne `eventValueFree` schreibt der Adapter nur gelistete Werte; ein anderer Ereigniswert fällt auf `value` zurück. Die Ereignisliste zeigt Beschriftung, Icon und Farbe des Werts.
+
+#### Mehrere Datenpunkte
+
+Mit weiteren Ziel-DPs lässt sich jeder Eintrag unter **Werte zur Auswahl** aufklappen: ein Feld je Datenpunkt, z. B. Schalter + Helligkeit:
+
+| Eintrag | `…STATE` | `…brightness` |
+| --- | --- | --- |
+| Gedimmt | `true` | `10` |
+| Hell | `true` | `60` |
+| Aus | `false` | leer → `0` |
+
+| Fall | geschrieben wird |
+| --- | --- |
+| Feld leer | **Bei Ein** bzw. **Bei Aus** des Datenpunkts |
+| Ende eines Zeitraums | immer **Bei Aus** |
+| Eintrag geändert | gilt für alle Ereignisse, die ihn gewählt haben |
 
 ### Wochentage
 
@@ -232,6 +345,8 @@ Sieben Toggle-Chips (Mo–So) bei Zeit- und Astro-Auslösern. Kein Wochentag aus
 
 Der Backend-Scheduler läuft im `iobroker.aura`-Adapter-Prozess. Tick-Intervall ist in den Instanz-Einstellungen einstellbar (`timerTickSeconds`, 5–600 s, Standard 30 s). Jeder Tick prüft alle Ereignisse aller Timer-Widgets gegen das aktuelle Tick-Fenster und schreibt fällige Werte mit `ack=false`.
 
+Uhrzeiten rechnet der Scheduler in der Zeitzone aus den Instanz-Einstellungen (`timeZone`, z. B. `Europe/Berlin`; leer = Zeitzone des Servers, in Docker oft UTC). Die aktive Zeitzone steht in `aura.0.info.timeZone`. Weicht sie von der des Geräts ab, zeigt der Ereignis-Dialog einen Hinweis mit Knopf zum Übernehmen (die Instanz startet neu).
+
 Logzeilen im Adapter:
 
 ```
@@ -247,7 +362,7 @@ Logzeilen im Adapter:
 | Situation | geschrieben wird |
 | --- | --- |
 | Ausnahme aktiv | `holidaysValue` / `vacationValue` |
-| sonst | Wert des zuletzt fälligen Ereignisses (bis 7 Tage zurück); Zeitraum-Ende = invertierter Wert |
+| sonst | Wert des zuletzt fälligen Ereignisses (bis 7 Tage zurück); Zeitraum-Ende = `offValue` bzw. invertierter Wert |
 | Timer aus (Master) | nichts |
 | kein fälliges Ereignis | nichts |
 

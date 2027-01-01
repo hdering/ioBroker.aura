@@ -115,6 +115,26 @@ export function bucketAxisMax(dataMin: number, dataMax: number, lastBucket: numb
     return Math.max(dataMax + pad - bucketBandMs(bucket) / 2, lastBucket);
 }
 
+/**
+ * `xAxis.max` for a bucketed chart framed to a fixed window, e.g. a period picked in the calendar
+ * (issue #1142). The window ends where the NEXT bucket begins, so taken as is the axis labelled a
+ * day after the period and left it empty: 22.–28. ran on to an empty 29.
+ *
+ * `lastBucket` is the start of the window's last bucket. With nothing but bucket bars the axis ends
+ * there (echarts adds the half band the bar needs, see `bucketAxisMax`). `toEnd` is for a chart that
+ * also draws something through the whole last bucket — a curve, the now line: then the axis ends
+ * exactly at the window end, the reserve taken off when there are bars (`hasBars`) to cause one.
+ */
+export function framedBucketMax(
+    end: number,
+    lastBucket: number,
+    bucket: ChartBucket,
+    { toEnd, hasBars }: { toEnd: boolean; hasBars: boolean },
+): number {
+    if (!toEnd) return lastBucket;
+    return hasBars ? Math.max(end - bucketBandMs(bucket) / 2, lastBucket) : end;
+}
+
 /** `Q1 2026` — the same in every language the frontend speaks. */
 function quarterLabel(d: Date): string {
     return `Q${Math.floor(d.getMonth() / 3) + 1} ${d.getFullYear()}`;

@@ -1304,7 +1304,7 @@ Praxis als Fehlauskunft gemeldet worden. Der Messstand kann sie jetzt
 
 - **weather**: die Vorhersage wird über `page.route` aus einer festen Antwort
   bedient (über das echte open-meteo hingen die Zeilenhöhen am Netz und am
-  Wetter). Gemessen: 92 px + 17 px je Vorhersagetag, Layout „card“ genauso;
+  Wetter). Gemessen: 88 px + 16 px je Vorhersagetag, Layout „card“ und „effects“ genauso;
   `forecastDays` liest `itemCount` direkt aus den Optionen (Standard 5), also
   braucht niemand `items=N`.
 - **statusoverview**: seine Zeilen kommen aus der Datenpunkt-Erkennung, nicht aus
@@ -1971,6 +1971,18 @@ jedes Tabs bis zum unteren Rand (nie stauchen, `fluidMaxScale` deckelt).
 px-Höhen dann ein Minimum sind; das Zeilenbudget (`maxRows`) bleibt gültig, weil
 `fill` nie staucht.
 
+**Ein Tab für sich (#1147).** `gridFill` am Tab (`aura_update_node`, kind `tab`) schlägt
+die Einstellungen des Bereichs: `true` = der eigene Inhalt ist 100 % der Breite und Höhe,
+ohne `fluidMaxScale`; `false` = festes Raster; `null` = wie Bereich. `hostOf()` reicht den
+Tab an `designCanvas()` durch, das `tabFill` meldet; `aura_dashboard` nennt den Wert am Tab.
+
+**Zentriertes Raster (#1104).** `gridCenter: true` (3-stufig) setzt ein Raster, das
+schmaler als das Fenster ist, im Frontend mittig statt links — das feste Raster auf
+genau seine belegten Spalten, das fluid-Raster nur, wenn `fluidMaxScale` es deckelt.
+Ein schmaleres Fenster scrollt wie bisher, der Editor bleibt links. An Spalten,
+Entwurfsbreite und Messung ändert sich nichts; `effectiveSettings()` reicht den
+Wert nur durch.
+
 **Die Zeile, die ein Bereich nur vorläufig hat.** Aus der Praxis gemeldet: ein
 Bereich mit **einem** Tab wurde auf „endet auf Zeile 42 von 42" gebaut — und jeder
 Tab darin ging kaputt, sobald jemand einen zweiten anlegte. Die Tab-Leiste
@@ -2318,7 +2330,7 @@ Stelle, an der ein Modell die Felder/Komponenten eines Widgets für das Raster s
 | --- | --- |
 | Kreismenü | Komponente `circle-menu` bei Thermostat, Rollladen, Auswahlfeld und Raumklima (`targetControl`); Preset von `layout: 'circle'` = diese Zelle (`customGridPresets/circle.ts`) |
 | Freies Kreismenü | Zelle `select` mit `selectDisplay: 'circle'`, optional `circleStep` + `min`/`max`; Rezept `zelle-kreismenue` |
-| Diagramm | Zellentyp `widget`: Spiegel eines Diagramm-Widgets über `embedWidgetId` (chart/echart/echartsPreset) aus Tabs oder Popup-Ansichten (Popup = Vorlage, `{{dp}}` bleibt leer); Rendering über `EmbeddedWidget` (wie das Spiegel-Widget). Selbst-Spiegel und gegenseitige Spiegel zeigen einen Hinweis (`MirrorChainContext`), `aura_validate` warnt beim Selbst-Spiegel |
+| Diagramm | Zellentyp `widget`: Spiegel eines Diagramm-Widgets über `embedWidgetId` (chart/echart/echartsPreset) aus Tabs oder Popup-Ansichten (Popup = Vorlage, `{{dp}}` bleibt leer); Rendering über `EmbeddedWidget` (wie das Spiegel-Widget). Selbst-Spiegel und gegenseitige Spiegel zeigen einen Hinweis (`MirrorChainContext`), `aura_validate` warnt beim Selbst-Spiegel. `chartSource: 'own'` (#1098): eigener Verlauf von `chartDp` bzw. dem Haupt-DP (`CellChart`, recharts lazy), Einstellungen `chartRange/chartStyle/chartColor/chartYAxis/chartXAxis/chartGrid`; `historyReads` prüft, ob der DP geloggt ist. Rezept `geraet-mit-eigenem-verlauf` |
 | Eigenes Diagramm | echart im Layout `custom`: Komponente `chart` = die Diagrammfläche samt Chips und Blätterleiste, ohne Titel/Icon (`EChartWidget` rendert dafür `EChartBody` mit Layout default) |
 | Komponenten-Schlüssel | `utils/customGridComponents.ts` (Editor-Auswahl) → Schema `widgets.<typ>.customGridComponents` (+ Schlüssel aus `customFromLayout`); `aura_validate` warnt bei unbekanntem `componentKey` |
 | Raumklima | `targetControl`, `minTemp`/`maxTemp`/`step`/`presets`; Rezepte `raumklima-soll`, `geraet-mit-verlauf`; Metrik-Modifier `targetControl` |

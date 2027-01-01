@@ -31,7 +31,18 @@ const LAYOUTS: Record<string, WidgetLayout[]> = {
     camera: ['minimal', 'default', 'custom'],
     fill: ['default', 'battery', 'bar', 'segments', 'wave'],
     trashSchedule: ['default', 'list', 'compact'],
-    statusoverview: ['default', 'compact', 'table', 'twoline', 'card', 'minimal', 'count', 'history'],
+    statusoverview: [
+        'default',
+        'compact',
+        'table',
+        'twoline',
+        'columns',
+        'card',
+        'minimal',
+        'count',
+        'figure',
+        'history',
+    ],
     messages: ['default', 'count'],
     chart: ['default', 'card'],
     // Both draw their own canvas — `card`/`compact`/`minimal` were never read.
@@ -43,17 +54,24 @@ const LAYOUTS: Record<string, WidgetLayout[]> = {
     slider: ['default', 'custom'],
     thermostat: ['default', 'compact', 'minimal', 'dial', 'circle', 'custom'],
     enum: ['default', 'compact', 'minimal', 'card', 'circle', 'custom'],
-    evcc: ['default', 'compact', 'flow', 'bar', 'battery', 'production', 'consumption', 'loadpoints', 'custom'],
+    // Energy flow: the arrangement lives in the nodes' sides. `default` = power (Stromfluss),
+    // `water` = the same nodes as pipes with flow rates (Wasserfluss).
+    energyflow: ['default', 'water'],
+    evcc: ['default', 'compact', 'flow', 'rail', 'bar', 'battery', 'production', 'consumption', 'loadpoints', 'custom'],
     light: ['light-all', 'light-brightness', 'light-color', 'light-temperature', 'custom'],
     switch: ['default', 'card', 'compact', 'custom'],
     dimmer: ['default', 'compact', 'minimal', 'custom'],
     shutter: ['default', 'compact', 'minimal', 'circle', 'custom'],
     clock: ['default', 'card', 'minimal', 'custom'],
-    weather: ['default', 'compact', 'minimal', 'custom'],
+    // Prognose-Text and Kennzahlen (#1089): the same place, the hourly forecast as text / figures.
+    // Effekte: the default content on an animated sky that follows the weather.
+    weather: ['default', 'effects', 'compact', 'minimal', 'outlook', 'stats', 'custom'],
     timer: ['default', 'compact', 'custom'],
     countdown: ['default', 'compact', 'custom'],
     // Same scenes, drawn as a list (default) or as tiles (card).
     scenes: ['default', 'card'],
+    // Schaltzentrale (#1096): one list, no layout choice.
+    automation: ['default'],
     // One layout, no choice: the widget ignores `layout` entirely.
     gauge: ['default'],
     // Viewer (#1044): the same folder browsed by hand - arrows, counter, video controls.
@@ -75,10 +93,12 @@ const LAYOUTS: Record<string, WidgetLayout[]> = {
     adapterlogs: ['default'],
     loadtimes: ['default'],
     alarm: ['default'],
-    // Door lock (#1092): state + action buttons, or one row with icon buttons.
-    lock: ['default', 'compact'],
+    // Door lock (#1092): state + action buttons, big centred state symbol (card), or one row with icon buttons.
+    lock: ['default', 'card', 'compact'],
     map: ['default'],
     energiebilanz: ['default'],
+    // Payback (#1093): bar + amount + date, a card with energy and return, or one row.
+    payback: ['default', 'card', 'compact', 'dial', 'history', 'minimal'],
     iframe: ['default'],
     jsontable: ['default'],
     historytable: ['default'],
@@ -133,6 +153,8 @@ const LABEL_TEXT: Partial<Record<WidgetLayout, TranslationKey>> = {
     segments: 'widgetLayouts.segments',
     wave: 'widgetLayouts.wave',
     twoline: 'widgetLayouts.twoline',
+    columns: 'widgetLayouts.columns',
+    figure: 'widgetLayouts.figure',
     table: 'widgetLayouts.table',
     history: 'widgetLayouts.history',
 };
@@ -140,8 +162,9 @@ const LABEL_TEXT: Partial<Record<WidgetLayout, TranslationKey>> = {
 /** The same layout means something else per widget, so the label does too. */
 const LABEL_PER_TYPE: Record<string, Partial<Record<WidgetLayout, TranslationKey>>> = {
     fill: { default: 'widgetLayouts.fillTank', battery: 'widgetLayouts.fillBattery', bar: 'widgetLayouts.fillBar' },
-    evcc: { bar: 'widgetLayouts.evccBar' },
+    evcc: { bar: 'widgetLayouts.evccBar', rail: 'widgetLayouts.evccRail' },
     knob: { default: 'widgetLayouts.knobArc' },
+    payback: { minimal: 'payback.layout.value', history: 'payback.layout.history' },
     trashSchedule: { compact: 'wf.edit.layout.compact' },
     scenes: { default: 'widgetLayouts.list', card: 'widgetLayouts.tiles' },
     feed: {
@@ -151,6 +174,13 @@ const LABEL_PER_TYPE: Record<string, Partial<Record<WidgetLayout, TranslationKey
         single: 'widgetLayouts.single',
     },
     slideshow: { default: 'widgetLayouts.slideshow', viewer: 'widgetLayouts.viewer' },
+    lock: { card: 'widgetLayouts.lockLarge' },
+    weather: {
+        effects: 'widgetLayouts.weatherEffects',
+        outlook: 'widgetLayouts.weatherOutlook',
+        stats: 'widgetLayouts.weatherStats',
+    },
+    energyflow: { default: 'widgetLayouts.powerFlow', water: 'widgetLayouts.waterFlow' },
 };
 
 const HEADER_LABEL_KEYS = {

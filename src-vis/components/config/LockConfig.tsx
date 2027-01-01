@@ -18,9 +18,10 @@ import { ConfigSection, SubGroup } from './ConfigSection';
 import { StatusDpField } from './StatusDpField';
 import { ToggleRow } from './VisibleFieldsSection';
 import { Unavailable } from './Unavailable';
+import { WINDOW_OPEN_DEFAULT } from '../widgets/StatusBadges';
 import { IconButton } from './ConditionEditor';
 import { ColorPicker } from '../common/ColorPicker';
-import { getObjectDirect, getObjectViewDirect } from '../../hooks/useIoBroker';
+import { getObjectDirect, getObjectViewDirect, getStateDirect } from '../../hooks/useIoBroker';
 import {
     DEFAULT_LOCK_PRESET,
     LOCK_STATES,
@@ -91,6 +92,10 @@ async function readLockEntries(mainId: string): Promise<LockDpEntry[]> {
             seen.set(r.id, { id: r.id, role: c.role, type: c.type, write: c.write });
         }
     }
+    // The detection reads one value: nuki-extended's doorState says whether a door sensor is fitted.
+    for (const entry of seen.values()) {
+        if (entry.id.endsWith('.state.doorState')) entry.val = (await getStateDirect(entry.id).catch(() => null))?.val;
+    }
     return [...seen.values()];
 }
 
@@ -138,8 +143,10 @@ export function LockConfig({ config, onConfigChange, mainDpField }: Props) {
         }
     };
 
-    // A freshly picked state datapoint on an unconfigured widget: detect right away.
-    const lastDetected = useRef(config.datapoint);
+    // A state datapoint on an unconfigured widget: detect right away — also when the widget
+    // arrives with its datapoint already set (picked before the type, copied, written by the
+    // MCP); otherwise an HmIP-DLD stays on the default preset and neither reads nor writes.
+    const lastDetected = useRef<string | undefined>(undefined);
     useEffect(() => {
         const id = config.datapoint;
         if (!id || id === lastDetected.current) return;
@@ -245,6 +252,7 @@ export function LockConfig({ config, onConfigChange, mainDpField }: Props) {
                     {dp('lastActionDp', t('cfg.lock.lastActionDp'), t('cfg.lock.lastActionDpHint'))}
                     {dp('lastUserDp', t('cfg.lock.lastUserDp'), t('cfg.lock.lastUserDpHint'))}
                     {dp('lastTimeDp', t('cfg.lock.lastTimeDp'), t('cfg.lock.lastTimeDpHint'))}
+                    {dp('logDp', t('cfg.lock.logDp'), t('cfg.lock.logDpHint'))}
                 </SubGroup>
             </ConfigSection>
 
@@ -356,9 +364,107 @@ export function LockConfig({ config, onConfigChange, mainDpField }: Props) {
                         );
                     })}
                 </SubGroup>
+                <SubGroup title={t('cfg.lock.buttons')}>
+                    <Unavailable
+                        reason={
+                            o.showActions === false
+                                ? t('cfg.lock.buttonsHidden')
+                                : config.layout === 'compact'
+                                  ? t('cfg.lock.highlightCompact')
+                                  : undefined
+                        }
+                    >
+                        <div data-aura-cfg="actionHighlight">
+                            <label className={labelCls} style={labelSty}>
+                                {t('cfg.lock.highlight')}
+                            </label>
+                            <select
+                                value={(o.actionHighlight as string) || 'current'}
+                                onChange={(e) =>
+                                    setO({ actionHighlight: e.target.value === 'current' ? undefined : e.target.value })
+                                }
+                                className={inputCls}
+                                style={fieldSty}
+                            >
+                                <option value="current">{t('cfg.lock.highlight.current')}</option>
+                                <option value="available">{t('cfg.lock.highlight.available')}</option>
+                                <option value="none">{t('cfg.lock.highlight.none')}</option>
+                            </select>
+                        </div>
+                    </Unavailable>
+                    <Unavailable reason={o.showActions === false ? t('cfg.lock.buttonsHidden') : undefined}>
+                        <div data-aura-cfg="openButtonColor" className="flex items-center gap-1.5">
+                            <span className="text-[11px] flex-1 min-w-0" style={labelSty}>
+                                {t('cfg.lock.openButtonColor')}
+                            </span>
+                            <ColorPicker
+                                value={(o.openButtonColor as string) || ''}
+                                onChange={(v) => setO({ openButtonColor: v || undefined })}
+                                title={t('cfg.lock.openButtonColor')}
+                                className="w-8 h-7 rounded cursor-pointer shrink-0 p-0.5"
+                                style={fieldSty}
+                            />
+                            <button
+                                onClick={() => setO({ openButtonColor: undefined })}
+                                disabled={!o.openButtonColor}
+                                title={t('cfg.lock.lookReset')}
+                                aria-label={t('cfg.lock.lookReset')}
+                                className="shrink-0 p-1 rounded hover:opacity-80 disabled:opacity-30"
+                                style={{ color: 'var(--text-secondary)' }}
+                            >
+                                <RotateCcw size={12} />
+                            </button>
+                        </div>
+                        <p className="text-[10px] mt-1" style={{ ...labelSty, opacity: 0.75 }}>
+                            {t('cfg.lock.openButtonColorHint')}
+                        </p>
+                    </Unavailable>
+                </SubGroup>
             </ConfigSection>
 
             <ConfigSection title={t('cfg.section.behavior')} sectionKey="behavior">
+                <SubGroup title={t('cfg.lock.block')}>
+                    {dp('lockBlockDp', t('cfg.lock.blockDp'), t('cfg.lock.blockDpHint'))}
+                    {!o.lockBlockDp && o.windowDp ? (
+                        <button
+                            data-aura-cfg="lockBlockFromWindow"
+                            onClick={() =>
+                                setO({
+                                    lockBlockDp: o.windowDp,
+                                    ...(o.windowOpenValues ? { lockBlockValues: o.windowOpenValues } : {}),
+                                })
+                            }
+                            className="text-[11px] rounded-lg px-2.5 py-1.5 hover:opacity-80"
+                            style={{ ...fieldSty, color: 'var(--text-primary)' }}
+                        >
+                            {t('cfg.lock.blockFromWindow')}
+                        </button>
+                    ) : null}
+                    <Unavailable reason={o.lockBlockDp ? undefined : t('cfg.lock.blockNeedsDp')}>
+                        {valuesField(
+                            'lockBlockValues',
+                            t('cfg.lock.blockValues'),
+                            (o.lockBlockValues as string) ?? '',
+                            WINDOW_OPEN_DEFAULT,
+                        )}
+                        <div data-aura-cfg="lockBlockMode">
+                            <label className={labelCls} style={labelSty}>
+                                {t('cfg.lock.blockMode')}
+                            </label>
+                            <select
+                                value={o.lockBlockMode === 'warn' ? 'warn' : 'block'}
+                                onChange={(e) =>
+                                    setO({ lockBlockMode: e.target.value === 'block' ? undefined : e.target.value })
+                                }
+                                className={inputCls}
+                                style={fieldSty}
+                            >
+                                <option value="block">{t('cfg.lock.blockMode.block')}</option>
+                                <option value="warn">{t('cfg.lock.blockMode.warn')}</option>
+                            </select>
+                        </div>
+                    </Unavailable>
+                </SubGroup>
                 <SubGroup title={t('cfg.lock.confirm')}>
                     <ToggleRow
                         label={t('lock.action.open')}

@@ -13,9 +13,11 @@ import { elementFxStyle, speedFactor, isMotionEffect, CARD_EFFECT_CLASS } from '
 import { recordWidgetRender, recordWidgetReady, isWidgetTrackingEnabled } from '../../utils/perfBreakdown';
 import { createPortal } from 'react-dom';
 import { usePortalTarget } from '../../contexts/PortalTargetContext';
-import { useT, t, keyLabel } from '../../i18n';
+import { useT, t, keyLabel, type TranslationKey } from '../../i18n';
+import { PERIOD_VALUES } from '../../hooks/usePeriodConsumption';
 import { RangeChipsEditor } from '../config/RangeChipsEditor';
 import { RANGE_UNITS, rangeKey, type RangeUnit } from '../../utils/rangeChips';
+import { dropForeignOptions } from '../../utils/foreignOptions';
 import { isCopyDragModifier } from '../../utils/platformKeys';
 import { lastChangeTs } from '../../utils/subDpStamp';
 import { LastChangeSourcePicker } from '../config/LastChangeSourcePicker';
@@ -55,6 +57,16 @@ import { setDragBridge, getTabDropAccept } from '../../utils/dragBridge';
 import { verticalCompact } from '../../utils/gridCompact';
 import { groupRows, isFramelessGroup, withContentHeights } from '../../utils/groupLayout';
 import { CARD_PAD_MAX, cardPadding } from '../../utils/cardPadding';
+import { PaybackFontFields } from '../config/PaybackFontFields';
+import {
+    textSizeApplies,
+    textSizeOffered,
+    TEXT_SIZE_BASE,
+    TEXT_SIZE_MAX,
+    TEXT_SIZE_MIN,
+    ownTextFactor,
+} from '../../utils/textSize';
+import { FontScaleContext, useFontScale, useUiScale } from '../../contexts/UiScaleContext';
 import { invalidCssClasses, parseCssClasses } from '../../utils/cssClassOption';
 import { useAutoHeightStore } from '../../store/autoHeightStore';
 import {
@@ -63,6 +75,7 @@ import {
     supportsAutoHeight,
     webComponentCanReportHeight,
 } from '../../utils/autoHeight';
+import { PanelsHomeConfig } from '../config/PanelsHomeConfig';
 import { Unavailable } from '../config/Unavailable';
 import { ContentAutoHeightBlockedContext } from '../../hooks/useContentAutoHeight';
 import { TOUCH_DRAG_HANDLE } from '../../hooks/useGridEditInteraction';
@@ -70,9 +83,11 @@ import { useAdminPrefsStore } from '../../store/adminPrefsStore';
 import { WidgetWriteLockContext, useWidgetWriteLock } from '../../hooks/widgetWriteLock';
 import { WidgetPinGateContext, makePinGate, useWidgetPinGate } from '../../hooks/widgetPinGate';
 import { useActionPinStore } from '../../store/actionPinStore';
+import { isPinExempt, useAccessStore } from '../../store/accessStore';
 import { grantOpen, readActionPin } from '../../utils/actionPin';
 import { ActionPinEditor } from '../config/ActionPinEditor';
 import { LockedWidgetTile } from '../common/LockedWidgetTile';
+import { NoAccessTile } from '../common/NoAccess';
 import { useUnlockContentStore } from '../../store/unlockContentStore';
 import { hasPin, widgetPinKey } from '../../utils/pinLock';
 import { exportWidget } from '../../utils/widgetExportImport';
@@ -92,7 +107,14 @@ import { useEscapeLayer } from '../../utils/escapeStack';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { type ColorThreshold } from '../../utils/colorThresholds';
 import { ToggleRow as VisToggleRow, VisibleFieldsSection, type VisibleField } from '../config/VisibleFieldsSection';
-import { ConfigSection, SECTION_TITLE_CLS, SettingsSection, SubGroup } from '../config/ConfigSection';
+import {
+    ConfigSection,
+    LookExtraProvider,
+    LookFallbackSection,
+    SECTION_TITLE_CLS,
+    SettingsSection,
+    SubGroup,
+} from '../config/ConfigSection';
 import { ColorThresholdsEditor } from '../config/ColorThresholdsEditor';
 import { FillLimitsSection } from '../config/FillLimitsEditor';
 import { FillStatusSection } from '../config/FillStatusSection';
@@ -167,6 +189,7 @@ import {
     headerItemVisible,
     headerItems,
     isRowTwoPlace,
+    withStatusColumnsItems,
 } from '../../utils/headerItems';
 import { copyWidget, freshWidgetId } from '../../utils/widgetCopy';
 import { useActiveLayoutId } from '../../contexts/ActiveLayoutContext';
@@ -180,9 +203,6 @@ import type {
     ClimateMetric,
     CustomCell,
     CustomGridDef,
-    BackgroundImage,
-    CellPopupOptions,
-    PopupCountdownPosition,
     WidgetType,
     ClickAction,
     WidgetLayout,
@@ -238,7 +258,9 @@ import {
     autoDetectLightDps,
     WINDOW_NAMES,
 } from '../../utils/dpTemplates';
-import type { STATUS_BADGE_COLORS } from '../widgets/StatusBadges';
+import { lightShowsPowerButton, POWER_BUTTON_MAX_PX } from '../../utils/lightTabs';
+import type { BatteryMode, STATUS_BADGE_COLORS } from '../widgets/StatusBadges';
+import { DEFAULT_BATTERY_VOLT_THRESHOLD } from '../../utils/statusOverview';
 import {
     WINDOW_OPEN_DEFAULT,
     batteryLowValues,
@@ -250,6 +272,7 @@ import { StatusItemsEditor } from '../config/StatusItemsEditor';
 import { AutoListConfig } from '../config/AutoListConfig';
 import { StatusOverviewConfig } from '../config/StatusOverviewConfig';
 import { EnergiebilanzConfig } from '../config/EnergiebilanzConfig';
+import { PaybackConfig } from '../config/PaybackConfig';
 import { HistoryTableConfig } from '../config/HistoryTableConfig';
 import { SlideshowConfig } from '../config/SlideshowConfig';
 import { FillTabToggle } from '../config/FillTabToggle';
@@ -297,6 +320,7 @@ import {
 } from '../widgets/CalendarWidget';
 import { EChartConfig } from '../config/EChartConfig';
 import { EvccConfig } from '../widgets/EvccWidget';
+import { EnergyFlowConfig } from '../config/EnergyFlowConfig';
 
 import { customOptionsFromLayout, hasCustomGridPreset } from '../../utils/customGridPresets';
 import { hasStatusBadges } from '../../utils/customGridPresets/common';
@@ -307,6 +331,7 @@ import { TrashScheduleConfig } from '../widgets/TrashScheduleWidget';
 import { getWidgetMap } from '../widgets/widgetMap';
 import { PROBE_SKIP_TYPES, ProbeBox, useIsProbe } from '../../utils/probeContext';
 import { MirrorConfig } from '../config/MirrorConfig';
+import { PaybackLinkMarker } from '../widgets/PaybackLinkMarker';
 import { WidgetSizeSection } from '../config/WidgetSizeSection';
 import { BackgroundImageField } from '../config/BackgroundImageField';
 import { BackgroundImageLayer, BG_IMAGE_HOST_STYLE } from '../common/BackgroundImageLayer';
@@ -336,6 +361,7 @@ import { AlarmConfig } from '../widgets/AlarmWidget';
 import { TimerConfig } from '../config/TimerConfig';
 import { CountdownConfig } from '../config/CountdownConfig';
 import { ScenesConfig } from '../config/ScenesConfig';
+import { AutomationConfig } from '../config/AutomationConfig';
 import { AnnouncementsConfig } from '../config/AnnouncementsConfig';
 import { NumberListInput } from '../config/NumberListInput';
 import { IconPickerModal } from '../config/IconPickerModal';
@@ -346,6 +372,7 @@ import { CLIMATE_METRIC_TEMPLATES, HUMIDITY_CHART_COLOR, metricFromTemplate } fr
 import { ClickActionEditor, defaultActionForConfig } from '../config/ClickActionEditor';
 import { WidgetClickPopup } from '../widgets/popup/WidgetClickPopup';
 import { useResolvedTitle } from '../widgets/DynamicTitle';
+import { partActionFromEditorOptions, partActionToEditorOptions } from '../../utils/cellPopup';
 import { useRunNavigationAction } from '../../contexts/PopupLayerContext';
 import { usePopupConfigStore } from '../../store/popupConfigStore';
 import { useWidgetRefreshNonce } from '../../store/widgetRefreshStore';
@@ -405,6 +432,7 @@ const visFieldsPerType = (): Partial<Record<WidgetType, VisibleField[]>> => ({
         { key: 'showLabel', label: t('cgc.statusText') },
         { key: 'showActions', label: t('cfg.lock.vis.actions') },
         { key: 'showLastAction', label: t('cfg.lock.lastAction'), hint: t('cfg.lock.vis.lastActionHint') },
+        { key: 'showLog', label: t('lock.log.title'), hint: t('cfg.lock.vis.logHint') },
     ],
     binarysensor: [{ key: 'showLabel', label: t('cgc.statusText') }],
     stateimage: [{ key: 'showLabel', label: t('cgc.statusText') }],
@@ -478,6 +506,31 @@ const visFieldsPerType = (): Partial<Record<WidgetType, VisibleField[]>> => ({
             key: 'showForeignScenes',
             label: t('wf.frame.vis.foreignScenes'),
             hint: t('wf.frame.vis.foreignScenesHint'),
+            def: false,
+        },
+    ],
+    automation: [
+        { key: 'showKindIcon', label: t('automation.vis.kindIcon'), hint: t('automation.vis.kindIconHint') },
+        {
+            key: 'showTargetState',
+            label: t('cfg.timer.show.targetState'),
+            hint: t('automation.vis.targetStateHint'),
+        },
+        { key: 'showLastRun', label: t('cfg.timer.show.lastRun'), hint: t('automation.vis.lastRunHint') },
+        { key: 'showNextRun', label: t('cfg.timer.show.nextRun'), hint: t('automation.vis.nextRunHint') },
+        { key: 'showRunReason', label: t('automation.vis.runReason'), hint: t('automation.vis.runReasonHint') },
+        { key: 'showFilter', label: t('wf.frame.vis.filterButtons'), hint: t('automation.vis.filterHint') },
+        { key: 'showLocation', label: t('automation.vis.location'), hint: t('automation.vis.locationHint') },
+        {
+            key: 'showUnpublished',
+            label: t('automation.vis.unpublished'),
+            hint: t('automation.vis.unpublishedHint'),
+        },
+        { key: 'allowPause', label: t('automation.vis.allowPause'), hint: t('automation.vis.allowPauseHint') },
+        {
+            key: 'allowAdd',
+            label: t('automation.vis.allowAdd'),
+            hint: t('automation.vis.allowAddHint'),
             def: false,
         },
     ],
@@ -559,9 +612,12 @@ const SECTIONED_EDIT_TYPES = new Set<WidgetType>([
     'climate',
     'echart',
     'energiebilanz',
+    'payback',
+    'energyflow',
     'evcc',
     'historytable',
     'scenes',
+    'automation',
     'announcements',
     'slideshow',
     'feed',
@@ -597,6 +653,7 @@ const NO_MAIN_DP_TYPES = new Set<WidgetType>([
     'devicecard',
     'button',
     'evcc',
+    'energyflow',
     'echart',
     'weather',
     'camera',
@@ -627,7 +684,9 @@ const NO_MAIN_DP_TYPES = new Set<WidgetType>([
     'loadtimes',
     'aircontrol',
     'energiebilanz',
+    'payback',
     'scenes',
+    'automation',
     'announcements',
     'slideshow',
     'feed',
@@ -1498,6 +1557,57 @@ const STYLE_FIELDS: { key: string; labelKey: string; type: 'color' | 'text' }[] 
     { key: 'textPrimary', labelKey: 'wf.edit.style.text', type: 'color' },
     { key: 'textSecondary', labelKey: 'wf.edit.style.textSec', type: 'color' },
 ];
+
+// ── Own text size (textSize) ──────────────────────────────────────────────────
+/** The widget's own text size in px (its normal text; the rest follows), scaled by the layout's font scale. */
+function TextScaleField({
+    config,
+    onConfigChange,
+}: {
+    config: WidgetConfig;
+    onConfigChange: (c: WidgetConfig) => void;
+}) {
+    const t = useT();
+    const v = config.options?.textSize;
+    const write = (next: number | undefined) =>
+        onConfigChange({ ...config, options: { ...config.options, textSize: next } });
+    return (
+        <div data-text-scale-field="">
+            <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
+                {t('wf.edit.style.textSize')}
+            </label>
+            <input
+                type="number"
+                min={TEXT_SIZE_MIN}
+                max={TEXT_SIZE_MAX}
+                step={1}
+                value={typeof v === 'number' ? v : ''}
+                onChange={(e) => {
+                    const raw = e.target.value;
+                    const n = Number(raw);
+                    write(raw === '' || !Number.isFinite(n) || n <= 0 ? undefined : Math.round(n));
+                }}
+                onBlur={() => {
+                    // Clamp once the user is done typing — "1" on the way to "12" must stay.
+                    if (typeof v !== 'number') return;
+                    const c = Math.max(TEXT_SIZE_MIN, Math.min(TEXT_SIZE_MAX, v));
+                    if (c !== v || c === TEXT_SIZE_BASE) write(c === TEXT_SIZE_BASE ? undefined : c);
+                }}
+                placeholder={String(TEXT_SIZE_BASE)}
+                className="w-full text-xs rounded-lg px-2.5 py-2 focus:outline-none"
+                style={{
+                    background: 'var(--app-bg)',
+                    color: 'var(--text-primary)',
+                    border: '1px solid var(--app-border)',
+                }}
+                data-text-scale-input=""
+            />
+            <p className="text-[10px] mt-1" style={{ color: 'var(--text-secondary)', opacity: 0.7 }}>
+                {t('wf.edit.style.textSizeHint', { base: TEXT_SIZE_BASE, min: TEXT_SIZE_MIN, max: TEXT_SIZE_MAX })}
+            </p>
+        </div>
+    );
+}
 
 // ── ChartHistoryConfig ────────────────────────────────────────────────────────
 const CHART_RANGES: ChartTimeRange[] = ['1h', '6h', '24h', '7d', '30d', 'custom'];
@@ -2433,6 +2543,7 @@ function CenteredModal({
     onClose,
     wide,
     storageKey,
+    lookExtra,
     children,
 }: {
     title: React.ReactNode;
@@ -2440,6 +2551,8 @@ function CenteredModal({
     wide?: boolean;
     /** When set, modal becomes resizable and width/height are persisted in localStorage. */
     storageKey?: string;
+    /** Widget edit dialog: frame-level fields for the first "Optik" section inside (#1128). */
+    lookExtra?: React.ReactNode;
     children: React.ReactNode;
 }) {
     const portalTarget = usePortalTarget();
@@ -2552,7 +2665,13 @@ function CenteredModal({
                         <X size={15} />
                     </button>
                 </div>
-                <div className="aura-scroll overflow-y-auto flex-1 p-4 space-y-2.5">{children}</div>
+                <div className="aura-scroll overflow-y-auto flex-1 p-4 space-y-2.5">
+                    {lookExtra !== undefined ? (
+                        <LookExtraProvider extra={lookExtra}>{children}</LookExtraProvider>
+                    ) : (
+                        children
+                    )}
+                </div>
                 {storageKey && (
                     <div
                         onMouseDown={onResizeMouseDown}
@@ -2794,6 +2913,10 @@ function WeatherConfigSection({ o, set, onOpenPicker, onOpenAdapterPicker, layou
     const warningsScale = (o.warningsScale as number) ?? 1;
     const forecastRowGap = (o.forecastRowGap as number) ?? 0;
     const forecastWrap = (o.forecastWrap as boolean) ?? false;
+    const showEffects = (o.showEffects as boolean) ?? false;
+    const skyStyle = (o.skyStyle as 'natural' | 'bright') ?? 'natural';
+    const effectAnimation = (o.effectAnimation as boolean) ?? true;
+    const hasEffects = layout === 'effects' || (layout === 'custom' && showEffects);
     const tempThresholds = (o.forecastTempThresholds as [number, string][] | undefined) ?? [];
     const setTempThresholds = (next: [number, string][]) =>
         set({ forecastTempThresholds: next.length ? next : undefined });
@@ -3219,6 +3342,71 @@ function WeatherConfigSection({ o, set, onOpenPicker, onOpenAdapterPicker, layou
             </ConfigSection>
             <ConfigSection title={t('cfg.section.look')} sectionKey="look">
                 <>
+                    {layout === 'custom' && (
+                        <div className="flex items-start justify-between gap-2">
+                            <div>
+                                <label className="text-[11px] block" style={{ color: 'var(--text-secondary)' }}>
+                                    {t('wf.weather.showEffects')}
+                                </label>
+                                <p className="text-[10px]" style={{ color: 'var(--text-secondary)', opacity: 0.6 }}>
+                                    {t('wf.weather.showEffectsHint')}
+                                </p>
+                            </div>
+                            <button
+                                onClick={() => set({ showEffects: showEffects ? undefined : true })}
+                                data-aura-weather-toggle="showEffects"
+                                className="relative w-9 h-5 rounded-full transition-colors shrink-0 mt-0.5"
+                                style={{ background: showEffects ? 'var(--accent)' : 'var(--app-border)' }}
+                            >
+                                <span
+                                    className="absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform"
+                                    style={{ left: showEffects ? '18px' : '2px' }}
+                                />
+                            </button>
+                        </div>
+                    )}
+                    <Unavailable reason={hasEffects ? undefined : t('wf.weather.effectAnimationOnly')}>
+                        <div>
+                            <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
+                                {t('wf.weather.skyStyle')}
+                            </label>
+                            <select
+                                value={skyStyle}
+                                onChange={(e) =>
+                                    set({ skyStyle: e.target.value === 'natural' ? undefined : e.target.value })
+                                }
+                                data-aura-weather-select="skyStyle"
+                                className={iCls}
+                                style={iSty}
+                            >
+                                <option value="natural">{t('wf.weather.skyStyleNatural')}</option>
+                                <option value="bright">{t('wf.weather.skyStyleBright')}</option>
+                            </select>
+                        </div>
+                    </Unavailable>
+                    <Unavailable reason={hasEffects ? undefined : t('wf.weather.effectAnimationOnly')}>
+                        <div className="flex items-start justify-between gap-2">
+                            <div>
+                                <label className="text-[11px] block" style={{ color: 'var(--text-secondary)' }}>
+                                    {t('wf.weather.effectAnimation')}
+                                </label>
+                                <p className="text-[10px]" style={{ color: 'var(--text-secondary)', opacity: 0.6 }}>
+                                    {t('wf.weather.effectAnimationHint')}
+                                </p>
+                            </div>
+                            <button
+                                onClick={() => set({ effectAnimation: !effectAnimation })}
+                                data-aura-weather-toggle="effectAnimation"
+                                className="relative w-9 h-5 rounded-full transition-colors shrink-0 mt-0.5"
+                                style={{ background: effectAnimation ? 'var(--accent)' : 'var(--app-border)' }}
+                            >
+                                <span
+                                    className="absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform"
+                                    style={{ left: effectAnimation ? '18px' : '2px' }}
+                                />
+                            </button>
+                        </div>
+                    </Unavailable>
                     <div>
                         <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
                             {t('wf.weather.feelsLikeStyle')}
@@ -6933,10 +7121,14 @@ function WidgetFrameInner({
     const parentPinGate = useWidgetPinGate();
     const rawActionPin = baseConfig.options?.actionPin;
     const actionPin = useMemo(() => readActionPin(rawActionPin), [rawActionPin]);
+    // Exempt device or user (#1100): as if the widget had no PIN — no keypad, no
+    // padlock, and a confirm dialog the PIN stands in for is asked again.
+    const actionPinExempt = useAccessStore((s) => isPinExempt(s.me, actionPin?.pinCode));
+    const gatePin = actionPinExempt ? null : actionPin;
     const pinGateTitle = config.title || WIDGET_BY_TYPE[config.type]?.label || config.type;
     const pinGate = useMemo(
-        () => (editMode ? parentPinGate : makePinGate(actionPin, pinGateTitle, parentPinGate)),
-        [editMode, actionPin, pinGateTitle, parentPinGate],
+        () => (editMode ? parentPinGate : makePinGate(gatePin, pinGateTitle, parentPinGate)),
+        [editMode, gatePin, pinGateTitle, parentPinGate],
     );
     // Menu marker: either part of the Zugriffsschutz is set.
     const anyPin = !!actionPin || hasPin(baseConfig) || !!baseConfig.pinCode;
@@ -7025,6 +7217,7 @@ function WidgetFrameInner({
         field: 'latDp',
     });
     const [mapLinePickerIdx, setMapLinePickerIdx] = useState(0);
+    const [mapLinePickerField, setMapLinePickerField] = useState<'dp' | 'latDp' | 'lonDp'>('dp');
     const [mapQuickViewPicker, setMapQuickViewPicker] = useState<{ idx: number; field: 'jsonDp' | 'latDp' | 'lonDp' }>({
         idx: 0,
         field: 'latDp',
@@ -7066,9 +7259,9 @@ function WidgetFrameInner({
     const cellClipboard = useCellClipboard();
     const widgetFramePortalTarget = usePortalTarget();
     // Which cell field the datapoint picker fills: the cell's own DP or the switch read-back DP (#567).
-    const [customCellPickerOpen, setCustomCellPickerOpen] = useState<'dpId' | 'statusDpId' | 'circleValueDp' | null>(
-        null,
-    );
+    const [customCellPickerOpen, setCustomCellPickerOpen] = useState<
+        'dpId' | 'statusDpId' | 'circleValueDp' | 'chartDp' | null
+    >(null);
     const [customCellImagePickerOpen, setCustomCellImagePickerOpen] = useState(false);
     const [customCellIconPicker, setCustomCellIconPicker] = useState<'iconName' | 'trueIcon' | 'falseIcon' | null>(
         null,
@@ -7370,7 +7563,18 @@ function WidgetFrameInner({
     ]
         .filter(Boolean)
         .join(' ');
+    // The widget's own text size (textSize, px of its normal text): the dashboard's font
+    // scale times textSize / 14 for everything inside the card. --ui-scale is pinned to its current
+    // value, because unset it follows --font-scale and the controls would shrink too.
+    const baseFontScale = useFontScale();
+    const baseUiScale = useUiScale();
+    const ownTextScale = textSizeApplies(config.type, config.layout)
+        ? ownTextFactor(config.options?.textSize)
+        : undefined;
+    const cardFontScale = ownTextScale ? baseFontScale * ownTextScale : baseFontScale;
     const ownVars: Record<string, string | undefined> = {
+        '--font-scale': ownTextScale ? String(cardFontScale) : undefined,
+        '--ui-scale': ownTextScale ? String(baseUiScale) : undefined,
         '--own-title-color': ownTitleColor,
         // Scaled by the global font scale like every other explicit px size.
         '--own-title-size': ownTitleSize ? `calc(${ownTitleSize}px * var(--font-scale, 1))` : undefined,
@@ -8070,6 +8274,36 @@ function WidgetFrameInner({
                     />
                 )}
             </div>
+            {config.type === 'value' && (
+                <div className="mt-2 flex items-center gap-2" data-aura-period-value>
+                    <label className="text-xs shrink-0" style={{ color: 'var(--text-secondary)' }}>
+                        {t('wf.periodValue.label')}
+                    </label>
+                    <select
+                        value={(config.options?.periodValue as string | undefined) ?? ''}
+                        onChange={(e) =>
+                            onConfigChange({
+                                ...config,
+                                options: { ...config.options, periodValue: e.target.value || undefined },
+                            })
+                        }
+                        title={t('wf.periodValue.hint')}
+                        className="flex-1 text-xs rounded-lg px-2 py-1.5 min-w-0"
+                        style={{
+                            background: 'var(--app-bg)',
+                            color: 'var(--text-primary)',
+                            border: '1px solid var(--app-border)',
+                        }}
+                    >
+                        <option value="">{t('wf.periodValue.none')}</option>
+                        {PERIOD_VALUES.map((pv) => (
+                            <option key={pv} value={pv}>
+                                {t(`wf.periodValue.${pv}` as TranslationKey)}
+                            </option>
+                        ))}
+                    </select>
+                </div>
+            )}
         </div>
     );
 
@@ -8319,11 +8553,11 @@ function WidgetFrameInner({
                     {/* Battery config (shown only when batteryDp is set) */}
                     {(o.batteryDp as string) &&
                         (() => {
-                            const battMode = (o.batteryMode as 'boolean' | 'percent') ?? 'boolean';
+                            const battMode = (o.batteryMode as BatteryMode) ?? 'boolean';
                             return (
                                 <div className="space-y-1.5 pl-2" style={{ borderLeft: '2px solid var(--app-border)' }}>
                                     <div className="flex gap-1">
-                                        {(['boolean', 'percent'] as const).map((mode) => (
+                                        {(['boolean', 'percent', 'voltage'] as const).map((mode) => (
                                             <button
                                                 key={mode}
                                                 onClick={() => setO({ batteryMode: mode })}
@@ -8334,7 +8568,11 @@ function WidgetFrameInner({
                                                     border: `1px solid ${battMode === mode ? 'var(--accent)' : 'var(--app-border)'}`,
                                                 }}
                                             >
-                                                {mode === 'boolean' ? 'Boolean' : t('wf.frame.statusBadges.percent')}
+                                                {mode === 'boolean'
+                                                    ? 'Boolean'
+                                                    : mode === 'percent'
+                                                      ? t('wf.frame.statusBadges.percent')
+                                                      : t('wf.frame.statusBadges.voltage')}
                                             </button>
                                         ))}
                                     </div>
@@ -8391,6 +8629,32 @@ function WidgetFrameInner({
                                                 }
                                                 className="w-full h-1"
                                                 style={{ accentColor: 'var(--accent)' }}
+                                            />
+                                        </div>
+                                    )}
+                                    {battMode === 'voltage' && (
+                                        <div>
+                                            <label
+                                                className="text-[11px] block mb-1"
+                                                style={{ color: 'var(--text-secondary)' }}
+                                            >
+                                                {t('wf.frame.statusBadges.batteryLowVoltage')}
+                                            </label>
+                                            <input
+                                                type="number"
+                                                min={0}
+                                                step={0.1}
+                                                value={
+                                                    (o.batteryLowVoltage as number) ?? DEFAULT_BATTERY_VOLT_THRESHOLD
+                                                }
+                                                onChange={(e) =>
+                                                    setO({
+                                                        batteryLowVoltage:
+                                                            e.target.value === '' ? undefined : Number(e.target.value),
+                                                    })
+                                                }
+                                                className={`w-full ${stInputCls}`}
+                                                style={stInputStyle}
                                             />
                                         </div>
                                     )}
@@ -8903,6 +9167,9 @@ function WidgetFrameInner({
                 </div>
             )}
 
+            {/* Editor-only: which Amortisation tile is the data source and which read from it. */}
+            {editMode && config.type === 'payback' && <PaybackLinkMarker config={config} />}
+
             {isCollapsed ? (
                 // Folded (issue #676): only icon + title, mirroring the group's header
                 // row. The whole card is the toggle; the body is not mounted at all, so
@@ -9004,68 +9271,55 @@ function WidgetFrameInner({
                         <WidgetWriteLockContext.Provider value={writeLock}>
                             <WidgetPinGateContext.Provider value={pinGate}>
                                 <HeaderSlotsContext.Provider value={headerSlots}>
-                                    {(() => {
-                                        const body = (
-                                            <ProfiledWidget
-                                                widgetKey={config.id}
-                                                label={config.title ? `${config.type} · ${config.title}` : config.type}
-                                                enabled={!editMode && isWidgetTrackingEnabled()}
-                                            >
-                                                {/* A group lays its children out on its own pitch and
+                                    <FontScaleContext.Provider value={cardFontScale}>
+                                        {(() => {
+                                            const body = (
+                                                <ProfiledWidget
+                                                    widgetKey={config.id}
+                                                    label={
+                                                        config.title ? `${config.type} · ${config.title}` : config.type
+                                                    }
+                                                    enabled={!editMode && isWidgetTrackingEnabled()}
+                                                >
+                                                    {/* A group lays its children out on its own pitch and
                                                 never reads a measured content height. */}
-                                                <ContentAutoHeightBlockedContext.Provider value={autoHeightBlocked}>
-                                                    <Widget
-                                                        key={`r${refreshNonce}`}
-                                                        config={renderConfig}
-                                                        editMode={editMode}
-                                                        onConfigChange={onBodyConfigChange}
-                                                        onLastChange={setLastChangedTs}
-                                                        onNeedsActionButton={requestActionButton}
-                                                    />
-                                                </ContentAutoHeightBlockedContext.Provider>
-                                            </ProfiledWidget>
-                                        );
-                                        if (!expandedHeaderItems.length) return body;
-                                        // Header items (issue #676) in rows the widget did not
-                                        // draw itself. Row 1 lies over the FIRST line of the body,
-                                        // one title row high — in line with the widget's own title
-                                        // (custom grids, card layouts), instead of a line of its own
-                                        // that pushed the title down. Row 2 goes below the body: it
-                                        // cannot sit under a title the frame does not know.
-                                        const stripStyle = { color: 'var(--text-secondary)' };
-                                        const firstLinePx = Math.max(20, Number(config.options?.iconSize) || 20);
-                                        const rowOneAbove = stripRowOne && !!titleLine?.tile;
-                                        return (
-                                            <div className="flex flex-col h-full w-full min-h-0" data-header-host="">
-                                                {rowOneAbove && (
-                                                    <div
-                                                        className="shrink-0 mb-2 min-w-0"
-                                                        style={stripStyle}
-                                                        data-header-strip="above"
-                                                    >
-                                                        <HeaderRowOne
-                                                            items={expandedHeaderItems}
-                                                            onAction={onHeaderAction}
+                                                    <ContentAutoHeightBlockedContext.Provider value={autoHeightBlocked}>
+                                                        <Widget
+                                                            key={`r${refreshNonce}`}
+                                                            config={renderConfig}
+                                                            editMode={editMode}
+                                                            onConfigChange={onBodyConfigChange}
+                                                            onLastChange={setLastChangedTs}
+                                                            onNeedsActionButton={requestActionButton}
                                                         />
-                                                    </div>
-                                                )}
-                                                <div ref={headerBodyEl} className="relative flex-1 min-h-0 w-full">
-                                                    {body}
-                                                    {stripRowOne && !rowOneAbove && (
+                                                    </ContentAutoHeightBlockedContext.Provider>
+                                                </ProfiledWidget>
+                                            );
+                                            // Decided by the stored items, not by the ones showing right
+                                            // now: an item that appears later (a status short text once
+                                            // the counts are in, a condition turning true) would otherwise
+                                            // move the body into this wrapper and remount it.
+                                            if (!expandedHeaderItems.length && !hasExpandedHeaderItems(headCfg.options))
+                                                return body;
+                                            // Header items (issue #676) in rows the widget did not
+                                            // draw itself. Row 1 lies over the FIRST line of the body,
+                                            // one title row high — in line with the widget's own title
+                                            // (custom grids, card layouts), instead of a line of its own
+                                            // that pushed the title down. Row 2 goes below the body: it
+                                            // cannot sit under a title the frame does not know.
+                                            const stripStyle = { color: 'var(--text-secondary)' };
+                                            const firstLinePx = Math.max(20, Number(config.options?.iconSize) || 20);
+                                            const rowOneAbove = stripRowOne && !!titleLine?.tile;
+                                            return (
+                                                <div
+                                                    className="flex flex-col h-full w-full min-h-0"
+                                                    data-header-host=""
+                                                >
+                                                    {rowOneAbove && (
                                                         <div
-                                                            className="absolute left-0 right-0 flex items-center min-w-0 pointer-events-none"
-                                                            style={{
-                                                                ...stripStyle,
-                                                                top: titleLine?.top ?? 0,
-                                                                height: Math.max(titleLine?.height ?? 0, firstLinePx),
-                                                                // Centre on the title's line when it is lower than the row.
-                                                                marginTop:
-                                                                    titleLine && titleLine.height < firstLinePx
-                                                                        ? (titleLine.height - firstLinePx) / 2
-                                                                        : 0,
-                                                                zIndex: 3,
-                                                            }}
-                                                            data-header-strip=""
+                                                            className="shrink-0 mb-2 min-w-0"
+                                                            style={stripStyle}
+                                                            data-header-strip="above"
                                                         >
                                                             <HeaderRowOne
                                                                 items={expandedHeaderItems}
@@ -9073,28 +9327,58 @@ function WidgetFrameInner({
                                                             />
                                                         </div>
                                                     )}
-                                                </div>
-                                                {stripRowTwo && (
-                                                    <div
-                                                        className="shrink-0 mt-1 min-w-0"
-                                                        style={stripStyle}
-                                                        data-header-strip=""
-                                                    >
-                                                        <HeaderRowTwo
-                                                            items={expandedHeaderItems}
-                                                            onAction={onHeaderAction}
-                                                        />
+                                                    <div ref={headerBodyEl} className="relative flex-1 min-h-0 w-full">
+                                                        {body}
+                                                        {stripRowOne && !rowOneAbove && (
+                                                            <div
+                                                                className="absolute left-0 right-0 flex items-center min-w-0 pointer-events-none"
+                                                                style={{
+                                                                    ...stripStyle,
+                                                                    top: titleLine?.top ?? 0,
+                                                                    height: Math.max(
+                                                                        titleLine?.height ?? 0,
+                                                                        firstLinePx,
+                                                                    ),
+                                                                    // Centre on the title's line when it is lower than the row.
+                                                                    marginTop:
+                                                                        titleLine && titleLine.height < firstLinePx
+                                                                            ? (titleLine.height - firstLinePx) / 2
+                                                                            : 0,
+                                                                    zIndex: 3,
+                                                                }}
+                                                                data-header-strip=""
+                                                            >
+                                                                <HeaderRowOne
+                                                                    items={expandedHeaderItems}
+                                                                    onAction={onHeaderAction}
+                                                                />
+                                                            </div>
+                                                        )}
                                                     </div>
-                                                )}
-                                            </div>
-                                        );
-                                    })()}
-                                    {/* Types without a status row of their own get it on the card (#792). */}
-                                    {STATUS_ROW_FRAME_TYPES.has(config.type) && (
-                                        <StatusBadges config={renderConfig} anchor="card" />
-                                    )}
-                                    {/* A mirror draws its source's body only — the card row of such a source comes from here (#927). */}
-                                    {mirrorStatusSource && <StatusBadges config={mirrorStatusSource} anchor="card" />}
+                                                    {stripRowTwo && (
+                                                        <div
+                                                            className="shrink-0 mt-1 min-w-0"
+                                                            style={stripStyle}
+                                                            data-header-strip=""
+                                                        >
+                                                            <HeaderRowTwo
+                                                                items={expandedHeaderItems}
+                                                                onAction={onHeaderAction}
+                                                            />
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            );
+                                        })()}
+                                        {/* Types without a status row of their own get it on the card (#792). */}
+                                        {STATUS_ROW_FRAME_TYPES.has(config.type) && (
+                                            <StatusBadges config={renderConfig} anchor="card" />
+                                        )}
+                                        {/* A mirror draws its source's body only — the card row of such a source comes from here (#927). */}
+                                        {mirrorStatusSource && (
+                                            <StatusBadges config={mirrorStatusSource} anchor="card" />
+                                        )}
+                                    </FontScaleContext.Provider>
                                 </HeaderSlotsContext.Provider>
                             </WidgetPinGateContext.Provider>
                         </WidgetWriteLockContext.Provider>
@@ -9245,7 +9529,7 @@ function WidgetFrameInner({
             <BadgeOverlay badges={resolvedBadges} clampWidth />
 
             {/* Padlock of a PIN-guarded widget: closed until the PIN was entered, open while the grant runs. */}
-            {actionPin && !actionPin.hideLock && !editMode && (
+            {gatePin && !gatePin.hideLock && !editMode && (
                 <span
                     className={`aura-pin-lock absolute flex items-center justify-center pointer-events-none${actionPinOpen ? ' aura-pin-lock-open' : ''}`}
                     style={{ right: 4, bottom: 4, zIndex: 4, color: 'var(--text-secondary)', opacity: 0.7 }}
@@ -9745,6 +10029,13 @@ function WidgetFrameInner({
                         config.type === 'statusoverview'
                     }
                     storageKey="aura.widget.editModalSize"
+                    lookExtra={
+                        config.type === 'payback' ? (
+                            <PaybackFontFields config={config} onConfigChange={onConfigChange} />
+                        ) : textSizeOffered(config.type, config.layout) ? (
+                            <TextScaleField config={config} onConfigChange={onConfigChange} />
+                        ) : null
+                    }
                     onClose={() => openPanelFor(null)}
                 >
                     {/* ─── 1. Widget-Typ · Name · Layout ─────────────────────────────── */}
@@ -9846,7 +10137,10 @@ function WidgetFrameInner({
                                                         return;
                                                     }
                                                     setPendingCustomFrom(null);
-                                                    onConfigChange({ ...config, layout: nextLayout });
+                                                    // Status overview "Spalten" gets its header items once.
+                                                    onConfigChange(
+                                                        withStatusColumnsItems({ ...config, layout: nextLayout }),
+                                                    );
                                                 }}
                                                 className="text-[10px] px-2 py-0.5 rounded-full transition-colors"
                                                 style={{
@@ -12789,7 +13083,13 @@ function WidgetFrameInner({
                             {config.type === 'energiebilanz' && (
                                 <EnergiebilanzConfig config={config} onConfigChange={onConfigChange} />
                             )}
+                            {config.type === 'payback' && (
+                                <PaybackConfig config={config} onConfigChange={onConfigChange} />
+                            )}
                             {config.type === 'evcc' && <EvccConfig config={config} onConfigChange={onConfigChange} />}
+                            {config.type === 'energyflow' && (
+                                <EnergyFlowConfig config={config} onConfigChange={onConfigChange} />
+                            )}
 
                             {config.type === 'alarm' && <AlarmConfig config={config} onConfigChange={onConfigChange} />}
 
@@ -13840,8 +14140,9 @@ function WidgetFrameInner({
                                         setMapQuickViewPicker({ idx, field });
                                         setPickerTarget('map_quickview');
                                     }}
-                                    onPickLineDp={(idx) => {
+                                    onPickLineDp={(idx, field = 'dp') => {
                                         setMapLinePickerIdx(idx);
+                                        setMapLinePickerField(field);
                                         setPickerTarget('map_line');
                                     }}
                                 />
@@ -14982,6 +15283,11 @@ function WidgetFrameInner({
                                                     onToggle={() => set({ loop: !loop })}
                                                 />
                                                 <Toggle
+                                                    label={t('panels.opt.swipeEdges')}
+                                                    value={o.swipeEdges !== false}
+                                                    onToggle={() => set({ swipeEdges: o.swipeEdges === false })}
+                                                />
+                                                <Toggle
                                                     label={t('panels.opt.autoplay')}
                                                     value={autoplay}
                                                     onToggle={() => set({ autoplay: !autoplay })}
@@ -15018,6 +15324,7 @@ function WidgetFrameInner({
                                                         />
                                                     </div>
                                                 )}
+                                                <PanelsHomeConfig config={config} onChange={set} />
                                             </ConfigSection>
                                         </>
                                     );
@@ -16153,6 +16460,11 @@ function WidgetFrameInner({
                                 <ScenesConfig config={config} onConfigChange={onConfigChange} />
                             )}
 
+                            {/* ── Schaltzentrale: kinds, grouping, start filter (#1096) ── */}
+                            {config.type === 'automation' && (
+                                <AutomationConfig config={config} onConfigChange={onConfigChange} />
+                            )}
+
                             {/* ── Ansagen: scope and named triggers (#918) ── */}
                             {config.type === 'announcements' && (
                                 <AnnouncementsConfig config={config} onConfigChange={onConfigChange} />
@@ -17168,35 +17480,71 @@ function WidgetFrameInner({
                                                             const raw = o.powerButtonSize;
                                                             const pxVal =
                                                                 typeof raw === 'number' && Number.isFinite(raw)
-                                                                    ? Math.max(40, Math.min(480, Math.round(raw)))
+                                                                    ? Math.max(
+                                                                          40,
+                                                                          Math.min(
+                                                                              POWER_BUTTON_MAX_PX,
+                                                                              Math.round(raw),
+                                                                          ),
+                                                                      )
                                                                     : 120;
+                                                            // With brightness, colour or temperature the fixed layouts
+                                                            // show on/off only as a pill toggle, which this size does
+                                                            // not reach (#1108). Auto-detected DPs are not known here.
+                                                            const bigButton =
+                                                                autoDps ||
+                                                                lightShowsPowerButton(
+                                                                    (config.layout as string | undefined) ??
+                                                                        'light-all',
+                                                                    {
+                                                                        switchDp: (o.switchDp as string) || '',
+                                                                        brightnessDp:
+                                                                            (o.brightnessDp as string) ||
+                                                                            config.datapoint ||
+                                                                            '',
+                                                                        colorMode,
+                                                                        temperatureDp:
+                                                                            (o.temperatureDp as string) || '',
+                                                                        effectDp: (o.effectDp as string) || '',
+                                                                    },
+                                                                );
                                                             return (
-                                                                <div className="mt-2">
-                                                                    <div className="flex items-center justify-between mb-1">
-                                                                        <label className="text-[11px]" style={hint}>
-                                                                            {t('wf.frame.light.switchSize')}
-                                                                        </label>
-                                                                        <span
-                                                                            className="text-[10px] font-mono"
-                                                                            style={hint}
-                                                                        >
-                                                                            {pxVal} px
-                                                                        </span>
+                                                                <Unavailable
+                                                                    reason={
+                                                                        bigButton
+                                                                            ? undefined
+                                                                            : t('wf.frame.light.switchSizeTabbed')
+                                                                    }
+                                                                >
+                                                                    <div className="mt-2">
+                                                                        <div className="flex items-center justify-between mb-1">
+                                                                            <label className="text-[11px]" style={hint}>
+                                                                                {t('wf.frame.light.switchSize')}
+                                                                            </label>
+                                                                            <span
+                                                                                className="text-[10px] font-mono"
+                                                                                style={hint}
+                                                                            >
+                                                                                {pxVal} px
+                                                                            </span>
+                                                                        </div>
+                                                                        <input
+                                                                            type="range"
+                                                                            min={40}
+                                                                            max={POWER_BUTTON_MAX_PX}
+                                                                            step={4}
+                                                                            value={pxVal}
+                                                                            onChange={(e) =>
+                                                                                setO({
+                                                                                    powerButtonSize: Number(
+                                                                                        e.target.value,
+                                                                                    ),
+                                                                                })
+                                                                            }
+                                                                            className="w-full"
+                                                                        />
                                                                     </div>
-                                                                    <input
-                                                                        type="range"
-                                                                        min={40}
-                                                                        max={480}
-                                                                        step={4}
-                                                                        value={pxVal}
-                                                                        onChange={(e) =>
-                                                                            setO({
-                                                                                powerButtonSize: Number(e.target.value),
-                                                                            })
-                                                                        }
-                                                                        className="w-full"
-                                                                    />
-                                                                </div>
+                                                                </Unavailable>
                                                             );
                                                         })()}
                                                 </SubGroup>
@@ -21364,6 +21712,7 @@ function WidgetFrameInner({
                                                             onOpenConditions={() => setCustomCellCondOpen(true)}
                                                             onOpenClickAction={() => setCustomCellClickOpen(true)}
                                                             hostId={config.id}
+                                                            host={config}
                                                             statusItems={
                                                                 Array.isArray(o.statusItems)
                                                                     ? (o.statusItems as StatusItem[])
@@ -22200,6 +22549,10 @@ function WidgetFrameInner({
                                 />
                             </ConfigSection>
                         )}
+                        {/* The widget's own text size — every type. A type with its own "Optik"
+                            section shows it at that section's end (CenteredModal lookExtra); this
+                            section only appears for types without one (#1128). */}
+                        <LookFallbackSection title={t('cfg.section.look')} sectionKey="frame-look" />
                         {/* Status datapoints close the dialog for every widget — the widget's own settings come first. */}
                         {renderStatusSection()}
                     </div>
@@ -22236,7 +22589,11 @@ function WidgetFrameInner({
                                     ] as string) ?? ''
                                 );
                             case 'map_line':
-                                return at<{ dp?: string }>('lines', mapLinePickerIdx)?.dp ?? '';
+                                return (
+                                    (at<Record<string, unknown>>('lines', mapLinePickerIdx)?.[
+                                        mapLinePickerField
+                                    ] as string) ?? ''
+                                );
                             case 'weather_adapterPath':
                                 return (opts.adapterLocationPath as string) ?? '';
                             case 'mp_dp':
@@ -22321,7 +22678,13 @@ function WidgetFrameInner({
                                     ...typePatch,
                                     ...titlePatch,
                                     datapoint: id,
-                                    options: { ...config.options, ...unitPatch, ...scalePatch },
+                                    // A type switch leaves the old type's datapoint options behind
+                                    // (chips of a copied mediaplayer on a value widget) — drop them.
+                                    options: dropForeignOptions(effectiveType, {
+                                        ...config.options,
+                                        ...unitPatch,
+                                        ...scalePatch,
+                                    }),
                                 };
                                 onConfigChange(updatedConfig);
                                 // Auto-fill secondary DPs (actualDatapoint, batteryDp, unreachDp …)
@@ -22424,7 +22787,10 @@ function WidgetFrameInner({
                                                 ...updatedConfig,
                                                 type: upgrade.template.widgetType,
                                                 datapoint: upgrade.mainDpId,
-                                                options: { ...updatedConfig.options, ...upgradeOptions },
+                                                options: dropForeignOptions(upgrade.template.widgetType, {
+                                                    ...updatedConfig.options,
+                                                    ...upgradeOptions,
+                                                }),
                                             });
                                         }
                                     })
@@ -22498,7 +22864,7 @@ function WidgetFrameInner({
                         } else if (pickerTarget === 'map_line') {
                             const ln = [...((config.options?.lines as Array<Record<string, unknown>>) ?? [])];
                             if (ln[mapLinePickerIdx]) {
-                                ln[mapLinePickerIdx] = { ...ln[mapLinePickerIdx], dp: id };
+                                ln[mapLinePickerIdx] = { ...ln[mapLinePickerIdx], [mapLinePickerField]: id };
                                 onConfigChange({ ...config, options: { ...config.options, lines: ln } });
                             }
                         } else if (pickerTarget === 'sl_action') {
@@ -23077,28 +23443,12 @@ function WidgetFrameInner({
                     const idx = selectedCustomCell;
                     const cell = grid.cells[idx];
                     if (!cell) return null;
-                    const p = cell.popup ?? {};
                     // The editor reads/writes options.clickAction + popup*; a proxy config
-                    // maps them onto the cell. A stored 'none' keeps the widget type's
-                    // default action out of the cell editor.
+                    // maps them onto the cell (utils/cellPopup).
                     const proxy: WidgetConfig = {
                         ...config,
                         datapoint: cell.dpId || config.datapoint,
-                        options: {
-                            clickAction: cell.clickAction ?? { kind: 'none' },
-                            popupTitle: p.title,
-                            popupHideTitle: p.hideTitle,
-                            popupWidth: p.width,
-                            popupHeight: p.height,
-                            popupFullscreen: p.fullscreen,
-                            popupAutoCloseSec: p.autoCloseSec,
-                            popupAutoCloseCountdown: p.autoCloseCountdown,
-                            popupTransparency: p.transparency,
-                            popupBackdropDim: p.backdropDim,
-                            popupBackground: p.background,
-                            popupPadding: p.padding,
-                            popupBackgroundImage: p.backgroundImage,
-                        },
+                        options: partActionToEditorOptions(cell),
                     };
                     return (
                         <CenteredModal
@@ -23111,37 +23461,10 @@ function WidgetFrameInner({
                             <ClickActionEditor
                                 config={proxy}
                                 onConfigChange={(next) => {
-                                    const o = next.options ?? {};
-                                    const action = o.clickAction as ClickAction | undefined;
-                                    const popup: CellPopupOptions = {
-                                        title: (o.popupTitle as string) || undefined,
-                                        hideTitle: (o.popupHideTitle as boolean) || undefined,
-                                        width: o.popupWidth as number | undefined,
-                                        height: o.popupHeight as number | undefined,
-                                        fullscreen: (o.popupFullscreen as boolean) || undefined,
-                                        autoCloseSec: o.popupAutoCloseSec as number | undefined,
-                                        autoCloseCountdown: o.popupAutoCloseCountdown as
-                                            | PopupCountdownPosition
-                                            | undefined,
-                                        transparency: o.popupTransparency as number | undefined,
-                                        backdropDim: o.popupBackdropDim as number | undefined,
-                                        background: (o.popupBackground as string) || undefined,
-                                        padding: o.popupPadding as number | undefined,
-                                        backgroundImage: o.popupBackgroundImage as BackgroundImage | undefined,
-                                    };
-                                    const hasPopup = Object.values(popup).some((v) => v !== undefined);
-                                    const on = !!action && action.kind !== 'none';
+                                    const patch = partActionFromEditorOptions(next.options);
                                     const nextGrid: CustomGridDef = {
                                         ...grid,
-                                        cells: grid.cells.map((c, i) =>
-                                            i === idx
-                                                ? {
-                                                      ...c,
-                                                      clickAction: on ? action : undefined,
-                                                      popup: on && hasPopup ? popup : undefined,
-                                                  }
-                                                : c,
-                                        ),
+                                        cells: grid.cells.map((c, i) => (i === idx ? { ...c, ...patch } : c)),
                                     };
                                     onConfigChange({ ...config, options: { ...config.options, customGrid: nextGrid } });
                                 }}
@@ -23361,6 +23684,12 @@ const WIDGET_PLACE_FIELDS = [
  * (no admin session) stays a tile, see LockedWidgetTile.
  */
 function WidgetFrameGate(props: WidgetFrameProps) {
+    // A widget this viewer may not see, shown with a padlock (#1091).
+    if (props.config.accessProtected && !props.editMode) return <NoAccessTile config={props.config} />;
+    return <WidgetFramePinGate {...props} />;
+}
+
+function WidgetFramePinGate(props: WidgetFrameProps) {
     const stub = props.config;
     const key = stub.pinProtected ? widgetPinKey(stub.id) : '';
     const entry = useUnlockContentStore((s) => (key ? s.content[key] : undefined));

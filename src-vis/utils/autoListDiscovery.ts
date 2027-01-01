@@ -123,6 +123,18 @@ const splitList = (s: string | undefined) =>
         .map((x) => x.trim())
         .filter(Boolean);
 
+/**
+ * True when the object views a search needs came back with content. Only then does an
+ * empty result mean "nothing matches": a failed read arrives as an empty view, too.
+ */
+export function rowsSearched(
+    rows: DiscoveryRows,
+    opts: Pick<AutoListDiscoveryOptions, 'filterRooms' | 'filterFuncs' | 'filterEnums'>,
+): boolean {
+    const needsEnums = !!(opts.filterRooms || opts.filterFuncs || opts.filterEnums);
+    return rows.states.length > 0 && (!needsEnums || rows.enums.length > 0);
+}
+
 export function discoverFromRows(rows: DiscoveryRows, opts: AutoListDiscoveryOptions): DiscoveredDp[] {
     const stateRows = withAliases(rows.states, rows.aliasStates);
     const channelRows = withAliases(rows.channels, rows.aliasChannels);

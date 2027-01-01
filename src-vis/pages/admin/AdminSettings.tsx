@@ -1122,6 +1122,20 @@ export function AdminSettings() {
                 {/* Editor */}
                 <Card title={t('settings.editor.title')}>
                     <ToggleRow label={t('settings.editor.autoSave')} value={autoSave} onChange={setAutoSave} />
+                    <ToggleRow
+                        label={t('settings.editor.recipeTest')}
+                        value={frontend.recipeChannel === 'source'}
+                        onChange={(on) => updateFrontend({ recipeChannel: on ? 'source' : undefined })}
+                    />
+                    {frontend.recipeChannel === 'source' && (
+                        <p
+                            className="text-xs pb-1"
+                            style={{ color: 'var(--text-secondary)' }}
+                            data-aura-recipe-test-hint
+                        >
+                            {t('settings.editor.recipeTestHint')}
+                        </p>
+                    )}
                     {autoSave && (
                         <div className="pt-1">
                             <div className="flex items-center justify-between mb-2">

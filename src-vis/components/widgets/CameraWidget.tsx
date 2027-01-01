@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { resolveImageSource } from '../../utils/assetUrl';
+import { SwipeEdges } from '../common/SwipeEdges';
 import type { WidgetProps, ioBrokerState } from '../../types';
 import { getStateDirect, setStateDirect, subscribeDpValue, subscribeStateDirect } from '../../hooks/useIoBroker';
 import { useDatapoint } from '../../hooks/useDatapoint';
@@ -740,6 +741,7 @@ function StreamView(p: StreamViewProps) {
                     {p.interactionMode === 'action' && (
                         <div className="absolute inset-0 z-[1]" style={{ pointerEvents: 'all', cursor: 'default' }} />
                     )}
+                    {p.interactionMode !== 'action' && <SwipeEdges />}
                 </>
             ) : p.mode === 'video' ? (
                 // Muted, or the browser refuses to autoplay without a tap.

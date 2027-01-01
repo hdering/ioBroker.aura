@@ -16,6 +16,7 @@ import { IconPickerModal } from '../config/IconPickerModal';
 import { NAV_ACTIVE, navIcon, navText } from '../../utils/navColors';
 import { useT } from '../../i18n';
 import { tabBarShowsOnOwn, visibleTabCount } from '../../utils/tabBarVisible';
+import { isPinExempt, useAccessStore } from '../../store/accessStore';
 import { hasPin, pendingPinTarget, showsPinLock, tabPinKey } from '../../utils/pinLock';
 import { findLinkSource } from '../../utils/tabLink';
 import { usePinStore } from '../../store/pinStore';
@@ -210,15 +211,20 @@ export function TabBar({
     // stay, otherwise a protected tab looks exactly like a free one while editing.
     const unlockedPins = usePinStore((s) => s.unlocked);
     const allLayouts = useDashboardStore((s) => s.layouts);
+    const viewer = useAccessStore((s) => s.me);
     const tabLocked = (tab: Tab): boolean => {
+        // Shown with a padlock, no permission (#1091).
+        if (tab.accessLocked) return true;
         // A linked tab (#896) is locked by its original's section or tab PIN.
         const src = tab.link ? findLinkSource(allLayouts, tab.link) : undefined;
         if (src) {
             const gate = hasPin(src.section) ? src.section : hasPin(src.tab) ? src.tab : null;
             if (!gate) return false;
             if (!readonly) return true;
+            if (isPinExempt(viewer, gate.pinCode)) return false; // opens by itself (#1100)
             return showsPinLock(gate) && !!pendingPinTarget(src.section, src.tab, (k) => k in unlockedPins);
         }
+        if (readonly && isPinExempt(viewer, tab.pinCode)) return false;
         return hasPin(tab) && (!readonly || (showsPinLock(tab) && !(tabPinKey(section.id, tab.id) in unlockedPins)));
     };
     const globalTabBar = useConfigStore((s) => s.frontend.tabBar);

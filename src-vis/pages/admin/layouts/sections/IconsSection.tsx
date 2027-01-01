@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Download, RefreshCw } from 'lucide-react';
-import { useT } from '../../../../i18n';
+import { useT, type TranslationKey } from '../../../../i18n';
 import { ToggleRow } from '../shared/SettingControls';
 import { OverrideState } from '../shared/OverrideState';
 import { ResetDefaultsButton } from '../shared/ResetDefaultsButton';
@@ -9,7 +10,7 @@ import { useDashboardStore, type LayoutSettings } from '../../../../store/dashbo
 import { useConfigStore } from '../../../../store/configStore';
 import { usePopupConfigStore } from '../../../../store/popupConfigStore';
 import { useGroupDefsStore } from '../../../../store/groupDefsStore';
-import { collectLayoutIconIds } from '../../../../utils/iconInventory';
+import { collectIconUses, collectLayoutIconIds, type IconUseKind } from '../../../../utils/iconInventory';
 import { preloadIconIds, type PreloadResult } from '../../../../utils/iconPreload';
 import { auraUrl } from '../../../../utils/basePath';
 
@@ -19,6 +20,17 @@ const ICON_KEYS: (keyof LayoutSettings)[] = ['iconsOffline'];
 const STATUS_CHUNK = 100;
 /** How many missing ids the list shows before it folds. */
 const SHOW_MISSING = 40;
+
+const USE_KIND_KEY: Record<IconUseKind, TranslationKey> = {
+    widget: 'design.icons.useWidget',
+    tab: 'design.icons.useTab',
+    section: 'design.icons.useSection',
+    layout: 'design.icons.useLayout',
+    popup: 'design.icons.usePopup',
+    menu: 'design.icons.useMenu',
+    header: 'design.icons.useHeader',
+    tabBar: 'design.icons.useTabBar',
+};
 
 interface CacheStatus {
     cached: string[];
@@ -107,6 +119,22 @@ export function IconsSection({ contextId }: { contextId: string | null }) {
     };
 
     const missing = status && status !== 'error' ? status.missing : [];
+    // Where each icon is used (#1150) — only worked out once something is missing.
+    const hasMissing = missing.length > 0;
+    const uses = useMemo(
+        () =>
+            hasMissing
+                ? collectIconUses({
+                      layouts: layoutId ? layouts.filter((l) => l.id === layoutId) : layouts,
+                      frontend: { tabBar, layoutDrawerItems, headerItems },
+                      popupViews,
+                      groupDefs,
+                  })
+                : null,
+        [hasMissing, layouts, layoutId, tabBar, layoutDrawerItems, headerItems, popupViews, groupDefs],
+    );
+    const [openId, setOpenId] = useState<string | null>(null);
+    const openUses = openId && missing.includes(openId) ? (uses?.get(openId) ?? []) : null;
     const shownMissing = showAllMissing ? missing : missing.slice(0, SHOW_MISSING);
 
     return (
@@ -226,16 +254,21 @@ export function IconsSection({ contextId }: { contextId: string | null }) {
                         </p>
                         <div className="flex flex-wrap gap-1" data-testid="icons-missing">
                             {shownMissing.map((id) => (
-                                <span
+                                <button
                                     key={id}
-                                    className="px-1.5 py-0.5 rounded text-[10px] font-mono"
+                                    type="button"
+                                    onClick={() => setOpenId(openId === id ? null : id)}
+                                    aria-expanded={openId === id}
+                                    title={t('design.icons.showUses')}
+                                    className="px-1.5 py-0.5 rounded text-[10px] font-mono hover:opacity-80"
                                     style={{
                                         background: 'color-mix(in srgb, var(--warning, #e0a800) 15%, transparent)',
                                         color: 'var(--text-primary)',
+                                        border: `1px solid ${openId === id ? 'var(--accent)' : 'transparent'}`,
                                     }}
                                 >
-                                    {id}
-                                </span>
+                                    {id} ({uses?.get(id)?.length ?? 0})
+                                </button>
                             ))}
                             {missing.length > SHOW_MISSING && !showAllMissing && (
                                 <button
@@ -248,6 +281,31 @@ export function IconsSection({ contextId }: { contextId: string | null }) {
                                 </button>
                             )}
                         </div>
+                        {openUses && (
+                            <div
+                                className="rounded-lg px-2.5 py-2 space-y-1 max-h-60 overflow-y-auto"
+                                style={{ background: 'var(--app-surface)', border: '1px solid var(--app-border)' }}
+                                data-testid="icons-uses"
+                            >
+                                <p className="text-xs font-semibold" style={{ color: 'var(--text-primary)' }}>
+                                    {t('design.icons.usedIn')} <span className="font-mono">{openId}</span>
+                                </p>
+                                {openUses.map((use, i) => (
+                                    <Link
+                                        key={i}
+                                        to={use.route}
+                                        className="block text-xs hover:underline"
+                                        style={{ color: 'var(--accent)' }}
+                                    >
+                                        {t(USE_KIND_KEY[use.kind])}
+                                        {use.name ? `: ${use.name}` : ''}
+                                        {use.location && (
+                                            <span style={{ color: 'var(--text-secondary)' }}> · {use.location}</span>
+                                        )}
+                                    </Link>
+                                ))}
+                            </div>
+                        )}
                     </div>
                 )}
             </div>

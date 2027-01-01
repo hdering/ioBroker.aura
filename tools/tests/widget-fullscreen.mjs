@@ -413,6 +413,54 @@ const overlay = '[data-widget-fullscreen]';
     await ctx.close();
 }
 
+// ── 6c. Hintergrundbild am Layout (#1114) ────────────────────────────────────────────
+// Ein Hintergrundbild gibt dem Inhaltscontainer isolation: isolate. Lag das Overlay
+// darin, blieb es mit z-[900] in dessen Stapelkontext gefangen, und die Tab-Leiste
+// (z-20, außerhalb) lag oben drauf. Das Overlay hängt deshalb an der Seitenwurzel.
+{
+    const { ctx, page } = await open({});
+    await show(page, [widget('fs-bg', 'value', { fullscreenWidget: true })], {
+        backgroundImage: { src: 'linear-gradient(135deg, #335 0%, #533 100%)' },
+    });
+    // Mit nur einem Tab zeichnet der Shot-Modus keine Tab-Leiste. Ein Ersatz mit
+    // ihrem z-index an ihrem Platz — in der Seitenwurzel, außerhalb des isolierten
+    // Inhaltscontainers — zeigt, ob das Overlay über ihr liegt.
+    const bar = await page.evaluate(() => {
+        const el = document.createElement('div');
+        el.dataset.probe1114 = '';
+        el.style.cssText = 'position:relative;z-index:20;height:40px;background:#f0f';
+        const root = document.querySelector('.aura-page');
+        root.insertBefore(el, root.firstChild);
+        const r = el.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    });
+    await page.hover('[data-aura-widget="fs-bg"]');
+    await page.waitForTimeout(250);
+    await page.click(btn);
+    await page.waitForTimeout(400);
+    const where = await page.evaluate((bar) => {
+        const ov = document.querySelector('[data-widget-fullscreen]');
+        const isolated = (() => {
+            for (let el = ov?.parentElement; el; el = el.parentElement) {
+                if (getComputedStyle(el).isolation === 'isolate') {
+                    return true;
+                }
+            }
+            return false;
+        })();
+        // Oben links, wo Kopfzeile und Tab-Leiste liegen, und mitten auf der Ersatz-Leiste.
+        const hits = [{ x: 4, y: 4 }, bar].map((p) => !!ov?.contains(document.elementFromPoint(p.x, p.y)));
+        return { open: !!ov, isolated, hits, inPage: !!ov?.parentElement?.matches('.aura-page') };
+    }, bar);
+    check('Hintergrundbild: Overlay offen', where.open, JSON.stringify(where));
+    check('Hintergrundbild: Overlay hängt an der Seitenwurzel', where.inPage && !where.isolated, JSON.stringify(where));
+    check('Hintergrundbild: nichts liegt über dem Overlay', where.hits.every(Boolean), JSON.stringify(where));
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(200);
+    check('Hintergrundbild: Esc schließt', (await page.locator(overlay).count()) === 0);
+    await ctx.close();
+}
+
 // ── 7. Touch-Kontext: dauerhaft sichtbar ─────────────────────────────────────────────
 {
     const { ctx, page } = await open({ hasTouch: true, isMobile: true });

@@ -18,6 +18,7 @@ import { usePopupConfigStore, BUILTIN_VIEW_IDS } from '../../store/popupConfigSt
 import {
     buildRelocateTree,
     findWidgetLoc,
+    mirrorUnavailable,
     ownDefIds,
     relocateBlock,
     relocateWidget,
@@ -25,6 +26,7 @@ import {
     widgetAt,
     type RelocateBlock,
     type RelocateLoc,
+    type RelocateMode,
     type RelocateNode,
 } from '../../utils/widgetRelocate';
 
@@ -32,15 +34,17 @@ const MODE_KEY = 'aura-relocate-mode';
 
 const stop = (e: React.SyntheticEvent) => e.stopPropagation();
 
-function readMode(): 'move' | 'copy' {
+const MODES: RelocateMode[] = ['move', 'copy', 'mirror'];
+
+function readMode(): RelocateMode {
     try {
-        return localStorage.getItem(MODE_KEY) === 'copy' ? 'copy' : 'move';
+        return MODES.find((m) => m === localStorage.getItem(MODE_KEY)) ?? 'move';
     } catch {
         return 'move';
     }
 }
 
-function writeMode(mode: 'move' | 'copy'): void {
+function writeMode(mode: RelocateMode): void {
     try {
         localStorage.setItem(MODE_KEY, mode);
     } catch {
@@ -85,8 +89,8 @@ export function WidgetRelocateDialog({
     const defs = useGroupDefsStore((s) => s.defs);
     const views = usePopupConfigStore((s) => s.views);
 
-    const [mode, setModeState] = useState<'move' | 'copy'>(readMode);
-    const setMode = (m: 'move' | 'copy') => {
+    const [modePref, setModeState] = useState<RelocateMode>(readMode);
+    const setMode = (m: RelocateMode) => {
         setModeState(m);
         writeMode(m);
     };
@@ -102,8 +106,14 @@ export function WidgetRelocateDialog({
     const [source] = useState<RelocateLoc | null>(() =>
         findWidgetLoc(widget.id, { inGroup, activeLayoutId, activeTabId }),
     );
+    // A remembered "mirror" falls back to "copy" for a widget that cannot be mirrored.
+    const noMirror = mirrorUnavailable(widget, source);
+    const mode: RelocateMode = modePref === 'mirror' && noMirror ? 'copy' : modePref;
     const tree = useMemo(() => buildRelocateTree(layouts, defs), [layouts, defs]);
-    const own = useMemo(() => ownDefIds(widget, defs), [widget, defs]);
+    const own = useMemo(
+        () => ownDefIds(widget, defs, mode === 'mirror' ? layouts : undefined),
+        [widget, defs, layouts, mode],
+    );
 
     // Keys on the way to the widget: open on start, so its own tab/group is in view.
     const sourcePath = useMemo(() => {
@@ -232,7 +242,7 @@ export function WidgetRelocateDialog({
 
     const allRows = [...sections.flatMap((s) => s.rows), ...viewRows];
     const selected = allRows.find((r) => r.key === selectedKey) ?? null;
-    const canRun = !!selected && !selected.block && (mode === 'copy' || !!source);
+    const canRun = !!selected && !selected.block && (mode !== 'move' || !!source);
 
     const run = (row: Row | null = selected) => {
         if (!row || row.block) return;
@@ -246,6 +256,10 @@ export function WidgetRelocateDialog({
             : b === 'self'
               ? t('relocate.block.self')
               : t('relocate.block.onlyGroups');
+
+    const modeText = (m: RelocateMode): string =>
+        m === 'move' ? t('wf.menu.move') : m === 'copy' ? t('wf.menu.copy') : t('relocate.mirror');
+    const noMirrorText = noMirror && t(`relocate.noMirror.${noMirror}`);
 
     const kindIcon = (kind: Row['kind']) => {
         const p = { size: 13, style: { color: 'var(--text-secondary)', flexShrink: 0 } as React.CSSProperties };
@@ -351,24 +365,35 @@ export function WidgetRelocateDialog({
                         style={{ background: 'var(--app-bg)', border: '1px solid var(--app-border)' }}
                         role="radiogroup"
                     >
-                        {(['move', 'copy'] as const).map((m) => (
+                        {MODES.map((m) => (
                             <button
                                 key={m}
                                 type="button"
                                 role="radio"
                                 aria-checked={mode === m}
                                 data-relocate-mode={m}
+                                disabled={m === 'mirror' && !!noMirror}
+                                title={m === 'mirror' ? noMirrorText || t('relocate.mirrorHint') : undefined}
                                 onClick={() => setMode(m)}
-                                className="px-3 py-1 text-xs rounded-md transition-colors"
+                                className="px-3 py-1 text-xs rounded-md transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                                 style={{
                                     background: mode === m ? 'var(--accent)' : 'transparent',
                                     color: mode === m ? '#fff' : 'var(--text-primary)',
                                 }}
                             >
-                                {m === 'move' ? t('wf.menu.move') : t('wf.menu.copy')}
+                                {modeText(m)}
                             </button>
                         ))}
                     </div>
+                    {(noMirrorText || mode === 'mirror') && (
+                        <p
+                            className="text-[11px]"
+                            style={{ color: 'var(--text-secondary)' }}
+                            data-relocate-mirror-note=""
+                        >
+                            {noMirrorText || t('relocate.mirrorHint')}
+                        </p>
+                    )}
                     <div
                         className="flex items-center gap-1.5 rounded-lg px-2 h-8"
                         style={{ background: 'var(--app-bg)', border: '1px solid var(--app-border)' }}
@@ -435,7 +460,7 @@ export function WidgetRelocateDialog({
                             className="px-3 h-8 text-xs rounded-lg font-medium disabled:opacity-40"
                             style={{ background: 'var(--accent)', color: '#fff' }}
                         >
-                            {mode === 'move' ? t('wf.menu.move') : t('wf.menu.copy')}
+                            {modeText(mode)}
                         </button>
                     </div>
                 </div>

@@ -88,6 +88,9 @@ export const KEY_DESCRIPTIONS = {
     batteryLowValues:
         'Kommagetrennte Werte von batteryDp (batteryMode boolean), die „schwache Batterie“ bedeuten. Leer = true,1 ' +
         '(false,0, solange das ältere batteryInvert gesetzt ist).',
+    batteryLowVoltage:
+        'Schwelle in Volt für batteryMode voltage (z. B. HomeMatic OPERATING_VOLTAGE): bei diesem Wert oder ' +
+        'darunter gilt die Batterie als schwach. Leer = 2.4 (2 x AA); HmIP-DLD mit 3 x AA: 3.6.',
     batteryColor: 'Farbe des Batterie-Badges bei schwacher Batterie. Leer = var(--badge-warn) (orange).',
     reachColor: 'Farbe des Erreichbarkeits-Badges bei „nicht erreichbar“. Leer = var(--badge-crit) (rot).',
     windowColor: 'Farbe des Fenster-Badges bei offenem Fenster. Leer = var(--badge-warn) (orange).',
@@ -217,6 +220,8 @@ export const KEY_DESCRIPTIONS = {
     rowPopupHeight: 'Höhe des Zeilen-Popups in px.',
     rowPopupFullscreen: 'Zeilen-Popup füllt den ganzen Bildschirm; rowPopupWidth/rowPopupHeight entfallen.',
     rowPopupHideTitle: 'Titelzeile des Zeilen-Popups ausblenden.',
+    rowPopupHideClose:
+        'Schließen-X des Zeilen-Popups ausblenden. Im Vollbild dazu rowPopupAutoCloseSec setzen, sonst schließt nur Esc.',
     rowPopupBackdropDim: 'Abdunklung des Hintergrunds hinter dem Zeilen-Popup, 0–100.',
     rowPopupAutoCloseSec: 'Zeilen-Popup nach so vielen Sekunden schließen. 0 = nie.',
     rowPopupAutoCloseCountdown:
@@ -567,6 +572,16 @@ export const WIDGET_OPTION_NOTES = {
                 'HTML-Vorlage für die Wertanzeige. {dp} = der formatierte Wert des eigenen Datenpunkts ({dp}#feld bei JSON), {unit} und {color} wie im Widget, {adapter.0.id;round(1)} = Wert eines anderen Datenpunkts, {{ a + b }} = Ausdruck. Ein {value} gibt es nicht.',
         },
         valueTimeFormat: { description: 'Zeitstempel statt Zahl darstellen.' },
+        periodValue: {
+            type: 'string',
+            enum: ['rate', 'today', 'yesterday', 'week', 'lastWeek', 'month', 'lastMonth', 'year', 'lastYear'],
+            description:
+                'Verbrauch aus Zählerstand (#1089): statt des Werts zeigt die Kachel, was der Zähler (datapoint) im Kalenderzeitraum ' +
+                'gezählt hat — heute, gestern, diese/letzte Woche (ab Montag), diesen/letzten Monat, dieses/letztes Jahr; "rate" = ' +
+                'Jetzt: was er in den letzten 15 Minuten gezählt hat, je Stunde (m³ → m³/h, kWh → kW, Wh → W). Gerechnet ' +
+                'wie in Energiebilanz und Diagramm (consumption: Summe der Anstiege, ein Rücksprung auf 0 zählt nicht) aus der History; ' +
+                'der Datenpunkt braucht einen History-Adapter. valueFactor gilt (Wh → kWh: 0.001), valueOffset nicht. Leer = aktueller Wert.',
+        },
     },
     image: {
         imageUrl: {
@@ -1162,7 +1177,22 @@ export const WIDGET_OPTION_NOTES = {
             'showOkCategories',
             'showAllClear',
             'allClearText',
-        ].map((k) => [k, { onlyLayouts: ['default', 'compact', 'table', 'twoline', 'card', 'minimal', 'count'] }]),
+        ].map((k) => [
+            k,
+            {
+                onlyLayouts: [
+                    'default',
+                    'compact',
+                    'table',
+                    'twoline',
+                    'columns',
+                    'card',
+                    'minimal',
+                    'count',
+                    'figure',
+                ],
+            },
+        ]),
         [
             'markSnoozed',
             {
@@ -1182,7 +1212,11 @@ export const WIDGET_OPTION_NOTES = {
                     'Kategorie, "devices" = überwachte Geräte der Kategorie, "both" = „3 / 10“. Überschriften gibt es ' +
                     'im Layout default sowie table/twoline ab zwei Kategorien. Dieselben Zahlen stehen als headerItems ' +
                     'bereit: source "widget" mit widgetValue "status:hints" | "status:devices" | ' +
-                    '"status:<battery|window|light|unreach|alarm|update>:hints|devices", oder als Text-Platzhalter ' +
+                    '"status:<battery|window|light|unreach|alarm|update>:hints|devices", den Kurztext ' +
+                    '"status:<kategorie>:summary" („5 Lichter an“, „2 offen“, bei 0 unsichtbar, Farbe nach Schwere) ' +
+                    'und den Knopf: headerItem source "button" mit button "lightsOff" („Alle aus“, nur Layout columns mit lightTapOff, solange ' +
+                    'Lichter an sind). Das Layout columns bekommt Kurztexte und Knopf beim Wählen einmal als ' +
+                    'headerItems (Marker statusColumnsSeeded) – danach frei verschieb- und löschbar. Oder als Text-Platzhalter ' +
                     '{hints} {devices} {battery_hints} {battery_devices} … Zeigt ein headerItem "status:hints" bzw. {hints}, ' +
                     'entfällt der eigene Zähler-Chip (showCount) von selbst – nicht doppelt anlegen.',
             },
@@ -1260,7 +1294,17 @@ export const WIDGET_OPTION_NOTES = {
         [
             'sortThen',
             {
-                onlyLayouts: ['default', 'compact', 'table', 'twoline', 'card', 'minimal', 'count'],
+                onlyLayouts: [
+                    'default',
+                    'compact',
+                    'table',
+                    'twoline',
+                    'columns',
+                    'card',
+                    'minimal',
+                    'count',
+                    'figure',
+                ],
                 description:
                     'Zweite Sortierregel bei Gleichstand von sortBy: "name" (Standard), "room" oder "severity". ' +
                     'Typisch sortBy "severity" + sortThen "room": Dringendes oben, darunter nach Raum. Gleich sortBy ' +
@@ -1268,10 +1312,70 @@ export const WIDGET_OPTION_NOTES = {
             },
         ],
         ['tableHeader', { onlyLayouts: ['table'], default: true }],
+        [
+            'lightTapOff',
+            {
+                onlyLayouts: ['columns'],
+                default: true,
+                description:
+                    'Layout "columns": ein Tipp auf eine Licht-Zeile schaltet das Licht aus (Schalter false, ' +
+                    'Dimmer 0); das headerItem source "button", button "lightsOff" (Knopf „Alle aus“, Beschriftung in text) schaltet alle ' +
+                    'gefundenen Lichter aus, auch die von maxRows ausgeblendeten. Mit actionPin fragt „Alle aus“ ' +
+                    'einmal, mit confirmAction kommt vorher eine Sicherheitsabfrage. false: Tippen öffnet das ' +
+                    'Detail-Popup, der Knopf verschwindet.',
+            },
+        ],
+        [
+            'confirmAction',
+            {
+                onlyLayouts: ['columns'],
+                default: false,
+                description:
+                    'Layout "columns": vor dem Ausschalten nachfragen – beim Tipp auf ein Licht und bei „Alle aus“ ' +
+                    '(Standard false). Wirkt nur mit lightTapOff. Mit actionPin entfällt die Abfrage, die PIN ' +
+                    'bestätigt schon.',
+            },
+        ],
+        [
+            'confirmText',
+            {
+                onlyLayouts: ['columns'],
+                description: 'Frage der Sicherheitsabfrage (confirmAction); leer = die allgemeine.',
+            },
+        ],
+        [
+            'showIcon',
+            {
+                description:
+                    'Kopfzeilen-Einstellung: Symbol vor dem Titel (Vorgabe an). Im Widget selbst zeichnen es nur ' +
+                    'die Layouts "columns" und "figure", in der Größe iconSize.',
+            },
+        ],
+        [
+            'icon',
+            {
+                description:
+                    'Kopfzeilen-Einstellung: eigenes Titelsymbol (Lucide-Name) der Layouts "columns" und "figure". ' +
+                    'Vorgabe: Batterie, wenn nur die Kategorie Batterien an ist, sonst Glocke.',
+            },
+        ],
         // Read as `!== false`: the generator cannot see that default.
         [
             'lightIncludeDimmers',
-            { onlyLayouts: ['default', 'compact', 'table', 'twoline', 'card', 'minimal', 'count'], default: true },
+            {
+                onlyLayouts: [
+                    'default',
+                    'compact',
+                    'table',
+                    'twoline',
+                    'columns',
+                    'card',
+                    'minimal',
+                    'count',
+                    'figure',
+                ],
+                default: true,
+            },
         ],
         [
             'catBattery',
@@ -1500,6 +1604,16 @@ export const WIDGET_OPTION_NOTES = {
         activeDp: { description: 'Datenpunkt, der das aktive Panel spiegelt bzw. auswählt.' },
         activeDpBase: { description: 'Nummer des ersten Panels in activeDp: 0 oder 1.' },
         activeDpWrite: { description: 'Beim Blättern auch in activeDp schreiben.' },
+        homeReturn: {
+            description:
+                'Nach homeReturnDelay Sekunden ohne Bedienung des Widgets zum Panel homeSlide wechseln. Wirkungslos bei autoplay.',
+        },
+        homeReturnDelay: { description: 'Sekunden ohne Bedienung bis zum Wechsel (homeReturn).' },
+        homeSlide: { description: 'Ziel-Panel für homeReturn, 1 = erstes Panel (unabhängig von activeDpBase).' },
+        swipeEdges: {
+            description:
+                'Schmale Wischränder links/rechts über bedienbaren eingebetteten Seiten (iFrame, HTML, Kamera, eCharts-Preset), nur auf Touch-Geräten. Aus: Dort kann nicht gewischt werden, dafür ist die Seite bis zum Rand bedienbar.',
+        },
     },
     input: {
         valueFactor: {
@@ -1765,6 +1879,66 @@ export const WIDGET_OPTION_NOTES = {
                 'Datenpunkt-ID zu suchen. Leer = freie Datenpunkt-Auswahl.',
         },
     },
+    automation: {
+        kinds: {
+            description:
+                'Welche Arten die Schaltzentrale listet: Teilmenge von ["timer", "countdown", "script"]. "script" = die unter scripts freigegebenen Skripte. Leer/fehlt = alle — auch Arten, die später dazukommen.',
+        },
+        groupBy: {
+            description:
+                '"kind" (Standard) = nach Art, "room" = nach Raum-Aufzählung des geschalteten Datenpunkts (oder seines Geräts), ' +
+                '"location" = nach Tab/Popup, auf dem das Widget liegt, "none" = eine Liste.',
+        },
+        filterMode: {
+            description:
+                'Filter beim Öffnen: "all" (Standard) oder "active" (eingeschaltete Zeitschaltuhren, laufende/pausierte Countdowns).',
+        },
+        showFilter: { description: 'Filterchips „Alle“ / „Aktiv“ über der Liste.' },
+        showKindIcon: {
+            description:
+                'Symbol der Art (Uhr, Sanduhr, Skript) vor jeder Zeile (Standard an). Geschützte Einträge zeigen ihr Schloss immer.',
+        },
+        showTargetState: {
+            description:
+                'Aktueller Wert des geschalteten Datenpunkts rechts in der Zeile (Standard an, Zeitschaltuhren und Countdowns): Punkt + "Ein"/"Aus", ' +
+                'bei Zahlen Wert mit Einheit bzw. Text aus common.states, bei mehreren Zielen "2/3 ein"; Hand, wenn nach der letzten Schaltung von Hand geändert.',
+        },
+        showLastRun: {
+            description:
+                'Letzte Schaltung einer Zeitschaltuhr in der zweiten Zeile ("✓ 20:12 → Aus", Standard an). Quelle: timers.<key>.lastRun bzw. .lastSkip.',
+        },
+        showNextRun: {
+            description:
+                'Nächste Schaltung einer Zeitschaltuhr in der zweiten Zeile ("→ morgen 08:28 → Aus", Standard an). Quelle: timers.<key>.nextRun. ' +
+                'Aus = nur „Aus“ / „Pausiert bis …“, solange die Uhr nicht läuft.',
+        },
+        showRunReason: {
+            description:
+                'Grund hinter letzter/nächster Schaltung ("· Ende Zeitraum", "· Bedingung geändert", "· Urlaub", Standard an). Aus = nur Zeit und Wert.',
+        },
+        showLocation: {
+            description: 'Ort des Widgets (Tab, Popup, Gerätekarte) in der zweiten Zeile; antippen springt zum Tab.',
+        },
+        allowPause: {
+            description:
+                '⋯ je Zeitschaltuhr (nächste Schaltung überspringen, pausieren bis …) und „Alle pausieren“ (bis Zeitpunkt oder bis auf Weiteres). ' +
+                'Schreibt timers.<key>.skipNext / .pausedUntil bzw. automations.pauseUntil / .pauseAll; Countdowns laufen weiter. Aus = nur Ein/Aus.',
+        },
+        showUnpublished: {
+            description:
+                'Zeitschaltuhren/Countdowns, deren Widget noch nie angezeigt wurde, ausgegraut mitlisten — der Adapter kennt sie erst nach dem ersten Anzeigen und schaltet sie bis dahin nicht.',
+        },
+        scripts: {
+            description:
+                'Skripte des javascript-Adapters, die DIESES Widget listet: [{ id: "script.js.…", name? }] — Zeile mit Ein/Aus-Schalter, name ersetzt den Objektnamen. ' +
+                '„Alle pausieren“ stoppt die laufenden Skripte aller Schaltzentralen und startet danach genau diese wieder. Leer/fehlt = keine Skripte.',
+        },
+        allowAdd: {
+            description:
+                'Standard aus. An: „+“ über der Liste legt Zeitschaltuhren und Countdowns ohne eigenes Widget an (gespeichert in aura.0.config.automations, ' +
+                'Ort „ohne Widget“); der Stift an diesen Zeilen öffnet sie zum Bearbeiten oder Löschen. Nicht über das MCP anlegbar.',
+        },
+    },
     scenes: {
         allowEdit: {
             description:
@@ -1909,6 +2083,18 @@ export const WIDGET_OPTION_NOTES = {
                 'Luftdruck (auf Meereshöhe reduziert, hPa) hinter Luftfeuchte/Bewölkung in der Zeile des aktuellen Wetters. Im Custom-Layout als Feld "pressure" / "pressureValue".',
         },
         refreshMinutes: { description: 'Abstand der Aktualisierung in Minuten.' },
+        showEffects: {
+            description:
+                'Nur im Custom-Layout: animierter Himmel hinter dem Raster (Regen, Schnee, Sonne, Wolken, Nebel, Gewitter, nachts Mond und Sterne), passend zum aktuellen Wetter. Das Layout "effects" hat ihn immer.',
+        },
+        skyStyle: {
+            description:
+                'Layout "effects" bzw. showEffects: "natural" färbt den Himmel wie draußen (Regen und Gewitter dunkel, weiße Schrift), "bright" nimmt tagsüber bei jedem Wetter helle Pastellfarben mit dunkler Schrift – passend zu hellen Dashboards. Nachts sind beide dunkel.',
+        },
+        effectAnimation: {
+            description:
+                'Layout "effects" bzw. showEffects: false zeichnet den Himmel als stehendes Bild, z. B. für schwache Wandtablets.',
+        },
     },
     aircontrol: {
         deviceType: {
@@ -1990,6 +2176,12 @@ export const WIDGET_OPTION_NOTES = {
         unit: {
             description:
                 'Einheit hinter jedem Wert und der Summe; ein Eintrag kann sie mit eigener unit überschreiben.',
+        },
+    },
+    echartsPreset: {
+        keepAlive: {
+            description:
+                'Diagramm beim Tab- und Bereichswechsel geladen lassen. Aus: verborgen wird der Rahmen verworfen und beim Zurückkehren frisch geladen - sonst läuft das Diagramm auf jedem besuchten Tab weiter.',
         },
     },
     echart: {
@@ -2195,7 +2387,7 @@ export const WIDGET_OPTION_NOTES = {
         styleChipsCorner: { description: 'In welcher Ecke die Stil-Umschalter liegen.' },
         lines: {
             description:
-                'Linien auf der Karte: [{id, source, label?, color?, width?, …}]. source "route" = Route entlang der Straßen zwischen zwei Markierungen (fromMarkerId, toMarkerId, profile car|bike|foot; OSRM, Länge + Fahrzeit). source "json" = aufgezeichnete Strecke aus einem DP mit Punkteliste (dp, pointsPath?, latPath?, lonPath?; auch GeoJSON; "name"/"lineColor" im Wert werden übernommen). source "history" = Verlauf eines Positions-DPs (dp, historyInstance?, historyHours? Std. Standard 24 – gilt nur ohne rangeChips/dayNav/navGroup/navRangeDp). maxPoints? (json/history, Standard 2000) = höchstens so viele Punkte zeichnen; längere Strecken werden per Douglas-Peucker über den ganzen Zeitraum vereinfacht (Länge und Zeitleiste rechnen mit allen Punkten). Lange Zeiträume liest die Karte tageweise. showPoints zeigt bei json/history einen Punkt je Messung mit Zeit/Tempo/Genauigkeit. markerId (Id aus markers) koppelt eine Markierung an die Linie: mit lineChips blendet der Chip Linie und Markierung gemeinsam aus.',
+                'Linien auf der Karte: [{id, source, label?, color?, width?, …}]. source "route" = Route entlang der Straßen zwischen zwei Markierungen (fromMarkerId, toMarkerId, profile car|bike|foot; OSRM, Länge + Fahrzeit). source "json" = aufgezeichnete Strecke aus einem DP mit Punkteliste (dp, pointsPath?, latPath?, lonPath?; auch GeoJSON; "name"/"lineColor" im Wert werden übernommen). source "history" = Verlauf eines Positions-DPs (dp, historyInstance?, historyHours? Std. Standard 24 – gilt nur ohne rangeChips/dayNav/navGroup/navRangeDp); statt dp auch latDp + lonDp = zwei getrennte Zahl-DPs für Breite und Länge (places, Life360, Fahrzeug-Adapter), beide mit History-Aufzeichnung – Werte innerhalb von 2 s ergeben einen Punkt, fehlt einer, gilt sein letzter Wert. maxPoints? (json/history, Standard 2000) = höchstens so viele Punkte zeichnen; längere Strecken werden per Douglas-Peucker über den ganzen Zeitraum vereinfacht (Länge und Zeitleiste rechnen mit allen Punkten). Lange Zeiträume liest die Karte tageweise. showPoints zeigt bei json/history einen Punkt je Messung mit Zeit/Tempo/Genauigkeit. markerId (Id aus markers) koppelt eine Markierung an die Linie: mit lineChips blendet der Chip Linie und Markierung gemeinsam aus.',
         },
         lineInfo: {
             description:
@@ -2236,7 +2428,8 @@ export const WIDGET_OPTION_NOTES = {
             description:
                 'Wertzuordnung: "typedetector" (Standard; ioBroker-type-detector-Schloss wie Matter, Aliase, HM Keymatic: ' +
                 'SET/STATE boolean, true = entriegelt, OPEN-Taster), "hmip_dld" (LOCK_STATE 1/2 lesen, LOCK_TARGET_LEVEL ' +
-                '0/1/2 schreiben), "nuki_local" (status.lockState 0…255, je Aktion ein Taster commands.*), "nukihub" ' +
+                '0/1/2 schreiben), "nuki_local" (status.lockState 0…255, je Aktion ein Taster commands.*), "nuki_extended" ' +
+                '(state.lockState 0…255, lockCommandDp _ACTION 1 = entriegeln, 2 = verriegeln, 3 = öffnen), "nukihub" ' +
                 '(MQTT lock/state und lock/action als Text), "boolean" (true = verriegelt) oder "custom" (state*/cmd*Value).',
         },
         lockCommandDp: {
@@ -2280,12 +2473,33 @@ export const WIDGET_OPTION_NOTES = {
         lastTimeDp: {
             description: 'Zeitpunkt der letzten Aktion (ISO-Text oder Zeitstempel), angezeigt als „vor … Minuten“.',
         },
+        logDp: {
+            description:
+                'Protokoll-Datenpunkt (nuki-extended smartlocks.<schloss>.logs, JSON-Liste der Nuki-Web-Ereignisse): ' +
+                'die Zeile „Letzte Aktion“ zeigt dann den neuesten Eintrag mit Wer und Wie (App, Keypad-Code, ' +
+                'Fingerabdruck, Knopf, Automatik …) und öffnet per Klick das Protokoll als Popup. Gerät erkennen setzt ihn.',
+        },
+        showLog: { description: 'Protokoll-Zugang anzeigen (Standard true; nur mit logDp).' },
         allowLock: { description: 'Knopf „Verriegeln“ anbieten (Standard true).' },
         allowUnlock: { description: 'Knopf „Entriegeln“ anbieten (Standard true).' },
         allowOpen: { description: 'Knopf „Öffnen“ anbieten (Standard true, wenn ein Öffnen-Wert existiert).' },
         confirmOpen: { description: 'Rückfrage vor „Öffnen“ (Standard true — die Tür springt auf).' },
         confirmUnlock: { description: 'Rückfrage vor „Entriegeln“ (Standard false).' },
         confirmLock: { description: 'Rückfrage vor „Verriegeln“ (Standard false).' },
+        lockBlockDp: {
+            description:
+                'Sperre fürs Verriegeln (#1092): meist der Türkontakt. Solange er „offen“ meldet (lockBlockValues), ' +
+                'ist „Verriegeln“ gesperrt bzw. fragt nach (lockBlockMode), und die zweite Zeile (compact: die Zustandszeile) zeigt „Tür offen“. ' +
+                'Unabhängig von windowDp, das nur das Status-Symbol zeigt.',
+        },
+        lockBlockValues: {
+            description: 'Kommagetrennte Werte von lockBlockDp, die „offen“ bedeuten. Leer = true,1,2,open,tilted.',
+        },
+        lockBlockMode: {
+            description:
+                'block (Standard) = Verriegeln-Knopf ausgegraut, ein Druck zeigt nur den Hinweis; ' +
+                'warn = Rückfrage „Tür ist offen – trotzdem verriegeln?“.',
+        },
         showLabel: { description: 'Zustandstext (Verriegelt / Entriegelt / Geöffnet / Fährt / Blockiert) anzeigen.' },
         showIcon: { description: 'Großes Zustandssymbol anzeigen (folgt dem Zustand, nicht wählbar).' },
         showActions: { description: 'Aktions-Knöpfe anzeigen (compact: Umschalten + Öffnen als Symbol-Knöpfe).' },
@@ -2339,6 +2553,24 @@ export const WIDGET_OPTION_NOTES = {
         },
         showLastAction: {
             description: 'Zeile „Letzte Aktion“ anzeigen, sofern lastActionDp/lastUserDp/lastTimeDp gesetzt sind.',
+        },
+        actionHighlight: {
+            description:
+                'Welche Aktions-Knöpfe farbig hervorgehoben werden: "current" (Standard) = der Knopf des aktuellen ' +
+                'Zustands (verriegelt → Verriegeln), "available" = die Knöpfe, die den Zustand ändern würden ' +
+                '(verriegelt → Entriegeln + Öffnen, entriegelt → Verriegeln + Öffnen), jeweils in der Farbe des ' +
+                'Zielzustands; "none" = keiner. Nicht im Layout "compact".',
+            enum: ['current', 'available', 'none'],
+        },
+        openButtonColor: {
+            description:
+                'Feste Farbe für den Knopf „Öffnen“, unabhängig von actionHighlight immer hervorgehoben ' +
+                '(z. B. var(--accent-red) als Warnfarbe). Leer = wie die anderen Knöpfe.',
+        },
+        iconSize: {
+            description:
+                'Größe des Zustandssymbols in px (Standard 28). Im Layout "card" („Groß“) füllt das Symbol den ' +
+                'freien Platz in der Mitte; iconSize ist dann nur die Untergrenze.',
         },
     },
     alarm: {
@@ -2530,20 +2762,58 @@ export const WIDGET_OPTION_NOTES = {
         hideImportantIcon: { description: 'Icon für wichtige Termine ausblenden.' },
     },
     timer: {
-        events: { description: 'Die Schaltzeiten.' },
+        events: {
+            description:
+                'Die Schaltzeiten. Mit allowEventConditions kann jedes Ereignis conditions haben (#1107): { clauses: [{ datapoint, operator, value, valueType?, join?, bracket? }], logic? } — dieselben Klauseln wie bei den Widget-Bedingungen, ohne "changed". ' +
+                'Nur hier zusätzlich (#1134): operator "unchangedFor" (seit mindestens value Minuten unverändert) und "changedWithin" (in den letzten value Minuten geändert), gemessen an der letzten Wertänderung (lc) — "Licht um 23 Uhr aus, wenn die letzte Bewegung 10 min her ist": [{ datapoint: Melder, operator: "inactive", value: "" }, { datapoint: Melder, operator: "unchangedFor", value: "10" }] und catchUp "until". In Widget-Bedingungen treffen beide nie zu. ' +
+                'Der Adapter prüft sie im Moment des Ereignisses; nicht erfüllt (oder Datenpunkt ohne Wert) = das Ereignis entfällt und steht in timers.<id>.lastSkip. Beim Zeitraum gilt die Prüfung am Anfang; entfällt der Anfang, entfällt auch das Ende. ' +
+                'Nachholen: conditions.catchUp "minutes" (catchUpMinutes) oder "until" (catchUpUntil "HH:mm") — das Ereignis wartet und schaltet, sobald die Bedingung erfüllt ist, höchstens bis zur nächsten Schaltung der Uhr bzw. zum Ende des Zeitraums ("Sonnenuntergang an, nur wenn jemand da ist — kommt jemand bis 23 Uhr heim, dann an"). ' +
+                'conditions.follow (nur Zeitraum): der Zeitraum folgt der Bedingung — fällt sie weg, wird zurückgeschaltet, ist sie wieder erfüllt, wieder ein; das Ende schaltet nur zurück, was noch an ist. ' +
+                'conditions.followOffMin (mit follow, #1117): Nachlauf in Minuten — fällt die Bedingung weg, bleibt es so lange an und schaltet nur zurück, wenn sie in der Zeit nicht wieder erfüllt ist ("Licht bei Bewegung, 2 min nach der letzten aus"). ' +
+                'conditions.followBack false (mit follow, #1134): nie zurückschalten — das Ereignis schreibt seinen Wert jedes Mal, wenn die Bedingung im Zeitraum erfüllt wird, und nichts bei Wegfall oder am Ende. Für "vergessenes Licht immer nach 2 min ohne Bewegung aus": dailyRange 00:00–00:00 (ganzer Tag), value "false", Klauseln Licht "active" UND Melder "inactive" UND Melder "unchangedFor" "2" UND Licht "unchangedFor" "2", follow true, followBack false. catchUp taugt dafür nicht, das schaltet nur einmal je Ereignis. ' +
+                'Täglicher Zeitraum (#1117): trigger { kind: "dailyRange", from, to } — from/to je { kind: "time", hour, minute } oder { kind: "astro", event, offsetMin }; jeden Tag (weekdays zählen für den Anfang) von from bis zum nächsten to, also z. B. Sonnenuntergang bis Sonnenaufgang am nächsten Morgen. Anfang schreibt den Wert, Ende das Gegenteil, wie beim Zeitraum.',
+        },
         enabled: { description: 'Ob die Zeitschaltuhr aktiv ist.' },
         targetDp: { description: 'Datenpunkt, den die Schaltzeiten schreiben.' },
         extraTargetDps: {
             description:
-                'Weitere Datenpunkte, die bei jeder Schaltzeit (und bei Ausnahme-Werten) denselben Wert wie targetDp bekommen — z. B. mehrere Thermostate mit einem Zeitplan.',
+                'Weitere Datenpunkte, die bei jeder Schaltzeit (und bei Ausnahme-Werten) denselben Wert wie targetDp bekommen — z. B. mehrere Thermostate mit einem Zeitplan. Brauchen sie andere Werte (Schalter true + Helligkeit 5): extraTargetValues.',
         },
         extraTargetDelays: {
             description:
                 'Verzögerung in ms nach dem Auslösen je weiterem Ziel-DP, gleicher Index wie extraTargetDps (#974) — z. B. [0, 3000, 3000] lässt Rollläden gestaffelt anlaufen. targetDp schaltet immer sofort; fehlender Eintrag = 0, max. 600000. ' +
                 'Der Adapter führt die Folge aus; ein neues Auslösen, Ausschalten oder Löschen der Uhr verwirft noch offene Schreibvorgänge.',
         },
-        value: { description: 'Wert, den eine Schaltzeit ohne eigenen Wert schreibt.' },
-        allowEventValue: { description: 'Je Schaltzeit einen eigenen Wert erlauben.' },
+        extraTargetValues: {
+            description:
+                'Eigene Werte je weiterem Ziel-DP, gleicher Index wie extraTargetDps (#1135): [{ on: "5", off: "0" }] — off, wenn targetDp offValue, false, 0 oder leer bekommt (auch am Ende eines Zeitraums), on bei jedem anderen Wert. ' +
+                'Fehlt on oder off, gilt der Wert von targetDp. Nie mehrere Werte in ein Feld schreiben ("true / 5" geht als Text an alle Ziele).',
+        },
+        value: { description: 'Wert, den eine Schaltzeit ohne eigenen Wert schreibt (Spalte „Bei Ein“).' },
+        offValue: {
+            description:
+                'Aus-Wert für targetDp (Spalte „Bei Aus“, #1135): wird am Ende eines Zeitraums geschrieben, z. B. Thermostat value "21", offValue "17". Leer = das Gegenteil von value (true → false, 42 → 0, Text → leer).',
+        },
+        allowEventValue: {
+            description:
+                'Je Schaltzeit einen eigenen Wert erlauben. Das Ereignis-Popup bietet ohne eventValues Knöpfe passend zum Ziel-DP an: Ein/Aus bei boolean, die Einträge aus common.states, ein Zahlenfeld mit Einheit bei number (#1110).',
+        },
+        eventValues: {
+            description:
+                'Werte, die das Ereignis-Popup je Schaltzeit anbietet (#1110), statt der Automatik aus dem Ziel-DP — z. B. beim Thermostat [{value:"21",label:"Komfort"},{value:"17",label:"Eco"}]. ' +
+                'value = geschriebener Wert (wie value: true/false, Zahl, Text), label/icon/color = Knopf und Badge in der Ereignisliste. Wirkt nur mit allowEventValue. ' +
+                'Mit extraTargetDps (#1135): extraValues = eigener Wert je weiterem Ziel-DP, gleicher Index — z. B. [{id:"dim",value:"true",extraValues:["10"],label:"Gedimmt"},{id:"hell",value:"true",extraValues:["60"],label:"Hell"},{id:"aus",value:"false",label:"Aus"}]. ' +
+                'Leerer Eintrag = Ein-/Aus-Wert aus extraTargetValues; das Ende eines Zeitraums schreibt immer die Aus-Werte. Teilen sich Einträge denselben value, braucht jeder eine eigene id, und das Ereignis nennt sie: events[] mit value "true" UND valueId "hell".',
+        },
+        eventValueFree: {
+            description:
+                'Mit eventValues zusätzlich freie Eingabe erlauben. Aus (Standard) = nur die gelisteten Werte; der Adapter ignoriert einen anderen events[].value und schreibt value.',
+        },
+        allowEventConditions: {
+            description:
+                'Je Schaltzeit Bedingungen erlauben (#1107): Abschnitt „Nur ausführen, wenn …“ im Ereignis-Popup (events[].conditions). Aus = vorhandene Bedingungen gelten nicht. ' +
+                'Beim Neuanwenden (reapply, Ende einer Ausnahme) wird die Bedingung der zuletzt fälligen Schaltzeit gegen die aktuellen Werte geprüft; nicht erfüllt = nichts schreiben.',
+        },
         allowEventAnnounce: {
             description:
                 'Je Schaltzeit eine Sprachansage erlauben (#918): Feld „Ansage“ im Ereignis-Popup (events[].announce, Text oder Sounddatei, [[id]] = Wert), ' +
@@ -2552,6 +2822,16 @@ export const WIDGET_OPTION_NOTES = {
         announceTarget: {
             description:
                 'Wo die Ansagen sprechen: "device" (Standard) = auf dem Gerät, auf dem das Ereignis gespeichert wurde (events[].announceClients); "all" = alle Geräte.',
+        },
+        announceOutputs: {
+            description:
+                'Nur mit allowEventAnnounce: Ausgabe an Datenpunkte wie in Admin → Ansagen — der fertige Ansagetext wird zusätzlich ohne ack in jeden Datenpunkt geschrieben, ' +
+                'z. B. Alexa "alexa2.0.Echo-Devices.<Seriennummer>.Commands.speak", SayIt "sayit.0.tts.text", Sonos "sonos.0.root.<IP>.tts" (bekommt die URL einer MP3 der Online-Stimme). ' +
+                'Je Eintrag {dp, volume?}; volume 0–100 steht als "80;Text" davor. Höchstens 20.',
+        },
+        announceNoDevices: {
+            description:
+                'Nur mit announceOutputs: die Ansage geht nur an die Datenpunkte, kein Aura-Gerät spricht (announceTarget wirkt dann nicht).',
         },
         reapplyOnStart: {
             description:
@@ -2579,7 +2859,10 @@ export const WIDGET_OPTION_NOTES = {
                 'Ausnahme-Wert für Urlaub (z. B. Absenktemperatur): wird einmal in targetDp geschrieben, sobald vacationDp den Tag als Urlaub markiert. Solange pausieren alle Schaltzeiten außer denen mit Filter "only-vacation"; endet der Urlaub, schreibt der Adapter den Wert der zuletzt fälligen regulären Schaltzeit. Hat Vorrang vor holidaysValue. Leer = aus.',
         },
         showMasterSwitch: { description: 'Hauptschalter der Zeitschaltuhr anzeigen.' },
-        showAddButton: { description: 'Taste zum Anlegen einer Schaltzeit anzeigen.' },
+        showAddButton: {
+            description:
+                'Taste zum Anlegen einer Schaltzeit anzeigen. Ist die Liste leer, steht die Taste auch bei false da (mit showEvents), sonst ließe sich im Dashboard keine Schaltzeit mehr anlegen.',
+        },
         showAstroSymbol: { description: 'Sonnensymbol bei astronomischen Zeiten anzeigen.' },
         showTargetState: {
             description:
@@ -2726,6 +3009,33 @@ export const WIDGET_OPTION_NOTES = {
                 'Vertikale Position der Einträge im Layout compact, wenn das Widget höher ist als die Liste: top, middle (Standard) oder bottom.',
         },
     },
+    payback: {
+        // Eigene Schriftgrößen je Element (px, mit der Schriftskalierung skaliert). Leer = Größe des
+        // Layouts. Im Layout dial (Ring) wachsen die Texte ohne eigene Größe mit dem Widget.
+        percentFontSize: {
+            description:
+                'Schriftgröße der Prozentangabe in px (Layouts default, card, compact: Standard 14; dial: wächst mit dem Ring). Leer = Größe des Layouts.',
+        },
+        valueFontSize: {
+            description:
+                'Schriftgröße des Betrags in px: bisher gespart (default/card: 24; dial: Zeile unter der Prozentzahl) bzw. der Einzelwert im Layout minimal (30). Leer = Größe des Layouts.',
+        },
+        totalFontSize: {
+            description:
+                'Schriftgröße der Gesamtzeile „von … €“ in px (default/card: 12; dial: wächst mit dem Ring). Leer = Größe des Layouts.',
+        },
+        dateFontSize: {
+            description:
+                'Schriftgröße der Datumszeile („bezahlt ca. …“, Jahr im Layout compact) in px (default/card/compact/history: 12; dial: wächst mit dem Ring). Leer = Größe des Layouts.',
+        },
+        detailFontSize: {
+            description:
+                'Schriftgröße der Detailzeilen (Aufteilung, Energie, Rendite, Restbetrag, Extras) in px, Layouts default und card. Leer = 12.',
+        },
+        labelFontSize: {
+            description: 'Schriftgröße der Beschriftungen und der Fußzeile im Layout minimal in px. Leer = 12.',
+        },
+    },
     carousel: {
         items: { description: 'Die Elemente des Karussells.' },
         mode: { description: 'Was das Karussell zeigt.' },
@@ -2736,6 +3046,52 @@ export const WIDGET_OPTION_NOTES = {
         shakeOnOpen: { description: 'Beim Öffnen kurz anrucken, um die Wischbarkeit zu zeigen.' },
         autoRotateInterval: { description: 'Wartezeit beim automatischen Weiterblättern in Sekunden.' },
         autoRotateSpeed: { description: 'Dauer des Übergangs beim automatischen Blättern in ms.' },
+    },
+    energyflow: {
+        nodes: {
+            description:
+                'Die Knoten rund um das Haus, je ein Leistungs-Datenpunkt. role: source (PV, fließt ins Haus), grid (positiv = Bezug), battery (positiv = Entladen), consumer (fließt hinaus). side: top/bottom/left/right, leer = nach Rolle (source oben, grid rechts, battery links, consumer unten); auf einer Seite gilt die Listenreihenfolge. parent = id eines anderen Knotens: der Knoten hängt dahinter statt am Haus (Unterverteilung → Herd, Wechselrichter → PV-Strings, Wallbox → Auto), wird auf dessen Seite eine Reihe weiter außen gezeichnet und zählt nicht zur Haussumme; nur eine Ebene. Ein Knoten mit Knoten dahinter darf powerDatapoint leer lassen = deren Summe; mit eigenem Datenpunkt zeigt showRest die Differenz als Zeile „Rest“. socDatapoint zeichnet einen Ladestand-Ring, energyDatapoint/energy2Datapoint sind Tageszähler (Wh/kWh). Ohne evcc nutzbar; evcc-Ladepunkte sind consumer mit powerDatapoint <evcc>.loadpoint.N.status.chargePower. Eigene Farbe je Knoten: color (grid: Bezug), colorExport (grid: Einspeisung). Layout "water" (Wasserfluss): dieselben Knoten als Rohre mit Durchfluss statt Leistung (l/min, l/h, m³/h aus common.unit), socDatapoint = Füllstand, Tageswerte in l/m³; Anzeigeeinheit options.flowUnit (l/min, l/h, m³/h). Klick je Knoten: clickAction (Popup oder Sprung zu einem Tab, dieselben Arten wie options.clickAction) und popup (Titel, Größe …); ohne eigene Aktion gilt die des Widgets.',
+        },
+        homePowerDatapoint: {
+            description:
+                'Hausverbrauch in der Mitte (W/kW). Leer = Summe aus source + grid + battery, also alles, was ins Haus fließt (Knoten mit parent zählen nicht, sie stecken im Elternknoten).',
+        },
+        homeEnergyDatapoint: { description: 'Tageszähler des Hausverbrauchs (Wh/kWh), unter dem Wert im Haus.' },
+        homeClickAction: {
+            description:
+                'Klick auf das Haus in der Mitte: dieselben Arten wie options.clickAction (Popup oder Sprung zu einem Tab), {dp} = homePowerDatapoint. Leer = Klick-Aktion des Widgets.',
+        },
+        homePopup: {
+            description:
+                'Popup-Einstellungen zu homeClickAction (title, width, height, fullscreen …), Felder wie popup eines Knotens.',
+        },
+        powerUnit: {
+            type: 'string',
+            enum: ['kW', 'W', 'auto'],
+            default: 'kW',
+            description: 'Einheit aller Leistungswerte: "kW" (Standard), "W" oder "auto" (unter 1000 W in Watt).',
+        },
+        flowUnit: {
+            type: 'string',
+            enum: ['l/min', 'l/h', 'm³/h'],
+            default: 'l/min',
+            description: 'Nur Layout "water": Einheit aller Durchflüsse, leer = l/min.',
+        },
+        sizeScale: { description: 'Skaliert das ganze Diagramm (Standard 1).' },
+        diagramVAlign: {
+            type: 'string',
+            enum: ['top', 'center', 'bottom'],
+            default: 'top',
+            description:
+                'Vertikale Position des Diagramms in einer Kachel, die höher ist als das Diagramm: oben (Standard), mittig oder unten.',
+        },
+        diagramHAlign: {
+            type: 'string',
+            enum: ['stretch', 'left', 'center', 'right'],
+            default: 'stretch',
+            description:
+                'Horizontale Position: "stretch" (Standard) verteilt die Knoten über die ganze Breite; left/center/right halten das Diagramm auf seiner natürlichen Breite und setzen es links, mittig oder rechts.',
+        },
     },
     evcc: {
         evccPrefix: { description: 'Objektpfad der evcc-Instanz, z. B. "evcc.0".' },
@@ -2750,12 +3106,19 @@ export const WIDGET_OPTION_NOTES = {
         },
         barConsumers: {
             description:
-                'Nur Layout "bar": Geräte mit eigener Leistungsmessung (z. B. Messsteckdose) als eigene Klammer unter dem Balken. Mit inHome (Standard true) wird ihre Leistung vom Hausverbrauch abgezogen, weil evccs homePower sie schon enthält.',
+                'Geräte mit eigener Leistungsmessung (z. B. Messsteckdose). Layout "bar": eigene Klammer unter dem Balken; mit inHome (Standard true) wird ihre Leistung vom Hausverbrauch abgezogen, weil evccs homePower sie schon enthält. Layout "rail" (und Zelle flow-rail im Layout custom): eigener Knoten unter dem Haus, in Listenreihenfolge.',
+        },
+        railLoadpointCards: {
+            description:
+                'Nur Layout "rail" mit evcc-Instanz: Ladepunkt-Karten (Lademodus, Ziel-SoC) unter dem Diagramm anzeigen (Standard true). false = nur das Diagramm.',
         },
         showLoadpoints: { description: 'Ladepunkte anzeigen.' },
         showBattery: { description: 'Hausspeicher anzeigen.' },
         pvPowerDatapoint: { description: 'Datenpunkt der PV-Erzeugung; ueberschreibt die Datenquelle (Watt).' },
-        homePowerDatapoint: { description: 'Datenpunkt des Hausverbrauchs; ueberschreibt die Datenquelle (Watt).' },
+        homePowerDatapoint: {
+            description:
+                'Datenpunkt des Hausverbrauchs; ueberschreibt die Datenquelle (Watt). Leer und keine evcc-Instanz mit homePower: das Widget rechnet PV + Netz + Batterie − Ladepunkte (z. B. Shelly 3EM, der nur das Netz misst).',
+        },
         gridPowerDatapoint: {
             description: 'Datenpunkt der Netzleistung; ueberschreibt die Datenquelle (Watt, positiv = Bezug).',
         },
@@ -2771,6 +3134,13 @@ export const WIDGET_OPTION_NOTES = {
             default: 'kW',
             description:
                 'Einheit aller Leistungswerte: "kW" (Standard), "W" (immer ganze Watt) oder "auto" (unter 1000 W in Watt, sonst kW).',
+        },
+        socDecimals: {
+            type: 'number',
+            enum: [0, 1, 2],
+            default: 0,
+            description:
+                'Nachkommastellen der Ladestände von Hausspeicher und Fahrzeugen in allen Layouts (Standard 0). Das Ladelimit bleibt ganzzahlig.',
         },
         autoScale: { description: 'Darstellung automatisch an die Kachelgröße anpassen.' },
         autoScaleMin: { description: 'Untere Grenze der automatischen Skalierung.' },
@@ -2952,6 +3322,20 @@ const FILL_TAB_OPTION = {
             'Bei popupFullscreen füllt ein einzelnes Widget ohne Inhaltshöhe (iFrame, Kamera, Diagramm, Bild …) ' +
             'den Bildschirm auch ohne fillTab (auch per popup-widget); Listen u. ä. behalten ihre Größe.',
     },
+    fillTabMargin: {
+        type: 'boolean',
+        default: false,
+        description:
+            'Nur mit fillTab: das Widget lässt den Rand frei, den ein Raster-Tab um seine Widgets hat ' +
+            '(Abstand zu Menü/Seitenleiste und Bildschirmrand). Im Vollbild-Popup statt randlos mit Popup-Innenabstand und Kartenrahmen. ' +
+            'Ohne: randlos über die ganze Fläche (Standard, z. B. für eingebettete Apps).',
+    },
+    fillTabMarginPx: {
+        type: 'number',
+        description:
+            'Nur mit fillTab + fillTabMargin: Abstand rundum in px (0 = randlos, aber mit Kartenrahmen). ' +
+            'Leer = Rand wie ein Raster-Tab (8 px, ab sm 16 px); im Popup ersetzt der Wert den Popup-Innenabstand.',
+    },
 };
 const HTML_INTERACTION_MODE_OPTION = {
     interactionMode: {
@@ -2992,9 +3376,10 @@ export const STATUS_ROW_FRAME_TYPES = [
 ];
 const STATUS_ROW_OPTIONS = {
     batteryDp: { type: 'string', default: '' },
-    batteryMode: { type: 'string', enum: ['boolean', 'percent'], default: 'boolean' },
+    batteryMode: { type: 'string', enum: ['boolean', 'percent', 'voltage'], default: 'boolean' },
     batteryLowValues: { type: 'string' },
     batteryLowThreshold: { type: 'number', default: 20 },
+    batteryLowVoltage: { type: 'number', default: 2.4 },
     batteryColor: { type: 'string' },
     unreachDp: { type: 'string', default: '' },
     reachMode: { type: 'string', enum: ['unreachable', 'available'], default: 'unreachable' },
@@ -3015,6 +3400,7 @@ const STATUS_ROW_OPTIONS = {
 
 export const EXTRA_OPTIONS = {
     timer: {
+        ...AUTO_HEIGHT_OPTION,
         // Marker of the load migration (utils/headerItems migrateTimerStatusItems), not read by the widget body.
         timerStatusSeeded: {
             type: 'boolean',
@@ -3070,6 +3456,7 @@ export const EXTRA_OPTIONS = {
     adapterlogs: { ...AUTO_HEIGHT_OPTION },
     historytable: { ...AUTO_HEIGHT_OPTION },
     scenes: { ...AUTO_HEIGHT_OPTION },
+    automation: { ...AUTO_HEIGHT_OPTION },
     announcements: { ...AUTO_HEIGHT_OPTION },
     webcomponent: { ...AUTO_HEIGHT_OPTION },
     // Read by utils/autoHeight usesContentAutoHeight via the source (#1041).
@@ -3280,7 +3667,8 @@ export const UNIVERSAL_OPTIONS = {
             'derselben PIN). dps: nur Schreiben auf diese Datenpunkt-Ids schützen, leer = alles. actions: nur diese ' +
             'benannten Aktionen (switch: on/off; shutter: up/down/stop/position/tilt; dimmer: power/brightness; ' +
             'enum: "value:<Wert>" je Eintrag) — gewinnt über dps. hideLock: ' +
-            'kein Schloss-Symbol. Schützt die Bedienung, nicht den Datenpunkt. Ändert die Höhe nicht.',
+            'kein Schloss-Symbol. Geräte und Benutzer, die an der PIN unter „Ausgenommen“ stehen, werden nicht ' +
+            'gefragt (nur im Admin einstellbar). Schützt die Bedienung, nicht den Datenpunkt. Ändert die Höhe nicht.',
     },
     textLines: {
         ts: 'number',
@@ -3312,6 +3700,19 @@ export const UNIVERSAL_OPTIONS = {
         description:
             'Eigener Innenabstand der Karte links und rechts in px (0–64). Leer = Innenabstand des Layouts. ' +
             'Ändert die Höhe nicht, nur die nutzbare Breite. Wirkungslos bei denselben Typen wie paddingY.',
+    },
+    textSize: {
+        ts: 'number',
+        description:
+            'Eigene Schriftgröße dieses Widgets in px (8–28): Größe des normalen Texts, alle anderen Texte der ' +
+            'Karte samt Titel und Werten wachsen/schrumpfen im selben Verhältnis (12 = alles um 12/14 kleiner). ' +
+            'Leer = 14. Die Schriftskalierung von Layout/Bereich wirkt zusätzlich; Symbole, Schalter und ' +
+            'Innenabstand bleiben gleich. Für ein Widget, dessen Text zu groß oder zu klein ist, ohne die ' +
+            'Schrift global zu ändern. aura_measure rechnet sie mit. Auf einer Gruppe gilt sie für alle Kinder. Wirkungslos bei ' +
+            'Typen mit eigener Schriftgröße: payback (percentFontSize, valueFontSize, totalFontSize, dateFontSize, ' +
+            'detailFontSize, labelFontSize), calendar (calFontScale), jsontable/historytable/adapterlogs/adapterstatus (fontSize), ' +
+            'weather (fontScale), feed als ticker (fontSize). Beim mirror nicht einstellbar: er übernimmt sie beim ' +
+            'Auswählen vom Ziel-Widget.',
     },
     styleOverride: {
         ts: 'Record<string, string>',

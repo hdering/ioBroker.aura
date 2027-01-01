@@ -10,6 +10,18 @@ Zeigt einen Datenpunktwert als Zahl oder Text an (read-only). Mit Einheit, optio
 | ----------- | ------- | -------- | ------------------------------------------------------------------- |
 | `datapoint` | ja      | beliebig | angezeigter Wert; Zahlen werden gerundet, sonst als Text ausgegeben |
 
+### Verbrauch aus Zählerstand
+
+Zeigt die Kachel einen Zähler (Strom in kWh, Gas oder Wasser in m³), kann sie statt des Zählerstands anzeigen, was er in einem Zeitraum gezählt hat. Unter dem Datenpunkt steht dafür **Anzeige**:
+
+- **Jetzt (je Stunde)**: was der Zähler in den letzten 15 Minuten gezählt hat, hochgerechnet auf eine Stunde, also aus m³ wird m³/h und aus kWh wird kW. Das ist für Zähler gedacht, die keinen eigenen Datenpunkt für die aktuelle Leistung oder den Durchfluss haben. Für l/min statt m³/h den Faktor auf 16,67 stellen (1000 / 60).
+- **Verbrauch heute** / **gestern**
+- **diese Woche** / **letzte Woche** (ab Montag)
+- **diesen Monat** / **letzten Monat**
+- **dieses Jahr** / **letztes Jahr**
+
+Gerechnet wird aus der History des Datenpunkts, genauso wie in der Energiebilanz und im Diagramm (erweitert). Der Datenpunkt braucht deshalb einen History-Adapter (history, influxdb oder sql). Springt der Zähler auf 0 zurück, zählt das nicht als Verbrauch. Um Mitternacht beginnt „heute“ von selbst neu. Eine Umrechnung wie Wh → kWh (Werte-Transformation, Faktor 0,001) gilt auch hier.
+
 ## Layouts
 
 ### Default

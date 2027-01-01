@@ -6,6 +6,8 @@ import { parseCommonStates } from '../utils/chartAxis';
 import type { NumberFormat } from '../utils/formatValue';
 import type { ioBrokerState } from '../types';
 import { unitSpanMs, type RangeUnit } from '../utils/rangeChips';
+import { loadWeather, weatherNewest, weatherPoints, type WeatherRun } from '../utils/weatherForecast';
+import { systemLocation } from './systemLocation';
 import {
     bucketFormula,
     combineBuckets,
@@ -15,6 +17,7 @@ import {
     FORMULA_RAW_COUNT,
     FORMULA_RAW_MAX_MS,
     integrate,
+    integrateBuckets,
     timeAverage,
     usableInputs,
     type FormulaBucketMode,
@@ -149,22 +152,48 @@ export interface EChartSeriesConfig {
      * raw logged points — no server-side averaging that could smear a value across a gap.
      * `delta` is for ever-rising totalisers (electricity/water meters): instead of the counter
      * reading it plots the consumption per calendar bucket — see `deltaBucket` (issue #521).
+     * `total` with a `deltaBucket` sums every logged value per calendar bucket — for a datapoint
+     * that stores finished daily values (a day's yield written at 23:59), not a running counter.
      */
     aggregate?: 'average' | 'minmax' | 'max' | 'min' | 'total' | 'none' | 'delta';
     /**
      * Calendar bucket the `delta` aggregation differences over (default `hour`; also `quarter`). `auto`
      * derives it from the active window instead — up to 1 day hourly, 45 days daily, 180 days weekly,
      * 3 years monthly, 10 years quarterly, beyond that yearly. A range chip with `/…` or the widget's
-     * `intervalChips` override it in the frontend.
+     * `intervalChips` override it in the frontend. With `aggregate` `max` or `min` it makes the
+     * extremes calendar ones: one point per bucket (the day's high and low of a temperature), drawn
+     * in the middle of it — unset there = equal steps over the window, as before. With `total` it
+     * sums per calendar bucket: daily totals become monthly or yearly bars.
      */
     deltaBucket?: DeltaBucketSetting;
+    /**
+     * What a `delta` series reads. `meter` (default) = a counter reading: the bars difference it.
+     * `power` = a power value in W: the bars are the area under its curve per bucket, in Wh (with
+     * `valueFactor` 0.001 in kWh) — energy per day or month for a device that only reports its
+     * current power. Read in fine averaged steps, so the bars wait for the periodic refetch.
+     */
+    deltaSource?: 'meter' | 'power';
     /**
      * Where the series gets its points from. `history` (default) queries a history adapter;
      * `json` reads a JSON array straight out of the datapoint's value — for datapoints that
      * already hold pre-aggregated label/value pairs (issue #509). `formula` computes the series
      * from several datapoints (`formulaInputs` + `formula`, issue #930) — `datapointId` stays empty.
+     * `weather` draws the Open-Meteo forecast of a place (`weatherField`, `weatherRun`, optional
+     * `weatherLatitude`/`weatherLongitude`, default the ioBroker system settings): 14 days back,
+     * 16 days ahead, no datapoint and no history adapter. Daily fields sit at noon. Set
+     * `echartNavFuture: "data"` and a lead (range chip `2d+36h`) to see the future.
      */
-    source?: 'history' | 'json' | 'formula';
+    source?: 'history' | 'json' | 'formula' | 'weather';
+    /** `weather` series: what to draw (utils/weatherForecast WEATHER_FIELDS: temperature, dayTemperatureMax …). */
+    weatherField?: string;
+    /**
+     * `weather` series: `current` forecast (default), `previous` = for the past what was forecast
+     * the day before, `analysis` = the model up to now only (rain that fell).
+     */
+    weatherRun?: WeatherRun;
+    /** `weather` series: the place; unset = ioBroker's system settings. */
+    weatherLatitude?: number;
+    weatherLongitude?: number;
     /**
      * Inputs of a `formula` series: variable name → datapoint, optionally with its own history
      * instance. Inputs logged on change only hold their last value until the next one.
@@ -513,6 +542,39 @@ function getStepForMs(rangeMs: number): number | undefined {
 // consumption per hour/day/week/month.
 
 /** Start of the local calendar bucket `ts` falls into. */
+/** Fetch step for calendar extremes: fine enough that each bucket holds several readings. */
+export function calendarExtremeStep(bucket: DeltaBucket): number {
+    return bucket === 'hour' ? 300_000 : bucket === 'day' ? 3_600_000 : 86_400_000;
+}
+
+/**
+ * Rows a calendar sum reads raw before it falls back to the adapter's per-step sums: a year of
+ * daily totals is 365 rows and summed exactly, a dense datapoint is pre-summed per step instead.
+ */
+export const CALENDAR_SUM_RAW_COUNT = 5000;
+
+/**
+ * One point per calendar bucket at the bucket's middle: the highest (or lowest) value in it — a
+ * day's high and low at noon, next to a forecast's daily values — or the SUM of its values, which
+ * turns logged daily totals into monthly and yearly ones. Pure.
+ */
+export function calendarExtremes(
+    data: [number, number][],
+    bucket: DeltaBucket,
+    kind: 'max' | 'min' | 'total',
+): [number, number][] {
+    const by = new Map<number, number>();
+    for (const [ts, v] of data) {
+        const b = bucketStart(ts, bucket);
+        const cur = by.get(b);
+        if (kind === 'total') by.set(b, (cur ?? 0) + v);
+        else if (cur === undefined || (kind === 'max' ? v > cur : v < cur)) by.set(b, v);
+    }
+    return [...by.entries()]
+        .sort((a, b) => a[0] - b[0])
+        .map(([b, v]): [number, number] => [b + Math.round((nextBucketStart(b, bucket) - b) / 2), v]);
+}
+
 export function bucketStart(ts: number, bucket: DeltaBucket): number {
     const d = new Date(ts);
     d.setMinutes(0, 0, 0);
@@ -607,6 +669,25 @@ export function deltaFetchStep(bucket: DeltaBucket, rangeMs: number): number {
 }
 
 /**
+ * Step a `deltaSource: 'power'` series is read in — fine enough that the area under the averaged
+ * steps matches the area under the readings, coarse enough to stay near 15 000 rows: one minute up
+ * to ten days, five minutes for a month and a half, about half an hour for a year.
+ */
+export function powerFetchStep(rangeMs: number): number {
+    return Math.max(60_000, Math.ceil(rangeMs / 15_000 / 60_000) * 60_000);
+}
+
+/** Run-up a power series is read with before its first bucket: the held value at the edge. */
+export const POWER_RUNUP_MS = 6 * 3_600_000;
+
+/** Starts of the calendar buckets from `first` up to (not including) `end`. */
+export function bucketStartsBetween(first: number, end: number, bucket: DeltaBucket): number[] {
+    const out: number[] = [];
+    for (let b = bucketStart(first, bucket); b < end; b = nextBucketStart(b, bucket)) out.push(b);
+    return out;
+}
+
+/**
  * Row budget for a delta fetch — a cap the adapter trims the result to, so it has to cover the
  * whole window: a truncated series silently drops bars off one end.
  *
@@ -629,10 +710,16 @@ export function deltaFetchCount(step: number, rangeMs: number): number {
  * chart lets ECharts derive the axis from the data, so the axis stretched out to that bar and the
  * lines appeared to start in the middle of the first day.
  *
- * So the window opens where the bars do: snapped back onto the buckets of the delta series that
- * share it. All series then start at the same instant, and the leading bar covers a period that is
- * actually charted. Only the START moves — the nominal `rangeMs` still picks step and bucket, so the
+ * So the window opens where the bars do: on a bucket edge of the delta series that share it. All
+ * series then start at the same instant, and the leading bar covers a period that is actually
+ * charted. Only the START moves — the nominal `rangeMs` still picks step and bucket, so the
  * resolution doesn't drift with the time of day.
+ *
+ * Which edge: the one that leaves as many bars as the range names, the running bucket included —
+ * 7 days = 7 daily bars, 1 year = 12 monthly ones (issue #1142). Snapping `now − range` back gave
+ * one more, since a rolling window touches both a partial first and a partial last bucket. A range
+ * of about one bucket (24 h in daily bars) keeps the earlier edge, so the running bar has one to
+ * stand next to; so does a window with a lead, whose axis is framed from `now − range` on.
  *
  * Series on an absolute window are already pinned to calendar edges, and a `total` series sizes
  * itself from a per-datapoint probe — neither shares this window, so neither gets a say in it.
@@ -659,7 +746,17 @@ export function rollingWindowStart(series: EChartSeriesConfig[], rangeMs: number
         .reduce((acc, s) => Math.max(acc, order.indexOf(resolveDeltaBucket(s.deltaBucket, rangeMs))), -1);
 
     const start = end - rangeMs;
-    return coarsest < 0 ? start : bucketStart(start, order[coarsest]);
+    if (coarsest < 0) return start;
+    const bucket = order[coarsest];
+    // The tolerance absorbs the uneven buckets: 365 days are 52 weeks and 12 months.
+    const bars = Math.ceil(approxBucketCount(bucket, rangeMs) - 0.15);
+    if (bars < 2 || series.some((s) => (s.historyLead ?? 0) > 0)) return bucketStart(start, bucket);
+    const back = bars - 1;
+    const opened =
+        bucket === 'quarter'
+            ? shiftTime(bucketStart(end, bucket), -back * 3, 'month')
+            : shiftTime(bucketStart(end, bucket), -back, bucket);
+    return bucketStart(opened, bucket);
 }
 
 /**
@@ -727,7 +824,12 @@ export function useHistoryNewest(
 ): number | null | undefined {
     const [newest, setNewest] = useState<number | null | undefined>(undefined);
     const targets = enabled ? series.filter((s) => !!s.datapointId && !!s.historyInstance && s.source !== 'json') : [];
-    const key = JSON.stringify(targets.map((s) => [s.datapointId, s.historyInstance]));
+    // A weather series reaches as far as the forecast does.
+    const weather = enabled ? series.filter((s) => s.source === 'weather') : [];
+    const key = JSON.stringify([
+        targets.map((s) => [s.datapointId, s.historyInstance]),
+        weather.map((s) => [s.weatherField, s.weatherLatitude, s.weatherLongitude]),
+    ]);
     const [tick, setTick] = useState(0);
     useEffect(() => {
         if (!enabled || !connected) return;
@@ -735,19 +837,28 @@ export function useHistoryNewest(
         return () => clearInterval(id);
     }, [enabled, connected]);
     useEffect(() => {
-        if (!enabled || !connected || targets.length === 0) {
+        if (!enabled || !connected || targets.length + weather.length === 0) {
             setNewest(undefined);
             return;
         }
         let alive = true;
         const now = Date.now();
-        Promise.all(targets.map((s) => probeHistoryNewest(s.datapointId, s.historyInstance as string, now))).then(
-            (all) => {
-                if (!alive) return;
-                const found = all.filter((v): v is number => v !== null);
-                setNewest(found.length > 0 ? Math.max(...found) : null);
-            },
-        );
+        const weatherNewestOf = (s: EChartSeriesConfig): Promise<number | null> =>
+            (typeof s.weatherLatitude === 'number' && typeof s.weatherLongitude === 'number'
+                ? Promise.resolve({ lat: s.weatherLatitude, lon: s.weatherLongitude })
+                : systemLocation()
+            )
+                .then((p) => (p ? loadWeather(p.lat, p.lon, 'current') : null))
+                .then((w) => (w ? weatherNewest(w, s.weatherField ?? 'temperature') : null))
+                .catch(() => null);
+        Promise.all([
+            ...targets.map((s) => probeHistoryNewest(s.datapointId, s.historyInstance as string, now)),
+            ...weather.map(weatherNewestOf),
+        ]).then((all) => {
+            if (!alive) return;
+            const found = all.filter((v): v is number => v !== null);
+            setNewest(found.length > 0 ? Math.max(...found) : null);
+        });
         return () => {
             alive = false;
         };
@@ -1538,8 +1649,26 @@ async function loadFormulaSeries(
             const step = deltaFetchStep(bucket, rangeMs);
             const qEnd = shift ? Math.min(nextBucketStart(back(end), bucket), now) : back(end);
             const windowStart = bucketStart(qStart, bucket);
+            const power = s.deltaSource === 'power';
+            const powerEnd = Math.min(qEnd, now);
+            const powerStep = powerFetchStep(rangeMs);
+            const powerStarts = power ? bucketStartsBetween(windowStart, powerEnd, bucket) : [];
             const sources = await Promise.all(
                 inputs.map(async (i) => {
+                    if (power) {
+                        // Each input integrated per bucket on its own (W → Wh), then the formula.
+                        const from = windowStart - POWER_RUNUP_MS;
+                        const entries = await getHistoryDirect(i.datapointId, {
+                            instance: instanceOf(i) as string,
+                            start: from,
+                            end: qEnd,
+                            step: powerStep,
+                            aggregate: 'average',
+                            count: Math.min(20_000, Math.ceil((qEnd - from) / powerStep) + 100),
+                            throwOnError: true,
+                        });
+                        return { name: i.name, data: integrateBuckets(toRows(entries), powerStarts, powerEnd) };
+                    }
                     const entries = await getHistoryDirect(i.datapointId, {
                         instance: instanceOf(i) as string,
                         start: prevBucketStart(qStart, bucket),
@@ -1672,6 +1801,7 @@ export function useMultiSeriesData(
             // The RESOLVED bucket, so an `auto` series refetches when the window change moves it
             // into a different bucket.
             s.aggregate === 'delta' ? resolveDeltaBucket(s.deltaBucket, windowMs(s)) : undefined,
+            s.aggregate === 'max' || s.aggregate === 'min' || s.aggregate === 'total' ? s.deltaBucket : undefined,
             s.source,
             s.source === 'formula' ? s.formula : undefined,
             s.source === 'formula' ? s.formulaInputs : undefined,
@@ -1685,6 +1815,7 @@ export function useMultiSeriesData(
             seriesTimeShift(s)?.amount,
             seriesTimeShift(s)?.unit,
             s.periodValue,
+            s.source === 'weather' ? [s.weatherField, s.weatherRun, s.weatherLatitude, s.weatherLongitude] : undefined,
         ]),
     );
 
@@ -1812,6 +1943,47 @@ export function useMultiSeriesData(
                         );
                     }
                 });
+                return;
+            }
+            if (s.source === 'weather') {
+                // The forecast of the place, fetched by the browser (utils/weatherForecast) — no
+                // datapoint, no history. It reaches into the future by nature.
+                const abs = typeof s.historyStart === 'number' && typeof s.historyEnd === 'number';
+                const nowW = Date.now();
+                const rangeMs = abs ? (s.historyEnd as number) - (s.historyStart as number) : getRangeMs(s);
+                const end = abs ? (s.historyEnd as number) : nowW + (s.historyLead ?? 0);
+                const start = abs ? (s.historyStart as number) : rollingWindowStart(series, rangeMs, end);
+                const run = s.weatherRun ?? 'current';
+                const place =
+                    typeof s.weatherLatitude === 'number' && typeof s.weatherLongitude === 'number'
+                        ? Promise.resolve({ lat: s.weatherLatitude, lon: s.weatherLongitude })
+                        : systemLocation();
+                place
+                    .then((p) => {
+                        if (!p) throw new Error('no location (ioBroker system settings or the series)');
+                        return loadWeather(p.lat, p.lon, run);
+                    })
+                    .then((w) => {
+                        if (stale()) return;
+                        const data = weatherPoints(w, s.weatherField ?? 'temperature', run, start, end, nowW).map(
+                            ([ts, v]): [number, number] => [ts, seriesValue(s, v)],
+                        );
+                        const past = data.filter((pt) => pt[0] <= nowW);
+                        const current = past.length ? past[past.length - 1][1] : (data[0]?.[1] ?? null);
+                        setResultsMap((prev) => new Map(prev).set(s.id, { data, current, loading: false }));
+                    })
+                    .catch((err: unknown) => {
+                        if (stale()) return;
+                        setResultsMap((prev) => {
+                            const existing = prev.get(s.id);
+                            return new Map(prev).set(s.id, {
+                                data: existing?.data ?? [],
+                                current: existing?.current ?? null,
+                                loading: false,
+                                error: `Open-Meteo: ${err instanceof Error ? err.message : String(err)}`,
+                            });
+                        });
+                    });
                 return;
             }
             if (!s.datapointId) {
@@ -1953,13 +2125,33 @@ export function useMultiSeriesData(
                 // values instead of per-bucket averages.
                 const wantRaw = s.aggregate === 'none';
                 const isDelta = s.aggregate === 'delta';
+                // A power value integrated per bucket instead of a counter differenced per bucket.
+                const isPower = isDelta && s.deltaSource === 'power';
                 const bucket = resolveDeltaBucket(s.deltaBucket, rangeMs);
-                const step = isDelta
-                    ? deltaFetchStep(bucket, rangeMs)
-                    : wantRaw
-                      ? undefined
-                      : (capStep ??
-                        (hasAbsWindow || isTotal || range === 'custom' ? getStepForMs(rangeMs) : RANGE_STEP[range]));
+                // Calendar buckets: fetched finer, then one max/min/sum per calendar bucket. A sum
+                // reads raw rows first — summed exactly, with no step edge moving a total logged at
+                // 23:59 into the next month — and only a datapoint too dense for that comes back
+                // pre-summed per step (`capStep`).
+                const calKind =
+                    (s.aggregate === 'max' || s.aggregate === 'min' || s.aggregate === 'total') && s.deltaBucket
+                        ? s.aggregate
+                        : null;
+                const calBucket = calKind ? bucket : null;
+                const calSum = calKind === 'total';
+                const step = calBucket
+                    ? calSum
+                        ? capStep
+                        : calendarExtremeStep(calBucket)
+                    : isPower
+                      ? powerFetchStep(rangeMs)
+                      : isDelta
+                        ? deltaFetchStep(bucket, rangeMs)
+                        : wantRaw
+                          ? undefined
+                          : (capStep ??
+                            (hasAbsWindow || isTotal || range === 'custom'
+                                ? getStepForMs(rangeMs)
+                                : RANGE_STEP[range]));
                 // Delta needs one bucket of run-up before the window: the first visible bar is the
                 // difference against the reading the counter had when the window opened. A `total`
                 // window has nothing before it — bucketDeltas then differences the first bucket
@@ -1971,9 +2163,19 @@ export function useMultiSeriesData(
                 const qStart = back(start);
                 const qEnd = shift && isDelta ? Math.min(nextBucketStart(back(end), bucket), Date.now()) : back(end);
                 const deltaWindowStart = isDelta ? bucketStart(qStart, bucket) : qStart;
-                const fetchStart = isDelta ? prevBucketStart(qStart, bucket) : qStart;
+                // A power curve needs no previous bucket to difference against, only the value it
+                // held when the first bucket opened.
+                // A sum reads its first bucket whole, so the first bar is no partial month.
+                const fetchStart = isPower
+                    ? deltaWindowStart - POWER_RUNUP_MS
+                    : isDelta
+                      ? prevBucketStart(qStart, bucket)
+                      : calSum
+                        ? bucketStart(qStart, bucket)
+                        : qStart;
 
-                if (s.periodValue && !isDelta) fetchPeriod(s.periodValue, qStart, qEnd, rangeMs);
+                // Delta bars and calendar sums carry their period value in the bars.
+                if (s.periodValue && !isDelta && !calSum) fetchPeriod(s.periodValue, qStart, qEnd, rangeMs);
 
                 getHistoryDirect(s.datapointId, {
                     instance,
@@ -1989,27 +2191,43 @@ export function useMultiSeriesData(
                     // narrowing that drops `delta` from the adapter's aggregate union.
                     aggregate:
                         s.aggregate === 'delta'
-                            ? (step ?? 0) >= 86_400_000
-                                ? 'minmax'
-                                : 'max'
+                            ? s.deltaSource === 'power'
+                                ? 'average'
+                                : (step ?? 0) >= 86_400_000
+                                  ? 'minmax'
+                                  : 'max'
                             : step
                               ? // A bucket average of a switch is a duty cycle (0.25, 0.6 …), which
                                 // no 0/1 axis can label — a boolean takes the bucket's `max`
                                 // instead: "was it on at all" (issue #718).
                                 (s.aggregate ?? (isBool ? 'max' : 'average'))
                               : 'none',
-                    count: isDelta ? deltaFetchCount(step as number, rangeMs) : RAW_FETCH_COUNT,
+                    count: isPower
+                        ? Math.min(20_000, Math.ceil((qEnd - fetchStart) / (step as number)) + 100)
+                        : isDelta
+                          ? deltaFetchCount(step as number, rangeMs)
+                          : calBucket
+                            ? step
+                                ? Math.ceil((qEnd - fetchStart) / step) + 48
+                                : CALENDAR_SUM_RAW_COUNT
+                            : RAW_FETCH_COUNT,
                     throwOnError: true,
                 })
                     .then((entries: HistoryEntry[]) => {
                         if (stale()) return;
                         // A short window fetched raw that filled the row cap is missing part of
                         // itself — fetched again in fine steps. An explicit `none` stays raw.
-                        if (!step && !wantRaw && entries.length >= RAW_FETCH_COUNT) {
+                        if (calSum && calBucket && !step) {
+                            if (entries.length >= CALENDAR_SUM_RAW_COUNT) {
+                                fetchWindow(start, end, rangeMs, isBool, calendarExtremeStep(calBucket));
+                                return;
+                            }
+                        } else if (!step && !wantRaw && entries.length >= RAW_FETCH_COUNT) {
                             fetchWindow(start, end, rangeMs, isBool, rawCapStep(rangeMs, s.aggregate));
                             return;
                         }
-                        if (isBucketOnly(s.aggregate, step, isBool)) bucketOnlyRef.current.add(s.id);
+                        // Calendar buckets take no live points: the open bucket grows with the refetch.
+                        if (calBucket || isBucketOnly(s.aggregate, step, isBool)) bucketOnlyRef.current.add(s.id);
                         else bucketOnlyRef.current.delete(s.id);
                         let data: [number, number][] = entries
                             // Raw rows of a boolean come back as true/false and plot as 1/0 (#718).
@@ -2027,9 +2245,39 @@ export function useMultiSeriesData(
                             ])
                             .sort((a, b) => a[0] - b[0]);
 
+                        if (calBucket) {
+                            let ext = calendarExtremes(data, calBucket, calKind as 'max' | 'min' | 'total');
+                            if (hasAbsWindow)
+                                ext = ext.filter(
+                                    (p) => p[0] >= (s.historyStart as number) && p[0] < (s.historyEnd as number),
+                                );
+                            else ext = ext.filter((p) => p[0] >= start);
+                            setResultsMap((prev) =>
+                                new Map(prev).set(s.id, {
+                                    data: ext,
+                                    current: ext.length > 0 ? ext[ext.length - 1][1] : null,
+                                    loading: false,
+                                }),
+                            );
+                            return;
+                        }
+
                         if (isDelta) {
                             const { sign } = deltaTransform(s);
-                            const res = bucketDeltas(data, bucket, deltaWindowStart);
+                            // Power: the area per bucket, up to now — the open bucket grows with
+                            // the periodic refetch, not with live readings (no counter base).
+                            const powerEnd = Math.min(qEnd, Date.now());
+                            const res = isPower
+                                ? {
+                                      points: integrateBuckets(
+                                          data,
+                                          bucketStartsBetween(deltaWindowStart, powerEnd, bucket),
+                                          powerEnd,
+                                      ),
+                                      lastBucket: null,
+                                      lastBase: null,
+                                  }
+                                : bucketDeltas(data, bucket, deltaWindowStart);
                             const { lastBase } = res;
                             // A shifted bucket start is snapped back onto the bucket grid: a week a
                             // year back does not start on a Monday a year later. The reading at the

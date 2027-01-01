@@ -25,6 +25,7 @@ declare global {
             certChained: string;
             fsRoots: { label: string; path: string }[];
             timerTickSeconds: number;
+            timeZone?: string;
             perfTracking: boolean;
             perfWidgetTracking: boolean;
             resetAdminPin: boolean;

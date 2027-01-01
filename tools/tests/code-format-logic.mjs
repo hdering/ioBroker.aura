@@ -1,4 +1,4 @@
-// "Format" button of the custom CSS / JS tabs (issue #1084): Prettier output,
+// "Format" button of the custom CSS / JS tabs (issue #1084) and the HTML widget (#1103): Prettier output,
 // syntax errors with the right line, and the JS tab's `@import` header lines,
 // which are not JavaScript and must survive formatting unchanged.
 //
@@ -67,6 +67,36 @@ eq('js: only imports', onlyImports, { ok: true, code: "@import url('https://cdn.
 const jsBroken = await formatCode("@import url('https://cdn.test/a.js');\n\nconst = 1;\n", 'js');
 eq('js: syntax error reported', jsBroken.ok, false);
 eq('js: error line counts the @import header', jsBroken.line, 3);
+
+// ── 3. HTML (HTML widget, #1103) ──
+const html = await formatCode('<div><b>Hi</b><script>aura.toggle("x")</script></div>', 'html');
+eq('html: markup and embedded script formatted', html, {
+    ok: true,
+    code: "<div>\n  <b>Hi</b>\n  <script>\n    aura.toggle('x');\n  </script>\n</div>\n",
+});
+// A long paragraph must not be wrapped inside a placeholder that contains spaces.
+const longText =
+    '<p>Der aktuelle Netzbezug liegt heute Abend bei ziemlich genau {a:0_userdata.0.N1;b:0_userdata.0.N2;a + b} Watt laut Zähler.</p>';
+const tok = await formatCode(longText, 'html');
+eq('html: formatted', tok.ok, true);
+eq('html: token kept on one line', tok.ok && tok.code.includes('{a:0_userdata.0.N1;b:0_userdata.0.N2;a + b}'), true);
+const exprTok = await formatCode(
+    "<div style=\"color:{{ 0_userdata.0.Netz < 0 ? '#0f0' : '#f00' }};width:{dp}px\">{dp}#battery.soc</div>",
+    'html',
+);
+eq(
+    'html: {{ }} and {dp} tokens survive in attribute and text',
+    exprTok.ok &&
+        exprTok.code.includes("{{ 0_userdata.0.Netz < 0 ? '#0f0' : '#f00' }}") &&
+        exprTok.code.includes('{dp}px') &&
+        exprTok.code.includes('{dp}#battery.soc'),
+    true,
+);
+const styleTok = await formatCode('<style>.a{color:{dp}}</style><i>x</i>', 'html');
+eq('html: <style> with a token kept as written', styleTok.ok && styleTok.code.includes('.a{color:{dp}}'), true);
+const htmlBroken = await formatCode('<p>ok</p>\n<div><span>x</div>', 'html');
+eq('html: unexpected closing tag reported', htmlBroken.ok, false);
+eq('html: error line', htmlBroken.line, 2);
 
 const failed = results.filter((x) => !x.ok);
 for (const x of results) {

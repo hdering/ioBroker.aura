@@ -166,6 +166,14 @@ Schriftart, Schriftgrößen und Abstände.
 | Höchstens strecken auf     | Obergrenze für sehr breite Bildschirme (Aus = unbegrenzt) |
 | Höhe                       | Nur bei „Fensterbreite füllen“. Fest = Zeilen behalten ihre Größe. Mitskalieren = Zeilen wachsen mit der Breite, Widgets behalten ihr Seitenverhältnis. Fensterhöhe füllen = Zeilen strecken sich, bis jeder Tab bis zum unteren Rand reicht (nie gestaucht, höhere Tabs scrollen) |
 
+Breite und Höhe lassen sich auch je Tab festlegen: Editor → Tab-Einstellungen → **Raster füllt den Bildschirm**.
+
+| Wert | Raster des Tabs |
+| --- | --- |
+| Wie Bereich | Einstellungen oben (Vorgabe); bei einem verknüpften Tab „Wie Original“ |
+| An | Alle Widgets teilen sich die volle Breite und Höhe, ihre Größen gelten als Verhältnis. „Höchstens strecken auf“ gilt nicht; höhere Tabs scrollen |
+| Aus | Festes Raster, kleine Widgets bleiben klein |
+
 | Fensterbreite                        | Darstellung                                  |
 | ------------------------------------ | -------------------------------------------- |
 | unter Mobile-Breakpoint              | Mobile-Spalten                               |
@@ -309,7 +317,7 @@ Woher die Geräte eines Layouts ihre Icons beziehen. Global oder pro Layout eins
 | --- | --- |
 | Icons in diesem Layout | Was die Konfiguration des Geltungsbereichs an Icons enthält, davon: im Adapter vorhanden / noch nicht vorhanden |
 | Jetzt vorladen | Lässt den Adapter die fehlenden Icons einmal aus dem Internet holen; was danach weiter fehlt, gibt es im Iconify-Katalog nicht |
-| Fehlende Icons | Liste der IDs, die der Adapter noch nicht hat |
+| Fehlende Icons | Liste der IDs, die der Adapter noch nicht hat, mit Anzahl der Fundorte. Klick zeigt, wo das Icon verwendet wird; von dort führt ein Link zum Widget, Tab, Popup, Menü … |
 
 | Verhalten | |
 | --- | --- |

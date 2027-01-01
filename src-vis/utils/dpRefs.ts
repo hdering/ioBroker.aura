@@ -154,7 +154,7 @@ export type DpPath = (string | number)[];
 /**
  * Calls `fn` for every string field of `widget` that holds a datapoint id: the
  * widget datapoint, every DP-named key anywhere in its options, and the row ids of
- * list widgets. Values are passed as stored — placeholders and `?path` included.
+ * list widgets (separator rows excluded). Values are passed as stored — placeholders and `?path` included.
  */
 export function forEachDpField(widget: WidgetConfig, fn: (path: DpPath, value: string) => void): void {
     if (typeof widget.datapoint === 'string') fn(['datapoint'], widget.datapoint);
@@ -179,7 +179,10 @@ export function forEachDpField(widget: WidgetConfig, fn: (path: DpPath, value: s
 
     if (entryIds && Array.isArray(widget.options?.entries)) {
         (widget.options.entries as unknown[]).forEach((e, i) => {
-            const id = (e as { id?: unknown } | null)?.id;
+            const entry = e as { id?: unknown; divider?: unknown } | null;
+            // A separator row carries a synthetic id (`divider:<n>`), no datapoint.
+            if (entry?.divider === true) return;
+            const id = entry?.id;
             if (typeof id === 'string') fn(['options', 'entries', i, 'id'], id);
         });
     }

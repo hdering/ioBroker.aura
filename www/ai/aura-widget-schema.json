@@ -1,7 +1,7 @@
 {
   "$meta": {
     "name": "AURA widget schema",
-    "auraVersion": "1.20.1",
+    "auraVersion": "1.28.4",
     "generator": "tools/schema/gen-widget-schema.mjs",
     "purpose": "Describes every AURA widget type so a JSON widget/tab config can be generated and pasted into the dashboard editor (\"Widget importieren\").",
     "usage": [
@@ -243,15 +243,16 @@
     },
     "batteryMode": {
       "type": "string",
-      "enum": [
-        "boolean",
-        "percent"
-      ],
+      "ref": "BatteryMode",
       "default": "boolean"
     },
     "batteryLowThreshold": {
       "type": "number",
       "default": 20
+    },
+    "batteryLowVoltage": {
+      "type": "number",
+      "description": "Schwelle in Volt für batteryMode voltage (z. B. HomeMatic OPERATING_VOLTAGE): bei diesem Wert oder darunter gilt die Batterie als schwach. Leer = 2.4 (2 x AA); HmIP-DLD mit 3 x AA: 3.6."
     },
     "reachMode": {
       "type": "string",
@@ -344,7 +345,7 @@
     },
     "actionPin": {
       "type": "object",
-      "description": "Bedienschutz: jedes Schreiben des Widgets (Schalter, Button, Regler, Popup) fragt erst eine benannte PIN ab (Admin › Zugriffsschutz). pinCode = Id dieser PIN — das MCP kann PINs nicht anlegen und kennt ihre Ids nicht; nur setzen, wenn der Nutzer die Id nennt. relock: wie lange die Eingabe gilt (Standard \"window\" = windowSec, Standard 30 s; gilt für alle Widgets mit derselben PIN). dps: nur Schreiben auf diese Datenpunkt-Ids schützen, leer = alles. actions: nur diese benannten Aktionen (switch: on/off; shutter: up/down/stop/position/tilt; dimmer: power/brightness; enum: \"value:<Wert>\" je Eintrag) — gewinnt über dps. hideLock: kein Schloss-Symbol. Schützt die Bedienung, nicht den Datenpunkt. Ändert die Höhe nicht."
+      "description": "Bedienschutz: jedes Schreiben des Widgets (Schalter, Button, Regler, Popup) fragt erst eine benannte PIN ab (Admin › Zugriffsschutz). pinCode = Id dieser PIN — das MCP kann PINs nicht anlegen und kennt ihre Ids nicht; nur setzen, wenn der Nutzer die Id nennt. relock: wie lange die Eingabe gilt (Standard \"window\" = windowSec, Standard 30 s; gilt für alle Widgets mit derselben PIN). dps: nur Schreiben auf diese Datenpunkt-Ids schützen, leer = alles. actions: nur diese benannten Aktionen (switch: on/off; shutter: up/down/stop/position/tilt; dimmer: power/brightness; enum: \"value:<Wert>\" je Eintrag) — gewinnt über dps. hideLock: kein Schloss-Symbol. Geräte und Benutzer, die an der PIN unter „Ausgenommen“ stehen, werden nicht gefragt (nur im Admin einstellbar). Schützt die Bedienung, nicht den Datenpunkt. Ändert die Höhe nicht."
     },
     "textLines": {
       "type": "number",
@@ -365,6 +366,10 @@
     "paddingX": {
       "type": "number",
       "description": "Eigener Innenabstand der Karte links und rechts in px (0–64). Leer = Innenabstand des Layouts. Ändert die Höhe nicht, nur die nutzbare Breite. Wirkungslos bei denselben Typen wie paddingY."
+    },
+    "textSize": {
+      "type": "number",
+      "description": "Eigene Schriftgröße dieses Widgets in px (8–28): Größe des normalen Texts, alle anderen Texte der Karte samt Titel und Werten wachsen/schrumpfen im selben Verhältnis (12 = alles um 12/14 kleiner). Leer = 14. Die Schriftskalierung von Layout/Bereich wirkt zusätzlich; Symbole, Schalter und Innenabstand bleiben gleich. Für ein Widget, dessen Text zu groß oder zu klein ist, ohne die Schrift global zu ändern. aura_measure rechnet sie mit. Auf einer Gruppe gilt sie für alle Kinder. Wirkungslos bei Typen mit eigener Schriftgröße: payback (percentFontSize, valueFontSize, totalFontSize, dateFontSize, detailFontSize, labelFontSize), calendar (calFontScale), jsontable/historytable/adapterlogs/adapterstatus (fontSize), weather (fontScale), feed als ticker (fontSize). Beim mirror nicht einstellbar: er übernimmt sie beim Auswählen vom Ziel-Widget."
     },
     "styleOverride": {
       "type": "object",
@@ -532,9 +537,18 @@
       "ref": "NumberFormat",
       "description": "Tausender-/Dezimaltrennzeichen. Ohne Angabe gilt die globale Einstellung."
     },
+    "valueFontSize": {
+      "type": "number",
+      "description": "Schriftgröße des Werts in px. 0 = automatisch."
+    },
     "batteryLowValues": {
       "type": "string",
       "description": "Kommagetrennte Werte von batteryDp (batteryMode boolean), die „schwache Batterie“ bedeuten. Leer = true,1 (false,0, solange das ältere batteryInvert gesetzt ist)."
+    },
+    "headerDivider": {
+      "type": "boolean",
+      "default": true,
+      "description": "Trennlinie unter der Kopfzeile (Listen, Müllabfuhr, Kalender). Standard an; false blendet sie aus, der Platz bleibt."
     },
     "autoHeight": {
       "type": "boolean",
@@ -567,7 +581,9 @@
         "active",
         "inactive",
         "contains",
-        "changed"
+        "changed",
+        "unchangedFor",
+        "changedWithin"
       ]
     },
     "StatusItem": {
@@ -662,9 +678,27 @@
           "type": "string",
           "enum": [
             "none",
-            "toggle"
+            "toggle",
+            "set",
+            "select"
           ],
-          "description": "'toggle': a click writes offValue while active, else onValue; empty = none"
+          "description": "'toggle': a click writes offValue while active, else onValue; 'set': a click opens a number field (min/max/step) and writes the number; 'select': a click opens the choices (states) and writes the picked value; empty = none"
+        },
+        "min": {
+          "type": "number",
+          "description": "action 'set': lowest value; empty = common.min of the written datapoint"
+        },
+        "max": {
+          "type": "number",
+          "description": "action 'set': highest value; empty = common.max of the written datapoint"
+        },
+        "step": {
+          "type": "number",
+          "description": "action 'set': step of the minus/plus buttons; empty = common.step, else 1"
+        },
+        "states": {
+          "type": "string",
+          "description": "action 'select': choices as 'value:text;value:text'; empty = common.states of the written datapoint. With display 'value' the entry also shows the text of the current value"
         },
         "writeDp": {
           "type": "string",
@@ -697,7 +731,7 @@
         "value": {
           "type": "string",
           "required": true,
-          "description": "always string; parsed numerically where needed"
+          "description": "always string; parsed numerically where needed; minutes for unchangedFor / changedWithin"
         },
         "valueType": {
           "type": "string",
@@ -724,6 +758,14 @@
           "description": "Bracket marker. Absent = top level; 'open' starts a bracket, 'in' continues the one the row above opened. A bracket hangs off the outer level with the `join` of its 'open' row -- so `A AND (B OR C)` is [A], [B join AND bracket open], [C join OR bracket in]. 'open' rather than a plain depth flag, because a depth flag cannot put a boundary between two ADJACENT brackets: `(A OR B) AND (C OR D)` needs the third row to say \"a new bracket starts here\", not just \"I am inside one\". Deliberately a marker on a FLAT list instead of a nested tree: every consumer of `clauses` (foreign-ref collection, template resolution, export anonymisation, the schema extractor) keeps working unchanged, and one nesting level covers what a dashboard rule actually needs."
         }
       }
+    },
+    "BatteryMode": {
+      "type": "string",
+      "enum": [
+        "boolean",
+        "percent",
+        "voltage"
+      ]
     },
     "StatusPosition": {
       "type": "string",
@@ -1525,7 +1567,7 @@
           "type": "string",
           "ref": "WidgetHeaderSource",
           "required": true,
-          "description": "'dp' = datapoint below, 'widget' = widgetValue, 'text' = text with bindings, 'action' = the click-action icon (replaces the corner button)"
+          "description": "'dp' = datapoint below, 'widget' = widgetValue, 'text' = text with bindings, 'action' = the click-action icon (replaces the corner button), 'button' = a labelled button the widget offers (see button)"
         },
         "slot": {
           "type": "string",
@@ -1561,7 +1603,12 @@
         },
         "widgetValue": {
           "type": "string",
-          "description": "source 'widget': 'main' (the widget's own datapoint, with its unit, decimals and value factor); static/dynamic list: 'list:sum' | 'list:avg' | 'list:min' | 'list:max' | 'list:count' | 'list:active' over all entries; thermostat: 'thermo:actual'; room climate: 'climate:target' | 'climate:humidity' | 'climate:pressure' | 'metric:<metrics[].id>' (readings with a datapoint); layout 'custom': 'cell:<index>' (row-major cell with dpId); status overview (live layouts): 'status:hints' | 'status:devices' overall and 'status:<battery|window|light|unreach|alarm>:hints|devices' per category — counted by the widget body, so a widget folded since loading shows them only after it was opened once."
+          "description": "source 'widget': 'main' (the widget's own datapoint, with its unit, decimals and value factor); static/dynamic list: 'list:sum' | 'list:avg' | 'list:min' | 'list:max' | 'list:count' | 'list:active' over all entries; thermostat: 'thermo:actual'; room climate: 'climate:target' | 'climate:humidity' | 'climate:pressure' | 'metric:<metrics[].id>' (readings with a datapoint); layout 'custom': 'cell:<index>' (row-major cell with dpId); status overview (live layouts): 'status:hints' | 'status:devices' overall and 'status:<battery|window|light|unreach|alarm>:hints|devices' per category, the short text 'status:<category>:summary' (\"5 Lichter an\", hidden at 0) — counted by the widget body, so a widget folded since loading shows them only after it was opened once."
+        },
+        "button": {
+          "type": "string",
+          "ref": "WidgetHeaderButton",
+          "description": "source 'button': which button. 'lightsOff' = status overview layout 'columns' with lightTapOff, \"Alle aus\"; shown only while lights are on and the widget is open. The label is `text`, default \"Alle aus\"."
         },
         "text": {
           "type": "string",
@@ -1617,7 +1664,8 @@
         "dp",
         "widget",
         "text",
-        "action"
+        "action",
+        "button"
       ]
     },
     "WidgetHeaderSlot": {
@@ -1637,6 +1685,12 @@
         "always",
         "collapsed",
         "expanded"
+      ]
+    },
+    "WidgetHeaderButton": {
+      "type": "string",
+      "enum": [
+        "lightsOff"
       ]
     },
     "CustomGridDef": {
@@ -2300,6 +2354,55 @@
           "type": "string",
           "description": "'widget' cell: id of the chart widget shown (type chart, echart or echartsPreset; any tab or layout); its settings stay on that widget"
         },
+        "chartSource": {
+          "type": "string",
+          "enum": [
+            "widget",
+            "own"
+          ],
+          "description": "'widget' cell: 'widget' mirrors the chart widget in embedWidgetId (default), 'own' draws the history of a datapoint of this widget with the chart* settings below (#1098)"
+        },
+        "chartDp": {
+          "type": "string",
+          "description": "'widget' cell with chartSource 'own': datapoint whose history is drawn; unset = the widget's main datapoint. Needs a history adapter (history, influxdb, sql) recording it",
+          "datapoint": true
+        },
+        "chartRange": {
+          "type": "string",
+          "enum": [
+            "1h",
+            "6h",
+            "24h",
+            "7d",
+            "30d"
+          ],
+          "description": "'widget' cell with chartSource 'own': time span shown, rolling up to now (default '24h')"
+        },
+        "chartStyle": {
+          "type": "string",
+          "enum": [
+            "line",
+            "area"
+          ],
+          "description": "'widget' cell with chartSource 'own': plain line or line with a filled area below (default 'area')"
+        },
+        "chartColor": {
+          "type": "string",
+          "description": "'widget' cell with chartSource 'own': line colour, any CSS colour; unset = accent colour",
+          "color": true
+        },
+        "chartYAxis": {
+          "type": "boolean",
+          "description": "'widget' cell with chartSource 'own': show the value axis on the left (default false)"
+        },
+        "chartXAxis": {
+          "type": "boolean",
+          "description": "'widget' cell with chartSource 'own': show the time axis below (default false)"
+        },
+        "chartGrid": {
+          "type": "boolean",
+          "description": "'widget' cell with chartSource 'own': horizontal helper lines at the value ticks (default false)"
+        },
         "clickAction": {
           "type": "object",
           "ref": "ClickAction",
@@ -2514,6 +2617,10 @@
         "fullscreen": {
           "type": "boolean",
           "description": "popup covers the whole screen; width/height are ignored"
+        },
+        "hideClose": {
+          "type": "boolean",
+          "description": "hide the close X; the popup then closes by backdrop tap (not in fullscreen), Escape, auto-close or its trigger"
         },
         "autoCloseSec": {
           "type": "number",
@@ -2940,21 +3047,46 @@
             "none",
             "delta"
           ],
-          "description": "getHistory aggregation for stepped fetches (default `average`). `minmax` keeps the real extreme points with their true timestamps — right for sparsely change-logged datapoints (e.g. daily rain counters), where bucket averages smear resets and dropped empty buckets let the chart interpolate across days. `none` disables bucketing entirely and returns the raw logged points — no server-side averaging that could smear a value across a gap. `delta` is for ever-rising totalisers (electricity/water meters): instead of the counter reading it plots the consumption per calendar bucket — see `deltaBucket` (issue #521)."
+          "description": "getHistory aggregation for stepped fetches (default `average`). `minmax` keeps the real extreme points with their true timestamps — right for sparsely change-logged datapoints (e.g. daily rain counters), where bucket averages smear resets and dropped empty buckets let the chart interpolate across days. `none` disables bucketing entirely and returns the raw logged points — no server-side averaging that could smear a value across a gap. `delta` is for ever-rising totalisers (electricity/water meters): instead of the counter reading it plots the consumption per calendar bucket — see `deltaBucket` (issue #521). `total` with a `deltaBucket` sums every logged value per calendar bucket — for a datapoint that stores finished daily values (a day's yield written at 23:59), not a running counter."
         },
         "deltaBucket": {
           "type": "string",
           "ref": "DeltaBucketSetting",
-          "description": "Calendar bucket the `delta` aggregation differences over (default `hour`; also `quarter`). `auto` derives it from the active window instead — up to 1 day hourly, 45 days daily, 180 days weekly, 3 years monthly, 10 years quarterly, beyond that yearly. A range chip with `/…` or the widget's `intervalChips` override it in the frontend."
+          "description": "Calendar bucket the `delta` aggregation differences over (default `hour`; also `quarter`). `auto` derives it from the active window instead — up to 1 day hourly, 45 days daily, 180 days weekly, 3 years monthly, 10 years quarterly, beyond that yearly. A range chip with `/…` or the widget's `intervalChips` override it in the frontend. With `aggregate` `max` or `min` it makes the extremes calendar ones: one point per bucket (the day's high and low of a temperature), drawn in the middle of it — unset there = equal steps over the window, as before. With `total` it sums per calendar bucket: daily totals become monthly or yearly bars."
+        },
+        "deltaSource": {
+          "type": "string",
+          "enum": [
+            "meter",
+            "power"
+          ],
+          "description": "What a `delta` series reads. `meter` (default) = a counter reading: the bars difference it. `power` = a power value in W: the bars are the area under its curve per bucket, in Wh (with `valueFactor` 0.001 in kWh) — energy per day or month for a device that only reports its current power. Read in fine averaged steps, so the bars wait for the periodic refetch."
         },
         "source": {
           "type": "string",
           "enum": [
             "history",
             "json",
-            "formula"
+            "formula",
+            "weather"
           ],
-          "description": "Where the series gets its points from. `history` (default) queries a history adapter; `json` reads a JSON array straight out of the datapoint's value — for datapoints that already hold pre-aggregated label/value pairs (issue #509). `formula` computes the series from several datapoints (`formulaInputs` + `formula`, issue #930) — `datapointId` stays empty."
+          "description": "Where the series gets its points from. `history` (default) queries a history adapter; `json` reads a JSON array straight out of the datapoint's value — for datapoints that already hold pre-aggregated label/value pairs (issue #509). `formula` computes the series from several datapoints (`formulaInputs` + `formula`, issue #930) — `datapointId` stays empty. `weather` draws the Open-Meteo forecast of a place (`weatherField`, `weatherRun`, optional `weatherLatitude`/`weatherLongitude`, default the ioBroker system settings): 14 days back, 16 days ahead, no datapoint and no history adapter. Daily fields sit at noon. Set `echartNavFuture: \"data\"` and a lead (range chip `2d+36h`) to see the future."
+        },
+        "weatherField": {
+          "type": "string",
+          "description": "`weather` series: what to draw (utils/weatherForecast WEATHER_FIELDS: temperature, dayTemperatureMax …)."
+        },
+        "weatherRun": {
+          "type": "string",
+          "ref": "WeatherRun",
+          "description": "`weather` series: `current` forecast (default), `previous` = for the past what was forecast the day before, `analysis` = the model up to now only (rain that fell)."
+        },
+        "weatherLatitude": {
+          "type": "number",
+          "description": "`weather` series: the place; unset = ioBroker's system settings."
+        },
+        "weatherLongitude": {
+          "type": "number"
         },
         "formulaInputs": {
           "type": "array",
@@ -3046,6 +3178,14 @@
         "quarter",
         "year",
         "auto"
+      ]
+    },
+    "WeatherRun": {
+      "type": "string",
+      "enum": [
+        "current",
+        "previous",
+        "analysis"
       ]
     },
     "FormulaInput": {
@@ -3255,6 +3395,8 @@
         "inactive",
         "contains",
         "changed",
+        "unchangedFor",
+        "changedWithin",
         "empty",
         "notEmpty",
         "notContains"
@@ -5809,6 +5951,110 @@
         }
       }
     },
+    "EnergyFlowNode": {
+      "type": "object",
+      "fields": {
+        "id": {
+          "type": "string",
+          "required": true,
+          "description": "unique within the widget"
+        },
+        "role": {
+          "type": "string",
+          "enum": [
+            "source",
+            "grid",
+            "battery",
+            "consumer"
+          ],
+          "required": true,
+          "description": "source (PV …) flows into the house, consumer out of it; grid: positive = import, battery: positive = discharging"
+        },
+        "label": {
+          "type": "string",
+          "required": true,
+          "description": "name on the chip above the circle"
+        },
+        "icon": {
+          "type": "string",
+          "description": "icon name; empty = by role (sun, pole, battery, plug)"
+        },
+        "side": {
+          "type": "string",
+          "ref": "EnergyFlowSide",
+          "description": "empty = by role: source top, grid right, battery left, consumer bottom. Order on a side = order of the list. Ignored with parent"
+        },
+        "parent": {
+          "type": "string",
+          "description": "id of the node this one hangs behind (sub-distribution -> oven, inverter -> PV string); empty = the house. Drawn one row further out on the parent's side; one level only; does not count towards the house"
+        },
+        "powerDatapoint": {
+          "type": "string",
+          "required": true,
+          "description": "power, W or kW (read from common.unit); may carry a JSON path (status.battery?power). Empty on a node others hang behind = sum of those",
+          "datapoint": true
+        },
+        "showRest": {
+          "type": "boolean",
+          "description": "line \"Rest\" = own power minus the nodes behind it; needs powerDatapoint and at least one node with parent = this id"
+        },
+        "invert": {
+          "type": "boolean",
+          "description": "flip the sign of powerDatapoint (a meter that reports the other way round)"
+        },
+        "socDatapoint": {
+          "type": "string",
+          "description": "state of charge in %, drawn as a ring (battery, vehicle)",
+          "datapoint": true
+        },
+        "energyDatapoint": {
+          "type": "string",
+          "description": "daily energy, Wh or kWh (read from common.unit); grid: import, battery: charged",
+          "datapoint": true
+        },
+        "energy2Datapoint": {
+          "type": "string",
+          "description": "second daily value, only grid (feed-in) and battery (discharged)",
+          "datapoint": true
+        },
+        "color": {
+          "type": "string",
+          "description": "colour of line, glow, circle and chip while power flows; grid: while importing; empty = by role",
+          "color": true
+        },
+        "colorExport": {
+          "type": "string",
+          "description": "grid only: colour while feeding in; empty = green"
+        },
+        "clickAction": {
+          "type": "object",
+          "ref": "ClickAction",
+          "description": "Click on the node: open a popup or jump to a tab, same actions as options.clickAction of a widget; {dp} / {{dp}} = the node's powerDatapoint. Unset = the click falls through to the widget's own clickAction."
+        },
+        "popup": {
+          "type": "object",
+          "ref": "CellPopupOptions",
+          "description": "Popup settings for the node's clickAction; title empty = the node's name, every other field unset = inherit popup view / global setting."
+        }
+      }
+    },
+    "EnergyFlowSide": {
+      "type": "string",
+      "enum": [
+        "top",
+        "bottom",
+        "left",
+        "right"
+      ]
+    },
+    "WaterFlowUnit": {
+      "type": "string",
+      "enum": [
+        "l/min",
+        "l/h",
+        "m³/h"
+      ]
+    },
     "EvccBarConsumer": {
       "type": "object",
       "fields": {
@@ -5834,7 +6080,7 @@
         },
         "inHome": {
           "type": "boolean",
-          "description": "part of the house consumption (default true): taken out of the house bracket"
+          "description": "part of the house consumption (default true): taken out of the house bracket. Layout bar only"
         }
       }
     },
@@ -6411,6 +6657,19 @@
         "endless"
       ]
     },
+    "TimerExtraTargetValue": {
+      "type": "object",
+      "fields": {
+        "on": {
+          "type": "string",
+          "description": "written when targetDp gets its \"on\" value (any value that is not \"off\"); unset = the same value as targetDp"
+        },
+        "off": {
+          "type": "string",
+          "description": "written when targetDp gets offValue, false, 0 or empty (also the end of a range); unset = the same value as targetDp"
+        }
+      }
+    },
     "TimerEvent": {
       "type": "object",
       "fields": {
@@ -6456,6 +6715,10 @@
           "type": "string",
           "description": "per-event override — only honored when allowEventValue is on"
         },
+        "valueId": {
+          "type": "string",
+          "description": "id of the chosen eventValues entry (#1135), needed when several entries share a value; the entry then decides what is written"
+        },
         "announce": {
           "type": "string",
           "description": "text or sound file announced when the event fires ([[id]] = a value); only with allowEventAnnounce (#918)"
@@ -6466,6 +6729,11 @@
             "type": "string"
           },
           "description": "devices that announce it — set to the device that saved the event; ignored with announceTarget 'all'"
+        },
+        "conditions": {
+          "type": "object",
+          "ref": "TimerEventConditions",
+          "description": "Only switch when these hold at the moment of the event (#1107) — same clauses as the widget conditions, checked by the adapter. Not met = the event is left out. Only honored when allowEventConditions is on. The end of a range has no own condition: it is left out exactly when its start was."
         }
       }
     },
@@ -6489,6 +6757,39 @@
         "dawn",
         "dusk",
         "solarNoon"
+      ]
+    },
+    "TimerDayPoint": {
+      "type": "object",
+      "discriminator": "kind",
+      "variants": [
+        {
+          "value": "time",
+          "fields": {
+            "hour": {
+              "type": "number",
+              "required": true
+            },
+            "minute": {
+              "type": "number",
+              "required": true
+            }
+          }
+        },
+        {
+          "value": "astro",
+          "fields": {
+            "event": {
+              "type": "string",
+              "ref": "TimerAstroEvent",
+              "required": true
+            },
+            "offsetMin": {
+              "type": "number",
+              "required": true
+            }
+          }
+        }
       ]
     },
     "TimerTrigger": {
@@ -6543,6 +6844,21 @@
               "required": true
             }
           }
+        },
+        {
+          "value": "dailyRange",
+          "fields": {
+            "from": {
+              "type": "object",
+              "ref": "TimerDayPoint",
+              "required": true
+            },
+            "to": {
+              "type": "object",
+              "ref": "TimerDayPoint",
+              "required": true
+            }
+          }
         }
       ]
     },
@@ -6555,6 +6871,90 @@
         "only-vacation",
         "blocked"
       ]
+    },
+    "TimerEventConditions": {
+      "type": "object",
+      "fields": {
+        "clauses": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "ref": "ConditionClause"
+          },
+          "required": true,
+          "description": "The clauses, as in the widget conditions; a datapoint without a value fails its clause."
+        },
+        "logic": {
+          "type": "string",
+          "enum": [
+            "AND",
+            "OR"
+          ],
+          "description": "fallback join of clauses without their own `join`, default AND"
+        },
+        "catchUp": {
+          "type": "string",
+          "enum": [
+            "minutes",
+            "until"
+          ],
+          "description": "not met at the moment: the event waits and switches as soon as the condition holds — for catchUpMinutes or until catchUpUntil, never past the timer's next write or the end of a range; unset = no catching up"
+        },
+        "catchUpMinutes": {
+          "type": "number",
+          "description": "catchUp 'minutes': how long the event waits, 1–1440, default 60"
+        },
+        "catchUpUntil": {
+          "type": "string",
+          "description": "catchUp 'until': \"HH:mm\", the first such moment after the event (01:00 after a sunset = that night)"
+        },
+        "follow": {
+          "type": "boolean",
+          "description": "range only: during the range the target follows the condition — end value when it stops holding, start value when it holds again; the range end only switches back what is still on"
+        },
+        "followBack": {
+          "type": "boolean",
+          "description": "follow only: false = never switches back — the event writes its value every time the condition becomes true during the range, and nothing when it stops holding or at the range end (#1134); default true"
+        },
+        "followOffMin": {
+          "type": "number",
+          "description": "follow only: minutes the target stays on after the condition stopped holding, cancelled when it holds again (#1117); unset/0 = at once"
+        }
+      }
+    },
+    "TimerEventValueOption": {
+      "type": "object",
+      "fields": {
+        "id": {
+          "type": "string",
+          "description": "stable id the event keeps in valueId; needed when two entries share a value, e.g. true + 10 and true + 60 (#1135)"
+        },
+        "value": {
+          "type": "string",
+          "required": true,
+          "description": "written as the widget value: true/false, number or text"
+        },
+        "extraValues": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "own value per extraTargetDps index (#1135); empty or missing = the on/off value of that target (extraTargetValues)"
+        },
+        "label": {
+          "type": "string",
+          "description": "shown instead of the raw value"
+        },
+        "icon": {
+          "type": "string",
+          "description": "icon on the button and in the event list"
+        },
+        "color": {
+          "type": "string",
+          "description": "colour of the button and the badge",
+          "color": true
+        }
+      }
     },
     "CountdownDpKind": {
       "type": "string",
@@ -6950,6 +7350,15 @@
           "description": "json: DP holding the points list; history: the position DP whose history is drawn.",
           "datapoint": true
         },
+        "latDp": {
+          "type": "string",
+          "description": "history: separate latitude / longitude DPs instead of `dp` (places, Life360, …; #1121). Readings within 2 s of each other form one point; a coordinate missing from a fix keeps its last value. Both set → `dp` is ignored.",
+          "datapoint": true
+        },
+        "lonDp": {
+          "type": "string",
+          "datapoint": true
+        },
         "pointsPath": {
           "type": "string",
           "description": "json: path to the points array inside the DP value (auto-detected when empty)."
@@ -7253,6 +7662,14 @@
         "valueOffset": {
           "type": "number",
           "description": "Added after valueFactor (see there). Cancels out with 'delta'/'consumption'."
+        },
+        "signPart": {
+          "type": "string",
+          "enum": [
+            "positive",
+            "negative"
+          ],
+          "description": "Only one direction of a signed power datapoint: 'positive' keeps the part above 0, 'negative' the part below 0 as a positive number, everything else counts 0. Splits one grid or battery reading into import/export or discharge/charge without a script. Applied to each reading (after valueFactor), so 'sum'/'average' over a range work too; meters ('delta'/'consumption') ignore it."
         }
       }
     },
@@ -7277,6 +7694,131 @@
         "label-value",
         "icon-label-value"
       ]
+    },
+    "PaybackCost": {
+      "type": "object",
+      "fields": {
+        "id": {
+          "type": "string",
+          "required": true
+        },
+        "label": {
+          "type": "string",
+          "description": "What it was (\"PV-Anlage\", \"Ersatz-Wechselrichter\")."
+        },
+        "date": {
+          "type": "string",
+          "description": "When it was paid (YYYY-MM-DD), for the list only: every item counts towards the total."
+        },
+        "amount": {
+          "type": "number",
+          "required": true,
+          "description": "Amount in the widget's currency."
+        }
+      }
+    },
+    "PaybackCounter": {
+      "type": "object",
+      "fields": {
+        "id": {
+          "type": "string",
+          "required": true
+        },
+        "datapoint": {
+          "type": "string",
+          "required": true,
+          "description": "Counter datapoint: a total that only rises (inverter total yield, meter export).",
+          "datapoint": true
+        },
+        "label": {
+          "type": "string",
+          "description": "Short name for hints and the breakdown (\"WR1\")."
+        },
+        "unit": {
+          "type": "string",
+          "ref": "PaybackUnit",
+          "description": "Unit of the datapoint; default `auto` (from `common.unit`, kWh when it has none)."
+        },
+        "startReading": {
+          "type": "number",
+          "description": "Reading at the system's start, in kWh. Default 0 (a counter that began with the system)."
+        }
+      }
+    },
+    "PaybackUnit": {
+      "type": "string",
+      "enum": [
+        "auto",
+        "Wh",
+        "kWh",
+        "MWh"
+      ]
+    },
+    "PaybackFeedInMode": {
+      "type": "string",
+      "enum": [
+        "tariff",
+        "none",
+        "zero"
+      ]
+    },
+    "PaybackPricePeriod": {
+      "type": "object",
+      "fields": {
+        "id": {
+          "type": "string",
+          "required": true
+        },
+        "until": {
+          "type": "string",
+          "description": "Last day this price applied (YYYY-MM-DD)."
+        },
+        "price": {
+          "type": "number",
+          "description": "Electricity price per kWh in that time."
+        },
+        "feedIn": {
+          "type": "number",
+          "description": "Feed-in tariff per kWh in that time; left out: the current one."
+        }
+      }
+    },
+    "PaybackShow": {
+      "type": "string",
+      "enum": [
+        "invested",
+        "savings",
+        "remaining",
+        "perDay",
+        "perYear",
+        "progress",
+        "split"
+      ]
+    },
+    "PaybackExtra": {
+      "type": "object",
+      "fields": {
+        "id": {
+          "type": "string",
+          "required": true
+        },
+        "label": {
+          "type": "string"
+        },
+        "datapoint": {
+          "type": "string",
+          "required": true,
+          "datapoint": true
+        },
+        "unit": {
+          "type": "string",
+          "description": "Unit shown after the value; left out: the datapoint's `common.unit`."
+        },
+        "decimals": {
+          "type": "number",
+          "description": "Decimal places; default 0."
+        }
+      }
     },
     "CarouselItem": {
       "type": "object",
@@ -7501,6 +8043,30 @@
         "value"
       ]
     },
+    "AutomationKind": {
+      "type": "string",
+      "enum": [
+        "timer",
+        "countdown",
+        "script"
+      ]
+    },
+    "AutomationGroupBy": {
+      "type": "string",
+      "enum": [
+        "kind",
+        "room",
+        "location",
+        "none"
+      ]
+    },
+    "AutomationFilter": {
+      "type": "string",
+      "enum": [
+        "all",
+        "active"
+      ]
+    },
     "SlideshowOrder": {
       "type": "string",
       "enum": [
@@ -7654,6 +8220,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleColor",
         "titleRow",
         "titleSize",
@@ -7784,6 +8351,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleColor",
         "titleRow",
         "titleSize",
@@ -7886,7 +8454,6 @@
         "batteryDp",
         "batteryLowThreshold",
         "batteryLowValues",
-        "batteryMode",
         "bgImage",
         "clickAction",
         "clickActionIcon",
@@ -7929,6 +8496,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -7944,6 +8512,20 @@
           "type": "string",
           "description": "Farbe des Batterie-Badges bei schwacher Batterie. Leer = var(--badge-warn) (orange).",
           "color": true
+        },
+        "batteryLowVoltage": {
+          "type": "number",
+          "default": 2.4,
+          "description": "Schwelle in Volt für batteryMode voltage (z. B. HomeMatic OPERATING_VOLTAGE): bei diesem Wert oder darunter gilt die Batterie als schwach. Leer = 2.4 (2 x AA); HmIP-DLD mit 3 x AA: 3.6."
+        },
+        "batteryMode": {
+          "type": "string",
+          "enum": [
+            "boolean",
+            "percent",
+            "voltage"
+          ],
+          "default": "boolean"
         },
         "boostDp": {
           "type": "string",
@@ -8116,7 +8698,6 @@
         "batteryDp",
         "batteryLowThreshold",
         "batteryLowValues",
-        "batteryMode",
         "bgImage",
         "clickAction",
         "clickActionIcon",
@@ -8156,6 +8737,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleColor",
         "titleRow",
         "titleSize",
@@ -8175,6 +8757,20 @@
           "type": "string",
           "description": "Farbe des Batterie-Badges bei schwacher Batterie. Leer = var(--badge-warn) (orange).",
           "color": true
+        },
+        "batteryLowVoltage": {
+          "type": "number",
+          "default": 2.4,
+          "description": "Schwelle in Volt für batteryMode voltage (z. B. HomeMatic OPERATING_VOLTAGE): bei diesem Wert oder darunter gilt die Batterie als schwach. Leer = 2.4 (2 x AA); HmIP-DLD mit 3 x AA: 3.6."
+        },
+        "batteryMode": {
+          "type": "string",
+          "enum": [
+            "boolean",
+            "percent",
+            "voltage"
+          ],
+          "default": "boolean"
         },
         "circuitsDp": {
           "description": "Manuell: Text-Datenpunkt mit offenen Kreisen, wird mit offenen contacts zusammen angezeigt.",
@@ -8507,6 +9103,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleColor",
         "titleRow",
         "titleSize",
@@ -8607,6 +9204,7 @@
         "fullscreenPosition",
         "fullscreenScreen",
         "fullscreenWidget",
+        "headerDivider",
         "headerItems",
         "icon",
         "iconColor",
@@ -8623,6 +9221,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -8840,11 +9439,6 @@
           ],
           "description": "Shape of the 'switch' action: 'slide' = tri-state toggle (default), 'checkbox' = tick box (a dash marks the mixed state)."
         },
-        "headerDivider": {
-          "type": "boolean",
-          "description": "Trennlinie unter der Kopfzeile (Listen, Müllabfuhr, Kalender). Standard an; false blendet sie aus, der Platz bleibt.",
-          "default": true
-        },
         "hideAliasWithoutTarget": {
           "type": "boolean",
           "description": "alias.*-Zeilen ausblenden, deren Alias-Ziel (common.alias.id bzw. read) nicht existiert. Alle 5 Minuten neu geprüft. Für dauerhaft ausgeschlossene Einträge stattdessen excludeIds.",
@@ -8979,6 +9573,10 @@
         "rowPopupHeight": {
           "type": "number",
           "description": "Höhe des Zeilen-Popups in px."
+        },
+        "rowPopupHideClose": {
+          "type": "boolean",
+          "description": "Schließen-X des Zeilen-Popups ausblenden. Im Vollbild dazu rowPopupAutoCloseSec setzen, sonst schließt nur Esc."
         },
         "rowPopupHideTitle": {
           "type": "boolean",
@@ -9202,6 +9800,154 @@
           "type": "boolean",
           "description": "Wrap long entry labels AND text values onto multiple lines instead of truncating / overflowing. Default false.",
           "default": false
+        }
+      }
+    },
+    "automation": {
+      "label": "Schaltzentrale",
+      "group": "special",
+      "addMode": "free",
+      "hint": "Alle Zeitschaltuhren und Countdowns des Dashboards an einem Ort – nächste Schaltung, ein/aus, Countdowns starten und stoppen",
+      "defaultSize": {
+        "w": 10,
+        "h": 10
+      },
+      "layouts": [
+        "default"
+      ],
+      "conditionSlots": [
+        "icon",
+        "title"
+      ],
+      "commonOptions": [
+        "actionPin",
+        "autoHeight",
+        "autoHeightMobile",
+        "badges",
+        "bgImage",
+        "clickAction",
+        "clickActionIcon",
+        "clickActionIconName",
+        "clickActionIconPosition",
+        "collapseGroup",
+        "collapseGroupMode",
+        "collapseInEditor",
+        "collapsePosition",
+        "conditions",
+        "cssClass",
+        "defaultCollapsed",
+        "fullscreenPosition",
+        "fullscreenScreen",
+        "fullscreenWidget",
+        "headerItems",
+        "iconColor",
+        "iconPlace",
+        "iconSize",
+        "lastChangeDatapoint",
+        "lastChangePosition",
+        "lastChangeSource",
+        "paddingX",
+        "paddingY",
+        "showIcon",
+        "showLastChange",
+        "showTitle",
+        "styleOverride",
+        "textLines",
+        "textSize",
+        "titleColor",
+        "titleRow",
+        "titleSize",
+        "transparency",
+        "transparent"
+      ],
+      "options": {
+        "allowAdd": {
+          "type": "boolean",
+          "default": false,
+          "description": "Standard aus. An: „+“ über der Liste legt Zeitschaltuhren und Countdowns ohne eigenes Widget an (gespeichert in aura.0.config.automations, Ort „ohne Widget“); der Stift an diesen Zeilen öffnet sie zum Bearbeiten oder Löschen. Nicht über das MCP anlegbar."
+        },
+        "allowPause": {
+          "type": "boolean",
+          "default": true,
+          "description": "⋯ je Zeitschaltuhr (nächste Schaltung überspringen, pausieren bis …) und „Alle pausieren“ (bis Zeitpunkt oder bis auf Weiteres). Schreibt timers.<key>.skipNext / .pausedUntil bzw. automations.pauseUntil / .pauseAll; Countdowns laufen weiter. Aus = nur Ein/Aus."
+        },
+        "filterMode": {
+          "type": "string",
+          "ref": "AutomationFilter",
+          "default": "all",
+          "description": "Filter beim Öffnen: \"all\" (Standard) oder \"active\" (eingeschaltete Zeitschaltuhren, laufende/pausierte Countdowns)."
+        },
+        "groupBy": {
+          "type": "string",
+          "ref": "AutomationGroupBy",
+          "default": "kind",
+          "description": "\"kind\" (Standard) = nach Art, \"room\" = nach Raum-Aufzählung des geschalteten Datenpunkts (oder seines Geräts), \"location\" = nach Tab/Popup, auf dem das Widget liegt, \"none\" = eine Liste."
+        },
+        "icon": {
+          "type": "string",
+          "default": "Workflow",
+          "description": "Icon: Lucide-Name (\"Lightbulb\"), Iconify-ID (\"mdi:garage\") oder Datei eines installierten ioBroker-Icon-Adapters (\"iob:<adapter>/<pfad>\", z. B. \"iob:icons-mfd-svg/light_light_dim_100.svg\"; Endung \"#original\" behält die Farben einer SVG, \"#tint\" färbt ein einfarbiges PNG in der Icon-Farbe ein; sonst hat ein PNG seine eigenen Farben). Leer = Standard-Icon des Typs."
+        },
+        "kinds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "ref": "AutomationKind"
+          },
+          "description": "Welche Arten die Schaltzentrale listet: Teilmenge von [\"timer\", \"countdown\", \"script\"]. \"script\" = die unter scripts freigegebenen Skripte. Leer/fehlt = alle — auch Arten, die später dazukommen."
+        },
+        "scripts": {
+          "description": "Skripte des javascript-Adapters, die DIESES Widget listet: [{ id: \"script.js.…\", name? }] — Zeile mit Ein/Aus-Schalter, name ersetzt den Objektnamen. „Alle pausieren“ stoppt die laufenden Skripte aller Schaltzentralen und startet danach genau diese wieder. Leer/fehlt = keine Skripte."
+        },
+        "showFilter": {
+          "type": "boolean",
+          "default": true,
+          "description": "Filterchips „Alle“ / „Aktiv“ über der Liste."
+        },
+        "showKindIcon": {
+          "type": "boolean",
+          "default": true,
+          "description": "Symbol der Art (Uhr, Sanduhr, Skript) vor jeder Zeile (Standard an). Geschützte Einträge zeigen ihr Schloss immer."
+        },
+        "showLastRun": {
+          "type": "boolean",
+          "default": true,
+          "description": "Letzte Schaltung einer Zeitschaltuhr in der zweiten Zeile (\"✓ 20:12 → Aus\", Standard an). Quelle: timers.<key>.lastRun bzw. .lastSkip."
+        },
+        "showLocation": {
+          "type": "boolean",
+          "default": true,
+          "description": "Ort des Widgets (Tab, Popup, Gerätekarte) in der zweiten Zeile; antippen springt zum Tab."
+        },
+        "showNextRun": {
+          "type": "boolean",
+          "default": true,
+          "description": "Nächste Schaltung einer Zeitschaltuhr in der zweiten Zeile (\"→ morgen 08:28 → Aus\", Standard an). Quelle: timers.<key>.nextRun. Aus = nur „Aus“ / „Pausiert bis …“, solange die Uhr nicht läuft."
+        },
+        "showRunReason": {
+          "type": "boolean",
+          "default": true,
+          "description": "Grund hinter letzter/nächster Schaltung (\"· Ende Zeitraum\", \"· Bedingung geändert\", \"· Urlaub\", Standard an). Aus = nur Zeit und Wert."
+        },
+        "showTargetState": {
+          "type": "boolean",
+          "default": true,
+          "description": "Aktueller Wert des geschalteten Datenpunkts rechts in der Zeile (Standard an, Zeitschaltuhren und Countdowns): Punkt + \"Ein\"/\"Aus\", bei Zahlen Wert mit Einheit bzw. Text aus common.states, bei mehreren Zielen \"2/3 ein\"; Hand, wenn nach der letzten Schaltung von Hand geändert."
+        },
+        "showUnpublished": {
+          "type": "boolean",
+          "default": true,
+          "description": "Zeitschaltuhren/Countdowns, deren Widget noch nie angezeigt wurde, ausgegraut mitlisten — der Adapter kennt sie erst nach dem ersten Anzeigen und schaltet sie bis dahin nicht."
+        },
+        "titleAlign": {
+          "type": "string",
+          "enum": [
+            "left",
+            "center",
+            "right"
+          ],
+          "default": "left",
+          "description": "Ausrichtung des Titels: left, center oder right."
         }
       }
     },
@@ -9589,6 +10335,7 @@
         "batteryColor",
         "batteryDp",
         "batteryLowThreshold",
+        "batteryLowVoltage",
         "batteryMode",
         "bgImage",
         "clickAction",
@@ -9635,6 +10382,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -9781,7 +10529,6 @@
         "batteryDp",
         "batteryLowThreshold",
         "batteryLowValues",
-        "batteryMode",
         "bgImage",
         "clickAction",
         "clickActionIcon",
@@ -9824,6 +10571,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -9839,6 +10587,20 @@
           "type": "string",
           "description": "Farbe des Batterie-Badges bei schwacher Batterie. Leer = var(--badge-warn) (orange).",
           "color": true
+        },
+        "batteryLowVoltage": {
+          "type": "number",
+          "default": 2.4,
+          "description": "Schwelle in Volt für batteryMode voltage (z. B. HomeMatic OPERATING_VOLTAGE): bei diesem Wert oder darunter gilt die Batterie als schwach. Leer = 2.4 (2 x AA); HmIP-DLD mit 3 x AA: 3.6."
+        },
+        "batteryMode": {
+          "type": "string",
+          "enum": [
+            "boolean",
+            "percent",
+            "voltage"
+          ],
+          "default": "boolean"
         },
         "buttonColor": {
           "type": "string",
@@ -10146,7 +10908,6 @@
         "batteryDp",
         "batteryLowThreshold",
         "batteryLowValues",
-        "batteryMode",
         "bgImage",
         "clickAction",
         "clickActionIcon",
@@ -10165,6 +10926,7 @@
         "fullscreenPosition",
         "fullscreenScreen",
         "fullscreenWidget",
+        "headerDivider",
         "headerItems",
         "icon",
         "iconColor",
@@ -10190,6 +10952,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -10205,6 +10968,20 @@
           "type": "string",
           "description": "Farbe des Batterie-Badges bei schwacher Batterie. Leer = var(--badge-warn) (orange).",
           "color": true
+        },
+        "batteryLowVoltage": {
+          "type": "number",
+          "default": 2.4,
+          "description": "Schwelle in Volt für batteryMode voltage (z. B. HomeMatic OPERATING_VOLTAGE): bei diesem Wert oder darunter gilt die Batterie als schwach. Leer = 2.4 (2 x AA); HmIP-DLD mit 3 x AA: 3.6."
+        },
+        "batteryMode": {
+          "type": "string",
+          "enum": [
+            "boolean",
+            "percent",
+            "voltage"
+          ],
+          "default": "boolean"
         },
         "calFontScale": {
           "type": "number",
@@ -10243,11 +11020,6 @@
           "type": "number",
           "default": 14,
           "description": "Wie viele Tage im Voraus angezeigt werden."
-        },
-        "headerDivider": {
-          "type": "boolean",
-          "default": true,
-          "description": "Trennlinie unter der Kopfzeile (Listen, Müllabfuhr, Kalender). Standard an; false blendet sie aus, der Platz bleibt."
         },
         "hideImportantIcon": {
           "type": "boolean",
@@ -10395,7 +11167,6 @@
         "batteryDp",
         "batteryLowThreshold",
         "batteryLowValues",
-        "batteryMode",
         "bgImage",
         "clickAction",
         "clickActionIcon",
@@ -10436,6 +11207,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -10451,6 +11223,20 @@
           "type": "string",
           "description": "Farbe des Batterie-Badges bei schwacher Batterie. Leer = var(--badge-warn) (orange).",
           "color": true
+        },
+        "batteryLowVoltage": {
+          "type": "number",
+          "default": 2.4,
+          "description": "Schwelle in Volt für batteryMode voltage (z. B. HomeMatic OPERATING_VOLTAGE): bei diesem Wert oder darunter gilt die Batterie als schwach. Leer = 2.4 (2 x AA); HmIP-DLD mit 3 x AA: 3.6."
+        },
+        "batteryMode": {
+          "type": "string",
+          "enum": [
+            "boolean",
+            "percent",
+            "voltage"
+          ],
+          "default": "boolean"
         },
         "cameraTemplate": {
           "type": "string",
@@ -10469,6 +11255,15 @@
           "type": "boolean",
           "default": false,
           "description": "Widget füllt den ganzen Tab-Bereich (Overlay statt Rasterplatz, gridPos wird ignoriert). Nur sinnvoll als einziges Widget des Tabs - der Editor sperrt den Schalter sonst. In einer Popup-View (einziges Widget der View) füllt es das Popup: bei popupFullscreen den Bildschirm, bei popupWidth/popupHeight diese Größe, sonst bleibt die entworfene Größe. Bei popupFullscreen füllt ein einzelnes Widget ohne Inhaltshöhe (iFrame, Kamera, Diagramm, Bild …) den Bildschirm auch ohne fillTab (auch per popup-widget); Listen u. ä. behalten ihre Größe."
+        },
+        "fillTabMargin": {
+          "type": "boolean",
+          "default": false,
+          "description": "Nur mit fillTab: das Widget lässt den Rand frei, den ein Raster-Tab um seine Widgets hat (Abstand zu Menü/Seitenleiste und Bildschirmrand). Im Vollbild-Popup statt randlos mit Popup-Innenabstand und Kartenrahmen. Ohne: randlos über die ganze Fläche (Standard, z. B. für eingebettete Apps)."
+        },
+        "fillTabMarginPx": {
+          "type": "number",
+          "description": "Nur mit fillTab + fillTabMargin: Abstand rundum in px (0 = randlos, aber mit Kartenrahmen). Leer = Rand wie ein Raster-Tab (8 px, ab sm 16 px); im Popup ersetzt der Wert den Popup-Innenabstand."
         },
         "fitMode": {
           "type": "string",
@@ -10638,6 +11433,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -10808,6 +11604,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -11067,6 +11864,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -11319,6 +12117,7 @@
         "batteryColor",
         "batteryDp",
         "batteryLowThreshold",
+        "batteryLowVoltage",
         "batteryMode",
         "bgImage",
         "clickAction",
@@ -11366,6 +12165,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -11896,6 +12696,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -12158,6 +12959,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -12335,6 +13137,7 @@
         "batteryColor",
         "batteryDp",
         "batteryLowThreshold",
+        "batteryLowVoltage",
         "batteryMode",
         "bgImage",
         "clickAction",
@@ -12380,6 +13183,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -12498,6 +13302,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -13139,6 +13944,7 @@
         "batteryColor",
         "batteryDp",
         "batteryLowThreshold",
+        "batteryLowVoltage",
         "batteryMode",
         "bgImage",
         "clickAction",
@@ -13187,6 +13993,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -13357,6 +14164,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -13787,6 +14595,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -13801,6 +14610,11 @@
         "darkMode": {
           "type": "boolean",
           "default": true
+        },
+        "keepAlive": {
+          "type": "boolean",
+          "default": false,
+          "description": "Diagramm beim Tab- und Bereichswechsel geladen lassen. Aus: verborgen wird der Rahmen verworfen und beim Zurückkehren frisch geladen - sonst läuft das Diagramm auf jedem besuchten Tab weiter."
         },
         "presetId": {
           "type": "string",
@@ -13858,6 +14672,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleColor",
         "titleRow",
         "titleSize",
@@ -14150,6 +14965,141 @@
             "ref": "EChartTimeRange"
           },
           "description": "Welche eingebauten Zeiträume der Umschalter anbietet (\"1y\" nur, wenn hier gesetzt). Wirkungslos, sobald rangeChips gesetzt ist."
+        }
+      }
+    },
+    "energyflow": {
+      "label": "Energiefluss",
+      "group": "special",
+      "addMode": "free",
+      "hint": "Haus in der Mitte, PV, Netz, Speicher und beliebige Verbraucher als Knoten rundherum – jede Seite frei wählbar, mit Tageswerten; aus evcc oder jedem anderen Adapter",
+      "defaultSize": {
+        "w": 12,
+        "h": 8
+      },
+      "layouts": [
+        "default",
+        "water"
+      ],
+      "conditionSlots": [
+        "icon",
+        "title"
+      ],
+      "commonOptions": [
+        "actionPin",
+        "badges",
+        "bgImage",
+        "clickAction",
+        "clickActionIcon",
+        "clickActionIconName",
+        "clickActionIconPosition",
+        "collapseGroup",
+        "collapseGroupMode",
+        "collapseInEditor",
+        "collapsePosition",
+        "conditions",
+        "cssClass",
+        "defaultCollapsed",
+        "fullscreenPosition",
+        "fullscreenScreen",
+        "fullscreenWidget",
+        "headerItems",
+        "icon",
+        "iconColor",
+        "iconPlace",
+        "iconSize",
+        "lastChangeDatapoint",
+        "lastChangePosition",
+        "lastChangeSource",
+        "paddingX",
+        "paddingY",
+        "showIcon",
+        "showLastChange",
+        "showTitle",
+        "styleOverride",
+        "textLines",
+        "textSize",
+        "titleColor",
+        "titleRow",
+        "titleSize",
+        "transparency",
+        "transparent"
+      ],
+      "options": {
+        "diagramHAlign": {
+          "type": "string",
+          "enum": [
+            "stretch",
+            "left",
+            "center",
+            "right"
+          ],
+          "default": "stretch",
+          "description": "Horizontale Position: \"stretch\" (Standard) verteilt die Knoten über die ganze Breite; left/center/right halten das Diagramm auf seiner natürlichen Breite und setzen es links, mittig oder rechts."
+        },
+        "diagramVAlign": {
+          "type": "string",
+          "enum": [
+            "top",
+            "center",
+            "bottom"
+          ],
+          "default": "top",
+          "description": "Vertikale Position des Diagramms in einer Kachel, die höher ist als das Diagramm: oben (Standard), mittig oder unten."
+        },
+        "flowUnit": {
+          "type": "string",
+          "ref": "WaterFlowUnit",
+          "default": "l/min",
+          "enum": [
+            "l/min",
+            "l/h",
+            "m³/h"
+          ],
+          "description": "Nur Layout \"water\": Einheit aller Durchflüsse, leer = l/min."
+        },
+        "homeClickAction": {
+          "type": "object",
+          "ref": "ClickAction",
+          "description": "Klick auf das Haus in der Mitte: dieselben Arten wie options.clickAction (Popup oder Sprung zu einem Tab), {dp} = homePowerDatapoint. Leer = Klick-Aktion des Widgets."
+        },
+        "homeEnergyDatapoint": {
+          "type": "string",
+          "description": "Tageszähler des Hausverbrauchs (Wh/kWh), unter dem Wert im Haus.",
+          "datapoint": true
+        },
+        "homePopup": {
+          "type": "object",
+          "ref": "CellPopupOptions",
+          "description": "Popup-Einstellungen zu homeClickAction (title, width, height, fullscreen …), Felder wie popup eines Knotens."
+        },
+        "homePowerDatapoint": {
+          "type": "string",
+          "description": "Hausverbrauch in der Mitte (W/kW). Leer = Summe aus source + grid + battery, also alles, was ins Haus fließt (Knoten mit parent zählen nicht, sie stecken im Elternknoten).",
+          "datapoint": true
+        },
+        "nodes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "ref": "EnergyFlowNode"
+          },
+          "description": "Die Knoten rund um das Haus, je ein Leistungs-Datenpunkt. role: source (PV, fließt ins Haus), grid (positiv = Bezug), battery (positiv = Entladen), consumer (fließt hinaus). side: top/bottom/left/right, leer = nach Rolle (source oben, grid rechts, battery links, consumer unten); auf einer Seite gilt die Listenreihenfolge. parent = id eines anderen Knotens: der Knoten hängt dahinter statt am Haus (Unterverteilung → Herd, Wechselrichter → PV-Strings, Wallbox → Auto), wird auf dessen Seite eine Reihe weiter außen gezeichnet und zählt nicht zur Haussumme; nur eine Ebene. Ein Knoten mit Knoten dahinter darf powerDatapoint leer lassen = deren Summe; mit eigenem Datenpunkt zeigt showRest die Differenz als Zeile „Rest“. socDatapoint zeichnet einen Ladestand-Ring, energyDatapoint/energy2Datapoint sind Tageszähler (Wh/kWh). Ohne evcc nutzbar; evcc-Ladepunkte sind consumer mit powerDatapoint <evcc>.loadpoint.N.status.chargePower. Eigene Farbe je Knoten: color (grid: Bezug), colorExport (grid: Einspeisung). Layout \"water\" (Wasserfluss): dieselben Knoten als Rohre mit Durchfluss statt Leistung (l/min, l/h, m³/h aus common.unit), socDatapoint = Füllstand, Tageswerte in l/m³; Anzeigeeinheit options.flowUnit (l/min, l/h, m³/h). Klick je Knoten: clickAction (Popup oder Sprung zu einem Tab, dieselben Arten wie options.clickAction) und popup (Titel, Größe …); ohne eigene Aktion gilt die des Widgets."
+        },
+        "powerUnit": {
+          "type": "string",
+          "enum": [
+            "kW",
+            "W",
+            "auto"
+          ],
+          "default": "kW",
+          "description": "Einheit aller Leistungswerte: \"kW\" (Standard), \"W\" oder \"auto\" (unter 1000 W in Watt)."
+        },
+        "sizeScale": {
+          "type": "number",
+          "default": 1,
+          "description": "Skaliert das ganze Diagramm (Standard 1)."
         }
       }
     },
@@ -14771,6 +15721,7 @@
         "batteryColor",
         "batteryDp",
         "batteryLowThreshold",
+        "batteryLowVoltage",
         "batteryMode",
         "bgImage",
         "clickAction",
@@ -14819,6 +15770,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -14938,7 +15890,7 @@
       }
     },
     "evcc": {
-      "label": "Energiefluss (evcc)",
+      "label": "evcc – Laden & Energie",
       "group": "special",
       "addMode": "free",
       "hint": "PV-Erzeugung, Haus, Netz und Hausbatterie als Flussgrafik – aus einer evcc-Instanz, samt Ladepunkt-Steuerung",
@@ -14950,6 +15902,7 @@
         "default",
         "compact",
         "flow",
+        "rail",
         "bar",
         "battery",
         "production",
@@ -15063,6 +16016,48 @@
             {
               "type": "component",
               "componentKey": "flow-diagram",
+              "align": "left",
+              "valign": "top",
+              "allowOverflow": true
+            },
+            {
+              "type": "empty"
+            },
+            {
+              "type": "component",
+              "componentKey": "loadpoints",
+              "align": "left",
+              "valign": "top"
+            },
+            {
+              "type": "empty"
+            }
+          ],
+          "rowSizes": [
+            "auto",
+            "0px",
+            "auto",
+            "0px",
+            "auto",
+            "1fr"
+          ]
+        },
+        "rail": {
+          "cols": 1,
+          "rows": 6,
+          "cells": [
+            {
+              "type": "component",
+              "componentKey": "header",
+              "align": "left",
+              "valign": "top"
+            },
+            {
+              "type": "empty"
+            },
+            {
+              "type": "component",
+              "componentKey": "flow-rail",
               "align": "left",
               "valign": "top",
               "allowOverflow": true
@@ -15222,6 +16217,7 @@
         "consumption-view",
         "energy-bar",
         "flow-diagram",
+        "flow-rail",
         "flow-row",
         "header",
         "loadpoints",
@@ -15239,7 +16235,6 @@
         "batteryDp",
         "batteryLowThreshold",
         "batteryLowValues",
-        "batteryMode",
         "bgImage",
         "clickAction",
         "clickActionIcon",
@@ -15283,6 +16278,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -15315,7 +16311,7 @@
             "type": "object",
             "ref": "EvccBarConsumer"
           },
-          "description": "Nur Layout \"bar\": Geräte mit eigener Leistungsmessung (z. B. Messsteckdose) als eigene Klammer unter dem Balken. Mit inHome (Standard true) wird ihre Leistung vom Hausverbrauch abgezogen, weil evccs homePower sie schon enthält."
+          "description": "Geräte mit eigener Leistungsmessung (z. B. Messsteckdose). Layout \"bar\": eigene Klammer unter dem Balken; mit inHome (Standard true) wird ihre Leistung vom Hausverbrauch abgezogen, weil evccs homePower sie schon enthält. Layout \"rail\" (und Zelle flow-rail im Layout custom): eigener Knoten unter dem Haus, in Listenreihenfolge."
         },
         "barGroupLoadpoints": {
           "type": "boolean",
@@ -15326,6 +16322,20 @@
           "type": "string",
           "description": "Farbe des Batterie-Badges bei schwacher Batterie. Leer = var(--badge-warn) (orange).",
           "color": true
+        },
+        "batteryLowVoltage": {
+          "type": "number",
+          "default": 2.4,
+          "description": "Schwelle in Volt für batteryMode voltage (z. B. HomeMatic OPERATING_VOLTAGE): bei diesem Wert oder darunter gilt die Batterie als schwach. Leer = 2.4 (2 x AA); HmIP-DLD mit 3 x AA: 3.6."
+        },
+        "batteryMode": {
+          "type": "string",
+          "enum": [
+            "boolean",
+            "percent",
+            "voltage"
+          ],
+          "default": "boolean"
         },
         "batteryPowerDatapoint": {
           "type": "string",
@@ -15368,7 +16378,7 @@
         "homePowerDatapoint": {
           "type": "string",
           "default": "",
-          "description": "Datenpunkt des Hausverbrauchs; ueberschreibt die Datenquelle (Watt).",
+          "description": "Datenpunkt des Hausverbrauchs; ueberschreibt die Datenquelle (Watt). Leer und keine evcc-Instanz mit homePower: das Widget rechnet PV + Netz + Batterie − Ladepunkte (z. B. Shelly 3EM, der nur das Netz misst).",
           "datapoint": true
         },
         "loadpointCount": {
@@ -15402,6 +16412,11 @@
           "description": "Datenpunkt der PV-Erzeugung; ueberschreibt die Datenquelle (Watt).",
           "datapoint": true
         },
+        "railLoadpointCards": {
+          "type": "boolean",
+          "default": true,
+          "description": "Nur Layout \"rail\" mit evcc-Instanz: Ladepunkt-Karten (Lademodus, Ziel-SoC) unter dem Diagramm anzeigen (Standard true). false = nur das Diagramm."
+        },
         "reachColor": {
           "type": "string",
           "description": "Farbe des Erreichbarkeits-Badges bei „nicht erreichbar“. Leer = var(--badge-crit) (rot).",
@@ -15421,6 +16436,16 @@
           "type": "number",
           "default": 1,
           "description": "Skaliert die gesamte Darstellung (1 = Normalgröße)."
+        },
+        "socDecimals": {
+          "type": "number",
+          "enum": [
+            0,
+            1,
+            2
+          ],
+          "default": 0,
+          "description": "Nachkommastellen der Ladestände von Hausspeicher und Fahrzeugen in allen Layouts (Standard 0). Das Ladelimit bleibt ganzzahlig."
         },
         "sourceAdapter": {
           "type": "string",
@@ -15498,6 +16523,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -15636,6 +16662,7 @@
         "batteryColor",
         "batteryDp",
         "batteryLowThreshold",
+        "batteryLowVoltage",
         "batteryMode",
         "bgImage",
         "clickAction",
@@ -15684,6 +16711,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -15985,7 +17013,6 @@
         "batteryDp",
         "batteryLowThreshold",
         "batteryLowValues",
-        "batteryMode",
         "bgImage",
         "clickAction",
         "clickActionIcon",
@@ -16029,6 +17056,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -16037,6 +17065,7 @@
         "transparent",
         "unreachDp",
         "valueFactor",
+        "valueFontSize",
         "valueOffset",
         "windowDp",
         "windowOpenValues"
@@ -16046,6 +17075,20 @@
           "type": "string",
           "description": "Farbe des Batterie-Badges bei schwacher Batterie. Leer = var(--badge-warn) (orange).",
           "color": true
+        },
+        "batteryLowVoltage": {
+          "type": "number",
+          "default": 2.4,
+          "description": "Schwelle in Volt für batteryMode voltage (z. B. HomeMatic OPERATING_VOLTAGE): bei diesem Wert oder darunter gilt die Batterie als schwach. Leer = 2.4 (2 x AA); HmIP-DLD mit 3 x AA: 3.6."
+        },
+        "batteryMode": {
+          "type": "string",
+          "enum": [
+            "boolean",
+            "percent",
+            "voltage"
+          ],
+          "default": "boolean"
         },
         "colorZones": {
           "type": "boolean",
@@ -16161,10 +17204,6 @@
           "default": "",
           "description": "Einheit hinter dem Wert, z. B. \"°C\", \"%\", \"kWh\"."
         },
-        "valueFontSize": {
-          "type": "number",
-          "description": "Schriftgröße des Werts in px. 0 = automatisch."
-        },
         "windowColor": {
           "type": "string",
           "description": "Farbe des Fenster-Badges bei offenem Fenster. Leer = var(--badge-warn) (orange).",
@@ -16258,6 +17297,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -16420,6 +17460,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -16525,6 +17566,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -16717,7 +17759,6 @@
         "batteryDp",
         "batteryLowThreshold",
         "batteryLowValues",
-        "batteryMode",
         "bgImage",
         "clickAction",
         "clickActionIcon",
@@ -16760,6 +17801,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -16776,10 +17818,33 @@
           "description": "Farbe des Batterie-Badges bei schwacher Batterie. Leer = var(--badge-warn) (orange).",
           "color": true
         },
+        "batteryLowVoltage": {
+          "type": "number",
+          "default": 2.4,
+          "description": "Schwelle in Volt für batteryMode voltage (z. B. HomeMatic OPERATING_VOLTAGE): bei diesem Wert oder darunter gilt die Batterie als schwach. Leer = 2.4 (2 x AA); HmIP-DLD mit 3 x AA: 3.6."
+        },
+        "batteryMode": {
+          "type": "string",
+          "enum": [
+            "boolean",
+            "percent",
+            "voltage"
+          ],
+          "default": "boolean"
+        },
         "fillTab": {
           "type": "boolean",
           "default": false,
           "description": "Widget füllt den ganzen Tab-Bereich (Overlay statt Rasterplatz, gridPos wird ignoriert). Nur sinnvoll als einziges Widget des Tabs - der Editor sperrt den Schalter sonst. In einer Popup-View (einziges Widget der View) füllt es das Popup: bei popupFullscreen den Bildschirm, bei popupWidth/popupHeight diese Größe, sonst bleibt die entworfene Größe. Bei popupFullscreen füllt ein einzelnes Widget ohne Inhaltshöhe (iFrame, Kamera, Diagramm, Bild …) den Bildschirm auch ohne fillTab (auch per popup-widget); Listen u. ä. behalten ihre Größe."
+        },
+        "fillTabMargin": {
+          "type": "boolean",
+          "default": false,
+          "description": "Nur mit fillTab: das Widget lässt den Rand frei, den ein Raster-Tab um seine Widgets hat (Abstand zu Menü/Seitenleiste und Bildschirmrand). Im Vollbild-Popup statt randlos mit Popup-Innenabstand und Kartenrahmen. Ohne: randlos über die ganze Fläche (Standard, z. B. für eingebettete Apps)."
+        },
+        "fillTabMarginPx": {
+          "type": "number",
+          "description": "Nur mit fillTab + fillTabMargin: Abstand rundum in px (0 = randlos, aber mit Kartenrahmen). Leer = Rand wie ein Raster-Tab (8 px, ab sm 16 px); im Popup ersetzt der Wert den Popup-Innenabstand."
         },
         "htmlApi": {
           "type": "boolean",
@@ -17038,6 +18103,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -17137,6 +18203,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -17149,6 +18216,15 @@
           "type": "boolean",
           "default": false,
           "description": "Widget füllt den ganzen Tab-Bereich (Overlay statt Rasterplatz, gridPos wird ignoriert). Nur sinnvoll als einziges Widget des Tabs - der Editor sperrt den Schalter sonst. In einer Popup-View (einziges Widget der View) füllt es das Popup: bei popupFullscreen den Bildschirm, bei popupWidth/popupHeight diese Größe, sonst bleibt die entworfene Größe. Bei popupFullscreen füllt ein einzelnes Widget ohne Inhaltshöhe (iFrame, Kamera, Diagramm, Bild …) den Bildschirm auch ohne fillTab (auch per popup-widget); Listen u. ä. behalten ihre Größe."
+        },
+        "fillTabMargin": {
+          "type": "boolean",
+          "default": false,
+          "description": "Nur mit fillTab: das Widget lässt den Rand frei, den ein Raster-Tab um seine Widgets hat (Abstand zu Menü/Seitenleiste und Bildschirmrand). Im Vollbild-Popup statt randlos mit Popup-Innenabstand und Kartenrahmen. Ohne: randlos über die ganze Fläche (Standard, z. B. für eingebettete Apps)."
+        },
+        "fillTabMarginPx": {
+          "type": "number",
+          "description": "Nur mit fillTab + fillTabMargin: Abstand rundum in px (0 = randlos, aber mit Kartenrahmen). Leer = Rand wie ein Raster-Tab (8 px, ab sm 16 px); im Popup ersetzt der Wert den Popup-Innenabstand."
         },
         "iframeColorScheme": {
           "type": "string",
@@ -17309,6 +18385,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -17321,6 +18398,15 @@
           "type": "boolean",
           "default": false,
           "description": "Widget füllt den ganzen Tab-Bereich (Overlay statt Rasterplatz, gridPos wird ignoriert). Nur sinnvoll als einziges Widget des Tabs - der Editor sperrt den Schalter sonst. In einer Popup-View (einziges Widget der View) füllt es das Popup: bei popupFullscreen den Bildschirm, bei popupWidth/popupHeight diese Größe, sonst bleibt die entworfene Größe. Bei popupFullscreen füllt ein einzelnes Widget ohne Inhaltshöhe (iFrame, Kamera, Diagramm, Bild …) den Bildschirm auch ohne fillTab (auch per popup-widget); Listen u. ä. behalten ihre Größe."
+        },
+        "fillTabMargin": {
+          "type": "boolean",
+          "default": false,
+          "description": "Nur mit fillTab: das Widget lässt den Rand frei, den ein Raster-Tab um seine Widgets hat (Abstand zu Menü/Seitenleiste und Bildschirmrand). Im Vollbild-Popup statt randlos mit Popup-Innenabstand und Kartenrahmen. Ohne: randlos über die ganze Fläche (Standard, z. B. für eingebettete Apps)."
+        },
+        "fillTabMarginPx": {
+          "type": "number",
+          "description": "Nur mit fillTab + fillTabMargin: Abstand rundum in px (0 = randlos, aber mit Kartenrahmen). Leer = Rand wie ein Raster-Tab (8 px, ab sm 16 px); im Popup ersetzt der Wert den Popup-Innenabstand."
         },
         "fit": {
           "type": "string",
@@ -17502,6 +18588,7 @@
         "statusDp",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -17646,6 +18733,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -17758,6 +18846,10 @@
         "rowPopupHeight": {
           "type": "number",
           "description": "Höhe des Zeilen-Popups in px."
+        },
+        "rowPopupHideClose": {
+          "type": "boolean",
+          "description": "Schließen-X des Zeilen-Popups ausblenden. Im Vollbild dazu rowPopupAutoCloseSec setzen, sonst schließt nur Esc."
         },
         "rowPopupHideTitle": {
           "type": "boolean",
@@ -18117,6 +19209,7 @@
         "batteryColor",
         "batteryDp",
         "batteryLowThreshold",
+        "batteryLowVoltage",
         "batteryMode",
         "bgImage",
         "clickAction",
@@ -18165,6 +19258,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleColor",
         "titleRow",
         "titleSize",
@@ -18904,6 +19998,7 @@
         "batteryColor",
         "batteryDp",
         "batteryLowThreshold",
+        "batteryLowVoltage",
         "batteryMode",
         "bgImage",
         "clickAction",
@@ -18949,6 +20044,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -19149,6 +20245,7 @@
         "fullscreenPosition",
         "fullscreenScreen",
         "fullscreenWidget",
+        "headerDivider",
         "headerItems",
         "icon",
         "iconColor",
@@ -19164,6 +20261,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -19300,11 +20398,6 @@
           ],
           "description": "Shape of the 'switch' action: 'slide' = tri-state toggle (default), 'checkbox' = tick box (a dash marks the mixed state)."
         },
-        "headerDivider": {
-          "type": "boolean",
-          "description": "Trennlinie unter der Kopfzeile (Listen, Müllabfuhr, Kalender). Standard an; false blendet sie aus, der Platz bleibt.",
-          "default": true
-        },
         "hideBuiltinFilters": {
           "type": "boolean",
           "description": "Drop the built-in \"Nur aktive\" / \"Nur inaktive\" from the menu (presets only)."
@@ -19409,6 +20502,10 @@
           "type": "number",
           "description": "Höhe des Zeilen-Popups in px."
         },
+        "rowPopupHideClose": {
+          "type": "boolean",
+          "description": "Schließen-X des Zeilen-Popups ausblenden. Im Vollbild dazu rowPopupAutoCloseSec setzen, sonst schließt nur Esc."
+        },
         "rowPopupHideTitle": {
           "type": "boolean",
           "description": "Titelzeile des Zeilen-Popups ausblenden."
@@ -19428,6 +20525,14 @@
         "rowPopupWidth": {
           "type": "number",
           "description": "Breite des Zeilen-Popups in px."
+        },
+        "rowStyle": {
+          "type": "string",
+          "enum": [
+            "plain",
+            "boxed"
+          ],
+          "description": "Look of the rows in the standard layout. 'boxed' draws every row as a rounded box of its own with the icon in a circle, and the boxes share the height the widget has — a short status panel (energy manager, optimiser, battery) instead of a table. Default 'plain'."
         },
         "showCount": {
           "type": "boolean",
@@ -19651,6 +20756,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleColor",
         "titleRow",
         "titleSize",
@@ -19724,6 +20830,7 @@
       },
       "layouts": [
         "default",
+        "card",
         "compact"
       ],
       "conditionSlots": [
@@ -19736,6 +20843,7 @@
         "batteryColor",
         "batteryDp",
         "batteryLowThreshold",
+        "batteryLowVoltage",
         "batteryMode",
         "bgImage",
         "clickAction",
@@ -19778,6 +20886,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -19790,6 +20899,16 @@
         "windowOpenValues"
       ],
       "options": {
+        "actionHighlight": {
+          "type": "string",
+          "default": "current",
+          "description": "Welche Aktions-Knöpfe farbig hervorgehoben werden: \"current\" (Standard) = der Knopf des aktuellen Zustands (verriegelt → Verriegeln), \"available\" = die Knöpfe, die den Zustand ändern würden (verriegelt → Entriegeln + Öffnen, entriegelt → Verriegeln + Öffnen), jeweils in der Farbe des Zielzustands; \"none\" = keiner. Nicht im Layout \"compact\".",
+          "enum": [
+            "current",
+            "available",
+            "none"
+          ]
+        },
         "allowLock": {
           "type": "boolean",
           "default": true,
@@ -19858,7 +20977,7 @@
         "iconSize": {
           "type": "number",
           "default": 28,
-          "description": "Icongröße in px."
+          "description": "Größe des Zustandssymbols in px (Standard 28). Im Layout \"card\" („Groß“) füllt das Symbol den freien Platz in der Mitte; iconSize ist dann nur die Untergrenze."
         },
         "jammedColor": {
           "type": "string",
@@ -19887,13 +21006,26 @@
           "description": "Wer zuletzt bedient hat (nuki-local activity.lastUser).",
           "datapoint": true
         },
+        "lockBlockDp": {
+          "type": "string",
+          "default": "",
+          "description": "Sperre fürs Verriegeln (#1092): meist der Türkontakt. Solange er „offen“ meldet (lockBlockValues), ist „Verriegeln“ gesperrt bzw. fragt nach (lockBlockMode), und die zweite Zeile (compact: die Zustandszeile) zeigt „Tür offen“. Unabhängig von windowDp, das nur das Status-Symbol zeigt.",
+          "datapoint": true
+        },
+        "lockBlockMode": {
+          "description": "block (Standard) = Verriegeln-Knopf ausgegraut, ein Druck zeigt nur den Hinweis; warn = Rückfrage „Tür ist offen – trotzdem verriegeln?“."
+        },
+        "lockBlockValues": {
+          "type": "string",
+          "description": "Kommagetrennte Werte von lockBlockDp, die „offen“ bedeuten. Leer = true,1,2,open,tilted."
+        },
         "lockCommandDp": {
           "description": "Datenpunkt, in den alle Befehle geschrieben werden (HmIP LOCK_TARGET_LEVEL, Matter SET, NukiHub lock/action). Leer = in datapoint schreiben (Keymatic STATE).",
           "type": "string",
           "datapoint": true
         },
         "lockPreset": {
-          "description": "Wertzuordnung: \"typedetector\" (Standard; ioBroker-type-detector-Schloss wie Matter, Aliase, HM Keymatic: SET/STATE boolean, true = entriegelt, OPEN-Taster), \"hmip_dld\" (LOCK_STATE 1/2 lesen, LOCK_TARGET_LEVEL 0/1/2 schreiben), \"nuki_local\" (status.lockState 0…255, je Aktion ein Taster commands.*), \"nukihub\" (MQTT lock/state und lock/action als Text), \"boolean\" (true = verriegelt) oder \"custom\" (state*/cmd*Value)."
+          "description": "Wertzuordnung: \"typedetector\" (Standard; ioBroker-type-detector-Schloss wie Matter, Aliase, HM Keymatic: SET/STATE boolean, true = entriegelt, OPEN-Taster), \"hmip_dld\" (LOCK_STATE 1/2 lesen, LOCK_TARGET_LEVEL 0/1/2 schreiben), \"nuki_local\" (status.lockState 0…255, je Aktion ein Taster commands.*), \"nuki_extended\" (state.lockState 0…255, lockCommandDp _ACTION 1 = entriegeln, 2 = verriegeln, 3 = öffnen), \"nukihub\" (MQTT lock/state und lock/action als Text), \"boolean\" (true = verriegelt) oder \"custom\" (state*/cmd*Value)."
         },
         "lockedColor": {
           "type": "string",
@@ -19903,6 +21035,12 @@
         "lockedIcon": {
           "type": "string",
           "description": "Symbol im Zustand „verriegelt“ (Lucide-Name, Iconify-ID oder iob:<adapter>/<pfad>). Leer = Lock."
+        },
+        "logDp": {
+          "type": "string",
+          "default": "",
+          "description": "Protokoll-Datenpunkt (nuki-extended smartlocks.<schloss>.logs, JSON-Liste der Nuki-Web-Ereignisse): die Zeile „Letzte Aktion“ zeigt dann den neuesten Eintrag mit Wer und Wie (App, Keypad-Code, Fingerabdruck, Knopf, Automatik …) und öffnet per Klick das Protokoll als Popup. Gerät erkennen setzt ihn.",
+          "datapoint": true
         },
         "movingColor": {
           "type": "string",
@@ -19923,6 +21061,12 @@
           "type": "string",
           "default": "true,1",
           "description": "Werte von movingDp, die „fährt“ bedeuten, kommagetrennt (Standard \"true,1\")."
+        },
+        "openButtonColor": {
+          "type": "string",
+          "default": "",
+          "description": "Feste Farbe für den Knopf „Öffnen“, unabhängig von actionHighlight immer hervorgehoben (z. B. var(--accent-red) als Warnfarbe). Leer = wie die anderen Knöpfe.",
+          "color": true
         },
         "openColor": {
           "type": "string",
@@ -19952,6 +21096,11 @@
           "type": "boolean",
           "default": true,
           "description": "Zeile „Letzte Aktion“ anzeigen, sofern lastActionDp/lastUserDp/lastTimeDp gesetzt sind."
+        },
+        "showLog": {
+          "type": "boolean",
+          "default": true,
+          "description": "Protokoll-Zugang anzeigen (Standard true; nur mit logDp)."
         },
         "stateJammed": {
           "description": "Nur lockPreset \"custom\": Werte für „blockiert“, kommagetrennt."
@@ -20007,7 +21156,6 @@
         "batteryDp",
         "batteryLowThreshold",
         "batteryLowValues",
-        "batteryMode",
         "bgImage",
         "clickAction",
         "clickActionIcon",
@@ -20044,6 +21192,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleColor",
         "titleRow",
         "titleSize",
@@ -20058,6 +21207,20 @@
           "type": "string",
           "description": "Farbe des Batterie-Badges bei schwacher Batterie. Leer = var(--badge-warn) (orange).",
           "color": true
+        },
+        "batteryLowVoltage": {
+          "type": "number",
+          "default": 2.4,
+          "description": "Schwelle in Volt für batteryMode voltage (z. B. HomeMatic OPERATING_VOLTAGE): bei diesem Wert oder darunter gilt die Batterie als schwach. Leer = 2.4 (2 x AA); HmIP-DLD mit 3 x AA: 3.6."
+        },
+        "batteryMode": {
+          "type": "string",
+          "enum": [
+            "boolean",
+            "percent",
+            "voltage"
+          ],
+          "default": "boolean"
         },
         "center": {
           "type": "array",
@@ -20114,7 +21277,7 @@
             "type": "object",
             "ref": "MapLine"
           },
-          "description": "Linien auf der Karte: [{id, source, label?, color?, width?, …}]. source \"route\" = Route entlang der Straßen zwischen zwei Markierungen (fromMarkerId, toMarkerId, profile car|bike|foot; OSRM, Länge + Fahrzeit). source \"json\" = aufgezeichnete Strecke aus einem DP mit Punkteliste (dp, pointsPath?, latPath?, lonPath?; auch GeoJSON; \"name\"/\"lineColor\" im Wert werden übernommen). source \"history\" = Verlauf eines Positions-DPs (dp, historyInstance?, historyHours? Std. Standard 24 – gilt nur ohne rangeChips/dayNav/navGroup/navRangeDp). maxPoints? (json/history, Standard 2000) = höchstens so viele Punkte zeichnen; längere Strecken werden per Douglas-Peucker über den ganzen Zeitraum vereinfacht (Länge und Zeitleiste rechnen mit allen Punkten). Lange Zeiträume liest die Karte tageweise. showPoints zeigt bei json/history einen Punkt je Messung mit Zeit/Tempo/Genauigkeit. markerId (Id aus markers) koppelt eine Markierung an die Linie: mit lineChips blendet der Chip Linie und Markierung gemeinsam aus."
+          "description": "Linien auf der Karte: [{id, source, label?, color?, width?, …}]. source \"route\" = Route entlang der Straßen zwischen zwei Markierungen (fromMarkerId, toMarkerId, profile car|bike|foot; OSRM, Länge + Fahrzeit). source \"json\" = aufgezeichnete Strecke aus einem DP mit Punkteliste (dp, pointsPath?, latPath?, lonPath?; auch GeoJSON; \"name\"/\"lineColor\" im Wert werden übernommen). source \"history\" = Verlauf eines Positions-DPs (dp, historyInstance?, historyHours? Std. Standard 24 – gilt nur ohne rangeChips/dayNav/navGroup/navRangeDp); statt dp auch latDp + lonDp = zwei getrennte Zahl-DPs für Breite und Länge (places, Life360, Fahrzeug-Adapter), beide mit History-Aufzeichnung – Werte innerhalb von 2 s ergeben einen Punkt, fehlt einer, gilt sein letzter Wert. maxPoints? (json/history, Standard 2000) = höchstens so viele Punkte zeichnen; längere Strecken werden per Douglas-Peucker über den ganzen Zeitraum vereinfacht (Länge und Zeitleiste rechnen mit allen Punkten). Lange Zeiträume liest die Karte tageweise. showPoints zeigt bei json/history einen Punkt je Messung mit Zeit/Tempo/Genauigkeit. markerId (Id aus markers) koppelt eine Markierung an die Linie: mit lineChips blendet der Chip Linie und Markierung gemeinsam aus."
         },
         "mapStyle": {
           "type": "string",
@@ -20466,6 +21629,7 @@
         "batteryColor",
         "batteryDp",
         "batteryLowThreshold",
+        "batteryLowVoltage",
         "batteryMode",
         "bgImage",
         "clickAction",
@@ -20510,6 +21674,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleColor",
         "titleRow",
         "titleSize",
@@ -20773,6 +21938,7 @@
         "showLastChange",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -20963,6 +22129,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleColor",
         "titleRow",
         "titleSize",
@@ -21081,6 +22248,7 @@
         "showLastChange",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleColor",
         "titleRow",
         "titleSize",
@@ -21171,6 +22339,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -21208,6 +22377,21 @@
           "type": "string",
           "description": "Verweis auf die Kinderliste je Panel-Slide, analog zum Gruppen-Widget."
         },
+        "homeReturn": {
+          "type": "boolean",
+          "default": false,
+          "description": "Nach homeReturnDelay Sekunden ohne Bedienung des Widgets zum Panel homeSlide wechseln. Wirkungslos bei autoplay."
+        },
+        "homeReturnDelay": {
+          "type": "number",
+          "default": 60,
+          "description": "Sekunden ohne Bedienung bis zum Wechsel (homeReturn)."
+        },
+        "homeSlide": {
+          "type": "number",
+          "default": 1,
+          "description": "Ziel-Panel für homeReturn, 1 = erstes Panel (unabhängig von activeDpBase)."
+        },
         "loop": {
           "type": "boolean",
           "default": false,
@@ -21222,6 +22406,244 @@
           "type": "boolean",
           "default": true,
           "description": "Punkte für die Panel-Auswahl anzeigen."
+        },
+        "swipeEdges": {
+          "type": "boolean",
+          "default": true,
+          "description": "Schmale Wischränder links/rechts über bedienbaren eingebetteten Seiten (iFrame, HTML, Kamera, eCharts-Preset), nur auf Touch-Geräten. Aus: Dort kann nicht gewischt werden, dafür ist die Seite bis zum Rand bedienbar."
+        }
+      }
+    },
+    "payback": {
+      "label": "Amortisation",
+      "group": "special",
+      "addMode": "free",
+      "hint": "Rechnet aus Zählerständen, wann sich eine PV-Anlage, ein Speicher oder eine Wärmepumpe bezahlt gemacht hat – Fortschrittsbalken, bisherige Ersparnis und voraussichtliches Datum",
+      "defaultSize": {
+        "w": 6,
+        "h": 4
+      },
+      "layouts": [
+        "default",
+        "card",
+        "compact",
+        "dial",
+        "history",
+        "minimal"
+      ],
+      "conditionSlots": [],
+      "commonOptions": [
+        "actionPin",
+        "badges",
+        "bgImage",
+        "clickAction",
+        "clickActionIcon",
+        "clickActionIconName",
+        "clickActionIconPosition",
+        "collapseGroup",
+        "collapseGroupMode",
+        "collapseInEditor",
+        "collapsePosition",
+        "conditions",
+        "cssClass",
+        "defaultCollapsed",
+        "fullscreenPosition",
+        "fullscreenScreen",
+        "fullscreenWidget",
+        "headerItems",
+        "icon",
+        "iconColor",
+        "iconPlace",
+        "lastChangeDatapoint",
+        "lastChangePosition",
+        "lastChangeSource",
+        "paddingX",
+        "paddingY",
+        "showLastChange",
+        "styleOverride",
+        "textLines",
+        "textSize",
+        "titleColor",
+        "titleRow",
+        "titleSize",
+        "transparency",
+        "transparent"
+      ],
+      "options": {
+        "co2Factor": {
+          "type": "number",
+          "description": "CO₂ avoided per kWh produced, in kg (German grid mix about 0.38). Left out: not shown."
+        },
+        "costs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "ref": "PaybackCost"
+          },
+          "description": "Everything that has to be paid back. At least one item."
+        },
+        "currency": {
+          "type": "string",
+          "description": "Currency symbol. Default €."
+        },
+        "dateFontSize": {
+          "type": "number",
+          "description": "Schriftgröße der Datumszeile („bezahlt ca. …“, Jahr im Layout compact) in px (default/card/compact/history: 12; dial: wächst mit dem Ring). Leer = Größe des Layouts."
+        },
+        "detailFontSize": {
+          "type": "number",
+          "description": "Schriftgröße der Detailzeilen (Aufteilung, Energie, Rendite, Restbetrag, Extras) in px, Layouts default und card. Leer = 12."
+        },
+        "exportCorrection": {
+          "type": "number",
+          "description": "Fed in before the export counter began, in kWh."
+        },
+        "exportCounter": {
+          "type": "object",
+          "ref": "PaybackCounter",
+          "description": "Counter of what went into the grid (the grid meter's export / feed-in). Required."
+        },
+        "extras": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "ref": "PaybackExtra"
+          },
+          "description": "Extra values under the numbers (default and card layout)."
+        },
+        "feedIn": {
+          "type": "number",
+          "description": "Feed-in tariff per kWh."
+        },
+        "feedInDp": {
+          "type": "string",
+          "description": "Datapoint holding the feed-in tariff per kWh; takes precedence over `feedIn`.",
+          "datapoint": true
+        },
+        "feedInMode": {
+          "type": "string",
+          "ref": "PaybackFeedInMode",
+          "description": "How the system feeds in; default `tariff`."
+        },
+        "headerDivider": {
+          "type": "boolean",
+          "description": "Trennlinie unter der Kopfzeile (Listen, Müllabfuhr, Kalender). Standard an; false blendet sie aus, der Platz bleibt."
+        },
+        "labelFontSize": {
+          "type": "number",
+          "description": "Schriftgröße der Beschriftungen und der Fußzeile im Layout minimal in px. Leer = 12."
+        },
+        "percentFontSize": {
+          "type": "number",
+          "description": "Schriftgröße der Prozentangabe in px (Layouts default, card, compact: Standard 14; dial: wächst mit dem Ring). Leer = Größe des Layouts."
+        },
+        "price": {
+          "type": "number",
+          "description": "Electricity price per kWh (what a kWh from the grid costs, without the base fee)."
+        },
+        "priceDp": {
+          "type": "string",
+          "description": "Datapoint holding the price per kWh; takes precedence over `price`.",
+          "datapoint": true
+        },
+        "pricePeriods": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "ref": "PaybackPricePeriod"
+          },
+          "description": "Earlier prices, before the current one (`price` / `priceDp`)."
+        },
+        "producers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "ref": "PaybackCounter"
+          },
+          "description": "Counters of what the system produced; their sum is the production."
+        },
+        "productionCorrection": {
+          "type": "number",
+          "description": "Produced before the counters began, in kWh (an old inverter's yield, from its portal)."
+        },
+        "publish": {
+          "type": "boolean",
+          "description": "The adapter writes the results to `aura.<inst>.payback.<widgetId>.*`."
+        },
+        "selfCounter": {
+          "type": "object",
+          "ref": "PaybackCounter",
+          "description": "Counter of what was used at home directly. Optional; replaces production minus export."
+        },
+        "show": {
+          "type": "string",
+          "ref": "PaybackShow",
+          "description": "Layout `minimal` (single value): which number. Default `savings`."
+        },
+        "showBreakdown": {
+          "type": "boolean",
+          "description": "Show self consumption and feed-in separately (bar segments + legend). Default true."
+        },
+        "showDate": {
+          "type": "boolean",
+          "description": "Datum anzeigen."
+        },
+        "showEnergy": {
+          "type": "boolean",
+          "description": "Show the energy in kWh (card layout). Default true."
+        },
+        "showIcon": {
+          "type": "boolean",
+          "description": "Icon anzeigen."
+        },
+        "showReturn": {
+          "type": "boolean",
+          "description": "Show the return per year (card layout). Default true."
+        },
+        "showTitle": {
+          "type": "boolean",
+          "description": "Titelzeile anzeigen."
+        },
+        "showWarnings": {
+          "type": "boolean",
+          "description": "Show plausibility hints under the numbers. Default true."
+        },
+        "sourceWidget": {
+          "type": "string",
+          "description": "Id of another Amortisation widget whose details (dates, costs, counters, prices) this one shows; its own options then only say how. The page assistant links its tiles so."
+        },
+        "startDate": {
+          "type": "string",
+          "description": "Day the system went into operation (YYYY-MM-DD). Savings and the forecast count from here."
+        },
+        "systemUseCorrection": {
+          "type": "number",
+          "description": "Drawn by the system before its counter began, in kWh."
+        },
+        "systemUseCounter": {
+          "type": "object",
+          "ref": "PaybackCounter",
+          "description": "Counter of what the system itself draws and would not be drawn without it (an inverter's or a battery's standby at night, conversion losses the production counter does not already exclude). Optional; valued at the electricity price and subtracted from the savings."
+        },
+        "titleAlign": {
+          "type": "string",
+          "description": "Ausrichtung des Titels: left, center oder right."
+        },
+        "totalFontSize": {
+          "type": "number",
+          "description": "Schriftgröße der Gesamtzeile „von … €“ in px (default/card: 12; dial: wächst mit dem Ring). Leer = Größe des Layouts."
+        },
+        "track": {
+          "type": "boolean",
+          "description": "The adapter values every new kWh with the price of its moment (dynamic tariffs)."
+        },
+        "valueFontSize": {
+          "type": "number",
+          "description": "Schriftgröße des Betrags in px: bisher gespart (default/card: 24; dial: Zeile unter der Prozentzahl) bzw. der Einzelwert im Layout minimal (30). Leer = Größe des Layouts."
+        },
+        "yearlyCosts": {
+          "type": "number",
+          "description": "Running costs per year (insurance, maintenance, meter fee); subtracted from the savings."
         }
       }
     },
@@ -21276,6 +22698,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleColor",
         "titleRow",
         "titleSize",
@@ -21370,6 +22793,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleColor",
         "titleRow",
         "titleSize",
@@ -22011,6 +23435,7 @@
         "batteryColor",
         "batteryDp",
         "batteryLowThreshold",
+        "batteryLowVoltage",
         "batteryMode",
         "bgImage",
         "clickAction",
@@ -22057,6 +23482,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -22446,6 +23872,7 @@
         "batteryColor",
         "batteryDp",
         "batteryLowThreshold",
+        "batteryLowVoltage",
         "batteryMode",
         "bgImage",
         "clickAction",
@@ -22493,6 +23920,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -22651,6 +24079,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -22678,6 +24107,15 @@
           "type": "boolean",
           "default": false,
           "description": "Widget füllt den ganzen Tab-Bereich (Overlay statt Rasterplatz, gridPos wird ignoriert). Nur sinnvoll als einziges Widget des Tabs - der Editor sperrt den Schalter sonst. In einer Popup-View (einziges Widget der View) füllt es das Popup: bei popupFullscreen den Bildschirm, bei popupWidth/popupHeight diese Größe, sonst bleibt die entworfene Größe. Bei popupFullscreen füllt ein einzelnes Widget ohne Inhaltshöhe (iFrame, Kamera, Diagramm, Bild …) den Bildschirm auch ohne fillTab (auch per popup-widget); Listen u. ä. behalten ihre Größe."
+        },
+        "fillTabMargin": {
+          "type": "boolean",
+          "default": false,
+          "description": "Nur mit fillTab: das Widget lässt den Rand frei, den ein Raster-Tab um seine Widgets hat (Abstand zu Menü/Seitenleiste und Bildschirmrand). Im Vollbild-Popup statt randlos mit Popup-Innenabstand und Kartenrahmen. Ohne: randlos über die ganze Fläche (Standard, z. B. für eingebettete Apps)."
+        },
+        "fillTabMarginPx": {
+          "type": "number",
+          "description": "Nur mit fillTab + fillTabMargin: Abstand rundum in px (0 = randlos, aber mit Kartenrahmen). Leer = Rand wie ein Raster-Tab (8 px, ab sm 16 px); im Popup ersetzt der Wert den Popup-Innenabstand."
         },
         "fit": {
           "type": "string",
@@ -23157,6 +24595,7 @@
         "batteryColor",
         "batteryDp",
         "batteryLowThreshold",
+        "batteryLowVoltage",
         "batteryMode",
         "bgImage",
         "clickAction",
@@ -23201,6 +24640,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -23313,9 +24753,11 @@
         "compact",
         "table",
         "twoline",
+        "columns",
         "card",
         "minimal",
         "count",
+        "figure",
         "history"
       ],
       "conditionSlots": [
@@ -23353,6 +24795,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -23372,9 +24815,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "batteryExtraPatterns": {
@@ -23393,9 +24838,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "batteryThreshold": {
@@ -23406,9 +24853,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "batteryTypeEnabled": {
@@ -23419,9 +24868,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "batteryVoltThreshold": {
@@ -23432,9 +24883,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "batteryVoltThreshold1Cell": {
@@ -23445,9 +24898,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "cardMinWidth": {
@@ -23472,9 +24927,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "catUnreach": {
@@ -23491,9 +24948,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "categoryBgColors": {
@@ -23525,9 +24984,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "categoryColors": {
@@ -23559,9 +25020,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "categoryCount": {
@@ -23571,11 +25034,26 @@
             "devices",
             "both"
           ],
-          "description": "Zahl neben einer Kategorie-Überschrift („Batterien 3“): \"hints\" (Standard) = Hinweise der Kategorie, \"devices\" = überwachte Geräte der Kategorie, \"both\" = „3 / 10“. Überschriften gibt es im Layout default sowie table/twoline ab zwei Kategorien. Dieselben Zahlen stehen als headerItems bereit: source \"widget\" mit widgetValue \"status:hints\" | \"status:devices\" | \"status:<battery|window|light|unreach|alarm|update>:hints|devices\", oder als Text-Platzhalter {hints} {devices} {battery_hints} {battery_devices} … Zeigt ein headerItem \"status:hints\" bzw. {hints}, entfällt der eigene Zähler-Chip (showCount) von selbst – nicht doppelt anlegen.",
+          "description": "Zahl neben einer Kategorie-Überschrift („Batterien 3“): \"hints\" (Standard) = Hinweise der Kategorie, \"devices\" = überwachte Geräte der Kategorie, \"both\" = „3 / 10“. Überschriften gibt es im Layout default sowie table/twoline ab zwei Kategorien. Dieselben Zahlen stehen als headerItems bereit: source \"widget\" mit widgetValue \"status:hints\" | \"status:devices\" | \"status:<battery|window|light|unreach|alarm|update>:hints|devices\", den Kurztext \"status:<kategorie>:summary\" („5 Lichter an“, „2 offen“, bei 0 unsichtbar, Farbe nach Schwere) und den Knopf: headerItem source \"button\" mit button \"lightsOff\" („Alle aus“, nur Layout columns mit lightTapOff, solange Lichter an sind). Das Layout columns bekommt Kurztexte und Knopf beim Wählen einmal als headerItems (Marker statusColumnsSeeded) – danach frei verschieb- und löschbar. Oder als Text-Platzhalter {hints} {devices} {battery_hints} {battery_devices} … Zeigt ein headerItem \"status:hints\" bzw. {hints}, entfällt der eigene Zähler-Chip (showCount) von selbst – nicht doppelt anlegen.",
           "onlyLayouts": [
             "default",
             "table",
             "twoline"
+          ]
+        },
+        "confirmAction": {
+          "type": "boolean",
+          "description": "Layout \"columns\": vor dem Ausschalten nachfragen – beim Tipp auf ein Licht und bei „Alle aus“ (Standard false). Wirkt nur mit lightTapOff. Mit actionPin entfällt die Abfrage, die PIN bestätigt schon.",
+          "onlyLayouts": [
+            "columns"
+          ],
+          "default": false
+        },
+        "confirmText": {
+          "type": "string",
+          "description": "Frage der Sicherheitsabfrage (confirmAction); leer = die allgemeine.",
+          "onlyLayouts": [
+            "columns"
           ]
         },
         "contentAlign": {
@@ -23591,9 +25069,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "deviceNames": {
@@ -23625,6 +25105,15 @@
           "description": "Auf diese Räume einschränken, kommagetrennte Raumnamen. Leer = alle.",
           "default": false
         },
+        "icon": {
+          "type": "string",
+          "description": "Kopfzeilen-Einstellung: eigenes Titelsymbol (Lucide-Name) der Layouts \"columns\" und \"figure\". Vorgabe: Batterie, wenn nur die Kategorie Batterien an ist, sonst Glocke."
+        },
+        "iconSize": {
+          "type": "number",
+          "default": 18,
+          "description": "Icongröße in px."
+        },
         "includeLowbatBoolean": {
           "type": "boolean",
           "description": "also match boolean LOWBAT-style DPs (default true)",
@@ -23633,9 +25122,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "latchActionColors": {
@@ -23660,9 +25151,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "latchAlarm": {
@@ -23673,9 +25166,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "latchAutoClose": {
@@ -23686,9 +25181,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "latchBattery": {
@@ -23699,9 +25196,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "latchConfirm": {
@@ -23712,9 +25211,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "latchIgnore": {
@@ -23725,9 +25226,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "latchRecheckDays": {
@@ -23738,9 +25241,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "latchSnoozeDays": {
@@ -23751,9 +25256,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "latchUnreach": {
@@ -23764,9 +25271,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "lightExtraPatterns": {
@@ -23781,9 +25290,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ],
           "default": true
         },
@@ -23799,10 +25310,20 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
+        },
+        "lightTapOff": {
+          "type": "boolean",
+          "description": "Layout \"columns\": ein Tipp auf eine Licht-Zeile schaltet das Licht aus (Schalter false, Dimmer 0); das headerItem source \"button\", button \"lightsOff\" (Knopf „Alle aus“, Beschriftung in text) schaltet alle gefundenen Lichter aus, auch die von maxRows ausgeblendeten. Mit actionPin fragt „Alle aus“ einmal, mit confirmAction kommt vorher eine Sicherheitsabfrage. false: Tippen öffnet das Detail-Popup, der Knopf verschwindet.",
+          "onlyLayouts": [
+            "columns"
+          ],
+          "default": true
         },
         "lightsOnlyFunction": {
           "type": "boolean",
@@ -23812,9 +25333,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "markSnoozed": {
@@ -23871,9 +25394,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "rowClickAction": {
@@ -23928,6 +25453,10 @@
           "type": "number",
           "description": "Höhe des Zeilen-Popups in px."
         },
+        "rowPopupHideClose": {
+          "type": "boolean",
+          "description": "Schließen-X des Zeilen-Popups ausblenden. Im Vollbild dazu rowPopupAutoCloseSec setzen, sonst schließt nur Esc."
+        },
         "rowPopupHideTitle": {
           "type": "boolean",
           "description": "Titelzeile des Zeilen-Popups ausblenden."
@@ -23956,9 +25485,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "showCount": {
@@ -23974,6 +25505,10 @@
             "history"
           ]
         },
+        "showIcon": {
+          "type": "boolean",
+          "description": "Kopfzeilen-Einstellung: Symbol vor dem Titel (Vorgabe an). Im Widget selbst zeichnen es nur die Layouts \"columns\" und \"figure\", in der Größe iconSize."
+        },
         "showIgnored": {
           "type": "boolean",
           "description": "Also list the ignored datapoints of this widget, muted, with \"Aufnehmen\" to take the ignore back (default false).",
@@ -23982,9 +25517,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "showLifetime": {
@@ -24008,9 +25545,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "showReason": {
@@ -24034,9 +25573,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "sinceCategories": {
@@ -24051,9 +25592,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "sortBy": {
@@ -24068,9 +25611,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "sortThen": {
@@ -24082,9 +25627,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "tableHeader": {
@@ -24103,9 +25650,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "updateExtraPatterns": {
@@ -24124,9 +25673,11 @@
             "compact",
             "table",
             "twoline",
+            "columns",
             "card",
             "minimal",
-            "count"
+            "count",
+            "figure"
           ]
         },
         "windowExtraPatterns": {
@@ -24451,6 +26002,7 @@
         "batteryColor",
         "batteryDp",
         "batteryLowThreshold",
+        "batteryLowVoltage",
         "batteryMode",
         "bgImage",
         "clickAction",
@@ -24497,6 +26049,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -25314,6 +26867,7 @@
         "batteryColor",
         "batteryDp",
         "batteryLowThreshold",
+        "batteryLowVoltage",
         "batteryMode",
         "bgImage",
         "clickAction",
@@ -25361,6 +26915,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -25670,6 +27225,8 @@
       ],
       "commonOptions": [
         "actionPin",
+        "autoHeight",
+        "autoHeightMobile",
         "badges",
         "bgImage",
         "clickAction",
@@ -25705,6 +27262,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -25725,10 +27283,36 @@
           "default": false,
           "description": "Je Schaltzeit eine Sprachansage erlauben (#918): Feld „Ansage“ im Ereignis-Popup (events[].announce, Text oder Sounddatei, [[id]] = Wert), gesprochen über aura.0.speech.say, wenn das Ereignis auslöst (beim Zeitraum nur am Anfang). Damit läuft die Zeitschaltuhr auch ohne targetDp als reiner Ansage-Plan."
         },
+        "allowEventConditions": {
+          "type": "boolean",
+          "default": false,
+          "description": "Je Schaltzeit Bedingungen erlauben (#1107): Abschnitt „Nur ausführen, wenn …“ im Ereignis-Popup (events[].conditions). Aus = vorhandene Bedingungen gelten nicht. Beim Neuanwenden (reapply, Ende einer Ausnahme) wird die Bedingung der zuletzt fälligen Schaltzeit gegen die aktuellen Werte geprüft; nicht erfüllt = nichts schreiben."
+        },
         "allowEventValue": {
           "type": "boolean",
           "default": false,
-          "description": "Je Schaltzeit einen eigenen Wert erlauben."
+          "description": "Je Schaltzeit einen eigenen Wert erlauben. Das Ereignis-Popup bietet ohne eventValues Knöpfe passend zum Ziel-DP an: Ein/Aus bei boolean, die Einträge aus common.states, ein Zahlenfeld mit Einheit bei number (#1110)."
+        },
+        "announceNoDevices": {
+          "type": "boolean",
+          "default": false,
+          "description": "Nur mit announceOutputs: die Ansage geht nur an die Datenpunkte, kein Aura-Gerät spricht (announceTarget wirkt dann nicht)."
+        },
+        "announceOutputs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "fields": {
+              "dp": {
+                "type": "string",
+                "required": true
+              },
+              "volume": {
+                "type": "number"
+              }
+            }
+          },
+          "description": "Nur mit allowEventAnnounce: Ausgabe an Datenpunkte wie in Admin → Ansagen — der fertige Ansagetext wird zusätzlich ohne ack in jeden Datenpunkt geschrieben, z. B. Alexa \"alexa2.0.Echo-Devices.<Seriennummer>.Commands.speak\", SayIt \"sayit.0.tts.text\", Sonos \"sonos.0.root.<IP>.tts\" (bekommt die URL einer MP3 der Online-Stimme). Je Eintrag {dp, volume?}; volume 0–100 steht als \"80;Text\" davor. Höchstens 20."
         },
         "announceTarget": {
           "description": "Wo die Ansagen sprechen: \"device\" (Standard) = auf dem Gerät, auf dem das Ereignis gespeichert wurde (events[].announceClients); \"all\" = alle Geräte."
@@ -25738,13 +27322,26 @@
           "default": true,
           "description": "Ob die Zeitschaltuhr aktiv ist."
         },
+        "eventValueFree": {
+          "type": "boolean",
+          "default": false,
+          "description": "Mit eventValues zusätzlich freie Eingabe erlauben. Aus (Standard) = nur die gelisteten Werte; der Adapter ignoriert einen anderen events[].value und schreibt value."
+        },
+        "eventValues": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "ref": "TimerEventValueOption"
+          },
+          "description": "Werte, die das Ereignis-Popup je Schaltzeit anbietet (#1110), statt der Automatik aus dem Ziel-DP — z. B. beim Thermostat [{value:\"21\",label:\"Komfort\"},{value:\"17\",label:\"Eco\"}]. value = geschriebener Wert (wie value: true/false, Zahl, Text), label/icon/color = Knopf und Badge in der Ereignisliste. Wirkt nur mit allowEventValue. Mit extraTargetDps (#1135): extraValues = eigener Wert je weiterem Ziel-DP, gleicher Index — z. B. [{id:\"dim\",value:\"true\",extraValues:[\"10\"],label:\"Gedimmt\"},{id:\"hell\",value:\"true\",extraValues:[\"60\"],label:\"Hell\"},{id:\"aus\",value:\"false\",label:\"Aus\"}]. Leerer Eintrag = Ein-/Aus-Wert aus extraTargetValues; das Ende eines Zeitraums schreibt immer die Aus-Werte. Teilen sich Einträge denselben value, braucht jeder eine eigene id, und das Ereignis nennt sie: events[] mit value \"true\" UND valueId \"hell\"."
+        },
         "events": {
           "type": "array",
           "items": {
             "type": "object",
             "ref": "TimerEvent"
           },
-          "description": "Die Schaltzeiten."
+          "description": "Die Schaltzeiten. Mit allowEventConditions kann jedes Ereignis conditions haben (#1107): { clauses: [{ datapoint, operator, value, valueType?, join?, bracket? }], logic? } — dieselben Klauseln wie bei den Widget-Bedingungen, ohne \"changed\". Nur hier zusätzlich (#1134): operator \"unchangedFor\" (seit mindestens value Minuten unverändert) und \"changedWithin\" (in den letzten value Minuten geändert), gemessen an der letzten Wertänderung (lc) — \"Licht um 23 Uhr aus, wenn die letzte Bewegung 10 min her ist\": [{ datapoint: Melder, operator: \"inactive\", value: \"\" }, { datapoint: Melder, operator: \"unchangedFor\", value: \"10\" }] und catchUp \"until\". In Widget-Bedingungen treffen beide nie zu. Der Adapter prüft sie im Moment des Ereignisses; nicht erfüllt (oder Datenpunkt ohne Wert) = das Ereignis entfällt und steht in timers.<id>.lastSkip. Beim Zeitraum gilt die Prüfung am Anfang; entfällt der Anfang, entfällt auch das Ende. Nachholen: conditions.catchUp \"minutes\" (catchUpMinutes) oder \"until\" (catchUpUntil \"HH:mm\") — das Ereignis wartet und schaltet, sobald die Bedingung erfüllt ist, höchstens bis zur nächsten Schaltung der Uhr bzw. zum Ende des Zeitraums (\"Sonnenuntergang an, nur wenn jemand da ist — kommt jemand bis 23 Uhr heim, dann an\"). conditions.follow (nur Zeitraum): der Zeitraum folgt der Bedingung — fällt sie weg, wird zurückgeschaltet, ist sie wieder erfüllt, wieder ein; das Ende schaltet nur zurück, was noch an ist. conditions.followOffMin (mit follow, #1117): Nachlauf in Minuten — fällt die Bedingung weg, bleibt es so lange an und schaltet nur zurück, wenn sie in der Zeit nicht wieder erfüllt ist (\"Licht bei Bewegung, 2 min nach der letzten aus\"). conditions.followBack false (mit follow, #1134): nie zurückschalten — das Ereignis schreibt seinen Wert jedes Mal, wenn die Bedingung im Zeitraum erfüllt wird, und nichts bei Wegfall oder am Ende. Für \"vergessenes Licht immer nach 2 min ohne Bewegung aus\": dailyRange 00:00–00:00 (ganzer Tag), value \"false\", Klauseln Licht \"active\" UND Melder \"inactive\" UND Melder \"unchangedFor\" \"2\" UND Licht \"unchangedFor\" \"2\", follow true, followBack false. catchUp taugt dafür nicht, das schaltet nur einmal je Ereignis. Täglicher Zeitraum (#1117): trigger { kind: \"dailyRange\", from, to } — from/to je { kind: \"time\", hour, minute } oder { kind: \"astro\", event, offsetMin }; jeden Tag (weekdays zählen für den Anfang) von from bis zum nächsten to, also z. B. Sonnenuntergang bis Sonnenaufgang am nächsten Morgen. Anfang schreibt den Wert, Ende das Gegenteil, wie beim Zeitraum."
         },
         "extraTargetDelays": {
           "type": "array",
@@ -25758,7 +27355,15 @@
           "items": {
             "type": "string"
           },
-          "description": "Weitere Datenpunkte, die bei jeder Schaltzeit (und bei Ausnahme-Werten) denselben Wert wie targetDp bekommen — z. B. mehrere Thermostate mit einem Zeitplan."
+          "description": "Weitere Datenpunkte, die bei jeder Schaltzeit (und bei Ausnahme-Werten) denselben Wert wie targetDp bekommen — z. B. mehrere Thermostate mit einem Zeitplan. Brauchen sie andere Werte (Schalter true + Helligkeit 5): extraTargetValues."
+        },
+        "extraTargetValues": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "ref": "TimerExtraTargetValue"
+          },
+          "description": "Eigene Werte je weiterem Ziel-DP, gleicher Index wie extraTargetDps (#1135): [{ on: \"5\", off: \"0\" }] — off, wenn targetDp offValue, false, 0 oder leer bekommt (auch am Ende eines Zeitraums), on bei jedem anderen Wert. Fehlt on oder off, gilt der Wert von targetDp. Nie mehrere Werte in ein Feld schreiben (\"true / 5\" geht als Text an alle Ziele)."
         },
         "holidaysDp": {
           "type": "string",
@@ -25774,6 +27379,10 @@
           "type": "string",
           "description": "Ausnahme-Wert für Feiertage: wird einmal in targetDp geschrieben, sobald holidaysDp den Tag als Feiertag markiert. Solange pausieren alle Schaltzeiten außer denen mit Filter \"only-holidays\"; endet die Ausnahme, schreibt der Adapter den Wert der zuletzt fälligen regulären Schaltzeit. Leer = aus."
         },
+        "offValue": {
+          "type": "string",
+          "description": "Aus-Wert für targetDp (Spalte „Bei Aus“, #1135): wird am Ende eines Zeitraums geschrieben, z. B. Thermostat value \"21\", offValue \"17\". Leer = das Gegenteil von value (true → false, 42 → 0, Text → leer)."
+        },
         "reapplyOnStart": {
           "type": "boolean",
           "default": false,
@@ -25782,7 +27391,7 @@
         "showAddButton": {
           "type": "boolean",
           "default": true,
-          "description": "Taste zum Anlegen einer Schaltzeit anzeigen."
+          "description": "Taste zum Anlegen einer Schaltzeit anzeigen. Ist die Liste leer, steht die Taste auch bei false da (mit showEvents), sonst ließe sich im Dashboard keine Schaltzeit mehr anlegen."
         },
         "showAstroSymbol": {
           "type": "boolean",
@@ -25854,7 +27463,7 @@
         },
         "value": {
           "type": "string",
-          "description": "Wert, den eine Schaltzeit ohne eigenen Wert schreibt."
+          "description": "Wert, den eine Schaltzeit ohne eigenen Wert schreibt (Spalte „Bei Ein“)."
         }
       }
     },
@@ -25880,7 +27489,6 @@
         "batteryDp",
         "batteryLowThreshold",
         "batteryLowValues",
-        "batteryMode",
         "bgImage",
         "clickAction",
         "clickActionIcon",
@@ -25896,6 +27504,7 @@
         "fullscreenPosition",
         "fullscreenScreen",
         "fullscreenWidget",
+        "headerDivider",
         "headerItems",
         "icon",
         "iconColor",
@@ -25921,6 +27530,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -25937,6 +27547,20 @@
           "description": "Farbe des Batterie-Badges bei schwacher Batterie. Leer = var(--badge-warn) (orange).",
           "color": true
         },
+        "batteryLowVoltage": {
+          "type": "number",
+          "default": 2.4,
+          "description": "Schwelle in Volt für batteryMode voltage (z. B. HomeMatic OPERATING_VOLTAGE): bei diesem Wert oder darunter gilt die Batterie als schwach. Leer = 2.4 (2 x AA); HmIP-DLD mit 3 x AA: 3.6."
+        },
+        "batteryMode": {
+          "type": "string",
+          "enum": [
+            "boolean",
+            "percent",
+            "voltage"
+          ],
+          "default": "boolean"
+        },
         "bins": {
           "type": "array",
           "items": {
@@ -25944,11 +27568,6 @@
             "ref": "TrashBin"
           },
           "description": "Die Tonnen mit Name, Farbe und Datenpunkt."
-        },
-        "headerDivider": {
-          "type": "boolean",
-          "default": true,
-          "description": "Trennlinie unter der Kopfzeile (Listen, Müllabfuhr, Kalender). Standard an; false blendet sie aus, der Platz bleibt."
         },
         "reachColor": {
           "type": "string",
@@ -25986,7 +27605,6 @@
         "batteryDp",
         "batteryLowThreshold",
         "batteryLowValues",
-        "batteryMode",
         "bgImage",
         "clickAction",
         "clickActionIcon",
@@ -26002,6 +27620,7 @@
         "fullscreenPosition",
         "fullscreenScreen",
         "fullscreenWidget",
+        "headerDivider",
         "headerItems",
         "icon",
         "iconColor",
@@ -26027,6 +27646,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -26042,6 +27662,20 @@
           "type": "string",
           "description": "Farbe des Batterie-Badges bei schwacher Batterie. Leer = var(--badge-warn) (orange).",
           "color": true
+        },
+        "batteryLowVoltage": {
+          "type": "number",
+          "default": 2.4,
+          "description": "Schwelle in Volt für batteryMode voltage (z. B. HomeMatic OPERATING_VOLTAGE): bei diesem Wert oder darunter gilt die Batterie als schwach. Leer = 2.4 (2 x AA); HmIP-DLD mit 3 x AA: 3.6."
+        },
+        "batteryMode": {
+          "type": "string",
+          "enum": [
+            "boolean",
+            "percent",
+            "voltage"
+          ],
+          "default": "boolean"
         },
         "binSize": {
           "type": "number",
@@ -26065,11 +27699,6 @@
           "type": "number",
           "default": 12,
           "description": "Größe des Farbpunkts in px."
-        },
-        "headerDivider": {
-          "type": "boolean",
-          "default": true,
-          "description": "Trennlinie unter der Kopfzeile (Listen, Müllabfuhr, Kalender). Standard an; false blendet sie aus, der Platz bleibt."
         },
         "hiddenNames": {
           "type": "array",
@@ -26156,7 +27785,6 @@
         "batteryDp",
         "batteryLowThreshold",
         "batteryLowValues",
-        "batteryMode",
         "bgImage",
         "clickAction",
         "clickActionIcon",
@@ -26200,6 +27828,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -26215,6 +27844,20 @@
           "type": "string",
           "description": "Farbe des Batterie-Badges bei schwacher Batterie. Leer = var(--badge-warn) (orange).",
           "color": true
+        },
+        "batteryLowVoltage": {
+          "type": "number",
+          "default": 2.4,
+          "description": "Schwelle in Volt für batteryMode voltage (z. B. HomeMatic OPERATING_VOLTAGE): bei diesem Wert oder darunter gilt die Batterie als schwach. Leer = 2.4 (2 x AA); HmIP-DLD mit 3 x AA: 3.6."
+        },
+        "batteryMode": {
+          "type": "string",
+          "enum": [
+            "boolean",
+            "percent",
+            "voltage"
+          ],
+          "default": "boolean"
         },
         "reachColor": {
           "type": "string",
@@ -26734,6 +28377,7 @@
         "batteryColor",
         "batteryDp",
         "batteryLowThreshold",
+        "batteryLowVoltage",
         "batteryMode",
         "bgImage",
         "clickAction",
@@ -26784,6 +28428,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -26802,6 +28447,21 @@
         "htmlTemplate": {
           "type": "string",
           "description": "HTML-Vorlage für die Wertanzeige. {dp} = der formatierte Wert des eigenen Datenpunkts ({dp}#feld bei JSON), {unit} und {color} wie im Widget, {adapter.0.id;round(1)} = Wert eines anderen Datenpunkts, {{ a + b }} = Ausdruck. Ein {value} gibt es nicht."
+        },
+        "periodValue": {
+          "type": "string",
+          "enum": [
+            "rate",
+            "today",
+            "yesterday",
+            "week",
+            "lastWeek",
+            "month",
+            "lastMonth",
+            "year",
+            "lastYear"
+          ],
+          "description": "Verbrauch aus Zählerstand (#1089): statt des Werts zeigt die Kachel, was der Zähler (datapoint) im Kalenderzeitraum gezählt hat — heute, gestern, diese/letzte Woche (ab Montag), diesen/letzten Monat, dieses/letztes Jahr; \"rate\" = Jetzt: was er in den letzten 15 Minuten gezählt hat, je Stunde (m³ → m³/h, kWh → kW, Wh → W). Gerechnet wie in Energiebilanz und Diagramm (consumption: Summe der Anstiege, ein Rücksprung auf 0 zählt nicht) aus der History; der Datenpunkt braucht einen History-Adapter. valueFactor gilt (Wh → kWh: 0.001), valueOffset nicht. Leer = aktueller Wert."
         },
         "showUnit": {
           "type": "boolean",
@@ -26842,17 +28502,49 @@
       "addMode": "free",
       "hint": "Wetterdaten vom ioBroker-Wetter-Adapter anzeigen",
       "defaultSize": {
-        "w": 10,
-        "h": 5
+        "w": 12,
+        "h": 8
       },
       "layouts": [
         "default",
+        "effects",
         "compact",
         "minimal",
+        "outlook",
+        "stats",
         "custom"
       ],
       "customFromLayout": {
         "default": {
+          "cols": 1,
+          "rows": 3,
+          "cells": [
+            {
+              "type": "component",
+              "componentKey": "title-row",
+              "align": "left",
+              "valign": "top"
+            },
+            {
+              "type": "component",
+              "componentKey": "current",
+              "align": "left",
+              "valign": "top"
+            },
+            {
+              "type": "component",
+              "componentKey": "forecast",
+              "align": "left",
+              "valign": "top"
+            }
+          ],
+          "rowSizes": [
+            "auto",
+            "auto",
+            "auto"
+          ]
+        },
+        "effects": {
           "cols": 1,
           "rows": 3,
           "cells": [
@@ -26904,7 +28596,63 @@
               "valign": "middle"
             }
           ]
+        },
+        "outlook": {
+          "cols": 1,
+          "rows": 2,
+          "cells": [
+            {
+              "type": "title",
+              "fontSize": 12,
+              "color": "var(--text-secondary)",
+              "align": "left",
+              "valign": "middle"
+            },
+            {
+              "type": "component",
+              "componentKey": "outlook",
+              "align": "left",
+              "valign": "top"
+            }
+          ],
+          "rowSizes": [
+            "16px",
+            "1fr"
+          ]
+        },
+        "stats": {
+          "cols": 1,
+          "rows": 2,
+          "cells": [
+            {
+              "type": "title",
+              "fontSize": 12,
+              "color": "var(--text-secondary)",
+              "align": "left",
+              "valign": "middle"
+            },
+            {
+              "type": "component",
+              "componentKey": "stats",
+              "align": "left",
+              "valign": "top"
+            }
+          ],
+          "rowSizes": [
+            "16px",
+            "1fr"
+          ]
         }
+      },
+      "customFromLayoutOptions": {
+        "default": {},
+        "effects": {
+          "showEffects": true
+        },
+        "compact": {},
+        "minimal": {},
+        "outlook": {},
+        "stats": {}
       },
       "customGridComponents": [
         "current",
@@ -26912,6 +28660,8 @@
         "current-line",
         "forecast",
         "icon",
+        "outlook",
+        "stats",
         "tempBar0",
         "tempBar1",
         "tempBar2",
@@ -26978,6 +28728,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -27007,6 +28758,11 @@
           ],
           "default": "online",
           "description": "\"online\" holt die Daten selbst, \"adapter\" liest sie aus adapterLocationPath."
+        },
+        "effectAnimation": {
+          "type": "boolean",
+          "default": true,
+          "description": "Layout \"effects\" bzw. showEffects: false zeichnet den Himmel als stehendes Bild, z. B. für schwache Wandtablets."
         },
         "feelsLikeStyle": {
           "type": "string",
@@ -27040,7 +28796,6 @@
         },
         "latitude": {
           "type": "number",
-          "default": 48.1,
           "description": "Breitengrad. Leer = Ort aus der ioBroker-Systemkonfiguration."
         },
         "localTempDatapoint": {
@@ -27056,7 +28811,6 @@
         },
         "longitude": {
           "type": "number",
-          "default": 11.6,
           "description": "Längengrad. Leer = Ort aus der ioBroker-Systemkonfiguration."
         },
         "refreshMinutes": {
@@ -27071,6 +28825,11 @@
         "showCondition": {
           "type": "boolean",
           "default": true
+        },
+        "showEffects": {
+          "type": "boolean",
+          "default": false,
+          "description": "Nur im Custom-Layout: animierter Himmel hinter dem Raster (Regen, Schnee, Sonne, Wolken, Nebel, Gewitter, nachts Mond und Sterne), passend zum aktuellen Wetter. Das Layout \"effects\" hat ihn immer."
         },
         "showForecast": {
           "type": "boolean",
@@ -27104,6 +28863,15 @@
         "showWeather": {
           "type": "boolean",
           "default": true
+        },
+        "skyStyle": {
+          "type": "string",
+          "enum": [
+            "natural",
+            "bright"
+          ],
+          "default": "natural",
+          "description": "Layout \"effects\" bzw. showEffects: \"natural\" färbt den Himmel wie draußen (Regen und Gewitter dunkel, weiße Schrift), \"bright\" nimmt tagsüber bei jedem Wetter helle Pastellfarben mit dunkler Schrift – passend zu hellen Dashboards. Nachts sind beide dunkel."
         },
         "tempFontSize": {
           "type": "number",
@@ -27166,6 +28934,7 @@
         "showTitle",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",
@@ -27606,6 +29375,7 @@
         "batteryColor",
         "batteryDp",
         "batteryLowThreshold",
+        "batteryLowVoltage",
         "batteryMode",
         "bgImage",
         "clickAction",
@@ -27651,6 +29421,7 @@
         "statusPosition",
         "styleOverride",
         "textLines",
+        "textSize",
         "titleAlign",
         "titleColor",
         "titleRow",

@@ -99,7 +99,7 @@ export function carryProtectedContent(remoteLayouts: unknown[], localLayouts: re
                     continue;
                 }
                 if (!holdsContent(localTab)) continue;
-                fill(tab, localTab, ['widgets', 'conditions', 'badges', 'badgeAggregate']);
+                fill(tab, localTab, ['widgets', 'conditions', 'badges', 'badgeAggregate', 'recipe']);
                 carried = true;
             }
         }

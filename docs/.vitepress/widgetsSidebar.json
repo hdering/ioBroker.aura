@@ -166,7 +166,11 @@
         "link": "/widgets/diashow"
       },
       {
-        "text": "Energiefluss (evcc)",
+        "text": "Energiefluss",
+        "link": "/widgets/energyflow"
+      },
+      {
+        "text": "evcc – Laden & Energie",
         "link": "/widgets/evcc"
       },
       {
@@ -212,6 +216,10 @@
       {
         "text": "Müllabfuhr-Zeitplan",
         "link": "/widgets/muellabfuhr-zeitplan"
+      },
+      {
+        "text": "Schaltzentrale",
+        "link": "/widgets/schaltzentrale"
       },
       {
         "text": "Skript-Status",

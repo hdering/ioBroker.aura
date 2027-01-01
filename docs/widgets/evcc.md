@@ -1,4 +1,4 @@
-# Energiefluss (evcc)
+# evcc – Laden & Energie
 
 PV-Erzeugung, Hausverbrauch, Netz und Hausbatterie als Energiefluss-Grafik. Die Werte kommen aus einer [evcc](https://evcc.io)-Instanz oder aus frei gewählten Datenpunkten — damit ist das Widget auch ohne evcc für jede PV-Anlage nutzbar. Mit evcc zusätzlich bis zu acht Ladepunkte, pro Ladepunkt Lademodus und Ziel-SoC direkt umschaltbar.
 
@@ -51,6 +51,16 @@ Wie Default — gleicher Aufbau mit Energiefluss-Zeile und Ladepunkten.
 ### Flow
 Animiertes Energiefluss-Diagramm als SVG mit Sonne, Netz, Haus, Batterie und Ladepunkten.
 
+### Fluss mit Verbrauchern
+Haus in der Mitte, PV oben, Netz rechts, Speicher links, darunter Ladepunkte (nur mit evcc) und die eigenen Verbraucher (**Verbraucher bearbeiten**). Die Linien laufen rechtwinklig über eine Sammelschiene ins Haus, Punkte zeigen Richtung und Stärke des Flusses; Speicher und Fahrzeug tragen einen Ladestand-Ring. Passen die Knoten nicht in die Breite, wird das Diagramm gleichmäßig verkleinert.
+
+![](./assets/evcc/rail.png)
+
+| Option | Standard | |
+| --- | --- | --- |
+| `barConsumers` | — | eigene Verbraucher, wie beim Energiebalken |
+| `railLoadpointCards` | `true` | Ladepunkt-Karten unter dem Diagramm |
+
 ### Energiebalken
 Balken im evcc-Stil: woher die Leistung kommt (Speicher · PV-Eigenverbrauch · PV-Export · Netzbezug), mit Klammern oben für die Quellen („In“) und unten für die Verbraucher („Out“: Haus, Ladepunkte, Speicher laden, Einspeisung). Rechts das Akku-Symbol mit Ladestand (Option *Batterie*). Werte, die nicht in ihre Klammer passen, stehen darüber bzw. darunter.
 
@@ -70,7 +80,7 @@ Nur die PV-Erzeugung groß, mit Einspeisung und Eigenanteil.
 Nur der Hausverbrauch groß, mit Netzbezug/-einspeisung und Tarif.
 
 ### Custom
-Felder `pvPower`, `gridPower`, `homePower`, `batterySoc`, `batteryPower`, `gridImport`, `gridExport` frei in einer Zellenmatrix platzieren — siehe [Custom-Layout](./custom-layout). Startet auf Wunsch aus dem bisherigen Layout ([Aus Layout übernehmen](./custom-layout#aus-layout-ubernehmen)); dafür die Komponenten `header`, `flow-row`, `flow-diagram`, `energy-bar`, `compact-row`, `battery-view` · `production-view` · `consumption-view`, `loadpoints`, `loadpoints-compact` und `tariff` — sie skalieren wie im Layout.
+Felder `pvPower`, `gridPower`, `homePower`, `batterySoc`, `batteryPower`, `gridImport`, `gridExport` frei in einer Zellenmatrix platzieren — siehe [Custom-Layout](./custom-layout). Startet auf Wunsch aus dem bisherigen Layout ([Aus Layout übernehmen](./custom-layout#aus-layout-ubernehmen)); dafür die Komponenten `header`, `flow-row`, `flow-diagram`, `flow-rail`, `energy-bar`, `compact-row`, `battery-view` · `production-view` · `consumption-view`, `loadpoints`, `loadpoints-compact` und `tariff` — sie skalieren wie im Layout.
 
 ## Einstellungen
 
@@ -108,6 +118,7 @@ Bei `1` entspricht die Darstellung der übrigen Widgets (12 px Titel, 20 px Icon
 | Option | Standard | |
 | --- | --- | --- |
 | `powerUnit` | `kW` | Einheit der Leistungswerte: `kW`, `W` oder `auto` (unter 1000 W in Watt) |
+| `socDecimals` | `0` | Nachkommastellen der Ladestände (Batterie, Fahrzeuge): `0`–`2` |
 | `autoScale` | `true` | bei schmalem Widget verkleinern |
 | `autoScaleMin` | `0.6` | untere Skalierungsgrenze |
 | `autoScaleMax` | `1` | obere Skalierungsgrenze |

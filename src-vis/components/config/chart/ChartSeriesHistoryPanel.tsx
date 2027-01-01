@@ -161,6 +161,68 @@ export function ChartSeriesHistoryPanel({
                     </select>
                 </div>
             )}
+            {hasDp &&
+                s.historyInstance &&
+                (s.aggregate === 'max' || s.aggregate === 'min' || s.aggregate === 'total') && (
+                    <div className="mt-1.5">
+                        <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
+                            {t('echart.extremeBucket')}
+                        </label>
+                        <select
+                            value={s.deltaBucket ?? ''}
+                            onChange={(e) =>
+                                update({
+                                    deltaBucket: (e.target.value || undefined) as EChartSeriesConfig['deltaBucket'],
+                                })
+                            }
+                            className={inputCls}
+                            style={inputStyle}
+                            data-aura-extreme-bucket
+                        >
+                            <option value="">{t('echart.extremeSteps')}</option>
+                            <option value="hour">{t('echart.bucketHour')}</option>
+                            <option value="day">{t('echart.bucketDay')}</option>
+                            <option value="week">{t('echart.bucketWeek')}</option>
+                            <option value="month">{t('echart.bucketMonth')}</option>
+                            <option value="year">{t('echart.bucketYear')}</option>
+                        </select>
+                        <p className="text-[10px] mt-1" style={{ color: 'var(--text-secondary)' }}>
+                            {t(s.aggregate === 'total' ? 'echart.sumBucketHint' : 'echart.extremeBucketHint')}
+                        </p>
+                    </div>
+                )}
+            {hasDp && s.historyInstance && s.aggregate === 'delta' && (
+                <div className="mt-1.5">
+                    <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
+                        {t('echart.deltaSource')}
+                    </label>
+                    <select
+                        value={s.deltaSource ?? 'meter'}
+                        onChange={(e) => {
+                            const power = e.target.value === 'power';
+                            // W → kWh comes along when nothing was converted yet.
+                            const wToKwh = power && s.valueFactor === undefined && (!s.unit || s.unit === 'W');
+                            const back = !power && s.valueFactor === 0.001 && s.unit === 'kWh';
+                            update({
+                                deltaSource: power ? 'power' : undefined,
+                                ...(wToKwh ? { valueFactor: 0.001, unit: 'kWh' } : {}),
+                                ...(back ? { valueFactor: undefined, unit: undefined } : {}),
+                            });
+                        }}
+                        className={inputCls}
+                        style={inputStyle}
+                        data-aura-delta-source
+                    >
+                        <option value="meter">{t('echart.deltaSourceMeter')}</option>
+                        <option value="power">{t('echart.deltaSourcePower')}</option>
+                    </select>
+                    {s.deltaSource === 'power' && (
+                        <p className="text-[10px] mt-1" style={{ color: 'var(--text-secondary)' }}>
+                            {t('echart.deltaSourcePowerHint')}
+                        </p>
+                    )}
+                </div>
+            )}
             {hasDp && s.historyInstance && s.aggregate === 'delta' && (
                 <div className="mt-1.5">
                     <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
@@ -185,9 +247,13 @@ export function ChartSeriesHistoryPanel({
                         <option value="year">{t('echart.bucketYear')}</option>
                     </select>
                     <p className="text-[10px] mt-1" style={{ color: 'var(--text-secondary)' }}>
-                        {s.deltaBucket === 'auto' ? t('echart.bucketAutoHint') : t('echart.deltaHint')}
+                        {s.deltaBucket === 'auto'
+                            ? t('echart.bucketAutoHint')
+                            : s.deltaSource === 'power'
+                              ? ''
+                              : t('echart.deltaHint')}
                     </p>
-                    {isFormula && (
+                    {isFormula && s.deltaSource !== 'power' && (
                         <p className="text-[10px] mt-1" style={{ color: 'var(--text-secondary)' }}>
                             {t('echart.formulaDeltaHint')}
                         </p>

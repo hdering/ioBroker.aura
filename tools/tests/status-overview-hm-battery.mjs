@@ -35,7 +35,8 @@ await build({
                 b.onLoad({ filter: /.*/, namespace: 'stub' }, () => ({
                     contents:
                         'export const getObjectViewDirect = () => Promise.resolve({ rows: [] });\n' +
-                        'export const getObjectDirect = () => Promise.resolve(null);',
+                        'export const getObjectDirect = () => Promise.resolve(null);\n' +
+                        'export const getStateDirect = () => Promise.resolve(null);',
                     loader: 'js',
                 }));
             },

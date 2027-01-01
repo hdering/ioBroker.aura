@@ -141,6 +141,7 @@ const VISIBLE = {
     countdown: ['showProgress', 'showControls', 'showStep', 'showPresets'],
     trashSchedule: ['showNames', 'showDays', 'showDate'],
     aircontrol: ['showVanes', 'showEco', 'showBoost', 'showConsumption', 'showHumidity', 'showOutside'],
+    payback: ['showDate', 'showBreakdown', 'showEnergy', 'showReturn', 'showWarnings'],
 };
 /** Types that already bring sections of their own (visible fields follow later). */
 const OWN_SECTIONS = ['chips'];
@@ -196,6 +197,7 @@ const SECTIONED = [
     'countdown',
     'trashSchedule',
     'aircontrol',
+    'payback',
 ];
 
 const results = [];

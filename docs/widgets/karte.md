@@ -97,6 +97,7 @@ Linien (`lines`) zeichnen eine berechnete Route zwischen zwei Markern oder eine 
 | `route` | `fromMarkerId`, `toMarkerId`, `profile` | Route entlang der Straßen (OSRM, OpenStreetMap); `profile`: `car` · `bike` · `foot` |
 | `json` | `dp`, `pointsPath`, `latPath`, `lonPath` | DP mit Punkteliste, z.B. `{ "name", "lineColor", "points": [{ "lat", "lon", "timestamp", "speed", "accuracy" }] }`, auch GeoJSON |
 | `history` | `dp`, `historyInstance`, `historyHours`, `maxPoints`, `latPath`, `lonPath` | Verlauf eines Positions-DPs (JSON oder `"lat,lon"`) aus History/InfluxDB/SQL |
+| `history` | `latDp`, `lonDp`, `historyInstance`, `historyHours`, `maxPoints` | Verlauf zweier getrennter DPs für Breite und Länge (z.B. `places.0.<Person>.latitude` / `.longitude`). Werte, die innerhalb von 2 s geschrieben werden, ergeben einen Punkt; steht nur einer der beiden in der History, gilt für den anderen sein letzter Wert |
 
 Pro Linie zusätzlich:
 

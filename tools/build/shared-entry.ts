@@ -52,9 +52,32 @@ export {
     buildBatteryLibIndex,
     batteryDeviceTest,
     deviceModelsAbove,
+    modelStateIds,
+    applyModelStates,
+    resolveBatteryType, // tests only (test/status-discovery.test.js)
 } from '../../src-vis/utils/batteryLogic';
 export { BATTERY_LIBRARY, SNAPSHOT_DATE, SOURCE_VERSION } from '../../src-vis/data/batteryLibrary';
 // Dynamische Liste: the periodic sync runs in the adapter (lib/autoListSync.js, #893).
-export { discoverFromRows, hasDiscoveryFilter } from '../../src-vis/utils/autoListDiscovery';
+export { discoverFromRows, hasDiscoveryFilter, rowsSearched } from '../../src-vis/utils/autoListDiscovery';
 export { autoListSyncRound } from '../../src-vis/utils/autoListSync';
 export { findDpHits, applyDpHits, remapPublished, widgetStrings, normalizeQuery } from '../../src-vis/utils/dpReplace';
+// Where the dashboards use states, for admin's object browser (lib/stateUsages.js, message getStateUsages).
+export { forEachDpField } from '../../src-vis/utils/dpRefs';
+export { extractTemplateDpRefs } from '../../src-vis/utils/htmlTemplate';
+export { hostsGroupDef } from '../../src-vis/utils/groupTypes';
+export { buildPopupSubMap, dpVarMap, substituteWidget } from '../../src-vis/utils/popupPlaceholders';
+// Zeitschaltuhr: conditions per event, checked by the adapter at the event (#1107).
+export {
+    timerEventClauses,
+    timerEventHasConditions,
+    timerConditionDps,
+    timerConditionsMet,
+} from '../../src-vis/utils/timerCondition';
+// Amortisation (#1093): the adapter publishes the results and records with the price of the moment (lib/paybackPublish.js).
+export {
+    computePayback,
+    counterFactor,
+    paybackCounters,
+    paybackEnergy,
+    paybackCounterKey,
+} from '../../src-vis/utils/payback';

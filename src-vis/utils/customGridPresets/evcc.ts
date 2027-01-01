@@ -2,10 +2,10 @@ import type { CustomCell, CustomGridDef, WidgetLayout } from '../../types';
 import { GridBuilder } from './gridBuilder';
 import { comp, gapRow, showIconOf, showTitleOf, type Opts } from './common';
 
-// evcc (EvccWidget): default, compact, flow, bar, battery, production, consumption,
+// evcc (EvccWidget): default, compact, flow, rail, bar, battery, production, consumption,
 // loadpoints. Its layouts scale with the widget width, so the preset stacks the
 // layout's pieces as components that keep that scaling — 'header', 'flow-row',
-// 'flow-diagram', 'energy-bar', 'compact-row', 'battery-view' / 'production-view' /
+// 'flow-diagram', 'flow-rail', 'energy-bar', 'compact-row', 'battery-view' / 'production-view' /
 // 'consumption-view', 'loadpoints' / 'loadpoints-compact' and 'tariff'. The power
 // fields (pvPower, gridPower …) stay available for a grid of one's own.
 
@@ -26,7 +26,7 @@ export function buildEvccGrid(layout: WidgetLayout, o: Opts): CustomGridDef | nu
         keys.forEach((key, i) => {
             if (i > 0) gapRow(b, gap);
             // The diagram's labels reach past its box, as in the layout.
-            b.row('auto', [left(key, key === 'flow-diagram' ? { allowOverflow: true } : {})]);
+            b.row('auto', [left(key, key === 'flow-diagram' || key === 'flow-rail' ? { allowOverflow: true } : {})]);
         });
         b.row('1fr', []);
     };
@@ -37,6 +37,16 @@ export function buildEvccGrid(layout: WidgetLayout, o: Opts): CustomGridDef | nu
             return b.build();
         case 'flow':
             stack([...(header ? ['header'] : []), 'flow-diagram', ...(showLoadpoints ? ['loadpoints'] : [])], 8);
+            return b.build();
+        case 'rail':
+            stack(
+                [
+                    ...(header ? ['header'] : []),
+                    'flow-rail',
+                    ...(showLoadpoints && o.evccPrefix !== '' && o.railLoadpointCards !== false ? ['loadpoints'] : []),
+                ],
+                8,
+            );
             return b.build();
         case 'bar':
             // Centred like the layout; the loadpoints are brackets of the bar itself.

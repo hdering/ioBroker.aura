@@ -12,7 +12,7 @@
 // and the socket file removed again on close.
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
-import { mkdtempSync, rmSync, existsSync, writeFileSync, statSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, existsSync, writeFileSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import http from 'node:http';
 import net from 'node:net';
@@ -42,7 +42,9 @@ require.cache[corePath] = {
     },
 };
 const { Aura } = require(join(process.cwd(), 'main.js'));
-const { ipcPath, removeStaleSocket, isPipe, UNIX_PATH_MAX } = require(join(process.cwd(), 'lib/ipcEndpoint.js'));
+const { ipcPath, legacySocketPath, isForeignSocket, removeStaleSocket, isPipe, UNIX_PATH_MAX } = require(
+    join(process.cwd(), 'lib/ipcEndpoint.js'),
+);
 const WebExtension = require(join(process.cwd(), 'lib/webExtension.js'));
 
 const results = [];
@@ -72,15 +74,37 @@ const wait = (ms) => new Promise((r) => setTimeout(r, ms));
         ipcPath('aura.0', 'D:\\other\\iobroker-data', 'win32') !== win,
     );
     check('Windows: another instance, another pipe', ipcPath('aura.1', 'C:\\ioBroker\\iobroker-data', 'win32') !== win);
+    // #1141: the ioBroker backup copies the data directory and fails on a socket
+    const data = '/opt/iobroker/iobroker-data';
+    const inTmp = ipcPath('aura.0', data, 'linux', '/var/tmp');
+    check(
+        'Linux: in the temp dir, never in iobroker-data',
+        /^\/var\/tmp\/iobroker-[0-9a-f]{8}-aura\.0\.sock$/.test(inTmp),
+        inTmp,
+    );
+    check(
+        'Linux: another installation, another socket',
+        ipcPath('aura.0', '/home/x/iobroker-data', 'linux', '/var/tmp') !== inTmp,
+    );
     eq(
-        'Linux: inside the instance data dir',
-        ipcPath('aura.0', '/opt/iobroker/iobroker-data', 'linux'),
+        'Linux: the old place, to clean it up',
+        legacySocketPath('aura.0', data, 'linux'),
         '/opt/iobroker/iobroker-data/aura.0/aura.sock',
     );
-    const long = `/${'x'.repeat(120)}/iobroker-data`;
-    const short = ipcPath('aura.0', long, 'linux', '/tmp');
+    eq('Windows: no old place', legacySocketPath('aura.0', 'C:\\d', 'win32'), null);
+    const ownUid = statSync(dataRoot).uid;
+    eq(
+        'a socket of another user is foreign, the own one and a missing one are not',
+        [
+            isForeignSocket(dataRoot, ownUid + 1),
+            isForeignSocket(dataRoot, ownUid),
+            isForeignSocket(join(dataRoot, 'missing'), ownUid),
+        ],
+        [true, false, false],
+    );
+    const short = ipcPath('aura.0', data, 'linux', `/${'x'.repeat(120)}`);
     check(
-        'Linux: an over-long path moves to the temp dir',
+        'Linux: an over-long temp dir falls back to /tmp',
         /^\/tmp\/iobroker-[0-9a-f]{8}-aura\.0\.sock$/.test(short),
         short,
     );
@@ -116,6 +140,17 @@ if (process.platform !== 'win32') {
     blocked.close();
     removeStaleSocket(stale);
     check('removeStaleSocket clears it', !existsSync(stale));
+    // What an older version left in the data directory goes when the daemon starts.
+    const legacy = legacySocketPath('aura.7', dataRoot);
+    mkdirSync(join(dataRoot, 'aura.7'), { recursive: true });
+    const left = spawn(process.execPath, [
+        '-e',
+        `require('net').createServer().listen(${JSON.stringify(legacy)}, () => console.log('up'))`,
+    ]);
+    await new Promise((r) => left.stdout.once('data', r));
+    left.kill('SIGKILL');
+    await new Promise((r) => left.once('exit', r));
+    check('an old socket lies in the data directory', existsSync(legacy));
 }
 
 // ── Aura: the TCP stub and the real IPC server ──────────────────────────────
@@ -171,6 +206,7 @@ check(
     daemonLogs.join(' | '),
 );
 if (!isPipe(where)) {
+    check('the old socket in the data directory is gone', !existsSync(legacySocketPath('aura.7', dataRoot)));
     eq('the socket file is only for the ioBroker user', (statSync(where).mode & 0o777).toString(8), '600');
 }
 

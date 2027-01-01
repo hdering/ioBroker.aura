@@ -215,6 +215,84 @@ export function appendLivePoint(track: TrackPoint[], live: TrackPoint | null): T
     return out;
 }
 
+// ── Track from two datapoints (#1121) ─────────────────────────────────────────
+
+/** Readings of latitude and longitude this close together belong to one position fix. */
+export const LATLON_MERGE_MS = 2000;
+
+interface CoordReading {
+    ts: number;
+    which: 0 | 1;
+    v: number;
+}
+
+function coordReadings(entries: { ts: number; val: unknown }[], which: 0 | 1): CoordReading[] {
+    const limit = which === 0 ? 90 : 180;
+    const out: CoordReading[] = [];
+    for (const e of entries) {
+        const v = num(e.val);
+        if (v === undefined || Math.abs(v) > limit || !Number.isFinite(e.ts)) continue;
+        out.push({ ts: e.ts, which, v });
+    }
+    return out;
+}
+
+/**
+ * Track points from the separate histories of a latitude and a longitude datapoint
+ * (places, Life360, vehicle adapters write them apart). The two are rarely written in the
+ * same millisecond, so readings within `windowMs` of each other form one fix with the last
+ * value of each from that window — no point out of a new latitude and the old longitude.
+ * A fix closes early when the same coordinate comes again (the other did not change). A
+ * coordinate that is not in the history in a fix (recorded on change only) keeps its last
+ * known value; points start once both are known — pass the last reading before the window
+ * with the entries so the track has its start.
+ */
+export function mergeLatLonHistory(
+    lat: { ts: number; val: unknown }[],
+    lon: { ts: number; val: unknown }[],
+    windowMs = LATLON_MERGE_MS,
+): TrackPoint[] {
+    const all = [...coordReadings(lat, 0), ...coordReadings(lon, 1)].sort((a, b) => a.ts - b.ts || a.which - b.which);
+    const out: TrackPoint[] = [];
+    const cur: [number | undefined, number | undefined] = [undefined, undefined];
+    let i = 0;
+    while (i < all.length) {
+        const start = all[i].ts;
+        const seen: [boolean, boolean] = [false, false];
+        let ts = start;
+        while (i < all.length && all[i].ts - start <= windowMs && !seen[all[i].which]) {
+            const r = all[i];
+            seen[r.which] = true;
+            cur[r.which] = r.v;
+            ts = r.ts;
+            i++;
+        }
+        if (cur[0] !== undefined && cur[1] !== undefined) pushCollapsed(out, { pos: [cur[0], cur[1]], ts });
+    }
+    return out;
+}
+
+/**
+ * The live position from the current values of the two datapoints, or null while it is not
+ * settled: one of them was just written and the other is still due (within `windowMs`) —
+ * otherwise the track would show a moment of new latitude with the old longitude.
+ */
+export function liveLatLonPoint(
+    lat: { ts?: number; val: unknown } | undefined,
+    lon: { ts?: number; val: unknown } | undefined,
+    now = Date.now(),
+    windowMs = LATLON_MERGE_MS,
+): TrackPoint | null {
+    const la = num(lat?.val);
+    const lo = num(lon?.val);
+    if (la === undefined || lo === undefined || Math.abs(la) > 90 || Math.abs(lo) > 180) return null;
+    const tLa = lat?.ts ?? now;
+    const tLo = lon?.ts ?? now;
+    const newest = Math.max(tLa, tLo);
+    if (Math.abs(tLa - tLo) > windowMs && now - newest < windowMs) return null;
+    return { pos: [la, lo], ts: newest };
+}
+
 // ── Day window ────────────────────────────────────────────────────────────────
 
 /** Local midnight-to-midnight window of the day `offset` days from `now` (0 = today). */

@@ -2213,10 +2213,10 @@ check('the frame types that have no padding are not corrected for it', () => {
 check('the font scale stretches the rows, and the answer says so', () => {
     const one = measureWidget(listWidget(10, 25), AT(1, 16));
     const big = measureWidget(listWidget(10, 25), AT(1.3, 16));
-    const rowSlope = METRICS.counted.list.fontScalePx.perItemPx;
+    const { basePx: baseSlope, perItemPx: rowSlope } = METRICS.counted.list.fontScalePx;
     assert.ok(rowSlope > 0, 'a list row grows with the font scale');
-    // Ten rows, three tenths of a scale step: the whole difference is the rows.
-    assert.equal(big.requiredPx - one.requiredPx, Math.round(10 * rowSlope * 0.3));
+    // Three tenths of a scale step: ten rows plus the header, whose icon scales too.
+    assert.equal(big.requiredPx - one.requiredPx, Math.round((baseSlope + 10 * rowSlope) * 0.3));
     assert.ok(big.needRows > one.needRows, 'and it costs grid rows, which is the point');
     const out = renderMeasure([big], { grid: GRID, metrics: METRICS, presentation: { fontScale: 1.3 } });
     assert.match(out, /Schriftskalierung 1\.3/, out);
@@ -2224,9 +2224,9 @@ check('the font scale stretches the rows, and the answer says so', () => {
 });
 
 check('a row of fixed height stops the surcharge instead of scaling it', () => {
-    // A contact chip is text: its +4 px is +4 px at every scale. A shutter row is
-    // a control 43 px tall: its +10 px shrinks as the text grows and is gone once
-    // the text has passed it. Measured at two scales, told apart by `addPx`.
+    // A contact chip is text: its +4 px is +4 px at every scale. A date picker
+    // is a native field of fixed height: its surcharge shrinks as the text grows and
+    // is gone once the text has passed it. Measured at two scales, told apart by `addPx`.
     const rowsOf = (dt) => ({
         ...listWidget(6, 25),
         options: { entries: Array.from({ length: 6 }, (_, i) => ({ id: `demo.${i}`, displayType: dt })) },
@@ -2238,10 +2238,14 @@ check('a row of fixed height stops the surcharge instead of scaling it', () => {
     // The control: it stays where it is while the text row underneath it grows by
     // a fifth. Not exactly equal — the two ends are measured to a tenth of a
     // pixel, and six rows carry that rounding.
-    const grew = px('shutter', 1.3) - px('shutter', 1);
+    // The header above the rows scales on its own and is taken out.
+    const header = METRICS.counted.list.fontScalePx.basePx * 0.3;
+    const grew = px('datepicker', 1.3) - px('datepicker', 1) - header;
     assert.ok(Math.abs(grew) <= 6, `a fixed control must not follow the scale, grew ${grew} px over 6 rows`);
     assert.ok(plain(1.3) - plain(1) > 20, 'while the text row does follow it');
-    assert.ok(px('shutter', 1) > plain(1), 'and it is the taller row at scale 1');
+    assert.ok(px('datepicker', 1) > plain(1), 'and it is the taller row at scale 1');
+    // Shutter buttons scale with the text: their row grows at least as much as a text row.
+    assert.ok(px('shutter', 1.3) - px('shutter', 1) >= plain(1.3) - plain(1), 'scaled controls follow the scale');
 });
 
 check('the reported dashboard is measured the way it is drawn', () => {
@@ -6562,7 +6566,27 @@ check('each kind advertises exactly the fields it really has', () => {
         'badges',
         'badgeAggregate',
         'backgroundImage',
+        'gridFill',
     ]);
+});
+
+check('a tab fills the screen or stays fixed on its own (#1147)', () => {
+    const on = updateNode(LAYOUTS, 'tab', 't1', { gridFill: true });
+    assert.equal(on.error, undefined);
+    const tab = on.layouts[0].sections[0].tabs[0];
+    assert.equal(tab.gridFill, true);
+    assert.match(updateNode(LAYOUTS, 'tab', 't1', { gridFill: 'on' }).error, /true .* false .* null/);
+    const cleared = updateNode(on.layouts, 'tab', 't1', { gridFill: null });
+    assert.ok(!('gridFill' in cleared.layouts[0].sections[0].tabs[0]));
+
+    const filled = designCanvas({ frontend: TABLET, tab, tabCount: 2 });
+    assert.deepEqual([filled.widthMode, filled.heightMode, filled.maxCols], ['fluid', 'fill', null]);
+    assert.match(renderCanvas(filled), /gridFill: true/);
+    const fluid = { ...TABLET, gridWidthMode: 'fluid', gridHeightMode: 'fill' };
+    const fixed = designCanvas({ frontend: fluid, tab: { gridFill: false }, tabCount: 2 });
+    assert.deepEqual([fixed.widthMode, fixed.heightMode], ['fixed', 'fixed']);
+    assert.ok(fixed.maxCols > 0, 'the fixed grid has a right edge again');
+    assert.equal(designCanvas({ frontend: fluid, tab: {}, tabCount: 2 }).tabFill, false);
 });
 
 check('a background image is stored on every level and its shape is checked', () => {
@@ -8479,6 +8503,133 @@ console.log('\nmcp — Web-Komponenten');
             ],
             ['a', 'b', 'c', 'd', ''],
         );
+    });
+}
+
+// ── Pruning group defs must see the vault ────────────────────────────────────
+// Reported from use: aura_delete in an open tab dropped the definition of a group
+// in a PIN-protected tab. pruneGroupDefs read the dashboard only, where a locked
+// view is an empty stub, so every group behind a PIN looked orphaned.
+{
+    const grp = (id, defId) => ({
+        id,
+        type: 'group',
+        title: '',
+        gridPos: { x: 0, y: 0, w: 8, h: 4 },
+        options: { defId },
+    });
+    const pinDash = () => ({
+        version: 0,
+        state: {
+            layouts: [
+                {
+                    id: 'L1',
+                    name: 'Haus',
+                    sections: [
+                        {
+                            id: 's1',
+                            name: 'Wohnzimmer',
+                            tabs: [
+                                {
+                                    id: 'tOpen',
+                                    name: 'Offen',
+                                    widgets: [
+                                        { ...OK_SWITCH, id: 'w-weg' },
+                                        {
+                                            id: 'w-pinw',
+                                            type: 'group',
+                                            gridPos: { x: 0, y: 4, w: 8, h: 4 },
+                                            pinProtected: true,
+                                        },
+                                    ],
+                                },
+                                { id: 'tPin', name: 'Rechnungen', pinProtected: true, pinLength: 4, widgets: [] },
+                            ],
+                        },
+                        {
+                            id: 's2',
+                            name: 'Keller',
+                            pinProtected: true,
+                            tabs: [{ id: 'tSec', name: 'Technik', widgets: [] }],
+                        },
+                    ],
+                },
+            ],
+        },
+    });
+    const pinDefs = () => ({
+        'gd-pin': [{ ...OK_SWITCH, id: 'k1' }, grp('k2', 'gd-nested')],
+        'gd-nested': [{ ...OK_SWITCH, id: 'k3' }],
+        'gd-sec': [{ ...OK_SWITCH, id: 'k4' }],
+        'gd-wid': [{ ...OK_SWITCH, id: 'k5' }],
+        'gd-orphan': [{ ...OK_SWITCH, id: 'k6' }],
+    });
+    const pinVault = () => ({
+        version: 1,
+        sections: {
+            'tab:s1:tPin': { scope: 'tab', content: { widgets: [grp('w-pg', 'gd-pin')] } },
+            'section:s2': { scope: 'section', content: { tabs: [{ id: 'tSec', widgets: [grp('w-sg', 'gd-sec')] }] } },
+            'widget:w-pinw': { scope: 'widget', content: grp('w-pinw', 'gd-wid') },
+        },
+    });
+    const pinAdapter = (vault) => {
+        const a = makeAdapter();
+        a.states['config.dashboard'] = JSON.stringify(pinDash());
+        a.states['config.group-defs'] = JSON.stringify({ version: 0, state: { defs: pinDefs() } });
+        if (vault !== undefined) a.vault = vault;
+        return a;
+    };
+    const defsOf = (a) => Object.keys(JSON.parse(a.states['config.group-defs']).state.defs).sort();
+    const del = { kind: 'widget', target: 'w-weg' };
+
+    const ok = await callAt('delete', 'aura_delete', del, pinAdapter({ load: pinVault, save: () => {} }));
+    check('deleting in an open tab keeps the groups of PIN views — tab, section and widget PIN, nested too', () => {
+        assert.ok(!ok.res.isError, ok.res.content[0].text);
+        assert.deepEqual(defsOf(ok.adapter), ['gd-nested', 'gd-pin', 'gd-sec', 'gd-wid']);
+    });
+    check('the answer names the definitions it removed, not just how many', () => {
+        assert.match(ok.res.content[0].text, /1 verwaiste Gruppen-Definition\(en\) mit entfernt: gd-orphan\./);
+    });
+
+    const noVault = await callAt('delete', 'aura_delete', del, pinAdapter());
+    check('with stubs in the dashboard and no vault, nothing is pruned', () => {
+        assert.ok(!noVault.res.isError, noVault.res.content[0].text);
+        assert.equal(defsOf(noVault.adapter).length, 5);
+        assert.doesNotMatch(noVault.res.content[0].text, /verwaiste/);
+    });
+
+    const throws = await callAt(
+        'delete',
+        'aura_delete',
+        del,
+        pinAdapter({
+            load: () => {
+                throw new Error('EACCES');
+            },
+        }),
+    );
+    check('a vault that does not load prunes nothing', () => {
+        assert.ok(!throws.res.isError, throws.res.content[0].text);
+        assert.equal(defsOf(throws.adapter).length, 5);
+    });
+
+    // VaultFile.load answers an unreadable file with an empty vault — the stubs
+    // without an entry are what gives that away.
+    const empty = await callAt(
+        'delete',
+        'aura_delete',
+        del,
+        pinAdapter({ load: () => ({ version: 1, sections: {} }) }),
+    );
+    check('an empty vault under PIN stubs prunes nothing', () => {
+        assert.equal(defsOf(empty.adapter).length, 5);
+    });
+
+    const odd = pinVault();
+    odd.sections['tab:s1:tPin'].content = { widgets: 'kaputt' };
+    const broken = await callAt('delete', 'aura_delete', del, pinAdapter({ load: () => odd }));
+    check('a vault entry of an unexpected shape prunes nothing', () => {
+        assert.equal(defsOf(broken.adapter).length, 5);
     });
 }
 

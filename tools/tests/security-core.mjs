@@ -406,8 +406,13 @@ const fullConfig = () => ({
     if (process.platform !== 'win32') {
         const mode = fs.statSync(vf.file).mode & 0o777;
         ok(mode === 0o600, `vault file is 0600 (got ${mode.toString(8)})`);
+        // An ioBroker restore puts the data folder back with default permissions.
+        fs.chmodSync(vf.file, 0o644);
+        vf.load();
+        const reloaded = fs.statSync(vf.file).mode & 0o777;
+        ok(reloaded === 0o600, `load restores 0600 (got ${reloaded.toString(8)})`);
     } else {
-        pass++; // mode is a no-op on Windows; count the slot so totals match
+        pass += 2; // mode is a no-op on Windows; count the slots so totals match
     }
     fs.rmSync(dir, { recursive: true, force: true });
 }
@@ -499,6 +504,19 @@ const fullConfig = () => ({
     vault.restoreView(open, 'tab:sTabLock:tPin', byKey['tab:sTabLock:tPin'].content);
     ok(tabOf(open).pinShowMarkers === undefined, 'removing the PIN drops pinShowMarkers');
     ok(tabOf(open).badgeAggregate.enabled === true, 'and the full decoration is back');
+}
+
+// ── #1089: the page assistant's note names datapoints — vault only ───────────
+{
+    const cfg = fullConfig();
+    const tab = (c) => c.layouts[0].sections[2].tabs[1];
+    tab(cfg).recipe = { id: 'room', slots: { lights: ['hm-rpc.0.X.1.STATE'] } };
+    const { publicConfig, protected: list } = vault.splitDashboard(cfg);
+    ok(tab(publicConfig).recipe === undefined, 'recipe note is not on the public stub');
+    const entry = list.find((x) => x.key === 'tab:sTabLock:tPin');
+    ok(entry.content.recipe.id === 'room', 'recipe note is in the vault');
+    vault.restoreView(publicConfig, 'tab:sTabLock:tPin', entry.content);
+    ok(tab(publicConfig).recipe.id === 'room', 'recipe note is back without the PIN');
 }
 
 // ── Named PINs (codes): one PIN, many views ───────────────────────────────────

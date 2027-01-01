@@ -94,7 +94,7 @@ export function ToastLayer({ scope }: Props) {
                 <div
                     key={position}
                     className="fixed z-[280] flex flex-col gap-2 pointer-events-none"
-                    style={{ ...ANCHOR[position], maxHeight: `calc(100dvh - ${EDGE * 2}px)` }}
+                    style={{ ...ANCHOR[position], maxHeight: `calc(100 * var(--aura-dvh) - ${EDGE * 2}px)` }}
                     data-aura-toasts={position}
                 >
                     {selectVisible(group, maxVisible).map((msg) => (

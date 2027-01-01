@@ -26,6 +26,7 @@ const GRID_KEYS = [
     'landscapeMaxHeight',
     'flowFill',
     'gridWidthMode',
+    'gridCenter',
     'fluidDesignWidth',
     'fluidPerTab',
     'fluidMinScale',
@@ -55,6 +56,7 @@ export function GridSection({ contextId }: GridSectionProps) {
     const [landH, landHOv] = eff('landscapeMaxHeight');
     const [hideScroll, hideScrollOv] = eff('hideGridScrollbar');
     const [widthMode, widthModeOv] = eff('gridWidthMode');
+    const [center, centerOv] = eff('gridCenter');
     const [designW, designWOv] = eff('fluidDesignWidth');
     const [perTab, perTabOv] = eff('fluidPerTab');
     const [minScale, minScaleOv] = eff('fluidMinScale');
@@ -199,6 +201,15 @@ export function GridSection({ contextId }: GridSectionProps) {
                         label={t('settings.grid.hideScrollbar')}
                     />
                 }
+            />
+            {/* Centred grid (#1104): a grid narrower than the window sits in the middle. */}
+            <ToggleRow
+                label={t('settings.grid.center')}
+                hint={t('settings.grid.centerHint')}
+                value={(center ?? false) as boolean}
+                onChange={(v) => set('gridCenter', v)}
+                isOverridden={centerOv}
+                info={<OverrideState contextId={contextId} keys={['gridCenter']} label={t('settings.grid.center')} />}
             />
             {/* Fluid width (#413): opt-in, the column count stays and the columns
                 stretch to the window. Positions are untouched, so switching back is free. */}

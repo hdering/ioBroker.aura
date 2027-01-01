@@ -17,9 +17,10 @@ import {
 } from '../../utils/statusItemValue';
 import { useWidgetWriteLock } from '../../hooks/widgetWriteLock';
 import { splitDpRef } from '../../utils/dpRef';
-import { typedActionValue } from '../../utils/statusOverview';
+import { DEFAULT_BATTERY_VOLT_THRESHOLD, typedActionValue } from '../../utils/statusOverview';
 import { AuraIcon } from '../common/AuraIcon';
 import { ConfirmOverlay } from './ConfirmOverlay';
+import { StatusItemInput, selectChoices, useCommonOf } from './StatusItemInput';
 import type { StatusItem, StatusPosition, WidgetConfig } from '../../types';
 
 /** Values of `windowDp` that mean "open" unless `windowOpenValues` says otherwise —
@@ -89,10 +90,11 @@ export function WindowGlyph({ open, size, color }: { open: boolean; size: number
 
 // Options read from config.options:
 //   batteryDp           – DP ID
-//   batteryMode         – 'boolean' (default) | 'percent'
+//   batteryMode         – 'boolean' (default) | 'percent' | 'voltage'
 //   batteryLowValues    – comma-separated values meaning "low" in boolean mode (default BATTERY_LOW_DEFAULT)
 //   batteryInvert       – legacy: true = "false,0" mean low (see batteryLowValues())
 //   batteryLowThreshold – number, percent threshold for 'percent' mode (default 20)
+//   batteryLowVoltage   – number, V threshold for 'voltage' mode (default 2.4), e.g. HomeMatic OPERATING_VOLTAGE
 //   unreachDp           – DP ID
 //   reachMode           – 'unreachable' (default) | 'available'
 //   reachTrueValues     – comma-separated values meaning the "true" state (default 'true,1')
@@ -249,8 +251,16 @@ function StatusItemSymbol({
     const writeLocked = useWidgetWriteLock();
     const anchorRef = useRef<HTMLButtonElement>(null);
     const [pending, setPending] = useState(false);
+    // A condition-only entry has no datapoint to write unless writeDp names one.
+    const writeTarget = item.writeDp || (item.dp ? splitDpRef(item.dp).id : '');
+    const opens = item.action === 'set' || item.action === 'select';
+    // 'select' with a value display: the text of the current value ("Aus" rather than 0).
+    const labelled = item.action === 'select' && valueText !== undefined && !item.text;
+    const common = useCommonOf(writeTarget, labelled && !item.states?.trim());
+    const choiceText = labelled ? selectChoices(item, common)?.[String(current)] : undefined;
+    const shownText = choiceText ?? valueText;
 
-    const inactiveColor = valueText !== undefined ? ITEM_VALUE_COLOR : STATUS_BADGE_OK_COLOR;
+    const inactiveColor = shownText !== undefined ? ITEM_VALUE_COLOR : STATUS_BADGE_OK_COLOR;
     const color = active ? item.color || ITEM_ACTIVE_COLOR : item.colorInactive || inactiveColor;
     const icon = active ? item.icon : item.iconInactive || item.icon;
     const title = (active ? item.label : item.labelInactive) || undefined;
@@ -260,16 +270,14 @@ function StatusItemSymbol({
         <span className="rounded-full" style={{ width: 6, height: 6, background: color }} />
     );
     const dot =
-        valueText !== undefined ? (
-            <StatusValuePill color={color} title={title} icon={icon} text={valueText} />
+        shownText !== undefined ? (
+            <StatusValuePill color={color} title={title} icon={icon} text={shownText} />
         ) : (
             <StatusDot color={color} title={title}>
                 {glyph}
             </StatusDot>
         );
-    // A condition-only entry has no datapoint to write unless writeDp names one.
-    const writeTarget = item.writeDp || (item.dp ? splitDpRef(item.dp).id : '');
-    if (item.action !== 'toggle' || !writeTarget) return dot;
+    if ((item.action !== 'toggle' && !opens) || !writeTarget) return dot;
 
     const write = () => {
         setState(writeTarget, statusItemWriteValue(item, active, current));
@@ -304,7 +312,8 @@ function StatusItemSymbol({
                     e.stopPropagation();
                     e.preventDefault();
                     if (writeLocked) return;
-                    if (confirm) setPending(true);
+                    // Number field and choices are a step of their own: no extra confirm.
+                    if (confirm || opens) setPending(true);
                     else write();
                 }}
             >
@@ -312,7 +321,17 @@ function StatusItemSymbol({
                 <span aria-hidden className="absolute" style={{ inset: -7 }} />
                 {dot}
             </button>
-            {pending && (
+            {pending && opens && (
+                <StatusItemInput
+                    item={item}
+                    writeDp={writeTarget}
+                    current={current}
+                    anchorRef={anchorRef}
+                    onWrite={(val) => setState(writeTarget, val)}
+                    onClose={() => setPending(false)}
+                />
+            )}
+            {pending && !opens && (
                 <ConfirmOverlay
                     popup
                     anchorRef={anchorRef}
@@ -335,11 +354,16 @@ export interface StatusSymbol {
     node: React.ReactNode;
 }
 
+/** How batteryDp is read: an on/off flag, a percentage or a voltage (HomeMatic OPERATING_VOLTAGE). */
+export type BatteryMode = 'boolean' | 'percent' | 'voltage';
+
 /** What the built-in entries currently report — text callers word it themselves. */
 export interface StatusReadings {
     battDpId: string;
-    battMode: 'boolean' | 'percent';
+    battMode: BatteryMode;
     battPercent: number | null;
+    /** Voltage reading of 'voltage' mode, formatted with its unit ("4.3 V"); null without a number. */
+    battVoltText: string | null;
     isBattLow: boolean;
     reachDpId: string;
     isUnreach: boolean;
@@ -386,12 +410,19 @@ export function useStatusSymbols(config: WidgetConfig): { symbols: StatusSymbol[
     const t = useT();
 
     // ── battery ────────────────────────────────────────────────────────────────
-    const battMode = (opts.batteryMode as 'boolean' | 'percent') ?? 'boolean';
+    const battMode = (opts.batteryMode as BatteryMode) ?? 'boolean';
     const battThreshold = (opts.batteryLowThreshold as number) ?? 20;
     let isBattLow = false;
     let battPercent: number | null = null;
+    let battVoltText: string | null = null;
     if (battDpId) {
-        if (battMode === 'percent') {
+        if (battMode === 'voltage') {
+            const num = typeof battVal === 'number' ? battVal : parseFloat(String(battVal ?? ''));
+            if (!isNaN(num)) {
+                battVoltText = `${formatNum(num, 2, numberFormat)} V`;
+                isBattLow = num <= ((opts.batteryLowVoltage as number) ?? DEFAULT_BATTERY_VOLT_THRESHOLD);
+            }
+        } else if (battMode === 'percent') {
             const num = typeof battVal === 'number' ? battVal : parseFloat(String(battVal ?? ''));
             battPercent = isNaN(num) ? null : num;
             isBattLow = battPercent !== null && battPercent <= battThreshold;
@@ -421,6 +452,7 @@ export function useStatusSymbols(config: WidgetConfig): { symbols: StatusSymbol[
         battDpId,
         battMode,
         battPercent,
+        battVoltText,
         isBattLow,
         reachDpId: unreachDpId,
         isUnreach,
@@ -439,9 +471,11 @@ export function useStatusSymbols(config: WidgetConfig): { symbols: StatusSymbol[
         const title =
             battMode === 'percent' && battPercent !== null
                 ? t('statusBadges.batteryPercent', { pct: Math.round(battPercent) })
-                : isBattLow
-                  ? t('statusBadges.batteryLow')
-                  : t('statusBadges.batteryOk');
+                : battVoltText !== null
+                  ? t('statusBadges.batteryVoltage', { v: battVoltText })
+                  : isBattLow
+                    ? t('statusBadges.batteryLow')
+                    : t('statusBadges.batteryOk');
         nodes.set(
             'battery',
             <StatusDot color={color} title={title}>
