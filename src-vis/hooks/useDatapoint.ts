@@ -59,8 +59,7 @@ export function useDatapoint(ref: string) {
         // subscription (another mounted consumer of the same DP). A cached value with
         // no subscription behind it may be arbitrarily old — it stopped being updated
         // the moment the last subscriber went away, which is what left popups showing
-        // the value from their previous open. Checked BEFORE subscribing below, since
-        // subscribing is what marks the ID as maintained.
+        // the value from their previous open.
         if (!isStateFresh(id)) {
             getState(id).then((initialState) => {
                 // A late answer for a datapoint this hook has already moved away from

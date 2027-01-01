@@ -19,6 +19,7 @@ const STUBS = {
     './useIoBroker': `export const getHistoryDirect = () => Promise.resolve([]);
         export const getStateDirect = () => Promise.resolve(null);
         export const getStateFromCache = () => null;
+        export const isStateFresh = () => false;
         export const getObjectDirect = () => Promise.resolve(null);`,
     './useChartHistory': `export const TOTAL_FLOOR_MS = 0;
         export const detectHistoryAdapters = () => [];`,

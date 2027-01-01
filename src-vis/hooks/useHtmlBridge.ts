@@ -99,10 +99,15 @@ export function useHtmlBridge(frameRef: RefObject<HTMLIFrameElement | null>, ena
                     reply({ result: true });
                     // subscribeStateDirect only reports CHANGES, so a fresh callback
                     // would sit on "–" until the datapoint happens to move. Hand it
-                    // the current value right away.
+                    // the current value right away, and confirm it when nothing has
+                    // kept it current.
                     const cached = getStateFromCache(id);
                     if (cached) emit(cached);
-                    else void getStateDirect(id).then(emit);
+                    if (!isStateFresh(id)) {
+                        void getStateDirect(id).then((st) => {
+                            if (st?.ts !== cached?.ts) emit(st);
+                        });
+                    }
                     return;
                 }
 
