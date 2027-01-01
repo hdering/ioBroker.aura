@@ -15,6 +15,7 @@ import {
     reducePeriod,
     periodFromBars,
     approxBucketCount,
+    bucketStart,
     type DeltaBucketSetting,
     type EChartSeriesConfig,
     type EChartTimeRange,
@@ -34,6 +35,7 @@ import { samplePreviewSeries } from '../../utils/sampleChartData';
 import {
     bucketAxisLabel,
     bucketAxisMax,
+    framedBucketMax,
     bucketAxisMinInterval,
     coarsestBucket,
     timeExtent,
@@ -1866,6 +1868,17 @@ function EChartBody({ config, editMode }: WidgetProps) {
 
     // The x span the axis shows: the framed day, or the data stretched to the bucket reserve.
     const framed = dayWindow ?? leadWindow;
+    // A paged window over delta bars ends with its last bar, not at the start of the next one (#1142).
+    const framedMax = (() => {
+        if (!dayWindow || !axisBucket) return framed?.end ?? null;
+        const now = Date.now();
+        return framedBucketMax(dayWindow.end, bucketStart(dayWindow.end - 1, axisBucket), axisBucket, {
+            toEnd:
+                echartSeries.some((s) => s.aggregate !== 'delta') ||
+                (echartNowLine && now >= dayWindow.start && now < dayWindow.end),
+            hasBars: echartSeries.some((s) => s.chartType === 'bar'),
+        });
+    })();
     const nowLineExtent = framed
         ? { min: framed.start, max: framed.end }
         : tooltipExtent && { min: tooltipExtent.min, max: Math.max(tooltipExtent.max, rollingAxisMax ?? -Infinity) };
@@ -2066,7 +2079,11 @@ function EChartBody({ config, editMode }: WidgetProps) {
                 // chart has no room for the default tick count — echarts drops the labels that
                 // would collide instead of overprinting them (#869).
                 hideOverlap: true,
-                formatter: axisBucket ? (v: number) => bucketAxisLabel(v, axisBucket, dateLocale) : null,
+                formatter: axisBucket
+                    ? (v: number) =>
+                          // The window end is the start of a bucket that is no longer part of it.
+                          dayWindow && v >= dayWindow.end ? '' : bucketAxisLabel(v, axisBucket, dateLocale)
+                    : null,
             },
             axisTick: { show: echartShowXAxis },
             axisLine: { show: echartShowXAxis, lineStyle: { color: onCanvasLine } },
@@ -2082,7 +2099,7 @@ function EChartBody({ config, editMode }: WidgetProps) {
             // the value of the previous option. Leaving day mode for a rolling range would then
             // stay framed on that one day and hide every other bar (issue #594).
             min: framed ? framed.start : null,
-            max: framed ? framed.end : rollingAxisMax,
+            max: framed ? framedMax : rollingAxisMax,
         },
         yAxis: [leftAxis, rightAxis, ...ownAxisList],
         series: [

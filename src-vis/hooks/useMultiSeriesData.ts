@@ -710,10 +710,16 @@ export function deltaFetchCount(step: number, rangeMs: number): number {
  * chart lets ECharts derive the axis from the data, so the axis stretched out to that bar and the
  * lines appeared to start in the middle of the first day.
  *
- * So the window opens where the bars do: snapped back onto the buckets of the delta series that
- * share it. All series then start at the same instant, and the leading bar covers a period that is
- * actually charted. Only the START moves — the nominal `rangeMs` still picks step and bucket, so the
+ * So the window opens where the bars do: on a bucket edge of the delta series that share it. All
+ * series then start at the same instant, and the leading bar covers a period that is actually
+ * charted. Only the START moves — the nominal `rangeMs` still picks step and bucket, so the
  * resolution doesn't drift with the time of day.
+ *
+ * Which edge: the one that leaves as many bars as the range names, the running bucket included —
+ * 7 days = 7 daily bars, 1 year = 12 monthly ones (issue #1142). Snapping `now − range` back gave
+ * one more, since a rolling window touches both a partial first and a partial last bucket. A range
+ * of about one bucket (24 h in daily bars) keeps the earlier edge, so the running bar has one to
+ * stand next to; so does a window with a lead, whose axis is framed from `now − range` on.
  *
  * Series on an absolute window are already pinned to calendar edges, and a `total` series sizes
  * itself from a per-datapoint probe — neither shares this window, so neither gets a say in it.
@@ -740,7 +746,17 @@ export function rollingWindowStart(series: EChartSeriesConfig[], rangeMs: number
         .reduce((acc, s) => Math.max(acc, order.indexOf(resolveDeltaBucket(s.deltaBucket, rangeMs))), -1);
 
     const start = end - rangeMs;
-    return coarsest < 0 ? start : bucketStart(start, order[coarsest]);
+    if (coarsest < 0) return start;
+    const bucket = order[coarsest];
+    // The tolerance absorbs the uneven buckets: 365 days are 52 weeks and 12 months.
+    const bars = Math.ceil(approxBucketCount(bucket, rangeMs) - 0.15);
+    if (bars < 2 || series.some((s) => (s.historyLead ?? 0) > 0)) return bucketStart(start, bucket);
+    const back = bars - 1;
+    const opened =
+        bucket === 'quarter'
+            ? shiftTime(bucketStart(end, bucket), -back * 3, 'month')
+            : shiftTime(bucketStart(end, bucket), -back, bucket);
+    return bucketStart(opened, bucket);
 }
 
 /**

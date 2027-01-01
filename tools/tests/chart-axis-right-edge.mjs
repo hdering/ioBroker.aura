@@ -24,7 +24,7 @@ const bundle = join(cache, `aura-axis-right-edge-${process.pid}.mjs`);
 await build({
     stdin: {
         contents:
-            "export { bucketAxisMax, bucketAxisMinInterval, bucketBandMs } from './src-vis/utils/chartFormat.ts';",
+            "export { bucketAxisMax, framedBucketMax, bucketAxisMinInterval, bucketBandMs } from './src-vis/utils/chartFormat.ts';",
         resolveDir: process.cwd(),
         loader: 'ts',
     },
@@ -48,7 +48,9 @@ await build({
         },
     ],
 });
-const { bucketAxisMax, bucketAxisMinInterval, bucketBandMs } = await import(pathToFileURL(bundle).href);
+const { bucketAxisMax, framedBucketMax, bucketAxisMinInterval, bucketBandMs } = await import(
+    pathToFileURL(bundle).href
+);
 rmSync(bundle, { force: true });
 
 const results = [];
@@ -239,6 +241,32 @@ const readings = (from, now, step = HOUR) => {
         'a 24-hour window pads by a share of one day',
         Math.abs(hourMax + HOUR / 2 - hourEnd - DAY / 60) < 60_000,
         `${((hourMax + HOUR / 2 - hourEnd) / 60_000).toFixed(0)} min`,
+    );
+}
+
+// -- 7. a period picked in the calendar: no empty day after its last one (issue #1142) ---------
+{
+    console.log('\n22.-28. picked in the calendar');
+    const bars = Array.from({ length: 7 }, (_, i) => [new Date(2026, 11, 22 + i).getTime(), 20]);
+    const end = new Date(2026, 11, 29).getTime();
+    const last = bars[6][0];
+    const only = framedBucketMax(end, last, 'day', { toEnd: false, hasBars: true });
+    const barsOnly = layout(bars, [[bars[0][0], 1]], 'day', only);
+    check(
+        'bars only: the axis ends half a day past the last bar',
+        Math.abs(barsOnly.axisMax - (last + DAY / 2)) < HOUR,
+        iso(barsOnly.axisMax),
+    );
+    const mixed = layout(
+        bars,
+        readings(bars[0][0], end - 1),
+        'day',
+        framedBucketMax(end, last, 'day', { toEnd: true, hasBars: true }),
+    );
+    check('with a curve: the axis ends at the window end', Math.abs(mixed.axisMax - end) < HOUR, iso(mixed.axisMax));
+    check(
+        'no bars, no reserve to take off',
+        framedBucketMax(end, last, 'day', { toEnd: true, hasBars: false }) === end,
     );
 }
 

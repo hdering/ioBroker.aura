@@ -14,3 +14,4 @@
 # Long list before a stable release: put a '## Summary' block above an '## All changes' heading
 # (about 10 bullets, same style). The stable release then puts only the summary into the
 # admin news and README; the full list goes to the GitHub release notes. Betas ignore it.
+- fix: Advanced chart - consumption bars match the selected range (7 days = 7 bars, 1 year = 12 months), and a period picked in the calendar no longer shows an empty day at the end (#1142)
