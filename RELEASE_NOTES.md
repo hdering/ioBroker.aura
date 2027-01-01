@@ -20,5 +20,4 @@
 - fix: Forwarding the old port - the device settings now also come along when the web instance asks for a login (web adapter 9.2.1 or newer) (#997)
 - fix: Restored installation without its data folder keeps port `8095` instead of being treated as a new one (#997)
 - feat: Settings - a note below the web instance says what its HTTPS certificate or login means for wall tablets and kiosks before the own port is switched off (#997)
-# admin news and README; the full list goes to the GitHub release notes. Betas ignore it.
 - feat: Weather - layout "Effects": the sky now follows the theme by default: light colors with dark text in a light theme, a dark sky with white text in a dark theme, by day and at night; the previous look is available as "Sky" = "Natural"
