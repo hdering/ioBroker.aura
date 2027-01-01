@@ -318,17 +318,10 @@ const SectionSwitcher = memo(function SectionSwitcher() {
             </a>
             {sections.map((sec) => {
                 const isActive = sec.id === activeSectionId;
-                return (
-                    <div
-                        key={sec.id}
-                        // Same height and spacing as the tab chips in the row below.
-                        className="aura-section-manage-chip shrink-0 flex items-center gap-1 rounded-full pl-2.5 pr-2 py-1 transition-colors"
-                        style={{
-                            background: isActive ? 'var(--accent)' : 'var(--app-surface)',
-                            border: `1px solid ${isActive ? 'var(--accent)' : 'var(--app-border)'}`,
-                        }}
-                    >
-                        {renamingId === sec.id ? (
+                // Like the tabs below: the field takes the chip's place instead of squeezing into it.
+                if (renamingId === sec.id)
+                    return (
+                        <div key={sec.id} className="shrink-0 flex items-center gap-1">
                             <input
                                 autoFocus
                                 defaultValue={sec.name}
@@ -346,23 +339,41 @@ const SectionSwitcher = memo(function SectionSwitcher() {
                                         renameSection(sec.id, name);
                                     setRenamingId(null);
                                 }}
-                                className="text-xs rounded-full px-2 w-32 focus:outline-none"
+                                className="text-xs rounded-full px-2.5 py-1 w-40 focus:outline-none"
                                 style={{
-                                    background: 'var(--app-bg)',
+                                    background: 'var(--app-surface)',
                                     color: 'var(--text-primary)',
-                                    // A shadow, not a border: the chip must not grow while renaming.
-                                    boxShadow: '0 0 0 1px var(--accent)',
+                                    border: '1px solid var(--accent)',
                                 }}
                             />
-                        ) : (
+                            {/* Pressing it takes the focus off the field, which commits. */}
                             <button
-                                onClick={() => setActiveSection(sec.id)}
-                                className="text-xs font-medium"
-                                style={{ color: isActive ? '#fff' : 'var(--text-secondary)' }}
+                                title={t('common.ok')}
+                                data-aura-section-rename-ok=""
+                                className="p-1 rounded hover:opacity-70"
+                                style={{ color: 'var(--accent-green)' }}
                             >
-                                {sec.name}
+                                <Check size={13} />
                             </button>
-                        )}
+                        </div>
+                    );
+                return (
+                    <div
+                        key={sec.id}
+                        // Same height and spacing as the tab chips in the row below.
+                        className="aura-section-manage-chip shrink-0 flex items-center gap-1 rounded-full pl-2.5 pr-2 py-1 transition-colors"
+                        style={{
+                            background: isActive ? 'var(--accent)' : 'var(--app-surface)',
+                            border: `1px solid ${isActive ? 'var(--accent)' : 'var(--app-border)'}`,
+                        }}
+                    >
+                        <button
+                            onClick={() => setActiveSection(sec.id)}
+                            className="text-xs font-medium"
+                            style={{ color: isActive ? '#fff' : 'var(--text-secondary)' }}
+                        >
+                            {sec.name}
+                        </button>
                         <button
                             ref={(el) => {
                                 if (el) gearRefs.current.set(sec.id, el);

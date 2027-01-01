@@ -71,7 +71,12 @@ const rows = [await rowH('.aura-section-manage-chip'), await rowH('.aura-tab-man
 check('both rows are equally tall', Math.abs(rows[0] - rows[1]) < 0.5, rows.join(' / '));
 if (process.env.SHOT_BAR) await page.screenshot({ path: process.env.SHOT_BAR });
 await page.locator('[data-aura-section-rename="s-eg"]').click();
-const editH = await height('.aura-section-manage-chip');
+const editH = await height('[data-aura-section-rename-input]');
+if (process.env.SHOT_EDIT) await page.screenshot({ path: process.env.SHOT_EDIT });
+const rowEdit = await page
+    .locator('[data-aura-section-rename-input]')
+    .evaluate((el) => el.closest('.px-6').getBoundingClientRect().height);
+check('the row keeps its height too', Math.abs(rowEdit - rows[0]) < 0.5, `${rowEdit} / ${rows[0]}`);
 check('renaming keeps the height', Math.abs(editH - chipH) < 0.5, `${editH} / ${chipH}`);
 await page.keyboard.press('Escape');
 
@@ -80,12 +85,16 @@ const chip = (name) => page.getByRole('button', { name, exact: true });
 const rename = async (id, name, key) => {
     await page.locator(`[data-aura-section-rename="${id}"]`).click();
     await input.fill(name);
-    if (key) await page.keyboard.press(key);
+    if (key === 'ok') await page.locator('[data-aura-section-rename-ok]').click();
+    else if (key) await page.keyboard.press(key);
     else await page.getByText('Dashboard-Editor').last().click();
     await input.waitFor({ state: 'detached' });
 };
 await rename('s-og', 'Oben', 'Enter');
 check('Enter renames', (await chip('Oben').count()) === 1 && (await chip('OG').count()) === 0);
+await rename('s-og', 'Mitte', 'ok');
+check('the check mark renames', (await chip('Mitte').count()) === 1);
+await rename('s-og', 'Oben', 'Enter');
 await rename('s-og', 'Falsch', 'Escape');
 check('Escape keeps the name', (await chip('Oben').count()) === 1 && (await chip('Falsch').count()) === 0);
 await rename('s-og', '   ', 'Enter');
