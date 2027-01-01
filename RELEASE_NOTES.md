@@ -19,3 +19,4 @@
 - feat: Icon inventory - click a missing icon to see where it is used, with a link to the widget, tab, popup or menu (#1150)
 - feat: Icon selection - new source "Used in this project" lists the icons already in use, most used first (#1150)
 - fix: Icon inventory - icons of widgets inside groups are now included and preloaded for offline devices (#1150)
+- feat: Dashboard editor - sections can be deleted right in the section bar, with a warning that lists the tabs they still contain

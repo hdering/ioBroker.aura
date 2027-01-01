@@ -42,6 +42,7 @@ import { startRecipeNewsWatch, useRecipeNewsStore } from '../../store/recipeNews
 import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { flowOrderField, normalizeFlowFill, sortForFlow, tabletBandActive, type FlowMode } from '../../utils/flowOrder';
 import { FlowSettingsLink, TabletOrderPanel } from './editor/TabletOrderPanel';
+import { SectionDeleteDialog } from './editor/SectionDeleteDialog';
 import { IconPickerModal } from '../../components/config/IconPickerModal';
 import { useDashboardStore, useActiveSection } from '../../store/dashboardStore';
 import { BackgroundImageButton } from '../../components/config/BackgroundImageField';
@@ -232,7 +233,7 @@ function OrderPanel({ layoutId, mode }: { layoutId: string; mode: FlowMode }) {
 
 // ── SectionSwitcher ─────────────────────────────────────────────────────────────
 // Switch between the sections ("Bereiche") of the active layout while editing, and
-// add new ones inline. Full section management (rename, icon, delete, reorder) lives
+// add or delete them inline. Full section management (rename, icon, reorder) lives
 // on the Layouts admin page.
 const SectionSwitcher = memo(function SectionSwitcher() {
     const t = useT();
@@ -259,6 +260,7 @@ const SectionSwitcher = memo(function SectionSwitcher() {
     const [adding, setAdding] = useState(false);
     const [newName, setNewName] = useState('');
     const [settingsSectionId, setSettingsSectionId] = useState<string | null>(null);
+    const [deleteSectionId, setDeleteSectionId] = useState<string | null>(null);
     const [badgesOpen, setBadgesOpen] = useState(false);
     const [sectionCondOpen, setSectionCondOpen] = useState(false);
     const [panelPos, setPanelPos] = useState<{ top: number; left: number } | null>(null);
@@ -347,9 +349,22 @@ const SectionSwitcher = memo(function SectionSwitcher() {
                         >
                             <Settings size={11} />
                         </button>
+                        <button
+                            onClick={() => setDeleteSectionId(sec.id)}
+                            disabled={sections.length <= 1}
+                            title={sections.length <= 1 ? t('sections.deleteLastHint') : t('sections.delete')}
+                            data-aura-section-delete={sec.id}
+                            className="p-0.5 rounded-full hover:opacity-70 flex items-center shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
+                            style={{ color: isActive ? '#fff' : 'var(--accent-red)' }}
+                        >
+                            <Trash2 size={11} />
+                        </button>
                     </div>
                 );
             })}
+            {deleteSectionId && (
+                <SectionDeleteDialog sectionId={deleteSectionId} onClose={() => setDeleteSectionId(null)} />
+            )}
             {adding ? (
                 <input
                     autoFocus

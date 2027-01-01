@@ -11,6 +11,7 @@ WYSIWYG-Editor für die Tabs und Widgets des gewählten Layouts. Widgets werden 
 | Layout-Auswahl | Aktives Layout zum Bearbeiten wählen |
 | Neues Widget | Widget-Assistent öffnen |
 | + Tab | Neuen Tab anlegen (Assistent) |
+| Papierkorb am Bereichs-Chip | Bereich löschen; enthält er noch Tabs, nennt die Rückfrage sie. Der einzige Bereich eines Layouts lässt sich nicht löschen |
 | Importieren | Widget aus JSON-Export einfügen |
 | Mobile-Reihenfolge | Reihenfolge der Widgets in der Einspaltenansicht; bei mehreren Mobile-Spalten wie die Tablet-Reihenfolge |
 | Tablet-Reihenfolge | Spalten wie im Tablet-Bereich: Widgets per Drag oder Pfeilen in Spalte und Reihenfolge setzen, ⤢ = volle Breite über alle Spalten; ohne Zuordnung abwechselnd in der Mobile-Reihenfolge |
