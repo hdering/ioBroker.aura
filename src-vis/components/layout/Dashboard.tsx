@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import ReactGridLayout from 'react-grid-layout/legacy';
-import { Monitor } from 'lucide-react';
+import { Loader2, Monitor } from 'lucide-react';
+import { useBootLoading } from '../../utils/bootContext';
 import { useDashboardStore, useActiveLayout, resolveTabBarSettings } from '../../store/dashboardStore';
 import { useConfigStore } from '../../store/configStore';
 import { docsUrl } from '../../utils/docsUrl';
@@ -55,7 +56,7 @@ import { TabChainProvider } from '../../contexts/TabChainContext';
 import { mirrorFollowsSourceSize, mirrorTargetWidgetId, withSourceSize } from '../../utils/mirrorSource';
 import { flowBands, flowGridTemplate, flowModeFor, normalizeFlowFill } from '../../utils/flowOrder';
 import { useFlowHeights } from '../../hooks/useFlowHeights';
-import { compactedRows, gridColumns, gridRows } from '../../utils/gridColumns';
+import { compactedRows, gridColumns, gridRows, tabGridModes } from '../../utils/gridColumns';
 import { GridRowHeightContext, GridScaleContext } from '../../contexts/GridScaleContext';
 import { useViewportWidth } from '../../hooks/useViewportWidth';
 import { useLandscapeLow } from '../../hooks/useLandscapeLow';
@@ -437,9 +438,13 @@ export function Dashboard({
         ? (tabs.find((t) => (t.widgets ?? []).some((w) => w.id === widgetFullscreen.widgetId))?.id ?? null)
         : null;
     // A tab mirror leaves it to the page's own dashboard, which shows the overlay
-    // for a widget it cannot find on its tabs anyway.
+    // for a widget it cannot find on its tabs anyway. A section that is kept mounted
+    // in the background stays out too: the overlay is portaled into the page root
+    // (#1114), out of the display:none wrapper that used to hide its copy of a group
+    // child's overlay — every visited section would otherwise stack one on top.
     const showWidgetFullscreen =
         !embedded &&
+        !inactive &&
         widgetFullscreen !== null &&
         (widgetFullscreenTabId === null || widgetFullscreenTabId === activeTabId);
 
@@ -572,11 +577,7 @@ export function Dashboard({
     // guidelines' target device instead of the editor's own (smaller) area — otherwise
     // the stretch would follow the admin window, not the wall tablet. Display only: the
     // grid units (x/y/w/h) are the same on every pitch, so edits store as before.
-    const fluidPreview =
-        editMode &&
-        !embedded &&
-        (settings.editorFluidPreview ?? false) &&
-        (settings.gridWidthMode ?? 'fixed') === 'fluid';
+    const fluidPreviewOn = editMode && !embedded && (settings.editorFluidPreview ?? false);
     // The scroller's padding (sm:p-4) sits inside the device as well.
     const SCROLLER_PAD = 32;
     const previewWidth = Math.max(200, guidelinesWidth - guidelinesMenuInset - SCROLLER_PAD - scrollGutter);
@@ -587,43 +588,49 @@ export function Dashboard({
             (tabBarVisible && tabBarResolved.position === 'bottom' ? GUIDELINES_CHROME.tabBar : 0) -
             SCROLLER_PAD,
     );
-    const fluidMode = (settings.gridWidthMode ?? 'fixed') === 'fluid' && (!editMode || fluidPreview);
-    const columnsFor = (usedCols: number) =>
-        gridColumns({
-            mode: fluidMode ? 'fluid' : 'fixed',
-            width: fluidPreview ? previewWidth : rglWidth,
-            snapX,
-            gap: MARGIN,
-            usedCols,
-            designWidth: settings.fluidDesignWidth ?? 0,
-            minScale: settings.fluidMinScale ?? 0.6,
-            maxScale: settings.fluidMaxScale ?? 0,
-        });
-    const sectionGridCols = columnsFor(minCols);
+    // Each tab may fill the window or stay fixed on its own (#1147); the plain editor is always fixed.
+    type GridTab = { widgets?: WidgetConfig[]; gridFill?: boolean };
+    const modesFor = (tab: GridTab | undefined) =>
+        tabGridModes(settings, editMode && !fluidPreviewOn ? false : tab?.gridFill);
+    // Centred grid (#1104): frontend only — the editor stays the left-aligned design view
+    // with room to drag further right; a tab mirror keeps the box it is given.
+    const centerGrid = !editMode && !embedded && (settings.gridCenter ?? false);
     // "Jeder Tab füllt die Breite" (#1095): on the auto design width every tab takes its OWN
     // rightmost edge as 100 % — a narrower tab no longer keeps the gap the widest tab of the
     // section leaves it. Off (default), one extent for all tabs: a widget is equally wide on each.
-    const perTabFluid = fluidMode && !!settings.fluidPerTab && !((settings.fluidDesignWidth ?? 0) > 0);
-    const gridColsFor = (tab: { widgets?: WidgetConfig[] }) =>
-        perTabFluid ? columnsFor(usedColsOf(tab.widgets ?? [])) : sectionGridCols;
-    const activeGridTab = perTabFluid ? tabs.find((t) => t.id === activeTabId) : undefined;
-    const gridCols = activeGridTab ? gridColsFor(activeGridTab) : sectionGridCols;
+    const gridColsFor = (tab: GridTab | undefined) => {
+        const modes = modesFor(tab);
+        return gridColumns({
+            mode: modes.fluid ? 'fluid' : 'fixed',
+            width: modes.fluid && fluidPreviewOn ? previewWidth : rglWidth,
+            snapX,
+            gap: MARGIN,
+            usedCols: modes.perTab ? usedColsOf(tab?.widgets ?? []) : minCols,
+            designWidth: modes.designWidth,
+            minScale: settings.fluidMinScale ?? 0.6,
+            maxScale: modes.maxScale,
+            center: centerGrid,
+        });
+    };
+    const activeGridTab = tabs.find((t) => t.id === activeTabId);
+    const gridCols = gridColsFor(activeGridTab);
+    const fluidPreview = fluidPreviewOn && gridCols.fluid;
     const effectiveRglWidth = gridCols.rglWidth;
     // Vertical counterpart (#413): only together with the fluid width, frontend only.
-    const heightMode = gridCols.fluid
-        ? noFillRows && settings.gridHeightMode === 'fill'
-            ? 'fixed'
-            : (settings.gridHeightMode ?? 'fixed')
-        : 'fixed';
-    const rowsFor = (usedRows: number, scaleX = gridCols.scale) =>
+    const heightModeFor = (tab: GridTab | undefined) => {
+        const mode = modesFor(tab).heightMode;
+        return noFillRows && mode === 'fill' ? 'fixed' : mode;
+    };
+    const heightMode = heightModeFor(activeGridTab);
+    const rowsFor = (tab: GridTab, usedRows: number, scaleX: number) =>
         gridRows({
-            mode: heightMode,
+            mode: heightModeFor(tab),
             rowHeight: cellSize,
             gap: MARGIN,
             scaleX,
-            height: fluidPreview ? previewHeight : containerHeight,
+            height: fluidPreviewOn ? previewHeight : containerHeight,
             usedRows,
-            maxScale: settings.fluidMaxScale ?? 0,
+            maxScale: modesFor(tab).maxScale,
         });
 
     // Rescaling when snapX changes is handled in AdminSettings via rescaleAllWidgetsX.
@@ -652,25 +659,33 @@ export function Dashboard({
         mountedTabIds.has(tab.id) &&
         (tab.id !== activeTabId ||
             (tab.widgets ?? []).some((w) => !reflowHiddenIds.has(rid(w.id)) && !fillTabIds.has(w.id)));
-    const renderFillTabOverlays = () =>
-        fillTabOverlays.map(({ widget, tabId, isActive }) => (
-            <div
-                key={widget.id}
-                className="absolute inset-0"
-                style={{ zIndex: 10, display: isActive ? undefined : 'none' }}
-            >
-                <TabChainProvider tabId={tabId}>
-                    <ViewVisibleContext.Provider value={!inactive && isActive}>
-                        <WidgetFrame
-                            config={widget}
-                            editMode={editMode}
-                            onRemove={removeWidget}
-                            onConfigChange={handleConfigChange}
-                        />
-                    </ViewVisibleContext.Provider>
-                </TabChainProvider>
-            </div>
-        ));
+    // `fillTabMargin` (#1119): the overlay keeps the scroller's own padding, so the
+    // widget stands as far from the menu and the edges as the tiles of a grid tab;
+    // `fillTabMarginPx` sets that edge in px instead.
+    const renderFillTabOverlays = (marginClass: string) =>
+        fillTabOverlays.map(({ widget, tabId, isActive }) => {
+            const o = widget.options as Record<string, unknown> | undefined;
+            const px = o?.fillTabMargin && typeof o.fillTabMarginPx === 'number' ? o.fillTabMarginPx : undefined;
+            return (
+                <div
+                    key={widget.id}
+                    className={`absolute inset-0 ${o?.fillTabMargin && px === undefined ? marginClass : ''}`}
+                    data-aura-fill-tab-overlay=""
+                    style={{ zIndex: 10, display: isActive ? undefined : 'none', padding: px }}
+                >
+                    <TabChainProvider tabId={tabId}>
+                        <ViewVisibleContext.Provider value={!inactive && isActive}>
+                            <WidgetFrame
+                                config={widget}
+                                editMode={editMode}
+                                onRemove={removeWidget}
+                                onConfigChange={handleConfigChange}
+                            />
+                        </ViewVisibleContext.Provider>
+                    </TabChainProvider>
+                </div>
+            );
+        });
 
     // A widget dragged out of a group / panels lands on the active tab: appended
     // at the bottom, where the grid's compaction places it, and removed from its
@@ -776,7 +791,7 @@ export function Dashboard({
                         <ActiveLayoutContext.Provider value={effectiveLayoutId}>
                             <ActiveSectionContext.Provider value={section?.id}>
                                 <div className="flex-1 min-h-0 relative">
-                                    {renderFillTabOverlays()}
+                                    {renderFillTabOverlays('p-2')}
                                     <div
                                         ref={containerRefCallback}
                                         className="aura-scroll aura-scroll-touch absolute inset-0 overflow-auto p-2"
@@ -809,7 +824,10 @@ export function Dashboard({
                                             .map((tab) => {
                                                 const isActive = tab.id === activeTabId;
                                                 const tabWidgets = (tab.widgets ?? []).filter(
-                                                    (w) => !reflowHiddenIds.has(rid(w.id)) && !fillTabIds.has(w.id),
+                                                    (w) =>
+                                                        (!w.accessProtected || w.accessLocked) &&
+                                                        !reflowHiddenIds.has(rid(w.id)) &&
+                                                        !fillTabIds.has(w.id),
                                                 );
                                                 const bands = flowBands(
                                                     tabWidgets,
@@ -911,6 +929,9 @@ export function Dashboard({
                                                             data-aura-widget-type={w.type}
                                                             data-aura-widget-rows={w.gridPos.h}
                                                             data-aura-flow-span={span}
+                                                            data-aura-grow={
+                                                                growToContent && !autoHeight ? '' : undefined
+                                                            }
                                                             style={boxStyle}
                                                         >
                                                             <WidgetFrame
@@ -1021,7 +1042,7 @@ export function Dashboard({
             <ActiveLayoutContext.Provider value={effectiveLayoutId}>
                 <ActiveSectionContext.Provider value={section?.id}>
                     <div className="flex-1 min-h-0 relative">
-                        {renderFillTabOverlays()}
+                        {renderFillTabOverlays(embedded ? 'p-2' : 'p-2 sm:p-4')}
                         <div
                             ref={containerRefCallback}
                             className={`aura-scroll aura-scroll-touch absolute inset-0 overflow-auto ${embedded ? 'p-2' : 'p-2 sm:p-4'}`}
@@ -1080,7 +1101,11 @@ export function Dashboard({
                                             // Columns, width and stretch of THIS tab's grid — the section's unless
                                             // every tab fills the width on its own (#1095).
                                             const tabGrid = gridColsFor(tab);
-                                            const tabWidgets = tab.widgets ?? [];
+                                            // A widget this viewer may not see (#1091) is only its stub: never drawn,
+                                            // unless the admin chose to show it with a padlock (accessLocked).
+                                            const tabWidgets = (tab.widgets ?? []).filter(
+                                                (w) => !w.accessProtected || w.accessLocked,
+                                            );
                                             // Exclude the fillTab widget from the grid — it is rendered as an absolute overlay above
                                             const tabGridWidgets = tabWidgets.filter(
                                                 (w) => !reflowHiddenIds.has(rid(w.id)) && !fillTabIds.has(w.id),
@@ -1348,7 +1373,8 @@ export function Dashboard({
                                             // carry the stretched slack, and the tab may end a little above the
                                             // bottom edge instead.
                                             const tabRows = rowsFor(
-                                                heightMode === 'fill' ? compactedRows(designLayout) : 0,
+                                                tab,
+                                                heightModeFor(tab) === 'fill' ? compactedRows(designLayout) : 0,
                                                 tabGrid.scale,
                                             );
                                             const stretchedRowPx =
@@ -1458,7 +1484,14 @@ export function Dashboard({
                                                     data-tab={tab.slug}
                                                     data-aura-tab-id={tab.id}
                                                     className={`aura-tab aura-tab-${tab.slug}`}
-                                                    style={{ display: isActive ? undefined : 'none' }}
+                                                    style={{
+                                                        display: isActive ? undefined : 'none',
+                                                        // Grid narrower than the window → equal margins (#1104);
+                                                        // wider → auto margins resolve to 0 and it scrolls.
+                                                        ...(centerGrid && tabGrid.rglWidth < containerWidth
+                                                            ? { width: tabGrid.rglWidth, marginInline: 'auto' }
+                                                            : {}),
+                                                    }}
                                                 >
                                                     <GridScaleContext.Provider value={tabGrid.scale}>
                                                         <TabChainProvider tabId={tab.id}>
@@ -1897,6 +1930,15 @@ function ResolutionBadge() {
  *  guide; the editor keeps its own hint. */
 function EmptyTabNotice({ readonly }: { readonly: boolean }) {
     const t = useT();
+    const booting = useBootLoading();
+    if (readonly && booting) {
+        return (
+            <p className="flex items-center gap-2" data-aura-boot-loading role="status">
+                <Loader2 size={18} className="animate-spin" />
+                {t('frontend.loadingDashboard')}
+            </p>
+        );
+    }
     return (
         <>
             <p>{readonly ? t('frontend.noWidgets') : t('frontend.addWidgets')}</p>

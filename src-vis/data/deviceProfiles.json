@@ -1,0 +1,203 @@
+{
+    "$comment": "Device profiles for the device assistant (#1098). One entry per adapter and model family (no model: every device of the adapter); paths are relative to the device and matched as regular expressions. ignore: states left out of the detection. optional: parts offered but not ticked (diagnostics, rarely used functions). addon: add-on sensor slots that may not be connected - offered, ticked only when the sensor reports a fresh, plausible value. A part's own optional/addon flag does the same. parts: parts named outright, slot -> exact path, the first slot is the main state. See src-vis/utils/deviceProfiles.ts.",
+    "profiles": [
+        {
+            "adapter": "shelly",
+            "model": "^SHEM-3$",
+            "name": "Shelly 3EM",
+            "ignore": ["^Emeter\\d\\.Total(_Returned)?$", "^Total\\.Voltage$"],
+            "optional": ["^Relay0\\."],
+            "parts": [
+                {
+                    "kind": "activePower",
+                    "type": "electricity",
+                    "states": { "ELECTRIC_POWER": "Total.InstantPower", "CONSUMPTION": "Total.ConsumedPower", "VOLTAGE": "Total.VoltageMean", "UNREACH": "online" }
+                },
+                { "kind": "current", "type": "electricity", "states": { "CURRENT": "Total.Current" }, "optional": true },
+                { "kind": "phasePower", "labelVars": { "phase": 1 }, "type": "electricity", "states": { "ELECTRIC_POWER": "Emeter0.Power" }, "optional": true },
+                { "kind": "phasePower", "labelVars": { "phase": 2 }, "type": "electricity", "states": { "ELECTRIC_POWER": "Emeter1.Power" }, "optional": true },
+                { "kind": "phasePower", "labelVars": { "phase": 3 }, "type": "electricity", "states": { "ELECTRIC_POWER": "Emeter2.Power" }, "optional": true },
+                { "kind": "phaseCurrent", "labelVars": { "phase": 1 }, "type": "electricity", "states": { "CURRENT": "Emeter0.Current" }, "optional": true },
+                { "kind": "phaseCurrent", "labelVars": { "phase": 2 }, "type": "electricity", "states": { "CURRENT": "Emeter1.Current" }, "optional": true },
+                { "kind": "phaseCurrent", "labelVars": { "phase": 3 }, "type": "electricity", "states": { "CURRENT": "Emeter2.Current" }, "optional": true },
+                { "kind": "phaseVoltage", "labelVars": { "phase": 1 }, "type": "electricity", "states": { "VOLTAGE": "Emeter0.Voltage" }, "optional": true },
+                { "kind": "phaseVoltage", "labelVars": { "phase": 2 }, "type": "electricity", "states": { "VOLTAGE": "Emeter1.Voltage" }, "optional": true },
+                { "kind": "phaseVoltage", "labelVars": { "phase": 3 }, "type": "electricity", "states": { "VOLTAGE": "Emeter2.Voltage" }, "optional": true },
+                { "kind": "feedIn", "type": "electricity", "states": { "CONSUMPTION": "Total.Total_Returned" }, "optional": true }
+            ],
+            "note": "3-phase energy meter. Total_Returned is the energy fed back (role value.energy.consumed like the consumption; the detector took it as CONSUMPTION) - only the total, offered for PV, not ticked; the phases (Emeter0-2: power, current, voltage) are offered, not ticked; Relay0 = the contactor output, mostly not wired (#1098)"
+        },
+        {
+            "adapter": "shelly",
+            "model": "^SH",
+            "name": "Shelly Gen1",
+            "ignore": ["^temperature[CF]$", "^ext\\.(temperature[CF]|humidity)[23]$"],
+            "addon": ["^ext\\."],
+            "note": "temperatureC = the device's own temperature (diagnostics); ext.* = add-on sensor slots 1-3, often not connected; the detector took the last slot, so only slot 1 is offered"
+        },
+        {
+            "adapter": "shelly",
+            "model": "^shelly",
+            "name": "Shelly Gen2/Gen3",
+            "ignore": ["^(Relay|Switch|PM)\\d+\\.temperature[CF]$", "^Ext\\.(temperature10[1-4][CF]|humidity10[1-4])$"],
+            "addon": ["^Ext\\."],
+            "note": "Relay0.temperatureC = the device's own temperature; it paired with the add-on's humidity. Ext.* = add-on slots 100-104; the detector took the last slot, so only slot 100 is offered"
+        },
+        {
+            "adapter": "hm-rpc",
+            "model": "^HmIP-SLO$",
+            "name": "HmIP-SLO",
+            "parts": [
+                {
+                    "type": "illuminance",
+                    "states": { "ACTUAL": "1.CURRENT_ILLUMINATION", "LOWBAT": "0.LOW_BAT", "UNREACH": "0.UNREACH" }
+                },
+                { "kind": "illuminanceAverage", "type": "illuminance", "states": { "ACTUAL": "1.AVERAGE_ILLUMINATION" }, "optional": true },
+                { "kind": "illuminanceHighest", "type": "illuminance", "states": { "ACTUAL": "1.HIGHEST_ILLUMINATION" }, "optional": true },
+                { "kind": "illuminanceLowest", "type": "illuminance", "states": { "ACTUAL": "1.LOWEST_ILLUMINATION" }, "optional": true },
+                { "kind": "batteryVoltage", "type": "electricity", "states": { "VOLTAGE": "0.OPERATING_VOLTAGE" }, "optional": true }
+            ],
+            "note": "Light sensor: the channel type gives only CURRENT_ILLUMINATION; average, highest and lowest of the device's interval and the battery voltage (MAINTENANCE) are offered, not ticked. The *_STATUS states (0 normal, 1 unknown, 2 overflow) stay out (#1098)"
+        },
+        {
+            "adapter": "zigbee",
+            "name": "Zigbee",
+            "ignore": ["^color_xy\\.", "_(move|step)$"],
+            "optional": ["^device_temperature$"],
+            "parts": [
+                {
+                    "kind": "buttonAction",
+                    "type": "enum",
+                    "states": { "ACTUAL": "action", "BATTERY": "battery", "UNREACH": "available" },
+                    "options": { "showLastChange": true }
+                },
+                { "kind": "buttonSingle", "type": "socket", "states": { "SET": "single" }, "options": { "controlMode": "button", "momentary": true }, "optional": true },
+                { "kind": "buttonDouble", "type": "socket", "states": { "SET": "double" }, "options": { "controlMode": "button", "momentary": true }, "optional": true },
+                { "kind": "buttonTriple", "type": "socket", "states": { "SET": "triple" }, "options": { "controlMode": "button", "momentary": true }, "optional": true },
+                { "kind": "buttonQuadruple", "type": "socket", "states": { "SET": "quadruple" }, "options": { "controlMode": "button", "momentary": true }, "optional": true },
+                { "kind": "buttonHold", "type": "socket", "states": { "SET": "hold" }, "options": { "controlMode": "button", "momentary": true }, "optional": true },
+                { "kind": "presence", "type": "motion", "states": { "ACTUAL": "presence", "BATTERY": "battery", "UNREACH": "available" } },
+                { "kind": "motionState", "type": "enum", "states": { "ACTUAL": "motion_state" }, "optional": true }
+            ],
+            "note": "Every zigbee device; a profile for one model goes above it. action = what a remote or wireless button did last (single/double/hold ...), it is set only for the moment of a press (hence the last-change line); the single/double/triple/quadruple/hold flags (role button, write false, but ioBroker takes the write and scripts react to it as to a real press) are offered as momentary buttons, not ticked - they only work where the own logic listens to them, not to action or a direct binding; presence/motion_state = presence sensors (ZG-204ZM: role state only, the detector found nothing); device_temperature = the chip's own temperature (diagnostics); color_xy.x/y = the colour in CIE coordinates next to color_rgb, *_move/*_step = relative commands (#1098: WXKG11LM, ZB-RGBCW, ZG-204ZM)"
+        },
+        {
+            "adapter": "fullybrowser",
+            "name": "Fully Kiosk Browser",
+            "ignore": ["^Commands\\.", "^Info\\."],
+            "parts": [
+                {
+                    "kind": "screen",
+                    "type": "socket",
+                    "states": { "SET": "Commands.screenSwitch", "ACTUAL": "Info.screenOn", "BATTERY": "Info.batteryLevel", "UNREACH": "alive" }
+                },
+                {
+                    "kind": "brightness",
+                    "type": "slider",
+                    "states": { "SET": "Commands.screenBrightness", "ACTUAL": "Info.screenBrightness" },
+                    "options": { "min": 0, "max": 255 }
+                },
+                { "kind": "volume", "type": "slider", "states": { "SET": "Commands.setAudioVolume" }, "optional": true },
+                { "kind": "screensaver", "type": "socket", "states": { "SET": "Commands.screensaverSwitch", "ACTUAL": "Info.isInScreensaver" }, "optional": true },
+                { "kind": "motionDetection", "type": "socket", "states": { "SET": "Commands.motionDetectionSwitch", "ACTUAL": "Info.motionDetectorStarted" }, "optional": true },
+                { "kind": "kioskLock", "type": "socket", "states": { "SET": "Commands.lockedModeSwitch", "ACTUAL": "Info.kioskLocked" }, "optional": true }
+            ],
+            "note": "Every command is role switch and brightness/battery are bare values, so the roles say nothing; the parts are named outright. Commands.* buttons and Info.* diagnostics stay out"
+        },
+        {
+            "adapter": "worx",
+            "name": "Worx Landroid",
+            "ignore": ["."],
+            "parts": [
+                { "kind": "mower", "type": "socket", "states": { "SET": "mower.state", "BATTERY": "mower.batteryState", "UNREACH": "mower.online" } },
+                { "kind": "mowerStatus", "type": "enum", "states": { "ACTUAL": "mower.status" } },
+                { "kind": "mowerError", "type": "enum", "states": { "ACTUAL": "mower.error" }, "optional": true },
+                { "kind": "mowerCommand", "type": "enum", "states": { "SET": "mower.sendCommand" }, "optional": true },
+                { "kind": "partyMode", "type": "socket", "states": { "SET": "mower.partyModus" }, "optional": true }
+            ],
+            "note": "The schedule (calendar.*.borderCut, role switch) made 16 sockets. mower.state: true = mow, false = home"
+        },
+        {
+            "adapter": "open-meteo-weather",
+            "name": "Open-Meteo",
+            "ignore": ["."],
+            "parts": [
+                {
+                    "kind": "weather",
+                    "type": "weather",
+                    "widget": "weather",
+                    "states": { "ACTUAL": "weather.current.temperature_2m" },
+                    "options": { "dataSource": "adapter", "adapterLocationPath": "{root}", "locationName": "{name}" }
+                }
+            ],
+            "note": "Every forecast hour came out as a temperature part (49); the weather widget reads the location itself"
+        },
+        {
+            "adapter": "evcc",
+            "name": "evcc",
+            "ignore": ["."],
+            "parts": [
+                { "kind": "evcc", "type": "evcc", "widget": "evcc", "states": { "ACTUAL": "pvPower" }, "options": { "evccPrefix": "{instance}" } }
+            ],
+            "note": "Offered once, on the status channel: the evcc widget shows the flow and every loadpoint. Loadpoints, vehicles and control offer nothing of their own (plan.active came out as a socket)"
+        },
+        {
+            "adapter": "denon",
+            "name": "Denon/Marantz AVR",
+            "ignore": ["."],
+            "parts": [
+                { "kind": "power", "type": "socket", "states": { "SET": "main.power", "UNREACH": "info.connection" } },
+                { "kind": "volume", "type": "slider", "states": { "SET": "main.volume" } },
+                { "kind": "input", "type": "enum", "states": { "SET": "main.input" } },
+                { "kind": "mute", "type": "socket", "states": { "SET": "main.mute" }, "optional": true },
+                { "kind": "zone2Power", "type": "socket", "states": { "SET": "zone2.power" }, "optional": true },
+                { "kind": "zone2Volume", "type": "slider", "states": { "SET": "zone2.volume" }, "optional": true }
+            ],
+            "note": "Channel levels, tuner presets and the remote keys came out as sliders and a socket"
+        },
+        {
+            "adapter": "eusec",
+            "name": "eufy Security",
+            "ignore": ["."],
+            "parts": [
+                {
+                    "kind": "camera",
+                    "type": "camera",
+                    "states": { "URL": "livestream" },
+                    "options": { "wakeUpDp": "{root}.start_stream", "wakeUpMode": "onClick", "streamTimeout": 90 }
+                },
+                { "kind": "motion", "type": "motion", "states": { "ACTUAL": "motion_detected", "BATTERY": "battery" } },
+                { "kind": "person", "type": "motion", "states": { "ACTUAL": "person_detected" }, "optional": true },
+                { "kind": "cameraEnabled", "type": "socket", "states": { "SET": "enabled" }, "optional": true }
+            ],
+            "note": "The detector took stranger_person_detected and the battery temperature. The base station offers nothing"
+        },
+        {
+            "adapter": "wifilight",
+            "name": "WifiLight",
+            "ignore": ["."],
+            "parts": [
+                { "type": "rgbSingle", "states": { "RGB": "rgb", "ON": "on", "DIMMER": "bri", "UNREACH": "reachable" } }
+            ],
+            "note": "r/g/b and rgb of the same lamp came out as two colour lights"
+        },
+        {
+            "adapter": "alexa2",
+            "name": "Alexa",
+            "ignore": ["^Preferences\\.", "^Commands\\.speak-volume$", "\\.customVolume$"],
+            "note": "Alarm volumes (one slider per alarm), equalizer and notification volume as sliders; the player has its own volume"
+        },
+        {
+            "adapter": "unifi",
+            "name": "UniFi",
+            "ignore": ["."],
+            "note": "PoE power per switch port (21 values) and CPU temperatures: nothing for a dashboard"
+        },
+        {
+            "adapter": "backitup",
+            "name": "BackItUp",
+            "ignore": ["."],
+            "note": "Backup status flags came out as sockets"
+        }
+    ]
+}

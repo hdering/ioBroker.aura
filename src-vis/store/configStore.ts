@@ -63,6 +63,9 @@ export interface FrontendSettings {
      *  window leaves space, a narrower one scrolls); 'fluid' keeps the column count and
      *  stretches the columns so the widgets fill the window. Heights stay in px. */
     gridWidthMode: 'fixed' | 'fluid';
+    /** Desktop grid narrower than the window (fixed grid, or fluid capped by fluidMaxScale):
+     *  draw it centred instead of left-aligned. Frontend only, the editor stays left (#1104). */
+    gridCenter: boolean;
     /** Fluid grid: width in px the layout was designed for. 0 = the width the section's
      *  widgets occupy, so the content always spans the full window. */
     fluidDesignWidth: number;
@@ -82,6 +85,15 @@ export interface FrontendSettings {
      *  positions and sizes are still stored in grid cells. Ignored on the fixed grid. */
     editorFluidPreview: boolean;
     language: 'de' | 'en';
+    /** Start assistant finished or skipped — for the installation, not one browser.
+     *  Unset on fresh installs: the admin then offers it after the first config load. */
+    setupWizardDone?: boolean;
+    /**
+     * Page assistant: where the templates come from. `published` (default): the released file
+     * on GitHub. `source`: the source file on GitHub's main branch, unpublished templates
+     * included — a test channel for whoever tries new templates before they are released.
+     */
+    recipeChannel?: 'published' | 'source';
     /** Hide the draggable touch scroll indicator over the dashboard grid (mobile/coarse pointers). */
     hideGridScrollbar: boolean;
     // Guidelines overlay
@@ -116,6 +128,8 @@ export interface FrontendSettings {
      * becomes a hamburger so the column flow gets the width, everything else stays.
      */
     layoutDrawerTabletPlacement: 'auto' | 'floating' | 'tabbar' | 'sidebar' | 'top' | 'bottom';
+    /** Docked sidebar (placement='sidebar'): left (default) or right edge of the screen. */
+    layoutDrawerSidebarSide?: 'left' | 'right';
     /** Width in px of the docked sidebar (placement='sidebar'). */
     layoutDrawerWidth: number;
     /** Top offset in px of the docked sidebar menu content (placement='sidebar'). */
@@ -262,6 +276,7 @@ export const DEFAULT_FRONTEND: FrontendSettings = {
     // Off by default like the tablet band: a stretched grid would change every
     // existing dashboard after an update (#413).
     gridWidthMode: 'fixed',
+    gridCenter: false,
     fluidDesignWidth: 0,
     fluidPerTab: false,
     fluidMinScale: 0.6,

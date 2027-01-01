@@ -4,7 +4,7 @@ import { buildValueGrid } from './value';
 import { buildStateSensorGrid } from './stateSensor';
 import { buildSwitchGrid } from './switch';
 import { buildThermostatGrid } from './thermostat';
-import { buildWeatherGrid } from './weather';
+import { buildWeatherGrid, weatherOptionPatch } from './weather';
 import { buildKnobGrid, knobOptionPatch } from './knob';
 import { buildDimmerGrid } from './dimmer';
 import { buildShutterGrid } from './shutter';
@@ -71,6 +71,7 @@ const PRESETS: Record<string, PresetBuilder> = {
  */
 const OPTION_PATCHES: Record<string, (layout: WidgetLayout, opts: Opts) => Opts | null> = {
     knob: knobOptionPatch,
+    weather: weatherOptionPatch,
 };
 
 /** Widget types (as stored in `config.type`) the registry knows, for tests. */

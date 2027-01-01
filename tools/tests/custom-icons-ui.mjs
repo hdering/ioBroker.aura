@@ -114,6 +114,18 @@ check((await ownOption.count()) === 1, 'own icons are a source');
 check(/Eigene Icons \(0\)/.test((await ownOption.textContent()) ?? ''), 'own source named and counted');
 const inGroup = await ownOption.evaluate((o) => o.parentElement?.tagName === 'OPTGROUP');
 check(!inGroup, 'own icons are not listed among the installed adapters');
+// Icons the configuration already uses (#1150) — files of icon adapters included.
+await select.selectOption('used');
+await settle();
+const usedTiles = await picker
+    .locator('[data-icon-id]')
+    .evaluateAll((els) => els.map((e) => [e.getAttribute('data-icon-id'), e.getAttribute('title')]));
+check(
+    usedTiles.some(([id, title]) => id === 'iob:aura/start.svg' && /1× verwendet/.test(title)),
+    'the used source offers the icon of the widget with its count',
+    JSON.stringify(usedTiles),
+);
+check(!usedTiles.some(([id]) => id === 'lucide:zap'), 'the used source leaves out unused icons');
 await select.selectOption('adapter:aura');
 await settle();
 check((await picker.locator('[data-aura-icon-custom]').count()) === 1, 'upload row shown for the own set');

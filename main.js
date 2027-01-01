@@ -7,13 +7,26 @@ const fs = require('node:fs');
 const path = require('node:path');
 const zlib = require('node:zlib');
 const SunCalc = require('suncalc');
+const { inlineTouchIcon, appManifest, appHead, appName, startRoute } = require('./lib/appManifest');
 const { CountdownEngine, COUNTDOWN_STATE_DEFS, countdownAnnouncement } = require('./lib/countdowns');
 const auraShared = require('./lib/shared/auraShared');
 const { timerEventAnnouncement, timerHasWork } = require('./lib/timerAnnounce');
 const { nextDueWrite } = require('./lib/timerNext');
+const {
+    watchMode,
+    isOneWay,
+    followOffDelayMs,
+    catchUpWindowEnd,
+    watchEvent,
+    watchStep,
+    parseWatch,
+    triggerSig,
+} = require('./lib/timerWatch');
+const { rangeOccurrences, rangeEndAfter } = require('./lib/timerRange');
 const { StaggeredWriter, clampDelay } = require('./lib/staggeredWrite');
 const { StatusLatchEngine, LATCH_CATEGORIES, STATUS_STATE_DEFS } = require('./lib/statusLatch');
 const { WidgetPublishEngine, PUBLISH_STATE_DEFS, collectWidgets } = require('./lib/widgetPublish');
+const { PaybackPublishEngine, PAYBACK_STATE_DEFS, TRACKED_STATE_DEF, paybackWanted } = require('./lib/paybackPublish');
 /** Record of battery changes kept by the former battery script — imported once (status.battery.history). */
 const LEGACY_BATTERY_HISTORY_ID = '0_userdata.0.Batterien.Verlauf';
 
@@ -24,6 +37,8 @@ const {
     activeException,
     suppressedByException,
     filterPasses: timerFilterPasses,
+    eventBaseValue,
+    eventValueChoice,
     lastDueWrite,
 } = require('./lib/timerException');
 const { handleAuthDiscovery, handleMcpRequest } = require('./lib/mcp/httpEndpoint');
@@ -39,7 +54,7 @@ const {
     ownPortNumber,
 } = require('./lib/serverBind');
 const { syncOwnInstanceObject } = require('./lib/ownInstanceObject');
-const { ipcPath, defaultDataRoot, removeStaleSocket, isPipe } = require('./lib/ipcEndpoint');
+const { ipcPath, legacySocketPath, defaultDataRoot, removeStaleSocket, isPipe } = require('./lib/ipcEndpoint');
 const { mergeRenderReport, pruneBackups, renderReportEntry } = require('./lib/mcp/auraConfig');
 const { generateServerSecret } = require('./lib/security/authCore');
 const {
@@ -60,23 +75,54 @@ const {
     VaultFile,
 } = require('./lib/security/dashboardVault');
 const { createSecurityApi } = require('./lib/security/apiHandler');
+const {
+    needsAccessSplit,
+    splitAccess,
+    showLockedOf,
+    inflateAccess,
+    entryAsConfig,
+    ADMIN_GROUP,
+    accessModeOf,
+} = require('./lib/security/accessSplit');
+
+/**
+ * Set on a request that came in over the local socket of the web extension
+ * (_startIpcServer). Only there is `X-Aura-User` believed (#1091): the TCP port is
+ * open to anyone who can reach it, the local socket only to the web adapter.
+ */
+const VIA_IPC = Symbol.for('iobroker.aura.viaIpc');
+/** Header in which the web extension names the logged-in ioBroker user. */
+const USER_HEADER = 'x-aura-user';
 const { createIconCache } = require('./lib/iconCache');
 const { createAdapterIcons, ioBrokerIconSource } = require('./lib/adapterIcons');
 const { createCustomIcons, CUSTOM_ICON_DIR } = require('./lib/customIcons');
 const { createConfigGuard, CONFIG_KEYS } = require('./lib/configGuard');
 const { runBackendCheck: buildBackendReport, resolveTarget, listBackends } = require('./lib/backendCheck');
+const { applyTimeZone, isValidTimeZone, timeZoneOffsetMin, formatOffset } = require('./lib/timeZone');
 const { createSceneService, SCENE_COMMANDS } = require('./lib/scenes');
 const { createSayitBridge, SAYIT_PREFIX } = require('./lib/sayitBridge');
-const { createAnnouncements } = require('./lib/announcements');
+const { createAnnouncements, writeAnnouncementOutputs } = require('./lib/announcements');
 const { createMediaLibrary, parseRange } = require('./lib/mediaLibrary');
 const { createFeedProxy } = require('./lib/feedProxy');
 const { isBlockedHost, guardedLookup, isCrossSite } = require('./lib/proxyGuard');
 const { createProxyJar, readCookie, foreignCookies, targetOrigin } = require('./lib/proxyJar');
 const { createMovedHandler, isSocketUpgrade } = require('./lib/portRedirect');
 const { webInstanceNote } = require('./lib/webInstanceNote');
+const { buildVisuAppCode } = require('./lib/visuApp');
 const { createTtsProxy } = require('./lib/ttsProxy');
 const { speechBaseFor } = require('./lib/speechBase');
 const { createStatusDiscovery } = require('./lib/statusDiscovery');
+const { createStateUsages } = require('./lib/stateUsages');
+const { createAutomationRegistry } = require('./lib/automationRegistry');
+const {
+    globalPauseExpired,
+    nextWithPause,
+    parseSkip,
+    pauseEnd,
+    skipMatches,
+    skipStale,
+    toTs,
+} = require('./lib/timerPause');
 const { adapterTimers } = require('./lib/timers');
 const { createAutoListSync } = require('./lib/autoListSync');
 const { compareVersions, usableRepoNames, bestRepoVersion, computeAdapterUpdates } = require('./lib/adapterUpdates');
@@ -741,6 +787,14 @@ function isConfirmedValue(id, state, namespace) {
     return id.startsWith(`${namespace}.`) || id.startsWith('0_userdata.') || id.startsWith('javascript.');
 }
 
+/**
+ * Own datapoints (relative ids) that are settings or data, not commands with a
+ * handler of their own: an unacknowledged write is confirmed as it is. The rest
+ * of Aura's writable states are relays the adapter or a client clears itself.
+ */
+const OWN_ACK_ON_WRITE =
+    /^(?:config\.themeMode\.(?:frontend|adminUi)|admin\.pinHash|timers\.[^.]+\.(?:config|enabled)|clients\.[^.]+\.(?:speech\.(?:muted|volume|lastResult)|info\.userAgent))$/;
+
 /** Upstream must answer the WebSocket upgrade within this; the open socket has no timeout. */
 const WS_HANDSHAKE_TIMEOUT_MS = 15000;
 
@@ -967,6 +1021,25 @@ const COMPRESSIBLE = new Set(['.js', '.mjs', '.css', '.json', '.svg', '.txt', '.
 /** Compressed copies, by file + encoding + size; www/ only changes with an update (restart). */
 const compressedCache = new Map();
 
+/** Home screen icons as data: URIs, by file name; www/ only changes with an update (restart). */
+const touchIcons = new Map();
+
+/**
+ * @param {string} file a PNG in www/
+ * @returns {string | null} the file as a data: URI, null when it cannot be read
+ */
+function touchIconUri(file) {
+    if (!touchIcons.has(file)) {
+        try {
+            const png = fs.readFileSync(path.join(WWW_DIR, file));
+            touchIcons.set(file, `data:image/png;base64,${png.toString('base64')}`);
+        } catch {
+            return null;
+        }
+    }
+    return touchIcons.get(file);
+}
+
 /**
  * The encoding to answer with: brotli, else gzip, else none.
  *
@@ -1090,6 +1163,7 @@ function serveStatic(
     search = '',
     method = 'GET',
     acceptEncoding = '',
+    startPageName = '',
 ) {
     const rel = pathname === '/' ? 'index.html' : pathname.slice(1);
     const abs = path.join(WWW_DIR, rel);
@@ -1115,7 +1189,8 @@ function serveStatic(
             base === '/'
                 ? `<script>window.__AURA_SOCKET_URL__=${JSON.stringify(socketUrl)};window.__AURA_NAMESPACE__=${JSON.stringify(ns)}</script>`
                 : `<script>window.__AURA_BASE__=${JSON.stringify(base)};window.__AURA_NAMESPACE__=${JSON.stringify(ns)}</script>`;
-        const html = data.toString('utf8').replace('</head>', `${injection}</head>`);
+        const page = inlineTouchIcon(appHead(data.toString('utf8'), search, startPageName), touchIconUri);
+        const html = page.replace('</head>', () => `${injection}</head>`);
         // Always asked again: it names the current bundle files.
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
         res.end(html, 'utf8');
@@ -1151,6 +1226,13 @@ function serveStatic(
         }
         if (rel === 'index.html') {
             serveIndex(data);
+            return;
+        }
+        // Admin, layouts and ?client= links install as apps of their own (#1149).
+        if (rel === 'manifest.webmanifest' && search.length > 1) {
+            const body = JSON.stringify(appManifest(JSON.parse(data.toString('utf8')), search, sanitizeClientId));
+            res.writeHead(200, { 'Content-Type': MIME_TYPES['.webmanifest'], 'Cache-Control': 'no-cache' });
+            res.end(method === 'HEAD' ? undefined : body);
             return;
         }
         const ext = path.extname(abs).toLowerCase();
@@ -1197,6 +1279,12 @@ class Aura extends utils.Adapter {
         this._mediaLibrary = undefined;
         /** @type {ReturnType<typeof createStatusDiscovery> | undefined} Statusübersicht discovery, see statusDiscover */
         this._statusDiscovery = undefined;
+        /** @type {ReturnType<typeof createStateUsages> | undefined} where the dashboards use states, see getStateUsages */
+        this._stateUsages = undefined;
+        /** @type {ReturnType<typeof createAutomationRegistry> | undefined} Schaltzentrale registry, see _initAutomationRegistry */
+        this._automationRegistry = undefined;
+        /** @type {{ active: boolean, until: number }} pause of all timers (#1096), see _setAutomationPause */
+        this._automationPause = { active: false, until: 0 };
         /** @type {ReturnType<typeof createAutoListSync> | undefined} dynamic list sync, see _initAutoListSync */
         this._autoListSync = undefined;
         /** @type {ReturnType<typeof createCustomIcons> | undefined} own icons, see customIcons */
@@ -1213,9 +1301,25 @@ class Aura extends utils.Adapter {
     // adapter checks calendar.cache first, falls back to fetching, writes
     // {id, content|error} to calendar.response.
     async onStateChange(id, state) {
+        // Settings and data of Aura's own that a write simply sets (theme mode, timer
+        // config, a device's speech volume …): confirm an unacknowledged write, so the
+        // datapoint does not stand as a command nobody took (Admin health check). The
+        // acknowledged echo comes back here and is processed like before.
+        if (state && !state.ack && id.startsWith(`${this.namespace}.`)) {
+            const rel = id.slice(this.namespace.length + 1);
+            if (OWN_ACK_ON_WRITE.test(rel)) {
+                const done = await this.setForeignStateAsync(id, { val: state.val, ack: true }).then(
+                    () => true,
+                    () => false,
+                );
+                if (done) return;
+            }
+        }
+
         // Client-side error report (timeout after all retries exhausted)
         if (id.endsWith('calendar.clientError') && state && !state.ack && state.val) {
             this.log.warn(`[calendar] client error: ${String(state.val)}`);
+            await this.setStateAsync('calendar.clientError', state.val, true).catch(() => {});
             return;
         }
 
@@ -1230,6 +1334,16 @@ class Aura extends utils.Adapter {
         if (confirmed && this._publish && this._publishSubscribed && this._publishSubscribed.has(id)) {
             this._publish.update(id, state || null);
         }
+        // A counter or price an Amortisation widget reads (#1093).
+        if (confirmed && this._payback && this._paybackSubscribed.has(id)) {
+            this._payback.update(id, state || null);
+        }
+        // A condition a timer event is waiting for or following (#1107).
+        if (confirmed && this._timerWatchDps && this._timerWatchDps.size) {
+            for (const [widgetId, dps] of this._timerWatchDps) {
+                if (dps.has(id)) void this._timerWatchRun(widgetId);
+            }
+        }
 
         // Announcement rules (#834 phase 4): a datapoint they read (not returned —
         // other features may watch the same id) and the rules themselves.
@@ -1243,8 +1357,48 @@ class Aura extends utils.Adapter {
             }
         }
 
+        // Schaltzentrale (#1096): timers/countdowns created in the widget, without a widget on a tab
+        if (state && id === `${this.namespace}.config.automations`) {
+            this._automationRegistry?.schedule();
+            return;
+        }
+
+        // Schaltzentrale (#1096): pause every timer, optionally until a time
+        if (
+            state &&
+            (id === `${this.namespace}.automations.pauseAll` || id === `${this.namespace}.automations.pauseUntil`)
+        ) {
+            if (!state.ack) await this._setAutomationPause(id.endsWith('.pauseAll') ? 'all' : 'until', state.val);
+            return;
+        }
+
         // Timer widget config/enabled — frontend writes ack=false, ingest into schedule map
         if (id.startsWith(`${this.namespace}.timers.`) && state) {
+            // Pause / skip (#1096): normalised and acknowledged, then ingested like config.
+            const own = id.match(/\.timers\.([^.]+)\.(pausedUntil|skipNext)$/);
+            if (own && !state.ack) {
+                const val =
+                    own[2] === 'pausedUntil'
+                        ? toTs(state.val) > Date.now()
+                            ? toTs(state.val)
+                            : 0
+                        : parseSkip(state.val)
+                          ? JSON.stringify(parseSkip(state.val))
+                          : '';
+                await this.setStateAsync(id.slice(this.namespace.length + 1), val, true).catch(() => {});
+                const name = this._timerState.get(own[1])?.payload?.title || own[1];
+                if (own[2] === 'pausedUntil') {
+                    this.log.info(
+                        val
+                            ? `[timers] ${name} paused until ${new Date(Number(val)).toLocaleString()}`
+                            : `[timers] ${name}: pause ended`,
+                    );
+                } else if (val) {
+                    this.log.debug(`[timers] ${name}: next write skipped`);
+                }
+                this._ingestTimerState(id, val);
+                return;
+            }
             const reapply = id.match(/\.timers\.([^.]+)\.reapply$/);
             if (reapply) {
                 if (state.ack || !state.val) return;
@@ -1253,6 +1407,10 @@ class Aura extends utils.Adapter {
                 return;
             }
             this._ingestTimerState(id, state.val);
+            if (id.endsWith('.config')) this._automationRegistry?.schedule();
+            // Created, edited or switched on during a range that follows its condition (#1122).
+            const live = id.match(/\.timers\.([^.]+)\.(config|enabled)$/);
+            if (live) this._timerScheduleAdopt(live[1]);
             return;
         }
 
@@ -1468,6 +1626,9 @@ class Aura extends utils.Adapter {
         ) {
             this._scheduleStatusWidgetOptions();
             this._schedulePublishWidgets();
+            this._schedulePayback();
+            this._stateUsages?.invalidate();
+            this._automationRegistry?.schedule();
         }
         if (id.endsWith('.config.dashboard') && state) {
             // Server-side PIN gate: strip protected sections/tabs (their PINs and
@@ -1520,6 +1681,8 @@ class Aura extends utils.Adapter {
         }
 
         if (!id.endsWith('calendar.request') || !state || state.ack || !state.val) return;
+        // Taken: the request stays readable, now as confirmed (that echo ends at the line above).
+        await this.setStateAsync('calendar.request', state.val, true).catch(() => {});
         let req;
         try {
             req = JSON.parse(String(state.val));
@@ -1578,9 +1741,11 @@ class Aura extends utils.Adapter {
         if (this._sayit && this._sayit.onObjectChange(id)) return;
         if (id.startsWith(`${this.namespace}.countdowns.`)) {
             await this._onCountdownObjectChange(id, obj);
+            if (!obj) this._automationRegistry?.schedule();
             return;
         }
         if (!id.startsWith(`${this.namespace}.timers.`)) return;
+        if (!obj) this._automationRegistry?.schedule();
         const m = id.match(/^.+\.timers\.([^.]+)\.(config|enabled)$/);
         if (!m) return;
         const widgetId = m[1];
@@ -1786,6 +1951,7 @@ class Aura extends utils.Adapter {
         this.vault = new VaultFile(dir, {
             onSave: () => {
                 this.setStateAsync('info.vaultRevision', { val: Date.now(), ack: true }).catch(() => {});
+                this._automationRegistry?.schedule();
             },
         });
         const data = this.vault.load();
@@ -1800,13 +1966,24 @@ class Aura extends utils.Adapter {
             restoreView: (key, content) => this._restoreProtectedView(key, content),
             onCodesChanged: () => this._syncPinCodes(),
             widgetCodeUsers: (id) => this._widgetCodeUsers(id),
+            viewerOf: (req) => this._accessViewer(req),
+            principals: () => this._accessPrincipals(),
+            onAccessModeChanged: () => this._reapplyAccessMode(),
+            webLogin: () => this._webLoginInfo(),
+            // The browser that owns a client id (#844), for trusting a connected device.
+            clientOwner: async (id) => {
+                const st = await this.getStateAsync(`clients.${id}.info.deviceToken`);
+                return st && st.val ? String(st.val) : '';
+            },
             // One cookie per instance: cookies ignore the port, aura.0 and aura.1
             // on one host would otherwise log each other out.
             cookieName: `aura_admin_${this.instance ?? 0}`,
         });
         try {
             const st = await this.getStateAsync('config.dashboard');
-            if (st && st.val) await this._enforcePinVault(st);
+            // Forced: stubs written before „show with a padlock“ changed follow it now.
+            if (st && st.val) await this._enforcePinVault(st, { force: true });
+            await this._warnWebLogin();
             // Views stored before PINs had names get one now (old links become shared PINs).
             await this._syncPinCodes();
         } catch (e) {
@@ -1827,8 +2004,88 @@ class Aura extends utils.Adapter {
     _resetAdminPin(data) {
         data.admin = null;
         data.serverSecret = generateServerSecret();
+        // "ioBroker users only" refuses the admin PIN: the reset is also the way
+        // back in when that login no longer works (#1091).
+        const wasUsersOnly = accessModeOf(data) === 'iobroker';
+        if (wasUsersOnly) data.accessMode = 'both';
         this.vault.save(data);
-        this.log.warn('aura: admin PIN reset from the instance settings — set a new one in the admin area');
+        const modeNote = wasUsersOnly ? '; access protection switched from "ioBroker users only" to "both"' : '';
+        this.log.warn(`aura: admin PIN reset from the instance settings — set a new one in the admin area${modeNote}`);
+    }
+
+    /**
+     * Apply a changed protection mode (#1091) to the stored dashboard: split the
+     * restricted views out, or put them back for "PIN only".
+     */
+    async _reapplyAccessMode() {
+        try {
+            const st = await this.getStateAsync('config.dashboard');
+            // Forced: the stubs are rebuilt even when nothing else changed, so
+            // „show with a padlock“ reaches the views that are already split.
+            if (st && st.val) await this._enforcePinVault(st, { force: true });
+        } catch (e) {
+            this.log.warn(`aura: could not apply the access mode: ${e.message}`);
+        }
+        await this._warnWebLogin();
+    }
+
+    /**
+     * The web instance AURA is served under as /aura/ and whether it asks for a
+     * login (#1091). The rules per ioBroker user only see a user behind one.
+     *
+     * @returns {Promise<{ instance: string | null, found: boolean, auth: boolean, port?: number, secure?: boolean }>} what the hint needs, and where /aura/ is served
+     */
+    async _webLoginInfo() {
+        const id = String(this.config.webInstance || '').trim();
+        const web = id ? await this._webInstanceNative() : null;
+        const info = { instance: id || null, found: !!web, auth: !!(web && web.auth) };
+        return web ? { ...info, port: web.port, secure: web.secure } : info;
+    }
+
+    /**
+     * @returns {Promise<string>} the QR code for the ioBroker Visu app, empty when it cannot be made
+     */
+    async _visuAppCode() {
+        try {
+            return await buildVisuAppCode(
+                {
+                    getObject: (id) => this.getForeignObjectAsync(id),
+                    getInstances: async (adapter) =>
+                        Object.values(
+                            (await this.getForeignObjectsAsync(`system.adapter.${adapter}.*`, 'instance')) || {},
+                        ),
+                    isAlive: async (id) => !!(await this.getForeignStateAsync(`system.adapter.${id}.alive`))?.val,
+                    sendTo: (id, command, message) => this.sendToAsync(id, command, message, { timeout: 5000 }),
+                    debug: (text) => this.log.debug(text),
+                },
+                String(this.config.webInstance || '').trim(),
+            );
+        } catch (e) {
+            this.log.warn(`aura: cannot create the QR code for the Visu app: ${e?.message || e}`);
+            return '';
+        }
+    }
+
+    /** Log once per start or switch when a mode with users runs without any login. */
+    async _warnWebLogin() {
+        try {
+            const mode = accessModeOf(this.vault.load());
+            if (mode === 'pin') return;
+            const w = await this._webLoginInfo();
+            if (w.auth) return;
+            const why = !w.instance
+                ? 'no web instance is set'
+                : !w.found
+                  ? `the web instance "${w.instance}" does not exist`
+                  : `the web instance "${w.instance}" has authentication off`;
+            const effect =
+                mode === 'iobroker'
+                    ? 'nobody can log into the backend - "Reset admin PIN on next start" in the instance settings switches back to "both"'
+                    : 'every viewer is anonymous, so what "visible for" restricts is shown to nobody';
+            this.log.warn(`aura: access protection "${mode}" needs an ioBroker login, but ${why}: ${effect}`);
+        } catch {
+            /* only a hint */
+        }
     }
 
     /**
@@ -1836,7 +2093,7 @@ class Aura extends utils.Adapter {
      * the protected sections/tabs into the vault and write the redacted copy back.
      * A no-op once the config is already redacted — that is the re-entrancy guard.
      */
-    async _enforcePinVault(state) {
+    async _enforcePinVault(state, opts = {}) {
         if (!this.vault || !state || state.val == null) return;
         let parsed;
         try {
@@ -1847,13 +2104,54 @@ class Aura extends utils.Adapter {
         // The state carries zustand's persist wrapper ({ state:{layouts}, version });
         // work on the inner config and re-wrap the redacted copy the same way.
         const { config, wrapped } = readStateConfig(parsed);
-        if (!config || !hasPlaintextPin(config)) return; // already clean → nothing to do
-
+        if (!config) return;
+        // The split works in place: what the state held, before it.
+        const unchanged = JSON.stringify(parsed);
         const data = this.vault.load();
+        const pinWork = hasPlaintextPin(config);
+        // Visibility per user (#1091): a node with a rule, or an entry whose stub is gone.
+        // In the mode "PIN only" the rules are not applied: what the vault still holds
+        // goes back into the config, the rules stay on the nodes for a later switch.
+        const usersOn = accessModeOf(data) !== 'pin';
+        const held = Object.keys(data.access || {}).length > 0;
+        const accessWork = usersOn ? (opts.force && held) || needsAccessSplit(config, data.access || {}) : held;
+        if (!pinWork && !accessWork) return; // already clean → nothing to do
+
+        // Work on the whole dashboard: a restricted view that arrives as its stub
+        // (a frontend, an editor that has not read the vault) gets its stored node
+        // back first. Otherwise the PIN split would not see the PIN views inside it
+        // and drop their content from the vault.
+        const full = held ? inflateAccess(config, data.access) : config;
+        let publicConfig = full;
+        if (pinWork) this._splitPinViews(full, data, (pc) => (publicConfig = pc));
+        if (usersOn) this._splitAccessInto(publicConfig, data);
+        else data.access = {};
+        this.vault.save(data);
+        const outValue = writeStateConfig(parsed, publicConfig, wrapped);
+        const out = JSON.stringify(outValue);
+        // A forced pass that changed nothing writes nothing: no reload in every browser.
+        if (out === unchanged) return;
+        await this.setStateAsync('config.dashboard', { val: out, ack: true });
+        this.log.debug(
+            `aura: config.dashboard redacted — ${Object.keys(data.sections || {}).length} protected view(s), ` +
+                `${Object.keys(data.access || {}).length} restricted view(s) held server-side`,
+        );
+    }
+
+    /**
+     * The PIN half of _enforcePinVault: split the PIN views of `config` into
+     * `data.sections` and hand the redacted copy to `setPublic`.
+     *
+     * @param {object} config inner config with plaintext PINs
+     * @param {object} data the loaded vault, changed in place
+     * @param {(publicConfig: object) => void} setPublic receives the redacted copy
+     */
+    _splitPinViews(config, data, setPublic) {
         // A locked widget that now sits in a view with its own PIN: put its vault
         // content back first, so the view's payload carries the real widget.
         inflateWidgetStubsInViews(config, data.sections || {});
         const { publicConfig, protected: prot } = splitDashboard(config);
+        setPublic(publicConfig);
         // Data-loss guard: a view that arrived as a redacted stub (fromStub) has no
         // real widgets in this payload — reuse the content already in the vault so
         // setting/keeping a PIN on a stub never wipes what it was protecting.
@@ -1887,12 +2185,155 @@ class Aura extends utils.Adapter {
         assignCodes(data);
         stampPinLengths(publicConfig, sections);
         stampPinCodes(publicConfig, sections);
+    }
+
+    /**
+     * The visibility half of _enforcePinVault (#1091): take the restricted sections
+     * and tabs out of `publicConfig` (in place) into `data.access`. PIN stubs inside
+     * them get the same stamps as the public ones.
+     *
+     * @param {object} publicConfig inner config, after the PIN split
+     * @param {object} data the loaded vault, changed in place
+     */
+    _splitAccessInto(publicConfig, data) {
+        const { entries, lost } = splitAccess(publicConfig, data.access || {}, { showLocked: showLockedOf(data) });
+        if (lost.length) {
+            this.log.warn(
+                `aura: ${lost.length} restricted view(s) arrived as an empty stub with no stored content — removed: ${lost.join(', ')}`,
+            );
+        }
+        for (const e of Object.values(entries)) {
+            const c = entryAsConfig(e);
+            stampPinLengths(c, data.sections || {});
+            stampPinCodes(c, data.sections || {});
+        }
+        data.access = entries;
+    }
+
+    /**
+     * Restricted views of the vault (#1091), `{}` without a vault.
+     *
+     * @returns {Record<string, any>} `data.access`
+     */
+    _accessEntries() {
+        if (!this.vault) return {};
+        try {
+            return this.vault.load().access || {};
+        } catch {
+            return {};
+        }
+    }
+
+    /**
+     * Dashboard content the vault holds — PIN views and restricted views — as one
+     * root for the server's own walks (published widgets, payback, automations,
+     * PIN users). They walk deep, so the shape only has to contain the nodes.
+     *
+     * @returns {object | null} the root, or null without a vault
+     */
+    _vaultContentRoot() {
+        if (!this.vault) return null;
+        try {
+            const data = this.vault.load();
+            return { ...(data.sections || {}), _access: data.access || {} };
+        } catch {
+            return null;
+        }
+    }
+
+    /**
+     * The MCP's write path (#1091): split the restricted views out of `layouts`
+     * before they are written, so they never reach the socket-readable state.
+     *
+     * @param {unknown[]} layouts layouts as the MCP wants to store them
+     * @returns {unknown[]} the layouts with stubs in place of restricted views
+     */
+    splitAccessLayouts(layouts) {
+        if (!this.vault || !Array.isArray(layouts)) return layouts;
+        // A copy: the caller may go on using its layouts after the write.
+        const cfg = { layouts: JSON.parse(JSON.stringify(layouts)) };
+        const data = this.vault.load();
+        if (accessModeOf(data) === 'pin') return layouts;
+        if (!needsAccessSplit(cfg, data.access || {})) return layouts;
+        this._splitAccessInto(cfg, data);
         this.vault.save(data);
-        const outValue = writeStateConfig(parsed, publicConfig, wrapped);
-        await this.setStateAsync('config.dashboard', { val: JSON.stringify(outValue), ack: true });
-        this.log.debug(
-            `aura: config.dashboard redacted — ${Object.keys(sections).length} protected view(s) held server-side`,
-        );
+        return cfg.layouts;
+    }
+
+    /**
+     * The layouts with every restricted view filled in from the vault — what the
+     * MCP reads (#1091).
+     *
+     * @param {unknown[]} layouts layouts from the state
+     * @returns {unknown[]} layouts with the stored nodes in place of the stubs
+     */
+    inflateAccessLayouts(layouts) {
+        if (!Array.isArray(layouts)) return layouts;
+        const entries = this._accessEntries();
+        if (!Object.keys(entries).length) return layouts;
+        return inflateAccess({ layouts }, entries).layouts;
+    }
+
+    /**
+     * Who asks (#1091): the ioBroker user the web extension names in X-Aura-User,
+     * believed only on a request over the local socket. Without a login — the own
+     * port, web without authentication — the viewer has no user and sees only what
+     * has no rule. The Aura admin session is checked by the security API itself.
+     *
+     * @param {import('node:http').IncomingMessage} req the request
+     * @returns {Promise<{user: string | null, groups: string[], all: boolean, stateWrite: boolean}>} the viewer
+     */
+    async _accessViewer(req) {
+        const raw = req && /** @type {any} */ (req)[VIA_IPC] ? req.headers[USER_HEADER] : undefined;
+        const user = typeof raw === 'string' ? raw.trim().replace(/^system\.user\./, '') : '';
+        if (!user) return { user: null, groups: [], all: false, stateWrite: false };
+        const p = await this._accessPrincipals();
+        const mine = p.groups.filter((g) => g.members.includes(user));
+        const groups = mine.map((g) => g.id);
+        const all = user === 'admin' || groups.includes(ADMIN_GROUP);
+        return { user, groups, all, stateWrite: all || mine.some((g) => g.stateWrite) };
+    }
+
+    /**
+     * ioBroker's users and groups, read at most every 30 s.
+     *
+     * @returns {Promise<{users: {id: string, name: string, enabled: boolean}[], groups: {id: string, name: string, members: string[], stateWrite: boolean}[]}>} users and groups, ids without prefix
+     */
+    async _accessPrincipals() {
+        const now = Date.now();
+        if (this._principalCache && now - this._principalCache.ts < 30000) return this._principalCache.value;
+        const [users, groups] = await Promise.all([
+            this.getForeignObjectsAsync('system.user.*', 'user').catch(() => ({})),
+            this.getForeignObjectsAsync('system.group.*', 'group').catch(() => ({})),
+        ]);
+        const label = (/** @type {any} */ n, /** @type {string} */ id) =>
+            (typeof n === 'string' ? n : n && (n[this._sysLanguage || 'en'] || n.en || n.de || Object.values(n)[0])) ||
+            id;
+        const value = {
+            users: Object.entries(users || {})
+                .filter(([id]) => id.startsWith('system.user.'))
+                .map(([id, o]) => {
+                    const bare = id.slice('system.user.'.length);
+                    const c = /** @type {any} */ (o && o.common) || {};
+                    return { id: bare, name: String(label(c.name, bare)), enabled: c.enabled !== false };
+                }),
+            groups: Object.entries(groups || {})
+                .filter(([id]) => id.startsWith('system.group.'))
+                .map(([id, o]) => {
+                    const bare = id.slice('system.group.'.length);
+                    const c = /** @type {any} */ (o && o.common) || {};
+                    return {
+                        id: bare,
+                        name: String(label(c.name, bare)),
+                        members: (Array.isArray(c.members) ? c.members : []).map((m) =>
+                            String(m).replace(/^system\.user\./, ''),
+                        ),
+                        stateWrite: !!(c.acl && c.acl.state && c.acl.state.write),
+                    };
+                }),
+        };
+        this._principalCache = { ts: now, value };
+        return value;
     }
 
     /**
@@ -1924,7 +2365,7 @@ class Aura extends utils.Adapter {
         }
         if (this.vault) {
             try {
-                roots.push(this.vault.load().sections || {});
+                roots.push(this._vaultContentRoot() || {});
             } catch {
                 /* vault unreadable: the sections are checked by codeUsers anyway */
             }
@@ -1963,7 +2404,16 @@ class Aura extends utils.Adapter {
     async _syncPinCodes() {
         if (!this.vault) return;
         const data = this.vault.load();
-        if (assignCodes(data)) this.vault.save(data);
+        let dirty = assignCodes(data);
+        // PIN stubs inside restricted views (#1091) live in the vault, not in the state.
+        for (const e of Object.values(data.access || {})) {
+            const before = JSON.stringify(e.node);
+            const c = entryAsConfig(e);
+            stampPinLengths(c, data.sections || {});
+            stampPinCodes(c, data.sections || {});
+            if (JSON.stringify(e.node) !== before) dirty = true;
+        }
+        if (dirty) this.vault.save(data);
         const st = await this.getStateAsync('config.dashboard');
         if (!st || st.val == null) return;
         const parsed = JSON.parse(String(st.val));
@@ -1995,7 +2445,19 @@ class Aura extends utils.Adapter {
         const parsed = JSON.parse(String(st.val));
         const { config, wrapped } = readStateConfig(parsed);
         if (!config) return false;
-        if (!restoreView(config, key, content)) return false;
+        if (!restoreView(config, key, content)) {
+            // The view may sit inside a restricted section or tab (#1091): then it is
+            // restored there, in the vault, and the state stays as it is.
+            const data = this.vault ? this.vault.load() : null;
+            for (const e of Object.values((data && data.access) || {})) {
+                if (restoreView(entryAsConfig(e), key, content)) {
+                    this.vault.save(data);
+                    this.log.info(`aura: PIN vault — ${key} restored inside a restricted view (protection removed)`);
+                    return true;
+                }
+            }
+            return false;
+        }
         const outValue = writeStateConfig(parsed, config, wrapped);
         await this.setStateAsync('config.dashboard', { val: JSON.stringify(outValue), ack: true });
         this.log.info(`aura: PIN vault — ${key} restored into config.dashboard (protection removed)`);
@@ -2206,6 +2668,24 @@ class Aura extends utils.Adapter {
     }
 
     /**
+     * Applies native.timeZone to the process (see lib/timeZone.js) and publishes the
+     * zone in effect to info.timeZone, where the timer editor compares it with the
+     * browser's zone.
+     */
+    _applyTimeZone() {
+        const res = applyTimeZone(this.config.timeZone);
+        if (res.invalid) {
+            this.log.warn(`aura: unknown time zone "${res.invalid}" in the instance settings - using ${res.tz}`);
+        }
+        const label = `${res.tz} (${formatOffset(timeZoneOffsetMin(res.tz))})`;
+        this.log.info(`aura: timers compute in ${label}${res.source === 'server' ? ', the server time zone' : ''}`);
+        this._timeZone = res.tz;
+        this.setStateAsync('info.timeZone', res.tz, true).catch(() => {
+            /* the state may not exist yet on a very old instance */
+        });
+    }
+
+    /**
      * Run the backend self-check and publish the verdict: the full report goes to
      * `info.backendCheck` (and into the config dialog on demand), every finding
      * that is not `ok` goes to the log with its hint. A misconfigured backend is
@@ -2258,7 +2738,13 @@ class Aura extends utils.Adapter {
             },
             probe: (at) => this.probeBackend(at),
             ownReact: !!reactEsmFile('/lib/esm/react-19.js'),
-            meta: { version, checkedAt: new Date().toISOString().replace('T', ' ').slice(0, 19) },
+            meta: {
+                version,
+                checkedAt: new Date().toISOString().replace('T', ' ').slice(0, 19),
+                timeZone: this._timeZone
+                    ? `${this._timeZone} (${formatOffset(timeZoneOffsetMin(this._timeZone))})`
+                    : '',
+            },
         });
 
         try {
@@ -2972,17 +3458,29 @@ class Aura extends utils.Adapter {
             }
 
             const isSecure = req.socket.encrypted === true || req.headers['x-forwarded-proto'] === 'https';
-            serveStatic(
-                pathname,
-                res,
-                req.headers.host,
-                isSecure,
-                this.config.socketUrl || '',
-                this.namespace,
-                base,
-                parsedUrl.search,
-                req.method,
-                String(req.headers['accept-encoding'] || ''),
+            const serve = (startPageName = '') =>
+                serveStatic(
+                    pathname,
+                    res,
+                    req.headers.host,
+                    isSecure,
+                    this.config.socketUrl || '',
+                    this.namespace,
+                    base,
+                    parsedUrl.search,
+                    req.method,
+                    String(req.headers['accept-encoding'] || ''),
+                    startPageName,
+                );
+            const start = pathname === '/' || pathname === '/index.html' ? startRoute(parsedUrl.search) : '';
+            if (!start) {
+                serve();
+                return;
+            }
+            // The page of an app with its own start page carries its name (#1149).
+            this.getStateAsync('config.dashboard').then(
+                (st) => serve(appName(start, st && st.val)),
+                () => serve(appName(start, null)),
             );
         };
 
@@ -3317,7 +3815,12 @@ class Aura extends utils.Adapter {
             };
         });
         try {
-            where = ipcPath(this.namespace, defaultDataRoot());
+            const dataRoot = defaultDataRoot();
+            const legacy = legacySocketPath(this.namespace, dataRoot);
+            if (legacy) {
+                removeStaleSocket(legacy);
+            }
+            where = ipcPath(this.namespace, dataRoot);
             if (!where) {
                 this.log.debug('aura: no ioBroker data directory - no local socket for the web extension');
                 return Promise.resolve(false);
@@ -3326,7 +3829,11 @@ class Aura extends utils.Adapter {
                 fs.mkdirSync(path.dirname(where), { recursive: true });
             }
             removeStaleSocket(where);
-            const ipc = http.createServer(handler);
+            // Requests over this socket come from the web extension (#1091, VIA_IPC).
+            const ipc = http.createServer((req, res) => {
+                /** @type {any} */ (req)[VIA_IPC] = true;
+                handler(req, res);
+            });
             ipc.on('upgrade', onUpgrade);
             ipc.on('error', (/** @type {NodeJS.ErrnoException} */ e) => {
                 this.log.warn(
@@ -3363,7 +3870,10 @@ class Aura extends utils.Adapter {
         const states = {};
         try {
             const parsed = JSON.parse(dashboardRaw);
-            const layouts = parsed && parsed.state && parsed.state.layouts;
+            // Restricted views (#1091) are targets too: a script may send a device there.
+            const layouts = /** @type {any[]} */ (
+                this.inflateAccessLayouts(parsed && parsed.state && parsed.state.layouts)
+            );
             if (!Array.isArray(layouts)) return states;
             for (const layout of layouts) {
                 const layoutSlug = layout && layout.slug;
@@ -5011,6 +5521,10 @@ class Aura extends utils.Adapter {
     async onReady() {
         this.log.debug('aura adapter started');
 
+        // The time zone before anything computes a date: timers, day keys and special
+        // days all use local time, and a container often runs in UTC (#1124).
+        this._applyTimeZone();
+
         // The PIN vault first: a pending "reset admin PIN" runs there, and the one
         // write below then clears its flag together with everything else.
         await this._initPinVault();
@@ -5083,6 +5597,18 @@ class Aura extends utils.Adapter {
                 name: 'Speak on every client (text, sound file, "volume;text" or JSON)',
                 type: 'string',
                 role: 'text',
+                read: true,
+                write: true,
+                def: '',
+            },
+            native: {},
+        });
+        await this.setObjectNotExistsAsync('config.automations', {
+            type: 'state',
+            common: {
+                name: 'Timers/countdowns created in the Schaltzentrale widget, without a widget on a tab (JSON)',
+                type: 'string',
+                role: 'json',
                 read: true,
                 write: true,
                 def: '',
@@ -5669,6 +6195,7 @@ class Aura extends utils.Adapter {
             if (short !== 'config.dashboard') this.subscribeStates(short);
         }
         await this._initConfigRevision();
+        await this._initInstallId();
         // Also completes the object tree of every known client (navigate.*, popup.*,
         // messages.*) and syncs the per-layout message datapoints.
         await this._syncNavigateTargets();
@@ -5747,12 +6274,22 @@ class Aura extends utils.Adapter {
         this._timerReapplyEnsured = new Map(); // widgetId → Promise<boolean>: reapply/lastRun/nextRun exist (#872, #1073)
         this._timerNextWritten = new Map(); // widgetId → nextRun value last written (#1073)
         this._timerNextSoon = new Map(); // widgetId → pending nextRun refresh after a config change
+        this._timerAdoptSoon = new Map(); // widgetId → pending take-over of running ranges after a change (#1122)
+        this._timerSkippedStarts = new Set(); // `${widgetId}:${eventId}:${ts}` range starts skipped by skipNext (#1122)
+        this._timerWatch = new Map(); // widgetId → events still watching their condition (#1107, lib/timerWatch.js)
+        this._timerWatchDps = new Map(); // widgetId → condition datapoints subscribed for them
         this._timerLastDay = this._currentDayKey();
         await this._loadAstroLocation();
         try {
             const existing = await this.getStatesAsync(`${this.namespace}.timers.*`);
             for (const [fullId, st] of Object.entries(existing || {})) {
                 if (!st) continue;
+                const watch = fullId.match(/\.timers\.([^.]+)\.watch$/);
+                if (watch) {
+                    const list = parseWatch(st.val);
+                    if (list.length) this._timerWatch.set(watch[1], list);
+                    continue;
+                }
                 this._ingestTimerState(fullId, st.val);
             }
             this.log.debug(`[timers] loaded ${this._timerState.size} timer widget(s)`);
@@ -5776,6 +6313,11 @@ class Aura extends utils.Adapter {
             await this._timerReapply(widgetId, 'adapter start').catch((e) =>
                 this.log.warn(`[timers] reapply on start failed (${widgetId}): ${e.message}`),
             );
+        }
+        // Events still waiting for their condition (#1107): subscribe again and catch up
+        // what came true while the adapter was down, if the window is still open.
+        for (const widgetId of [...this._timerWatch.keys()]) {
+            void this._timerWatchRun(widgetId);
         }
         const tickSec = Math.max(5, Math.min(600, Number(this.config.timerTickSeconds) || 30));
         this._timerTickMs = tickSec * 1000;
@@ -5810,6 +6352,11 @@ class Aura extends utils.Adapter {
             this.log.warn(`[countdowns] initial scan failed: ${e.message}`);
         }
 
+        // ── Schaltzentrale (#1096, lib/automationRegistry.js) ──────────────────
+        // Every timer and countdown with the place its widget sits, for the
+        // automation widget: automations.registry.
+        await this._initAutomationRegistry();
+
         // ── Statusübersicht: remembered hints (lib/statusLatch.js) ──────────────
         // Widgets announce the datapoints they watch through status.register; the
         // adapter subscribes them itself, so a weak battery is remembered even
@@ -5820,6 +6367,11 @@ class Aura extends utils.Adapter {
         // Lists and the Statusübersicht with publishCount write count/items/text/ts
         // to lists.<widgetId>, computed here so a report is right with no browser open.
         await this._initWidgetPublish();
+
+        // ── Amortisation (#1093, lib/paybackPublish.js) ─────────────────────────
+        // Results to payback.<widgetId>, and every new kWh valued with the price of
+        // its moment, so a dynamic tariff counts as it was.
+        await this._initPayback();
 
         // ── Dynamische Liste: periodic sync (#893, lib/autoListSync.js) ─────────
         // Searches the autolist filters in the adapter's own rhythm and writes the
@@ -5960,14 +6512,146 @@ class Aura extends utils.Adapter {
      * Parse a state value coming from one of the timers.* DPs and update the
      * in-memory schedule map. Called both during initial scan and on state changes.
      */
+    /** Schaltzentrale (#1096): automations.registry, rebuilt when config, vault or the set of keys changes. */
+    async _initAutomationRegistry() {
+        await this.extendObjectAsync('automations', {
+            type: 'folder',
+            common: { name: 'Schaltzentrale' },
+            native: {},
+        });
+        await this.extendObjectAsync('automations.registry', {
+            type: 'state',
+            common: {
+                name: 'Timers and countdowns of the dashboard (JSON)',
+                type: 'string',
+                role: 'json',
+                read: true,
+                write: false,
+                def: '',
+            },
+            native: {},
+        });
+        // Pause of all timers (#1096): pauseAll = on/off, pauseUntil = end in ms (0 = none).
+        await this.extendObjectAsync('automations.pauseAll', {
+            type: 'state',
+            common: {
+                name: 'Pause all timers',
+                desc: 'true = no timer writes; ends at pauseUntil, or when set to false',
+                type: 'boolean',
+                role: 'switch',
+                read: true,
+                write: true,
+                def: false,
+            },
+            native: {},
+        });
+        await this.extendObjectAsync('automations.pauseUntil', {
+            type: 'state',
+            common: {
+                name: 'Pause all timers until',
+                desc: 'End of the pause (ms); writing a future time pauses all timers until then. 0 = no end',
+                type: 'number',
+                role: 'value.time',
+                read: true,
+                write: true,
+                def: 0,
+            },
+            native: {},
+        });
+        await this.extendObjectAsync('automations.pauseSnapshot', {
+            type: 'state',
+            common: {
+                name: 'Scripts stopped by "pause all"',
+                desc: 'JSON list of the released scripts that were running when the pause began; started again when it ends',
+                type: 'string',
+                role: 'json',
+                read: true,
+                write: false,
+                def: '[]',
+            },
+            native: {},
+        });
+        const pauseAll = await this.getStateAsync('automations.pauseAll').catch(() => null);
+        const pauseUntil = await this.getStateAsync('automations.pauseUntil').catch(() => null);
+        this._automationPause = {
+            active: pauseAll?.val === true,
+            until: pauseAll?.val === true ? toTs(pauseUntil?.val) : 0,
+        };
+        this.subscribeStates('automations.pauseAll');
+        this.subscribeStates('automations.pauseUntil');
+        this.subscribeStates('config.automations');
+        this._automationRegistry = createAutomationRegistry({
+            readConfig: async () => {
+                const [dashboard, groupDefs, popupConfig, automations] = await Promise.all(
+                    ['config.dashboard', 'config.group-defs', 'config.popup-config', 'config.automations'].map(
+                        async (id) => {
+                            const st = await this.getStateAsync(id);
+                            return st ? st.val : null;
+                        },
+                    ),
+                );
+                return { dashboard, groupDefs, popupConfig, automations };
+            },
+            scriptNames: async (ids) => {
+                const names = new Map();
+                for (const id of ids) {
+                    /** @type {any} */
+                    const obj = await this.getForeignObjectAsync(id).catch(() => null);
+                    if (!obj || obj.type !== 'script') continue;
+                    const n = obj.common && obj.common.name;
+                    const label = typeof n === 'string' ? n : n && (n.de || n.en || Object.values(n)[0]);
+                    names.set(id, label || id.split('.').pop());
+                }
+                return names;
+            },
+            live: () => {
+                const timers = new Map();
+                for (const [key, entry] of this._timerState || []) {
+                    if (entry && entry.payload) timers.set(key, entry.payload);
+                }
+                const countdowns = new Map();
+                for (const key of this._countdowns ? this._countdowns.keys() : []) {
+                    countdowns.set(key, this._countdowns.config(key) || {});
+                }
+                return { timers, countdowns };
+            },
+            vault: () => this._vaultContentRoot(),
+            rooms: async () => {
+                const enums = (await this.getForeignObjectsAsync('enum.rooms.*', 'enum')) || {};
+                const members = new Map();
+                for (const [id, obj] of Object.entries(enums)) {
+                    const name = obj && obj.common && obj.common.name;
+                    const label =
+                        (typeof name === 'string' ? name : name && (name.de || name.en || Object.values(name)[0])) ||
+                        id.split('.').pop();
+                    for (const m of (obj && obj.common && obj.common.members) || []) {
+                        if (!members.has(m)) members.set(m, []);
+                        members.get(m).push(label);
+                    }
+                }
+                return members;
+            },
+            write: async (val) => {
+                await this.setStateAsync('automations.registry', { val, ack: true });
+            },
+            timers: adapterTimers(this),
+            log: this.log,
+        });
+        this._automationRegistry.schedule(0);
+    }
+
     _ingestTimerState(fullId, val) {
         // fullId: aura.<inst>.timers.<widgetId>.{config|enabled}
-        const m = fullId.match(/^.+\.timers\.([^.]+)\.(config|enabled)$/);
+        const m = fullId.match(/^.+\.timers\.([^.]+)\.(config|enabled|pausedUntil|skipNext)$/);
         if (!m) return;
         const widgetId = m[1];
         const kind = m[2];
         const entry = this._timerState.get(widgetId) || { enabled: true, payload: null };
-        if (kind === 'enabled') {
+        if (kind === 'pausedUntil') {
+            entry.pausedUntil = toTs(val);
+        } else if (kind === 'skipNext') {
+            entry.skip = parseSkip(val);
+        } else if (kind === 'enabled') {
             entry.enabled = val === true || val === 'true' || val === 1 || val === '1';
         } else if (kind === 'config') {
             if (val == null || val === '') {
@@ -5986,8 +6670,10 @@ class Aura extends utils.Adapter {
             // explicit save via the renameTimer onMessage handler.
             if (entry.payload) void this._ensureTimerReapplyObject(widgetId, entry.payload.title);
         }
-        // Switched off or emptied: staggered writes still pending must not land (#974).
-        if (!entry.enabled || !entry.payload) this._staggerWriter?.cancel(`timer:${widgetId}`);
+        // Switched off, emptied or paused: staggered writes still pending must not land (#974, #1096).
+        if (!entry.enabled || !entry.payload || this._timerPauseEnd(entry, Date.now())) {
+            this._staggerWriter?.cancel(`timer:${widgetId}`);
+        }
         this._timerState.set(widgetId, entry);
         this._timerScheduleNextRefresh(widgetId);
     }
@@ -6012,6 +6698,86 @@ class Aura extends utils.Adapter {
     }
 
     /**
+     * Take over running ranges after a change (#1122), debounced like the nextRun
+     * refresh: the widget republishes its config on every edit.
+     */
+    _timerScheduleAdopt(widgetId) {
+        if (!this._timerAdoptSoon) return;
+        const timers = adapterTimers(this);
+        timers.clearTimeout(this._timerAdoptSoon.get(widgetId));
+        this._timerAdoptSoon.set(
+            widgetId,
+            timers.setTimeout(() => {
+                this._timerAdoptSoon.delete(widgetId);
+                this._timerAdoptRunningRanges(widgetId).catch((e) =>
+                    this.log.warn(`[timers] running range not taken over (${widgetId}): ${e.message}`),
+                );
+            }, 1500),
+        );
+    }
+
+    /**
+     * A range that follows its condition (#1107) and runs right now, but nobody follows
+     * it: the event was created or edited after its start, or the timer was switched
+     * on during it (#1122). The scheduler only acts on a start inside its tick window,
+     * so such a range used to wait for its next start — "sunset to sunrise" created at
+     * 18:00 did nothing until the next evening. It now follows from here, as if its
+     * start had found the condition not met: met now = switched on, else nothing written.
+     * A start left out with "skip next write" stays left out.
+     *
+     * An event edited while its target was on keeps that: a condition that has stopped
+     * holding meanwhile still switches it back (#1134).
+     *
+     * @param {string} widgetId the timer
+     * @param {boolean} [oneWayOnly] only events that never switch back (#1134): they watch
+     *   whenever their range runs, also after a restart, a pause or a holiday value
+     */
+    async _timerAdoptRunningRanges(widgetId, oneWayOnly = false) {
+        const entry = this._timerState.get(widgetId);
+        const payload = entry?.payload;
+        if (!entry || !entry.enabled || !payload || !Array.isArray(payload.events)) return;
+        const nowMs = Date.now();
+        if (this._timerPauseEnd(entry, nowMs)) return;
+        if (!timerHasWork(payload, this._timerTargets(payload))) return;
+        const holidays = await this._resolveSpecialDays(payload.holidaysDp);
+        const vacation = await this._resolveSpecialDays(payload.vacationDp);
+        const exc = activeException(payload, holidays, vacation, this._currentDayKey(new Date(nowMs)));
+        if (oneWayOnly && exc) return;
+        const astroAt = this._timerAstroAt();
+        const has = (ev) => auraShared.timerEventHasConditions(ev, payload);
+        let adopted = 0;
+        for (const ev of payload.events) {
+            if (!ev || !ev.enabled || !ev.trigger) continue;
+            if (ev.trigger.kind !== 'range' && ev.trigger.kind !== 'dailyRange') continue;
+            if (suppressedByException(ev, exc)) continue;
+            if (watchMode(ev, has(ev)) !== 'follow') continue;
+            const oneWay = isOneWay(ev, has(ev));
+            if (oneWayOnly && !oneWay) continue;
+            const known = this._timerWatchList(widgetId).find((w) => w.eventId === ev.id);
+            if (known && watchEvent(known, payload, has)) continue;
+            // The event's own last write: its start (range running) or its end (range over).
+            const last = lastDueWrite({ ...payload, events: [ev] }, new Date(nowMs), holidays, vacation, astroAt);
+            if (!last || last.invert) continue;
+            const toTs = rangeEndAfter(ev, last.ts, astroAt);
+            if (!(toTs > nowMs)) continue;
+            if (this._timerSkippedStarts?.has(`${widgetId}:${ev.id}:${last.ts}`)) continue;
+            this.log.debug(
+                `[timers] ${payload.title || widgetId}: ${ev.label || ev.id} — range running, follows its condition from now`,
+            );
+            const wasOn = !oneWay && known?.mode === 'follow' && known.on === true && !known.oneWay;
+            await this._timerWatchQueue(() =>
+                this._timerWatchAdd(widgetId, ev, 'follow', last.ts, toTs, {
+                    on: wasOn,
+                    ...(wasOn ? { announced: true } : {}),
+                    ...(oneWay ? { oneWay: true } : {}),
+                }),
+            );
+            adopted++;
+        }
+        if (adopted) await this._timerWatchRun(widgetId);
+    }
+
+    /**
      * timers.<id>.nextRun (#1073): the next write the scheduler will make, as JSON
      * { ts, eventId, label, value, source }, '' when nothing is planned. Written
      * only when it changes; holidays/vacation are passed in by the tick.
@@ -6025,8 +6791,13 @@ class Aura extends utils.Adapter {
             if (timerHasWork(payload, targets)) {
                 const hol = holidays ?? (await this._resolveSpecialDays(payload.holidaysDp));
                 const vac = vacation ?? (await this._resolveSpecialDays(payload.vacationDp));
-                const next = nextDueWrite(payload, new Date(), hol, vac, (event, date, offsetMin) =>
-                    this._computeAstroDate(event, date, offsetMin),
+                const astro = (event, date, offsetMin) => this._computeAstroDate(event, date, offsetMin);
+                // Paused: the first write after the pause; a skipped write is left out (#1096).
+                const next = nextWithPause(
+                    (from) => nextDueWrite(this._timerPlanned(payload), from, hol, vac, astro),
+                    new Date(),
+                    this._timerPauseEnd(entry, Date.now()),
+                    entry.skip,
                 );
                 if (next) {
                     json = JSON.stringify({
@@ -6036,8 +6807,12 @@ class Aura extends utils.Adapter {
                             next.source === 'exception'
                                 ? this._exceptionLabel(next.exceptionKind)
                                 : next.ev?.label || null,
-                        value: targets.length ? this._timerWriteValue(next.baseValue, next.invert) : null,
+                        value: targets.length ? this._timerWriteValue(payload, next.baseValue, next.invert) : null,
                         source: next.source,
+                        // Only decided at the moment: "(only if …)" in the widget (#1107).
+                        ...(next.source === 'event' && auraShared.timerEventHasConditions(next.ev, payload)
+                            ? { conditional: true }
+                            : {}),
                     });
                 }
             }
@@ -6049,11 +6824,29 @@ class Aura extends utils.Adapter {
         await this.setStateAsync(`timers.${widgetId}.nextRun`, json, true);
     }
 
-    /** The value a write puts on the targets — the end of a range writes the opposite (see _timerTickWidget). */
-    _timerWriteValue(baseValue, invert) {
+    /**
+     * The value a write puts on the main target. The end of a range writes the admin's
+     * "off" value (#1135; the "on" value when the range itself wrote "off"), without one
+     * the opposite: true → false, 42 → 0, text → ''.
+     */
+    _timerWriteValue(payload, baseValue, invert) {
         const v = this._parseValue(baseValue);
         if (!invert) return v;
+        const { on, off, ownOff } = this._timerOnOff(payload);
+        if (ownOff) return v === off && v !== on ? on : off;
+        return this._timerOpposite(v);
+    }
+
+    _timerOpposite(v) {
         return typeof v === 'boolean' ? !v : typeof v === 'number' ? 0 : '';
+    }
+
+    /** The main target's "on" and "off" value (#1135): value / offValue, off defaults to the opposite. */
+    _timerOnOff(payload) {
+        const set = (raw) => typeof raw === 'string' && raw.trim() !== '';
+        const on = this._parseValue(set(payload?.value) ? payload.value : 'true');
+        const ownOff = set(payload?.offValue);
+        return { on, off: ownOff ? this._parseValue(payload.offValue) : this._timerOpposite(on), ownOff };
     }
 
     /** timers.<id>.lastRun (#1073): what the scheduler wrote last, JSON { ts, eventId, label, value, source }. */
@@ -6076,7 +6869,7 @@ class Aura extends utils.Adapter {
         await this.extendObjectAsync(base, { common: { name: want } });
         await this.extendObjectAsync(`${base}.config`, { common: { name: `${want} — config` } });
         await this.extendObjectAsync(`${base}.enabled`, { common: { name: `${want} — enabled` } });
-        for (const sub of ['reapply', 'lastRun', 'nextRun']) {
+        for (const sub of ['reapply', 'lastRun', 'lastSkip', 'nextRun', 'watch']) {
             if (await this.getObjectAsync(`${base}.${sub}`)) {
                 await this.extendObjectAsync(`${base}.${sub}`, { common: { name: `${want} — ${sub}` } });
             }
@@ -6161,6 +6954,11 @@ class Aura extends utils.Adapter {
         return new Date(base.getTime() + (Number(offsetMin) || 0) * 60000);
     }
 
+    /** The astro resolver the pure timer modules take: (event, date, offsetMin) → Date | null. */
+    _timerAstroAt() {
+        return (event, date, offsetMin) => this._computeAstroDate(event, date, offsetMin);
+    }
+
     async _filterPasses(ev, date, holidays, vacation) {
         return timerFilterPasses(ev, date, holidays, vacation);
     }
@@ -6173,12 +6971,17 @@ class Aura extends utils.Adapter {
 
     /**
      * The timer's targets with their delay after the trigger (#974): targetDp at 0,
-     * extraTargetDps[i] at extraTargetDelays[i] ms. Same order and dedupe as _timerTargets.
+     * extraTargetDps[i] at extraTargetDelays[i] ms, with its own values from
+     * extraTargetValues[i] (#1135). Same order and dedupe as _timerTargets.
      */
     _timerTargetItems(payload) {
         const extras = Array.isArray(payload.extraTargetDps) ? payload.extraTargetDps : [];
         const delays = Array.isArray(payload.extraTargetDelays) ? payload.extraTargetDelays : [];
-        const all = [{ id: payload.targetDp, delayMs: 0 }, ...extras.map((id, i) => ({ id, delayMs: delays[i] }))];
+        const values = Array.isArray(payload.extraTargetValues) ? payload.extraTargetValues : [];
+        const all = [
+            { id: payload.targetDp, delayMs: 0, own: null },
+            ...extras.map((id, i) => ({ id, delayMs: delays[i], own: values[i], extraIndex: i })),
+        ];
         const seen = new Set();
         const out = [];
         for (const it of all) {
@@ -6186,9 +6989,22 @@ class Aura extends utils.Adapter {
             const id = it.id.trim();
             if (seen.has(id)) continue;
             seen.add(id);
-            out.push({ id, delayMs: clampDelay(it.delayMs) });
+            out.push({ id, delayMs: clampDelay(it.delayMs), own: it.own, extraIndex: it.extraIndex });
         }
         return out;
+    }
+
+    /**
+     * What a further target gets when the main target gets `val` (#1135): its own "off"
+     * value when that is the main target's off value or false / 0 / '', its own "on" value
+     * for anything else; without one the same value. Mirrored in
+     * src-vis/utils/timerValue.ts (extraTargetValue).
+     */
+    _timerTargetValue(payload, own, val) {
+        const { on, off } = this._timerOnOff(payload);
+        const isOff = val !== on && (val === off || val === false || val === 0 || val === '');
+        const raw = isOff ? own?.off : own?.on;
+        return typeof raw === 'string' && raw.trim() !== '' ? this._parseValue(raw) : val;
     }
 
     /** Shared engine for delayed writes (#974) — timer targets and staggered group actions. */
@@ -6209,11 +7025,22 @@ class Aura extends utils.Adapter {
     async _writeTarget(widgetId, payload, baseValue, ev, override, source = 'event') {
         const val = override !== undefined ? override : this._parseValue(baseValue);
         const name = ev.label || ev.id;
-        const items = this._timerTargetItems(payload).map((it) => ({ ...it, val }));
-        const write = async (id) => {
+        // The chosen list entry may name a value per further target (#1135). Not when switching
+        // back (override): that always writes the on/off columns.
+        const chosen = override === undefined ? eventValueChoice(ev, payload)?.extraValues : null;
+        const items = this._timerTargetItems(payload).map(({ id, delayMs, own, extraIndex }) => {
+            const raw = extraIndex === undefined ? undefined : chosen?.[extraIndex];
+            const hasRaw = typeof raw === 'string' && raw.trim() !== '';
+            return {
+                id,
+                delayMs,
+                val: hasRaw ? this._parseValue(raw) : this._timerTargetValue(payload, own, val),
+            };
+        });
+        const write = async (id, targetVal) => {
             try {
-                await this.setForeignStateAsync(id, val, false);
-                this.log.info(`[timers] fired ${name}: ${id} ← ${JSON.stringify(val)}`);
+                await this.setForeignStateAsync(id, targetVal, false);
+                this.log.debug(`[timers] fired ${name}: ${id} ← ${JSON.stringify(targetVal)}`);
             } catch (e) {
                 this.log.warn(`[timers] write failed (${id}): ${e.message}`);
             }
@@ -6272,7 +7099,7 @@ class Aura extends utils.Adapter {
             return;
         }
         if (!(await this._writeLastDue(widgetId, payload, now, holidays, vacation, 'restore'))) {
-            this.log.info(`[timers] ${this._exceptionLabel(prev.split(':')[0])} ended — no regular event to restore`);
+            this.log.debug(`[timers] ${this._exceptionLabel(prev.split(':')[0])} ended — no regular event to restore`);
         }
     }
 
@@ -6282,13 +7109,325 @@ class Aura extends utils.Adapter {
 
     /** Write what the regular schedule wrote last (see lastDueWrite); false when nothing is due. */
     async _writeLastDue(widgetId, payload, now, holidays, vacation, source) {
-        const last = lastDueWrite(payload, now, holidays, vacation, (event, date, offsetMin) =>
+        const last = lastDueWrite(this._timerPlanned(payload), now, holidays, vacation, (event, date, offsetMin) =>
             this._computeAstroDate(event, date, offsetMin),
         );
         if (!last) return false;
-        const override = last.invert ? this._timerWriteValue(last.baseValue, true) : undefined;
+        // Conditions (#1107): an event whose condition does not hold now writes nothing —
+        // no stepping back to an older event. The end of a range has no own condition.
+        if (!last.invert) {
+            const check = await this._timerConditionCheck(payload, last.ev);
+            // A range that follows its condition: inside the range the condition decides
+            // between start and end value, and the range keeps following it from here.
+            const toTs = rangeEndAfter(last.ev, last.ts, this._timerAstroAt());
+            if (
+                watchMode(last.ev, auraShared.timerEventHasConditions(last.ev, payload)) === 'follow' &&
+                toTs > now.getTime()
+            ) {
+                await this._timerWatchQueue(() =>
+                    this._timerWatchAdd(widgetId, last.ev, 'follow', last.ts, toTs, {
+                        on: check.met,
+                        announced: true,
+                    }),
+                );
+                if (!check.met) {
+                    this.log.info(
+                        `[timers] ${payload.title || widgetId} (${source}): ${last.ev.label || last.ev.id} — ${this._timerConditionReason(check)}, end value written`,
+                    );
+                    await this._writeTarget(
+                        widgetId,
+                        payload,
+                        last.baseValue,
+                        last.ev,
+                        this._timerWriteValue(payload, last.baseValue, true),
+                        source,
+                    );
+                    return true;
+                }
+            } else if (!check.met) {
+                this.log.info(
+                    `[timers] ${payload.title || widgetId} (${source}): ${last.ev.label || last.ev.id} not written — ${this._timerConditionReason(check)}`,
+                );
+                return true;
+            }
+        }
+        const override = last.invert ? this._timerWriteValue(payload, last.baseValue, true) : undefined;
         await this._writeTarget(widgetId, payload, last.baseValue, last.ev, override, source);
         return true;
+    }
+
+    /**
+     * Conditions of a timer event (#1107), read fresh at the moment of the event.
+     * A datapoint that does not exist or has no value reads as null, which makes its
+     * clause fail — when in doubt the event does not switch.
+     *
+     * @returns {Promise<{met: boolean, missing: string[]}>} verdict and the datapoints without a value
+     */
+    async _timerConditionCheck(payload, ev) {
+        const clauses = auraShared.timerEventClauses(ev, payload);
+        if (!clauses.length) return { met: true, missing: [] };
+        const values = new Map();
+        const changedAt = new Map(); // last change per datapoint, for unchangedFor / changedWithin (#1134)
+        const missing = [];
+        for (const id of auraShared.timerConditionDps(clauses)) {
+            let val = null;
+            try {
+                const st = await this.getForeignStateAsync(id);
+                val = st ? st.val : null;
+                if (st && Number.isFinite(st.lc)) changedAt.set(id, st.lc);
+            } catch {
+                val = null;
+            }
+            if (val === null || val === undefined) missing.push(id);
+            values.set(id, val ?? null);
+        }
+        return { met: auraShared.timerConditionsMet(ev, payload, values, changedAt, Date.now()), missing };
+    }
+
+    /** Log text of an unmet condition. */
+    _timerConditionReason(check) {
+        return check.missing.length ? `condition not met (no value: ${check.missing.join(', ')})` : 'condition not met';
+    }
+
+    /** timers.<id>.lastSkip (#1107): the event left out last because its condition did not hold, JSON { ts, eventId, label, source: 'skipped' }. */
+    async _timerSetLastSkip(widgetId, info) {
+        try {
+            const title = this._timerState.get(widgetId)?.payload?.title;
+            if (!(await this._ensureTimerReapplyObject(widgetId, title))) return;
+            await this.setStateAsync(`timers.${widgetId}.lastSkip`, JSON.stringify(info), true);
+        } catch (e) {
+            this.log.debug(`[timers] lastSkip write failed (${widgetId}): ${e.message}`);
+        }
+    }
+
+    /**
+     * Whether the start of this range was left out for its condition (#1107) — then its
+     * end is left out too, or it would switch off what someone switched on by hand.
+     * Read from lastSkip, so it holds across an adapter restart.
+     */
+    async _timerRangeStartSkipped(widgetId, ev, fromTs) {
+        if (!Number.isFinite(fromTs)) return false;
+        try {
+            const st = await this.getStateAsync(`timers.${widgetId}.lastSkip`);
+            const info = st && st.val ? JSON.parse(String(st.val)) : null;
+            // A start caught up later (#1107) is a start like any other: its end switches back.
+            return !!info && info.eventId === ev.id && Number(info.ts) === fromTs && !info.caughtUp;
+        } catch {
+            return false;
+        }
+    }
+
+    // ── Conditions watched after the event (#1107, lib/timerWatch.js) ──────────
+    // catch-up: an event skipped for its condition waits for it within a window.
+    // follow: a range switches off when its condition stops holding, on when it holds again.
+    // Entries live in this._timerWatch and timers.<id>.watch (survives a restart); every
+    // change goes through _timerWatchQueue, so a condition change and the tick never
+    // edit the same list at once.
+
+    /** Run fn after every watch change queued before it; resolves with its result. */
+    _timerWatchQueue(fn) {
+        const p = (this._timerWatchChain || Promise.resolve()).then(() => fn());
+        this._timerWatchChain = p.catch((e) => this.log.warn(`[timers] condition watch failed: ${e.message}`));
+        return p;
+    }
+
+    /** Check the waiting events of a timer — on a change of a condition datapoint and on every tick. */
+    _timerWatchRun(widgetId) {
+        return this._timerWatchQueue(() => this._timerWatchCheck(widgetId)).catch(() => {});
+    }
+
+    _timerWatchList(widgetId) {
+        return this._timerWatch?.get(widgetId) || [];
+    }
+
+    /** Store the entries of a timer (memory and timers.<id>.watch) and fit the subscriptions. */
+    async _timerWatchSet(widgetId, list) {
+        if (!this._timerWatch) this._timerWatch = new Map();
+        const before = JSON.stringify(this._timerWatchList(widgetId));
+        if (list.length) this._timerWatch.set(widgetId, list);
+        else this._timerWatch.delete(widgetId);
+        if (before !== JSON.stringify(list) && this._timerState.has(widgetId)) {
+            const title = this._timerState.get(widgetId)?.payload?.title;
+            if (await this._ensureTimerReapplyObject(widgetId, title)) {
+                await this.setStateAsync(
+                    `timers.${widgetId}.watch`,
+                    list.length ? JSON.stringify(list) : '',
+                    true,
+                ).catch((e) => this.log.debug(`[timers] watch write failed (${widgetId}): ${e.message}`));
+            }
+        }
+        await this._timerWatchSubscribe(widgetId);
+    }
+
+    /** Subscribe exactly the condition datapoints the timer's entries read. */
+    async _timerWatchSubscribe(widgetId) {
+        if (!this._timerWatchDps) this._timerWatchDps = new Map();
+        const payload = this._timerState.get(widgetId)?.payload;
+        const want = new Set();
+        for (const w of this._timerWatchList(widgetId)) {
+            const ev = Array.isArray(payload?.events) ? payload.events.find((e) => e && e.id === w.eventId) : null;
+            if (!ev) continue;
+            for (const id of auraShared.timerConditionDps(auraShared.timerEventClauses(ev, payload))) want.add(id);
+        }
+        const have = this._timerWatchDps.get(widgetId) || new Set();
+        const owner = `timer:${widgetId}`;
+        for (const id of want) {
+            if (!have.has(id)) await this._foreignSub(id, owner).catch(() => {});
+        }
+        for (const id of have) {
+            if (!want.has(id)) await this._foreignUnsub(id, owner).catch(() => {});
+        }
+        if (want.size) this._timerWatchDps.set(widgetId, want);
+        else this._timerWatchDps.delete(widgetId);
+    }
+
+    /** Start watching an event; an older entry of the same event is replaced. Call inside _timerWatchQueue. */
+    async _timerWatchAdd(widgetId, ev, mode, dueTs, untilTs, extra = {}) {
+        const list = this._timerWatchList(widgetId).filter((w) => w.eventId !== ev.id);
+        list.push({ eventId: ev.id, sig: triggerSig(ev), mode, dueTs, untilTs, ...extra });
+        await this._timerWatchSet(widgetId, list);
+    }
+
+    /**
+     * An entry ends: lastSkip loses its "waiting until", a caught-up start is marked
+     * (its range end then switches back), and a one-shot event that will not run any
+     * more is used up.
+     */
+    async _timerWatchEnded(widgetId, w, { caughtUpTs = 0, useUp = false } = {}) {
+        try {
+            const st = await this.getStateAsync(`timers.${widgetId}.lastSkip`);
+            const info = st && st.val ? JSON.parse(String(st.val)) : null;
+            if (info && info.eventId === w.eventId && Number(info.ts) === w.dueTs && (info.waitUntil || caughtUpTs)) {
+                const { waitUntil: _gone, ...rest } = info;
+                await this._timerSetLastSkip(widgetId, caughtUpTs ? { ...rest, caughtUp: caughtUpTs } : rest);
+            }
+        } catch {
+            // lastSkip unreadable: nothing to tidy
+        }
+        if (useUp && w.mode === 'catchUp') {
+            const ev = this._timerState.get(widgetId)?.payload?.events?.find((e) => e && e.id === w.eventId);
+            if (ev?.trigger?.kind === 'once') await this._disableOnceEvent(widgetId, w.eventId);
+        }
+    }
+
+    /** Stop every entry of a timer — switched off, paused, an exception began. Call inside _timerWatchQueue. */
+    async _timerWatchClear(widgetId, why) {
+        const list = this._timerWatchList(widgetId);
+        if (!list.length) return;
+        const name = this._timerState.get(widgetId)?.payload?.title || widgetId;
+        this.log.debug(`[timers] ${name}: stopped watching conditions — ${why}`);
+        for (const w of list) await this._timerWatchEnded(widgetId, w, { useUp: true });
+        await this._timerWatchSet(widgetId, []);
+    }
+
+    /** Take an event's follow entry off the list (its range ended); returns it. Call inside _timerWatchQueue. */
+    async _timerWatchTake(widgetId, ev) {
+        const sig = triggerSig(ev);
+        const list = this._timerWatchList(widgetId);
+        const hit = list.find((w) => w.eventId === ev.id && w.sig === sig && w.mode === 'follow');
+        if (hit) {
+            await this._timerWatchEnded(widgetId, hit);
+            await this._timerWatchSet(
+                widgetId,
+                list.filter((w) => w !== hit),
+            );
+        }
+        return hit || null;
+    }
+
+    /**
+     * The payload without the events that never switch back (#1134): they write when their
+     * condition comes true, not at a planned moment — so they are no "next" write, end no
+     * catch-up window and leave nothing to re-apply (their range end would write the opposite).
+     */
+    _timerPlanned(payload) {
+        if (!payload || !Array.isArray(payload.events)) return payload;
+        const oneWay = (ev) => isOneWay(ev, auraShared.timerEventHasConditions(ev, payload));
+        return payload.events.some(oneWay)
+            ? { ...payload, events: payload.events.filter((ev) => !oneWay(ev)) }
+            : payload;
+    }
+
+    /** The timer's next planned write after ts — the latest end of a catch-up window. */
+    _timerNextWriteAfter(payload, ts, holidays, vacation) {
+        const next = nextDueWrite(
+            this._timerPlanned(payload),
+            new Date(ts),
+            holidays,
+            vacation,
+            (event, date, offsetMin) => this._computeAstroDate(event, date, offsetMin),
+        );
+        return next ? next.ts : null;
+    }
+
+    /** Read the conditions of every watching event of a timer and switch where they say so. Call inside _timerWatchQueue. */
+    async _timerWatchCheck(widgetId) {
+        const list = this._timerWatchList(widgetId);
+        if (!list.length) return;
+        const entry = this._timerState.get(widgetId);
+        const payload = entry?.payload;
+        const nowMs = Date.now();
+        if (!entry || !payload || !Array.isArray(payload.events)) {
+            await this._timerWatchSet(widgetId, []);
+            return;
+        }
+        if (!entry.enabled) return this._timerWatchClear(widgetId, 'timer switched off');
+        if (this._timerPauseEnd(entry, nowMs)) return this._timerWatchClear(widgetId, 'timer paused');
+        const holidays = await this._resolveSpecialDays(payload.holidaysDp);
+        const vacation = await this._resolveSpecialDays(payload.vacationDp);
+        if (activeException(payload, holidays, vacation, this._currentDayKey(new Date(nowMs)))) {
+            return this._timerWatchClear(widgetId, 'holiday / vacation value active');
+        }
+        const has = (ev) => auraShared.timerEventHasConditions(ev, payload);
+        const keep = [];
+        let wrote = false;
+        for (const w of list) {
+            const ev = watchEvent(w, payload, has);
+            if (!ev && w.on && !w.oneWay && this._timerAdoptSoon?.has(widgetId)) {
+                // Just edited while on: the take-over in a moment needs to know (#1134).
+                keep.push(w);
+                continue;
+            }
+            if (!ev) {
+                // Edited, switched off or deleted: the waiting ends, nothing is written.
+                await this._timerWatchEnded(widgetId, w);
+                continue;
+            }
+            const name = `${payload.title || widgetId}: ${ev.label || ev.id}`;
+            const check =
+                nowMs < w.untilTs ? await this._timerConditionCheck(payload, ev) : { met: false, missing: [] };
+            const step = watchStep(w, check.met, nowMs, followOffDelayMs(ev));
+            const baseValue = eventBaseValue(ev, payload);
+            if (step.write === 'start') {
+                const source = w.mode === 'catchUp' ? 'catch-up' : 'condition';
+                this.log.debug(`[timers] ${name} ${w.mode === 'catchUp' ? 'caught up' : 'on again'} — condition met`);
+                await this._writeTarget(widgetId, payload, baseValue, ev, undefined, source);
+                // The event happens for the first time now: its announcement goes with it (#918).
+                if (!w.announced) {
+                    const plan = timerEventAnnouncement(payload, ev);
+                    if (plan) await this._announceTemplate(plan, `[timers] ${ev.label || ev.id}`);
+                }
+                await this._timerWatchEnded(widgetId, w, { caughtUpTs: Date.now(), useUp: w.mode === 'catchUp' });
+                wrote = true;
+            } else if (step.write === 'end') {
+                this.log.debug(`[timers] ${name} switched back — ${this._timerConditionReason(check)}`);
+                await this._writeTarget(
+                    widgetId,
+                    payload,
+                    baseValue,
+                    ev,
+                    this._timerWriteValue(payload, baseValue, true),
+                    'condition',
+                );
+                wrote = true;
+            } else if (step.expired) {
+                if (w.mode === 'catchUp') this.log.debug(`[timers] ${name} not caught up — window over`);
+                await this._timerWatchEnded(widgetId, w, { useUp: true });
+            }
+            if (step.keep) keep.push(step.write === 'start' ? { ...step.entry, announced: true } : step.entry);
+        }
+        await this._timerWatchSet(widgetId, keep);
+        if (wrote) this._timerScheduleNextRefresh(widgetId);
     }
 
     /**
@@ -6301,11 +7440,11 @@ class Aura extends utils.Adapter {
         const payload = entry?.payload;
         const name = payload?.title || widgetId;
         if (!payload || !Array.isArray(payload.events)) {
-            this.log.info(`[timers] reapply ${name} (${reason}): no schedule`);
+            this.log.debug(`[timers] reapply ${name} (${reason}): no schedule`);
             return;
         }
         if (!entry.enabled) {
-            this.log.info(`[timers] reapply ${name} (${reason}): timer is switched off`);
+            this.log.debug(`[timers] reapply ${name} (${reason}): timer is switched off`);
             return;
         }
         if (this._timerTargets(payload).length === 0) return;
@@ -6315,7 +7454,7 @@ class Aura extends utils.Adapter {
         const exc = activeException(payload, holidays, vacation, this._currentDayKey(now));
         // The next tick must not write the same exception (or the same restore) again.
         this._timerException.set(widgetId, exc ? `${exc.kind}:${exc.value}` : null);
-        this.log.info(`[timers] reapply ${name} (${reason})`);
+        this.log.debug(`[timers] reapply ${name} (${reason})`);
         if (exc) {
             await this._writeTarget(
                 widgetId,
@@ -6328,7 +7467,7 @@ class Aura extends utils.Adapter {
             return;
         }
         if (!(await this._writeLastDue(widgetId, payload, now, holidays, vacation, 'reapply'))) {
-            this.log.info(`[timers] reapply ${name}: no regular event due in the last days`);
+            this.log.debug(`[timers] reapply ${name}: no regular event due in the last days`);
         }
     }
 
@@ -6375,9 +7514,50 @@ class Aura extends utils.Adapter {
                     json('lastRun', 'Last write of the schedule: { ts, eventId, label, value, source }'),
                 );
                 await this.setObjectNotExistsAsync(
+                    `timers.${widgetId}.lastSkip`,
+                    json(
+                        'lastSkip',
+                        "Last event left out because its condition did not hold: { ts, eventId, label, source, waitUntil? }, '' when none",
+                    ),
+                );
+                await this.setObjectNotExistsAsync(
+                    `timers.${widgetId}.watch`,
+                    json(
+                        'watch',
+                        "Events watching their condition after the moment (catch-up, follow): adapter bookkeeping, '' when none",
+                    ),
+                );
+                await this.setObjectNotExistsAsync(
                     `timers.${widgetId}.nextRun`,
                     json('nextRun', "Next planned write: { ts, eventId, label, value, source }, '' when none"),
                 );
+                // Schaltzentrale (#1096): pause until a time, leave out one planned write.
+                await this.setObjectNotExistsAsync(`timers.${widgetId}.pausedUntil`, {
+                    type: 'state',
+                    common: {
+                        name: `${name} — pausedUntil`,
+                        desc: 'No writes until this time (ms); 0 = not paused. Ends by itself.',
+                        type: 'number',
+                        role: 'value.time',
+                        read: true,
+                        write: true,
+                        def: 0,
+                    },
+                    native: {},
+                });
+                await this.setObjectNotExistsAsync(`timers.${widgetId}.skipNext`, {
+                    type: 'state',
+                    common: {
+                        name: `${name} — skipNext`,
+                        desc: "Planned write to leave out, { eventId, ts, source } as in nextRun; '' = none",
+                        type: 'string',
+                        role: 'json',
+                        read: true,
+                        write: true,
+                        def: '',
+                    },
+                    native: {},
+                });
                 return true;
             } catch (e) {
                 this._timerReapplyEnsured?.delete(widgetId);
@@ -6395,6 +7575,10 @@ class Aura extends utils.Adapter {
         if (dayKey !== this._timerLastDay) {
             this._timerFired.clear();
             this._timerLastDay = dayKey;
+            // Kept across midnight — a range runs into the next day — but not for ever.
+            for (const k of this._timerSkippedStarts || []) {
+                if (Number(k.split(':').pop()) < now.getTime() - 8 * 86400000) this._timerSkippedStarts.delete(k);
+            }
         }
         // The window starts where the previous tick ended: setInterval drifts a few ms
         // per tick (more under load), and a fixed now - tick window left those ms
@@ -6407,9 +7591,16 @@ class Aura extends utils.Adapter {
             : nowMs - this._timerTickMs;
         this._timerWindowEnd = nowMs;
 
+        // The global pause ran out (#1096): every timer writes again.
+        if (globalPauseExpired(this._automationPause, nowMs)) {
+            this.log.debug('[timers] pause of all timers ended');
+            await this._writeAutomationPause(false, 0);
+        }
+
         for (const [widgetId, entry] of this._timerState.entries()) {
             // One broken timer (e.g. an event without a trigger) must not stop the others.
             try {
+                await this._timerHousekeeping(widgetId, entry, nowMs);
                 await this._timerTickWidget(widgetId, entry, now, dayKey, winStart);
                 // After the writes: a fired event moves nextRun on to the following one (#1073).
                 await this._timerRefreshNext(widgetId);
@@ -6422,15 +7613,124 @@ class Aura extends utils.Adapter {
         }
     }
 
+    /** Until when a timer writes nothing: its own pause and the pause of all timers (#1096). */
+    _timerPauseEnd(entry, nowMs) {
+        const g = this._automationPause || { active: false, until: 0 };
+        return pauseEnd({ ownUntil: entry?.pausedUntil, globalActive: g.active, globalUntil: g.until }, nowMs);
+    }
+
+    /** A timer's own pause ran out, or its skipped write is long gone: clear the state (#1096). */
+    async _timerHousekeeping(widgetId, entry, nowMs) {
+        if (entry.pausedUntil && entry.pausedUntil <= nowMs) {
+            entry.pausedUntil = 0;
+            this.log.debug(`[timers] ${entry.payload?.title || widgetId}: pause ended`);
+            await this.setStateAsync(`timers.${widgetId}.pausedUntil`, 0, true).catch(() => {});
+            this._timerScheduleNextRefresh(widgetId);
+        }
+        if (skipStale(entry.skip, nowMs)) {
+            entry.skip = null;
+            await this.setStateAsync(`timers.${widgetId}.skipNext`, '', true).catch(() => {});
+        }
+    }
+
+    /**
+     * automations.pauseAll / pauseUntil written (#1096). pauseUntil in the future
+     * pauses until then; pauseAll true without an end pauses until switched off.
+     *
+     * @param {'all' | 'until'} which the state written
+     * @param {unknown} val its value
+     */
+    async _setAutomationPause(which, val) {
+        const now = Date.now();
+        const cur = this._automationPause || { active: false, until: 0 };
+        let next;
+        if (which === 'all') {
+            const on = val === true || val === 'true' || val === 1 || val === '1';
+            next = on ? { active: true, until: cur.until > now ? cur.until : 0 } : { active: false, until: 0 };
+        } else {
+            const ts = toTs(val);
+            next = ts > now ? { active: true, until: ts } : { active: cur.active, until: 0 };
+        }
+        if (next.active !== cur.active || next.until !== cur.until) {
+            this.log.info(
+                !next.active
+                    ? '[timers] pause of all timers ended'
+                    : next.until
+                      ? `[timers] all timers paused until ${new Date(next.until).toLocaleString()}`
+                      : '[timers] all timers paused until switched on again',
+            );
+        }
+        await this._writeAutomationPause(next.active, next.until);
+    }
+
+    /** Stores and acknowledges the global pause, then moves every nextRun. */
+    async _writeAutomationPause(active, until) {
+        const was = !!this._automationPause?.active;
+        this._automationPause = { active, until };
+        if (was !== active) await this._pauseReleasedScripts(active);
+        if (active) for (const widgetId of this._timerState.keys()) this._staggerWriter?.cancel(`timer:${widgetId}`);
+        await this.setStateAsync('automations.pauseAll', active, true).catch(() => {});
+        await this.setStateAsync('automations.pauseUntil', until, true).catch(() => {});
+        for (const widgetId of this._timerState.keys()) this._timerScheduleNextRefresh(widgetId);
+    }
+
+    /**
+     * "Pause all" also stops the scripts released in automation widgets (options.scripts, #1096)
+     * and starts again exactly those that were running — remembered in
+     * automations.pauseSnapshot, so a restart in between loses nothing.
+     *
+     * @param {boolean} pause true = the pause starts, false = it ends
+     */
+    async _pauseReleasedScripts(pause) {
+        try {
+            if (pause) {
+                const stopped = [];
+                for (const id of this._automationRegistry?.scriptIds() || []) {
+                    /** @type {any} */
+                    const obj = await this.getForeignObjectAsync(id).catch(() => null);
+                    if (!obj || obj.type !== 'script' || obj.common?.enabled !== true) continue;
+                    await this.extendForeignObjectAsync(id, { common: { enabled: false } });
+                    stopped.push(id);
+                }
+                await this.setStateAsync('automations.pauseSnapshot', JSON.stringify(stopped), true);
+                if (stopped.length) this.log.info(`[automations] paused scripts: ${stopped.join(', ')}`);
+                return;
+            }
+            const st = await this.getStateAsync('automations.pauseSnapshot');
+            let ids = [];
+            try {
+                ids = st && st.val ? JSON.parse(String(st.val)) : [];
+            } catch {
+                ids = [];
+            }
+            for (const id of Array.isArray(ids) ? ids : []) {
+                if (typeof id !== 'string' || !id.startsWith('script.js.')) continue;
+                /** @type {any} */
+                const obj = await this.getForeignObjectAsync(id).catch(() => null);
+                if (!obj || obj.type !== 'script') continue;
+                await this.extendForeignObjectAsync(id, { common: { enabled: true } });
+            }
+            await this.setStateAsync('automations.pauseSnapshot', '[]', true);
+            if (ids.length) this.log.info(`[automations] started scripts again: ${ids.join(', ')}`);
+        } catch (e) {
+            this.log.warn(`[automations] scripts not ${pause ? 'paused' : 'started again'}: ${e.message}`);
+        }
+    }
+
     async _timerTickWidget(widgetId, entry, now, dayKey, winStart) {
+        // Events watching their condition (#1107) stop with the timer: switched off,
+        // paused (no catching up later, #1096) or emptied.
+        if (!entry.enabled || this._timerPauseEnd(entry, now.getTime()) || !entry.payload) {
+            if (this._timerWatchList(widgetId).length) await this._timerWatchRun(widgetId);
+        }
         if (!entry.enabled) return;
+        // Paused (#1096): nothing at all, not even holiday/vacation values, and no catching up later.
+        if (this._timerPauseEnd(entry, now.getTime())) return;
         const payload = entry.payload;
         if (!payload || !Array.isArray(payload.events)) return;
         const targets = this._timerTargets(payload);
         // Admin hasn't configured the target yet — unless the events only speak (#918).
         if (!timerHasWork(payload, targets)) return;
-        const widgetBaseValue = payload.value != null ? payload.value : 'true';
-        const allowEventValue = payload.allowEventValue === true;
 
         const holidays = await this._resolveSpecialDays(payload.holidaysDp);
         const vacation = await this._resolveSpecialDays(payload.vacationDp);
@@ -6474,23 +7774,126 @@ class Aura extends utils.Adapter {
                 const tts = Date.parse(ev.trigger.toIso);
                 if (Number.isFinite(fts)) candidates.push({ ts: fts, key: `${widgetId}:${ev.id}:range:start:${sig}` });
                 if (Number.isFinite(tts))
-                    candidates.push({ ts: tts, key: `${widgetId}:${ev.id}:range:end:${sig}`, invert: true });
+                    candidates.push({
+                        ts: tts,
+                        key: `${widgetId}:${ev.id}:range:end:${sig}`,
+                        invert: true,
+                        fromTs: fts,
+                    });
+            } else if (ev.trigger.kind === 'dailyRange') {
+                // Daily range (#1117): starts today, or started yesterday and ends now.
+                const occs = rangeOccurrences(ev, winStart, now.getTime(), this._timerAstroAt());
+                for (const occ of occs) {
+                    const day = this._currentDayKey(occ.day);
+                    candidates.push({ ts: occ.from, key: `${widgetId}:${ev.id}:drange:start:${day}:${sig}` });
+                    candidates.push({
+                        ts: occ.to,
+                        key: `${widgetId}:${ev.id}:drange:end:${day}:${sig}`,
+                        invert: true,
+                        fromTs: occ.from,
+                        filterAtStart: true,
+                    });
+                }
             }
 
             for (const c of candidates) {
                 if (c.ts <= winStart || c.ts > now.getTime()) continue;
                 if (this._timerFired.has(c.key)) continue;
-                if (!(await this._filterPasses(ev, now, holidays, vacation))) continue;
+                // "Skip next write" of the Schaltzentrale (#1096): this one is left out, once.
+                if (skipMatches(entry.skip, ev.id, c.ts, c.invert)) {
+                    this._timerFired.add(c.key);
+                    // A skipped range start is not taken over later either (#1122).
+                    if (!c.invert) this._timerSkippedStarts?.add(`${widgetId}:${ev.id}:${c.ts}`);
+                    entry.skip = null;
+                    this.log.debug(`[timers] ${payload.title || widgetId}: ${ev.label || ev.id} skipped`);
+                    await this.setStateAsync(`timers.${widgetId}.skipNext`, '', true).catch(() => {});
+                    continue;
+                }
+                // The end of a daily range follows its start: the day filter of the start counts.
+                const filterDate = c.filterAtStart ? new Date(c.fromTs) : now;
+                if (!(await this._filterPasses(ev, filterDate, holidays, vacation))) continue;
 
-                // Per-event override only honored when admin opted in; empty string falls back too.
-                const evValue = allowEventValue && typeof ev.value === 'string' && ev.value !== '' ? ev.value : null;
-                const baseValue = evValue != null ? evValue : widgetBaseValue;
+                // Conditions (#1107): checked at the moment of the event; not met = left out,
+                // or waiting for them (catch-up), or the range following them (follow).
+                let followFrom = null;
+                let oneWay = false;
+                if (auraShared.timerEventHasConditions(ev, payload)) {
+                    const name = `${payload.title || widgetId}: ${ev.label || ev.id}`;
+                    const mode = watchMode(ev, true);
+                    oneWay = isOneWay(ev, true);
+                    if (c.invert) {
+                        // A range following its condition ends as its condition left it.
+                        const follow = await this._timerWatchQueue(() => this._timerWatchTake(widgetId, ev));
+                        if (oneWay) {
+                            // Never switches back (#1134): the watching just ends.
+                            this._timerFired.add(c.key);
+                            continue;
+                        }
+                        if (follow) {
+                            if (!follow.on) {
+                                this._timerFired.add(c.key);
+                                this.log.debug(`[timers] ${name} range end left out — off by its condition`);
+                                continue;
+                            }
+                        } else if (await this._timerRangeStartSkipped(widgetId, ev, c.fromTs)) {
+                            // The end of a range follows its start.
+                            this._timerFired.add(c.key);
+                            this.log.debug(`[timers] ${name} range end left out — its start was skipped`);
+                            continue;
+                        }
+                    } else {
+                        const check = await this._timerConditionCheck(payload, ev);
+                        const untilTs =
+                            mode === 'follow'
+                                ? rangeEndAfter(ev, c.ts, this._timerAstroAt())
+                                : mode === 'catchUp'
+                                  ? catchUpWindowEnd(
+                                        ev,
+                                        c.ts,
+                                        this._timerNextWriteAfter(payload, c.ts, holidays, vacation),
+                                    )
+                                  : null;
+                        const watches = Number.isFinite(untilTs) && untilTs > now.getTime();
+                        if (!check.met) {
+                            this._timerFired.add(c.key);
+                            this.log.info(
+                                `[timers] ${name} skipped — ${this._timerConditionReason(check)}${
+                                    watches ? `, waiting until ${new Date(untilTs).toLocaleString()}` : ''
+                                }`,
+                            );
+                            await this._timerSetLastSkip(widgetId, {
+                                ts: c.ts,
+                                eventId: ev.id ?? null,
+                                label: ev.label || null,
+                                source: 'skipped',
+                                ...(watches ? { waitUntil: untilTs } : {}),
+                            });
+                            if (watches) {
+                                await this._timerWatchQueue(() =>
+                                    this._timerWatchAdd(
+                                        widgetId,
+                                        ev,
+                                        mode,
+                                        c.ts,
+                                        untilTs,
+                                        mode === 'follow' ? { on: false, ...(oneWay ? { oneWay: true } : {}) } : {},
+                                    ),
+                                );
+                            } else if (c.isOnce) {
+                                await this._disableOnceEvent(widgetId, ev.id);
+                            }
+                            continue;
+                        }
+                        if (mode === 'follow' && watches) followFrom = untilTs;
+                    }
+                }
+
+                // Per-event override only honored when admin opted in and (#1110) the value is
+                // on the admin's list; empty string falls back too.
+                const baseValue = eventBaseValue(ev, payload);
 
                 let writeVal;
-                if (c.invert) {
-                    const v = this._parseValue(baseValue);
-                    writeVal = typeof v === 'boolean' ? !v : typeof v === 'number' ? 0 : '';
-                }
+                if (c.invert) writeVal = this._timerWriteValue(payload, baseValue, true);
                 await this._writeTarget(widgetId, payload, baseValue, ev, writeVal, c.invert ? 'range-end' : 'event');
                 this._timerFired.add(c.key);
                 // The end of a range only switches back; it has nothing to say (#918).
@@ -6498,12 +7901,29 @@ class Aura extends utils.Adapter {
                     const plan = timerEventAnnouncement(payload, ev);
                     if (plan) await this._announceTemplate(plan, `[timers] ${ev.label || ev.id}`);
                 }
+                // The range now follows its condition until its end (#1107).
+                if (followFrom !== null) {
+                    await this._timerWatchQueue(() =>
+                        this._timerWatchAdd(widgetId, ev, 'follow', c.ts, followFrom, {
+                            on: true,
+                            announced: true,
+                            ...(oneWay ? { oneWay: true } : {}),
+                        }),
+                    );
+                }
 
                 if (c.isOnce) {
                     await this._disableOnceEvent(widgetId, ev.id);
                 }
             }
         }
+
+        // Events that never switch back watch whenever their range runs (#1134).
+        await this._timerAdoptRunningRanges(widgetId, true);
+
+        // Waiting / following events (#1107): an exception, an edit or the end of a window
+        // ends them; a condition change between the ticks was handled on its own.
+        if (this._timerWatchList(widgetId).length) await this._timerWatchRun(widgetId);
     }
 
     // ── Countdown widget (#675) ─────────────────────────────────────────────────
@@ -6548,6 +7968,7 @@ class Aura extends utils.Adapter {
             // Status objects may not exist yet for a countdown created by a script.
             await this._ensureCountdownObjects(p.key);
             this._countdowns.ingestConfig(p.key, state.val);
+            this._automationRegistry?.schedule();
             // Let the status writes land before the next state change is handled,
             // so a cmd that follows the config never overtakes its publish.
             await this._countdowns.settle();
@@ -6698,7 +8119,7 @@ class Aura extends utils.Adapter {
         const val = this._parseValue(raw);
         try {
             await this.setForeignStateAsync(targetDp, val, false);
-            this.log.info(`[countdowns] ${why}: ${targetDp} ← ${JSON.stringify(val)}`);
+            this.log.debug(`[countdowns] ${why}: ${targetDp} ← ${JSON.stringify(val)}`);
         } catch (e) {
             this.log.warn(`[countdowns] write failed (${targetDp}): ${e.message}`);
         }
@@ -6720,7 +8141,11 @@ class Aura extends utils.Adapter {
      * Speak a planned announcement (countdown end, timer event; #918): read the
      * `[[id]]` values of the template now and hand the text to speech.say.
      *
-     * @param {{ template: string, payload: Record<string, unknown> }} plan text template and speech.say fields
+     * With `outputs` the text also goes into foreign datapoints (Alexa, SayIt, Sonos —
+     * as in Admin → Ansagen); `noDevices` leaves the Aura devices silent.
+     *
+     * @param {{ template: string, payload: Record<string, unknown>, outputs?: {dp: string, volume?: number}[], noDevices?: boolean }} plan
+     *   text template, speech.say fields and output datapoints
      * @param {string} tag log prefix
      */
     async _announceTemplate(plan, tag) {
@@ -6736,7 +8161,14 @@ class Aura extends utils.Adapter {
         const text = auraShared.renderAnnouncementText(plan.template, values).trim();
         if (!text) return;
         this.log.info(`${tag} announces: ${text}`);
-        await this._announce({ text, ...plan.payload });
+        if (!(plan.noDevices && plan.outputs?.length)) await this._announce({ text, ...plan.payload });
+        if (plan.outputs?.length) {
+            await writeAnnouncementOutputs(this, plan.outputs, text, {
+                speechBase: (ip) => this._speechBase(ip),
+                lang: () => this._systemLanguage(),
+                tag,
+            });
+        }
     }
 
     async _syncCountdownName(key, title) {
@@ -6782,6 +8214,30 @@ class Aura extends utils.Adapter {
         }
         this._configRevision = revision;
         await this.setStateAsync('info.configRevision', { val: JSON.stringify(revision), ack: true });
+    }
+
+    /**
+     * info.installId: a random id, written once when the instance is created. Browsers
+     * keep a copy of the config in localStorage per origin (host:port), so a fresh
+     * ioBroker or a re-created instance on the same address used to inherit the old
+     * dashboard — and the admin even pushed it into the empty instance (#1099). The
+     * frontend drops its copy when this id differs from the one it stored.
+     */
+    async _initInstallId() {
+        await this.setObjectNotExistsAsync('info.installId', {
+            type: 'state',
+            common: {
+                name: 'Installation id (browsers drop config copies of another installation)',
+                type: 'string',
+                role: 'text',
+                read: true,
+                write: false,
+            },
+            native: {},
+        });
+        const st = await this.getStateAsync('info.installId').catch(() => null);
+        if (st && typeof st.val === 'string' && st.val) return;
+        await this.setStateAsync('info.installId', { val: require('node:crypto').randomUUID(), ack: true });
     }
 
     /**
@@ -7072,17 +8528,24 @@ class Aura extends utils.Adapter {
                 }
             }
         };
+        // Every store read → the map is every Statusübersicht there is, and a
+        // registration of a widget not in it belongs to a deleted one (#1131). A
+        // store that failed to read (or holds no dashboard at all) proves nothing.
+        let complete = true;
         for (const key of ['config.dashboard', 'config.group-defs', 'config.popup-config']) {
             try {
                 const st = await this.getStateAsync(key);
                 if (st && typeof st.val === 'string' && st.val.length > 2) {
                     walk(JSON.parse(st.val), 0);
+                } else if (key === 'config.dashboard') {
+                    complete = false;
                 }
             } catch (e) {
+                complete = false;
                 this.log.debug(`[status] ${key} not read: ${e.message}`);
             }
         }
-        return this._statusLatch.setWidgetOptions(map).changed;
+        return this._statusLatch.setWidgetOptions(map, { complete }).changed;
     }
 
     /** Dashboard saved → filters again, a little later (an editor saves in bursts). */
@@ -7212,7 +8675,7 @@ class Aura extends utils.Adapter {
         }
         // PIN-protected sections and tabs live in the vault, not in config.dashboard.
         try {
-            cfg.extra = this.vault ? this.vault.load().sections : null;
+            cfg.extra = this._vaultContentRoot();
         } catch {
             cfg.extra = null;
         }
@@ -7279,6 +8742,148 @@ class Aura extends utils.Adapter {
             this._autoListTimer = this.setInterval(() => this._autoListSync.tick(), 60 * 1000);
             this._autoListSync.tick();
         }, 30 * 1000);
+    }
+
+    // ── Amortisation (#1093) ────────────────────────────────────────────────────
+    // Glue between payback.<widgetId>.* and lib/paybackPublish.js: the engine computes
+    // and records, this section reads the dashboard and moves values.
+
+    async _initPayback() {
+        /** @type {Set<string>} */
+        this._paybackSubscribed = new Set();
+        this._paybackChain = Promise.resolve();
+        const queue = (fn) => {
+            this._paybackChain = this._paybackChain.then(fn).catch((e) => {
+                this.log.warn(`[payback] write failed: ${e.message}`);
+            });
+        };
+        this._payback = new PaybackPublishEngine({
+            log: this.log,
+            ensure: (widgetId, title, keys, currency) =>
+                queue(async () => {
+                    const base = `payback.${widgetId}`;
+                    await this.extendObjectAsync(base, { type: 'channel', common: { name: title }, native: {} });
+                    for (const key of keys) {
+                        const def = key === 'tracked' ? TRACKED_STATE_DEF : PAYBACK_STATE_DEFS[key];
+                        /** @type {ioBroker.StateCommon} */
+                        const common = { name: `${title} — ${key}`, ...def };
+                        if (common.unit === 'currency') {
+                            common.unit = currency;
+                        }
+                        await this.extendObjectAsync(`${base}.${key}`, { type: 'state', common, native: {} });
+                    }
+                }),
+            write: (widgetId, values) =>
+                queue(async () => {
+                    for (const [key, val] of Object.entries(values)) {
+                        await this.setStateAsync(`payback.${widgetId}.${key}`, val, true);
+                    }
+                }),
+            remove: (widgetId, keys) =>
+                queue(async () => {
+                    if (!keys) {
+                        await this.delObjectAsync(`payback.${widgetId}`, { recursive: true });
+                        this.log.info(`[payback] removed ${this.namespace}.payback.${widgetId}`);
+                        return;
+                    }
+                    for (const key of keys) {
+                        await this.delObjectAsync(`payback.${widgetId}.${key}`).catch(() => {});
+                    }
+                }),
+        });
+        try {
+            // Recordings survive a restart: read them back before the first round.
+            const prefix = `${this.namespace}.payback.`;
+            const channels = (await this.getForeignObjectsAsync(`${prefix}*`, 'channel')) || {};
+            const existing = [];
+            for (const fullId of Object.keys(channels)) {
+                const widgetId = fullId.slice(prefix.length);
+                if (!widgetId || widgetId.includes('.')) {
+                    continue;
+                }
+                existing.push(widgetId);
+                const st = await this.getStateAsync(`payback.${widgetId}.tracked`);
+                if (st && typeof st.val === 'string') {
+                    this._payback.restoreTracked(widgetId, st.val);
+                }
+            }
+            await this._readPaybackWidgets(existing);
+        } catch (e) {
+            this.log.warn(`[payback] init failed: ${e.message}`);
+        }
+        this._paybackInterval = this.setInterval(() => this._payback.tick(), 60 * 1000);
+    }
+
+    /**
+     * The Amortisation widgets that publish or record → the engine; then units and
+     * subscriptions for what they read, and a first round.
+     *
+     * @param {string[]} [orphans] channel ids found at start — the ones no widget claims are removed
+     */
+    async _readPaybackWidgets(orphans) {
+        /** @type {any} */
+        const cfg = {};
+        for (const [key, stateId] of [
+            ['dashboard', 'config.dashboard'],
+            ['groupDefs', 'config.group-defs'],
+            ['popupConfig', 'config.popup-config'],
+        ]) {
+            const st = await this.getStateAsync(stateId);
+            cfg[key] = st ? st.val : null;
+        }
+        if (typeof cfg.dashboard !== 'string' || cfg.dashboard.length < 3) {
+            return;
+        }
+        try {
+            JSON.parse(cfg.dashboard);
+        } catch {
+            return;
+        }
+        try {
+            cfg.extra = this._vaultContentRoot();
+        } catch {
+            cfg.extra = null;
+        }
+        const widgets = collectWidgets(cfg, paybackWanted);
+        this._payback.setWidgets(widgets);
+        for (const id of orphans || []) {
+            if (!widgets.has(id)) {
+                await this.delObjectAsync(`payback.${id}`, { recursive: true }).catch(() => {});
+                this.log.info(`[payback] removed ${this.namespace}.payback.${id} (no widget uses it)`);
+            }
+        }
+        for (const id of this._payback.metaIds()) {
+            this._payback.setMeta(id, await this.getForeignObjectAsync(id).catch(() => null));
+        }
+        const want = new Set(this._payback.watchedIds());
+        for (const id of want) {
+            if (!this._paybackSubscribed.has(id)) {
+                this._paybackSubscribed.add(id);
+                await this._foreignSub(id, 'payback');
+                this._payback.update(id, await this.getForeignStateAsync(id).catch(() => null));
+            }
+        }
+        for (const id of [...this._paybackSubscribed]) {
+            if (!want.has(id)) {
+                this._paybackSubscribed.delete(id);
+                await this._foreignUnsub(id, 'payback');
+            }
+        }
+        this._payback.tick();
+    }
+
+    /** Dashboard saved → read the Amortisation widgets again, a little later. */
+    _schedulePayback() {
+        if (!this._payback) {
+            return;
+        }
+        if (this._paybackTimer) {
+            this.clearTimeout(this._paybackTimer);
+        }
+        this._paybackTimer = this.setTimeout(() => {
+            this._paybackTimer = null;
+            this._readPaybackWidgets().catch((e) => this.log.warn(`[payback] ${e.message}`));
+        }, 1500);
     }
 
     /** Dashboard saved → read again, a little later (an editor saves in bursts). */
@@ -7552,10 +9157,39 @@ class Aura extends utils.Adapter {
                 this._statusDiscovery ??= createStatusDiscovery({
                     getObjectView: (type, startkey, endkey) =>
                         this.getObjectViewAsync('system', type, { startkey, endkey }),
+                    getStates: (ids) => this.getForeignStatesAsync(ids),
                     timers: adapterTimers(this),
                 });
                 const m = msg.message || {};
                 reply(await this._statusDiscovery.discover(m.opts, m.overrides));
+                return;
+            }
+
+            // admin: where the dashboards use states (common.supportedMessages.stateUsages). Asked without
+            // ids whenever its object browser opens - the analysis is kept until the configuration changes.
+            if (msg.command === 'getStateUsages') {
+                this._stateUsages ??= createStateUsages({
+                    namespace: this.namespace,
+                    readConfig: async () => {
+                        const [dashboard, groupDefs, popupConfig] = await Promise.all(
+                            ['config.dashboard', 'config.group-defs', 'config.popup-config'].map(async (id) => {
+                                const st = await this.getStateAsync(id);
+                                return st ? st.val : null;
+                            }),
+                        );
+                        return { dashboard, groupDefs, popupConfig };
+                    },
+                    // The "Aura Backend" link of the instance: own port, web adapter or customUrl
+                    linkBase: async () => {
+                        /** @type {any} */
+                        const obj = await this.getForeignObjectAsync(`system.adapter.${this.namespace}`).catch(
+                            () => null,
+                        );
+                        return obj?.common?.localLinks?.backend?.link || '';
+                    },
+                });
+                const m = msg.message || {};
+                reply(await this._stateUsages.answer({ ids: m.ids, lang: m.lang || (await this._systemLanguage()) }));
                 return;
             }
 
@@ -7642,6 +9276,13 @@ class Aura extends utils.Adapter {
                         lang: await this._systemLanguage(),
                     }),
                 );
+                return;
+            }
+
+            // The QR code for the ioBroker Visu app under that note. It may contain the ioBroker.pro
+            // password, so only the admin gets it, and neither the code nor its content is logged.
+            if (msg.command === 'qrCode') {
+                reply(String(msg.from || '').startsWith('system.adapter.admin.') ? await this._visuAppCode() : '');
                 return;
             }
 
@@ -7782,6 +9423,24 @@ class Aura extends utils.Adapter {
                 return;
             }
 
+            // Timer editor → "adopt this browser's time zone" (#1124). Written to the instance
+            // config; js-controller restarts the instance, which applies it in onReady.
+            if (msg.command === 'setTimeZone') {
+                const tz = String(msg.message?.timeZone ?? '').trim();
+                if (tz && !isValidTimeZone(tz)) {
+                    reply({ ok: false, error: `Unknown time zone: ${tz}` });
+                    return;
+                }
+                if (tz === String(this.config.timeZone || '').trim()) {
+                    reply({ ok: true, timeZone: this._timeZone, restart: false });
+                    return;
+                }
+                await this.extendForeignObjectAsync(`system.adapter.${this.namespace}`, { native: { timeZone: tz } });
+                this.log.info(`aura: time zone set to ${tz || 'the server time zone'} - restarting`);
+                reply({ ok: true, timeZone: tz, restart: true });
+                return;
+            }
+
             if (
                 msg.command === 'listTimers' ||
                 msg.command === 'listLists' ||
@@ -7913,7 +9572,22 @@ class Aura extends utils.Adapter {
                 const base = `${this.namespace}.timers.${widgetId}`;
                 const localBase = `timers.${widgetId}`;
                 const results = {};
-                for (const sub of ['config', 'enabled', 'reapply', 'lastRun', 'nextRun']) {
+                // Stop watching its conditions first (#1107): memory and subscriptions.
+                await this._timerWatchQueue(async () => {
+                    this._timerWatch?.delete(widgetId);
+                    await this._timerWatchSubscribe(widgetId);
+                }).catch(() => {});
+                for (const sub of [
+                    'config',
+                    'enabled',
+                    'reapply',
+                    'lastRun',
+                    'lastSkip',
+                    'nextRun',
+                    'watch',
+                    'pausedUntil',
+                    'skipNext',
+                ]) {
                     try {
                         await this.delObjectAsync(`${localBase}.${sub}`);
                         results[sub] = 'ok';
@@ -7933,6 +9607,8 @@ class Aura extends utils.Adapter {
                 this._timerNextWritten?.delete(widgetId);
                 adapterTimers(this).clearTimeout(this._timerNextSoon?.get(widgetId));
                 this._timerNextSoon?.delete(widgetId);
+                adapterTimers(this).clearTimeout(this._timerAdoptSoon?.get(widgetId));
+                this._timerAdoptSoon?.delete(widgetId);
                 this._staggerWriter?.cancel(`timer:${widgetId}`);
                 this.log.info(`[timers] deleteTimer ${base} → ${JSON.stringify(results)}`);
                 reply({ ok: true, results });
@@ -8343,6 +10019,7 @@ class Aura extends utils.Adapter {
             if (this._countdowns) {
                 this._countdowns.dispose();
             }
+            this._automationRegistry?.dispose();
             if (this._statusOptionsTimer) {
                 this.clearTimeout(this._statusOptionsTimer);
                 this._statusOptionsTimer = null;
@@ -8357,6 +10034,17 @@ class Aura extends utils.Adapter {
             }
             if (this._publish) {
                 this._publish.stop();
+            }
+            if (this._paybackInterval) {
+                this.clearInterval(this._paybackInterval);
+                this._paybackInterval = null;
+            }
+            if (this._paybackTimer) {
+                this.clearTimeout(this._paybackTimer);
+                this._paybackTimer = null;
+            }
+            if (this._payback) {
+                this._payback.flush();
             }
             if (this._idleReturnInterval) {
                 this.clearInterval(this._idleReturnInterval);

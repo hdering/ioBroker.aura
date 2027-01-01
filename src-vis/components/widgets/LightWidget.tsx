@@ -12,6 +12,7 @@ import { useStatusFields } from '../../hooks/useStatusFields';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
 import { useScaledPx } from '../../contexts/UiScaleContext';
 import { useT } from '../../i18n';
+import { lightTabsForLayout, POWER_BUTTON_MAX_PX } from '../../utils/lightTabs';
 
 // ── Color math helpers ────────────────────────────────────────────────────────
 
@@ -466,7 +467,7 @@ export function LightWidget({ config, onConfigChange }: WidgetProps) {
     })();
     const powerButtonMaxPx = (() => {
         const raw = o.powerButtonSize;
-        if (typeof raw === 'number' && Number.isFinite(raw)) return clamp(Math.round(raw), 40, 240);
+        if (typeof raw === 'number' && Number.isFinite(raw)) return clamp(Math.round(raw), 40, POWER_BUTTON_MAX_PX);
         return 120;
     })();
     const brightnessBarMaxPx = (() => {
@@ -640,34 +641,8 @@ export function LightWidget({ config, onConfigChange }: WidgetProps) {
 
     // ── Tabs ────────────────────────────────────────────────────────────────────
     const tabsForLayout = useCallback(
-        (lay: string): LightTab[] => {
-            const fromLayout = (): LightTab[] => {
-                switch (lay) {
-                    case 'light-brightness':
-                        return ['brightness'];
-                    case 'light-color':
-                        return ['color'];
-                    case 'light-temperature':
-                        return ['temperature'];
-                    default:
-                        return ['brightness', 'color', 'temperature'];
-                }
-            };
-            const base = fromLayout();
-            const withPower: LightTab[] = switchDp ? ['power', ...base] : base;
-            const list = withPower.filter((tab) => {
-                if (tab === 'power') return !!switchDp;
-                if (tab === 'brightness') return !!brightnessDp;
-                if (tab === 'color') return colorMode !== 'none';
-                if (tab === 'temperature') return !!temperatureDp || colorMode === 'hm-color';
-                if (tab === 'effects') return !!effectDp;
-                return true;
-            });
-            const allowed: LightTab[] = list.length ? list : brightnessDp ? ['brightness'] : ['color'];
-            // Include effects tab automatically if effectDp set and layout=all
-            if (lay === 'light-all' && effectDp && !allowed.includes('effects')) return [...allowed, 'effects'];
-            return allowed;
-        },
+        (lay: string): LightTab[] =>
+            lightTabsForLayout(lay, { switchDp, brightnessDp, colorMode, temperatureDp, effectDp }),
         [switchDp, brightnessDp, temperatureDp, effectDp, colorMode],
     );
     const tabs: LightTab[] = useMemo(() => tabsForLayout(layout), [tabsForLayout, layout]);

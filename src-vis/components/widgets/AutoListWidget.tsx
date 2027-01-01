@@ -19,6 +19,7 @@ import { saveAll, saveToIoBroker } from '../../store/persistManager';
 import { autoListSyncRound } from '../../utils/autoListSync';
 import {
     discoverFromRows,
+    rowsSearched,
     hasDiscoveryFilter,
     resolveName,
     withAliases,
@@ -436,14 +437,19 @@ async function askAdapterSync(
     return { managed: res.managed === true, changed: res.changed };
 }
 
-export async function discoverDatapoints(opts: AutoListDiscoveryOptions): Promise<DiscoveredDp[]> {
+async function searchDatapoints(opts: AutoListDiscoveryOptions): Promise<{ found: DiscoveredDp[]; searched: boolean }> {
     const [states, channels, devices, enumResult] = await Promise.all([
         viewWithAliases('state'),
         viewWithAliases('channel'),
         viewWithAliases('device'),
         getObjectViewDirect('enum', 'enum.', 'enum.香'),
     ]);
-    return discoverFromRows({ states, channels, devices, enums: enumResult.rows }, opts);
+    const rows = { states, channels, devices, enums: enumResult.rows };
+    return { found: discoverFromRows(rows, opts), searched: rowsSearched(rows, opts) };
+}
+
+export async function discoverDatapoints(opts: AutoListDiscoveryOptions): Promise<DiscoveredDp[]> {
+    return (await searchDatapoints(opts)).found;
 }
 
 // ── Value display: row variant ────────────────────────────────────────────────
@@ -1323,8 +1329,8 @@ export function AutoListWidget({ config, editMode, onConfigChange }: WidgetProps
     }, [config.id, filterKey]);
 
     const runLocalSync = useCallback(async () => {
-        const found = await discoverDatapoints(opts);
-        const next = autoListSyncRound<AutoListEntry>(opts, found);
+        const { found, searched } = await searchDatapoints(opts);
+        const next = autoListSyncRound<AutoListEntry>(opts, found, searched);
         if (next.changed) {
             saveOpts({ entries: next.entries });
             // Frontend only: in the editor the new entries are one more unsaved

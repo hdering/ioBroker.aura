@@ -112,7 +112,7 @@ export function MessageBell() {
                             {t('messages.empty')}
                         </div>
                     ) : (
-                        <div className="max-h-[60dvh] overflow-auto">
+                        <div className="max-h-[calc(60*var(--aura-dvh))] overflow-auto">
                             {recent.map((msg) => (
                                 <div
                                     key={msg.id}

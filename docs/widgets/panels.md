@@ -26,6 +26,14 @@ Alle Optionen werden im Editor unter **Widget bearbeiten** gesetzt.
 | `showDots` | `true` | Pagination-Punkte anzeigen |
 | `showArrows` | `true` | Pfeil-Buttons anzeigen |
 | `loop` | `false` | Endlos-Schleife — läuft nahtlos vom letzten zum ersten Slide weiter (und umgekehrt) |
+| `swipeEdges` | `true` | Wischränder über eingebetteten Seiten, nur auf Touch-Geräten |
+
+Eine bedienbare eingebettete Seite (iFrame, HTML, Kamera, eCharts-Preset) behält ihre Berührungen für sich:
+
+| Slide | Wischen |
+| --- | --- |
+| Seite bedienbar (`content`) | am linken und rechten Rand (24 px) |
+| Seite gesperrt (`interactionMode: action`) | überall |
 
 ### Steuerung per Datenpunkt
 
@@ -55,3 +63,13 @@ Wird ein Panels-Widget gelöscht, bleibt sein Datenpunkt zurück — **Admin →
 | --- | --- | --- |
 | `autoplay` | `false` | automatisch weiterblättern (ab 2 Slides) |
 | `autoplayInterval` | `5` | s zwischen den Slides (min. `1`) |
+
+### Rückkehr bei Inaktivität
+
+| Option | Standard | |
+| --- | --- | --- |
+| `homeReturn` | `false` | ohne Bedienung zum Ziel-Slide wechseln (nicht bei `autoplay`) |
+| `homeSlide` | `1` | Ziel-Slide, `1` = erster |
+| `homeReturnDelay` | `60` | s ohne Bedienung |
+
+Eingaben innerhalb einer eingebetteten Seite sieht Aura nicht — dort läuft die Zeit weiter. Den Steuer-Datenpunkt schreibt nur das Gerät zurück, an dem geblättert wurde.

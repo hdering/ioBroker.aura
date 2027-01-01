@@ -2,7 +2,7 @@
   "$meta": {
     "name": "AURA widget height metrics",
     "generator": "tools/schema/measure-widget-metrics.mjs",
-    "measured": "2026-12-10",
+    "measured": "2026-12-28",
     "reference": {
       "fontScale": 1,
       "widgetPaddingPx": 16
@@ -1090,8 +1090,8 @@
     },
     "weather": {
       "item": "Vorhersagetag",
-      "basePx": 92,
-      "perItemPx": 17,
+      "basePx": 88,
+      "perItemPx": 16,
       "fontScalePx": {
         "basePx": 13.3,
         "perItemPx": 0
@@ -1100,22 +1100,22 @@
       "measured": [
         {
           "n": 2,
-          "px": 126
+          "px": 120
         },
         {
           "n": 4,
-          "px": 160
+          "px": 152
         },
         {
           "n": 6,
-          "px": 194
+          "px": 184
         }
       ],
       "variants": {
         "card": {
           "label": "Layout \"card\"",
-          "basePx": 92,
-          "perItemPx": 17,
+          "basePx": 88,
+          "perItemPx": 16,
           "fontScalePx": {
             "basePx": 13.3,
             "perItemPx": 0
@@ -1123,11 +1123,30 @@
           "measured": [
             {
               "n": 2,
-              "px": 126
+              "px": 120
             },
             {
               "n": 6,
-              "px": 194
+              "px": 184
+            }
+          ]
+        },
+        "effects": {
+          "label": "Layout \"effects\"",
+          "basePx": 88,
+          "perItemPx": 16,
+          "fontScalePx": {
+            "basePx": 13.3,
+            "perItemPx": 0
+          },
+          "measured": [
+            {
+              "n": 2,
+              "px": 120
+            },
+            {
+              "n": 6,
+              "px": 184
             }
           ]
         }
@@ -1140,12 +1159,8 @@
             "path": "showForecast",
             "equals": false
           },
-          "basePx": -6,
-          "perItemPx": -17,
-          "fontScalePx": {
-            "basePx": 13.3,
-            "perItemPx": 0
-          }
+          "basePx": 0,
+          "perItemPx": -16
         },
         {
           "key": "noHeader",
@@ -1162,7 +1177,7 @@
               }
             ]
           },
-          "basePx": -30,
+          "basePx": -21,
           "perItemPx": 0,
           "fontScalePx": {
             "basePx": -13.3,
@@ -1322,6 +1337,85 @@
             }
           ]
         },
+        "columns": {
+          "label": "Layout \"columns\" (zwei Spalten ab 480 px)",
+          "basePx": 64,
+          "perItemPx": 16,
+          "columns": 2,
+          "atWidthPx": 480,
+          "fontScalePx": {
+            "basePx": 13.3,
+            "perItemPx": 0
+          },
+          "measured": [
+            {
+              "n": 2,
+              "px": 96
+            },
+            {
+              "n": 8,
+              "px": 192
+            }
+          ]
+        },
+        "card": {
+          "label": "Layout \"card\"",
+          "basePx": 52,
+          "perItemPx": 58,
+          "fontScalePx": {
+            "basePx": 36.7,
+            "perItemPx": 47.7
+          },
+          "measured": [
+            {
+              "n": 2,
+              "px": 168
+            },
+            {
+              "n": 8,
+              "px": 516
+            }
+          ],
+          "tiles": {
+            "tilePx": 52,
+            "nameLinePx": 12.5,
+            "gapPx": 6,
+            "chromePx": 60,
+            "insetPx": 34,
+            "nameInsetPx": 33,
+            "charPx": 4.85,
+            "fontScalePx": {
+              "tilePx": 30,
+              "nameLinePx": 12.5,
+              "chromePx": 16.7,
+              "nameInsetPx": 0,
+              "charPx": 4.85
+            },
+            "atWidthPx": 120,
+            "measured": [
+              {
+                "lines": 1,
+                "px": 52
+              },
+              {
+                "lines": 3,
+                "px": 77
+              },
+              {
+                "lines": 4,
+                "px": 89.5
+              },
+              {
+                "lines": 5,
+                "px": 102
+              },
+              {
+                "lines": 6,
+                "px": 114.5
+              }
+            ]
+          }
+        },
         "minimal": {
           "label": "Layout \"minimal\"",
           "basePx": 59,
@@ -1466,7 +1560,8 @@
         }
       ],
       "freeLayouts": [
-        "count"
+        "count",
+        "figure"
       ],
       "moreRow": {
         "px": 20.5,
@@ -2129,6 +2224,21 @@
           }
         },
         {
+          "key": "circleHeaderRow",
+          "label": "Kopfzeile über dem Kreis (headerItems auf r1-* im Layout circle)",
+          "when": {
+            "path": "headerItems[].slot",
+            "startsWith": "r1-"
+          },
+          "layouts": [
+            "circle"
+          ],
+          "basePx": 24,
+          "fontScalePx": {
+            "basePx": 20
+          }
+        },
+        {
           "key": "headerRow2",
           "label": "zweite Kopfzeile (headerItems auf r2-*, titleRow 2 oder iconPlace r2-*)",
           "when": {
@@ -2600,6 +2710,21 @@
           }
         },
         {
+          "key": "circleHeaderRow",
+          "label": "Kopfzeile über dem Kreis (headerItems auf r1-* im Layout circle)",
+          "when": {
+            "path": "headerItems[].slot",
+            "startsWith": "r1-"
+          },
+          "layouts": [
+            "circle"
+          ],
+          "basePx": 24,
+          "fontScalePx": {
+            "basePx": 20
+          }
+        },
+        {
           "key": "headerRow2",
           "label": "zweite Kopfzeile (headerItems auf r2-*, titleRow 2 oder iconPlace r2-*)",
           "when": {
@@ -2772,6 +2897,21 @@
       "atWidthPx": 200,
       "modifiers": [
         {
+          "key": "circleHeaderRow",
+          "label": "Kopfzeile über dem Kreis (headerItems auf r1-* im Layout circle)",
+          "when": {
+            "path": "headerItems[].slot",
+            "startsWith": "r1-"
+          },
+          "layouts": [
+            "circle"
+          ],
+          "basePx": 24,
+          "fontScalePx": {
+            "basePx": 20
+          }
+        },
+        {
           "key": "dialHeaderRow",
           "label": "Kopfzeile über der Skala (headerItems auf r1-* im Layout dial)",
           "when": {
@@ -2845,12 +2985,12 @@
       ]
     },
     "weather": {
-      "minPx": 178,
-      "minRowsDefaultGrid": 7,
+      "minPx": 168,
+      "minRowsDefaultGrid": 6,
       "notIncluded": [
         "gemessen mit fünf Vorhersagetagen (der Standard). Mit bekanntem forecastDays rechnet aura_measure genau: siehe counted.weather"
       ],
-      "fontScalePx": 6.7,
+      "fontScalePx": 13.3,
       "atWidthPx": 200,
       "modifiers": [
         {
@@ -2874,7 +3014,7 @@
           },
           "basePx": 20,
           "fontScalePx": {
-            "basePx": 20
+            "basePx": 13.4
           }
         }
       ]
@@ -2953,6 +3093,11 @@
           "minPx": 64,
           "minRowsDefaultGrid": 3,
           "fontScalePx": 33.3
+        },
+        "card": {
+          "minPx": 124,
+          "minRowsDefaultGrid": 5,
+          "fontScalePx": 53.3
         }
       },
       "modifiers": [

@@ -76,7 +76,15 @@ import { startEditHistory, stopEditHistory, undo, redo, historyEntries } from '.
 import { installUndoRedoShortcuts } from '../store/editHistorySetup';
 import { NS } from '../utils/namespace';
 import { attachTouchArrangeDom, useTouchArrangeStore } from '../hooks/useGridEditInteraction';
-import type { AuraMessage, MessageSeverity, WidgetConfig, ioBrokerState, ObjectViewResult } from '../types';
+import type {
+    AuraMessage,
+    BackgroundImage,
+    MessageSeverity,
+    WidgetConfig,
+    ioBrokerState,
+    ObjectViewResult,
+} from '../types';
+import { offerSetupWizardIfFresh } from '../store/setupWizardStore';
 
 type MockValue = boolean | number | string | null | Partial<ioBrokerState>;
 
@@ -102,6 +110,9 @@ export interface ShowWidgetsOptions {
      *  reporting the numbers of a default installation. */
     fontScale?: number;
     widgetPadding?: number;
+    /** Layout background image — gives the content container isolation: isolate,
+     *  which used to trap the widget fullscreen overlay under the tab bar (#1114). */
+    backgroundImage?: BackgroundImage;
 }
 
 const DEMO_LAYOUT_ID = 'screenshot-demo';
@@ -249,6 +260,7 @@ function installScreenshotApi(): void {
                 name: 'Screenshot',
                 slug: 'screenshot',
                 activeSectionId: DEMO_SECTION_ID,
+                ...(opts.backgroundImage ? { backgroundImage: opts.backgroundImage } : {}),
                 settings: {
                     gridRowHeight: opts.gridRowHeight ?? 20,
                     gridSnapX: opts.gridSnapX ?? opts.gridRowHeight ?? 20,
@@ -359,6 +371,9 @@ function installScreenshotApi(): void {
                 // the orphan check waits for exactly this flag (#788).
                 if (!useGroupDefsStore.getState().hydrated) useGroupDefsStore.setState({ hydrated: true });
             });
+            // … and so it is where a fresh installation is offered the start assistant
+            // (only with `setupWizard` in the query, see offerSetupWizardIfFresh).
+            offerSetupWizardIfFresh();
         },
 
         /** PIN state of one tab, as the editor holds it — what „PIN entfernen“ has

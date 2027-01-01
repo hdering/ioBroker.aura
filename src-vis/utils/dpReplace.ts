@@ -386,3 +386,23 @@ export function remapPublished<T>(value: T, queries: ReplaceQuery[], allowed: Se
     }
     return value;
 }
+
+/**
+ * Every bare datapoint id some widget reads — whole-value fields and template bindings
+ * alike, a JSON path suffix (`?soc`) stripped. Used by "Gerät hinzufügen" to tell which
+ * devices are already on the dashboard (#1098). Loose on purpose: any string with a dot
+ * counts, so an unknown option name is never missed; a stray non-id string only adds a
+ * key nobody looks up.
+ */
+export function collectUsedDpIds(trees: ConfigTrees): Set<string> {
+    const used = new Set<string>();
+    for (const site of collectWidgetSites(trees)) {
+        forEachString(site.widget, (_path, value) => {
+            const v = value.trim();
+            if (!v) return;
+            if (v.includes('.') && !/\s/.test(v)) used.add(baseDpId(v));
+            if (v.includes('{')) for (const ref of extractTemplateDpRefs(v)) used.add(baseDpId(ref));
+        });
+    }
+    return used;
+}

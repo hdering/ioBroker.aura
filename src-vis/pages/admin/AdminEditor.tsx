@@ -5,6 +5,8 @@ import { shallow } from 'zustand/shallow';
 import { useStoreWithEqualityFn } from 'zustand/traditional';
 import {
     Plus,
+    Cpu,
+    LayoutTemplate,
     Trash2,
     Edit3,
     Check,
@@ -34,15 +36,20 @@ import {
 import { ImportWidgetDialog } from '../../components/config/ImportWidgetDialog';
 import { DpReplaceDialog } from '../../components/config/DpReplaceDialog';
 import { ManualWidgetDialog } from '../../components/config/ManualWidgetDialog';
+import { DeviceAssistDialog } from '../../components/config/DeviceAssistDialog';
+import { RecipeAssistDialog } from '../../components/config/RecipeAssistDialog';
+import { startRecipeNewsWatch, useRecipeNewsStore } from '../../store/recipeNewsStore';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { flowOrderField, normalizeFlowFill, sortForFlow, tabletBandActive, type FlowMode } from '../../utils/flowOrder';
 import { FlowSettingsLink, TabletOrderPanel } from './editor/TabletOrderPanel';
+import { SectionDeleteDialog } from './editor/SectionDeleteDialog';
 import { IconPickerModal } from '../../components/config/IconPickerModal';
 import { useDashboardStore, useActiveSection } from '../../store/dashboardStore';
 import { BackgroundImageButton } from '../../components/config/BackgroundImageField';
 import { BackgroundImageLayer, BG_IMAGE_HOST_STYLE } from '../../components/common/BackgroundImageLayer';
 import { tabBgImage } from '../../utils/backgroundImage';
 import { findLinkSource, linkSourceLabel, linksTo } from '../../utils/tabLink';
+import { tabGridModes } from '../../utils/gridColumns';
 import { KEEP_PIN } from '../../utils/pinLock';
 import { PinCodeSelect, PinRemoveButton } from '../../components/config/PinCodeSelect';
 import { useMcpReleaseStore } from '../../store/mcpReleaseStore';
@@ -54,6 +61,7 @@ import { usePortalTarget } from '../../contexts/PortalTargetContext';
 import { Dashboard } from '../../components/layout/Dashboard';
 import { LayoutDrawer } from '../../components/layout/LayoutDrawer';
 import { FocusedWidgetContext } from '../../contexts/FocusedWidgetContext';
+import { useAdminConfigLoaded } from '../../utils/adminConfigLoaded';
 import { ScaleProvider, effectiveControlScale } from '../../contexts/UiScaleContext';
 import { useConfigStore } from '../../store/configStore';
 import { useCustomJs } from '../../hooks/useCustomJs';
@@ -63,6 +71,8 @@ import { useT } from '../../i18n';
 import { useAdminPrefsStore } from '../../store/adminPrefsStore';
 import { slugify } from '../../utils/slugify';
 import { exportTab } from '../../utils/widgetExportImport';
+import { OffInIobroker, VisibilityField } from '../../components/config/AccessModeParts';
+import { hasAccessRule } from '../../utils/accessContent';
 import { ExportAnonymizeDialog } from '../../components/config/ExportAnonymizeDialog';
 import { AuraIcon } from '../../components/common/AuraIcon';
 import { ResizablePopover, usePanelWidth } from '../../components/common/ResizablePopover';
@@ -224,7 +234,7 @@ function OrderPanel({ layoutId, mode }: { layoutId: string; mode: FlowMode }) {
 
 // ── SectionSwitcher ─────────────────────────────────────────────────────────────
 // Switch between the sections ("Bereiche") of the active layout while editing, and
-// add new ones inline. Full section management (rename, icon, delete, reorder) lives
+// add, rename or delete them inline. Full section management (icon, slug, reorder) lives
 // on the Layouts admin page.
 const SectionSwitcher = memo(function SectionSwitcher() {
     const t = useT();
@@ -251,6 +261,10 @@ const SectionSwitcher = memo(function SectionSwitcher() {
     const [adding, setAdding] = useState(false);
     const [newName, setNewName] = useState('');
     const [settingsSectionId, setSettingsSectionId] = useState<string | null>(null);
+    const [deleteSectionId, setDeleteSectionId] = useState<string | null>(null);
+    const renameSection = useDashboardStore((s) => s.renameSection);
+    const [renamingId, setRenamingId] = useState<string | null>(null);
+    const renameCancelled = useRef(false);
     const [badgesOpen, setBadgesOpen] = useState(false);
     const [sectionCondOpen, setSectionCondOpen] = useState(false);
     const [panelPos, setPanelPos] = useState<{ top: number; left: number } | null>(null);
@@ -291,7 +305,7 @@ const SectionSwitcher = memo(function SectionSwitcher() {
 
     return (
         <div
-            className="flex items-center gap-1.5 px-3 py-1.5 overflow-x-auto"
+            className="flex items-center gap-2 px-6 py-2 shrink-0 overflow-x-auto"
             style={{ background: 'var(--app-bg)', borderBottom: '1px solid var(--app-border)' }}
         >
             <a
@@ -305,10 +319,49 @@ const SectionSwitcher = memo(function SectionSwitcher() {
             </a>
             {sections.map((sec) => {
                 const isActive = sec.id === activeSectionId;
+                // Like the tabs below: the field takes the chip's place instead of squeezing into it.
+                if (renamingId === sec.id)
+                    return (
+                        <div key={sec.id} className="shrink-0 flex items-center gap-1">
+                            <input
+                                autoFocus
+                                defaultValue={sec.name}
+                                aria-label={t('sections.rename')}
+                                data-aura-section-rename-input=""
+                                onKeyDown={(e) => {
+                                    // Both keys end in onBlur, the single place that commits.
+                                    if (e.key === 'Escape') renameCancelled.current = true;
+                                    if (e.key === 'Enter' || e.key === 'Escape') e.currentTarget.blur();
+                                }}
+                                onBlur={(e) => {
+                                    const name = e.currentTarget.value.trim();
+                                    if (!renameCancelled.current && name && name !== sec.name)
+                                        renameSection(sec.id, name);
+                                    setRenamingId(null);
+                                }}
+                                className="text-xs rounded-full px-2.5 py-1 w-40 focus:outline-none"
+                                style={{
+                                    background: 'var(--app-surface)',
+                                    color: 'var(--text-primary)',
+                                    border: '1px solid var(--accent)',
+                                }}
+                            />
+                            {/* Pressing it takes the focus off the field, which commits. */}
+                            <button
+                                title={t('common.ok')}
+                                data-aura-section-rename-ok=""
+                                className="p-1 rounded hover:opacity-70"
+                                style={{ color: 'var(--accent-green)' }}
+                            >
+                                <Check size={13} />
+                            </button>
+                        </div>
+                    );
                 return (
                     <div
                         key={sec.id}
-                        className="shrink-0 flex items-center gap-0.5 rounded-full pl-2.5 pr-1 py-0.5 transition-colors"
+                        // Same height and spacing as the tab chips in the row below.
+                        className="aura-section-manage-chip shrink-0 flex items-center gap-1 rounded-full pl-2.5 pr-2 py-1 transition-colors"
                         style={{
                             background: isActive ? 'var(--accent)' : 'var(--app-surface)',
                             border: `1px solid ${isActive ? 'var(--accent)' : 'var(--app-border)'}`,
@@ -339,9 +392,34 @@ const SectionSwitcher = memo(function SectionSwitcher() {
                         >
                             <Settings size={11} />
                         </button>
+                        <button
+                            onClick={() => {
+                                renameCancelled.current = false;
+                                setRenamingId(sec.id);
+                            }}
+                            title={t('sections.rename')}
+                            data-aura-section-rename={sec.id}
+                            className="p-0.5 rounded-full hover:opacity-70 flex items-center shrink-0"
+                            style={{ color: isActive ? '#fff' : 'var(--text-secondary)' }}
+                        >
+                            <Edit3 size={11} />
+                        </button>
+                        <button
+                            onClick={() => setDeleteSectionId(sec.id)}
+                            disabled={sections.length <= 1}
+                            title={sections.length <= 1 ? t('sections.deleteLastHint') : t('sections.delete')}
+                            data-aura-section-delete={sec.id}
+                            className="p-0.5 rounded-full hover:opacity-70 flex items-center shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
+                            style={{ color: isActive ? '#fff' : 'var(--accent-red)' }}
+                        >
+                            <Trash2 size={11} />
+                        </button>
                     </div>
                 );
             })}
+            {deleteSectionId && (
+                <SectionDeleteDialog sectionId={deleteSectionId} onClose={() => setDeleteSectionId(null)} />
+            )}
             {adding ? (
                 <input
                     autoFocus
@@ -398,93 +476,107 @@ const SectionSwitcher = memo(function SectionSwitcher() {
                                 border: '1px solid var(--app-border)',
                             }}
                         >
-                            <p className="text-[11px] font-semibold mb-1.5" style={{ color: 'var(--text-secondary)' }}>
-                                {t('pin.field')}
-                            </p>
-                            <PinCodeSelect
-                                node={openSection}
-                                onChange={(patch) => updateSection(openSection.id, patch)}
+                            <VisibilityField
+                                className="mb-3"
+                                rule={openSection.access}
+                                onChange={(access) => updateSection(openSection.id, { access })}
                             />
-                            {sectionHasPin ? (
-                                <div className="flex items-center justify-between mt-2">
-                                    <div>
-                                        <p className="text-[11px] font-medium" style={{ color: 'var(--text-primary)' }}>
-                                            {t('pin.keepUnlocked')}
-                                        </p>
-                                        <p className="text-[9px] mt-0.5" style={{ color: 'var(--text-secondary)' }}>
-                                            {t('pin.keepUnlockedHint')}
-                                        </p>
+                            <OffInIobroker note={t('pin.offInIobroker')}>
+                                <p
+                                    className="text-[11px] font-semibold mb-1.5"
+                                    style={{ color: 'var(--text-secondary)' }}
+                                >
+                                    {t('pin.field')}
+                                </p>
+                                <PinCodeSelect
+                                    node={openSection}
+                                    onChange={(patch) => updateSection(openSection.id, patch)}
+                                />
+                                {sectionHasPin ? (
+                                    <div className="flex items-center justify-between mt-2">
+                                        <div>
+                                            <p
+                                                className="text-[11px] font-medium"
+                                                style={{ color: 'var(--text-primary)' }}
+                                            >
+                                                {t('pin.keepUnlocked')}
+                                            </p>
+                                            <p className="text-[9px] mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                                                {t('pin.keepUnlockedHint')}
+                                            </p>
+                                        </div>
+                                        <button
+                                            onClick={() =>
+                                                updateSection(openSection.id, {
+                                                    pinRelock:
+                                                        openSection.pinRelock === 'session' ? undefined : 'session',
+                                                })
+                                            }
+                                            className="relative w-9 h-5 rounded-full transition-colors shrink-0"
+                                            style={{
+                                                background:
+                                                    openSection.pinRelock === 'session'
+                                                        ? 'var(--accent)'
+                                                        : 'var(--app-border)',
+                                            }}
+                                        >
+                                            <span
+                                                className="absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform"
+                                                style={{ left: openSection.pinRelock === 'session' ? '18px' : '2px' }}
+                                            />
+                                        </button>
                                     </div>
-                                    <button
-                                        onClick={() =>
+                                ) : (
+                                    <p className="text-[9px] mt-1" style={{ color: 'var(--text-secondary)' }}>
+                                        {t('pin.hint')}
+                                    </p>
+                                )}
+                                {sectionHasPin && (
+                                    <PinSwitch
+                                        className="aura-pin-showlock"
+                                        label={t('pin.showLock')}
+                                        hint={t('pin.showLockHint')}
+                                        on={openSection.pinHideLock !== true}
+                                        onToggle={() =>
                                             updateSection(openSection.id, {
-                                                pinRelock: openSection.pinRelock === 'session' ? undefined : 'session',
+                                                pinHideLock: openSection.pinHideLock ? undefined : true,
                                             })
                                         }
-                                        className="relative w-9 h-5 rounded-full transition-colors shrink-0"
-                                        style={{
-                                            background:
-                                                openSection.pinRelock === 'session'
-                                                    ? 'var(--accent)'
-                                                    : 'var(--app-border)',
-                                        }}
-                                    >
-                                        <span
-                                            className="absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform"
-                                            style={{ left: openSection.pinRelock === 'session' ? '18px' : '2px' }}
-                                        />
-                                    </button>
-                                </div>
-                            ) : (
-                                <p className="text-[9px] mt-1" style={{ color: 'var(--text-secondary)' }}>
-                                    {t('pin.hint')}
-                                </p>
-                            )}
-                            {sectionHasPin && (
-                                <PinSwitch
-                                    className="aura-pin-showlock"
-                                    label={t('pin.showLock')}
-                                    hint={t('pin.showLockHint')}
-                                    on={openSection.pinHideLock !== true}
-                                    onToggle={() =>
-                                        updateSection(openSection.id, {
-                                            pinHideLock: openSection.pinHideLock ? undefined : true,
-                                        })
-                                    }
-                                />
-                            )}
-                            {sectionHasPin && (
-                                <PinSwitch
-                                    className="aura-pin-showmarkers"
-                                    label={t('pin.showMarkers')}
-                                    hint={t('pin.showMarkersHint')}
-                                    on={openSection.pinShowMarkers === true}
-                                    onToggle={() =>
-                                        updateSection(openSection.id, {
-                                            pinShowMarkers: openSection.pinShowMarkers ? undefined : true,
-                                        })
-                                    }
-                                />
-                            )}
-                            {sectionHasPin && <McpReleaseToggle vaultKey={`section:${openSection.id}`} />}
-                            {sectionHasPin && (
-                                <PinRemoveButton
-                                    vaultKey={`section:${openSection.id}`}
-                                    stored={sectionPinStored}
-                                    onRemove={() =>
-                                        updateSection(openSection.id, {
-                                            pin: undefined,
-                                            pinRelock: undefined,
-                                            pinHideLock: undefined,
-                                            pinShowMarkers: undefined,
-                                            pinProtected: undefined,
-                                            pinLength: undefined,
-                                            pinFrom: undefined,
-                                            pinCode: undefined,
-                                        })
-                                    }
-                                />
-                            )}
+                                    />
+                                )}
+                                {sectionHasPin && (
+                                    <PinSwitch
+                                        className="aura-pin-showmarkers"
+                                        label={t('pin.showMarkers')}
+                                        hint={t('pin.showMarkersHint')}
+                                        on={openSection.pinShowMarkers === true}
+                                        onToggle={() =>
+                                            updateSection(openSection.id, {
+                                                pinShowMarkers: openSection.pinShowMarkers ? undefined : true,
+                                            })
+                                        }
+                                    />
+                                )}
+                                {sectionHasPin && <McpReleaseToggle vaultKey={`section:${openSection.id}`} />}
+                                {sectionHasPin && (
+                                    <PinRemoveButton
+                                        vaultKey={`section:${openSection.id}`}
+                                        stored={sectionPinStored}
+                                        onRemove={() =>
+                                            updateSection(openSection.id, {
+                                                pin: undefined,
+                                                pinRelock: undefined,
+                                                pinHideLock: undefined,
+                                                pinShowMarkers: undefined,
+                                                pinProtected: undefined,
+                                                pinLength: undefined,
+                                                pinFrom: undefined,
+                                                pinCode: undefined,
+                                            })
+                                        }
+                                    />
+                                )}
+                            </OffInIobroker>
 
                             <div className="mt-3">
                                 <label className="text-[11px] block mb-1" style={{ color: 'var(--text-secondary)' }}>
@@ -741,6 +833,10 @@ const TabBar = memo(function TabBar() {
     };
 
     const settingsTab = tabs.find((t) => t.id === settingsTabId);
+    // A tab in a restricted section (#1091): without a rule of its own it follows the section.
+    const sectionRestricted = useDashboardStore((s) =>
+        hasAccessRule(s.layouts.flatMap((l) => l.sections).find((sec) => sec.id === currentSectionId)),
+    );
     // Linked tab (#896): the original the open panel's tab shows, resp. the links
     // that show the open panel's tab elsewhere.
     const settingsLinkSrc = useStoreWithEqualityFn(
@@ -1236,6 +1332,39 @@ const TabBar = memo(function TabBar() {
                                     }}
                                 />
                             </div>
+                            {/* Grid of this tab: the section's, filling the window, or fixed (#1147) */}
+                            <label className="flex items-center gap-2" title={t('editor.tabMgmt.gridFillHint')}>
+                                <span className="flex-1 min-w-0 text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                                    {t('editor.tabMgmt.gridFill')}
+                                </span>
+                                <select
+                                    value={
+                                        settingsTab.gridFill === undefined ? '' : settingsTab.gridFill ? 'on' : 'off'
+                                    }
+                                    onChange={(e) =>
+                                        updateTab(settingsTabId, {
+                                            gridFill: e.target.value === '' ? undefined : e.target.value === 'on',
+                                        })
+                                    }
+                                    data-aura-tab-grid-fill=""
+                                    className="shrink-0 h-7 text-xs rounded-lg px-2 focus:outline-none cursor-pointer"
+                                    style={{
+                                        background: 'var(--app-bg)',
+                                        color: 'var(--text-primary)',
+                                        border: '1px solid var(--app-border)',
+                                    }}
+                                >
+                                    <option value="">
+                                        {t(
+                                            settingsTab.link
+                                                ? 'editor.tabMgmt.gridFillLinked'
+                                                : 'editor.tabMgmt.gridFillInherit',
+                                        )}
+                                    </option>
+                                    <option value="on">{t('editor.tabMgmt.gridFillOn')}</option>
+                                    <option value="off">{t('editor.tabMgmt.gridFillOff')}</option>
+                                </select>
+                            </label>
                             <div className="flex items-center gap-2">
                                 <span className="text-[11px] shrink-0" style={{ color: 'var(--text-secondary)' }}>
                                     {t('bgImage.label')}
@@ -1324,106 +1453,117 @@ const TabBar = memo(function TabBar() {
                                 </div>
                             )}
 
+                            <VisibilityField
+                                className="border-t pt-2"
+                                rule={settingsTab.access}
+                                onChange={(access) => updateTab(settingsTabId, { access })}
+                                emptyLabel={sectionRestricted ? t('access.vis.inSection') : undefined}
+                            />
+
                             {/* ── PIN gate ────────────────────────────────────────────────── */}
                             {!settingsTab.link && (
-                                <div className="border-t pt-2" style={{ borderColor: 'var(--app-border)' }}>
-                                    <label
-                                        className="text-[11px] block mb-1"
-                                        style={{ color: 'var(--text-secondary)' }}
-                                        title={tabHasPin ? undefined : t('pin.hint')}
-                                    >
-                                        {t('pin.field')}
-                                    </label>
-                                    <PinCodeSelect
-                                        node={settingsTab}
-                                        onChange={(patch) => updateTab(settingsTabId, patch)}
-                                    />
-                                    {tabHasPin ? (
-                                        <div className="flex items-center justify-between mt-2">
-                                            <div>
-                                                <p
-                                                    className="text-[11px] font-medium"
-                                                    style={{ color: 'var(--text-primary)' }}
+                                <OffInIobroker note={t('pin.offInIobroker')}>
+                                    <div className="border-t pt-2" style={{ borderColor: 'var(--app-border)' }}>
+                                        <label
+                                            className="text-[11px] block mb-1"
+                                            style={{ color: 'var(--text-secondary)' }}
+                                            title={tabHasPin ? undefined : t('pin.hint')}
+                                        >
+                                            {t('pin.field')}
+                                        </label>
+                                        <PinCodeSelect
+                                            node={settingsTab}
+                                            onChange={(patch) => updateTab(settingsTabId, patch)}
+                                        />
+                                        {tabHasPin ? (
+                                            <div className="flex items-center justify-between mt-2">
+                                                <div>
+                                                    <p
+                                                        className="text-[11px] font-medium"
+                                                        style={{ color: 'var(--text-primary)' }}
+                                                    >
+                                                        {t('pin.keepUnlocked')}
+                                                    </p>
+                                                    <p
+                                                        className="text-[9px] mt-0.5"
+                                                        style={{ color: 'var(--text-secondary)' }}
+                                                    >
+                                                        {t('pin.keepUnlockedHint')}
+                                                    </p>
+                                                </div>
+                                                <button
+                                                    onClick={() =>
+                                                        updateTab(settingsTabId, {
+                                                            pinRelock:
+                                                                settingsTab.pinRelock === 'session'
+                                                                    ? undefined
+                                                                    : 'session',
+                                                        })
+                                                    }
+                                                    className="relative w-9 h-5 rounded-full transition-colors shrink-0"
+                                                    style={{
+                                                        background:
+                                                            settingsTab.pinRelock === 'session'
+                                                                ? 'var(--accent)'
+                                                                : 'var(--app-border)',
+                                                    }}
                                                 >
-                                                    {t('pin.keepUnlocked')}
-                                                </p>
-                                                <p
-                                                    className="text-[9px] mt-0.5"
-                                                    style={{ color: 'var(--text-secondary)' }}
-                                                >
-                                                    {t('pin.keepUnlockedHint')}
-                                                </p>
+                                                    <span
+                                                        className="absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform"
+                                                        style={{
+                                                            left: settingsTab.pinRelock === 'session' ? '18px' : '2px',
+                                                        }}
+                                                    />
+                                                </button>
                                             </div>
-                                            <button
-                                                onClick={() =>
+                                        ) : null}
+                                        {tabHasPin && (
+                                            <PinSwitch
+                                                className="aura-pin-showlock"
+                                                label={t('pin.showLock')}
+                                                hint={t('pin.showLockHint')}
+                                                on={settingsTab.pinHideLock !== true}
+                                                onToggle={() =>
                                                     updateTab(settingsTabId, {
-                                                        pinRelock:
-                                                            settingsTab.pinRelock === 'session' ? undefined : 'session',
+                                                        pinHideLock: settingsTab.pinHideLock ? undefined : true,
                                                     })
                                                 }
-                                                className="relative w-9 h-5 rounded-full transition-colors shrink-0"
-                                                style={{
-                                                    background:
-                                                        settingsTab.pinRelock === 'session'
-                                                            ? 'var(--accent)'
-                                                            : 'var(--app-border)',
-                                                }}
-                                            >
-                                                <span
-                                                    className="absolute top-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform"
-                                                    style={{
-                                                        left: settingsTab.pinRelock === 'session' ? '18px' : '2px',
-                                                    }}
-                                                />
-                                            </button>
-                                        </div>
-                                    ) : null}
-                                    {tabHasPin && (
-                                        <PinSwitch
-                                            className="aura-pin-showlock"
-                                            label={t('pin.showLock')}
-                                            hint={t('pin.showLockHint')}
-                                            on={settingsTab.pinHideLock !== true}
-                                            onToggle={() =>
-                                                updateTab(settingsTabId, {
-                                                    pinHideLock: settingsTab.pinHideLock ? undefined : true,
-                                                })
-                                            }
-                                        />
-                                    )}
-                                    {tabHasPin && (
-                                        <PinSwitch
-                                            className="aura-pin-showmarkers"
-                                            label={t('pin.showMarkers')}
-                                            hint={t('pin.showMarkersHint')}
-                                            on={settingsTab.pinShowMarkers === true}
-                                            onToggle={() =>
-                                                updateTab(settingsTabId, {
-                                                    pinShowMarkers: settingsTab.pinShowMarkers ? undefined : true,
-                                                })
-                                            }
-                                        />
-                                    )}
-                                    {tabHasPin && <McpReleaseToggle vaultKey={tabVaultKey} />}
-                                    {tabHasPin && (
-                                        <PinRemoveButton
-                                            vaultKey={tabVaultKey}
-                                            stored={tabPinStored}
-                                            onRemove={() =>
-                                                updateTab(settingsTabId, {
-                                                    pin: undefined,
-                                                    pinRelock: undefined,
-                                                    pinHideLock: undefined,
-                                                    pinShowMarkers: undefined,
-                                                    pinProtected: undefined,
-                                                    pinLength: undefined,
-                                                    pinFrom: undefined,
-                                                    pinCode: undefined,
-                                                })
-                                            }
-                                        />
-                                    )}
-                                </div>
+                                            />
+                                        )}
+                                        {tabHasPin && (
+                                            <PinSwitch
+                                                className="aura-pin-showmarkers"
+                                                label={t('pin.showMarkers')}
+                                                hint={t('pin.showMarkersHint')}
+                                                on={settingsTab.pinShowMarkers === true}
+                                                onToggle={() =>
+                                                    updateTab(settingsTabId, {
+                                                        pinShowMarkers: settingsTab.pinShowMarkers ? undefined : true,
+                                                    })
+                                                }
+                                            />
+                                        )}
+                                        {tabHasPin && <McpReleaseToggle vaultKey={tabVaultKey} />}
+                                        {tabHasPin && (
+                                            <PinRemoveButton
+                                                vaultKey={tabVaultKey}
+                                                stored={tabPinStored}
+                                                onRemove={() =>
+                                                    updateTab(settingsTabId, {
+                                                        pin: undefined,
+                                                        pinRelock: undefined,
+                                                        pinHideLock: undefined,
+                                                        pinShowMarkers: undefined,
+                                                        pinProtected: undefined,
+                                                        pinLength: undefined,
+                                                        pinFrom: undefined,
+                                                        pinCode: undefined,
+                                                    })
+                                                }
+                                            />
+                                        )}
+                                    </div>
+                                </OffInIobroker>
                             )}
 
                             {/* ── Move / copy tab to another section ───────────────── */}
@@ -1889,6 +2029,12 @@ export function AdminEditor() {
             sec?.tabs.find((x) => x.id === sec.activeTabId),
         );
     });
+    // The edited tab may fill the window or stay fixed on its own (#1147).
+    const activeTabGridFill = useDashboardStore((s) => {
+        const l = s.layouts.find((x) => x.id === s.activeLayoutId) ?? s.layouts[0];
+        const sec = l.sections.find((x) => x.id === l.activeSectionId) ?? l.sections[0];
+        return sec?.tabs.find((x) => x.id === sec.activeTabId)?.gridFill;
+    });
     // A linked tab (#896) has no widgets of its own — the canvas points to the original.
     const activeLink = useStoreWithEqualityFn(
         useDashboardStore,
@@ -1911,6 +2057,9 @@ export function AdminEditor() {
     // widget's tab and pulse-highlight the widget in the preview.
     const [searchParams] = useSearchParams();
     const [focusedWidgetId, setFocusedWidgetId] = useState<string | null>(null);
+    // The first config load replaces the navigation with the saved one (the tab
+    // edited last), so the link is applied again once it has finished (#1112).
+    const configLoaded = useAdminConfigLoaded();
     useEffect(() => {
         const layoutParam = searchParams.get('layout');
         const tabParam = searchParams.get('tab');
@@ -1927,7 +2076,7 @@ export function AdminEditor() {
             const tid = setTimeout(() => setFocusedWidgetId(null), 3500);
             return () => clearTimeout(tid);
         }
-    }, [searchParams, setActiveLayout, setActiveLayoutAndTab]);
+    }, [searchParams, configLoaded, setActiveLayout, setActiveLayoutAndTab]);
 
     const { frontend, updateFrontend } = useConfigStore();
     const guidelinesEnabled = frontend.guidelinesEnabled ?? false;
@@ -2004,6 +2153,19 @@ export function AdminEditor() {
     // scoped to the [data-aura-css-scope] boxes, never the admin UI around them (#710).
     useCustomCss(activeLayoutId, activeSectionForEditor.id, true);
     const [showManual, setShowManual] = useState(false);
+    const [showDeviceAssist, setShowDeviceAssist] = useState(false);
+    const [showRecipeAssist, setShowRecipeAssist] = useState(false);
+    // ?assist=1 — the start assistant hands over to the page assistant. Opened once the
+    // config load has finished, so the dialog sees the real dashboard (#1112 pattern).
+    const assistOpenedRef = useRef(false);
+    useEffect(() => {
+        if (!configLoaded || assistOpenedRef.current || searchParams.get('assist') !== '1') return;
+        assistOpenedRef.current = true;
+        setShowRecipeAssist(true);
+    }, [configLoaded, searchParams]);
+    // Hint on the page assistant's button: new or changed recipes until the user confirms them there (#1089).
+    const recipeNews = useRecipeNewsStore((st) => st.news);
+    useEffect(() => startRecipeNewsWatch(), []);
     const [showImport, setShowImport] = useState(false);
     // Which flow-order panel is open (phone or tablet) — at most one at a time.
     const [orderPanel, setOrderPanel] = useState<FlowMode | null>(null);
@@ -2082,6 +2244,57 @@ export function AdminEditor() {
                     style={{ background: 'var(--accent)' }}
                 >
                     <Plus size={15} /> Neues Widget
+                </button>
+                <button
+                    data-aura-device-assist-open
+                    onClick={() => setShowDeviceAssist(true)}
+                    disabled={!!activeLink}
+                    title={t('deviceAssist.buttonHint')}
+                    className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium hover:opacity-80 disabled:opacity-40 disabled:cursor-not-allowed"
+                    style={{
+                        background: 'var(--app-bg)',
+                        color: 'var(--text-primary)',
+                        border: '1px solid var(--app-border)',
+                    }}
+                >
+                    <Cpu size={15} /> {t('deviceAssist.button')}
+                    <span
+                        data-aura-device-assist-beta
+                        className="px-1.5 rounded text-[10px] font-semibold uppercase leading-4"
+                        style={{
+                            background: 'color-mix(in srgb, var(--accent-yellow) 22%, transparent)',
+                            color: 'var(--text-primary)',
+                        }}
+                    >
+                        {t('deviceAssist.beta')}
+                    </span>
+                </button>
+                <button
+                    data-aura-recipe-assist-open
+                    onClick={() => setShowRecipeAssist(true)}
+                    disabled={!!activeLink}
+                    title={
+                        recipeNews.length
+                            ? `${t('recipeAssist.buttonHint')}\n${t('recipeAssist.newsHint', { n: recipeNews.length })}`
+                            : t('recipeAssist.buttonHint')
+                    }
+                    className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium hover:opacity-80 disabled:opacity-40 disabled:cursor-not-allowed"
+                    style={{
+                        background: 'var(--app-bg)',
+                        color: 'var(--text-primary)',
+                        border: '1px solid var(--app-border)',
+                    }}
+                >
+                    <LayoutTemplate size={15} /> {t('recipeAssist.button')}
+                    {recipeNews.length > 0 && (
+                        <span
+                            data-aura-recipe-news={recipeNews.length}
+                            className="px-1.5 rounded-full text-[11px] font-semibold leading-[18px] whitespace-nowrap"
+                            style={{ background: 'var(--accent)', color: '#fff' }}
+                        >
+                            {t('recipeAssist.newsBadge', { n: recipeNews.length })}
+                        </span>
+                    )}
                 </button>
                 <button
                     onClick={() => setShowImport(true)}
@@ -2169,7 +2382,7 @@ export function AdminEditor() {
                 {/* Fluid grid as in the frontend, on the guidelines' target size (#981).
                     Greyed with the reason on the fixed grid, where there is nothing to scale. */}
                 {(() => {
-                    const fluidGrid = (editorSettings.gridWidthMode ?? 'fixed') === 'fluid';
+                    const { fluid: fluidGrid, heightMode } = tabGridModes(editorSettings, activeTabGridFill);
                     const on = fluidGrid && (frontend.editorFluidPreview ?? false);
                     return (
                         <div className="relative">
@@ -2221,7 +2434,7 @@ export function AdminEditor() {
                                     data-aura-fluid-preview-hint=""
                                 >
                                     {t(
-                                        editorSettings.gridHeightMode === 'fill'
+                                        heightMode === 'fill'
                                             ? 'editor.fluidPreview.hintFill'
                                             : 'editor.fluidPreview.hint',
                                         { w: guidelinesWidthEff, h: guidelinesHeightEff },
@@ -2242,7 +2455,16 @@ export function AdminEditor() {
             <TabBar />
 
             {/* Dashboard preview with edit mode */}
-            <div className="flex-1 flex overflow-hidden" style={{ background: 'var(--app-bg)' }}>
+            <div
+                className="flex-1 flex overflow-hidden"
+                style={{
+                    background: 'var(--app-bg)',
+                    // Docked menu on the right edge (layoutDrawerSidebarSide): mirror it here too.
+                    ...(drawerSidebarPreview && editorSettings.layoutDrawerSidebarSide === 'right'
+                        ? { flexDirection: 'row-reverse' as const }
+                        : {}),
+                }}
+            >
                 {drawerSidebarPreview && (
                     // Greyed, non-interactive preview of the docked sidebar so the design
                     // area matches the frontend. A hint overlay explains why it appears and
@@ -2258,6 +2480,7 @@ export function AdminEditor() {
                                 activeLayoutId={activeLayoutId}
                                 activeSectionId={activeSectionForEditor?.id}
                                 variant="sidebar"
+                                side={editorSettings.layoutDrawerSidebarSide ?? 'left'}
                                 width={drawerWidth}
                                 showTitle={editorSettings.layoutDrawerShowTitle ?? true}
                                 drawerTitle={editorSettings.layoutDrawerTitle ?? ''}
@@ -2342,6 +2565,8 @@ export function AdminEditor() {
             </div>
 
             {showManual && <ManualWidgetDialog onAdd={addWidget} onClose={() => setShowManual(false)} />}
+            {showDeviceAssist && <DeviceAssistDialog onInsert={addWidget} onClose={() => setShowDeviceAssist(false)} />}
+            {showRecipeAssist && <RecipeAssistDialog onClose={() => setShowRecipeAssist(false)} />}
             {showImport && (
                 <ImportWidgetDialog
                     tabs={tabs}

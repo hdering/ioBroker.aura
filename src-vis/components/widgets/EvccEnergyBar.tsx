@@ -33,6 +33,8 @@ export interface EnergyBarProps {
     battery: number;
     /** Battery state of charge in %, null = none. */
     soc: number | null;
+    /** Charge level as text, without the unit. */
+    fmtSoc: (v: number) => string;
     /** Battery column on the right (SoC icon). */
     showBattery: boolean;
     /** Loadpoints and metered consumers, each with its own bracket below. */
@@ -363,7 +365,7 @@ function BarSegments({
     );
 }
 
-function BatteryColumn({ soc, s }: { soc: number | null; s: number }) {
+function BatteryColumn({ soc, fmtSoc, s }: { soc: number | null; fmtSoc: (v: number) => string; s: number }) {
     const t = useT();
     const has = soc != null && Number.isFinite(soc);
     const p = has ? Math.max(0, Math.min(100, soc)) : 0;
@@ -390,7 +392,7 @@ function BatteryColumn({ soc, s }: { soc: number | null; s: number }) {
             <div
                 className="flex flex-col items-center justify-center"
                 style={{ height: 40 * s, padding: `0 ${3 * s}px`, gap: 1, color: 'var(--text-primary)' }}
-                title={`${t('evcc.bar.battery')}${has ? ` ${Math.round(p)} %` : ''}`}
+                title={`${t('evcc.bar.battery')}${has ? ` ${fmtSoc(p)} %` : ''}`}
             >
                 <svg
                     width={sz}
@@ -422,7 +424,7 @@ function BatteryColumn({ soc, s }: { soc: number | null; s: number }) {
                         className="aura-ebar-soc tabular-nums"
                         style={{ fontSize: 11 * s, color: 'var(--text-secondary)' }}
                     >
-                        {Math.round(p)}%
+                        {fmtSoc(p)}%
                     </span>
                 )}
             </div>
@@ -461,6 +463,7 @@ export function EnergyBarView({
     showBattery,
     consumers,
     fmt,
+    fmtSoc,
     scale = 1,
 }: EnergyBarProps) {
     const t = useT();
@@ -560,7 +563,7 @@ export function EnergyBarView({
                 <BarSegments parts={barL} s={s} fmt={fmt} empty={empty ? t('evcc.bar.noPower') : null} />
                 <BracketRow parts={bottomL} side="bottom" s={s} fmt={fmt} />
             </div>
-            {showBattery && <BatteryColumn soc={soc} s={s} />}
+            {showBattery && <BatteryColumn soc={soc} fmtSoc={fmtSoc} s={s} />}
         </div>
     );
 }

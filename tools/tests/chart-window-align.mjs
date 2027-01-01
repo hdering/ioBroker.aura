@@ -9,6 +9,9 @@
 // derives its x axis from the data, so the axis stretched out to that bar and the temperature line
 // appeared to start in the middle of the first day.
 //
+// It also opens on the edge that leaves as many bars as the range names (issue #1142): 7 days = 7
+// daily bars with today's, not 8.
+//
 // No dev server needed: `rollingWindowStart` and `bucketDeltas` are pure, so the module is bundled
 // with esbuild and exercised directly.
 import { build } from 'esbuild';
@@ -32,7 +35,7 @@ const bundle = join(cache, `aura-window-align-${process.pid}.mjs`);
 await build({
     stdin: {
         contents:
-            "export { rollingWindowStart, bucketDeltas, bucketStart, resolveDeltaBucket, rangeToMs } from './src-vis/hooks/useMultiSeriesData.ts';",
+            "export { rollingWindowStart, bucketDeltas, bucketStart, nextBucketStart, resolveDeltaBucket, rangeToMs } from './src-vis/hooks/useMultiSeriesData.ts';",
         resolveDir: process.cwd(),
         loader: 'ts',
     },
@@ -55,7 +58,7 @@ await build({
         },
     ],
 });
-const { rollingWindowStart, bucketDeltas, bucketStart, resolveDeltaBucket, rangeToMs } = await import(
+const { rollingWindowStart, bucketDeltas, bucketStart, nextBucketStart, resolveDeltaBucket, rangeToMs } = await import(
     pathToFileURL(bundle).href
 );
 rmSync(bundle, { force: true });
@@ -93,6 +96,12 @@ const lineSeries = {
     deltaBucket: 'day',
     yAxisIndex: 1,
 };
+/** Bars a window opened at `start` shows up to `end`. */
+const barCount = (start, end, bucket) => {
+    let n = 0;
+    for (let b = bucketStart(start, bucket); b <= end; b = nextBucketStart(b, bucket)) n++;
+    return n;
+};
 const withRange = (s, range) => ({ ...s, historyRange: range });
 
 // 29 Aug 2026, 14:37 local - the window then opens "in the middle of" 22 Aug, as in the screenshot.
@@ -107,9 +116,8 @@ const now = new Date(2026, 7, 29, 14, 37, 12, 345).getTime();
     check('7d resolves to a day bucket', resolveDeltaBucket('auto', rangeMs) === 'day');
 
     const start = rollingWindowStart(series, rangeMs, now);
-    check('window opens at local midnight', start === bucketStart(now - rangeMs, 'day'), iso(start));
-    check('window is not moved forward', start <= now - rangeMs, `${iso(start)} <= ${iso(now - rangeMs)}`);
-    check('window grows by less than one bucket', now - rangeMs - start < DAY, `${(now - rangeMs - start) / HOUR} h`);
+    check('window opens at local midnight', start === new Date(2026, 7, 23).getTime(), iso(start));
+    check('window moves by less than one bucket', Math.abs(now - rangeMs - start) < DAY, iso(start));
 
     // The point of the fix: the leading bar no longer sits left of the window.
     const readings = [];
@@ -121,8 +129,7 @@ const now = new Date(2026, 7, 29, 14, 37, 12, 345).getTime();
     check('first delta bar sits inside the window', firstBar >= start, `${iso(firstBar)} >= ${iso(start)}`);
     check('first delta bar is the window start itself', firstBar === start, iso(firstBar));
 
-    // The old behaviour, kept as the regression: an unsnapped window left that bar outside.
-    check('regression: an unsnapped window left the bar outside', firstBar < now - rangeMs);
+    check('7 days are 7 bars', points.length === 7, `${points.length}`);
 }
 
 {
@@ -137,21 +144,57 @@ const now = new Date(2026, 7, 29, 14, 37, 12, 345).getTime();
 {
     console.log('\nbucket kinds');
     const cases = [
-        ['24h', 'hour'],
-        ['7d', 'day'],
-        ['30d', 'day'],
-        ['1y', 'month'],
+        ['24h', 'hour', 24],
+        ['7d', 'day', 7],
+        ['30d', 'day', 30],
+        ['1y', 'month', 12],
     ];
-    for (const [range, bucket] of cases) {
+    for (const [range, bucket, bars] of cases) {
         const rangeMs = rangeToMs(range);
         const series = [withRange(barSeries('m'), range), withRange(lineSeries, range)];
         const start = rollingWindowStart(series, rangeMs, now);
         check(
-            `${range} snaps onto the ${bucket} bucket`,
-            start === bucketStart(now - rangeMs, bucket),
-            `${iso(start)} (expected ${iso(bucketStart(now - rangeMs, bucket))})`,
+            `${range} opens on a ${bucket} edge with ${bars} bars`,
+            start === bucketStart(start, bucket) && barCount(start, now, bucket) === bars,
+            `${iso(start)}, ${barCount(start, now, bucket)} bars`,
         );
     }
+}
+
+{
+    console.log('\nthe bar count holds at every time of day and across the year (#1142)');
+    const cases = [
+        ['7d', 'day', 7],
+        ['30d', 'day', 30],
+        ['1y', 'week', 52],
+        ['1y', 'month', 12],
+        ['1y', 'quarter', 4],
+    ];
+    for (const [range, bucket, bars] of cases) {
+        const rangeMs = rangeToMs(range);
+        const series = [withRange({ ...barSeries('m'), deltaBucket: bucket }, range)];
+        const off = [];
+        // 2028 is a leap year, and both DST switches are in here.
+        for (let d = 0; d < 800; d++) {
+            for (const [h, m] of [
+                [0, 0],
+                [0, 30],
+                [12, 0],
+                [23, 30],
+            ]) {
+                const at = new Date(2027, 0, 1 + d, h, m).getTime();
+                const n = barCount(rollingWindowStart(series, rangeMs, at), at, bucket);
+                if (n !== bars) off.push(`${iso(at)}: ${n}`);
+            }
+        }
+        check(`${range} by ${bucket} is always ${bars} bars`, off.length === 0, off.slice(0, 2).join(' | '));
+    }
+    const day = { ...barSeries('m'), deltaBucket: 'day' };
+    const one = rollingWindowStart([withRange(day, '24h')], DAY, now);
+    check('24 h by day keeps yesterday next to today', barCount(one, now, 'day') === 2, iso(one));
+    const end = now + 36 * HOUR;
+    const lead = rollingWindowStart([{ ...withRange(day, '7d'), historyLead: 36 * HOUR }], 7 * DAY, end);
+    check('a window with a lead keeps the earlier edge', lead === bucketStart(end - 7 * DAY, 'day'), iso(lead));
 }
 
 {
@@ -160,7 +203,11 @@ const now = new Date(2026, 7, 29, 14, 37, 12, 345).getTime();
     const rangeMs = rangeToMs(range);
     const series = [withRange({ ...barSeries('m'), deltaBucket: 'hour' }, range), withRange(lineSeries, range)];
     const start = rollingWindowStart(series, rangeMs, now);
-    check('hour bucket snaps to the full hour only', start === bucketStart(now - rangeMs, 'hour'), iso(start));
+    check(
+        'hour bucket snaps to the full hour only',
+        start === nextBucketStart(now - rangeMs, 'hour') && barCount(start, now, 'hour') === 168,
+        iso(start),
+    );
     check('hour bucket does not reach back to midnight', start > bucketStart(now - rangeMs, 'day'), iso(start));
 }
 
@@ -183,7 +230,7 @@ const now = new Date(2026, 7, 29, 14, 37, 12, 345).getTime();
         const start = rollingWindowStart(series, rangeMs, now);
         check(
             `${fine} + ${coarse} opens on the ${coarse} edge`,
-            start === bucketStart(now - rangeMs, coarse),
+            start === (coarse === 'day' ? nextBucketStart : bucketStart)(now - rangeMs, coarse),
             iso(start),
         );
         check(
@@ -278,10 +325,9 @@ const now = new Date(2026, 7, 29, 14, 37, 12, 345).getTime();
         const cutoff = rollingWindowStart(series, rangeMs, later);
         check(
             `cutoff ${(later - now) / 60_000} min later stays on a bucket edge`,
-            cutoff === bucketStart(later - rangeMs, 'day'),
+            cutoff === nextBucketStart(later - rangeMs, 'day'),
             iso(cutoff),
         );
-        check(`cutoff ${(later - now) / 60_000} min later never runs ahead of now`, cutoff <= later - rangeMs);
     }
     // Same calendar day => the cutoff has not moved at all, so no live update trims the leading bar.
     check('cutoff is unchanged within the same day', rollingWindowStart(series, rangeMs, now + HOUR) === fetched);

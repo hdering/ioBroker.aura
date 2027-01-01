@@ -129,6 +129,8 @@ export interface PinTarget {
     name: string;
     pin: string;
     relock: PinRelock;
+    /** The named PIN asked for, when the view uses one. */
+    code?: string;
 }
 
 export interface NamedProtected extends PinProtected {
@@ -155,12 +157,20 @@ export function pendingPinTarget(
                 name: section.name,
                 pin: normalizePin(section.pin),
                 relock: relockMode(section),
+                code: section.pinCode,
             };
     }
     if (section && tab && hasPin(tab)) {
         const key = tabPinKey(section.id, tab.id);
         if (!isUnlocked(key))
-            return { scope: 'tab', key, name: tab.name, pin: normalizePin(tab.pin), relock: relockMode(tab) };
+            return {
+                scope: 'tab',
+                key,
+                name: tab.name,
+                pin: normalizePin(tab.pin),
+                relock: relockMode(tab),
+                code: tab.pinCode,
+            };
     }
     return null;
 }

@@ -14,6 +14,8 @@ Keiner. Der Spiegel speichert nur die ID des Quell-Widgets (`targetWidgetId`) un
 
 Im Editor unter **Widget bearbeiten → Spiegel**. Die Liste enthält jedes Widget des ganzen Dashboards — auch aus anderen Layouts, Bereichen und Tabs — und ist nach Name, Typ und ID durchsuchbar.
 
+Schneller: Menü des Quell-Widgets → **Kopieren / Verschieben … → Als Spiegel kopieren**.
+
 ![](./assets/spiegel/config.png)
 
 | Option | Standard | |

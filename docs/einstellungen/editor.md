@@ -11,6 +11,8 @@ WYSIWYG-Editor für die Tabs und Widgets des gewählten Layouts. Widgets werden 
 | Layout-Auswahl | Aktives Layout zum Bearbeiten wählen |
 | Neues Widget | Widget-Assistent öffnen |
 | + Tab | Neuen Tab anlegen (Assistent) |
+| Stift am Bereichs-Chip | Bereich umbenennen (Enter = übernehmen, Esc = verwerfen); die URL bleibt gleich |
+| Papierkorb am Bereichs-Chip | Bereich löschen; enthält er noch Tabs, nennt die Rückfrage sie. Der einzige Bereich eines Layouts lässt sich nicht löschen |
 | Importieren | Widget aus JSON-Export einfügen |
 | Mobile-Reihenfolge | Reihenfolge der Widgets in der Einspaltenansicht; bei mehreren Mobile-Spalten wie die Tablet-Reihenfolge |
 | Tablet-Reihenfolge | Spalten wie im Tablet-Bereich: Widgets per Drag oder Pfeilen in Spalte und Reihenfolge setzen, ⤢ = volle Breite über alle Spalten; ohne Zuordnung abwechselnd in der Mobile-Reihenfolge |
@@ -19,7 +21,7 @@ WYSIWYG-Editor für die Tabs und Widgets des gewählten Layouts. Widgets werden 
 | Schloss | Bedienelemente der Widgets sperren (Standard) oder freigeben |
 | Hilfslinien | Rote Ziellinien ein-/ausblenden |
 | Datenpunkte ersetzen | Datenpunkt-Ids über alle Widgets suchen und ersetzen, siehe [Datenpunkte suchen & ersetzen](#datenpunkte-suchen-ersetzen) |
-| Wie im Frontend skalieren | Nur bei „Fensterbreite füllen“: Raster gestreckt wie im Frontend auf der Zielgröße der Hilfslinien (Breite × Höhe). Gespeichert wird weiter in Rasterzellen; beim Einschalten erklärt ein kurzer Hinweis darunter die Vorschau. Bei Höhe „Bildschirm füllen“ ändern sich beim Verschieben die angezeigten Höhen aller Widgets mit |
+| Wie im Frontend skalieren | Nur bei „Fensterbreite füllen“ oder einem Tab mit „Raster füllt den Bildschirm“: Raster gestreckt wie im Frontend auf der Zielgröße der Hilfslinien (Breite × Höhe). Gespeichert wird weiter in Rasterzellen; beim Einschalten erklärt ein kurzer Hinweis darunter die Vorschau. Bei Höhe „Bildschirm füllen“ ändern sich beim Verschieben die angezeigten Höhen aller Widgets mit |
 | Strg+Alt halten (Mac: ⌘+⌥) | Vorschau ohne Bearbeiten-Buttons |
 
 ## Bedienelemente sperren
@@ -62,7 +64,8 @@ Jedes Widget bietet über sein Menü (Chevron) `Bearbeiten`, `Bedingungen`, `Kli
 | Element | Wirkung |
 | --- | --- |
 | Hier duplizieren | Kopie an derselben Stelle (Tab bzw. Gruppe), ohne Dialog |
-| Verschieben / Kopieren | Modus des Dialogs; der zuletzt gewählte bleibt |
+| Verschieben / Kopieren / Als Spiegel kopieren | Modus des Dialogs; der zuletzt gewählte bleibt |
+| Als Spiegel kopieren | legt am Ziel ein [Spiegel-Widget](../widgets/spiegel) an, das das Original live zeigt; ausgegraut bei Widgets in Gruppen und Popups und bei Spiegeln |
 | Ziel | jeder Tab (Tab-Ebene) und jede Gruppe in jedem Layout/Bereich, verschachtelte eingerückt, Popup-Views |
 | Ziel suchen | filtert nach Tab- und Gruppennamen |
 | ausgegraut | aktueller Ort (nur beim Verschieben), die Gruppe selbst und ihre Untergruppen, Panels und Gerätekarten |
@@ -143,6 +146,7 @@ Jedes Icon-Feld öffnet dieselbe Auswahl. Die Titelleiste verschiebt den Dialog.
 | Quelle | |
 | --- | --- |
 | Alle Quellen | Aura-Auswahl nach Kategorien und darunter jeder installierte Icon-Adapter mit seinen Gruppen; die Suche findet zusätzlich Icons aller Iconify-Sets |
+| Im Projekt verwendete | Alle Icons, die in der Konfiguration schon vorkommen, häufigste zuerst; der Tooltip nennt die Anzahl |
 | Aura (Iconify-Icons Lucide und MDI) | Nur die Auswahl, die Aura mitbringt. Markiert mit *offline*: der Aura-Server hält sie nach dem ersten Öffnen vor |
 | Eigene Icons | Selbst hochgeladene Icons, siehe [Eigene Icons](#eigene-icons) |
 | Installierte ioBroker-Adapter | Jeder installierte Icon-Adapter (`icons-mfd-svg`, `icons-material-png`, `vis-icontwo` …) und jedes vis-2-Iconset (z. B. *Vis 2 inventwo Iconset*) als eigene Quelle; links seine Ordner bzw. Pakete (*Einfarbig*, *Marken* …) |
@@ -200,6 +204,7 @@ Auf Touch-Geräten ist der Knopf dauerhaft sichtbar, mit Maus erst beim Überfah
 | Liste, JSON-Tabelle, Statusübersicht | ✓ |
 | Dynamische Liste | ✓ (nicht Layout `Anzahl`) |
 | Kalender | ✓ (nicht Layout `Custom`) |
+| Zeitschaltuhr | ✓ (nicht Layout `Custom`) |
 | Meldungen | ✓ (nicht Layout `Anzahl`) |
 | Adapter-Logs | ✓ — wächst bis `Sichtbare Zeilen` |
 | HTML | ✓ — das HTML meldet seine Höhe selbst; nicht bei eigenen Sandbox-Flags ohne `allow-scripts` |
@@ -348,6 +353,7 @@ Der Hauptpunkt **Zugriffsschutz** im Admin sammelt alle PINs an einer Stelle.
 
 | Bereich | |
 | --- | --- |
+| Übersicht | Startseite: alle Bereiche, Tabs und Widgets mit PIN zum Ansehen, PIN beim Bedienen oder **Sichtbar für**, je Layout. Filter: nur Bereiche, Tabs oder Widgets (mit Anzahl), ein Layout, ein ioBroker-Benutzer oder eine Gruppe (beim Benutzer zählen auch seine Gruppen). Was im gewählten Modus nicht gilt, ist durchgestrichen. Ein Klick auf den Namen öffnet den Teil der Seite, in dem es eingestellt wird, der Pfeil die Stelle im Editor. Layouts selbst lassen sich nicht einschränken |
 | PINs | Anlegen, umbenennen, **PIN ändern**, löschen. **Gilt für** listet die Bereiche, Tabs und Widgets, die sie nutzen. Eine geänderte PIN gilt sofort überall, ohne Speichern. Löschen geht erst, wenn nichts sie mehr nutzt |
 | Bereiche und Tabs | Alle Layouts › Bereiche › Tabs mit PIN-Auswahl, **Offen lassen**, **Schloss zeigen** und **PIN entfernen**. **Nur geschützte zeigen** blendet freie Ansichten aus. Zuweisungen werden mit **Speichern** übernommen |
 | Geschützte Widgets | Jedes Widget mit eigener PIN, auch in Popups und Gruppen-Vorlagen: **Anzeige** (PIN, offen bis Tab-Wechsel oder Neuladen) und **Bedienung** (PIN, welche Aktionen bzw. Datenpunkte, wie lange offen; Alarmanlage: Scharf-/Unscharfschalten). Nur Übersicht — einstellen im Widget-Menü › Zugriffsschutz; der Knopf springt zum Widget im Editor bzw. ins Popup |
@@ -359,6 +365,33 @@ Bestehende PINs werden beim Update automatisch zu benannten PINs (Name = Bereich
 ::: tip
 Die Datenpunkt-**Werte** eines Bereichs laufen nach dem Entsperren über die normale Socket-Verbindung; die zugehörigen Datenpunkt-IDs erfährt ein nicht entsperrter Client aber nicht. Für echte Vertraulichkeit einzelner Datenpunkte zusätzlich ioBroker-Benutzer/ACL nutzen.
 :::
+
+### Ausnahmen von einer PIN
+
+Unter **Zugriffsschutz › PINs erstellen** hat jede PIN eine Liste **Ausgenommen**. Wer darauf steht, wird nach dieser PIN nicht gefragt: Bereiche, Tabs und Widgets öffnen sich von selbst, die Bedienung ist frei, das Schloss fehlt. Alle anderen Geräte fragen weiter. Änderungen gelten sofort, ohne **Speichern**.
+
+| Ausgenommen | Gilt | Voraussetzung |
+| --- | --- | --- |
+| Gerät | in jedem Modus | aus **Verbundene Geräte** gewählt |
+| ioBroker-Gruppe oder -Benutzer | in den Modi **Nur ioBroker-Benutzer** und **Beides** | Anmeldung an der Web-Instanz (`/aura/`) |
+
+![Vertraute Geräte](./assets/access-devices.png)
+
+| Vertraute Geräte | |
+| --- | --- |
+| + Verbundenes Gerät auswählen | Geräte aus **Einstellungen › Verbundene Geräte**, zuletzt gesehene zuerst; auch direkt an der PIN unter **Ausgenommen** |
+| wartet auf das Gerät | Vertraut, sobald das Gerät Aura öffnet (innerhalb von 7 Tagen); ist es gerade offen, sofort |
+| nicht abgeholt | Die 7 Tage sind um – Gerät erneut auswählen |
+| Vertrauen entziehen | Von jedem Gerät aus; danach fragt dort wieder jede PIN |
+| Dieses Gerät | Der Browser, in dem du gerade bist |
+
+- Vertraut wird einem Browser, nicht der Client-ID: nach dem Löschen der Browserdaten Vertrauen entziehen und das Gerät neu auswählen.
+- Bleibt es bei „wartet auf das Gerät“, obwohl Aura dort offen ist: auf dem Gerät selbst das Backend öffnen und **(Dieses Gerät)** wählen.
+- Das Tastenfeld der Alarmanlage (Scharf- und Unscharfschalten) fragt immer.
+- **Sichtbar für** und **Nur lesen** gelten auch für Ausgenommene.
+- Administratoren werden gefragt, solange sie nicht selbst auf der Liste stehen.
+- Bei Ausgenommenen erscheint **Vor dem Schalten bestätigen** wieder, falls eingeschaltet.
+- Ansichten mit „Bisherige PIN“ (ohne Namen) haben keine Ausnahmen – erst eine benannte PIN zuweisen.
 
 ### PIN-Schutz für Widgets und Aktionen
 
@@ -409,6 +442,52 @@ Nur für Widgets direkt in einem Tab — nicht in Gruppen, Popups oder Vorlagen.
 
 ::: warning
 **Bedienung schützen** schützt die Bedienung im Dashboard, nicht den Datenpunkt — andere Wege zu ioBroker (Skripte, Admin, andere Visualisierungen) bleiben offen.
+:::
+
+## Sichtbarkeit je ioBroker-Benutzer
+
+Ein Dashboard für die ganze Familie: Bereiche und Tabs lassen sich auf ioBroker-Benutzer und -Gruppen beschränken, zum Beispiel sehen die Kinder den Alarm-Tab gar nicht. Pro Benutzer oder Gruppe lassen sich außerdem ein Start-Layout und **Nur lesen** festlegen.
+
+**Voraussetzung:** AURA wird über die Web-Instanz geöffnet (`http://<host>:8082/aura/`, siehe Instanz-Einstellungen › Web-Adapter-Erweiterung), in der Web-Instanz ist **Authentifizierung** eingeschaltet, und AURA läuft auf demselben Rechner wie die Web-Instanz. Nur dann weiß AURA, wer angemeldet ist. Die Web-Instanz lädt die Erweiterung nur beim Start. Startet sie nach dem AURA-Update nicht von selbst neu, einmal von Hand neu starten.
+
+Oben unter **Zugriffsschutz** wählst du, womit AURA schützt:
+
+| Schutz über | Backend | PINs auf Ansichten | Regeln je ioBroker-Benutzer |
+| --- | --- | --- | --- |
+| **Nur PIN** (Standard, wie bisher) | Admin-PIN | gelten | gelten nicht |
+| **Nur ioBroker-Benutzer** | nur Mitglieder der ioBroker-Gruppe **administrator**, der Admin-PIN wird abgelehnt | gelten nicht: wer eine Ansicht sehen darf, öffnet sie ohne PIN | gelten |
+| **Beides** | Admin-PIN oder ioBroker-Administrator | gelten | gelten |
+
+Was im gewählten Modus nicht gilt, bleibt gespeichert und gilt wieder, sobald du zurückschaltest. Aktions-PINs (Bestätigung beim Schalten) gelten in jedem Modus. Im Modus **Nur PIN** sind eingeschränkte Bereiche und Tabs wieder für alle sichtbar, die Regeln bleiben aber an ihnen stehen.
+
+**Nur ioBroker-Benutzer** lässt sich nur wählen, wenn du gerade über die Web-Instanz als ioBroker-Administrator angemeldet bist. Die Anmeldeseite des Backends zeigt dann **Als … anmelden**, bzw. öffnet das Backend für einen Administrator direkt. Kommst du nicht mehr hinein, etwa weil die Anmeldung der Web-Instanz abgeschaltet wurde: in den Instanz-Einstellungen von AURA **Admin-PIN beim nächsten Start zurücksetzen**. Dann gilt wieder **Beides**, und das Backend fragt nach einem neuen Admin-PIN.
+
+**Anmeldung an der Web-Instanz:** Die Regeln je Benutzer brauchen eine Anmeldung bei ioBroker, und die gibt es nur über eine Web-Instanz mit eingeschalteter Authentifizierung. Fehlt sie (keine Web-Instanz eingetragen, Instanz nicht vorhanden oder ohne Anmeldung), zeigt **Schutz über** einen Hinweis, und in den Modi **Beides** und **Nur ioBroker-Benutzer** schreibt AURA beim Start und beim Umschalten eine Warnung ins ioBroker-Log. **Beides** bleibt trotzdem wählbar, etwa um die Regeln vorzubereiten. Ohne Anmeldung ist aber jeder Besucher anonym und sieht nichts von dem, was **Sichtbar für** einschränkt.
+
+Die Regeln stellst du ebenfalls unter **Zugriffsschutz** ein:
+
+| Karte | |
+| --- | --- |
+| Benutzer und Gruppen | Alle ioBroker-Gruppen und -Benutzer in je einer Karte; bei einer Gruppe stehen ihre Mitglieder, bei einem Benutzer seine Gruppen. **Start-Layout**: welches Layout beim Öffnen erscheint. **Nur lesen**: Werte sehen, aber nichts schalten. Wird sofort gespeichert |
+| Sichtbar für | Jeder Bereich und Tab. Ohne Auswahl sieht ihn jeder; mit Auswahl nur die genannten Benutzer und die Mitglieder der genannten Gruppen. Wird mit **Speichern** übernommen |
+
+Wer was sieht:
+
+- Die Regeln gelten im Frontend für alle, auch für Mitglieder der Gruppe **administrator** und den Benutzer **admin**. Im Backend sehen und bearbeiten Administratoren alles. Administratoren sind nie **Nur lesen**.
+- Ohne Anmeldung (eigener Port 8095, Web-Instanz ohne Authentifizierung) sieht man nur Bereiche und Tabs ohne Einschränkung.
+- Ein Tab in einem eingeschränkten Bereich ist nur für die sichtbar, die den Bereich sehen. Er kann den Kreis weiter einengen, aber nicht erweitern.
+- Mit zusätzlicher PIN öffnet sich ein Bereich oder Tab erst nach der PIN. Wer ihn nicht sehen darf, kann ihn auch mit der richtigen PIN nicht öffnen.
+
+**Gesperrtes mit Schloss zeigen:** Unter **Zugriffsschutz › Schutz über** (nur in den Modi **Nur ioBroker-Benutzer** und **Beides**). Aus (Standard): Was ein Benutzer nicht sehen darf, fehlt bei ihm ganz. An: Bereiche und Tabs stehen mit Schloss im Menü und in der Tab-Leiste, beim Öffnen erscheint „Keine Berechtigung“ mit dem Namen, mit dem man angemeldet ist; ein Widget wird an seinem Platz zur Kachel mit Schloss und seinem Titel. Den Inhalt bekommt der Benutzer weiter nicht, Name, Symbol und Widget-Titel sieht dann aber jeder.
+
+**Einzelne Widgets:** Im Widget-Menü unter **Zugriffsschutz › Sichtbar für** lässt sich ein Widget auf Benutzer und Gruppen beschränken (nur in den Modi **Nur ioBroker-Benutzer** und **Beides**). Das geht für Widgets direkt im Tab, nicht in Gruppen oder Popups. Wer es nicht sehen darf, bekommt das Widget gar nicht; sein Platz bleibt im Raster frei. Die Übersicht **Sichtbar für** zeigt solche Widgets unter ihrem Tab.
+
+**Start-Layout:** gilt nur, wenn die Adresse kein Layout nennt (also `…/aura/`). Ein Gerät mit fester Adresse, etwa das Lesezeichen eines Wandtablets, oder ein Befehl über `navigate.target` geht vor. Hat der Benutzer selbst kein Start-Layout, gilt das der ersten seiner Gruppen, die eines hat.
+
+**Nur lesen:** kommt automatisch, wenn keine Gruppe des Benutzers in ioBroker Schreibrechte auf Datenpunkte hat (Gruppen-Rechte, „Zustände schreiben“). Der Schalter in AURA kann zusätzlich sperren. Unten links erscheint dann ein Schloss mit **Nur lesen**; drückt man trotzdem einen Schalter, sagt der Hinweis kurz, warum nichts passiert.
+
+::: tip Wirklich geschützt
+Eingeschränkte Bereiche und Tabs liegen wie PIN-Inhalte im Tresor des Adapters. Der Konfigurations-Datenpunkt enthält für sie nur einen leeren Platzhalter, und der Browser bekommt nur, was der angemeldete Benutzer sehen darf. Auch der localStorage des Browsers behält sie nicht. **Nur lesen** sperrt die Bedienung in AURA. Fest ist das Schreibverbot erst über die ioBroker-Rechte der Gruppe, denn die prüft die Web-Instanz bei jedem Schreiben.
 :::
 
 ## Bedingungen & Marker: Wertquelle

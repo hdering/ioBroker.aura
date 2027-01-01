@@ -1,11 +1,13 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import { managedStorage, flushKey, withSuppressedDirty } from './persistManager';
+import { managedStorage, flushKey, withSuppressedDirty, isFrontendReadOnly } from './persistManager';
+import { stripAccessLayouts } from '../utils/accessContent';
 import { useGroupDefsStore, newGroupDefId } from './groupDefsStore';
 import { cloneWidget, finishClone, makeIdDeduper, newCloneScope, remapWidgetRefs } from '../utils/widgetCopy';
-import { migrateTimerStatusItems } from '../utils/headerItems';
+import { migrateTimerStatusItems, withStatusColumnsItems } from '../utils/headerItems';
 import { slugify } from '../utils/slugify';
 import type { WidgetConfig, WidgetCondition, BadgeDef, BadgeAggregate, BackgroundImage } from '../types';
+import type { RecipeOrigin } from '../utils/recipeOrigin';
 import { KEEP_PIN, type PinProtected, type PinRelock } from '../utils/pinLock';
 import type { AllVars } from '../themes';
 import type { SwipeAction } from '../utils/swipeNav';
@@ -116,7 +118,7 @@ export interface TabBarSettings {
     fontSize?: number | 'sm' | 'md' | 'lg'; // px when number; legacy keyword sizes still resolved
     iconSize?: number; // tab icon size in px, default 14
     tabsAlignment?: 'left' | 'center' | 'right' | 'stretch'; // navigation tabs position ('stretch' spreads the tabs evenly over the full bar width)
-    hideMobileScrollbar?: boolean; // hide the mobile scroll indicator ("Laufleiste") under the tabs
+    hideMobileScrollbar?: boolean; // hide the scroll bar ("Laufleiste") under the tabs on phones and touch tablets
     showSingle?: boolean; // show the tab bar even when the section has only a single tab
     hidden?: boolean; // never show the tab bar in the frontend (tabs stay reachable via URL / section menu); the editor keeps it
     position?: 'top' | 'bottom'; // render the bar above the dashboard (default) or as a footer
@@ -203,6 +205,7 @@ export interface LayoutSettings {
     landscapeMaxHeight?: number;
     flowFill?: 'count' | 'height' | 'compact';
     gridWidthMode?: 'fixed' | 'fluid';
+    gridCenter?: boolean;
     fluidDesignWidth?: number;
     fluidPerTab?: boolean;
     fluidMinScale?: number;
@@ -229,6 +232,7 @@ export interface LayoutSettings {
     layoutDrawerPlacement?: 'floating' | 'tabbar' | 'sidebar' | 'top' | 'bottom';
     layoutDrawerMobilePlacement?: 'auto' | 'floating' | 'tabbar' | 'sidebar' | 'top' | 'bottom';
     layoutDrawerTabletPlacement?: 'auto' | 'floating' | 'tabbar' | 'sidebar' | 'top' | 'bottom';
+    layoutDrawerSidebarSide?: 'left' | 'right';
     layoutDrawerWidth?: number;
     layoutDrawerTopOffset?: number;
     layoutDrawerBottomOffset?: number;
@@ -308,7 +312,12 @@ export interface Tab {
     pinShowMarkers?: boolean; // conditions + own badges stay visible while locked (DP ids become readable) (#944)
     pinFrom?: string; // vault key of the section/tab whose PIN this one follows (linked PIN)
     pinCode?: string; // id of the named PIN (vault `codes`) this view uses - no secret, only the id
+    access?: AccessRule; // only these ioBroker users/groups see the tab (#1091); enforced by the adapter
+    accessProtected?: boolean; // adapter marker on a stub whose content only some users get (#1091)
+    accessLocked?: boolean; // stub drawn with a padlock and „no permission“ (adapter option accessShowLocked)
     idleReturnExempt?: boolean; // never left automatically by the idle-return timer (#638)
+    /** Grid fills the window in width and height (true) or stays fixed (false); unset = the section's grid settings (#1147). */
+    gridFill?: boolean;
     /** Background image behind this tab's widgets; unset = the section's, then the layout's (#442). */
     backgroundImage?: BackgroundImage;
     /**
@@ -317,9 +326,30 @@ export interface Tab {
      * badges are this tab's own; the content and the PIN are the original's.
      */
     link?: TabLink;
+    recipe?: RecipeOrigin; // made by the page assistant: template, choices and fingerprint (#1089)
+}
+
+/** One page built again from a newer template (applyRecipePages). */
+export interface RecipePageChange {
+    sectionId: string;
+    tabId: string;
+    widgets: WidgetConfig[];
+    recipe: RecipeOrigin;
+    /** Leave the page alone and put the new one behind it. */
+    asNew?: { id: string; name: string };
 }
 
 /** Where a linked tab takes its content from — tab ids are only unique per section. */
+/**
+ * Visibility per ioBroker user (#1091): only the named users and the members of
+ * the named groups see the section or tab. Names without `system.user.` /
+ * `system.group.`. Empty lists = everybody.
+ */
+export interface AccessRule {
+    users?: string[];
+    groups?: string[];
+}
+
 export interface TabLink {
     sectionId: string;
     tabId: string;
@@ -350,6 +380,9 @@ export interface Section {
     pinShowMarkers?: boolean; // menu entry's conditions + own badges stay visible while locked (#944)
     pinFrom?: string; // vault key of the section/tab whose PIN this one follows (linked PIN)
     pinCode?: string; // id of the named PIN (vault `codes`) this view uses - no secret, only the id
+    access?: AccessRule; // only these ioBroker users/groups see the section (#1091); enforced by the adapter
+    accessProtected?: boolean; // adapter marker on a stub whose content only some users get (#1091)
+    accessLocked?: boolean; // stub drawn with a padlock and „no permission“ (adapter option accessShowLocked)
     settings?: LayoutSettings; // per-section content overrides (undefined = inherit)
     /** Background image for every tab of the section that sets none itself; unset = the layout's (#442). */
     backgroundImage?: BackgroundImage;
@@ -570,12 +603,26 @@ interface DashboardState {
      * PIN fields of one section (tabId null) or tab in any layout — the
      * „Zugriffsschutz“ overview edits views outside the active layout.
      */
-    patchPinView: (layoutId: string, sectionId: string, tabId: string | null, patch: Partial<PinProtected>) => void;
+    patchPinView: (
+        layoutId: string,
+        sectionId: string,
+        tabId: string | null,
+        // `access`: who sees the view (#1091), edited on the same page.
+        patch: Partial<PinProtected> & { access?: AccessRule },
+    ) => void;
     clearSectionSettings: (layoutId: string, sectionId: string, key: keyof LayoutSettings) => void;
 
     // ── Tab CRUD (on active section of activeLayoutId) ───────────────────────
     addTab: (name: string) => void;
     addTabFromImport: (tabData: Omit<Tab, 'id'>) => void;
+    /**
+     * Pages built again from a newer template (#1089), in any section of `layoutId`: the
+     * widgets replaced (everything else of the tab stays), or with `asNew` a tab of its own
+     * behind the old one, which is then not offered this version again.
+     */
+    applyRecipePages: (layoutId: string, changes: RecipePageChange[]) => void;
+    /** Pass over a template version for one page; `undefined` offers it again. */
+    skipRecipeUpdate: (layoutId: string, sectionId: string, tabId: string, rev: string | undefined) => void;
     removeTab: (id: string) => void;
     renameTab: (id: string, name: string) => void;
     updateTab: (
@@ -590,7 +637,9 @@ interface DashboardState {
                 | 'disabled'
                 | 'hidden'
                 | 'idleReturnExempt'
+                | 'gridFill'
                 | 'conditions'
+                | 'access'
                 | 'pin'
                 | 'pinRelock'
                 | 'pinHideLock'
@@ -606,6 +655,7 @@ interface DashboardState {
                 | 'backgroundImage'
                 // Re-point a linked tab (#896) at another original.
                 | 'link'
+                | 'recipe'
             >
         >,
     ) => void;
@@ -646,6 +696,8 @@ interface DashboardState {
     // ── Widget CRUD ──────────────────────────────────────────────────────────
     addWidget: (widget: WidgetConfig) => void;
     addWidgetToTab: (tabId: string, widget: WidgetConfig) => void;
+    /** Adds `widget` to the tab that holds `hostId`, in any layout or section; false when no tab holds it. */
+    addWidgetBeside: (hostId: string, widget: WidgetConfig) => boolean;
     removeWidget: (id: string) => void;
     removeWidgetInTab: (tabId: string, widgetId: string) => void;
     updateWidget: (id: string, config: Partial<WidgetConfig>) => void;
@@ -717,7 +769,7 @@ function mergeProtectedWidgets(
 
 export const useDashboardStore = create<DashboardState>()(
     persist(
-        (set) => ({
+        (set, get) => ({
             layouts: [makeDefaultLayout()],
             activeLayoutId: 'layout-default',
             editMode: false,
@@ -1045,6 +1097,7 @@ export const useDashboardStore = create<DashboardState>()(
                                             conditions: c.conditions,
                                             badges: c.badges,
                                             badgeAggregate: c.badgeAggregate,
+                                            recipe: c.recipe,
                                             pin: tEntry.open ? undefined : KEEP_PIN,
                                             pinProtected: undefined,
                                             pinLength: undefined,
@@ -1142,10 +1195,53 @@ export const useDashboardStore = create<DashboardState>()(
                 }));
             },
 
+            applyRecipePages: (layoutId, changes) =>
+                set((s) => ({
+                    layouts: patchLayout(s.layouts, layoutId, (l) => ({
+                        ...l,
+                        sections: l.sections.map((sec) => {
+                            let tabs = sec.tabs;
+                            for (const c of changes) {
+                                const at = c.sectionId === sec.id ? tabs.findIndex((tb) => tb.id === c.tabId) : -1;
+                                if (at < 0) continue;
+                                const old = tabs[at];
+                                const { widgets, recipe } = c;
+                                const next: Tab[] = c.asNew
+                                    ? [
+                                          old.recipe ? { ...old, recipe: { ...old.recipe, skip: recipe.rev } } : old,
+                                          {
+                                              id: c.asNew.id,
+                                              name: c.asNew.name,
+                                              slug: uniqueTabSlug(slugify(c.asNew.name), tabs),
+                                              ...(old.icon ? { icon: old.icon } : {}),
+                                              widgets,
+                                              recipe,
+                                          },
+                                      ]
+                                    : [{ ...old, widgets, recipe }];
+                                tabs = [...tabs.slice(0, at), ...next, ...tabs.slice(at + 1)];
+                            }
+                            return tabs === sec.tabs ? sec : { ...sec, tabs };
+                        }),
+                    })),
+                })),
+
+            skipRecipeUpdate: (layoutId, sectionId, tabId, rev) =>
+                set((s) => ({
+                    layouts: patchSection(s.layouts, layoutId, sectionId, (sec) => ({
+                        ...sec,
+                        tabs: sec.tabs.map((tb) =>
+                            tb.id === tabId && tb.recipe ? { ...tb, recipe: { ...tb.recipe, skip: rev } } : tb,
+                        ),
+                    })),
+                })),
+
             addTabFromImport: (tabData) => {
-                const id = `tab-${Date.now()}`;
+                let id = `tab-${Date.now()}`;
                 set((s) => ({
                     layouts: patchActiveSection(s, (sec) => {
+                        // Several pages added in one go share the millisecond.
+                        for (let n = 2; sec.tabs.some((tb) => tb.id === id); n++) id = `tab-${Date.now()}-${n}`;
                         const slug = uniqueTabSlug(tabData.slug || slugify(tabData.name), sec.tabs);
                         return { ...sec, tabs: [...sec.tabs, { ...tabData, id, slug }], activeTabId: id };
                     }),
@@ -1341,6 +1437,24 @@ export const useDashboardStore = create<DashboardState>()(
                     })),
                 })),
 
+            addWidgetBeside: (hostId, widget) => {
+                for (const l of get().layouts)
+                    for (const sec of l.sections)
+                        for (const tab of sec.tabs)
+                            if (tab.widgets.some((w) => w.id === hostId)) {
+                                set((s) => ({
+                                    layouts: patchSection(s.layouts, l.id, sec.id, (x) => ({
+                                        ...x,
+                                        tabs: x.tabs.map((t) =>
+                                            t.id === tab.id ? { ...t, widgets: [...t.widgets, widget] } : t,
+                                        ),
+                                    })),
+                                }));
+                                return true;
+                            }
+                return false;
+            },
+
             addWidgetToTab: (tabId, widget) =>
                 set((s) => ({
                     layouts: patchActiveSection(s, (sec) => ({
@@ -1465,7 +1579,14 @@ export const useDashboardStore = create<DashboardState>()(
                 set((s) => ({
                     layouts: patchActiveSection(s, (sec) => ({
                         ...sec,
-                        tabs: sec.tabs.map((t) => (t.id === sec.activeTabId ? { ...t, widgets } : t)),
+                        tabs: sec.tabs.map((t) => {
+                            if (t.id !== sec.activeTabId) return t;
+                            // The grid never draws the stub of a widget this page may not see
+                            // (#1091): it stays, or a save would delete the stored widget.
+                            const ids = new Set(widgets.map((w) => w.id));
+                            const kept = t.widgets.filter((w) => w.accessProtected && !ids.has(w.id));
+                            return { ...t, widgets: kept.length ? [...widgets, ...kept] : widgets };
+                        }),
                     })),
                 })),
 
@@ -1513,6 +1634,16 @@ export const useDashboardStore = create<DashboardState>()(
         {
             name: 'aura-dashboard',
             storage: createJSONStorage(() => managedStorage),
+            // The frontend keeps sections and tabs only some users see (#1091) in
+            // memory only: in localStorage they would outlive the page and greet the
+            // next user of this browser. The adapter holds their content for the
+            // stubs, so a config saved from here loses nothing. The editor stores
+            // everything — it saves what it holds.
+            partialize: (state) => {
+                if (!isFrontendReadOnly()) return state;
+                const layouts = stripAccessLayouts(state.layouts);
+                return layouts === state.layouts ? state : { ...state, layouts };
+            },
             merge: (persisted, current) => {
                 const p = persisted as Record<string, unknown>;
 
@@ -1608,8 +1739,11 @@ export const useDashboardStore = create<DashboardState>()(
                             ...sec,
                             tabs: sec.tabs.map((tab) => ({
                                 ...tab,
-                                // A folding time switch gets its status entries once (#1075).
-                                widgets: tab.widgets.map((w) => migrateTimerStatusItems(migrateGroupWidget(w))),
+                                // A folding time switch gets its status entries once (#1075),
+                                // a status overview in layout "Spalten" its counts and "Alle aus".
+                                widgets: tab.widgets.map((w) =>
+                                    withStatusColumnsItems(migrateTimerStatusItems(migrateGroupWidget(w))),
+                                ),
                             })),
                         })),
                     }));
@@ -1681,9 +1815,14 @@ export function resolveView(
         layout = layouts[0];
         if (layoutSlug && !sectionSlug) secSlug = layoutSlug;
     }
+    // A section this viewer may not see (#1091) is an empty stub — never the one to land on.
+    const visible = layout.sections.filter((sec) => !sec.accessProtected);
+    // One shown with a padlock may be opened by its URL: it says „no permission“.
+    const named = layout.sections.filter((sec) => !sec.accessProtected || sec.accessLocked);
     const section =
-        (secSlug ? layout.sections.find((sec) => sec.slug === secSlug) : undefined) ??
-        layout.sections.find((sec) => sec.id === layout!.defaultSectionId) ??
+        (secSlug ? named.find((sec) => sec.slug === secSlug) : undefined) ??
+        visible.find((sec) => sec.id === layout!.defaultSectionId) ??
+        visible[0] ??
         layout.sections[0];
     return { layout, section };
 }

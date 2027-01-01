@@ -845,6 +845,26 @@ function upgrade(path) {
     );
 }
 
+// Basic login of web lands in the session, so the socket handshake finds the user (#1091).
+{
+    const { persistBasicLogin } = WebExtension;
+    let saved = 0;
+    const mk = (user, auth, passport) => ({
+        user,
+        headers: auth ? { authorization: auth } : {},
+        session: { ...(passport ? { passport } : {}), save: (cb) => (saved++, cb && cb()) },
+    });
+    const a = mk('read', 'Basic cmVhZDp4');
+    eq('basic: session gets the user', [persistBasicLogin(a), a.session.passport, saved], [true, { user: 'read' }, 1]);
+    const b = mk('read', 'Basic cmVhZDp4', { user: 'read' });
+    eq('basic: already in the session, nothing written', persistBasicLogin(b), false);
+    const c = mk('admin', 'Basic YWRtaW46eA==', { user: 'read' });
+    eq('basic: other user replaces the session user', [persistBasicLogin(c), c.session.passport.user], [true, 'admin']);
+    eq('no Basic header: untouched', persistBasicLogin(mk('read', 'Bearer x')), false);
+    eq('no user: untouched', persistBasicLogin(mk(undefined, 'Basic cmVhZDp4')), false);
+    eq('no session: untouched', persistBasicLogin({ user: 'read', headers: { authorization: 'Basic x' } }), false);
+}
+
 web.close();
 web.closeAllConnections?.();
 const failed = results.filter((r) => !r.ok);

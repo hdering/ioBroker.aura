@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { usePortalTarget, usePortalThemeVars } from '../../contexts/PortalTargetContext';
+import { useWidgetDialogZ } from '../../contexts/OverlayZContext';
 import { useT } from '../../i18n';
 import { formatPreset, splitDuration } from '../../utils/countdownFormat';
 
@@ -32,6 +33,7 @@ export function CountdownDurationModal({ initialSeconds, presets, onApply, onCan
     const [{ h, m, s }, setFields] = useState(() => splitDuration(initialSeconds));
     const portal = usePortalTarget();
     const themeVars = usePortalThemeVars();
+    const dialogZ = useWidgetDialogZ();
     const total = () => Math.max(0, h * 3600 + m * 60 + s);
 
     useEffect(() => {
@@ -68,8 +70,8 @@ export function CountdownDurationModal({ initialSeconds, presets, onApply, onCan
     return createPortal(
         <div
             data-aura-app="frontend"
-            className="aura-countdown-modal fixed inset-0 z-[9000] flex items-center justify-center"
-            style={{ background: 'rgba(0,0,0,0.5)', color: 'var(--text-primary)', ...themeVars }}
+            className="aura-countdown-modal fixed inset-0 flex items-center justify-center"
+            style={{ zIndex: dialogZ, background: 'rgba(0,0,0,0.5)', color: 'var(--text-primary)', ...themeVars }}
             onClick={onCancel}
         >
             <div

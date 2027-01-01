@@ -7,6 +7,10 @@ import { useState, useRef, useEffect, useCallback } from 'react';
 // Shared by the tab bar and the docked horizontal section bar so both scroll and
 // hide the mobile scrollbar identically.
 //
+// `hideIndicator` drops that thumb, and on touch devices wider than the mobile
+// breakpoint (tablets) the native scrollbar as well (#440). With a mouse the native
+// one stays: there is no swiping, so it is the way to reach the other entries.
+//
 // `activeKey` keeps the active entry in view (#979): whenever it changes, the row
 // scrolls the child marked `data-aura-active` to its middle - smoothly, except for
 // the very first time (page load). A row the user moved by hand stays where it is
@@ -124,7 +128,7 @@ export function ScrollRow({
         <div className={`relative flex ${outerClassName}`}>
             <div
                 ref={ref}
-                className={`aura-scroll aura-badge-room overflow-x-auto ${isMobile ? 'aura-tab-scroll--mobile' : ''} ${scrollClassName}`}
+                className={`aura-scroll aura-badge-room overflow-x-auto ${isMobile ? 'aura-tab-scroll--mobile' : ''} ${hideIndicator ? 'aura-tab-scroll--nobar' : ''} ${scrollClassName}`}
             >
                 {children}
             </div>

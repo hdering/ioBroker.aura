@@ -45,6 +45,7 @@ const TYPES = {
     // Offline harness: both render their empty state — still a content height.
     messages: { options: {} },
     adapterlogs: { options: {} },
+    timer: { options: { stateBaseId: 'aura.0.timers.t-ah', targetDp: 'test.list.0', events: [1, 2, 3].map((h) => ({ id: `e${h}`, enabled: true, weekdays: ['mon'], trigger: { kind: 'time', hour: h, minute: 0 } })) } },
 };
 
 let scenario = 0;

@@ -53,6 +53,28 @@ export function withSourceSize(w: WidgetConfig, byId: ReadonlyMap<string, Widget
     return out;
 }
 
+/** Frame options WidgetFrame reads from the mirror's OWN config — copied once from the source. */
+const MIRROR_FRAME_KEYS = ['transparent', 'transparency', 'styleOverride', 'bgImage', 'textSize'] as const;
+
+/** The source's frame options, so a new mirror starts out looking like it (unset ones as undefined). */
+export function mirrorFrameOptions(source: WidgetConfig): Record<string, unknown> {
+    return Object.fromEntries(MIRROR_FRAME_KEYS.map((k) => [k, source.options?.[k]]));
+}
+
+/** A fresh "Spiegel" of `source` in the source's size and frame look. */
+export function createWidgetMirror(source: WidgetConfig, id: string): WidgetConfig {
+    const frame = Object.entries(mirrorFrameOptions(source)).filter(([, v]) => v !== undefined);
+    return {
+        id,
+        type: 'mirror',
+        title: '',
+        datapoint: '',
+        layout: 'default',
+        gridPos: { ...source.gridPos },
+        options: { targetWidgetId: source.id, ...structuredClone(Object.fromEntries(frame)) },
+    };
+}
+
 /**
  * Header options a widget mirror may set for itself (#1042): title/symbol on and off,
  * their look and place, and the header items. Unset, each follows the source.

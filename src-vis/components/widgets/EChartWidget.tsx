@@ -15,6 +15,7 @@ import {
     reducePeriod,
     periodFromBars,
     approxBucketCount,
+    bucketStart,
     type DeltaBucketSetting,
     type EChartSeriesConfig,
     type EChartTimeRange,
@@ -34,6 +35,7 @@ import { samplePreviewSeries } from '../../utils/sampleChartData';
 import {
     bucketAxisLabel,
     bucketAxisMax,
+    framedBucketMax,
     bucketAxisMinInterval,
     coarsestBucket,
     timeExtent,
@@ -53,6 +55,7 @@ import { transformSign } from '../../utils/valueTransform';
 import {
     assignOwnAxes,
     axisIsBoolean,
+    axisIsTextOnly,
     axisIsZeroBased,
     axisValueLabels,
     gridLineAxis,
@@ -692,7 +695,7 @@ function EChartBody({ config, editMode }: WidgetProps) {
      * stored source instead of rewriting it: switching the mode has to be lossless, or a chart
      * that once passed through another mode comes back with its sources flattened.
      */
-    const sourceOf = (s: EChartSeriesConfig): 'history' | 'json' | 'formula' =>
+    const sourceOf = (s: EChartSeriesConfig): 'history' | 'json' | 'formula' | 'weather' =>
         echartMode === 'json' ? 'json' : (s.source ?? 'history');
 
     // All series share the single widget-level range; auto-resolved instances fill in where none
@@ -702,7 +705,10 @@ function EChartBody({ config, editMode }: WidgetProps) {
         source: sourceOf(s),
         // JSON series never carry a history instance — auto-detection must not graft one on,
         // or the range selector would appear for data that has no time window.
-        historyInstance: sourceOf(s) === 'json' ? undefined : (s.historyInstance ?? resolved[s.id]?.instance),
+        historyInstance:
+            sourceOf(s) === 'json' || sourceOf(s) === 'weather'
+                ? undefined
+                : (s.historyInstance ?? resolved[s.id]?.instance),
         // A shifted comparison bar is the last reading at the shifted "now" (issue #730) — raw rows,
         // not the average of the window's last bucket. An explicit aggregate stays.
         aggregate: echartMode === 'comparison' && !s.aggregate && seriesTimeShift(s) ? ('none' as const) : s.aggregate,
@@ -718,8 +724,12 @@ function EChartBody({ config, editMode }: WidgetProps) {
     }));
 
     // A formula series may read every input from its own instance (#930).
+    // A weather series has a time window like history (its forecast pages and zooms the same way).
     const hasHistory = effectiveSeries.some(
-        (s) => !!s.historyInstance || (s.source === 'formula' && !!s.formulaInputs?.some((i) => !!i.historyInstance)),
+        (s) =>
+            !!s.historyInstance ||
+            s.source === 'weather' ||
+            (s.source === 'formula' && !!s.formulaInputs?.some((i) => !!i.historyInstance)),
     );
 
     // Series whose resolved DP has several history adapters → render a selection field each.
@@ -997,7 +1007,9 @@ function EChartBody({ config, editMode }: WidgetProps) {
             if (pts.length === 0) return null;
             return reducePeriod(kind, pts, pts[0][0], pts[pts.length - 1][0]);
         }
-        if (s.aggregate === 'delta') return periodFromBars(kind, seriesDataMap.get(s.id)?.data ?? []);
+        // Delta bars and calendar sums carry the period in their bars: the sum of the months.
+        if (s.aggregate === 'delta' || (s.aggregate === 'total' && s.deltaBucket))
+            return periodFromBars(kind, seriesDataMap.get(s.id)?.data ?? []);
         return seriesDataMap.get(s.id)?.period ?? null;
     });
     /** A period value as text — never through the value texts: a sum of 3 is no "Heizen". */
@@ -1073,10 +1085,21 @@ function EChartBody({ config, editMode }: WidgetProps) {
     // `{value}` hands the tick through unformatted, and with min/max on "Auto" (`dataMin`/
     // `dataMax`) the outermost ticks are raw samples — 16.759028325055955 °C instead of
     // 16.76 °C (issue #548). Run every tick through the widget's decimals/number format.
+    // On an axis described by value texts a tick without one stays blank (`textOnly`, #1137).
     const axisLabelFormatter =
-        (unit: string, labels: Map<number, string> = new Map(), bool = false) =>
+        (unit: string, labels: Map<number, string> = new Map(), bool = false, textOnly = false) =>
         (v: number): string =>
-            labels.get(v) ?? `${formatNum(v, bool ? 0 : decimals, numFmt)}${unit ? ` ${unit}` : ''}`;
+            labels.get(v) ?? (textOnly ? '' : `${formatNum(v, bool ? 0 : decimals, numFmt)}${unit ? ` ${unit}` : ''}`);
+    /** The values plotted on an axis. */
+    const axisValues = (axis: number): number[] =>
+        echartSeries
+            .filter((s) => (s.yAxisIndex ?? 0) === axis)
+            .flatMap((s) => {
+                const r = seriesDataMap.get(s.id);
+                return [...(r?.data ?? []).map((p) => p[1]), ...(r?.points ?? []).map((p) => p.value)];
+            })
+            .filter((v) => Number.isFinite(v));
+    const textOnlyAxis = (axis: number, labels: Map<number, string>) => axisIsTextOnly(labels, axisValues(axis));
     // A boolean axis spans exactly 0…1 in one step; an explicit bound still wins (issue #718).
     const boolAxis = (axis: number) => axisIsBoolean(echartSeries, axis, isBoolSeries);
     /**
@@ -1107,7 +1130,12 @@ function EChartBody({ config, editMode }: WidgetProps) {
             show: echartShowYAxis,
             color: onCanvasMuted,
             fontSize: 10,
-            formatter: axisLabelFormatter(echartLeftUnit, leftValueLabels, boolAxis(0)),
+            formatter: axisLabelFormatter(
+                echartLeftUnit,
+                leftValueLabels,
+                boolAxis(0),
+                textOnlyAxis(0, leftValueLabels),
+            ),
         },
         axisTick: { show: echartShowYAxis },
         axisLine: { show: echartShowYAxis, lineStyle: { color: onCanvasLine } },
@@ -1126,7 +1154,12 @@ function EChartBody({ config, editMode }: WidgetProps) {
                   show: echartShowYAxisRight,
                   color: onCanvasMuted,
                   fontSize: 10,
-                  formatter: axisLabelFormatter(echartRightUnit, rightValueLabels, boolAxis(1)),
+                  formatter: axisLabelFormatter(
+                      echartRightUnit,
+                      rightValueLabels,
+                      boolAxis(1),
+                      textOnlyAxis(1, rightValueLabels),
+                  ),
               },
               axisTick: { show: echartShowYAxisRight },
               axisLine: { show: echartShowYAxisRight, lineStyle: { color: onCanvasLine } },
@@ -1141,14 +1174,6 @@ function EChartBody({ config, editMode }: WidgetProps) {
     // Width of an axis' label strip, estimated from the numbers it will carry: echarts places an
     // axis with `offset` but does not move the next one out of its way, so a visible own scale has
     // to start behind the right axis' labels, and the plot has to leave room for them.
-    const axisValues = (axis: number): number[] =>
-        echartSeries
-            .filter((s) => (s.yAxisIndex ?? 0) === axis)
-            .flatMap((s) => {
-                const r = seriesDataMap.get(s.id);
-                return [...(r?.data ?? []).map((p) => p[1]), ...(r?.points ?? []).map((p) => p.value)];
-            })
-            .filter((v) => Number.isFinite(v));
     const axisStripWidth = (
         axis: number,
         format: (v: number) => string,
@@ -1166,14 +1191,31 @@ function EChartBody({ config, editMode }: WidgetProps) {
     // labels, then every visible own scale on that side.
     const strips: Record<'left' | 'right', number[]> = {
         left: echartShowYAxis
-            ? [axisStripWidth(0, axisLabelFormatter(echartLeftUnit, leftValueLabels, boolAxis(0)), leftMin, leftMax)]
+            ? [
+                  axisStripWidth(
+                      0,
+                      axisLabelFormatter(
+                          echartLeftUnit,
+                          leftValueLabels,
+                          boolAxis(0),
+                          textOnlyAxis(0, leftValueLabels),
+                      ),
+                      leftMin,
+                      leftMax,
+                  ),
+              ]
             : [],
         right:
             hasRightAxis && echartShowYAxisRight
                 ? [
                       axisStripWidth(
                           1,
-                          axisLabelFormatter(echartRightUnit, rightValueLabels, boolAxis(1)),
+                          axisLabelFormatter(
+                              echartRightUnit,
+                              rightValueLabels,
+                              boolAxis(1),
+                              textOnlyAxis(1, rightValueLabels),
+                          ),
                           rightMin,
                           rightMax,
                       ),
@@ -1185,7 +1227,7 @@ function EChartBody({ config, editMode }: WidgetProps) {
         const min = s.ownAxisMin;
         const max = s.ownAxisMax;
         const labels = axisValueLabels(echartSeries, index, seriesLabels);
-        const format = axisLabelFormatter(unitFor(s), labels, boolAxis(index));
+        const format = axisLabelFormatter(unitFor(s), labels, boolAxis(index), textOnlyAxis(index, labels));
         const color = colorAt(echartSeries.indexOf(s));
         const offset = strips[side].reduce((sum, w) => sum + w + OWN_AXIS_GAP, 0);
         if (show) strips[side].push(axisStripWidth(index, format, min, max));
@@ -1826,6 +1868,17 @@ function EChartBody({ config, editMode }: WidgetProps) {
 
     // The x span the axis shows: the framed day, or the data stretched to the bucket reserve.
     const framed = dayWindow ?? leadWindow;
+    // A paged window over delta bars ends with its last bar, not at the start of the next one (#1142).
+    const framedMax = (() => {
+        if (!dayWindow || !axisBucket) return framed?.end ?? null;
+        const now = Date.now();
+        return framedBucketMax(dayWindow.end, bucketStart(dayWindow.end - 1, axisBucket), axisBucket, {
+            toEnd:
+                echartSeries.some((s) => s.aggregate !== 'delta') ||
+                (echartNowLine && now >= dayWindow.start && now < dayWindow.end),
+            hasBars: echartSeries.some((s) => s.chartType === 'bar'),
+        });
+    })();
     const nowLineExtent = framed
         ? { min: framed.start, max: framed.end }
         : tooltipExtent && { min: tooltipExtent.min, max: Math.max(tooltipExtent.max, rollingAxisMax ?? -Infinity) };
@@ -2026,7 +2079,11 @@ function EChartBody({ config, editMode }: WidgetProps) {
                 // chart has no room for the default tick count — echarts drops the labels that
                 // would collide instead of overprinting them (#869).
                 hideOverlap: true,
-                formatter: axisBucket ? (v: number) => bucketAxisLabel(v, axisBucket, dateLocale) : null,
+                formatter: axisBucket
+                    ? (v: number) =>
+                          // The window end is the start of a bucket that is no longer part of it.
+                          dayWindow && v >= dayWindow.end ? '' : bucketAxisLabel(v, axisBucket, dateLocale)
+                    : null,
             },
             axisTick: { show: echartShowXAxis },
             axisLine: { show: echartShowXAxis, lineStyle: { color: onCanvasLine } },
@@ -2042,7 +2099,7 @@ function EChartBody({ config, editMode }: WidgetProps) {
             // the value of the previous option. Leaving day mode for a rolling range would then
             // stay framed on that one day and hide every other bar (issue #594).
             min: framed ? framed.start : null,
-            max: framed ? framed.end : rollingAxisMax,
+            max: framed ? framedMax : rollingAxisMax,
         },
         yAxis: [leftAxis, rightAxis, ...ownAxisList],
         series: [

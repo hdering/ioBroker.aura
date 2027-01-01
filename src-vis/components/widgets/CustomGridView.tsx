@@ -7,7 +7,7 @@ import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useDatapoint } from '../../hooks/useDatapoint';
 import { useIoBroker } from '../../hooks/useIoBroker';
 import { useConfirmAction, useConfirmGate } from '../../hooks/useConfirmAction';
-import type { WidgetConfig, CustomCell, CustomGrid, CustomGridDef, CellPopupOptions } from '../../types';
+import type { WidgetConfig, CustomCell, CustomGrid, CustomGridDef } from '../../types';
 import { resolveImageSource } from '../../utils/assetUrl';
 import { useGlobalSettingsStore } from '../../store/globalSettingsStore';
 import { formatNum, type NumberFormat } from '../../utils/formatValue';
@@ -18,6 +18,7 @@ import { applyValueTransform, autoScaleUnit, autoUnitDecimals } from '../../util
 import { formatTimeDisplay, hasTimeDisplay } from '../../utils/timeDisplay';
 import { useT, t as tr } from '../../i18n';
 import { baseDpId } from '../../utils/dpRef';
+import { cellPopupOpts } from '../../utils/cellPopup';
 import { cellStateActive } from '../../utils/cellState';
 import { cellBarColor } from '../../utils/cellBarColor';
 import { BarValueLabel, BAR_VALUE_EMPTY_COLOR, BAR_VALUE_FILLED_COLOR } from './BarValueLabel';
@@ -28,7 +29,10 @@ import { EnumCircleContent, EnumCurrent, EnumOptionLabel, entryRenderMode, type 
 import { CircleMenu, type CircleMenuItem } from './CircleMenu';
 import { EmbeddedWidget } from './EmbeddedWidget';
 import { useDashboardStore } from '../../store/dashboardStore';
-import { EMBED_MIRROR_TYPES } from '../../utils/embedCell';
+import { EMBED_MIRROR_TYPES, chartSourceOf, ownChartDp } from '../../utils/embedCell';
+
+// The own chart of a 'widget' cell (#1098) brings recharts — loaded only when a cell draws one.
+const CellChart = React.lazy(() => import('./CellChart'));
 import { usePopupConfigStore } from '../../store/popupConfigStore';
 import { HtmlSelect } from '../common/HtmlSelect';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
@@ -2245,6 +2249,17 @@ function WidgetCellView({
         </div>
     );
 
+    if (chartSourceOf(cell) === 'own') {
+        const dp = ownChartDp(cell, host);
+        const unit = !cell.chartDp && typeof host.options?.unit === 'string' ? host.options.unit : undefined;
+        return (
+            <div className={`aura-custom-cell-${index}`} style={wrap}>
+                <React.Suspense fallback={<div className="w-full h-full" />}>
+                    <CellChart cell={cell} datapoint={dp} unit={unit} gradientId={`aura-cc-${host.id}-${index}`} />
+                </React.Suspense>
+            </div>
+        );
+    }
     if (!mirrorId) return notice(t('customGrid.chartPick'));
     if (mirrorId === host.id) return notice(t('customGrid.chartSelf'));
     if (chain.includes(mirrorId)) return notice(t('customGrid.chartCycle'));
@@ -2365,22 +2380,6 @@ export const CLICKABLE_CELL_TYPES = new Set<CustomCell['type']>([
 ]);
 
 const EMPTY_ROW_POPUP_OPTS: RowPopupOptions = {};
-
-function cellPopupOpts(p: CellPopupOptions | undefined): RowPopupOptions | undefined {
-    if (!p) return undefined;
-    return {
-        rowPopupWidth: p.width,
-        rowPopupHeight: p.height,
-        rowPopupFullscreen: p.fullscreen,
-        rowPopupAutoCloseSec: p.autoCloseSec,
-        rowPopupAutoCloseCountdown: p.autoCloseCountdown,
-        rowPopupTransparency: p.transparency,
-        rowPopupBackdropDim: p.backdropDim,
-        rowPopupBackground: p.background,
-        rowPopupPadding: p.padding,
-        rowPopupBackgroundImage: p.backgroundImage,
-    };
-}
 
 interface CustomGridViewProps {
     config: WidgetConfig;

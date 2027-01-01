@@ -616,7 +616,10 @@ const COUNTED = [
         counts: [2, 4, 6],
         build: (n) => ({ options: { forecastDays: n } }),
         variantCounts: [2, 6],
-        variants: [{ key: 'card', layout: 'card', label: 'Layout "card"' }],
+        variants: [
+            { key: 'card', layout: 'card', label: 'Layout "card"' },
+            { key: 'effects', layout: 'effects', label: 'Layout "effects"' },
+        ],
         // „compact“ and „minimal“ draw the CURRENT conditions on one line and no
         // forecast at all (measured: identical at two and at six days), and they
         // scale that line into whatever box they get. Counting days for them
@@ -730,6 +733,17 @@ const COUNTED = [
                     },
                 }),
             },
+            {
+                // Compact rows side by side: one column per 200 px, so the height is a
+                // staircase in rows of columns. At the type's 120 px default width it is
+                // a single column and would say nothing about the layout's point — so it
+                // is measured at 480 px (`cols`), where two columns sit side by side.
+                key: 'columns',
+                layout: 'columns',
+                label: 'Layout "columns" (zwei Spalten ab 480 px)',
+                cols: 24,
+                columns: 2,
+            },
             { key: 'card', layout: 'card', label: 'Layout "card"' },
             { key: 'minimal', layout: 'minimal', label: 'Layout "minimal"' },
             {
@@ -754,8 +768,8 @@ const COUNTED = [
                 mock: () => ({ 'aura.0.status.battery.history': JSON.stringify(historyRows(12)) }),
             },
         ],
-        // „count“ draws the alert count and nothing else — no rows, so no slope.
-        freeLayouts: ['count'],
+        // „count“ and „figure“ draw the alert count and nothing else — no rows, so no slope.
+        freeLayouts: ['count', 'figure'],
         modifiers: [
             {
                 key: 'noCount',
@@ -1068,7 +1082,10 @@ const MIN_NOTES = {
 const MIN_VARIANTS = {
     // Door lock (#1092): compact is one row (icon, title/state, two icon buttons) —
     // far lower than the default with its button row.
-    lock: [{ layout: 'compact', hard: 'pad' }],
+    lock: [
+        { layout: 'compact', hard: 'pad' },
+        { layout: 'card', hard: 'pad' },
+    ],
     // card and minimal stack icon, title and state in one centred column — taller
     // than the default row. The tile is drawn inside the padding, so content that
     // spills into the padding already looks cut off: `pad` is the hard limit.
@@ -1148,6 +1165,15 @@ const controlSizeModifiers = (pagingKey) =>
         ];
     });
 
+/** The circle menu has its title below the circle, so header items get a row above it. */
+const CIRCLE_HEADER_MODIFIER = {
+    key: 'circleHeaderRow',
+    label: 'Kopfzeile über dem Kreis (headerItems auf r1-* im Layout circle)',
+    layout: 'circle',
+    when: { path: 'headerItems[].slot', startsWith: 'r1-' },
+    options: { headerItems: [{ id: 'm-r1', source: 'text', text: '55 %', slot: 'r1-right' }] },
+};
+
 const MIN_MODIFIERS = {
     // The Auswahlfeld's dropdown sets the height of the row it sits in (#679), so
     // a bigger control raises the whole widget's minimum. Two entries rather than
@@ -1165,6 +1191,7 @@ const MIN_MODIFIERS = {
             when: { path: 'selectSize', equals: 'lg' },
             options: { selectSize: 'lg' },
         },
+        CIRCLE_HEADER_MODIFIER,
     ],
     // The subtitle is a line of its own under the title, and the measured header has
     // none. Reported from use: a framed header with a subtitle was answered "h=2 ist
@@ -1198,6 +1225,7 @@ const MIN_MODIFIERS = {
     // on row 1 get a row of their own above it — measured in "dial", against "dial".
     // The scale shrinks into whatever is left; the row takes ~24 px from it.
     thermostat: [
+        CIRCLE_HEADER_MODIFIER,
         {
             key: 'dialHeaderRow',
             label: 'Kopfzeile über der Skala (headerItems auf r1-* im Layout dial)',
@@ -1298,6 +1326,7 @@ const MIN_MODIFIERS = {
             when: { path: 'positionPresets', nonEmpty: true },
             options: { positionPresets: [{ pos: 0 }, { pos: 50 }, { pos: 100 }] },
         },
+        CIRCLE_HEADER_MODIFIER,
     ],
 };
 
@@ -1323,9 +1352,12 @@ const SKIP = {
     messages: 'Zeilen entstehen erst zur Laufzeit',
     adapterlogs: 'Zeilen entstehen erst zur Laufzeit',
     scriptstatus: 'Zeilen entstehen erst zur Laufzeit',
+    automation: 'Zeilen entstehen erst zur Laufzeit aus den Zeitschaltuhren und Countdowns des Dashboards',
     trash: 'Zeilen entstehen erst zur Laufzeit',
     trashSchedule: 'Zeilen entstehen erst zur Laufzeit',
     evcc: 'Inhalt kommt aus einer evcc-Instanz',
+    energyflow:
+        'Höhe folgt der Zahl der Knoten je Seite (links/rechts gestapelt), Knoten mit parent oben/unten brauchen eine Reihe mehr; bei zu wenig Breite wird gleichmäßig verkleinert, der Rest scrollt',
     echartsPreset: 'rendert ein gespeichertes eCharts-Preset',
     timer: 'Zeilen entstehen erst zur Laufzeit',
     alarm: 'Zeilen entstehen erst zur Laufzeit',
@@ -1354,6 +1386,8 @@ const CONTENT = {
     chart: { need: '.recharts-line, .recharts-area, .recharts-bar', what: 'die Kurve', plot: '.recharts-surface' },
     echart: { plot: '[_echarts_instance_]' },
     chips: { need: '.aura-chip, button', what: 'die Chips' },
+    // Without it the loading spinner was measured: 2 px for every number of days.
+    weather: { need: '.aura-widget-row .tabular-nums', what: 'das aktuelle Wetter' },
     // The loading/empty notice is a single row — two rows means history arrived.
     historytable: { need: 'tbody tr:nth-child(2)', what: 'die Zeilen' },
     // Discovery runs after the mount; two equal readings of the loading panel
@@ -1459,6 +1493,9 @@ await page.evaluate(
     { rows: contactRows(), states: contactStates() },
 );
 
+/** A fixed place: without one the weather widget waits for ioBroker's, which never answers offline. */
+const PLACE_FOR = { weather: { latitude: 48.1, longitude: 11.6 } };
+
 async function render(type, { rows, cols, datapoint, options, mock, sendTo, layout, fontScale }) {
     const wid = `m${++widSeq}`;
     const cfg = {
@@ -1467,7 +1504,7 @@ async function render(type, { rows, cols, datapoint, options, mock, sendTo, layo
         title: 'Messung',
         datapoint: datapoint ?? DP_FOR[type] ?? (schema.widgets[type].addMode === 'free' ? '' : DP),
         gridPos: { x: 0, y: 0, w: cols, h: rows },
-        options: options ?? OPTIONS_FOR[type] ?? {},
+        options: { ...PLACE_FOR[type], ...(options ?? OPTIONS_FOR[type] ?? {}) },
         ...(layout ? { layout } : {}),
     };
     await page.evaluate(

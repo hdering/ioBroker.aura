@@ -31,6 +31,12 @@ export interface WidgetConfig {
     pinProtected?: boolean; // Sichtschutz, vom Adapter gesetzt: dies ist nur der Platzhalter (Position, Typ), der Inhalt liegt im Tresor
     pinLength?: number; // Sichtschutz, vom Adapter gesetzt: Stellenzahl der PIN fürs Tastenfeld
     pinRelock?: 'leave' | 'session'; // Sichtschutz: leave = sperrt beim Tab-Wechsel wieder (Standard), session = bis zum Neuladen
+    /** Sichtbar für (#1091): nur diese ioBroker-Benutzer/-Gruppen sehen das Widget; leer = alle. Nur für Widgets direkt im Tab */
+    access?: { users?: string[]; groups?: string[] };
+    /** Vom Adapter gesetzt: nur der Platzhalter eines eingeschränkten Widgets (Position), der Inhalt liegt im Tresor */
+    accessProtected?: boolean;
+    /** Vom Adapter gesetzt: Platzhalter wird mit Schloss und „Keine Berechtigung“ gezeichnet (Option accessShowLocked) */
+    accessLocked?: boolean;
 }
 
 /**
@@ -104,12 +110,15 @@ export type WidgetType =
     | 'map'
     | 'statusoverview'
     | 'energiebilanz'
+    | 'payback'
+    | 'energyflow'
     | 'mirror'
     | 'menu'
     | 'messages'
     | 'devicecard'
     | 'historytable'
     | 'scenes'
+    | 'automation'
     | 'slideshow'
     | 'feed'
     | 'announcements'
@@ -131,6 +140,8 @@ export type WidgetLayout =
     | 'framed'
     | 'agenda'
     | 'flow'
+    /** evcc: energy flow as a rail diagram, the house in the middle. */
+    | 'rail'
     | 'battery'
     | 'production'
     | 'consumption'
@@ -152,6 +163,10 @@ export type WidgetLayout =
     | 'bar'
     /** Status overview: two-line rows (dot, bold name, muted facts) with touch buttons. */
     | 'twoline'
+    /** Status overview: compact rows in columns, one chip per category, lights switch off by tap. */
+    | 'columns'
+    /** Status overview: the number of hints as one big figure. */
+    | 'figure'
     /** Status overview: rows as a table — every row part is a column aligned across all rows. */
     | 'table'
     /** Status overview: the closed hints from the adapter's history ("Zuletzt gewechselt"). */
@@ -161,7 +176,15 @@ export type WidgetLayout =
     /** News: one article at a time, rotating. */
     | 'single'
     /** Slideshow: browse the folder by hand - arrows, counter, video controls, no timer (#1044). */
-    | 'viewer';
+    | 'viewer'
+    /** Weather: the forecast in six lines — now, 24 h, 48 h rain, wind, pressure, week (#1089). */
+    | 'outlook'
+    /** Energy flow: the same nodes as water pipes — flow rate instead of power, l/min, m³/h */
+    | 'water'
+    /** Weather: the default content on an animated sky — rain, snow, sunshine, clouds, fog, lightning. */
+    | 'effects'
+    /** Weather: six figures — next rain, frost, high, low, gusts, pressure trend (#1089). */
+    | 'stats';
 
 // ── News widget (#854) ────────────────────────────────────────────────────────
 
@@ -199,11 +222,19 @@ export type TimerWeekday = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun'
 
 export type TimerAstroEvent = 'sunrise' | 'sunset' | 'dawn' | 'dusk' | 'solarNoon';
 
+/** A moment of a day: a clock time or a sun event with offset (start / end of a daily range, #1117). */
+export type TimerDayPoint =
+    | { kind: 'time'; hour: number; minute: number }
+    | { kind: 'astro'; event: TimerAstroEvent; offsetMin: number };
+
 export type TimerTrigger =
     | { kind: 'time'; hour: number; minute: number }
     | { kind: 'astro'; event: TimerAstroEvent; offsetMin: number }
     | { kind: 'once'; iso: string } // YYYY-MM-DDTHH:mm — fires once at this moment
-    | { kind: 'range'; fromIso: string; toIso: string }; // fires once at fromIso, once at toIso
+    | { kind: 'range'; fromIso: string; toIso: string } // fires once at fromIso, once at toIso
+    // Every day (weekdays of the start) from `from` to the next `to` — the same or the next day,
+    // e.g. sunset → sunrise (#1117). Start writes the value, end the opposite, as a range.
+    | { kind: 'dailyRange'; from: TimerDayPoint; to: TimerDayPoint };
 
 /**
  * Filter that restricts on which days the trigger may fire.
@@ -225,8 +256,45 @@ export interface TimerEvent {
     blockFromMin?: number; // filter='blocked': start of blocked window (minutes since 00:00)
     blockToMin?: number; // filter='blocked': end of blocked window
     value?: string; // per-event override — only honored when allowEventValue is on
+    valueId?: string; // id of the chosen eventValues entry (#1135), needed when several entries share a value; the entry then decides what is written
     announce?: string; // text or sound file announced when the event fires ([[id]] = a value); only with allowEventAnnounce (#918)
     announceClients?: string[]; // devices that announce it — set to the device that saved the event; ignored with announceTarget 'all'
+    /**
+     * Only switch when these hold at the moment of the event (#1107) — same clauses as
+     * the widget conditions, checked by the adapter. Not met = the event is left out.
+     * Only honored when allowEventConditions is on. The end of a range has no own
+     * condition: it is left out exactly when its start was.
+     */
+    conditions?: TimerEventConditions;
+}
+
+/** Own values of a further timer target (#1135) — see TimerWidgetOptions.extraTargetValues. */
+export interface TimerExtraTargetValue {
+    on?: string; // written when targetDp gets its "on" value (any value that is not "off"); unset = the same value as targetDp
+    off?: string; // written when targetDp gets offValue, false, 0 or empty (also the end of a range); unset = the same value as targetDp
+}
+
+/** One value an event may write (#1110) — see TimerWidgetOptions.eventValues. */
+export interface TimerEventValueOption {
+    id?: string; // stable id the event keeps in valueId; needed when two entries share a value, e.g. true + 10 and true + 60 (#1135)
+    value: string; // written as the widget value: true/false, number or text
+    extraValues?: string[]; // own value per extraTargetDps index (#1135); empty or missing = the on/off value of that target (extraTargetValues)
+    label?: string; // shown instead of the raw value
+    icon?: string; // icon on the button and in the event list
+    color?: string; // colour of the button and the badge
+}
+
+/** Conditions of a timer event (#1107): clauses with AND / OR and brackets as in ClauseList. */
+export interface TimerEventConditions {
+    /** The clauses, as in the widget conditions; a datapoint without a value fails its clause. */
+    clauses: ConditionClause[];
+    logic?: 'AND' | 'OR'; // fallback join of clauses without their own `join`, default AND
+    catchUp?: 'minutes' | 'until'; // not met at the moment: the event waits and switches as soon as the condition holds — for catchUpMinutes or until catchUpUntil, never past the timer's next write or the end of a range; unset = no catching up
+    catchUpMinutes?: number; // catchUp 'minutes': how long the event waits, 1–1440, default 60
+    catchUpUntil?: string; // catchUp 'until': "HH:mm", the first such moment after the event (01:00 after a sunset = that night)
+    follow?: boolean; // range only: during the range the target follows the condition — end value when it stops holding, start value when it holds again; the range end only switches back what is still on
+    followBack?: boolean; // follow only: false = never switches back — the event writes its value every time the condition becomes true during the range, and nothing when it stops holding or at the range end (#1134); default true
+    followOffMin?: number; // follow only: minutes the target stays on after the condition stopped holding, cancelled when it holds again (#1117); unset/0 = at once
 }
 
 /**
@@ -243,8 +311,18 @@ export interface TimerWidgetOptions {
     targetDp?: string; // datapoint written when an event fires (admin-set)
     value?: string; // value written (parsed to bool/number/string)
     allowEventValue?: boolean; // when true, frontend modal shows per-event value field (overrides widget value)
+    /**
+     * Values offered per event instead of the automatic choice (#1110): value = what is
+     * written, label/icon/color = how the event popup and the list show it. Empty =
+     * automatic from the target datapoint (on/off, its common.states or a number field).
+     */
+    eventValues?: TimerEventValueOption[];
+    eventValueFree?: boolean; // with eventValues: free input besides the list; off = only listed values, the adapter ignores others
     allowEventAnnounce?: boolean; // event popup offers an announcement per event; a timer may then run without targetDp (#918)
+    allowEventConditions?: boolean; // event popup offers conditions per event, the adapter checks them (#1107)
     announceTarget?: 'device' | 'all'; // device (default) = where the event was saved, all = every device
+    announceOutputs?: { dp: string; volume?: number }[]; // the text also goes into these DPs (Alexa Commands.speak, sayit.0.tts.text, Sonos tts), volume → "80;Text"
+    announceNoDevices?: boolean; // only announceOutputs speak, no Aura device
     holidaysDp?: string; // optional DP — JSON array of days "YYYY-MM-DD" / ranges "A/B" or {from,to}, or boolean (true = today)
     vacationDp?: string; // optional DP — same format as holidaysDp, for vacation days
     holidaysValue?: string; // optional — written once when holidaysDp marks today; regular events pause meanwhile
@@ -489,6 +567,14 @@ export interface CustomCell {
     // click action on display cells (issue #729) — see CLICKABLE_CELL_TYPES in CustomGridView
     // 'widget' type — a mirror of a chart widget drawn inside the cell (#838)
     embedWidgetId?: string; // 'widget' cell: id of the chart widget shown (type chart, echart or echartsPreset; any tab or layout); its settings stay on that widget
+    chartSource?: 'widget' | 'own'; // 'widget' cell: 'widget' mirrors the chart widget in embedWidgetId (default), 'own' draws the history of a datapoint of this widget with the chart* settings below (#1098)
+    chartDp?: string; // 'widget' cell with chartSource 'own': datapoint whose history is drawn; unset = the widget's main datapoint. Needs a history adapter (history, influxdb, sql) recording it
+    chartRange?: '1h' | '6h' | '24h' | '7d' | '30d'; // 'widget' cell with chartSource 'own': time span shown, rolling up to now (default '24h')
+    chartStyle?: 'line' | 'area'; // 'widget' cell with chartSource 'own': plain line or line with a filled area below (default 'area')
+    chartColor?: string; // 'widget' cell with chartSource 'own': line colour, any CSS colour; unset = accent colour
+    chartYAxis?: boolean; // 'widget' cell with chartSource 'own': show the value axis on the left (default false)
+    chartXAxis?: boolean; // 'widget' cell with chartSource 'own': show the time axis below (default false)
+    chartGrid?: boolean; // 'widget' cell with chartSource 'own': horizontal helper lines at the value ticks (default false)
     /** Display cells only (text, value, dp, image, icon, …): what a click on this cell does — same actions as a widget click (popup view, link to tab, …). Unset = the cell is not clickable and a click reaches the widget's own action. */
     clickAction?: ClickAction;
     /** Popup settings for the cell's clickAction; each field unset = inherit popup view / global setting. */
@@ -505,6 +591,7 @@ export interface CellPopupOptions {
     width?: number; // popup width in px; unset = view/global
     height?: number; // popup height in px; unset = view/global
     fullscreen?: boolean; // popup covers the whole screen; width/height are ignored
+    hideClose?: boolean; // hide the close X; the popup then closes by backdrop tap (not in fullscreen), Escape, auto-close or its trigger
     autoCloseSec?: number; // 0 = never close automatically, >0 = seconds; unset = view/global
     autoCloseCountdown?: PopupCountdownPosition; // corner where the seconds until auto-close run down; 'off' = none; unset = view/global
     transparency?: number; // popup transparency in % (0 = opaque)
@@ -655,6 +742,7 @@ export type ClickAction =
 // options.clickAction?: ClickAction
 // options.popupTitle?: string      – override header title in popup
 // options.popupHideTitle?: boolean  – hide the title bar entirely
+// options.popupHideClose?: boolean  – hide the close X (backdrop tap, Escape, auto-close or the trigger still close it)
 // options.popupFullscreen?: boolean – popup covers the whole screen (no margin/corners); width/height are ignored;
 //   a lone widget without content height (iframe, camera, chart …) then fills it edge to edge
 // options.popupShowHistory?: boolean – show history icon in popup header
@@ -830,6 +918,10 @@ export interface MessageDraft {
 // just changed (useConditionStyle). Everywhere else it stays false — see
 // evaluateClause. Its purpose is `refreshWidget`, where "the datapoint moved at
 // all" is the trigger and no comparison value exists (issue #537).
+//
+// 'unchangedFor' / 'changedWithin' ask how long ago the value last changed (state.lc),
+// `value` in minutes. Timer event conditions only (#1134, utils/timerCondition.ts) —
+// everywhere else they never match.
 export type ConditionOperator =
     | '=='
     | '!='
@@ -842,12 +934,14 @@ export type ConditionOperator =
     | 'active'
     | 'inactive'
     | 'contains'
-    | 'changed';
+    | 'changed'
+    | 'unchangedFor'
+    | 'changedWithin';
 
 export interface ConditionClause {
     datapoint: string;
     operator: ConditionOperator;
-    value: string; // always string; parsed numerically where needed
+    value: string; // always string; parsed numerically where needed; minutes for unchangedFor / changedWithin
     valueType?: 'static' | 'datapoint'; // when 'datapoint', `value` is the second DP ID
     /**
      * How this clause hangs off the one before it (issue #635). Undefined falls back
@@ -1141,13 +1235,15 @@ export interface ClimateMetric {
 
 /** Where a header item sits. Row 1 left belongs to the title; row 2 only appears when used. */
 export type WidgetHeaderSlot = 'r1-left' | 'r1-center' | 'r1-right' | 'r2-left' | 'r2-center' | 'r2-right';
-export type WidgetHeaderSource = 'dp' | 'widget' | 'text' | 'action';
+export type WidgetHeaderSource = 'dp' | 'widget' | 'text' | 'action' | 'button';
+/** What a 'button' header item does — status overview "Spalten": switch every light found off. */
+export type WidgetHeaderButton = 'lightsOff';
 /** 'always' (default), only while the widget is folded, or only while unfolded. */
 export type WidgetHeaderShow = 'always' | 'collapsed' | 'expanded';
 
 export interface WidgetHeaderItem {
     id: string;
-    source: WidgetHeaderSource; // 'dp' = datapoint below, 'widget' = widgetValue, 'text' = text with bindings, 'action' = the click-action icon (replaces the corner button)
+    source: WidgetHeaderSource; // 'dp' = datapoint below, 'widget' = widgetValue, 'text' = text with bindings, 'action' = the click-action icon (replaces the corner button), 'button' = a labelled button the widget offers (see button)
     slot: WidgetHeaderSlot; // 'r1-left' (left end of the title row) | 'r1-center' | 'r1-right' | 'r2-left' | 'r2-center' | 'r2-right'
     show?: WidgetHeaderShow; // default 'always'
     titleSide?: 'before' | 'after'; // slot 'r1-center' with a centred title (titleAlign 'center'): left or right of the title; default 'after'. Below the title = slot 'r2-center'
@@ -1160,9 +1256,13 @@ export interface WidgetHeaderItem {
      *  'climate:target' | 'climate:humidity' | 'climate:pressure' | 'metric:<metrics[].id>'
      *  (readings with a datapoint); layout 'custom': 'cell:<index>' (row-major cell with dpId);
      *  status overview (live layouts): 'status:hints' | 'status:devices' overall and
-     *  'status:<battery|window|light|unreach|alarm>:hints|devices' per category — counted by the
+     *  'status:<battery|window|light|unreach|alarm>:hints|devices' per category, the short text
+     *  'status:<category>:summary' ("5 Lichter an", hidden at 0) — counted by the
      *  widget body, so a widget folded since loading shows them only after it was opened once. */
     widgetValue?: string;
+    /** source 'button': which button. 'lightsOff' = status overview layout 'columns' with lightTapOff, "Alle aus";
+     *  shown only while lights are on and the widget is open. The label is `text`, default "Alle aus". */
+    button?: WidgetHeaderButton;
     /** source 'text': free text with the same bindings as a marker label — '{0_userdata.0.pv;round(0)} W',
      *  '{dp}' for the widget's own value, '{{ a + b }}'; list widgets also offer {sum} {avg} {min} {max}
      *  {count} {active}; the status overview {hints} {devices} and {<category>_hints} {<category>_devices}. HTML is supported (sanitised), e.g. '<img src="/moon/{0_userdata.0.moon}.png">'. */
@@ -1185,13 +1285,38 @@ export interface WidgetHeaderItem {
 // window / lock, issue #792): a two-state symbol driven by one datapoint,
 // optionally switched by a click on it.
 
+/** Side of the energy-flow diagram a node docks on; the house is always in the middle. */
+export type EnergyFlowSide = 'top' | 'bottom' | 'left' | 'right';
+
+/** One node of the energy-flow widget: a power datapoint drawn as a circle on one side of the house. */
+export interface EnergyFlowNode {
+    id: string; // unique within the widget
+    role: 'source' | 'grid' | 'battery' | 'consumer'; // source (PV …) flows into the house, consumer out of it; grid: positive = import, battery: positive = discharging
+    label: string; // name on the chip above the circle
+    icon?: string; // icon name; empty = by role (sun, pole, battery, plug)
+    side?: EnergyFlowSide; // empty = by role: source top, grid right, battery left, consumer bottom. Order on a side = order of the list. Ignored with parent
+    parent?: string; // id of the node this one hangs behind (sub-distribution -> oven, inverter -> PV string); empty = the house. Drawn one row further out on the parent's side; one level only; does not count towards the house
+    powerDatapoint: string; // power, W or kW (read from common.unit); may carry a JSON path (status.battery?power). Empty on a node others hang behind = sum of those
+    showRest?: boolean; // line "Rest" = own power minus the nodes behind it; needs powerDatapoint and at least one node with parent = this id
+    invert?: boolean; // flip the sign of powerDatapoint (a meter that reports the other way round)
+    socDatapoint?: string; // state of charge in %, drawn as a ring (battery, vehicle)
+    energyDatapoint?: string; // daily energy, Wh or kWh (read from common.unit); grid: import, battery: charged
+    energy2Datapoint?: string; // second daily value, only grid (feed-in) and battery (discharged)
+    color?: string; // colour of line, glow, circle and chip while power flows; grid: while importing; empty = by role
+    colorExport?: string; // grid only: colour while feeding in; empty = green
+    /** Click on the node: open a popup or jump to a tab, same actions as options.clickAction of a widget; {dp} / {{dp}} = the node's powerDatapoint. Unset = the click falls through to the widget's own clickAction. */
+    clickAction?: ClickAction;
+    /** Popup settings for the node's clickAction; title empty = the node's name, every other field unset = inherit popup view / global setting. */
+    popup?: CellPopupOptions;
+}
+
 /** A device with its own power metering, drawn as its own bracket below the evcc energy bar. */
 export interface EvccBarConsumer {
     id: string; // unique within the widget
     label: string; // name in the tooltip
     datapoint: string; // power datapoint; W or kW (read from common.unit), may carry a JSON path
     icon?: string; // icon name; default a plug
-    inHome?: boolean; // part of the house consumption (default true): taken out of the house bracket
+    inHome?: boolean; // part of the house consumption (default true): taken out of the house bracket. Layout bar only
 }
 
 /** Corner of the widget the status row sits in (standard layouts; the custom grid places it as a cell). */
@@ -1215,7 +1340,11 @@ export interface StatusItem {
     label?: string; // tooltip while active
     labelInactive?: string; // tooltip while inactive
     show?: 'always' | 'active' | 'inactive'; // when the symbol shows; empty = always (statusBadgesAlertOnly reads it as 'active')
-    action?: 'none' | 'toggle'; // 'toggle': a click writes offValue while active, else onValue; empty = none
+    action?: 'none' | 'toggle' | 'set' | 'select'; // 'toggle': a click writes offValue while active, else onValue; 'set': a click opens a number field (min/max/step) and writes the number; 'select': a click opens the choices (states) and writes the picked value; empty = none
+    min?: number; // action 'set': lowest value; empty = common.min of the written datapoint
+    max?: number; // action 'set': highest value; empty = common.max of the written datapoint
+    step?: number; // action 'set': step of the minus/plus buttons; empty = common.step, else 1
+    states?: string; // action 'select': choices as 'value:text;value:text'; empty = common.states of the written datapoint. With display 'value' the entry also shows the text of the current value
     writeDp?: string; // datapoint the click writes; empty = dp (without its JSON path)
     onValue?: string; // value written to become active ("true"/"false"/numbers are typed); empty = true, or 1 on a numeric datapoint
     offValue?: string; // value written to become inactive; empty = false, or 0 on a numeric datapoint

@@ -96,7 +96,7 @@ Alle Optionen werden im Editor unter **Widget bearbeiten** gesetzt.
 | `ctMax` | aus DP, sonst `6500` | max. Kelvin |
 | `ctSliderSize` | `220` | max. px des Reglers (60–400) |
 | `hmWhiteValue` | `200` | HmIP-Integer für Weiß-Modus (`hm-color`) |
-| `powerButtonSize` | `120` | max. px der Power-Taste (40–240) |
+| `powerButtonSize` | `120` | max. px der Power-Taste (40–480); wirkt nur, wenn der große Schalter gezeichnet wird: reines Schalt-Licht oder Layout `custom`. Mit Helligkeit, Farbe oder Farbtemperatur ist Ein/Aus ein fester Knopf in der Reiterleiste |
 
 Leere Min/Max-Felder übernehmen `common.min`/`common.max` des Datenpunkts – auch in Popups mit `{{parent}}`, wo jede Lampe ihren eigenen Bereich mitbringt. Ein eingetragener Wert übersteuert den Datenpunkt.
 

@@ -192,7 +192,7 @@ id = await show(
     },
 );
 check('nuki: 254 = "Blockiert"', (await text(id)).includes('Blockiert'), await text(id));
-check('nuki: last action line', (await text(id)).includes('Unlock · MQTT'), await text(id));
+check('nuki: last action line', (await text(id)).includes('Entriegeln · MQTT'), await text(id));
 await shot(id, 'nuki-jammed');
 await press(id, 'lock');
 log = await take();
@@ -270,6 +270,151 @@ check(
     !moving.includes('lucide-loader') && !moving.includes('lucide-lock') && !moving.includes('animate-spin'),
     moving,
 );
+
+// ── 8. nuki-extended protocol (logs) ─────────────────────────────────────────
+const X = `${R}.nukiext`;
+const iso = (minAgo) => new Date(Date.now() - minAgo * 60000).toISOString();
+const logs = JSON.stringify([
+    { name: 'User4', accountUserId: 1, action: 3, trigger: 0, state: 0, source: 0, date: iso(90) },
+    { name: 'User3', action: 3, trigger: 255, state: 0, source: 2, date: iso(5) },
+    { name: 'Nuki Keypad', action: 3, trigger: 255, state: 225, source: 2, date: iso(6) },
+    { name: '', action: 2, trigger: 3, state: 0, source: 0, date: iso(60 * 30) },
+    { name: '', action: 252, trigger: 0, state: 0, source: 0, date: iso(1) },
+]);
+id = await show({ [`${X}.state.lockState`]: 3, [`${X}.logs`]: logs }, `${X}.state.lockState`, {
+    lockPreset: 'nuki_extended',
+    lockCommandDp: `${X}._ACTION`,
+    logDp: `${X}.logs`,
+});
+const lastLine = await page.evaluate(
+    (w) => document.querySelector(`.aura-widget-${w} [data-aura-lock-log]`)?.textContent ?? '',
+    id,
+);
+check('last line from the newest log entry', /User3 · (Fingerabdruck|Fingerprint)/.test(lastLine), lastLine);
+await shot(id, 'log-line');
+await page.click(`.aura-widget-${id} [data-aura-lock-log]`);
+await page.waitForSelector('.aura-lock-log-modal', { timeout: 5000 });
+const rows = await page.$$eval('.aura-lock-log-entry', (els) =>
+    els.map((e) => ({ text: e.innerText.replace(/\s+/g, ' '), failed: e.hasAttribute('data-failed') })),
+);
+eq('log rows (252 left out)', rows.length, 4);
+check('failed attempt marked', rows[1]?.failed === true, JSON.stringify(rows[1]));
+check('app entry names the app', /User4 · App/.test(rows[2]?.text ?? ''), rows[2]?.text);
+await page.locator('.aura-lock-log-modal > div').screenshot({ path: `${OUT}/lock-log-modal.png` });
+await page.keyboard.press('Escape');
+await page.waitForSelector('.aura-lock-log-modal', { state: 'detached', timeout: 3000 });
+check('Escape closes the log', true);
+id = await show(
+    { [`${X}.state.lockState`]: 1, [`${X}.logs`]: logs },
+    `${X}.state.lockState`,
+    { lockPreset: 'nuki_extended', lockCommandDp: `${X}._ACTION`, logDp: `${X}.logs` },
+    'compact',
+    2,
+);
+check('compact: log button', (await page.$(`.aura-widget-${id} [data-aura-lock-log]`)) !== null);
+await shot(id, 'log-compact');
+
+// ── Forum wishes (#1092): highlight the possible actions, "open" always in a warning
+//    colour, and the "Groß" layout (card) with the symbol filling the middle ─────────
+const highlighted = (wid) =>
+    page.evaluate(
+        (w) =>
+            [...document.querySelectorAll(`.aura-widget-${w} [data-aura-lock-action][data-highlight]`)].map(
+                (b) => b.dataset.auraLockAction,
+            ),
+        wid,
+    );
+const HL = `${R}.hl`;
+const hlOpts = { lockPreset: 'typedetector', lockCommandDp: `${HL}.SET`, cmdOpenDp: `${HL}.OPEN` };
+id = await show({ [`${HL}.ACTUAL`]: false }, `${HL}.ACTUAL`, hlOpts);
+eq('highlight current (default): locked → lock', await highlighted(id), ['lock']);
+id = await show({ [`${HL}.ACTUAL`]: false }, `${HL}.ACTUAL`, { ...hlOpts, actionHighlight: 'available' });
+eq('highlight available: locked → unlock + open', await highlighted(id), ['unlock', 'open']);
+await page.evaluate((dp) => window.__auraShot.mock({ [dp]: true }), `${HL}.ACTUAL`);
+await page.waitForTimeout(300);
+eq('highlight available: unlocked → lock + open', await highlighted(id), ['lock', 'open']);
+id = await show({ [`${HL}.ACTUAL`]: true }, `${HL}.ACTUAL`, {
+    ...hlOpts,
+    actionHighlight: 'none',
+    openButtonColor: 'var(--accent-red)',
+});
+eq('highlight none + openButtonColor: only open', await highlighted(id), ['open']);
+const openBorder = await page.evaluate(
+    (w) => document.querySelector(`.aura-widget-${w} [data-aura-lock-action="open"]`)?.style.border ?? '',
+    id,
+);
+check('open button in its own colour', openBorder.includes('--accent-red'), openBorder);
+id = await show(
+    { [`${HL}.ACTUAL`]: false },
+    `${HL}.ACTUAL`,
+    { ...hlOpts, actionHighlight: 'available', openButtonColor: 'var(--accent-red)' },
+    'card',
+    8,
+);
+const bigPx = await page.evaluate(
+    (w) => document.querySelector(`.aura-widget-${w} .aura-lock-big svg`)?.getBoundingClientRect().height ?? 0,
+    id,
+);
+check('card: big symbol fills the middle', bigPx > 80, `${Math.round(bigPx)} px`);
+check('card: state text', (await text(id)).includes('Verriegelt'), await text(id));
+eq('card: three actions', await buttons(id), ['lock', 'unlock', 'open']);
+await shot(id, 'card-available');
+
+// ── Interlock: an open door blocks locking or asks first (#1092) ─────────────
+const IL = `${R}.interlock`;
+const ilOpts = { lockPreset: 'typedetector', lockCommandDp: `${IL}.SET`, lockBlockDp: `${IL}.DOOR` };
+id = await show({ [`${IL}.ACTUAL`]: true, [`${IL}.DOOR`]: true }, `${IL}.ACTUAL`, ilOpts);
+check('interlock: "Tür offen" shown', (await text(id)).includes('Tür offen'), await text(id));
+// aria-disabled: Playwright waits for "enabled"; a person can still press it and gets the notice.
+await page.click(`.aura-widget-${id} [data-aura-lock-action="lock"]`, { force: true });
+await page.waitForTimeout(250);
+eq('interlock block: no write', await take(), []);
+check(
+    'interlock block: notice shown',
+    (await page.locator(`.aura-widget-${id} [data-aura-lock-notice]`).count()) === 1,
+);
+await shot(id, 'interlock-blocked');
+await page.click(`.aura-widget-${id} [data-aura-lock-notice] button`);
+await press(id, 'unlock');
+eq(
+    'interlock: unlock still works',
+    (await take()).map((w) => [w.id, w.val]),
+    [[`${IL}.SET`, true]],
+);
+await page.evaluate((dp) => window.__auraShot.mock({ [dp]: false }), `${IL}.DOOR`);
+await page.waitForTimeout(300);
+check('interlock: door closed → no hint', !(await text(id)).includes('Tür offen'), await text(id));
+await press(id, 'lock');
+eq(
+    'interlock: door closed → lock writes',
+    (await take()).map((w) => [w.id, w.val]),
+    [[`${IL}.SET`, false]],
+);
+
+id = await show({ [`${IL}.ACTUAL`]: true, [`${IL}.DOOR`]: 'open' }, `${IL}.ACTUAL`, {
+    ...ilOpts,
+    lockBlockMode: 'warn',
+    confirmLock: true,
+});
+await press(id, 'lock');
+eq('interlock warn: nothing before the answer', await take(), []);
+check('interlock warn: asks', (await text(id)).includes('trotzdem verriegeln'), await text(id));
+await confirmYes(id);
+eq(
+    'interlock warn: yes writes, no second question',
+    (await take()).map((w) => [w.id, w.val]),
+    [[`${IL}.SET`, false]],
+);
+
+id = await show({ [`${IL}.ACTUAL`]: true, [`${IL}.DOOR`]: true }, `${IL}.ACTUAL`, ilOpts, 'compact', 2);
+const door = await page.evaluate((w) => {
+    const el = document.querySelector(`.aura-widget-${w} [data-aura-lock-door]`);
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return { text: el.textContent.trim(), clipped: el.scrollWidth > Math.ceil(r.width) };
+}, id);
+eq('interlock compact: "Tür offen" in the state line, not cut', door, { text: '· Tür offen', clipped: false });
+await shot(id, 'interlock-compact');
 
 eq('no page errors', pageErrors, []);
 await browser.close();

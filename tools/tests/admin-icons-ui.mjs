@@ -128,6 +128,20 @@ check(/\b3\b\s*(im Adapter|held)/.test(after), 'three icons now held by the adap
 check(/\b1\b\s*(noch nicht|not held)/.test(after), 'one still missing', after);
 check((await page.getByTestId('icons-missing').innerText()).includes(BOGUS), 'the missing list names the bogus id');
 
+// ── 2b. the missing icon names where it is used and links there (#1150) ──────
+console.log('\n2b. uses');
+await page.getByTestId('icons-missing').locator('button', { hasText: BOGUS }).click();
+const useLink = page.getByTestId('icons-uses').locator('a');
+check((await useLink.count()) === 1, 'one place listed');
+check(
+    /w-bogus/.test(await useLink.first().innerText()),
+    'the place names the widget',
+    await useLink.first().innerText(),
+);
+await useLink.first().click();
+await page.waitForTimeout(800);
+check(/\/admin\/editor\?.*focus=w-bogus/.test(page.url()), 'the link opens the widget in the editor', page.url());
+
 // ── 3. layout scope: the switch writes a layout override ─────────────────────
 console.log('\n3. layout switch');
 await open('admin/design?ctx=layout-icons&tab=icons');

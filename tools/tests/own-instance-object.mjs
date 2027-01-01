@@ -305,12 +305,17 @@ await test('an unused port is cleared once and comes back with the forwarding', 
     }
 });
 
-await test('main.js writes its instance object in one place only', async () => {
+await test('main.js writes its instance object in one place only at start-up', async () => {
     const fs = await import('node:fs');
     const src = fs.readFileSync(join(process.cwd(), 'main.js'), 'utf8');
     const own =
         /(setForeignObjectAsync|extendForeignObjectAsync|setForeignObject|extendForeignObject)\(\s*(`system\.adapter\.\$\{this\.namespace\}`|obj\._id)/g;
-    const hits = src.match(own) || [];
+    // Not at start-up: the user adopts the browser's time zone in the timer editor (#1124).
+    // One write of one key per click, and the restart it causes is what applies it.
+    const onRequest =
+        /extendForeignObjectAsync\(\s*`system\.adapter\.\$\{this\.namespace\}`,\s*\{ native: \{ timeZone: tz \} \}\)/g;
+    assert.equal((src.match(onRequest) || []).length, 1, 'setTimeZone writes once');
+    const hits = src.replace(onRequest, '').match(own) || [];
     assert.equal(hits.length, 1, `writes to the own instance object: ${hits.join(' | ')}`);
 });
 

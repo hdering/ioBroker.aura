@@ -126,6 +126,27 @@ eq(
 );
 eq('an empty tab has no rows', compactedRows([]), 0);
 
+// ── 8. centred fixed grid (#1104) ──
+{
+    const c = (width) => gridColumns({ ...base, mode: 'fixed', width, usedCols: used, center: true });
+    eq('centred: only the used columns, at their design width', c(2560), {
+        cols: used,
+        rglWidth: used * 30 - 10,
+        scale: 1,
+        fluid: false,
+    });
+    eq(
+        'centred: a narrower window scrolls as before',
+        c(designPx - 200),
+        gridColumns({ ...base, mode: 'fixed', width: designPx - 200, usedCols: used }),
+    );
+    eq(
+        'centred: fluid is untouched',
+        gridColumns({ ...base, mode: 'fluid', width: 2560, usedCols: used, center: true }),
+        fluid(2560),
+    );
+}
+
 // ── Report ──
 const failed = results.filter((r) => !r.ok);
 for (const r of results) console.log(`${r.ok ? '  ok  ' : '  FAIL'} ${r.name}${r.ok ? '' : ` - ${r.detail}`}`);

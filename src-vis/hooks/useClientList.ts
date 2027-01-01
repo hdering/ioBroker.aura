@@ -4,9 +4,19 @@ import { NS } from '../utils/namespace';
 
 const byLabel = (a: string, b: string) => a.localeCompare(b, 'de', { sensitivity: 'base' });
 
-/** Known clients (id + display name) — for the device pickers of popup triggers and announcements. */
-export function useClientList(): { clientId: string; name: string }[] {
-    const [clients, setClients] = useState<{ clientId: string; name: string }[]>([]);
+export interface KnownClient {
+    clientId: string;
+    name: string;
+    /** Epoch ms, 0 = unknown. Only read with `withLastSeen`. */
+    lastSeen: number;
+}
+
+/**
+ * Known clients (id + display name) — for the device pickers of popup triggers, announcements
+ * and trusted devices. `withLastSeen` also reads when each was last here and sorts by it.
+ */
+export function useClientList(withLastSeen = false): KnownClient[] {
+    const [clients, setClients] = useState<KnownClient[]>([]);
     useEffect(() => {
         let cancelled = false;
         void (async () => {
@@ -16,15 +26,22 @@ export function useClientList(): { clientId: string; name: string }[] {
             const data = await Promise.all(
                 rows.map(async (row) => {
                     const cId = row.id.split('.')[3];
-                    const nameState = await getStateDirect(`${row.id}.info.name`);
-                    return { clientId: cId, name: nameState?.val ? String(nameState.val) : cId.slice(0, 8) };
+                    const [nameState, seen] = await Promise.all([
+                        getStateDirect(`${row.id}.info.name`),
+                        withLastSeen ? getStateDirect(`${row.id}.info.lastSeen`) : null,
+                    ]);
+                    return {
+                        clientId: cId,
+                        name: nameState?.val ? String(nameState.val) : cId.slice(0, 8),
+                        lastSeen: Number(seen?.val) || 0,
+                    };
                 }),
             );
-            if (!cancelled) setClients(data.sort((a, b) => byLabel(a.name, b.name)));
+            if (!cancelled) setClients(data.sort((a, b) => b.lastSeen - a.lastSeen || byLabel(a.name, b.name)));
         })();
         return () => {
             cancelled = true;
         };
-    }, []);
+    }, [withLastSeen]);
     return clients;
 }

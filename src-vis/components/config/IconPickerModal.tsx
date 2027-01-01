@@ -12,6 +12,11 @@ import { useEscapeLayer } from '../../utils/escapeStack';
 import { useT } from '../../i18n';
 import { auraUrl } from '../../utils/basePath';
 import { NS } from '../../utils/namespace';
+import { countIconUses } from '../../utils/iconInventory';
+import { useDashboardStore } from '../../store/dashboardStore';
+import { useConfigStore } from '../../store/configStore';
+import { usePopupConfigStore } from '../../store/popupConfigStore';
+import { useGroupDefsStore } from '../../store/groupDefsStore';
 import {
     CUSTOM_ICON_ACCEPT,
     CUSTOM_ICON_MAX_BYTES,
@@ -42,6 +47,7 @@ function sameIcon(a: string, b: string): boolean {
 // ── Sources (#716) ────────────────────────────────────────────────────────────
 //
 // `all`             curated categories + every installed adapter; a query also searches every Iconify set
+// `used`            every icon the configuration already uses, most used first (#1150)
 // `aura`            the curated list only — what Aura brings, available offline once the adapter cached it
 // `iconify:<pfx>`   one Iconify set, browsable without a query
 // `adapter:<name>`  one installed ioBroker icon adapter, straight from its storage
@@ -152,6 +158,16 @@ function fetchAdapterSets(): Promise<AdapterSet[]> {
         .then((r) => (r.ok ? r.json() : { sets: [] }))
         .then((d: { sets?: AdapterSet[] }) => (Array.isArray(d?.sets) ? d.sets : []))
         .catch(() => []);
+}
+
+/** Icon → number of uses in the configuration as it is right now. */
+function readUsedIcons(): Map<string, number> {
+    return countIconUses({
+        layouts: useDashboardStore.getState().layouts,
+        frontend: useConfigStore.getState().frontend,
+        popupViews: usePopupConfigStore.getState().views,
+        groupDefs: useGroupDefsStore.getState().defs,
+    });
 }
 
 const adapterLists = new Map<string, Promise<string[]>>();
@@ -326,6 +342,8 @@ export function IconPickerModal({ current, onSelect, onClose }: IconPickerModalP
     // offline (iconsOffline) — there, an icon the adapter has not cached stays blank.
     const [offlineOnly, setOfflineOnly] = useState(() => isIconsOfflineActive());
     const [cachedIds, setCachedIds] = useState<Set<string> | null>(null);
+    /** What the configuration uses, read once per opening (#1150). */
+    const [usedIcons] = useState(readUsedIcons);
     const searchRef = useRef<HTMLInputElement>(null);
     const panelRef = useRef<HTMLDivElement>(null);
     /** Offset from the centred position, moved by dragging the title bar. */
@@ -477,7 +495,9 @@ export function IconPickerModal({ current, onSelect, onClose }: IconPickerModalP
     // list contains legacy Lucide aliases (e.g. "GiftIcon", "BlindsIcon")
     // that resolve to non-existent Iconify IDs.
     useEffect(() => {
-        const todo = allIds.filter((id) => !iconLoaded(id));
+        // The used ones too: a text that only looks like an id (`on:off`) has no icon.
+        const used = [...usedIcons.keys()].filter((id) => !id.startsWith('iob:'));
+        const todo = [...new Set([...allIds, ...used])].filter((id) => !iconLoaded(id));
         if (todo.length === 0) return;
         let cancelled = false;
         loadIcons(todo, (_loaded, missing /*, _pending */) => {
@@ -493,9 +513,10 @@ export function IconPickerModal({ current, onSelect, onClose }: IconPickerModalP
         return () => {
             cancelled = true;
         };
-    }, [allIds]);
+    }, [allIds, usedIcons]);
 
     const validIds = useMemo(() => allIds.filter((id) => !missingIds.has(id)), [allIds, missingIds]);
+    const usedIds = useMemo(() => [...usedIcons.keys()].filter((id) => !missingIds.has(id)), [usedIcons, missingIds]);
 
     // Live Iconify search — fetches any icon from any set (mdi, material-symbols,
     // tabler, …) so users aren't limited to the curated category list. Debounced
@@ -537,6 +558,7 @@ export function IconPickerModal({ current, onSelect, onClose }: IconPickerModalP
 
     // Sidebar: curated categories, the set's own categories, or the adapter's folders.
     const sidebar = useMemo<{ id: string; label: string; count: number; heading?: string; badge?: boolean }[]>(() => {
+        if (sourceKind === 'used') return [];
         if (sourceKind === 'iconify') {
             if (!collection) return [];
             return Object.entries(collection.categories)
@@ -696,6 +718,8 @@ export function IconPickerModal({ current, onSelect, onClose }: IconPickerModalP
     const rawEntries = useMemo<string[]>(() => {
         const q = query.toLowerCase().trim();
 
+        if (sourceKind === 'used') return q ? usedIds.filter((id) => id.toLowerCase().includes(q)) : usedIds;
+
         if (sourceKind === 'adapter') {
             let files = adapterFiles[sourceId] ?? [];
             if (categoryId !== 'all') {
@@ -761,6 +785,7 @@ export function IconPickerModal({ current, onSelect, onClose }: IconPickerModalP
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [
         validIds,
+        usedIds,
         missingIds,
         query,
         categoryId,
@@ -926,6 +951,9 @@ export function IconPickerModal({ current, onSelect, onClose }: IconPickerModalP
                         style={{ ...selectStyle, maxWidth: 360 }}
                     >
                         <option value="all">{t('iconPicker.sourceAll')}</option>
+                        <option value="used">
+                            {t('iconPicker.sourceUsed')} ({usedIds.length})
+                        </option>
                         <option value="aura">{t('iconPicker.sourceAura')}</option>
                         {adapterSets
                             .filter((s) => s.custom)
@@ -1191,7 +1219,11 @@ export function IconPickerModal({ current, onSelect, onClose }: IconPickerModalP
                                         <IconItem
                                             key={id}
                                             id={id}
-                                            title={titleOf(id)}
+                                            title={
+                                                sourceKind === 'used'
+                                                    ? `${titleOf(id)}\n${t('iconPicker.usedTimes', { n: usedIcons.get(id) ?? 0 })}`
+                                                    : titleOf(id)
+                                            }
                                             selected={!!currentId && sameIcon(currentId, id)}
                                             onSelect={() => pick(id)}
                                             onDelete={

@@ -289,7 +289,9 @@ export function EnumWidget({ config }: WidgetProps) {
     // --- CIRCLE (#815): the value list fanned out around a round button ---
     if (layout === 'circle') {
         return (
-            <div className="aura-widget-row h-full" style={{ position: 'relative' }}>
+            // The title sits below the circle: header items get a row above it from the frame,
+            // laid over the title line they landed on the status badges.
+            <div className="aura-widget-row h-full" style={{ position: 'relative' }} data-aura-header-above="">
                 {renderCircle(
                     showTitle ? (
                         <p

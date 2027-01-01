@@ -4,6 +4,7 @@ import { useT } from '../../i18n';
 import { EmbedMobileHeightField } from './EmbedMobileHeightField';
 import { HtmlApiExamples } from './HtmlApiExamples';
 import { Unavailable } from './Unavailable';
+import { CodeTextarea } from '../common/CodeTextarea';
 
 interface Props {
     options: Record<string, unknown>;
@@ -113,13 +114,14 @@ export function HtmlConfig({ options: o, onChange, onOpenPicker, interactionSlot
                 <label className="text-[11px] mb-1 block" style={{ color: 'var(--text-secondary)' }}>
                     {t('cfg.html.static')}
                 </label>
-                <textarea
+                {/* Code editor with format button and syntax check, as in the CSS & JS tab (#1103). */}
+                <CodeTextarea
                     value={(o.htmlContent as string) ?? ''}
-                    onChange={(e) => set({ htmlContent: e.target.value || undefined })}
+                    onChange={(v) => set({ htmlContent: v || undefined })}
+                    language="html"
                     placeholder={t('cfg.html.staticPh')}
-                    rows={6}
-                    className={iCls}
-                    style={{ ...iSty, resize: 'vertical', fontFamily: 'monospace', lineHeight: 1.5 }}
+                    minRows={6}
+                    stickyToolbar={false}
                 />
                 <PlaceholderHint />
                 <div className="mt-1.5">

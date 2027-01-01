@@ -120,6 +120,7 @@ export function useRowPopup(base: WidgetConfig, opts: RowPopupOptions, editMode:
                         popupWidth: po.rowPopupWidth,
                         popupHeight: po.rowPopupHeight,
                         popupFullscreen: po.rowPopupFullscreen,
+                        popupHideClose: po.rowPopupHideClose,
                         popupAutoCloseSec: po.rowPopupAutoCloseSec,
                         popupAutoCloseCountdown: po.rowPopupAutoCloseCountdown,
                         popupTransparency: po.rowPopupTransparency,

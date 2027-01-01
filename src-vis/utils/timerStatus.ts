@@ -29,13 +29,44 @@ const timerDe = deFallback({
     'timerStatus.afterException': 'nach Ausnahme',
     'timerStatus.reapplied': 'neu angewendet',
     'timerStatus.rangeEnd': 'Ende Zeitraum',
+    'timerStatus.skipped': 'übersprungen – Bedingung nicht erfüllt',
+    'timerStatus.conditional': 'nur wenn Bedingung erfüllt',
+    'timerStatus.skippedShort': 'übersprungen',
+    'timerStatus.waiting': 'wartet auf Bedingung bis {time}',
+    'timerStatus.waitingShort': 'wartet',
+    'timerStatus.caughtUp': 'nachgeholt',
+    'timerStatus.byCondition': 'Bedingung geändert',
     'timerStatus.onCount': '{on}/{total} ein',
     'timerStatus.paused': 'Pausiert',
     'timerStatus.autoOn': 'Automatik an',
     'timerStatus.autoOff': 'Automatik aus',
 });
 
-export type TimerRunSource = 'event' | 'range-end' | 'exception' | 'restore' | 'reapply';
+/**
+ * `skipped`: timers.<id>.lastSkip — an event left out because its condition did not hold (#1107).
+ * `catch-up`: written late, once its condition held within the window; `condition`: a range that
+ * follows its condition switched because the condition changed.
+ */
+export type TimerRunSource =
+    | 'event'
+    | 'range-end'
+    | 'exception'
+    | 'restore'
+    | 'reapply'
+    | 'skipped'
+    | 'catch-up'
+    | 'condition';
+
+const RUN_SOURCES: readonly TimerRunSource[] = [
+    'event',
+    'range-end',
+    'exception',
+    'restore',
+    'reapply',
+    'skipped',
+    'catch-up',
+    'condition',
+];
 
 export interface TimerRun {
     ts: number;
@@ -43,6 +74,10 @@ export interface TimerRun {
     label: string | null;
     value: boolean | number | string | null;
     source: TimerRunSource;
+    /** nextRun of an event with conditions: whether it switches is only decided then (#1107). */
+    conditional?: boolean;
+    /** lastSkip of an event still waiting for its condition (catch-up / follow, #1107): until when. */
+    waitUntil?: number;
 }
 
 /** Parse the JSON of timers.<id>.lastRun / .nextRun; null for '' or anything malformed. */
@@ -66,11 +101,9 @@ export function parseTimerRun(raw: unknown): TimerRun | null {
         eventId: typeof r.eventId === 'string' ? r.eventId : null,
         label: typeof r.label === 'string' && r.label ? r.label : null,
         value: typeof v === 'boolean' || typeof v === 'number' || typeof v === 'string' ? v : null,
-        source: (['event', 'range-end', 'exception', 'restore', 'reapply'] as const).includes(
-            r.source as TimerRunSource,
-        )
-            ? (r.source as TimerRunSource)
-            : 'event',
+        source: RUN_SOURCES.includes(r.source as TimerRunSource) ? (r.source as TimerRunSource) : 'event',
+        ...(r.conditional === true ? { conditional: true } : {}),
+        ...(Number.isFinite(Number(r.waitUntil)) && Number(r.waitUntil) > 0 ? { waitUntil: Number(r.waitUntil) } : {}),
     };
 }
 
@@ -78,6 +111,10 @@ export function parseTimerRun(raw: unknown): TimerRun | null {
 export interface TargetMeta {
     unit?: string;
     states?: Record<string, string>;
+    type?: string; // common.type — picks the value input of the event popup (#1110)
+    min?: number;
+    max?: number;
+    step?: number;
 }
 
 /** Boolean reading of a value: true/false, "true"/"false"; anything else null. */
@@ -156,7 +193,7 @@ export function formatRunTime(ts: number, now: number = Date.now(), t: Translate
 }
 
 /** Why the scheduler wrote — empty for a regular event. */
-export function runSourceText(run: TimerRun, t: Translate = timerDe): string {
+export function runSourceText(run: TimerRun, t: Translate = timerDe, now?: number): string {
     switch (run.source) {
         case 'exception':
             return run.label === 'vacation exception' ? t('timer.vacation') : t('timer.holiday');
@@ -166,16 +203,35 @@ export function runSourceText(run: TimerRun, t: Translate = timerDe): string {
             return t('timerStatus.reapplied');
         case 'range-end':
             return t('timerStatus.rangeEnd');
+        case 'skipped':
+            return run.waitUntil
+                ? t('timerStatus.waiting', { time: formatRunTime(run.waitUntil, now, t) })
+                : t('timerStatus.skipped');
+        case 'catch-up':
+            return t('timerStatus.caughtUp');
+        case 'condition':
+            return t('timerStatus.byCondition');
         default:
+            if (run.conditional) return t('timerStatus.conditional');
             return '';
     }
+}
+
+/**
+ * What the status line calls the last switching: the event left out for its
+ * condition (lastSkip, #1107) when that came after the last write, else lastRun.
+ * The "set by hand" check keeps using lastRun — a skip wrote nothing.
+ */
+export function latestRun(lastRun: TimerRun | null, lastSkip: TimerRun | null): TimerRun | null {
+    if (lastSkip && (!lastRun || lastSkip.ts > lastRun.ts)) return lastSkip;
+    return lastRun;
 }
 
 /** "07:00 → Ein" (+ " · Urlaub"), for the status line and tooltips. */
 export function formatRun(run: TimerRun, meta?: TargetMeta, now?: number, t: Translate = timerDe): string {
     const head = formatRunTime(run.ts, now, t);
     const val = run.value === null ? '' : ` → ${formatTimerValue(run.value, meta, t)}`;
-    const why = runSourceText(run, t);
+    const why = runSourceText(run, t, now);
     return `${head}${val}${why ? ` · ${why}` : ''}`;
 }
 
@@ -215,16 +271,22 @@ export function timerTargets(options: Record<string, unknown> | undefined): stri
 export function timerRunIds(
     options: Record<string, unknown> | undefined,
     ns: string,
-): { lastRunId: string; nextRunId: string } {
+): { lastRunId: string; lastSkipId: string; nextRunId: string } {
     const base = typeof options?.stateBaseId === 'string' ? options.stateBaseId : '';
     const key = base.split('.').pop() || '';
-    if (!key) return { lastRunId: '', nextRunId: '' };
-    return { lastRunId: `${ns}.timers.${key}.lastRun`, nextRunId: `${ns}.timers.${key}.nextRun` };
+    if (!key) return { lastRunId: '', lastSkipId: '', nextRunId: '' };
+    return {
+        lastRunId: `${ns}.timers.${key}.lastRun`,
+        lastSkipId: `${ns}.timers.${key}.lastSkip`,
+        nextRunId: `${ns}.timers.${key}.nextRun`,
+    };
 }
 
 /** "06:30 → Ein" — the folded header has no room for the reason. */
 export function formatRunShort(run: TimerRun, meta?: TargetMeta, now?: number, t: Translate = timerDe): string {
     const head = formatRunTime(run.ts, now, t);
+    if (run.source === 'skipped')
+        return `${head} ${run.waitUntil ? t('timerStatus.waitingShort') : t('timerStatus.skippedShort')}`;
     return run.value === null ? head : `${head} → ${formatTimerValue(run.value, meta, t)}`;
 }
 
@@ -259,6 +321,8 @@ export interface TimerHeaderInput {
     primaryVal?: unknown;
     primaryLc?: number;
     lastRun: TimerRun | null;
+    /** Event left out last for its condition (timers.<id>.lastSkip, #1107). */
+    lastSkip?: TimerRun | null;
     nextRun: TimerRun | null;
     /** Master switch of the timer. */
     enabled: boolean;
@@ -295,10 +359,14 @@ export function timerHeaderValue(key: string, input: TimerHeaderInput): TimerHea
             if (!input.nextRun) return null;
             return { text: formatRunShort(input.nextRun, input.meta, input.now, t), icon: 'lucide:clock' };
         }
-        case 'timer:last':
-            return input.lastRun
-                ? { text: formatRunShort(input.lastRun, input.meta, input.now, t), icon: 'lucide:check' }
-                : null;
+        case 'timer:last': {
+            const last = latestRun(input.lastRun, input.lastSkip ?? null);
+            if (!last) return null;
+            return {
+                text: formatRunShort(last, input.meta, input.now, t),
+                icon: last.source === 'skipped' ? (last.waitUntil ? 'lucide:hourglass' : 'lucide:ban') : 'lucide:check',
+            };
+        }
         case 'timer:enabled':
             return input.enabled
                 ? { text: t('timerStatus.autoOn'), color: 'var(--accent-green)' }

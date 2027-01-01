@@ -19,6 +19,9 @@ import { useCustomJs } from './hooks/useCustomJs';
 import { useCustomCss } from './hooks/useCustomCss';
 import { useConfigSync } from './hooks/useConfigSync';
 import { useUnlockedContentRefresh } from './hooks/useUnlockedContentRefresh';
+import { useAccessViewer } from './hooks/useAccessViewer';
+import { isPinExempt, useAccessStore } from './store/accessStore';
+import { ReadOnlyBadge } from './components/common/ReadOnlyBadge';
 import { useActiveSelectionSync } from './hooks/useActiveSelectionSync';
 import { useVersionGuard } from './hooks/useVersionGuard';
 import { useConnectionLost } from './hooks/useConnectionLost';
@@ -31,7 +34,9 @@ import { useThemeStore } from './store/themeStore';
 import { bumpThemeEpoch } from './store/themeEpoch';
 import { getTheme } from './themes';
 import { loadConfigUntilComplete } from './utils/configLoader';
+import { checkInstallation } from './utils/installGuard';
 import { Dashboard } from './components/layout/Dashboard';
+import { BootLoadingContext } from './utils/bootContext';
 import { RenderProbe } from './components/layout/RenderProbe';
 import { FocusedWidgetContext } from './contexts/FocusedWidgetContext';
 import { ScaleProvider, effectiveControlScale } from './contexts/UiScaleContext';
@@ -75,6 +80,7 @@ import { baseDpId } from './utils/dpRef';
 import { initPerfMetrics, setPerfTracking, reportBackendPing } from './utils/perfMetrics';
 import { setBreakdownTracking, recordBackendCall } from './utils/perfBreakdown';
 import { PinPrompt } from './components/common/PinPrompt';
+import { NoAccessView } from './components/common/NoAccess';
 import { ActionPinHost } from './components/common/ActionPinHost';
 import { useActionPinStore } from './store/actionPinStore';
 import { usePinStore, unlockedReader } from './store/pinStore';
@@ -88,7 +94,7 @@ import {
     unlocksFor,
     type EscapeTarget,
 } from './utils/pinLock';
-import { pinUnlock } from './utils/pinApi';
+import { pinUnlock, pinOpen } from './utils/pinApi';
 import { tabBgImage } from './utils/backgroundImage';
 import { findLinkSource } from './utils/tabLink';
 import { openActionUrl } from './utils/openActionUrl';
@@ -823,9 +829,14 @@ export default function App() {
         setFrontendReadOnly(true);
         // Retries while reads fail; group defs / presets count as loaded only once
         // ioBroker actually answered (#800).
-        void loadConfigUntilComplete(true, { ignoreDirty: true }).finally(() => {
-            discardPendingRam();
-            setConfigSettled(true);
+        // A config copy of another ioBroker installation on this address is dropped
+        // first and the page reloads (#1099).
+        void checkInstallation().then((reloading) => {
+            if (reloading) return;
+            void loadConfigUntilComplete(true, { ignoreDirty: true }).finally(() => {
+                discardPendingRam();
+                setConfigSettled(true);
+            });
         });
     }, [connected]);
 
@@ -839,6 +850,32 @@ export default function App() {
     // React to external changes on aura.0.config.dashboard (subscription + polling)
     useConfigSync(connected, ioBrokerConfigLoaded, { ignoreDirty: true });
     useUnlockedContentRefresh(connected);
+    // Who looks (#1091): restricted views this viewer may see, read-only, start layout.
+    useAccessViewer(connected);
+
+    // Start layout per ioBroker user or group (#1091), once per page load. The
+    // device comes first: a URL that names a view (the bookmark of a wall tablet,
+    // a navigate.target) is left alone — only the bare start page follows the user.
+    const accessLoaded = useAccessStore((s) => s.loaded);
+    const accessContentLoaded = useAccessStore((s) => s.contentLoaded);
+    // A fresh browser has no cached copy: until the saved config and the content of
+    // the views this viewer may see are here, an empty tab says "loading", not
+    // "no widgets". Capped, so a config that never completes still shows the notice.
+    const [bootCapped, setBootCapped] = useState(false);
+    useEffect(() => {
+        const timer = globalThis.setTimeout(() => setBootCapped(true), 15000);
+        return () => clearTimeout(timer);
+    }, []);
+    const bootLoading = !isScreenshotMode() && !bootCapped && (!configSettled || !accessContentLoaded);
+    const startLayout = useAccessStore((s) => s.me?.startLayout ?? null);
+    const startLayoutDone = useRef(false);
+    useEffect(() => {
+        if (startLayoutDone.current || !accessLoaded || !configSettled) return;
+        startLayoutDone.current = true;
+        if (!startLayout || layoutSlug || sectionSlug || tabSlug) return;
+        const target = allLayouts.find((l) => l.id === startLayout || l.slug === startLayout);
+        if (target && target.id !== layout?.id) navigate(`/view/${target.slug}`, { replace: true });
+    }, [accessLoaded, configSettled, startLayout, layoutSlug, sectionSlug, tabSlug, allLayouts, layout?.id, navigate]);
 
     // Detect adapter upgrades: if the live adapter version diverges from the
     // bundled one (e.g. after a npm install of a new aura release), reload.
@@ -952,7 +989,9 @@ export default function App() {
                 const tab = tabs.find((t) => (t.slug ?? t.id) === val);
                 if (tab) setActiveTabId(tab.id);
             }
-            setStateDirect(clearId, '');
+            // Cleared acknowledged: the command was taken. Left at ack=false it stands
+            // as an unconfirmed command in the Admin health check.
+            setStateDirect(clearId, '', true);
         },
         [tabs, navigate],
     );
@@ -994,7 +1033,7 @@ export default function App() {
                 fullscreen = payload.fullscreen === true || payload.fullscreen === 'true';
             } catch {
                 console.warn('[aura] popup.open: invalid JSON payload', val);
-                setStateDirect(clearId, '');
+                setStateDirect(clearId, '', true);
                 return;
             }
         }
@@ -1003,7 +1042,7 @@ export default function App() {
             views.find((v) => v.id === viewRef) ?? views.find((v) => v.name.toLowerCase() === viewRef.toLowerCase());
         if (!view) {
             console.warn('[aura] popup.open: unknown popup view', viewRef);
-            setStateDirect(clearId, '');
+            setStateDirect(clearId, '', true);
             return;
         }
         const host = newTriggerHost();
@@ -1022,7 +1061,7 @@ export default function App() {
             },
             action: { kind: 'popup-view', viewId: view.id, dp },
         });
-        setStateDirect(clearId, '');
+        setStateDirect(clearId, '', true);
     }, []);
 
     // popup.close (global + per-client, #861): true closes every open popup on
@@ -1034,7 +1073,7 @@ export default function App() {
         // popups do the same for themselves.
         if (runtime.active) restartIdleState();
         runtime.closeAll();
-        setStateDirect(clearId, false);
+        setStateDirect(clearId, false, true);
     }, []);
 
     // Subscribe to global navigate datapoint (affects all clients)
@@ -1258,6 +1297,14 @@ export default function App() {
             : null;
     }, [shotEditMode, section, activeTab, linkSrc, isPinUnlocked]);
     const pinTarget = pinGate?.target ?? null;
+    // A view this viewer may not see, shown with a padlock (#1091): nothing to
+    // unlock, only the notice in place of the content.
+    const noAccess = useMemo(() => {
+        if (shotEditMode || pinTarget) return null;
+        if (section?.accessLocked) return { scope: 'section' as const, name: section.name };
+        if (activeTab?.accessLocked) return { scope: 'tab' as const, name: activeTab.name };
+        return null;
+    }, [shotEditMode, pinTarget, section, activeTab]);
     const pageBgImage = pinTarget ? undefined : tabBgImage(layout, section, activeTab);
 
     // Content the server handed back after a successful unlock (RAM-only). Merged
@@ -1307,7 +1354,8 @@ export default function App() {
                 if (!tb.link) return tb;
                 const src = findLinkSource(allLayouts, tb.link);
                 const srcTab = src && contentOfSection(src.section).find((x) => x.id === src.tab.id);
-                return { ...tb, widgets: srcTab?.widgets ?? [] };
+                // How the grid fills the window belongs to the widgets (#1147) — unless the link says otherwise.
+                return { ...tb, widgets: srcTab?.widgets ?? [], gridFill: tb.gridFill ?? srcTab?.gridFill };
             }),
         [contentOfSection, allLayouts],
     );
@@ -1349,16 +1397,26 @@ export default function App() {
         const ids = section && !keptSectionIds.includes(section.id) ? [...keptSectionIds, section.id] : keptSectionIds;
         return ids.flatMap((id) => {
             if (section && id === section.id) {
-                return pinTarget ? [] : [{ id, tabs: effectiveTabs, activeTabId, active: true }];
+                return pinTarget || noAccess ? [] : [{ id, tabs: effectiveTabs, activeTabId, active: true }];
             }
             const sec = layout.sections.find((s) => s.id === id);
-            if (!sec || pendingPinTarget(sec, undefined, isPinUnlocked)) return [];
+            if (!sec || sec.accessLocked || pendingPinTarget(sec, undefined, isPinUnlocked)) return [];
             const secTabs = tabsOfSection(sec);
             const last = lastTabBySectionRef.current.get(id);
             const tabId = secTabs.some((t) => t.id === last) ? last! : (secTabs[0]?.id ?? '');
             return [{ id, tabs: secTabs, activeTabId: tabId, active: false }];
         });
-    }, [layout, section, keptSectionIds, pinTarget, effectiveTabs, activeTabId, isPinUnlocked, tabsOfSection]);
+    }, [
+        layout,
+        section,
+        keptSectionIds,
+        pinTarget,
+        noAccess,
+        effectiveTabs,
+        activeTabId,
+        isPinUnlocked,
+        tabsOfSection,
+    ]);
 
     // Verify a code server-side (production) or fall back to the client-side match
     // when the config still carries a plaintext PIN (dev server with no adapter, or
@@ -1386,6 +1444,42 @@ export default function App() {
         },
         [pinTarget, pinGate, unlockPin, setUnlockContent],
     );
+
+    // "ioBroker users only" (#1091): a view PIN does not apply - the view opens by
+    // itself for the logged-in viewer. Only when that fails (no login) does the
+    // keypad show, which then says the PIN is not accepted.
+    // The same for a device or user exempt from this PIN (#1100).
+    const opensItself = useAccessStore((s) => s.me?.mode === 'iobroker' || isPinExempt(s.me, pinTarget?.code));
+    const [openFailed, setOpenFailed] = useState<string | null>(null);
+    const autoOpenKey = opensItself && pinTarget && openFailed !== pinTarget.key ? pinTarget.key : null;
+    // Who looks is known a moment after the config: do not flash the keypad at
+    // somebody who is about to get in without it. Capped for a missing API.
+    const [pinPromptDue, setPinPromptDue] = useState(isScreenshotMode());
+    useEffect(() => {
+        const timer = globalThis.setTimeout(() => setPinPromptDue(true), 1500);
+        return () => clearTimeout(timer);
+    }, []);
+    useEffect(() => {
+        if (!autoOpenKey) return;
+        let cancelled = false;
+        void pinOpen(autoOpenKey).then((res) => {
+            if (cancelled) return;
+            if (!res.ok) {
+                setOpenFailed(autoOpenKey);
+                return;
+            }
+            setUnlockContent(
+                autoOpenKey,
+                res.result.content,
+                res.result.pinRelock,
+                res.result.unlockToken || undefined,
+            );
+            unlockPin(autoOpenKey, res.result.pinRelock);
+        });
+        return () => {
+            cancelled = true;
+        };
+    }, [autoOpenKey, setUnlockContent, unlockPin]);
 
     // Everything unlocked with the default relock mode falls shut again as soon as
     // the viewer moves on to another section / tab. A linked tab on screen keeps
@@ -1431,7 +1525,7 @@ export default function App() {
     // already give away what is behind the lock. The bar itself stays as long as
     // it carries something else (the section-menu hamburger, clock/text items),
     // so the viewer is never stranded on the prompt.
-    const sectionLocked = pinTarget?.scope === 'section';
+    const sectionLocked = pinTarget?.scope === 'section' || noAccess?.scope === 'section';
 
     const pinEscape = useMemo(
         () =>
@@ -1512,6 +1606,7 @@ export default function App() {
         (isTabletViewport && (tabletPlacement !== 'auto' || tabletChoice !== desktopPlacement));
     // Docked sidebar: always-visible left menu, works with or without header — overrides overlay placements.
     const drawerSidebar = drawerEnabled && drawerPlacement === 'sidebar';
+    const drawerSidebarRight = (effectiveSettings.layoutDrawerSidebarSide ?? 'left') === 'right';
     const drawerWidth = effectiveSettings.layoutDrawerWidth ?? 240;
     // Docked horizontal section bar (like the tab bar), above or below the dashboard.
     // Works with or without the header — the bar is self-contained (no hamburger).
@@ -1706,9 +1801,13 @@ export default function App() {
                         items={drawerItems}
                     />
                 )}
-                <div className={drawerSidebar ? 'flex-1 min-h-0 flex' : 'contents'}>
+                <div
+                    className={drawerSidebar ? 'flex-1 min-h-0 flex' : 'contents'}
+                    style={drawerSidebar && drawerSidebarRight ? { flexDirection: 'row-reverse' } : undefined}
+                >
                     {drawerSidebar && (
                         <LayoutDrawer
+                            side={drawerSidebarRight ? 'right' : 'left'}
                             activeLayoutId={layout?.id}
                             activeSectionId={section?.id}
                             activeTabId={activeTabId}
@@ -1849,7 +1948,8 @@ export default function App() {
                             prompt — the tab is not open yet. */}
                             {pageBgImage && <BackgroundImageLayer image={pageBgImage} />}
                             <ActionPinHost />
-                            {pinTarget && (
+                            <ReadOnlyBadge />
+                            {pinTarget && !autoOpenKey && (accessLoaded || pinPromptDue) && (
                                 <PinPrompt
                                     key={pinTarget.key}
                                     scope={pinTarget.scope}
@@ -1859,22 +1959,25 @@ export default function App() {
                                     onCancel={pinEscape ? () => goToView(pinEscape) : undefined}
                                 />
                             )}
+                            {noAccess && <NoAccessView scope={noAccess.scope} name={noAccess.name} />}
                             <FocusedWidgetContext.Provider value={focusWidgetId}>
-                                {/* One dashboard per visited section, in one keyed list so
+                                <BootLoadingContext.Provider value={bootLoading}>
+                                    {/* One dashboard per visited section, in one keyed list so
                                 React keeps each instance across a section switch. */}
-                                {dashboardViews.map((v) => (
-                                    <div key={v.id} style={{ display: v.active ? 'contents' : 'none' }}>
-                                        <Dashboard
-                                            readonly={!shotEditMode}
-                                            editMode={v.active && shotEditMode}
-                                            inactive={!v.active}
-                                            viewTabs={v.tabs}
-                                            viewActiveTabId={v.activeTabId}
-                                            layoutId={layout?.id}
-                                            sectionId={v.id}
-                                        />
-                                    </div>
-                                ))}
+                                    {dashboardViews.map((v) => (
+                                        <div key={v.id} style={{ display: v.active ? 'contents' : 'none' }}>
+                                            <Dashboard
+                                                readonly={!shotEditMode}
+                                                editMode={v.active && shotEditMode}
+                                                inactive={!v.active}
+                                                viewTabs={v.tabs}
+                                                viewActiveTabId={v.activeTabId}
+                                                layoutId={layout?.id}
+                                                sectionId={v.id}
+                                            />
+                                        </div>
+                                    ))}
+                                </BootLoadingContext.Provider>
                                 {/* Measures a tab NOBODY has open, off-screen, when the
                                 adapter asks for it (aura_rendered probe:true). Until
                                 this existed, the one tool that can say what a widget

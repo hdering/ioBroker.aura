@@ -2,10 +2,31 @@
 <html lang="de">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      // iPhone / iPad: "Add to Home Screen" takes name and start page from the page as the
+      // server delivered it, and the server never sees the part behind the #. So a link to
+      // the admin, a layout or a section loads once more with ?start= (#1149, see
+      // src-vis/utils/appManifest.ts). Not in an installed app, it has its start page.
+      try {
+        if (navigator.standalone === false && navigator.maxTouchPoints > 1 && window.top === window) {
+          var part = location.hash.split('?');
+          var route = /^#(\/admin|\/view\/[^/?#\s]+(?:\/s\/[^/?#\s]+)?)(?:\/|$)/.exec(part[0]);
+          var query = new URLSearchParams(location.search);
+          if (route && !query.has('start')) {
+            var client = new URLSearchParams(part[1] || '').get('client');
+            if (client) query.set('client', client);
+            query.set('start', route[1]);
+            location.replace(location.pathname + '?' + query + location.hash);
+          }
+        }
+      } catch (e) {}
+    </script>
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="manifest" href="./manifest.webmanifest" />
+    <!-- use-credentials: without it the browser asks for the manifest without cookies and
+         a web adapter with login answers with its login page, so no app install (#1140) -->
+    <link rel="manifest" href="./manifest.webmanifest" crossorigin="use-credentials" />
     <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -76,15 +97,15 @@
         }
       } catch (e) {}
     </script>
-    <script type="module" crossorigin src="./assets/index-D4xUx-co.js"></script>
+    <script type="module" crossorigin src="./assets/index-DFRNKgW_.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/react-okGu5lkI.js">
     <link rel="modulepreload" crossorigin href="./assets/react-dom-DrD5giaT.js">
-    <link rel="modulepreload" crossorigin href="./assets/router-Cm1rQI7n.js">
+    <link rel="modulepreload" crossorigin href="./assets/router-CZ0wQQY5.js">
     <link rel="modulepreload" crossorigin href="./assets/grid-C_dqpeXA.js">
-    <link rel="modulepreload" crossorigin href="./assets/lucide-BKtV3sLb.js">
+    <link rel="modulepreload" crossorigin href="./assets/lucide-B9RTltdR.js">
     <link rel="modulepreload" crossorigin href="./assets/dompurify-jrdnDmh2.js">
     <link rel="stylesheet" crossorigin href="./assets/grid-DULRuONn.css">
-    <link rel="stylesheet" crossorigin href="./assets/index-Dw0Cj7K2.css">
+    <link rel="stylesheet" crossorigin href="./assets/index-Dx-M77-R.css">
   </head>
   <body>
     <div id="aura-boot">

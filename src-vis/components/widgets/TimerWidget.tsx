@@ -31,10 +31,34 @@ import {
     Check,
     ArrowRight,
     Hand,
+    ListFilter,
+    Ban,
+    Hourglass,
+    Repeat,
 } from 'lucide-react';
-import type { WidgetProps, TimerEvent, TimerWeekday, TimerTrigger, TimerAstroEvent } from '../../types';
+import type {
+    WidgetProps,
+    TimerEvent,
+    TimerWeekday,
+    TimerTrigger,
+    TimerAstroEvent,
+    TimerDayPoint,
+    TimerEventValueOption,
+    TimerExtraTargetValue,
+} from '../../types';
 import { contentPositionClass } from '../../utils/widgetUtils';
-import { classifyTimerValue, effectiveEventValue } from '../../utils/timerValue';
+import {
+    allowedEventValues,
+    classifyTimerValue,
+    eventValueInput,
+    hasExtraValues,
+    publishedValueChoices,
+    resolveEventValue,
+    parseTimerValue,
+    type TimerValueChoice,
+} from '../../utils/timerValue';
+import { AuraIcon } from '../common/AuraIcon';
+import { lucidePascalToIconify } from '../../utils/iconifyLoader';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { useSystemConfig } from '../../hooks/useSystemConfig';
 import {
@@ -51,6 +75,9 @@ import { TimerSpecialDaysModal, type SpecialDaysSource } from './TimerSpecialDay
 import { summarizeSpecialDays, type SpecialDaysSummary } from '../../utils/specialDays';
 import { useDatapoint } from '../../hooks/useDatapoint';
 import { useTemplateStates } from '../../hooks/useTemplateValues';
+import { getStateDirect, subscribeStateDirect, useIoBroker } from '../../hooks/useIoBroker';
+import { useWidgetFlush } from '../../contexts/WidgetFlushContext';
+import { useContentAutoHeight } from '../../hooks/useContentAutoHeight';
 import { useTimerTargetMeta } from '../../hooks/useTimerTargetMeta';
 import { withTimerStatusItems } from '../../utils/headerItems';
 import {
@@ -58,12 +85,15 @@ import {
     formatRunTime,
     formatTimerValue,
     isManualOverride,
+    latestRun,
     parseTimerRun,
     summarizeTargets,
     timerTargets,
+    type TargetMeta,
     type TimerRun,
 } from '../../utils/timerStatus';
 import { CustomGridView } from './CustomGridView';
+import { timerEventClauses } from '../../utils/timerCondition';
 import { saveAll, saveToIoBroker } from '../../store/persistManager';
 import { NS } from '../../utils/namespace';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
@@ -135,11 +165,16 @@ const ASTRO_SUNCALC_KEY: Record<TimerAstroEvent, keyof ReturnType<typeof SunCalc
  * known (system.config lat/lon unset) or SunCalc yields no time (e.g. polar
  * day/night) — the caller then falls back to the symbol-only preview.
  */
-function astroTimeStr(t: Extract<TimerTrigger, { kind: 'astro' }>, lat: number | null, lon: number | null): string {
+function astroTimeStr(
+    t: Extract<TimerDayPoint, { kind: 'astro' }>,
+    lat: number | null,
+    lon: number | null,
+    withOffset = true,
+): string {
     if (lat == null || lon == null) return '';
     const base = SunCalc.getTimes(new Date(), lat, lon)[ASTRO_SUNCALC_KEY[t.event]];
     if (!(base instanceof Date) || isNaN(base.getTime())) return '';
-    const d = new Date(base.getTime() + t.offsetMin * 60000);
+    const d = new Date(base.getTime() + (withOffset ? t.offsetMin : 0) * 60000);
     return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
@@ -172,6 +207,9 @@ function eventSortKey(t: TimerTrigger, lat: number | null, lon: number | null): 
             return [1, t.iso ?? ''];
         case 'range':
             return [1, t.fromIso ?? ''];
+        case 'dailyRange':
+            // Recurring like time / astro: by its start (#1117).
+            return t.from ? eventSortKey(t.from, lat, lon) : [0, 0];
         default:
             return [2, 0];
     }
@@ -218,6 +256,9 @@ export function formatTrigger(t: TimerTrigger, astroTime?: string, showSymbol = 
             // Keep the symbol whenever there's no resolved time to show in its
             // place, so hiding it never leaves the row blank.
             const head = showSymbol || !astroTime ? symbol : '';
+            // The resolved time already contains the offset: put the rule in
+            // brackets so "16:39 ☀↓ +15m" is not read as sunset 16:39 plus 15 (#1109).
+            if (astroTime && offsetTxt) return `${astroTime} (${[head, offsetTxt].filter(Boolean).join(' ')})`;
             return [astroTime, head, offsetTxt].filter(Boolean).join(' ');
         }
         case 'once': {
@@ -249,13 +290,31 @@ export function formatTrigger(t: TimerTrigger, astroTime?: string, showSymbol = 
                 return `${t.fromIso}…${t.toIso}`;
             }
         }
+        case 'dailyRange':
+            return `${formatTrigger(t.from, undefined, showSymbol)} – ${formatTrigger(t.to, undefined, showSymbol)}`;
     }
+}
+
+/** A range trigger: switches on at its start and back at its end (#1117). */
+export function isRangeTrigger(t: TimerTrigger | undefined): boolean {
+    return t?.kind === 'range' || t?.kind === 'dailyRange';
+}
+
+/** Whether the event writes the opposite too: a range, unless it never switches back (#1134). */
+function switchesBack(ev: TimerEvent): boolean {
+    return isRangeTrigger(ev.trigger) && !(ev.conditions?.follow === true && ev.conditions.followBack === false);
+}
+
+/** A recurring trigger: fires on weekdays, so its rows show them. */
+function isWeekdayTrigger(t: TimerTrigger): boolean {
+    return t.kind === 'time' || t.kind === 'astro' || t.kind === 'dailyRange';
 }
 
 function TriggerIcon({ trigger, size = 12 }: { trigger: TimerTrigger; size?: number }) {
     if (trigger.kind === 'time') return <Clock size={size} />;
     if (trigger.kind === 'once') return <CalendarRange size={size} />;
     if (trigger.kind === 'range') return <CalendarRange size={size} />;
+    if (trigger.kind === 'dailyRange') return <Repeat size={size} />;
     // astro
     if (trigger.event === 'sunrise') return <Sunrise size={size} />;
     if (trigger.event === 'sunset') return <Sunset size={size} />;
@@ -271,16 +330,62 @@ function TriggerIcon({ trigger, size = 12 }: { trigger: TimerTrigger; size?: num
  * A 'range' trigger fires the value at the start and its inverse at the end, so
  * a boolean range shows both icons.
  */
-function ValueBadge({ raw, isRange, iconOnly }: { raw: string; isRange?: boolean; iconOnly?: boolean }) {
+function ValueBadge({
+    raw,
+    isRange,
+    iconOnly,
+    choice,
+    meta,
+}: {
+    raw: string;
+    isRange?: boolean;
+    iconOnly?: boolean;
+    /** The entry of the admin's value list (#1110): shows its label, icon and colour. */
+    choice?: TimerValueChoice;
+    /** The target's unit and states, so "21 °C" or "Komfort" instead of a bare number. */
+    meta?: TargetMeta;
+}) {
     const t = useT();
     const kind = classifyTimerValue(raw);
     const sz = iconOnly ? 12 : 11;
 
-    if (isRange && kind !== 'other') {
+    // An entry with own values per target is named even here: "Dimmed" and "Bright" are both "on" (#1135).
+    if (isRange && kind !== 'other' && !(choice && hasExtraValues(choice))) {
         return (
             <span className="flex items-center gap-0.5 shrink-0" title={t('timer.rangeSwitches')}>
                 <Power size={sz} style={{ color: 'var(--accent-green)' }} />
                 <PowerOff size={sz} style={{ color: 'var(--accent-red)' }} />
+            </span>
+        );
+    }
+
+    if (choice && (choice.label || choice.icon || choice.color)) {
+        const color = choice.color || 'var(--text-secondary)';
+        const text = choice.label || raw;
+        const title = t('timer.setsValue', { value: choice.label ? `${choice.label} (${raw})` : raw });
+        const icon = choice.icon ? (
+            <AuraIcon
+                icon={choice.icon.includes(':') ? choice.icon : lucidePascalToIconify(choice.icon)}
+                width={iconOnly ? sz : 10}
+                height={iconOnly ? sz : 10}
+                style={{ color }}
+            />
+        ) : null;
+        if (iconOnly && icon)
+            return (
+                <span className="shrink-0 flex items-center" title={title}>
+                    {icon}
+                </span>
+            );
+        return (
+            <span
+                className="flex items-center gap-0.5 shrink-0 text-[9px] font-semibold rounded px-1 py-0.5 max-w-[80px]"
+                style={{ color, border: `1px solid ${choice.color || 'var(--app-border)'}` }}
+                title={title}
+                data-testid="timer-value-badge"
+            >
+                {icon}
+                <span className="truncate">{text}</span>
             </span>
         );
     }
@@ -307,14 +412,16 @@ function ValueBadge({ raw, isRange, iconOnly }: { raw: string; isRange?: boolean
         );
     }
 
-    // other: show the literal value that will be written
+    // other: the value that will be written, with the target's unit or state text (#1110)
+    const shown = meta ? formatTimerValue(parseTimerValue(raw), meta, t) : raw;
     return (
         <span
             className="shrink-0 text-[9px] font-medium rounded px-1 py-0.5 max-w-[64px] truncate"
             style={{ color: 'var(--text-secondary)', border: '1px solid var(--app-border)' }}
-            title={t('timer.setsValue', { value: raw })}
+            title={t('timer.setsValue', { value: shown === raw ? raw : `${shown} (${raw})` })}
+            data-testid="timer-value-badge"
         >
-            {raw}
+            {shown}
         </span>
     );
 }
@@ -333,6 +440,33 @@ function AnnounceBadge({ text, iconOnly }: { text?: string; iconOnly?: boolean }
         >
             <Megaphone size={11} className="shrink-0" />
             {!iconOnly && <span className="truncate">{t}</span>}
+        </span>
+    );
+}
+
+/** An event that only switches under conditions (#1107): filter symbol, the clauses in the tooltip. */
+function ConditionBadge({ ev }: { ev: TimerEvent }) {
+    const tt = useT();
+    const clauses = timerEventClauses(ev, { allowEventConditions: true });
+    if (!clauses.length) return null;
+    const fallback = ev.conditions?.logic === 'OR' ? 'OR' : 'AND';
+    const text = clauses
+        .map((c, i) => {
+            const join = i === 0 ? '' : `${tt((c.join ?? fallback) === 'OR' ? 'cond.or' : 'cond.and')} `;
+            if (c.operator === 'unchangedFor' || c.operator === 'changedWithin')
+                return `${join}${c.datapoint} ${tt(`cond.${c.operator}`)} ${c.value} ${tt('timer.min')}`;
+            const noValue = ['true', 'false', 'active', 'inactive'].includes(c.operator);
+            return `${join}${c.datapoint} ${c.operator}${noValue ? '' : ` ${c.value}`}`;
+        })
+        .join(' ');
+    return (
+        <span
+            className="flex items-center shrink-0"
+            style={{ color: 'var(--accent)' }}
+            title={tt('timer.conditionsWith', { text })}
+            data-testid="timer-conditions"
+        >
+            <ListFilter size={11} />
         </span>
     );
 }
@@ -390,6 +524,7 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
     const targetDp = o.targetDp as string | undefined;
     const extraTargetDps = o.extraTargetDps as string[] | undefined;
     const extraTargetDelays = o.extraTargetDelays as number[] | undefined;
+    const extraTargetValues = o.extraTargetValues as TimerExtraTargetValue[] | undefined;
     // Everything the adapter writes (#774) — targetDp plus the extra DPs, as main.js _timerTargets.
     const targets = useMemo(() => timerTargets({ targetDp, extraTargetDps }), [targetDp, extraTargetDps]);
     // One stored timer rendered for many devices (popup view, device card): each
@@ -417,6 +552,8 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
     // Changing the schedule or the master switch in the dashboard sits behind the
     // widget's PIN (options.actionPin) — it reaches the adapter's timer like a write.
     const pinGate = useWidgetPinGate();
+    // The Schaltzentrale saves timers without a tab itself (#1096, AutomationItemEditor).
+    const flush = useWidgetFlush() ?? flushDashboard;
     const writeTimerState = (patch: Partial<TimerInstanceState>) => {
         if (pinGate && !editMode) {
             void pinGate.guard(targetDp || 'sendTo:timerConfig', () => writeTimerStateNow(patch));
@@ -425,9 +562,20 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
         writeTimerStateNow(patch);
     };
     const targetValue = o.value as string | undefined;
+    const offValue = (o.offValue as string | undefined)?.trim() || undefined;
     const allowEventValue = o.allowEventValue === true;
+    // The admin's value list (#1110); without free input the adapter honors only these.
+    const eventValueList = o.eventValues as TimerEventValueOption[] | undefined;
+    const eventValueFree = o.eventValueFree === true;
+    const allowedValues = useMemo(
+        () => (allowEventValue ? allowedEventValues(eventValueList, eventValueFree) : null),
+        [allowEventValue, eventValueList, eventValueFree],
+    );
     const allowEventAnnounce = o.allowEventAnnounce === true;
+    const allowEventConditions = o.allowEventConditions === true;
     const announceTarget = o.announceTarget === 'all' ? 'all' : 'device';
+    const announceOutputs = o.announceOutputs as TimerConfigPayload['announceOutputs'];
+    const announceNoDevices = o.announceNoDevices === true;
     const clientId = useConnectionStore((s) => s.clientId);
     const reapplyOnStart = o.reapplyOnStart === true;
     const holidaysDp = o.holidaysDp as string | undefined;
@@ -438,7 +586,9 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
     const showIcon = o.showIcon !== false;
     const showMaster = o.showMasterSwitch !== false;
     const showEvents = o.showEvents !== false;
-    const showAdd = o.showAddButton !== false;
+    // Hidden or not, an empty list keeps its add button: otherwise deleting the last
+    // event leaves no way to create one from the dashboard (#1132).
+    const showAdd = o.showAddButton !== false || (showEvents && events.length === 0);
     const showAstroSymbol = o.showAstroSymbol !== false;
     // Holiday / vacation lists edited from the frontend (#785) — one tab per configured DP.
     const specialSources = useMemo<SpecialDaysSource[]>(
@@ -480,11 +630,32 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
     // time next to the symbol instead of the icon alone.
     const sys = useSystemConfig();
     const triggerLabel = (t: TimerTrigger): string =>
-        formatTrigger(
-            t,
-            t.kind === 'astro' ? astroTimeStr(t, sys.latitude, sys.longitude) : undefined,
-            showAstroSymbol,
-        );
+        t.kind === 'dailyRange'
+            ? `${triggerLabel(t.from)} – ${triggerLabel(t.to)}`
+            : formatTrigger(
+                  t,
+                  t.kind === 'astro' ? astroTimeStr(t, sys.latitude, sys.longitude) : undefined,
+                  showAstroSymbol,
+              );
+    // Hover text of an astro trigger: "Sonnenuntergang 16:24 + 15 min = 16:39" (#1109).
+    const triggerTitle = (trg: TimerTrigger): string | undefined => {
+        if (trg.kind === 'dailyRange') {
+            const part = (p: TimerDayPoint) => triggerTitle(p) ?? formatTrigger(p);
+            return `${part(trg.from)} – ${part(trg.to)}`;
+        }
+        if (trg.kind !== 'astro') return undefined;
+        const name = t(`timer.astro.${trg.event}` as TranslationKey);
+        const base = astroTimeStr(trg, sys.latitude, sys.longitude, false);
+        if (!base) return name;
+        if (!trg.offsetMin) return `${name} ${base}`;
+        return t('timer.astroTip', {
+            event: name,
+            base,
+            sign: trg.offsetMin > 0 ? '+' : '−',
+            min: Math.abs(trg.offsetMin),
+            time: astroTimeStr(trg, sys.latitude, sys.longitude),
+        });
+    };
 
     // Assign a stable, instance-unique stateBaseId on first mount. Copies / group
     // clones get a fresh path because copyConfig + cloneChildren strip stateBaseId,
@@ -538,10 +709,17 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
             targetDp,
             extraTargetDps,
             extraTargetDelays: extraTargetDelays?.some((d) => d > 0) ? extraTargetDelays : undefined,
+            extraTargetValues: extraTargetValues?.some((v) => v?.on || v?.off) ? extraTargetValues : undefined,
             value: targetValue,
+            offValue,
             allowEventValue,
+            allowedEventValues: allowedValues ?? undefined,
+            eventValueChoices: allowEventValue ? publishedValueChoices(eventValueList) : undefined,
             allowEventAnnounce: allowEventAnnounce || undefined,
+            allowEventConditions: allowEventConditions || undefined,
             announceTarget: allowEventAnnounce ? announceTarget : undefined,
+            announceOutputs: allowEventAnnounce && announceOutputs?.length ? announceOutputs : undefined,
+            announceNoDevices: allowEventAnnounce && announceOutputs?.length && announceNoDevices ? true : undefined,
             holidaysDp,
             vacationDp,
             holidaysValue,
@@ -562,10 +740,17 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
         targetDp,
         extraTargetDps,
         extraTargetDelays,
+        extraTargetValues,
         targetValue,
+        offValue,
         allowEventValue,
+        allowedValues,
+        eventValueList,
         allowEventAnnounce,
+        allowEventConditions,
         announceTarget,
+        announceOutputs,
+        announceNoDevices,
         holidaysDp,
         vacationDp,
         holidaysValue,
@@ -573,14 +758,47 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
         reapplyOnStart,
     ]);
 
+    // The master switch lives in the options AND in timers.<key>.enabled, which the
+    // adapter reads. The Schaltzentrale (#1096) switches the state alone, so a value
+    // there that differs from what this widget last published is taken over into the
+    // options — never overwritten with the stored one when the widget mounts.
+    // undefined = not read yet (nothing is published before), null = no state yet.
+    const { connected } = useIoBroker();
+    const [remoteEnabled, setRemoteEnabled] = useState<boolean | null | undefined>(undefined);
+    useEffect(() => {
+        setRemoteEnabled(undefined);
+        if (!backendKey || !connected) return;
+        const id = `${NS}.timers.${backendKey}.enabled`;
+        const toBool = (st: { val?: unknown } | null | undefined): boolean | null =>
+            !st || st.val === null || st.val === undefined
+                ? null
+                : st.val === true || st.val === 'true' || st.val === 1 || st.val === '1';
+        let cancelled = false;
+        void getStateDirect(id).then((st) => {
+            if (!cancelled) setRemoteEnabled(toBool(st));
+        });
+        const unsub = subscribeStateDirect(id, (st) => {
+            if (!cancelled && st) setRemoteEnabled(toBool(st));
+        });
+        return () => {
+            cancelled = true;
+            unsub();
+        };
+    }, [backendKey, connected]);
     const lastEnabledRef = useRef<boolean | null>(null);
     useEffect(() => {
-        if (!backendKey) return;
+        if (!backendKey || remoteEnabled === undefined) return;
+        if (remoteEnabled !== null && remoteEnabled !== masterEnabled && remoteEnabled !== lastEnabledRef.current) {
+            lastEnabledRef.current = remoteEnabled;
+            writeTimerStateNow({ enabled: remoteEnabled });
+            if (!editMode) setTimeout(flush, 0);
+            return;
+        }
         if (lastEnabledRef.current !== masterEnabled) {
             publishTimerEnabled(backendKey, publishTitle, masterEnabled);
             lastEnabledRef.current = masterEnabled;
         }
-    }, [backendKey, publishTitle, masterEnabled]);
+    }, [backendKey, publishTitle, masterEnabled, remoteEnabled]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // ── Switching display (#1073) ─────────────────────────────────────────────
     // The target's live value, plus what the adapter wrote last / writes next
@@ -590,15 +808,17 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
     const showNextRun = o.showNextRun !== false;
     const runBase = backendKey ? `${NS}.timers.${backendKey}` : '';
     const lastRunId = runBase ? `${runBase}.lastRun` : '';
+    const lastSkipId = runBase && allowEventConditions ? `${runBase}.lastSkip` : '';
     const nextRunId = runBase ? `${runBase}.nextRun` : '';
     const watchIds = useMemo(
         () => [
             ...(showTargetState ? targets : []),
             // lastRun also tells the target-state chip whether the value was set by hand.
             ...(lastRunId && (showLastRun || showTargetState) ? [lastRunId] : []),
+            ...(lastSkipId && showLastRun ? [lastSkipId] : []),
             ...(nextRunId && showNextRun ? [nextRunId] : []),
         ],
-        [showTargetState, showLastRun, showNextRun, targets, lastRunId, nextRunId],
+        [showTargetState, showLastRun, showNextRun, targets, lastRunId, lastSkipId, nextRunId],
     );
     const live = useTemplateStates(watchIds);
     const lastRun: TimerRun | null = lastRunId ? parseTimerRun(live[lastRunId]?.val) : null;
@@ -606,21 +826,34 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
         nextRunId && showNextRun && masterEnabled ? parseTimerRun(live[nextRunId]?.val) : null;
     // Unit and value labels of the main target, so "21 °C" or "Komfort" instead of a bare number.
     const primaryTarget = targets[0] ?? '';
-    const targetMeta = useTimerTargetMeta(primaryTarget, showTargetState);
+    // Also read when events carry their own value: it labels the badges and picks the popup input (#1110).
+    const targetMeta = useTimerTargetMeta(primaryTarget, showTargetState || allowEventValue);
     const targetValues = showTargetState ? targets.map((id) => live[id]?.val) : [];
     const targetSummary =
         targetValues.length && targetValues.some((v) => v !== undefined && v !== null)
             ? summarizeTargets(targetValues, targetMeta, t)
             : null;
     const manual = !!targetSummary && isManualOverride(lastRun, live[primaryTarget]?.val, live[primaryTarget]?.lc);
-    const lastRunText = lastRun ? formatRun(lastRun, targetMeta, undefined, t) : '';
+    // An event left out for its condition (#1107) counts as the last switching when it came later.
+    const lastSkip: TimerRun | null = lastSkipId ? parseTimerRun(live[lastSkipId]?.val) : null;
+    const shownLast = latestRun(lastRun, lastSkip);
+    const lastRunText = shownLast ? formatRun(shownLast, targetMeta, undefined, t) : '';
     const nextRunText = nextRun ? formatRun(nextRun, targetMeta, undefined, t) : '';
     // Event rows point at the event that switched last / switches next. A restore or
     // reapply names an older event — it did not "switch" now, so no marker there.
     const lastEventId =
-        showLastRun && lastRun && (lastRun.source === 'event' || lastRun.source === 'range-end')
-            ? lastRun.eventId
+        showLastRun &&
+        shownLast &&
+        (shownLast.source === 'event' ||
+            shownLast.source === 'range-end' ||
+            shownLast.source === 'skipped' ||
+            shownLast.source === 'catch-up' ||
+            shownLast.source === 'condition')
+            ? shownLast.eventId
             : null;
+    const lastSkipped = shownLast?.source === 'skipped';
+    // Still waiting for its condition (catch-up / follow, #1107): an hourglass instead of the ban.
+    const SkipIcon = shownLast?.waitUntil ? Hourglass : Ban;
     const nextEventId =
         nextRun && (nextRun.source === 'event' || nextRun.source === 'range-end') ? nextRun.eventId : null;
     const runMarker = (evId: string) =>
@@ -633,6 +866,15 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
             >
                 <title>{t('timer.nextWith', { text: nextRunText })}</title>
             </ArrowRight>
+        ) : evId === lastEventId && lastSkipped ? (
+            <SkipIcon
+                size={10}
+                className="aura-timer-skip-marker shrink-0"
+                style={{ color: 'var(--text-secondary)' }}
+                aria-label={t('timer.last')}
+            >
+                <title>{t('timer.lastWith', { text: lastRunText })}</title>
+            </SkipIcon>
         ) : evId === lastEventId ? (
             <Check
                 size={10}
@@ -646,13 +888,13 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
 
     const toggleMaster = () => {
         writeTimerState({ enabled: !masterEnabled });
-        if (!editMode) setTimeout(flushDashboard, 0);
+        if (!editMode) setTimeout(flush, 0);
     };
 
     const toggleEvent = (eventId: string) => {
         const next = events.map((e) => (e.id === eventId ? { ...e, enabled: !e.enabled } : e));
         writeTimerState({ events: next });
-        if (!editMode) setTimeout(flushDashboard, 0);
+        if (!editMode) setTimeout(flush, 0);
     };
 
     // ── Modal state ─────────────────────────────────────────────────────────────
@@ -667,7 +909,7 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
             writeTimerState({ events: events.map((x) => (x.id === ev.id ? ev : x)) });
         }
         setEditing(null);
-        if (!editMode) setTimeout(flushDashboard, 0);
+        if (!editMode) setTimeout(flush, 0);
     };
 
     const deleteFromModal = () => {
@@ -675,12 +917,16 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
             writeTimerState({ events: events.filter((x) => x.id !== editing.id) });
         }
         setEditing(null);
-        if (!editMode) setTimeout(flushDashboard, 0);
+        if (!editMode) setTimeout(flush, 0);
     };
 
     const layout = config.layout ?? 'default';
     const isCompact = layout === 'compact';
     const isCustom = layout === 'custom';
+    // "Höhe automatisch an Inhalt anpassen" (#1132): natural height, the grid item follows.
+    // The custom grid needs a definite box, also inside an auto-height popup.
+    const { fit, measureRef } = useContentAutoHeight(config);
+    const autoHeight = fit && !isCustom;
     // Show every event — the list scrolls inside the widget rather than being
     // truncated with a "+N weitere" note the user can't expand. Sorted by time
     // of day (#960); the stored order stays the order of entry.
@@ -742,7 +988,7 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
     );
 
     const eventList = (
-        <div className="flex flex-col gap-1 w-full flex-1 min-h-0 overflow-y-auto">
+        <div className={`flex flex-col gap-1 w-full ${autoHeight ? '' : 'flex-1 min-h-0 overflow-y-auto'}`}>
             {visibleEvents.map((ev) => {
                 const isLive = ev.enabled && ev.weekdays.length > 0 && masterEnabled;
                 return (
@@ -782,25 +1028,31 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
                                 className="text-[10px] shrink-0"
                                 style={{ color: 'var(--text-secondary)', minWidth: 48 }}
                             >
-                                {ev.trigger.kind === 'once' || ev.trigger.kind === 'range'
-                                    ? '—'
-                                    : weekdaysText(ev.weekdays)}
+                                {isWeekdayTrigger(ev.trigger) ? weekdaysText(ev.weekdays) : '—'}
                             </span>
                             <span
                                 className="flex items-center gap-1 text-[10px] shrink-0"
                                 style={{ color: 'var(--text-primary)' }}
                             >
                                 <TriggerIcon trigger={ev.trigger} />
-                                {triggerLabel(ev.trigger)}
+                                <span title={triggerTitle(ev.trigger)}>{triggerLabel(ev.trigger)}</span>
                                 {runMarker(ev.id)}
                             </span>
                             {targets.length > 0 && (
                                 <ValueBadge
-                                    raw={effectiveEventValue(ev.value, targetValue, allowEventValue)}
-                                    isRange={ev.trigger.kind === 'range'}
+                                    {...resolveEventValue(
+                                        ev,
+                                        targetValue,
+                                        allowEventValue,
+                                        eventValueList,
+                                        allowedValues,
+                                    )}
+                                    meta={targetMeta}
+                                    isRange={switchesBack(ev)}
                                 />
                             )}
                             {allowEventAnnounce && <AnnounceBadge text={ev.announce} />}
+                            {allowEventConditions && <ConditionBadge ev={ev} />}
                             {ev.label ? (
                                 <span
                                     className="text-[10px] flex-1 truncate text-right"
@@ -906,7 +1158,9 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
                     initial={editing === 'new' ? newEvent() : editing}
                     allowValue={allowEventValue && targets.length > 0}
                     defaultValue={targetValue}
+                    valueInput={eventValueInput(eventValueList, eventValueFree, targetMeta)}
                     announce={allowEventAnnounce ? { clientId, all: announceTarget === 'all' } : undefined}
+                    allowConditions={allowEventConditions}
                     onSave={saveFromModal}
                     onCancel={() => setEditing(null)}
                     onDelete={editing === 'new' ? undefined : deleteFromModal}
@@ -973,14 +1227,18 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
 
     // "✓ 07:00 → Ein   → 19:30 → Aus" — last and next write of the scheduler (#1073).
     const runLine =
-        (showLastRun && lastRun) || nextRun ? (
+        (showLastRun && shownLast) || nextRun ? (
             <span className="aura-timer-runs flex items-center gap-2 min-w-0 overflow-hidden whitespace-nowrap">
-                {showLastRun && lastRun && (
+                {showLastRun && shownLast && (
                     <span
                         className="aura-timer-last inline-flex items-center gap-0.5 min-w-0 shrink"
                         title={t('timer.lastWith', { text: lastRunText })}
                     >
-                        <Check size={10} className="shrink-0" style={{ color: 'var(--accent-green)' }} />
+                        {lastSkipped ? (
+                            <SkipIcon size={10} className="shrink-0" style={{ color: 'var(--text-secondary)' }} />
+                        ) : (
+                            <Check size={10} className="shrink-0" style={{ color: 'var(--accent-green)' }} />
+                        )}
                         <span className="truncate">{lastRunText}</span>
                     </span>
                 )}
@@ -1082,21 +1340,22 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
                             }}
                         />
                         <TriggerIcon trigger={ev.trigger} />
-                        <span className="font-mono">{triggerLabel(ev.trigger)}</span>
+                        <span className="font-mono" title={triggerTitle(ev.trigger)}>
+                            {triggerLabel(ev.trigger)}
+                        </span>
                         {runMarker(ev.id)}
                         {targets.length > 0 && (
                             <ValueBadge
-                                raw={effectiveEventValue(ev.value, targetValue, allowEventValue)}
-                                isRange={ev.trigger.kind === 'range'}
+                                {...resolveEventValue(ev, targetValue, allowEventValue, eventValueList, allowedValues)}
+                                meta={targetMeta}
+                                isRange={switchesBack(ev)}
                                 iconOnly
                             />
                         )}
                         {allowEventAnnounce && <AnnounceBadge text={ev.announce} iconOnly />}
+                        {allowEventConditions && <ConditionBadge ev={ev} />}
                         <span className="flex-1 truncate" style={{ color: 'var(--text-secondary)' }}>
-                            {ev.label ||
-                                (ev.trigger.kind === 'time' || ev.trigger.kind === 'astro'
-                                    ? weekdaysText(ev.weekdays)
-                                    : '')}
+                            {ev.label || (isWeekdayTrigger(ev.trigger) ? weekdaysText(ev.weekdays) : '')}
                         </span>
                     </button>
                 ))}
@@ -1155,7 +1414,10 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
     // ── Compact layout: one-line header + tight event list ─────────────────────
     if (isCompact) {
         return (
-            <div className={`aura-widget-row flex flex-col h-full gap-1 ${posClass}`}>
+            <div
+                ref={measureRef}
+                className={`aura-widget-row flex flex-col gap-1 ${autoHeight ? '' : 'h-full'} ${posClass}`}
+            >
                 <div className="flex items-center gap-1.5">
                     {iconNode}
                     {showTitle && (
@@ -1181,8 +1443,8 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
                     {showMaster && masterSwitchSm}
                 </div>
                 {showEvents && (
-                    <div className="flex-1 min-h-0 flex flex-col gap-0.5">
-                        <div className="flex-1 min-h-0 overflow-y-auto flex flex-col gap-0.5">
+                    <div className={`flex flex-col gap-0.5 ${autoHeight ? '' : 'flex-1 min-h-0'}`}>
+                        <div className={`flex flex-col gap-0.5 ${autoHeight ? '' : 'flex-1 min-h-0 overflow-y-auto'}`}>
                             {visibleEvents.map((ev) => (
                                 <button
                                     key={ev.id}
@@ -1205,21 +1467,28 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
                                         }}
                                     />
                                     <TriggerIcon trigger={ev.trigger} />
-                                    <span className="font-mono">{triggerLabel(ev.trigger)}</span>
+                                    <span className="font-mono" title={triggerTitle(ev.trigger)}>
+                                        {triggerLabel(ev.trigger)}
+                                    </span>
                                     {runMarker(ev.id)}
                                     {targets.length > 0 && (
                                         <ValueBadge
-                                            raw={effectiveEventValue(ev.value, targetValue, allowEventValue)}
-                                            isRange={ev.trigger.kind === 'range'}
+                                            {...resolveEventValue(
+                                                ev,
+                                                targetValue,
+                                                allowEventValue,
+                                                eventValueList,
+                                                allowedValues,
+                                            )}
+                                            meta={targetMeta}
+                                            isRange={switchesBack(ev)}
                                             iconOnly
                                         />
                                     )}
                                     {allowEventAnnounce && <AnnounceBadge text={ev.announce} iconOnly />}
+                                    {allowEventConditions && <ConditionBadge ev={ev} />}
                                     <span className="flex-1 truncate" style={{ color: 'var(--text-secondary)' }}>
-                                        {ev.label ||
-                                            (ev.trigger.kind === 'time' || ev.trigger.kind === 'astro'
-                                                ? weekdaysText(ev.weekdays)
-                                                : '')}
+                                        {ev.label || (isWeekdayTrigger(ev.trigger) ? weekdaysText(ev.weekdays) : '')}
                                     </span>
                                 </button>
                             ))}
@@ -1234,7 +1503,10 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
     }
 
     return (
-        <div className={`aura-widget-row flex flex-col h-full gap-1.5 ${posClass}`}>
+        <div
+            ref={measureRef}
+            className={`aura-widget-row flex flex-col gap-1.5 ${autoHeight ? '' : 'h-full'} ${posClass}`}
+        >
             {/* Header */}
             <HeaderGroup>
                 <TitleRow align={titleAlign} className="flex items-center gap-2">
@@ -1262,7 +1534,7 @@ export function TimerWidget({ config, editMode, onConfigChange }: WidgetProps) {
 
             {/* Event list */}
             {showEvents && (
-                <div className="flex-1 overflow-hidden flex flex-col gap-1">
+                <div className={`flex flex-col gap-1 ${autoHeight ? '' : 'flex-1 overflow-hidden'}`}>
                     {eventList}
                     {actionsRow && <div className="mt-auto pt-1">{actionsRow}</div>}
                 </div>

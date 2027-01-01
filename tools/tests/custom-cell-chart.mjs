@@ -212,6 +212,81 @@ await show([
 }
 if (SHOT_DIR) await page.locator('.aura-widget-w-ccc-own').screenshot({ path: `${SHOT_DIR}/cell-chart-own.png` });
 
+// ── Own history of the main datapoint (#1098) ───────────────────────────────
+const ownHost = (cell) => ({
+    id: 'w-ccc-ownhist',
+    type: 'value',
+    title: 'Temperatur',
+    datapoint: 'demo.temp',
+    layout: 'custom',
+    gridPos: { x: 0, y: 0, w: 10, h: 7 },
+    options: {
+        unit: '°C',
+        customGrid: {
+            cols: 2,
+            rows: 2,
+            colSizes: ['1fr', 'auto'],
+            rowSizes: ['auto', '1fr'],
+            cells: [
+                { type: 'title' },
+                { type: 'value' },
+                { type: 'widget', chartSource: 'own', colSpan: 2, ...cell },
+                { type: 'empty' },
+            ],
+        },
+    },
+});
+const ownChart = () =>
+    page.evaluate(() => {
+        const cell = document.querySelector('.aura-widget-w-ccc-ownhist .aura-custom-cell-2');
+        const el = cell?.querySelector('[data-aura-cell-chart]');
+        if (!cell || !el) return null;
+        const c = cell.getBoundingClientRect();
+        return {
+            dp: el.getAttribute('data-aura-cell-chart'),
+            points: Number(el.getAttribute('data-aura-cell-chart-points')),
+            area: !!el.querySelector('.recharts-area-area'),
+            line: !!el.querySelector('.recharts-line-curve'),
+            yAxis: !!el.querySelector('.recharts-yAxis .recharts-cartesian-axis-tick'),
+            grid: !!el.querySelector('.recharts-cartesian-grid'),
+            cw: c.width,
+            ch: c.height,
+            w: el.querySelector('svg.recharts-surface')?.getBoundingClientRect().width ?? 0,
+        };
+    });
+// The own chart finds its history instance from common.custom, like a chart without one set.
+await page.evaluate(() =>
+    window.__auraShot.mockObject(
+        Object.fromEntries(
+            ['demo.temp', 'demo.other'].map((id) => [
+                id,
+                { _id: id, type: 'state', common: { type: 'number', custom: { 'history.0': { enabled: true } } } },
+            ]),
+        ),
+    ),
+);
+await show([ownHost({})]);
+{
+    const b = await ownChart();
+    check('own chart draws the main datapoint', b?.dp === 'demo.temp' && b.points > 1, JSON.stringify(b));
+    check('as an area by default, filling the cell width', !!b && b.area && b.w >= b.cw * 0.9, JSON.stringify(b));
+    check('no axes or helper lines by default', !!b && !b.yAxis && !b.grid, JSON.stringify(b));
+}
+if (SHOT_DIR)
+    await page.locator('.aura-widget-w-ccc-ownhist').screenshot({ path: `${SHOT_DIR}/cell-chart-ownhist.png` });
+await show([ownHost({ chartStyle: 'line', chartYAxis: true, chartGrid: true })]);
+{
+    const b = await ownChart();
+    check(
+        'line style, value axis and helper lines on request',
+        !!b && b.line && !b.area && b.yAxis && b.grid,
+        JSON.stringify(b),
+    );
+}
+await page.evaluate((c) => window.__auraShot.mockHistory({ 'demo.temp': c, 'demo.other': c }), curve);
+await show([ownHost({ chartDp: 'demo.other' })]);
+check('chartDp replaces the main datapoint', (await ownChart())?.dp === 'demo.other');
+
 // ── Editor ───────────────────────────────────────────────────────────────────
 await page.evaluate(() => window.__auraShot.unfoldSections());
 await show(
@@ -254,6 +329,41 @@ await page.waitForTimeout(200);
 {
     const c = (await opts()).customGrid.cells[0];
     check('mirror choice is written', c.embedWidgetId === 'w-ccc-source', JSON.stringify(c));
+}
+
+// Own history: source switch, settings, then "advanced" makes it a real chart widget.
+await dlg.locator('[data-aura-cell-chart-source="own"]').click();
+await page.waitForTimeout(200);
+check('source "own" is written', (await opts()).customGrid.cells[0].chartSource === 'own');
+await dlg.locator('[data-aura-cell-chart-range]').selectOption('7d');
+await dlg.locator('[data-aura-cell-chart-style]').selectOption('line');
+await dlg.locator('[data-aura-cell-chart-opt="chartGrid"]').check();
+await page.waitForTimeout(200);
+{
+    const c = (await opts()).customGrid.cells[0];
+    check(
+        'own settings are written',
+        c.chartRange === '7d' && c.chartStyle === 'line' && c.chartGrid === true,
+        JSON.stringify(c),
+    );
+}
+await dlg.locator('[data-aura-cell-chart-advanced]').click();
+await page.waitForTimeout(300);
+{
+    const c = (await opts()).customGrid.cells[0];
+    const made = c.embedWidgetId
+        ? await page.evaluate((id) => window.__auraShot.widgetOptions(id), c.embedWidgetId)
+        : null;
+    check(
+        'advanced: the cell now mirrors a new chart widget',
+        c.chartSource === undefined && !!c.embedWidgetId,
+        JSON.stringify(c),
+    );
+    check(
+        'advanced: the chart widget carries the settings',
+        !!made && made.historyRange === '7d' && made.showGridLines === true,
+        JSON.stringify(made),
+    );
 }
 
 check('no page errors', pageErrors.length === 0, pageErrors.join(' | '));

@@ -8,9 +8,11 @@ import { useConfigStore } from '../../store/configStore';
 import { ScrollRow } from './ScrollRow';
 import { MenuItemView } from './MenuItemView';
 import { useT } from '../../i18n';
+import { isPinExempt, useAccessStore } from '../../store/accessStore';
 import { hasPin, showsPinLock, sectionPinKey, tabPinKey, pendingPinTarget } from '../../utils/pinLock';
 import { findLinkSource } from '../../utils/tabLink';
 import { usePinStore } from '../../store/pinStore';
+import type { AccessMe } from '../../utils/pinApi';
 import { useBadges, useTabBadgeAggregate, type ResolvedBadge } from '../../hooks/useBadges';
 import { Badge } from '../common/Badge';
 import { BadgeOverlay } from '../widgets/BadgeOverlay';
@@ -67,6 +69,8 @@ interface LayoutDrawerProps {
     hideMobileScrollbar?: boolean;
     /** Width in px of the docked sidebar (variant='sidebar'). */
     width?: number;
+    /** Docked sidebar: which screen edge it sits on — decides the edge carrying the divider. */
+    side?: 'left' | 'right';
     /** Space in px between the layout list and the element directly above it (title / top items / top edge). */
     topOffset?: number;
     /** Space in px below the layout list (before the bottom items / bottom edge). */
@@ -298,12 +302,16 @@ function drawerTabLocked(
     section: Section,
     tab: Tab,
     unlocked: Record<string, unknown>,
+    viewer: AccessMe | null,
 ): boolean {
     const src = tab.link ? findLinkSource(layouts, tab.link) : undefined;
     if (src) {
         const gate = hasPin(src.section) ? src.section : hasPin(src.tab) ? src.tab : null;
+        if (isPinExempt(viewer, gate?.pinCode)) return false; // opens by itself (#1100)
         return !!gate && showsPinLock(gate) && !!pendingPinTarget(src.section, src.tab, (k) => k in unlocked);
     }
+    if (tab.accessLocked) return true;
+    if (isPinExempt(viewer, tab.pinCode)) return false;
     return hasPin(tab) && showsPinLock(tab) && !(tabPinKey(section.id, tab.id) in unlocked);
 }
 
@@ -417,6 +425,7 @@ export function LayoutDrawer({
     barAlignment = 'left',
     hideMobileScrollbar = false,
     width = 240,
+    side = 'left',
     topOffset = 0,
     bottomOffset = 0,
     titleMarginTop = 0,
@@ -527,8 +536,13 @@ export function LayoutDrawer({
     // clickable, it just leads to the unlock prompt instead of the content. Sections
     // with `pinHideLock` keep the gate but drop the badge (#692).
     const unlockedPins = usePinStore((s) => s.unlocked);
+    const viewer = useAccessStore((s) => s.me);
     const sectionLocked = (section: Section): boolean =>
-        hasPin(section) && showsPinLock(section) && !(sectionPinKey(section.id) in unlockedPins);
+        section.accessLocked === true ||
+        (hasPin(section) &&
+            showsPinLock(section) &&
+            !isPinExempt(viewer, section.pinCode) &&
+            !(sectionPinKey(section.id) in unlockedPins));
 
     const goToSection = (section: Section) => {
         setOpen(false);
@@ -696,7 +710,7 @@ export function LayoutDrawer({
                                                 isActive={isActive && tab.id === activeTabId}
                                                 locked={
                                                     !sectionLocked(section) &&
-                                                    drawerTabLocked(layouts, section, tab, unlockedPins)
+                                                    drawerTabLocked(layouts, section, tab, unlockedPins, viewer)
                                                 }
                                                 onSelect={() => {
                                                     if (!cond.disabled) goToTab(section, tab);
@@ -986,7 +1000,9 @@ export function LayoutDrawer({
                     // Same token as the section and tab bars, so "Navigation → background"
                     // reaches the docked drawer too (#814).
                     background: 'var(--nav-bg, var(--app-surface))',
-                    borderRight: '1px solid var(--app-border)',
+                    ...(side === 'right'
+                        ? { borderLeft: '1px solid var(--app-border)' }
+                        : { borderRight: '1px solid var(--app-border)' }),
                 }}
             >
                 {showTitle && entryStyle !== 'iconOnly' && (

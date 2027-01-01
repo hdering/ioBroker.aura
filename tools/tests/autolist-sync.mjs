@@ -60,6 +60,16 @@ eq(
 r = m.syncEntries([synced('a'), synced('b')], [], true);
 eq('leeres Suchergebnis entfernt nichts', [r.entries.map((e) => e.id), r.removed], [['a', 'b'], 0]);
 
+r = m.syncEntries([synced('last'), { ...synced('own'), label: 'Meins' }], [], true, true);
+eq(
+    'Objekte gelesen, nichts passt → auch der letzte fliegt raus',
+    [r.entries.map((e) => e.id), r.removed],
+    [['own'], 1],
+);
+
+r = m.syncEntries([synced('last')], [], false, true);
+eq('… aber nur mit syncRemove', [r.entries.map((e) => e.id), r.removed], [['last'], 0]);
+
 const same = [synced('a')];
 eq('nichts geändert → selbe Liste', m.syncEntries(same, [found('a')], true).entries === same, true);
 

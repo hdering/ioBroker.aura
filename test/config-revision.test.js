@@ -62,6 +62,16 @@ test('a change moves only its own entry', async () => {
     assert.strictEqual(writes.length, n, 'same ts or a key outside the sync writes nothing');
 });
 
+test('install id (#1099): written once, kept afterwards', async () => {
+    const fresh = makeAdapter({});
+    await fresh.a._initInstallId();
+    assert.strictEqual(fresh.writes.length, 1);
+    assert.match(fresh.writes[0].val, /^[0-9a-f-]{36}$/);
+    const kept = makeAdapter({ 'info.installId': { val: 'abc', ts: 1 } });
+    await kept.a._initInstallId();
+    assert.strictEqual(kept.writes.length, 0, 'an existing id is never replaced');
+});
+
 (async () => {
     for (const t of tests) {
         try {

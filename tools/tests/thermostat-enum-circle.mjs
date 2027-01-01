@@ -19,6 +19,8 @@ const SHOT_DIR = process.env.SHOT_DIR;
 const TRIGGER = '.aura-circle-trigger';
 const ITEM = '.aura-circle-item';
 const CENTER = '.aura-circle-close';
+/** The setpoint is written once the taps have settled (useSetpointDraft, #1101). */
+const DRAFT_MS = 1500;
 
 const results = [];
 const check = (name, ok, detail = '') => {
@@ -102,13 +104,13 @@ check('thermostat: setpoint in the middle', ((await page.locator(CENTER).textCon
 await shot('thermostat-circle-open');
 
 await page.locator(`${ITEM}[title="Wärmer"]`).click();
-await page.waitForTimeout(250);
+await page.waitForTimeout(DRAFT_MS);
 check('thermostat: + writes setpoint + step', (await writes()) === '[{"id":"demo.set","val":19.5}]', await writes());
 check('thermostat: + keeps the menu open', (await itemCount()) > 0);
 
 await resetWrites();
 await page.locator(`${ITEM}[title="21°"]`).click();
-await page.waitForTimeout(250);
+await page.waitForTimeout(DRAFT_MS);
 check('thermostat: preset writes its temperature', (await writes()) === '[{"id":"demo.set","val":21}]', await writes());
 check('thermostat: preset closes the menu', (await itemCount()) === 0);
 
@@ -222,12 +224,47 @@ for (const [label, widget] of [
         );
         check(
             'thermostat: center switch offered',
-            (await dlg.locator('.aura-circle-settings').getByText('Sollwert in der Mitte', { exact: true }).count()) === 1,
+            (await dlg.locator('.aura-circle-settings').getByText('Sollwert in der Mitte', { exact: true }).count()) ===
+                1,
         );
     }
     await page.keyboard.press('Escape');
     await page.waitForTimeout(300);
     await page.evaluate(() => window.__auraShot.setEditMode(false));
+}
+
+// ── Header value and status symbols: neither on the other nor on the circle ───
+for (const type of ['thermostat', 'enum', 'shutter']) {
+    const base = type === 'enum' ? enumW({}) : thermostat({});
+    await show(
+        {
+            ...base,
+            type,
+            gridPos: { x: 0, y: 0, w: 10, h: 7 },
+            options: {
+                ...base.options,
+                batteryDp: 'demo.bat',
+                unreachDp: 'demo.unreach',
+                headerItems: [{ id: 'h', source: 'text', text: '55 % rF', slot: 'r1-right' }],
+            },
+        },
+        { 'demo.bat': false, 'demo.unreach': false },
+    );
+    const hits = await page.evaluate((trigger) => {
+        const box = (sel) => document.querySelector(sel)?.getBoundingClientRect();
+        const strip = box('[data-header-strip]');
+        const others = {
+            status: box('[data-aura-status-row]'),
+            circle: box(trigger),
+            title: box('.aura-widget-title'),
+        };
+        if (!strip) return ['no header strip'];
+        return Object.entries(others).flatMap(([k, r]) =>
+            !r ? [`${k} missing`] : r.top < strip.bottom - 1 && r.bottom > strip.top + 1 ? [k] : [],
+        );
+    }, TRIGGER);
+    check(`${type}: header value on a line of its own`, hits.length === 0, hits.join(', '));
+    await shot(`${type}-circle-header`);
 }
 
 check('no page errors', pageErrors.length === 0, pageErrors.slice(0, 2).join(' | '));

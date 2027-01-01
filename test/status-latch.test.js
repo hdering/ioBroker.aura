@@ -426,6 +426,53 @@ test('registration: empty watch removes the source; stale sources age out', () =
     assert.strictEqual(engine.watchedIds().length, 0);
 });
 
+test('saved dashboard without the widget: registration and its open entries go (#1131)', () => {
+    const { engine, lists, events, sources, now } = makeEngine();
+    register(engine);
+    engine.register({ source: 'w2', cat: 'battery', watch: [{ id: GRIFF, kind: 'bool', name: 'Griff' }] });
+    engine.update(GOLF, { val: true, ts: now(), lc: now() });
+    engine.update(GRIFF, { val: true, ts: now(), lc: now() });
+    assert.strictEqual(lists.battery.length, 2);
+    // Partial map (not the whole dashboard read): nothing goes.
+    engine.setWidgetOptions({ w2: { latchBattery: true } });
+    assert.deepStrictEqual(Object.keys(sources.battery).sort(), ['w1', 'w2']);
+    assert.strictEqual(lists.battery.length, 2);
+    // Whole dashboard read, w1 deleted.
+    const res = engine.setWidgetOptions({ w2: { latchBattery: true } }, { complete: true });
+    assert.strictEqual(res.changed, true);
+    assert.deepStrictEqual(Object.keys(sources.battery), ['w2']);
+    assert.ok(!engine.watchedIds().includes(GOLF) && !engine.watchedIds().includes(GOLF_V));
+    assert.deepStrictEqual(
+        lists.battery.map((e) => e.id),
+        [GRIFF],
+        'GOLF only w1 watched → gone; GRIFF w2 still watches → stays',
+    );
+    assert.deepStrictEqual([events.at(-1).type, events.at(-1).reason, events.at(-1).id], ['closed', 'removed', GOLF]);
+    // Device card child registers under <scope>~<id>: the stored id counts.
+    engine.register({ source: 'card-1~w3', cat: 'battery', watch: [{ id: GOLF, kind: 'bool' }] });
+    engine.setWidgetOptions({ w2: { latchBattery: true }, w3: { latchBattery: true } }, { complete: true });
+    assert.deepStrictEqual(Object.keys(sources.battery).sort(), ['card-1~w3', 'w2']);
+});
+
+test('preview widgets never register; old preview registrations go (#1131)', () => {
+    const { engine, sources } = makeEngine();
+    const res = engine.register({
+        source: 'recipe-preview-3-w1',
+        cat: 'battery',
+        watch: [{ id: GOLF, kind: 'bool' }],
+    });
+    assert.strictEqual(res.changed, false);
+    assert.strictEqual(engine.watchedIds().length, 0);
+    engine.restore('battery', {
+        sources: JSON.stringify({
+            'device-assist-preview-1': { ts: 1, watch: [{ id: GOLF, kind: 'bool' }] },
+            w1: { ts: 1, watch: [{ id: GRIFF, kind: 'bool' }] },
+        }),
+    });
+    engine.setWidgetOptions({}); // not complete — w1 stays, the preview still goes
+    assert.deepStrictEqual(Object.keys(sources.battery), ['w1']);
+});
+
 test('restore from persisted JSON', () => {
     const a = makeEngine();
     register(a.engine);

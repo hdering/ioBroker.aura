@@ -171,146 +171,243 @@ So the path of any release is: `-nextN` test build → **Latest** (published, on
 
 _Older releases: see [CHANGELOG_OLD.md](CHANGELOG_OLD.md)._
 
-### 1.21.0 (2026-12-10)
-- 🌟 **New feature:** New door lock widget – shows locked / unlocked / open / moving / jammed and offers lock, unlock and open (with confirmation before opening); presets for Matter and ioBroker type-detector locks, Homematic IP HmIP-DLD, Homematic Keymatic, Nuki via nuki-local and NukiHub/MQTT, plus custom values; own icon and color per state; "Detect device" fills in all datapoints ([#1092](https://github.com/hdering/ioBroker.aura/issues/1092))
+### 1.28.4 (2026-12-28)
+- 🐛 **Bug fix:** Web adapter extension - the local socket is no longer created in `iobroker-data`, where it made the ioBroker backup report an error ([#1141](https://github.com/hdering/ioBroker.aura/issues/1141))
+- 🌟 **New feature:** Weather - layout "Effects": new option "Sky" with the choice "Bright": light colors and dark text by day in any weather, so rain and thunderstorm no longer stand out dark on a light dashboard
+- 🌟 **New feature:** Editor - "Copy / move …" can also place a widget as a mirror: the target shows the original live instead of an independent copy
+- 🌟 **New feature:** Device assistant - the layout of each widget can be chosen before inserting, with live preview; the dialog uses the full window width
+- 🐛 **Bug fix:** Thermostat, shutter and selection field - layout "Circle menu": values in the header no longer overlap the status symbols
+- 🐛 **Bug fix:** Page assistant - the "New" / "Changed" mark of a template stays until it is confirmed (per template or all at once) instead of disappearing after the first opening ([#1089](https://github.com/hdering/ioBroker.aura/issues/1089))
 
 
-### 1.20.1 (2026-12-10)
-- 🐛 **Bug fix:** Web components from the repository, adapter update offers and Aura's own update check work again with js-controller 8, which keeps the repository content in a file instead of system.repositories
-- 🌟 **New feature:** Chart, Room climate - new option `showMinMaxAsValue` shows the lowest and highest value of the selected time range as numbers; the room climate custom layout gets a matching `minmax` field
-- 🌟 **New feature:** List, Dynamic list - font size of the row name and the row value, list-wide (`labelFontSize`, `valueFontSize`) and per row (`fontSize`, `valueFontSize`); the row setting wins
+### 1.28.3 (2026-12-27)
+- 🐛 **Bug fix:** Install as app - Aura can also be installed as an app when the web adapter requires a login; the browser got the login page instead of the app manifest ([#1140](https://github.com/hdering/ioBroker.aura/issues/1140))
+- 🌟 **New feature:** Tab bar and section menu bar - "Hide scroll bar" now also works on tablets, not only on phones ([#440](https://github.com/hdering/ioBroker.aura/issues/440))
+- 🌟 **New feature:** Page assistant - new template "Rooms": one page per room from the rooms and functions in ioBroker, with a status band (temperature, humidity, windows, lights, motion, faults), lists for lights and shutters, thermostat, climate history and media player; the pages fill the screen from a 1280 x 800 tablet upwards and use two columns below that ([#1089](https://github.com/hdering/ioBroker.aura/issues/1089))
+- 🌟 **New feature:** Page assistant - no longer marked as beta ([#1089](https://github.com/hdering/ioBroker.aura/issues/1089))
+- 🌟 **New feature:** Page assistant - pages made with it can be updated when their template gets a newer version: the assistant lists them, builds them again with your datapoints and shows the old and the new page; pages you edited are only replaced if you say so, otherwise the new page becomes a tab of its own, and a version can be skipped. Works for pages created from this version on ([#1089](https://github.com/hdering/ioBroker.aura/issues/1089))
+- 🌟 **New feature:** Weather - layout "Effects": the sky is brighter by day, above all in sunshine; night, fog and thunderstorm keep their dark sky
 
 
-### 1.20.0 (2026-12-10)
-- 🌟 **New feature:** Editor - find & replace datapoints across all widgets: one id or a whole folder (`alias.0.livingroom` → `alias.0.living`), with a preview, per-match selection, a warning for ids that do not exist yet and a single undo step; also available from the overview's missing-datapoints card and as the MCP tool `aura_replace_datapoint` ([#681](https://github.com/hdering/ioBroker.aura/issues/681))
-- 🐛 **Bug fix:** Overview - the check for widgets pointing to missing datapoints now also covers list rows, chart series and `dp` fields ([#681](https://github.com/hdering/ioBroker.aura/issues/681))
+### 1.28.2 (2026-12-27)
+- 🌟 **New feature:** Energy flow - nodes can hang behind another node ("Connected to"), e.g. appliances behind a sub-distribution or PV strings behind an inverter; a node without its own datapoint shows their sum, one with a datapoint can show the rest
+- 🌟 **New feature:** Weather - new layout "Effects": an animated sky behind the widget that follows the current weather (rain, snow, sunshine, clouds, fog, thunderstorm, moon and stars at night); can be frozen for slow tablets and is also available behind the custom layout
+- 🐛 **Bug fix:** Weather - a newly added widget no longer starts with a scrollbar: it is added larger, and the content shrinks to fit its tile
+- 🐛 **Bug fix:** Weather - freezing rain, snow showers, snow grains and thunderstorms with hail are named instead of shown as "unknown"
+- 🌟 **New feature:** Timer - each value to choose from per event can be opened to set an own value for every target datapoint, e.g. "Dimmed" = switch `true` + brightness `10` and "Bright" = `true` + `60` ([#1135](https://github.com/hdering/ioBroker.aura/issues/1135))
+- 🐛 **Bug fix:** Popups - a fullscreen popup fills the screen on older tablets too (browser or WebView before version 108); it shrank to a narrow bar without content ([#1139](https://github.com/hdering/ioBroker.aura/issues/1139))
+- 🌟 **New feature:** Popups - the close X can be hidden per click action or popup trigger, e.g. for a slideshow as screensaver ([#1139](https://github.com/hdering/ioBroker.aura/issues/1139))
+- 🌟 **New feature:** Page assistant - in the Weather template the outlook in the middle uses the new layout "Effects": current weather and forecast on an animated sky ([#1089](https://github.com/hdering/ioBroker.aura/issues/1089))
 
 
-### 1.19.1 (2026-12-10)
-- 🌟 **New feature:** Settings - new grid option "Every tab fills the width": with the fluid grid on design width Auto, each tab stretches to the full window width on its own, instead of narrower tabs keeping a gap on the right ([#1095](https://github.com/hdering/ioBroker.aura/issues/1095))
+### 1.28.1 (2026-12-27)
+- 🌟 **New feature:** Timer - a period that follows its condition can be set to "Do not switch back": it then switches every time the condition becomes true, e.g. a forgotten light goes off whenever there was no motion for 2 minutes ([#1134](https://github.com/hdering/ioBroker.aura/issues/1134))
+- 🐛 **Bug fix:** Timer - editing an event while it had switched the light on no longer leaves the light on ([#1134](https://github.com/hdering/ioBroker.aura/issues/1134))
+- 🌟 **New feature:** Energy flow - every node and the house can have their own click action (open a popup, jump to a tab, open a link …)
+- 🐛 **Bug fix:** Panels - slides with an embedded page (iFrame, HTML, camera, eCharts preset) can be swiped away on touch devices, using a narrow strip on the left and right edge ([#288](https://github.com/hdering/ioBroker.aura/issues/288))
+- 🌟 **New feature:** Panels - return to a chosen panel after an adjustable time without interaction ([#288](https://github.com/hdering/ioBroker.aura/issues/288))
+- 🌟 **New feature:** evcc - the charge level of the battery and the vehicles can be shown with up to 2 decimals, in every layout ([#1138](https://github.com/hdering/ioBroker.aura/issues/1138))
 
 
-### 1.19.0 (2026-12-10)
-- 🌟 **New feature:** Fill level - charge, discharge and connection status can match an exact value ("equals ..."), e.g. a status datapoint where 1 = charging and 2 = not charging
-- 🐛 **Bug fix:** Admin login behind the web adapter with authentication (Basic, login page, OAuth/OIDC) no longer loops back to the PIN prompt - the session token now travels in its own `X-Aura-Token` header instead of `Authorization` ([#1082](https://github.com/hdering/ioBroker.aura/issues/1082))
-- 🌟 **New feature:** Widgets - own CSS class names per widget (Edit → Advanced → "Own CSS classes"), several separated by spaces, to target one or several widgets from custom CSS ([#1083](https://github.com/hdering/ioBroker.aura/issues/1083))
-- 🌟 **New feature:** CSS & JS - code editor with syntax highlighting, live syntax check (errors underlined in red), bracket matching, search & replace and suggestions for Aura CSS classes, theme variables, own widget classes and the window.aura API; "Format" button (Shift+Alt+F) tidies and indents the code ([#1084](https://github.com/hdering/ioBroker.aura/issues/1084))
-- 🐛 **Bug fix:** Editor - resizing or moving the lowest widget at the bottom of the page no longer makes the page jump and the widget shrink further than the mouse moved ([#1085](https://github.com/hdering/ioBroker.aura/issues/1085))
-- 🌟 **New feature:** Editor - widget size can be entered in grid cells (Edit → Advanced → width / height, with − / + buttons); widgets that would be covered move down, fields that a setting controls (content auto-height, mirror "Same size as source", folded widget) are greyed out with the reason ([#1086](https://github.com/hdering/ioBroker.aura/issues/1086))
-- 🐛 **Bug fix:** Lists - name tokens like `{{parentname}}` no longer stay unresolved after the connection dropped (e.g. phone waking up); names that could not be read are fetched again on reconnect ([#1088](https://github.com/hdering/ioBroker.aura/issues/1088))
-- 🌟 **New feature:** PIN protection for single widgets (widget menu "Access protection", using the named PINs from Access protection): "Protect the display" shows only a padlock until the PIN is entered - title, datapoints and settings stay in the adapter vault; "Protect the controls" keeps the widget visible but asks for the PIN before switching, pressing or adjusting it (also in its click popup), optionally only for chosen actions (e.g. only switching on, only opening a shutter, single enum values) or chosen datapoints (list rows by name), open for a few seconds / until the tab changes / until reload; covers every control of the widget, including camera buttons and intercom, scenes, status overview actions, script and adapter actions, announcements, timer schedules, group switching and writes from HTML widgets and web components
-- 🌟 **New feature:** Admin - "Access protection" (named PINs and everything that uses them) is now a main menu entry of its own instead of a part of Layouts; old links still lead there; a new "Protected widgets" list shows every widget with a PIN of its own, popups included - display PIN, control PIN with the guarded actions or datapoints and how long it stays open, alarm keypad - with a jump to the widget in the editor
-- 🐛 **Bug fix:** Calendar - events that have already ended disappear within a minute instead of staying until the next refresh (default every 30 minutes)
-- 🌟 **New feature:** Admin - the "Load times" page is no longer in the Aura admin menu, and its "Performance diagnostics" settings are hidden in the instance configuration; measuring and the Load times widget are unchanged
-- 🐛 **Bug fix:** Widgets - texts the widgets draw themselves (empty and loading notes, status lines, buttons, tooltips, fallback labels, relative times and dates) now follow the frontend language; many were always German, e.g. adapter status, script status, adapter logs, load times, shutter, camera, timer, status overview, bins, iFrame and list filters. The widget editor is translated as well: every settings panel of the edit dialog, the custom layout and condition editors, list, filter and sort editors, widget type names and hints
-- 🐛 **Bug fix:** Web components - components now speak the language of the Aura frontend (`systemLang` is the frontend language, not the ioBroker system language), and switch along when it changes
+### 1.28.0 (2026-12-26)
+- 🌟 **New feature:** Access protection - sections, tabs and widgets can be limited to ioBroker users and groups, kept server-side; choose "PIN only" (as before), "ioBroker users only" or "Both" on the page or in the start assistant. Needs AURA behind the web instance (`/aura/`) with authentication; the web instance has to restart once after the update ([#1091](https://github.com/hdering/ioBroker.aura/issues/1091))
+- 🌟 **New feature:** Access protection - per user or group a start layout and read-only, an overview of everything restricted, locked items optionally shown with a padlock ([#1091](https://github.com/hdering/ioBroker.aura/issues/1091))
+- 🌟 **New feature:** Access protection - trusted devices, ioBroker users and groups can be exempt from a named PIN; the alarm keypad always asks ([#1100](https://github.com/hdering/ioBroker.aura/issues/1100))
+- 🌟 **New feature:** Timer - own "When on" / "When off" values per target datapoint, conditions "Unchanged for" / "Changed within", height that fits the content and a confirmation before deleting an event (, , ) ([#1132](https://github.com/hdering/ioBroker.aura/issues/1132), [#1134](https://github.com/hdering/ioBroker.aura/issues/1134), [#1135](https://github.com/hdering/ioBroker.aura/issues/1135))
+- 🌟 **New feature:** Device assistant - more readings to tick: current, voltage, frequency, battery level and voltage, further virtual channels of Homematic IP relays ([#1098](https://github.com/hdering/ioBroker.aura/issues/1098))
+- 🐛 **Bug fix:** Backup - the regular ioBroker backup (BackItUp) now includes PINs and protected content; older backups lack them, so create a new one after the update. On Windows hosts copy the folder `iobroker-data/aura.0` by hand
+- 🐛 **Bug fix:** AURA behind the web instance with "Basic authentication" no longer stays offline without widgets
+- 🐛 **Bug fix:** Client ID - `?client=` is now also accepted in links to a layout, section or tab ([#1136](https://github.com/hdering/ioBroker.aura/issues/1136))
+- 🐛 **Bug fix:** Popups fit into the dialog on small screens; Advanced chart - no more numbers between the value texts of an axis ([#1137](https://github.com/hdering/ioBroker.aura/issues/1137))
+- 🐛 **Bug fix:** Status overview - deleted widgets stop watching their batteries; Admin overview - list conditions are no longer reported as missing datapoints ([#1131](https://github.com/hdering/ioBroker.aura/issues/1131), [#1133](https://github.com/hdering/ioBroker.aura/issues/1133))
+- 🐛 **Bug fix:** Smaller fixes for the first start in a new browser, Weather custom layouts, the timer dialog and the card layout of the status overview
+- All 26 changes: https://github.com/hdering/ioBroker.aura/releases/tag/v1.28.0
 
 
-### 1.18.3 (2026-12-06)
-Release v1.18.3
+### 1.27.4 (2026-12-23)
+- 🌟 **New feature:** Chart - "Total" with a calendar period sums the logged values per day, week, month or year, so a datapoint that stores finished daily values (e.g. the day's yield written at 23:59) shows correct monthly and yearly bars
+- 🌟 **New feature:** Energy flow - own colour per node, used while power flows; the grid gets one for import and one for feed-in
+- 🌟 **New feature:** Energy flow - the standard layout is now called "Power flow"; new layout "Water flow" draws the nodes as pipes with flowing water, flow rates in l/min, l/h or m³/h, a cistern level fills its circle
 
 
-### 1.18.2 (2026-12-06)
-- 🌟 **New feature:** Timer - collapsed timers show the next switching and the target state in their header; existing collapsed timers get these header entries once, new ones on creation, and the header editor offers "Insert switching status" ([#1075](https://github.com/hdering/ioBroker.aura/issues/1075))
-- 🌟 **New feature:** Calendar - the font size slider under Look shows the resulting size in px
+### 1.27.3 (2026-12-23)
+- 🐛 **Bug fix:** Amortisation - copying a tile together with the tiles that read its settings now links the copies to the copied tile instead of the original
+- 🌟 **New feature:** Status overview - the widget settings now point out datapoints shown twice (as an alias and as the adapter's original), with one click to hide either side ([#1120](https://github.com/hdering/ioBroker.aura/issues/1120))
+- 🐛 **Bug fix:** Widget settings - widgets with a text size of their own (calendar, JSON table, history table, adapter logs, adapter status, weather, feed ticker) no longer show a second "Font size (px)" that did the same; the mirror no longer offers one, it takes the size of the widget it shows ([#1130](https://github.com/hdering/ioBroker.aura/issues/1130))
+- 🐛 **Bug fix:** Payback - widget settings no longer show the electricity price as missing when it comes from a datapoint ([#1093](https://github.com/hdering/ioBroker.aura/issues/1093))
 
 
-### 1.18.1 (2026-12-05)
-- 🐛 **Bug fix:** Energy flow (evcc) - the energy bar now shows every loadpoint of the evcc instance, also those beyond the configured loadpoint count (e.g. heating rods)
-- 🌟 **New feature:** Energy flow (evcc) - energy bar: loadpoints are grouped under one bracket like in evcc (can be switched off)
-- 🌟 **New feature:** Energy flow (evcc) - energy bar: metered consumers (e.g. smart plugs) get their own bracket and are taken out of the house consumption
-- 🌟 **New feature:** Energy flow (evcc) - energy bar: consumers can be imported from the power datapoints ioBroker already has (smart plugs etc.), with name, room and a matching icon
+### 1.27.2 (2026-12-22)
+- 🐛 **Bug fix:** Settings - widgets with their own "Look" section no longer show it twice; the text size field now sits at the end of that section ([#1128](https://github.com/hdering/ioBroker.aura/issues/1128))
 
 
-### 1.18.0 (2026-12-05)
-- 🌟 **New feature:** Status overview - firmware updates: HomeMatic IP FIRMWARE_UPDATE_STATE is recognised ("Update available", "Transferring", "Updating"), one row per device instead of two next to UPDATE_PENDING, and a new row button template "Shelly: start firmware update"; row buttons can be limited to datapoints matching a pattern ([#1070](https://github.com/hdering/ioBroker.aura/issues/1070))
-- 🌟 **New feature:** Image widget - the fixed image URL now serves as default picture while the datapoint is empty or its picture fails to load; an empty datapoint without URL says "datapoint empty" instead of "not configured" ([#1071](https://github.com/hdering/ioBroker.aura/issues/1071))
-- 🐛 **Bug fix:** Conditions - a widget hidden with "Reflow" keeps its state when it shows again on the desktop grid: HTML and iFrame widgets no longer reload their page with an empty card in between, charts and other widgets are not rebuilt ([#1072](https://github.com/hdering/ioBroker.aura/issues/1072))
-- 🌟 **New feature:** Time switch - shows what it switches: the current value of the target datapoint in the header (On/Off, number with unit, "2/3 on" for several targets, a hand when it was changed manually after the last switching), the last and the next switching in the status line, and a marker on the event that switched last / switches next; new options `showTargetState`, `showLastRun`, `showNextRun`, adapter states `timers.<id>.lastRun` / `nextRun` ([#1073](https://github.com/hdering/ioBroker.aura/issues/1073))
-- 🌟 **New feature:** Status symbols - an own status symbol can now be active by a condition over several datapoints (e.g. valve open AND pump on) instead of one datapoint value; AND/OR and brackets like in conditions, and a symbol may work without its own datapoint ([#1074](https://github.com/hdering/ioBroker.aura/issues/1074))
+### 1.27.1 (2026-12-22)
+- 🐛 **Bug fix:** Popups - the auto-close time no longer starts over whenever the widget that opened the popup gets a new value, so a popup of a frequently updated widget now closes on time
+- 🐛 **Bug fix:** Dynamic list - with "Remove entries no longer found" the last entry is now removed as well once nothing matches any more; it used to stay in the list as a row with raw placeholders
+- 🌟 **New feature:** eCharts - a chart on a hidden tab or section no longer keeps running in the background: its frame is unloaded and the chart reloads when you return; the new option "Keep alive (no reload)" keeps it loaded as before
+- 🐛 **Bug fix:** Page assistant - the cameras template now finds eufy cameras of the eusec adapter (live stream, wake-up, battery) and the cameras configured in the cameras adapter; it used to find no camera at all ([#1089](https://github.com/hdering/ioBroker.aura/issues/1089))
+- 🌟 **New feature:** Status overview - layout "Columns": the per-category counts ("5 lights on", "2 open") and the "All off" button (new header item kind "Button") are now ordinary header items you can move, restyle or delete in the header editor; they are added once when you choose the layout. The other layouts can show the counts as header items too
+- 🌟 **New feature:** Status overview - layout "Columns": optional confirmation before switching lights off (single light and "All off"), like on other widgets
+- 🐛 **Bug fix:** Status overview - layout "Columns" and "Big figure": the separate "Icon in front of the title" switch is gone; the icon follows the header settings (icon, size, on/off)
+- 🐛 **Bug fix:** Header items - a widget whose header item only appears later (e.g. by a condition) no longer reloads its content when the item shows up
+- 🌟 **New feature:** Header editor - the header items are now grouped by their place (row 1/2, left/centre/right) as compact cards that open for editing, with a colour per kind (datapoint, widget value, text, click action, button) that also marks them in the place overview; the arrows order the items within their place
+- 🌟 **New feature:** Widgets - new setting "Text size (px)" in the "Look" section at the bottom of the widget settings: sets the normal text size of a single widget, all its other texts (title, values, rows) follow in proportion, on top of the layout's font size; controls keep their size
+- 🌟 **New feature:** Payback - own font size in px for every element it shows (percentage, amount, total, date, detail rows, labels); the elements the current layout does not draw are greyed out, and in the dial layout the texts keep their size however large the widget is
+- 🐛 **Bug fix:** Overview - timers created in the Schaltzentrale (automation widget) are no longer listed as orphaned datapoints, and "Clean up" no longer deletes their schedules ([#1127](https://github.com/hdering/ioBroker.aura/issues/1127))
+- 🌟 **New feature:** Payback - in the editor the tile that holds the details is marked as "Data source for N tiles" and every tile reading from it says "Data from: …"; the whole set shares one frame colour (solid for the source, dashed for the others), and a tile whose source is gone is flagged
 
 
-### 1.17.0 (2026-12-04)
-- 🐛 **Bug fix:** Section menu - the open drawer sometimes showed the global theme instead of the layout's own light/dark design ([#1067](https://github.com/hdering/ioBroker.aura/issues/1067))
-- 🐛 **Bug fix:** Announcements - output to a Sonos speaker (`sonos.N.root.<IP>.tts`) now plays: Sonos only plays audio files, so Aura sends it the URL of an MP3 of the online voice instead of the text ([#1068](https://github.com/hdering/ioBroker.aura/issues/1068))
-- 🐛 **Bug fix:** Section bar - with a menu element (e.g. the clock) the sections only used half of the bar and were cut off although there was room up to the element; they now take all the free width ([#1069](https://github.com/hdering/ioBroker.aura/issues/1069))
-- 🌟 **New feature:** Status overview - new category "Firmware updates" (off by default): lists devices with a pending firmware update (HomeMatic UPDATE_PENDING, zigbee2mqtt, Shelly, UniFi and similarly named datapoints, plus own patterns) ([#1070](https://github.com/hdering/ioBroker.aura/issues/1070))
+### 1.27.0 (2026-12-22)
+- 🌟 **New feature:** Timer - daily period from a time or sun event to a time or sun event, e.g. sunset to sunrise; a period that follows its condition can keep the target on for an off delay (light on motion at night) ([#1117](https://github.com/hdering/ioBroker.aura/issues/1117))
+- 🌟 **New feature:** Chart (advanced) - energy bars from a power value: with the consumption aggregation a series can read a datapoint in W and shows kWh per hour, day, week or month; works in formula series too, e.g. battery efficiency per month ([#1093](https://github.com/hdering/ioBroker.aura/issues/1093))
+- 🐛 **Bug fix:** Automation hub - the dialogs of a timer or countdown edited in the hub (new event, special days, duration) opened behind the editor and could not be used ([#1118](https://github.com/hdering/ioBroker.aura/issues/1118))
+- 🌟 **New feature:** Fill tab - new option "Keep edge margin": the widget keeps the margin the other tabs have around their widgets instead of running edge to edge up to the menu, adjustable in px; also in fullscreen popups ([#1119](https://github.com/hdering/ioBroker.aura/issues/1119))
+- 🐛 **Bug fix:** Timer, countdown and announcement actions are now logged at debug level instead of info, so routine switching no longer fills the log
+- 🐛 **Bug fix:** Batteries - X-Sense detectors (xsense adapter) are now recognised by their model, so their battery type is filled in automatically; each detector is its own device instead of all of them being grouped under the base station ([#1120](https://github.com/hdering/ioBroker.aura/issues/1120))
+- 🌟 **New feature:** Map - a track from the history can now come from two separate datapoints for latitude and longitude (places, Life360, vehicle adapters), no helper script needed; values written within 2 s make one point, and a value that did not change keeps its last reading ([#1121](https://github.com/hdering/ioBroker.aura/issues/1121))
+- 🌟 **New feature:** Energy flow (evcc) - works without evcc from any meter: with no house consumption datapoint the widget calculates it from PV, grid and battery minus the charging points, e.g. for a Shelly 3EM that only measures the grid ([#629](https://github.com/hdering/ioBroker.aura/issues/629))
+- 🌟 **New feature:** Distribution chart (energiebilanz) - new entry option Sign: only the positive or only the negative part of a signed power value, so one grid or battery datapoint gives import and export or discharge and charge as separate segments
+- 🌟 **New feature:** List - new option "Rows as boxes" for the standard layout: every row becomes a rounded box with its icon in a circle, and the boxes share the widget's height - a compact status panel like energy manager / optimiser / battery
+- 🌟 **New feature:** Energy flow (evcc) - new layout "Flow with consumers": the house in the middle, PV, grid and battery around it, charging points and your own metered consumers below, with running dots and state-of-charge rings; the charging point cards below can be switched off. The "Flow only" layout stays as it was
+- 🌟 **New feature:** New widget "Energy flow" - the house in the middle and any number of nodes around it (PV, grid, battery, consumers), each a power datapoint on a side of your choice, ordered by the list, with state-of-charge rings and optional daily values; works with any adapter and can take its nodes over from evcc (incl. charging points) or another detected energy adapter; the diagram can be placed at the top, centre or bottom of the tile and left, centre or right (or spread over the full width)
+- 🌟 **New feature:** Status overview - new layout "Columns": compact rows side by side, one counter per category; tapping a light switches it off, "All off" switches off all of them
+- 🌟 **New feature:** Status overview - new layout "Big figure": the number of hints as one large figure, e.g. for weak batteries
+- 🌟 **New feature:** The evcc widget is now called "evcc - Charging & energy" in the widget catalog, so it no longer mixes up with the new "Energy flow" widget
+- 🐛 **Bug fix:** Timer - times are now computed in a configurable time zone (instance settings "Time zone"); a server running in UTC (e.g. Docker) ended a range "until 23:00" at midnight local time. The event dialog warns when the adapter and the device use different time zones and adopts the device's zone with one click ([#1124](https://github.com/hdering/ioBroker.aura/issues/1124))
+- 🌟 **New feature:** Control center - timer rows now show the last and the next switching with value and reason, plus the current state of the switched datapoint; every field (type icon, state, last/next switching, reason, place) can be switched on or off ([#1122](https://github.com/hdering/ioBroker.aura/issues/1122))
+- 🐛 **Bug fix:** Timer - a range that follows its condition (e.g. sunset to sunrise) now takes effect at once when it is created, edited or switched on while it is running, instead of waiting for its next start ([#1122](https://github.com/hdering/ioBroker.aura/issues/1122))
+- 🌟 **New feature:** Page assistant - new template "Energy flow" in the Energy group, laid out like the energy overview from the forum: on the left the power bar over current production/consumption and today's balance, the power curve below; on the right the energy flow around the house and - with evcc - a car card (picture, charge level, range) next to boxes for optimisation and home battery; it takes PV, grid, house and battery from any adapter (evcc, Shelly 3EM, inverter scripts), each asked only once ([#1089](https://github.com/hdering/ioBroker.aura/issues/1089))
+- 🌟 **New feature:** Page assistant - every datapoint in step 2 now has a short line saying what it should be: a power value with its unit and signs (grid + import / - feed-in, battery + discharging / - charging), a meter reading that only counts up and what AURA computes from it, the kind of device or the adapter; templates can give their own text ([#1089](https://github.com/hdering/ioBroker.aura/issues/1089))
 
 
-### 1.16.0 (2026-12-03)
-- 🐛 **Bug fix:** Editor - saving while another admin session saved changes in the meantime no longer overwrites them; both sessions' edits are merged (a value changed in both keeps the one being saved); a banner in the admin now tells you when another session saved
+### 1.26.3 (2026-12-19)
+- 🌟 **New feature:** Section menu - the sidebar width can now be set freely (previously at least 120 px)
+- 🌟 **New feature:** Timer - an event skipped for its condition can catch up: it waits for a set time or until a given time and switches as soon as the condition is met; a period can follow its condition and switch off and on again with it ([#1107](https://github.com/hdering/ioBroker.aura/issues/1107))
 
 
-### 1.15.0 (2026-12-03)
-- 🌟 **New feature:** Status overview - layout "Two lines" can mark entries put back with "Later" (chip with the date until when, grey dot), new option `markSnoozed`
-- 🌟 **New feature:** Editor - "Copy / move …" in the widget menu opens a target picker: move or copy a widget into any group (in any tab or layout, nested ones included), out of a group or to another tab; a group child sent to another tab through the menu is now moved instead of copied ([#1066](https://github.com/hdering/ioBroker.aura/issues/1066))
+### 1.26.2 (2026-12-19)
+- 🐛 **Bug fix:** Widget fullscreen - the fullscreen view now always covers the header and tab bar, also when the layout, section or tab has a background image ([#1114](https://github.com/hdering/ioBroker.aura/issues/1114))
+- 🌟 **New feature:** Payback - optional counter for the system's own draw (inverter or battery standby): valued at the electricity price and subtracted from the savings, also published as `systemUseKwh` / `systemUseCost`, and asked in the page assistant's Payback template ([#1093](https://github.com/hdering/ioBroker.aura/issues/1093))
 
 
-### 1.14.1 (2026-12-03)
-- 🐛 **Bug fix:** Status overview - the published `count` now matches the widget's chip: snoozed ("Later") and excluded entries no longer count, a snooze running out counts again, closed entries are reset to `active: false`, and entries every widget excludes are dropped from the list
+### 1.26.1 (2026-12-19)
+- 🌟 **New feature:** Start assistant - new "Detailed" path walks through every design setting (grid size and gaps, fixed or stretching width, tablet and phone columns, header, section menu, tab bar, swipe and idle return, number format), each explained in plain words next to a live drawn preview
+- 🌟 **New feature:** Frontend design - "Design assistant" button runs the same design steps at any time
+- 🌟 **New feature:** Section menu - the docked sidebar can now sit on the right edge as well as the left
+- 🐛 **Bug fix:** Quick-access chips - active highlight now works with boolean "active status" datapoints; a chip without a value counts as active when the datapoint is true ([#1113](https://github.com/hdering/ioBroker.aura/issues/1113))
 
 
-### 1.14.0 (2026-12-03)
-- 🌟 **New feature:** Icon picker - upload your own icons (SVG, PNG, GIF, WebP) under "Own icons", sorted into folders, and use them in any icon field; they are kept in the instance storage and included in the downloaded backup ([#1064](https://github.com/hdering/ioBroker.aura/issues/1064))
-- 🌟 **New feature:** Conditions - new effects "Glow" (steady halo, no blinking), "Spin" (clockwise or counter-clockwise, e.g. for a fan icon), "Flip" and "Shake", plus a speed setting (slow / normal / fast, or taken from a datapoint - e.g. the fan level sets how fast its icon turns, 0 stops it) for every moving effect; available on widgets, their title / icon / value, list rows and grid cells ([#1065](https://github.com/hdering/ioBroker.aura/issues/1065))
-- 🌟 **New feature:** Conditions - six more effects for a widget's title / value, list rows and grid cells: "Colour change" (alternates with a second colour and stays readable), "Heartbeat", "Highlight" (marker behind the text), "Flash on change" (lights up once whenever the value changes), "Alternating text" (shows a second text in turn, e.g. "fertig!") and "Ticker" (scrolls a text too long for its space); the last two on texts only ([#1065](https://github.com/hdering/ioBroker.aura/issues/1065))
-- 🌟 **New feature:** Conditions of tabs and sections - "Glow" and "Shake" for the whole entry, plus an effect of its own for the label and the icon (every element effect, e.g. a spinning fan icon or an alternating text on the tab) ([#1065](https://github.com/hdering/ioBroker.aura/issues/1065))
+### 1.26.0 (2026-12-18)
+- 🌟 **New feature:** Payback - new widget that works out from lifetime meter readings when a PV system, battery or heat pump has paid for itself: progress bar, savings so far (self consumption and feed-in), expected date and return per year. Several cost items (e.g. a replacement inverter) and corrections for counters that started later; until every required input is there the widget lists what is still missing, and implausible inputs (production below feed-in, a price entered in cent) are pointed out with what to do ([#1093](https://github.com/hdering/ioBroker.aura/issues/1093))
+- 🐛 **Bug fix:** Groups inside PIN-protected tabs or sections no longer lose their content when the AI assistant (MCP) deletes or rewrites something elsewhere, or when the editor saves without the protected content loaded. The MCP answer now names every group definition it tidies away
+- 🌟 **New feature:** Payback - feedback from testing: choose "paid feed-in", "feed-in without payment" or "no feed-in" (no more hints about a missing tariff or export counter); earlier electricity prices with the date until which they applied; extra values from any datapoint (e.g. CO₂ from the inverter's adapter) and an optional CO₂ factor; results as datapoints under aura.0.payback.<widget> for gauges, fill levels and scripts, computed by the adapter with no browser open; optional recording that values every new kWh at the price of its moment, for dynamic tariffs such as evcc ([#1093](https://github.com/hdering/ioBroker.aura/issues/1093))
+- 🌟 **New feature:** Payback - "Take from evcc": when an evcc instance exists, one click fills in the electricity price and feed-in tariff (dynamic tariffs included), the grid export counter, the currency and, where evcc's PV meters report energy, the production; a dynamic tariff also switches on recording at the price of the moment. The dialog lists what was filled in and what is still missing ([#1093](https://github.com/hdering/ioBroker.aura/issues/1093))
+- 🌟 **New feature:** Payback - new layout "Rundskala": the progress as a ring with the percentage and the amount in the middle, split into self consumption and feed-in ([#1093](https://github.com/hdering/ioBroker.aura/issues/1093))
+- 🌟 **New feature:** Page assistant - templates can now ask step by step (wizard): one question per step, found datapoints preselected, any other one pickable, a summary of what is still open, the preview following every answer. Templates without steps stay as they are ([#1093](https://github.com/hdering/ioBroker.aura/issues/1093))
+- 🌟 **New feature:** Page assistant - new template "Amortisation" (Energie) as a wizard: system and costs, production counters (only one adapter's counters preselected, so a sum is not counted twice), feed-in, prices (with "Take from evcc"), corrections. The page: investment, paid back, still open, daily average, the payback card, the progress ring, split and per year, production per month ([#1093](https://github.com/hdering/ioBroker.aura/issues/1093))
+- 🌟 **New feature:** Payback - new layout "Einzelwert" for one figure as a tile (investment, paid back, open, per day, per year, progress, split); such tiles can read another Amortisation widget's details, so they are entered once ([#1093](https://github.com/hdering/ioBroker.aura/issues/1093))
+- 🌟 **New feature:** Payback - new layout "Verlauf": the savings in € over the years as a curve, the investment as a line, the forecast dashed up to the break-even day, with a hover tooltip. The curve's shape comes from the counters' history (History, InfluxDB, SQL); counters without history are spread evenly and the chart says "partly estimated". Today's value is always the widget's number. The Amortisation template shows it above the monthly chart ([#1093](https://github.com/hdering/ioBroker.aura/issues/1093))
+- 🌟 **New feature:** Page assistant - Amortisation template: when an evcc instance exists, "Data from evcc" is the first step. One click enters prices, feed-in tariff, currency and the export counter; the counters show ticked in their own steps, inverter counters already found are kept. Without evcc the step is not shown. Prices from a datapoint no longer count as open in the price step ([#1093](https://github.com/hdering/ioBroker.aura/issues/1093))
+- 🐛 **Bug fix:** Page assistant - counter steps show each candidate's current value; found counters that read nothing or 0 (an adapter that does not run) are no longer preselected, a live candidate is taken instead, so the preview does not stay empty. The Payback "investment" tile shows the investment even while counter readings are missing ([#1093](https://github.com/hdering/ioBroker.aura/issues/1093))
+- 🐛 **Bug fix:** Page assistant - widgets in rows below each other line up: widths are rounded at their edges, so a card as wide as two tiles above it ends exactly where they end (it was a column wider with an odd column count) ([#1093](https://github.com/hdering/ioBroker.aura/issues/1093))
+- change: Page assistant - no template is preselected when it opens ("Start" was ticked); "Next" becomes available once a template is chosen
+- 🌟 **New feature:** Page assistant - test channel (Settings → Editor): the assistant then loads the templates straight from the source on GitHub, unpublished ones included, for trying new templates before they are released ([#1093](https://github.com/hdering/ioBroker.aura/issues/1093))
+- 🌟 **New feature:** Page assistant - now a wizard from the start for every template: 1. choose templates (with their descriptions), 2. datapoints page by page (what was found is preselected and can be changed, any datapoint can be picked, templates with their own questions ask them here), 3. preview of every page, back to change, then create ([#1093](https://github.com/hdering/ioBroker.aura/issues/1093))
+- 🌟 **New feature:** Page assistant - new look for choosing templates (cards with symbol and description, grouped by where the pages go, rooms as chips) and for the datapoints (page header with what was found, sections as cards, a status per place, page list with symbols); both steps use the full dialog width, the datapoint sections sit side by side; the preview gets the same page header (widgets, grid, scroll warning) and sits in a card ([#1093](https://github.com/hdering/ioBroker.aura/issues/1093))
+- 🐛 **Bug fix:** Adapter - own datapoints no longer stand unconfirmed (ack=false) for days, which the Admin health check reported as commands the adapter never took: theme mode, timer settings, calendar requests, speech volume/mute and the self-clearing navigate/popup/speech datapoints are now acknowledged
+- 🐛 **Bug fix:** Timer - an astro time with an offset now reads "16:39 (☀↓ +15m)": the shown time already includes the offset, the bracket names the rule; hovering shows e.g. "Sunset 16:24 + 15 min = 16:39" ([#1109](https://github.com/hdering/ioBroker.aura/issues/1109))
+- 🌟 **New feature:** Timer - the values an event may write can now be set per timer ("Values to choose from"): value, label, icon and colour, or taken from the datapoint's states; without free input only these values are offered and the adapter ignores others. Without a list the event dialog now follows the target: on/off for a switch, the states of a mode datapoint, a number field with unit for a thermostat; the event list shows the label or the unit ([#1110](https://github.com/hdering/ioBroker.aura/issues/1110))
+- 🌟 **New feature:** Add device - same look as the page assistant: device list as a card with highlighted selection, a header with the device and how many widgets are chosen, settings and widgets as cards with segmented switches, the preview in its own card ([#1098](https://github.com/hdering/ioBroker.aura/issues/1098))
+- 🐛 **Bug fix:** Editor - a link to a widget (e.g. from the "Usages" tab of the ioBroker admin) no longer jumps back to the last edited tab once the configuration has loaded, and the widget is highlighted ([#1112](https://github.com/hdering/ioBroker.aura/issues/1112))
+- 🌟 **New feature:** Start assistant - a fresh installation is greeted by a short setup assistant after the first admin login: target device and screen size (guidelines), how pages wrap on tablets and phones, design with light/dark and font size, and the name of the first layout. Nothing changes before the last step; it then saves and opens the page assistant to create the first pages. It can be skipped and started again any time from the "Getting started" card in the overview
 
 
-### 1.13.0 (2026-12-02)
-- 🌟 **New feature:** Waste collection, waste schedule and calendar now match the static list (bold title, divider line under the header, list-sized row text); the header divider of these widgets and both lists can be switched off in the header dialog
-- 🐛 **Bug fix:** Appearance - a newly added widget no longer shows "Reset" right away, and resetting keeps the widget type's default icon instead of switching to a different one
-- 🌟 **New feature:** Waste schedule - the compact layout can now place its entries at the top, middle or bottom of the widget (Appearance > Vertical position)
-- 🌟 **New feature:** Typography - the font size now also scales icons and controls (shutter up/stop/down buttons, toggles, checkboxes, +/− and player buttons, circle menus, custom-layout cells, list rows, status symbols, chips, tables, slider thumbs, countdown, timer, alarm and waste bins), not just the text; a separate "Icons & controls" size lets buttons and icons be scaled independently of the text (empty = follows the font size)
-- 🐛 **Bug fix:** Binary sensor - the icon of the card and minimal layouts is no longer squeezed flat when the tile is too short for a larger font size
-- 🌟 **New feature:** Web component - new option "Fit height to content": the tile grows and shrinks with components that support it (manifest size.autoHeight), e.g. when a section of the component is expanded ([#1061](https://github.com/hdering/ioBroker.aura/issues/1061))
-- 🐛 **Bug fix:** Thermostat / Climate - the + and − of the step buttons sit in the middle of the button again instead of near its bottom edge, also in the dial and custom layouts
-- 🐛 **Bug fix:** Weather - the compact and minimal layouts fill their tile again instead of shrinking to a tiny size (they were sized as if they drew the title row and the forecast)
-- 🌟 **New feature:** Design - each layout or section can now have its own light/dark switching (Design > Theme); set a layout to "Fixed" to keep it dark while the other layouts follow the datapoint or the browser ([#1063](https://github.com/hdering/ioBroker.aura/issues/1063))
-- 🌟 **New feature:** Appearance - new switch "Fit to content on phone/tablet" for lists and other content widgets: on the desktop they keep the height drawn to match their neighbours, in the stacked phone/tablet view they shrink to their content instead of leaving empty space ([#1053](https://github.com/hdering/ioBroker.aura/issues/1053))
+### 1.25.0 (2026-12-16)
+- 🌟 **New feature:** Page assistant - templates that find nothing now say what they searched for: which adapter (and whether an instance is installed), which datapoint, device type, meter or power ([#1089](https://github.com/hdering/ioBroker.aura/issues/1089))
+- 🐛 **Bug fix:** Datapoint check - no longer reports leftover options of another widget type (e.g. media player chips on a value widget after switching the type), and switching the type now removes them
+- 🌟 **New feature:** Timer - an event can require conditions ("only if someone is home", "only if the terrace door is closed"); the adapter checks them at the moment of the event and skips the event otherwise, shown as "skipped – condition not met". Switch on with "Allow conditions per event" ([#1107](https://github.com/hdering/ioBroker.aura/issues/1107))
 
 
-### 1.12.1 (2026-12-01)
-- 🌟 **New feature:** Theme - CSS variables tuned for a layout or section can be saved as an own theme ("Save as own theme" in the CSS variables card) ([#1048](https://github.com/hdering/ioBroker.aura/issues/1048))
+### 1.24.1 (2026-12-16)
+- 🌟 **New feature:** Schaltzentrale - scripts are now selected per widget in its settings, and timers and countdowns without a widget can be created and edited right in the widget (option "Create & edit"); the admin page Schaltzentrale is gone - scripts released there must be selected again in the widget ([#1096](https://github.com/hdering/ioBroker.aura/issues/1096))
+- 🐛 **Bug fix:** Light - the option "Switch size (max.)" is greyed out with a hint when the on/off switch is only a tab-bar button (light with brightness, colour or colour temperature); its limit is now 480 px in the widget as in the editor ([#1108](https://github.com/hdering/ioBroker.aura/issues/1108))
 
 
-### 1.12.0 (2026-12-01)
-- 🐛 **Bug fix:** Theme editor - long CSS variable values (e.g. gradients) now wrap and stay fully readable, and a pencil button takes the preset value over for editing ([#1055](https://github.com/hdering/ioBroker.aura/issues/1055))
-- 🌟 **New feature:** Announcements - a rule can also write its text to datapoints, e.g. a Sonos speaker or SayIt, each with its own volume (`80;Text`), and optionally skip the Aura devices ([#1049](https://github.com/hdering/ioBroker.aura/issues/1049))
-- 🌟 **New feature:** AI/MCP - the dashboard overview and the create answers now name the layout, section and tab ids a "jump to tab" click action needs, and a rename can change the slug on request ([#1056](https://github.com/hdering/ioBroker.aura/issues/1056))
+### 1.24.0 (2026-12-15)
+- 🌟 **New feature:** Device assistant - a wall thermostat can be inserted as thermostat or as room climate with an adjustable setpoint; datapoints and preview follow the chosen widget type ([#1098](https://github.com/hdering/ioBroker.aura/issues/1098))
+- 🌟 **New feature:** Custom layout - the chart cell can draw its own history of the widget's main datapoint (time span, line or area, colour, axes, helper lines); "Advanced" turns it into a full chart widget. The device assistant offers this history for recorded readings, e.g. a plug's power ([#1098](https://github.com/hdering/ioBroker.aura/issues/1098))
+- 🌟 **New feature:** Page assistant - the editor button shows the number of new or changed templates as a badge ("3 new") instead of a small dot ([#1089](https://github.com/hdering/ioBroker.aura/issues/1089))
+- 🐛 **Bug fix:** Group - with "keep grid on phone" the children keep their desktop height, only the width is scaled; the group no longer shows a scrollbar on the phone ([#1106](https://github.com/hdering/ioBroker.aura/issues/1106))
+- 🌟 **New feature:** Grid - new option "Centre grid": on screens wider than the layout the widgets sit in the middle instead of on the left; the editor stays left-aligned ([#1104](https://github.com/hdering/ioBroker.aura/issues/1104))
+- 🌟 **New feature:** Control centre - new widget lists every timer and countdown of the dashboard in one place, whatever tab, popup or device card it sits on: next switching, on/off switch, start/pause/stop and +5 min for countdowns, grouping by kind, room or place, tap to jump to the widget; skip a timer's next switching, pause one timer until a chosen time, or pause all timers (holiday, party, visitors) until a time or until resumed - countdowns keep running, paused timers resume by themselves and nothing missed is caught up. New page Admin > Control centre: release scripts to switch them there (pause all stops the running ones and starts them again), and create timers and countdowns without putting a widget on a tab ([#1096](https://github.com/hdering/ioBroker.aura/issues/1096))
+- 🌟 **New feature:** Timer - announcements per event can also be written to datapoints ("Output to datapoints" as in Admin > Announcements), e.g. an Alexa `Commands.speak`, `sayit.0.tts.text` or a Sonos speaker, with volume and optionally only there ([#918](https://github.com/hdering/ioBroker.aura/issues/918))
+- 🌟 **New feature:** Announcements - "Find speakers" next to "Output to datapoints" lists Alexa devices by name, Sonos speakers, SayIt and other `media.tts` datapoints to tick on and off; a free datapoint still works (Admin > Announcements and Timer, ) ([#918](https://github.com/hdering/ioBroker.aura/issues/918))
 
 
-### 1.11.0 (2026-11-30)
-- 🐛 **Bug fix:** Faster start after a long pause on phones - Aura reconnects within about 3 s instead of up to 20 s when the old connection died in the background, and the weather widget shows the last forecast right away until fresh data arrives ([#1039](https://github.com/hdering/ioBroker.aura/issues/1039))
-- 🌟 **New feature:** Slideshow - the viewer bar has a refresh button that re-reads the folder at once, independent of the rescan interval ([#1044](https://github.com/hdering/ioBroker.aura/issues/1044))
-- 🐛 **Bug fix:** iFrame - single-page apps like Paperless-ngx work through the proxy under `/aura/` again: Safari no longer ends on a 404 page after the login, and pages load when the web instance requires a login ([#1047](https://github.com/hdering/ioBroker.aura/issues/1047))
-- 🌟 **New feature:** Theme - designs and CSS variables can be set separately for light and dark per layout and section, without switching "follow the browser" on and off; a new light/dark switching setting picks fixed, datapoint or browser ("fixed" hides the sun/moon button). Layout designs now also apply while the theme follows the browser ([#1048](https://github.com/hdering/ioBroker.aura/issues/1048))
-- 🌟 **New feature:** HTML widget - new "Fill tab" switch under "Look", as with the iFrame: the widget covers the whole tab area ([#1050](https://github.com/hdering/ioBroker.aura/issues/1050))
-- 🐛 **Bug fix:** Popup designer - custom CSS (e.g. a custom font) now also applies to the popup canvas in the admin when "also apply in the editor" is on, as in the dashboard editor ([#1052](https://github.com/hdering/ioBroker.aura/issues/1052))
-- 🐛 **Bug fix:** Less load on large installations, especially with the jsonl database - the idle-state summary and the idle-return countdown no longer scan the whole object database several times a minute
-- 🐛 **Bug fix:** Selection - the security prompt now also applies to "Selection" cells in the custom layout: a cell that writes the widget's datapoint asks with the widget's prompt, and every selection cell has its own "Security prompt" switch ([#1054](https://github.com/hdering/ioBroker.aura/issues/1054))
+### 1.23.2 (2026-12-15)
+- 🐛 **Bug fix:** Device assistant - only add-on sensors are ticked by their live value; diagnostics such as a zigbee chip temperature stay unticked. Zigbee wireless buttons offer single/double/triple/hold as momentary buttons (not ticked) and show when the last press happened; the HmIP-SLO light sensor also offers average, highest and lowest illuminance and its battery voltage (not ticked); Shelly 3EM phase voltages are named L1-L3 and no longer listed twice; a device whose main tile is unticked keeps its header values on one widget instead of becoming loose tiles, a group wraps after four tiles per row, and a zigbee light group is one light instead of a second one on its hue/saturation ([#1098](https://github.com/hdering/ioBroker.aura/issues/1098))
 
 
-### 1.10.0 (2026-11-28)
-- 🐛 **Bug fix:** AI/MCP - the datapoint check no longer reports the condition placeholders `{dp}` and `{list:...}` as missing datapoints ([#1045](https://github.com/hdering/ioBroker.aura/issues/1045))
-- 🌟 **New feature:** Slideshow - new layout "Viewer" to browse a folder by hand (e.g. camera recordings): arrows above or below the picture, counter, play/pause, skip 10 s, seek bar and mute for videos, newest first, keyboard arrows and fullscreen ([#1044](https://github.com/hdering/ioBroker.aura/issues/1044))
+### 1.23.1 (2026-12-15)
+- 🌟 **New feature:** Page assistant - a dot on the editor's "Page assistant" button shows templates published since it was last opened; the new and changed ones are marked in the dialog ([#1089](https://github.com/hdering/ioBroker.aura/issues/1089))
+- 🌟 **New feature:** Page assistant - new templates: Windows & doors, Smoke and water detectors, Cameras (Security); Adapters & instances, Scripts, Logs, Messages, Network from UniFi or a FRITZ!Box (System); Batteries moves to System ([#1089](https://github.com/hdering/ioBroker.aura/issues/1089))
 
 
-### 1.9.2 (2026-11-28)
-Release v1.9.2
+### 1.23.0 (2026-12-14)
+- 🌟 **New feature:** HTML - the static HTML field is now the code editor of the CSS & JS tab: syntax highlighting, a Format button (placeholders like `{dp}` stay intact), a live syntax check and suggestions for `aura.` inside `<script>` and `onclick` ([#1103](https://github.com/hdering/ioBroker.aura/issues/1103))
+- 🐛 **Bug fix:** Code editor - Escape closes the suggestion list or search panel instead of the whole edit dialog
+- 🐛 **Bug fix:** Thermostat, Climate - quick +/- taps now add up and the setpoint is written once after the last tap; the new value stays shown until the device confirms it instead of jumping back
+- 🐛 **Bug fix:** Faster refresh after a wake-up - a dead connection after a long absence is replaced after 1.5 s instead of 3 s
+- 🌟 **New feature:** Page assistant (beta) - new tabs from templates filled with your own devices: a start page, an Energy section (overview, electricity, gas, water), a Security section (batteries) and one tab per room; shows what was found per slot, lets you pick where several match and previews each page at the size of the guidelines; the templates are fetched from GitHub when the assistant opens, so new pages arrive without an update (offline: the last fetched or the built-in ones) ([#1089](https://github.com/hdering/ioBroker.aura/issues/1089))
+- 🌟 **New feature:** Page assistant - new template "Weather": weather now with the outside sensor, outlook text, key figures, hourly and daily charts of forecast next to measured ([#1089](https://github.com/hdering/ioBroker.aura/issues/1089))
+- 🌟 **New feature:** Advanced chart - new series source "Weather": the Open-Meteo forecast of a place (temperature, rain probability, precipitation, wind, gusts, pressure, humidity, clouds hourly; high, low, rain, gusts, sunshine per day), 14 days back and 16 ahead, the past optionally as the forecast of the day before - forecast next to measured without a script ([#1089](https://github.com/hdering/ioBroker.aura/issues/1089))
+- 🌟 **New feature:** Advanced chart - "Max"/"Min" of a history series per calendar day (week, month …): the measured daily high and low as one point per day ([#1089](https://github.com/hdering/ioBroker.aura/issues/1089))
+- 🌟 **New feature:** Weather - new layouts "Outlook text" (now, next 24 h, rain in 48 h, wind, pressure trend, week in six lines) and "Key figures" (next rain, frost, high, low, gusts, pressure trend) ([#1089](https://github.com/hdering/ioBroker.aura/issues/1089))
+- 🐛 **Bug fix:** Weather - without a place of its own the widget uses the one from the ioBroker system settings instead of Munich
+- 🌟 **New feature:** Value - new "Show" setting: the current rate computed from the last 15 minutes ("now", per hour: m³/h, kW), consumption today, yesterday, this/last week, this/last month or this/last year, counted from the meter's history (needs a history adapter on the datapoint, the tile says so when there is none); the page assistant uses it for gas/water today and this month, and for "now" when a meter has no rate state of its own ([#1089](https://github.com/hdering/ioBroker.aura/issues/1089))
 
 
 ## License
 
 MIT License
 
-Copyright (c) 2026 hdering <aura@dering-online.de>
+Copyright (c) 2026-2027 hdering <aura@dering-online.de>
 
 Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
 
 The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 

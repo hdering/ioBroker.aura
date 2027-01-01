@@ -28,6 +28,9 @@ const SWIPE_THRESHOLD = 60; // px — minimum drag distance to trigger slide cha
 // capture the pointer, so taps/clicks reach interactive children (switches,
 // buttons) unharmed; only a real horizontal drag starts paging.
 const DRAG_START_THRESHOLD = 8;
+// ms — a datapoint change this soon after a touch on this device counts as the
+// user's own (a button row next to the panel), not as another device's move.
+const OWN_TOUCH_WINDOW = 3000;
 
 export function PanelsWidget({ config, editMode, onConfigChange }: WidgetProps) {
     const t = useT();
@@ -82,6 +85,12 @@ export function PanelsWidget({ config, editMode, onConfigChange }: WidgetProps) 
     const showArrows = o.showArrows !== false;
     const autoplay = !!o.autoplay;
     const autoplayInterval = Math.max(1, (o.autoplayInterval as number | undefined) ?? 5);
+    // Back to a chosen slide after a while without a touch (#288). Autoplay never
+    // rests on a slide, so the two exclude each other.
+    const homeReturn = !!o.homeReturn && !autoplay;
+    const homeReturnDelay = Math.max(1, (o.homeReturnDelay as number | undefined) ?? 60);
+    const homeSlide = (o.homeSlide as number | undefined) ?? 1; // 1 = first slide
+    const swipeEdges = o.swipeEdges !== false;
     // Datapoint that selects the visible slide. Every panels widget gets one
     // provisioned automatically under aura.<n>.panels.<widgetId>.activeSlide;
     // `options.activeDp` overrides it with a datapoint of the user's choosing.
@@ -151,7 +160,11 @@ export function PanelsWidget({ config, editMode, onConfigChange }: WidgetProps) 
     // stale DP value yank the user back right after a swipe.
     const activeRef = useRef(0);
     activeRef.current = active;
-    const { value: dpValue, setValue: setDpValue } = useDatapoint(activeDp);
+    const { value: dpValue, state: dpState, setValue: setDpValue } = useDatapoint(activeDp);
+    const dpTs = dpState?.ts ?? 0;
+    const dpAck = dpState?.ack ?? true;
+    const dpTsRef = useRef(0);
+    dpTsRef.current = dpTs;
     // Last DP value the read effect consumed. Gates on the VALUE, not on render
     // count, so the echo of our own write is recognised and ignored.
     const seenDpRef = useRef<unknown>(undefined);
@@ -159,6 +172,23 @@ export function PanelsWidget({ config, editMode, onConfigChange }: WidgetProps) 
     // knows not to push it straight back out.
     const adoptingRef = useRef(false);
     const prevActiveRef = useRef(0);
+    // Whether the visible slide was chosen on THIS device. Several devices follow
+    // one datapoint; the return home may only be written by the one that moved —
+    // the idle wall tablet would otherwise pull the slide away from the phone
+    // that is being used right now.
+    const ownMoveRef = useRef(false);
+    const lastTouchRef = useRef(0);
+    useEffect(() => {
+        if (!homeReturn) return;
+        const note = () => {
+            lastTouchRef.current = Date.now();
+        };
+        window.addEventListener('pointerdown', note, true);
+        return () => window.removeEventListener('pointerdown', note, true);
+    }, [homeReturn]);
+    // Timestamp of the DP state at an unwritten return home: the DP still names the
+    // slide we left, so the same command must be able to call it up again.
+    const leftDpTsRef = useRef<number | null>(null);
 
     // DP → slide. Only NEW datapoint values are adopted; an out-of-range or
     // non-numeric value is ignored outright (clamping would silently park the
@@ -169,8 +199,10 @@ export function PanelsWidget({ config, editMode, onConfigChange }: WidgetProps) 
         // A wrap animation owns `active` until it snaps — bail and retry when it
         // clears (wrap is a dependency), otherwise the jump fights the snap.
         if (wrap) return;
-        if (seenDpRef.current === dpValue) return;
+        const repeated = leftDpTsRef.current !== null && !dpAck && dpTs > leftDpTsRef.current;
+        if (seenDpRef.current === dpValue && !repeated) return;
         seenDpRef.current = dpValue;
+        leftDpTsRef.current = null;
         if (dpValue === null || dpValue === '') return;
         // Booleans pass through Number(): false → 0, true → 1, so a plain switch
         // can flip between two panels.
@@ -181,7 +213,7 @@ export function PanelsWidget({ config, editMode, onConfigChange }: WidgetProps) 
         if (activeRef.current === idx) return;
         adoptingRef.current = true;
         setActive(idx);
-    }, [dpValue, activeDp, activeDpBase, editMode, children.length, wrap]);
+    }, [dpValue, dpTs, dpAck, activeDp, activeDpBase, editMode, children.length, wrap]);
 
     // Slide → DP. Hooked to `active` rather than to goTo(), so every route that
     // moves the panel is covered: swipe, arrows, dots, autoplay, loop-wrap and
@@ -191,8 +223,10 @@ export function PanelsWidget({ config, editMode, onConfigChange }: WidgetProps) 
         prevActiveRef.current = active;
         if (adoptingRef.current) {
             adoptingRef.current = false; // this change came FROM the DP
+            ownMoveRef.current = Date.now() - lastTouchRef.current < OWN_TOUCH_WINDOW;
             return;
         }
+        ownMoveRef.current = true;
         if (!activeDp || !activeDpWrite || editMode) return;
         if (isScreenshotMode()) return; // the screenshot harness must not write
         setDpValue(active + activeDpBase);
@@ -218,6 +252,36 @@ export function PanelsWidget({ config, editMode, onConfigChange }: WidgetProps) 
         const iv = setInterval(() => nextRef.current(), autoplayInterval * 1000);
         return () => clearInterval(iv);
     }, [autoplay, autoplayInterval, editMode, interacting, children.length]);
+
+    // ── Return home after inactivity ─────────────────────────────────────────
+    // Counted from the last touch, not from `interacting`: a tap leaves the
+    // emulated hover (and a tapped control its focus) behind on touch devices, so
+    // that flag would block the return for good. Touches inside an embedded page
+    // stay invisible here.
+    const lastActivityRef = useRef(0);
+    const noteActivity = () => {
+        lastActivityRef.current = Date.now();
+    };
+    const homeIndex = Math.max(0, Math.min(children.length - 1, Math.round(homeSlide) - 1));
+    useEffect(() => {
+        if (!homeReturn || editMode || children.length < 2 || active === homeIndex) return;
+        lastActivityRef.current = Date.now(); // reaching a slide is activity as well
+        let timer = 0;
+        const check = () => {
+            const left = lastActivityRef.current + homeReturnDelay * 1000 - Date.now();
+            if (left > 0 || pendingDragRef.current) {
+                timer = window.setTimeout(check, Math.max(left, 250));
+                return;
+            }
+            if (!ownMoveRef.current) {
+                adoptingRef.current = true; // return on this device only, see ownMoveRef
+                leftDpTsRef.current = dpTsRef.current;
+            }
+            setActive(homeIndex);
+        };
+        timer = window.setTimeout(check, homeReturnDelay * 1000);
+        return () => clearTimeout(timer);
+    }, [homeReturn, homeReturnDelay, homeIndex, active, editMode, children.length]);
 
     // ── Navigation ───────────────────────────────────────────────────────────
     // Seamless loop needs the edge clones and px-based transform math, so it is
@@ -434,7 +498,7 @@ export function PanelsWidget({ config, editMode, onConfigChange }: WidgetProps) 
     const renderSlide = (child: WidgetConfig, key: string) => (
         <div
             key={key}
-            className="relative shrink-0 p-1"
+            className={`relative shrink-0 p-1${swipeEdges && !editMode && children.length > 1 ? ' aura-swipe-edges-on' : ''}`}
             style={{
                 width: viewportW || `${100 / Math.max(1, children.length)}%`,
                 // Layout containment: a child widget resizing/ticking
@@ -485,6 +549,10 @@ export function PanelsWidget({ config, editMode, onConfigChange }: WidgetProps) 
                 // when it moves between two controls inside it.
                 if (!e.currentTarget.contains(e.relatedTarget as Node)) setFocusedWithin(false);
             }}
+            onPointerDownCapture={noteActivity}
+            onPointerMoveCapture={noteActivity}
+            onKeyDownCapture={noteActivity}
+            onWheelCapture={noteActivity}
             {...dragHandlers}
         >
             {dragOver && (

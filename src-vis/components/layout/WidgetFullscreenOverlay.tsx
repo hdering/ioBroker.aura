@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import type { WidgetConfig } from '../../types';
 import { useDashboardStore } from '../../store/dashboardStore';
@@ -127,7 +128,15 @@ export function WidgetFullscreenOverlay({ target, onClose }: { target: WidgetFul
         };
     }, [live, fromGroup, target.snapshot, box.w, box.h, cellSize, gridGap]);
 
-    return (
+    // Rendered into the page root, not where the Dashboard sits (#1114). A layout,
+    // section or tab background image gives the content container isolation: isolate,
+    // and inside that stacking context z-[900] stays below the tab bar (z-20), which
+    // lives outside it. The page root still carries the layout's scoped theme rule,
+    // the font scale and the aura-page / aura-<tab> classes that custom CSS keys on,
+    // so the overlay looks the same as before. The admin editor has no page root:
+    // there it stays inline, where nothing isolates it.
+    const pageRoot = document.querySelector('.aura-page[data-aura-app="frontend"]');
+    const overlay = (
         <div
             className="fixed inset-0 z-[900] flex flex-col aura-widget-fullscreen"
             style={{ background: 'var(--app-bg)', padding: OVERLAY_PAD, paddingTop: OVERLAY_PAD_TOP }}
@@ -165,4 +174,5 @@ export function WidgetFullscreenOverlay({ target, onClose }: { target: WidgetFul
             </button>
         </div>
     );
+    return pageRoot ? createPortal(overlay, pageRoot) : overlay;
 }

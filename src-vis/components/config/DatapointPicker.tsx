@@ -42,6 +42,11 @@ interface DatapointPickerProps {
     allowedTypes?: string[];
     /** Only offer datapoints this returns true for (e.g. a widget's allow-list). */
     idFilter?: (id: string) => boolean;
+    /**
+     * A preset filter the user can switch off (e.g. "power only"): on when the picker
+     * opens, a chip in the filter bar turns it off for datapoints it misses.
+     */
+    presetFilter?: { label: string; test: (dp: DatapointEntry) => boolean };
     /** Which modes to offer: ['dp'] = DP only (default), ['files'] = files only, ['dp','files'] = both */
     modes?: ('dp' | 'files')[];
     defaultMode?: 'dp' | 'files';
@@ -347,6 +352,7 @@ function DpModeBody({
     loading,
     loaded,
     datapoints,
+    preset,
 }: {
     currentValue: string;
     onSelect: (id: string, unit?: string, name?: string, role?: string, dpType?: string) => void;
@@ -357,6 +363,7 @@ function DpModeBody({
     loading: boolean;
     loaded: boolean;
     datapoints: DatapointEntry[];
+    preset?: { label: string; on: boolean; toggle: () => void };
 }) {
     const t = useT();
     const [search, setSearch] = useState(() => currentValue ?? '');
@@ -446,22 +453,38 @@ function DpModeBody({
     const typeFilter = pick(typeSel, types);
     const unitFilter = pick(unitSel, units);
 
-    const filtered = useMemo(() => {
-        let list = base;
-        if (allowedTypes?.length) list = list.filter((dp) => dp.type != null && allowedTypes.includes(dp.type));
-        if (adapter) list = list.filter((dp) => dp.id.startsWith(`${adapter}.`));
-        if (room) list = list.filter((dp) => dp.rooms.includes(room));
-        if (func) list = list.filter((dp) => dp.funcs.includes(func));
-        if (role) list = list.filter((dp) => dp.role === role);
-        if (typeFilter) list = list.filter((dp) => dp.type === typeFilter);
-        if (unitFilter) list = list.filter((dp) => dp.unit === unitFilter);
-        if (historyFilter) list = list.filter((dp) => dp.logging.length > 0);
-        if (search.trim()) {
-            const q = search.toLowerCase();
-            list = list.filter((dp) => dp.id.toLowerCase().includes(q) || dp.name.toLowerCase().includes(q));
-        }
-        return list;
-    }, [base, search, adapter, room, func, role, typeFilter, unitFilter, historyFilter, allowedTypes]);
+    const applyFilters = useCallback(
+        (source: DatapointEntry[]) => {
+            let list = source;
+            if (allowedTypes?.length) list = list.filter((dp) => dp.type != null && allowedTypes.includes(dp.type));
+            if (adapter) list = list.filter((dp) => dp.id.startsWith(`${adapter}.`));
+            if (room) list = list.filter((dp) => dp.rooms.includes(room));
+            if (func) list = list.filter((dp) => dp.funcs.includes(func));
+            if (role) list = list.filter((dp) => dp.role === role);
+            if (typeFilter) list = list.filter((dp) => dp.type === typeFilter);
+            if (unitFilter) list = list.filter((dp) => dp.unit === unitFilter);
+            if (historyFilter) list = list.filter((dp) => dp.logging.length > 0);
+            if (search.trim()) {
+                const q = search.toLowerCase();
+                list = list.filter((dp) => dp.id.toLowerCase().includes(q) || dp.name.toLowerCase().includes(q));
+            }
+            return list;
+        },
+        [search, adapter, room, func, role, typeFilter, unitFilter, historyFilter, allowedTypes],
+    );
+
+    const filtered = useMemo(() => applyFilters(base), [applyFilters, base]);
+
+    // A search that only matches states of inactive instances (adapter disabled, or the
+    // instance object not marked enabled) would just say "no results" and leave the user
+    // guessing. Count those hits and name the instances so the empty list explains itself.
+    const inactiveHits = useMemo(() => {
+        if (showInactive || !search.trim()) return null;
+        const hits = applyFilters(datapoints.filter((dp) => dp.active === false));
+        if (hits.length === 0) return null;
+        const instances = Array.from(new Set(hits.map((dp) => dp.id.split('.').slice(0, 2).join('.')))).sort();
+        return { count: hits.length, instances };
+    }, [showInactive, search, applyFilters, datapoints]);
 
     const shown = useMemo(() => filtered.slice(0, MAX_DISPLAY), [filtered]);
 
@@ -591,7 +614,8 @@ function DpModeBody({
         allowedTypes?.length === 1 ||
         units.length > 1 ||
         hasHistory ||
-        hasInactive;
+        hasInactive ||
+        !!preset;
 
     return (
         <div className="flex flex-col flex-1 min-h-0">
@@ -771,6 +795,22 @@ function DpModeBody({
                                 ))}
                             </select>
                         )}
+                        {preset && (
+                            <button
+                                onClick={preset.toggle}
+                                aria-pressed={preset.on}
+                                className="aura-dp-preset rounded-lg px-3 py-1.5 text-xs shrink-0 transition-colors"
+                                style={{
+                                    background: preset.on
+                                        ? 'color-mix(in srgb, var(--accent) 13%, transparent)'
+                                        : 'var(--app-bg)',
+                                    color: preset.on ? 'var(--accent)' : 'var(--text-secondary)',
+                                    border: `1px solid ${preset.on ? 'var(--accent)' : 'var(--app-border)'}`,
+                                }}
+                            >
+                                {preset.label}
+                            </button>
+                        )}
                         {hasHistory && (
                             <button
                                 onClick={() => setHistoryFilter((v) => !v)}
@@ -922,10 +962,32 @@ function DpModeBody({
                         </p>
                     </div>
                 ) : (view === 'tree' ? treeRows.length === 0 : shown.length === 0) ? (
-                    <div className="flex items-center justify-center py-12">
+                    <div className="flex flex-col items-center justify-center py-12 gap-3 px-6 text-center">
                         <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
                             {t('dp.picker.noResults')}
                         </p>
+                        {inactiveHits && (
+                            <div className="flex flex-col items-center gap-2" data-testid="dp-picker-inactive-hits">
+                                <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+                                    {t('dp.picker.inactiveHits', {
+                                        count: inactiveHits.count,
+                                        instances: inactiveHits.instances.join(', '),
+                                    })}
+                                </p>
+                                <button
+                                    type="button"
+                                    onClick={() => setShowInactive(true)}
+                                    className="px-3 py-1.5 rounded-lg text-xs font-medium hover:opacity-80"
+                                    style={{
+                                        background: '#f59e0b22',
+                                        color: '#f59e0b',
+                                        border: '1px solid #f59e0b',
+                                    }}
+                                >
+                                    {t('dp.picker.showInactive')}
+                                </button>
+                            </div>
+                        )}
                     </div>
                 ) : view === 'tree' ? (
                     <>
@@ -1513,6 +1575,7 @@ export function DatapointPicker({
     onMultiSelect,
     allowedTypes,
     idFilter,
+    presetFilter,
     modes = ['dp'],
     defaultMode,
     acceptMime,
@@ -1521,10 +1584,12 @@ export function DatapointPicker({
     const t = useT();
     const themeVars = usePortalThemeVars();
     const { datapoints: allDatapoints, loading, loaded, load } = useDatapointList();
-    const datapoints = useMemo(
-        () => (idFilter ? allDatapoints.filter((dp) => idFilter(dp.id)) : allDatapoints),
-        [allDatapoints, idFilter],
-    );
+    const [presetOn, setPresetOn] = useState(true);
+    const datapoints = useMemo(() => {
+        let list = idFilter ? allDatapoints.filter((dp) => idFilter(dp.id)) : allDatapoints;
+        if (presetFilter && presetOn) list = list.filter(presetFilter.test);
+        return list;
+    }, [allDatapoints, idFilter, presetFilter, presetOn]);
 
     // The picker is always the topmost layer, so Escape closes it — and nothing
     // else. Without the shared stack the dialog underneath closed instead.
@@ -1703,6 +1768,11 @@ export function DatapointPicker({
                         loading={loading}
                         loaded={loaded}
                         datapoints={datapoints}
+                        preset={
+                            presetFilter
+                                ? { label: presetFilter.label, on: presetOn, toggle: () => setPresetOn((v) => !v) }
+                                : undefined
+                        }
                     />
                 ) : (
                     <FileModeBody

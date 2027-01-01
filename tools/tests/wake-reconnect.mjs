@@ -127,16 +127,16 @@ quiet(() => a.fireConnect());
 await wait(10);
 check('connect: first request is getObject system.config', a.sent[0]?.ev === 'getObject');
 
-// ── 2. long absence, dead socket: reconnect after ~3 s ───────────────────────
+// ── 2. long absence, dead socket: reconnect after ~1.5 s ─────────────────────
 clockOffset += 2 * 60 * 1000; // past the grace period of a fresh connection
 a.answers = false; // iOS cut the socket, socket.io still says "connected"
 setVisible(false);
 clockOffset += 10 * 60 * 1000;
 setVisible(true);
-await wait(2500);
+await wait(1200);
 check('long absence: no new socket before the short probe timeout', sockets.length === 1);
-await wait(900);
-check('long absence: dead socket replaced after ~3 s', sockets.length === 2, `sockets=${sockets.length}`);
+await wait(600);
+check('long absence: dead socket replaced after ~1.5 s', sockets.length === 2, `sockets=${sockets.length}`);
 check('long absence: old socket destroyed', a.destroyed);
 
 const b = sockets[1];
@@ -173,7 +173,7 @@ check('short absence: no bounce after 3 s (15 s probe stays)', sockets.length ==
 clockOffset += 10 * 1000; // past the 5 s dedupe
 doc.dispatchEvent(new Event('resume'));
 await wait(3400);
-check('resume: dead socket replaced after ~3 s', sockets.length === 3, `sockets=${sockets.length}`);
+check('resume: dead socket replaced after ~1.5 s', sockets.length === 3, `sockets=${sockets.length}`);
 
 // ── 6. weather cache ──────────────────────────────────────────────────────────
 {

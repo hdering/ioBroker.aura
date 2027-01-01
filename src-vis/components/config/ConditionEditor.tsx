@@ -48,7 +48,7 @@ import {
 
 // ── Constants ─────────────────────────────────────────────────────────────────
 
-const OPERATORS: { value: ConditionOperator; label: () => string; noValue?: boolean }[] = [
+const OPERATORS: { value: ConditionOperator; label: () => string; noValue?: boolean; minutes?: boolean }[] = [
     { value: '==', label: () => t('cond.equal') },
     { value: '!=', label: () => t('cond.notEqual') },
     { value: '>', label: () => t('cond.greater') },
@@ -63,6 +63,9 @@ const OPERATORS: { value: ConditionOperator; label: () => string; noValue?: bool
     // Transition, not a state — only the widget-condition path tracks which
     // datapoint just delivered a value, so it stays out of cell/badge clauses.
     { value: 'changed', label: () => t('cond.changed'), noValue: true },
+    // Time since the last change, in minutes — only timer events evaluate it (#1134).
+    { value: 'unchangedFor', label: () => t('cond.unchangedFor'), minutes: true },
+    { value: 'changedWithin', label: () => t('cond.changedWithin'), minutes: true },
 ];
 
 const CHANGED_ONLY = new Set<ConditionOperator>(['changed']);
@@ -203,6 +206,7 @@ export function ClauseRow({
     ownToken,
     sourceCtx,
     allowChanged,
+    allowAge,
 }: {
     clause: ConditionClause;
     isFirst: boolean;
@@ -223,6 +227,8 @@ export function ClauseRow({
     sourceCtx?: DpSourceCtx;
     /** Offer the 'changed' operator. Only widget conditions evaluate it (issue #537). */
     allowChanged?: boolean;
+    /** Offer 'unchangedFor' / 'changedWithin'. Only timer events evaluate them (#1134). */
+    allowAge?: boolean;
 }) {
     // In a widget/badge clause '{dp}' and an empty field are the same thing, so only
     // the empty field is offered. Cell clauses (ownToken set) keep the token — there
@@ -235,7 +241,7 @@ export function ClauseRow({
     // A clause that already uses a gated operator keeps it listed — otherwise the
     // select would render a value it has no option for and silently reset it.
     const operators = OPERATORS.filter(
-        (o) => allowChanged || !CHANGED_ONLY.has(o.value) || o.value === clause.operator,
+        (o) => (o.minutes ? allowAge : allowChanged || !CHANGED_ONLY.has(o.value)) || o.value === clause.operator,
     );
     const isDpValue = clause.valueType === 'datapoint';
     const isOwn = !!ownToken && clause.datapoint === ownToken;
@@ -376,7 +382,8 @@ export function ClauseRow({
                     value={clause.operator}
                     onChange={(e) => onChange({ ...clause, operator: e.target.value as ConditionOperator, value: '' })}
                     className={`${cls} shrink-0`}
-                    style={{ ...inputStyle, width: '112px' }}
+                    style={{ ...inputStyle, width: allowAge ? '168px' : '112px' }}
+                    data-testid="clause-operator"
                 >
                     {operators.map((o) => (
                         <option key={o.value} value={o.value}>
@@ -407,10 +414,19 @@ export function ClauseRow({
                             type="text"
                             value={clause.value}
                             onChange={(e) => onChange({ ...clause, value: e.target.value })}
-                            placeholder={isDpValue ? t('cond.datapointId') : t('cond.value')}
+                            inputMode={op?.minutes && !isDpValue ? 'decimal' : undefined}
+                            placeholder={isDpValue ? t('cond.datapointId') : op?.minutes ? '10' : t('cond.value')}
                             className={`${cls} flex-1 min-w-0 ${isDpValue ? 'font-mono' : ''}`}
                             style={inputStyle}
                         />
+                        {op?.minutes && (
+                            <span
+                                className="text-[11px] shrink-0 self-center pl-1"
+                                style={{ color: 'var(--text-secondary)' }}
+                            >
+                                {t('timer.min')}
+                            </span>
+                        )}
                         {isDpValue && (
                             <button
                                 onClick={() => setShowValuePicker(true)}
@@ -509,6 +525,7 @@ export function ClauseList({
     ownToken,
     sourceCtx,
     allowChanged,
+    allowAge,
     addLabel,
     makeClause = newClause,
 }: {
@@ -519,6 +536,8 @@ export function ClauseList({
     ownToken?: string;
     sourceCtx?: DpSourceCtx;
     allowChanged?: boolean;
+    /** Offer the time since the last change (timer events only, #1134). */
+    allowAge?: boolean;
     addLabel?: string;
     /** Element rules seed a new clause with the own-DP token; everyone else takes a blank one. */
     makeClause?: () => ConditionClause;
@@ -593,6 +612,7 @@ export function ClauseList({
                             ownToken={ownToken}
                             sourceCtx={sourceCtx}
                             allowChanged={allowChanged}
+                            allowAge={allowAge}
                         />
                     );
                 })}

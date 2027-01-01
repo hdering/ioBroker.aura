@@ -37,6 +37,7 @@ export interface RowPopupOptions {
     rowPopupHeight?: number;
     /** Popup covers the whole screen; rowPopupWidth/rowPopupHeight are ignored. */
     rowPopupFullscreen?: boolean;
+    rowPopupHideClose?: boolean;
     rowPopupAutoCloseSec?: number;
     rowPopupAutoCloseCountdown?: PopupCountdownPosition; // corner of the auto-close countdown; undefined = inherit view/global
     /** Popup transparency / backdrop dim in percent; undefined = inherit view/global. */

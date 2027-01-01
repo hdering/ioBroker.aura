@@ -77,6 +77,7 @@ let loadCount = 0;
 async function session({
     ua = UA_EDGE_140,
     search = '',
+    hash = '',
     storage = new Map(),
     cookies = new Map(),
     width = 1920,
@@ -119,10 +120,33 @@ async function session({
         writable: true,
     });
     globalThis.screen = { width, height, colorDepth: 24 };
-    globalThis.window = { location: { protocol: 'http:', hostname: 'iobroker', origin: 'http://iobroker', search } };
+    const listeners = {};
+    const nav = { url: null, reloads: 0, fire: (type) => listeners[type]?.() };
+    const location = {
+        protocol: 'http:',
+        hostname: 'iobroker',
+        origin: 'http://iobroker',
+        pathname: '/aura/',
+        search,
+        hash,
+        reload: () => nav.reloads++,
+    };
+    nav.location = location;
+    globalThis.window = {
+        location,
+        addEventListener: (type, fn) => (listeners[type] = fn),
+        history: {
+            state: null,
+            replaceState: (_s, _t, url) => {
+                nav.url = url;
+                const u = new URL(url, 'http://iobroker');
+                Object.assign(location, { search: u.search, hash: u.hash });
+            },
+        },
+    };
     const mod = await import(`${pathToFileURL(bundle).href}?boot=${++loadCount}`);
     // Captured now: the next session replaces the globals this reads from.
-    return { store: mod.useConnectionStore, mod, storage, cookies, legacyId: mod.legacyFingerprintId() };
+    return { nav, store: mod.useConnectionStore, mod, storage, cookies, legacyId: mod.legacyFingerprintId() };
 }
 
 // ── 1. A browser update must not change the id ───────────────────────────────
@@ -191,6 +215,35 @@ async function session({
         'pinning under a URL id persists',
         String(kioskReload.storage.get('aura-connection') ?? '').includes('kueche'),
     );
+}
+
+// ── 4a. The parameter behind the # — a link to a tab or section (#1136) ──────
+{
+    const s = await session({ hash: '#/view/tablet/?client=Wohnzimmer' });
+    eq('a parameter behind the # sets the id', s.store.getState().clientId, 'wohnzimmer');
+    eq('…and moves in front of it, route kept', s.nav.url, '/aura/?client=wohnzimmer#/view/tablet/');
+    check(
+        '…and is not persisted either',
+        !String(s.storage.get('aura-connection') ?? '').includes('wohnzimmer') &&
+            !String(s.cookies.get('aura-device') ?? '').includes('wohnzimmer'),
+    );
+
+    const mixed = await session({ search: '?diag=1&client=alt', hash: '#/admin/design?tab=theme&client=neu' });
+    eq('the one behind the # wins', mixed.store.getState().clientId, 'neu');
+    eq('other parameters stay', mixed.nav.url, '/aura/?diag=1&client=neu#/admin/design?tab=theme');
+
+    const plain = await session({ search: '?client=flur', hash: '#/admin/design?tab=theme' });
+    eq('a hash query without client leaves the URL alone', plain.nav.url, null);
+    eq('…and the id in front of the # applies', plain.store.getState().clientId, 'flur');
+
+    // The link opened in a page that is already running: only the hash changes.
+    plain.nav.location.hash = '#/view/tablet?client=flur';
+    plain.nav.fire('hashchange');
+    eq('the same id in an open page needs no reload', plain.nav.reloads, 0);
+    plain.nav.location.hash = '#/view/tablet?client=kueche';
+    plain.nav.fire('hashchange');
+    eq('another id in an open page reloads once', plain.nav.reloads, 1);
+    eq('…with the id in the reloaded URL', plain.nav.url, '/aura/?client=kueche#/view/tablet');
 }
 
 // ── 4b. Identical devices: a stable token per browser, and a way off the shared id (#844)

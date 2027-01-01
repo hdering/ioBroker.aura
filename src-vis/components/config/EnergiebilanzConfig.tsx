@@ -288,6 +288,27 @@ function EntryRow({
                                 ))}
                             </select>
                         </div>
+                        {entry.aggregate !== 'consumption' && entry.aggregate !== 'delta' && (
+                            <div>
+                                <label className="text-[9px] block mb-0.5" style={{ color: 'var(--text-secondary)' }}>
+                                    {t('cfg.energy.signPart')}
+                                </label>
+                                <select
+                                    value={entry.signPart ?? ''}
+                                    onChange={(e) =>
+                                        onUpdate({
+                                            signPart: (e.target.value || undefined) as EnergyEntry['signPart'],
+                                        })
+                                    }
+                                    className={inputCls}
+                                    style={inputStyle}
+                                >
+                                    <option value="">{t('cfg.energy.signPartAll')}</option>
+                                    <option value="positive">{t('cfg.energy.signPartPositive')}</option>
+                                    <option value="negative">{t('cfg.energy.signPartNegative')}</option>
+                                </select>
+                            </div>
+                        )}
                     </div>
                     {entry.aggregate === 'consumption' && (
                         <p className="text-[9px] leading-snug" style={{ color: 'var(--text-secondary)' }}>

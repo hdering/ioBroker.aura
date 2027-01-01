@@ -20,7 +20,7 @@ const bundle = join(cache, `aura-icon-inventory-${process.pid}.mjs`);
 await build({
     stdin: {
         contents: [
-            "export { collectIconIds, collectLayoutIconIds } from './src-vis/utils/iconInventory.ts';",
+            "export { collectIconIds, collectLayoutIconIds, collectIconUses, countIconUses } from './src-vis/utils/iconInventory.ts';",
             "export { isIconifyId, lucidePascalToIconify } from './src-vis/utils/iconId.ts';",
         ].join('\n'),
         resolveDir: process.cwd(),
@@ -32,9 +32,8 @@ await build({
     outfile: bundle,
     logLevel: 'warning',
 });
-const { collectIconIds, collectLayoutIconIds, isIconifyId, lucidePascalToIconify } = await import(
-    pathToFileURL(bundle).href
-);
+const { collectIconIds, collectLayoutIconIds, collectIconUses, countIconUses, isIconifyId, lucidePascalToIconify } =
+    await import(pathToFileURL(bundle).href);
 rmSync(bundle, { force: true });
 
 let failed = 0;
@@ -153,7 +152,13 @@ for (const [pascal, id] of [
                                 gridPos: { x: 0, y: 0, w: 2, h: 2 },
                                 options: { icon: 'mdi:ceiling-light' },
                             },
-                            { id: 'g1', type: 'group', gridPos: { x: 0, y: 2, w: 4, h: 4 }, options: {} },
+                            {
+                                id: 'g1',
+                                type: 'group',
+                                title: 'Group',
+                                gridPos: { x: 0, y: 2, w: 4, h: 4 },
+                                options: { defId: 'gd-1' },
+                            },
                         ],
                     },
                     { id: 't2', name: 'Hidden', slug: 'hidden', hidden: true, icon: 'mdi:weather-sunset', widgets: [] },
@@ -170,7 +175,12 @@ for (const [pascal, id] of [
         { id: 'p1', name: 'Popup', widgets: [{ id: 'pw', type: 'universal', options: { icon: 'mdi:popup-icon' } }] },
     ];
     const groupDefs = {
-        g1: [{ id: 'c1', type: 'switch', options: { icon: 'mdi:group-child' } }],
+        // Children are stored under the group's defId, not its widget id (#1150).
+        'gd-1': [
+            { id: 'c1', type: 'switch', title: 'Child', options: { icon: 'mdi:group-child' } },
+            { id: 'g2', type: 'group', options: { defId: 'gd-2' } },
+        ],
+        'gd-2': [{ id: 'c3', type: 'switch', options: { icon: 'mdi:nested-child', badge: 'iob:aura/own.svg' } }],
         'other-layout-group': [{ id: 'c2', type: 'switch', options: { icon: 'mdi:foreign-child' } }],
     };
 
@@ -186,8 +196,43 @@ for (const [pascal, id] of [
     has('layout: global header item', set, 'mdi:thermometer');
     has('layout: popup view widget', set, 'mdi:popup-icon');
     has('layout: children of a group on this layout', set, 'mdi:group-child');
+    has('layout: children of a nested group', set, 'mdi:nested-child');
+    lacks('layout: adapter icon files are not preloaded', set, 'iob:aura/own.svg');
     lacks("layout: children of another layout's group stay out", set, 'mdi:foreign-child');
     check('layout: sorted, no duplicates', JSON.stringify(ids) === JSON.stringify([...new Set(ids)].sort()));
+
+    // ── 4. where an icon is used (#1150) ──────────────────────────────────────
+    const uses = collectIconUses({ layouts: [layout], frontend, popupViews, groupDefs });
+    const missingUse = ids.filter((id) => !uses.get(id)?.length);
+    check('uses: every inventory id has a place', missingUse.length === 0, missingUse.join(', '));
+    const first = (id) => uses.get(id)?.[0] ?? {};
+    check(
+        'uses: widget links into the editor',
+        first('mdi:ceiling-light').route === '/admin/editor?layout=l1&tab=t1&focus=w1',
+    );
+    check(
+        'uses: group child names itself, links to its group',
+        first('mdi:group-child').name === 'Child' && first('mdi:group-child').route.endsWith('focus=g1'),
+    );
+    check('uses: tab', first('mdi:weather-sunset').kind === 'tab' && first('mdi:weather-sunset').name === 'Hidden');
+    check('uses: section', first('lucide:sofa').kind === 'section');
+    check('uses: layout', first('mdi:tablet').kind === 'layout');
+    check('uses: menu of the layout', first('lucide:info').route === '/admin/design?ctx=l1&tab=menu');
+    check('uses: global tab bar', first('lucide:clock').route === '/admin/design?ctx=global&tab=tabbar');
+    check('uses: global header', first('mdi:thermometer').kind === 'header');
+    check('uses: popup widget', first('mdi:popup-icon').route === '/admin/popups/p1?focus=pw');
+
+    const twice = [
+        ...popupViews,
+        { id: 'p2', name: 'P2', widgets: [{ id: 'x', type: 'universal', options: { icon: 'mdi:popup-icon' } }] },
+    ];
+    const counts = countIconUses({ layouts: [layout], frontend, popupViews: twice, groupDefs });
+    check('count: most used first', [...counts][0].join() === 'mdi:popup-icon,2', JSON.stringify([...counts][0]));
+    check('count: adapter icon files included', counts.get('iob:aura/own.svg') === 1);
+    check(
+        'uses: two places for one icon',
+        collectIconUses({ layouts: [layout], popupViews: twice }).get('mdi:popup-icon')?.length === 2,
+    );
 
     const bare = collectLayoutIconIds({ layout: null, frontend: null, popupViews: null, groupDefs: null });
     check('layout: nothing in → empty list', Array.isArray(bare) && bare.length === 0);

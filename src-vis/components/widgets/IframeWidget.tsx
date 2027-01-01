@@ -18,6 +18,7 @@ import {
     writeDeviceZoom,
 } from '../../utils/iframeZoom';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
+import { SwipeEdges } from '../common/SwipeEdges';
 import { auraUrl } from '../../utils/basePath';
 import { useViewVisible } from '../../contexts/ViewVisibleContext';
 import { useInWidgetFullscreen } from '../../contexts/WidgetFullscreenContext';
@@ -256,6 +257,7 @@ export function IframeWidget({ config, onNeedsActionButton }: WidgetProps) {
                         data-iframe-blocker=""
                     />
                 )}
+                {interactionMode !== 'action' && <SwipeEdges />}
                 {(zoomControls || soundControl) && (
                     <div className="nodrag absolute bottom-1.5 right-1.5 z-[2] flex items-center gap-1.5">
                         {/* Sound (#855) – only a page of Aura's own origin can be reached */}

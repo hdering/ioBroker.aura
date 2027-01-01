@@ -10,7 +10,7 @@ import { historyAttached } from './editHistory';
 import { useDashboardStore } from './dashboardStore';
 import { usePopupConfigStore } from './popupConfigStore';
 import type { WidgetConfig } from '../types';
-import { hostsGroupDef } from '../utils/groupTypes';
+import { collectDefIds, orphanGroupDefIds } from '../utils/groupTypes';
 
 export interface GroupDefsState {
     defs: Record<string, WidgetConfig[]>;
@@ -98,19 +98,6 @@ export function newGroupDefId(): string {
 // cloneGroupDef / widget copying live in utils/widgetCopy.ts — copies need fresh
 // widget ids too, and that pass has to know the whole copied set (#606).
 
-/** Collect all defIds reachable from a widget list (recursively follows nested groups). */
-function collectDefIds(widgets: WidgetConfig[], defs: Record<string, WidgetConfig[]>, out: Set<string>): void {
-    for (const w of widgets) {
-        if (hostsGroupDef(w)) {
-            const defId = w.options.defId as string;
-            if (!out.has(defId)) {
-                out.add(defId);
-                if (defs[defId]) collectDefIds(defs[defId], defs, out);
-            }
-        }
-    }
-}
-
 /** Remove all group defs no longer referenced by any widget — across every
  *  dashboard tab AND popup view (both can host group/panels widgets, so popup-
  *  only defs must not be GC'd as orphans). Walks nested group defs recursively.
@@ -124,25 +111,8 @@ export function gcGroupDefs(): void {
 
 function gcGroupDefsInner(): void {
     const { defs, removeDef } = useGroupDefsStore.getState();
-    if (Object.keys(defs).length === 0) return;
-
-    const layouts = useDashboardStore.getState().layouts;
-    const views = usePopupConfigStore.getState().views;
-    // Safety net: if neither store has loaded yet, every def would look orphaned.
-    // Never GC against an empty host set while defs exist — that would erase them.
-    if (layouts.length === 0 && views.length === 0) return;
-
-    const referenced = new Set<string>();
-    for (const l of layouts) {
-        for (const sec of l.sections) {
-            for (const tab of sec.tabs) collectDefIds(tab.widgets, defs, referenced);
-        }
-    }
-    for (const v of views) collectDefIds(v.widgets, defs, referenced);
-
-    for (const defId of Object.keys(defs)) {
-        if (!referenced.has(defId)) removeDef(defId);
-    }
+    const orphans = orphanGroupDefIds(defs, useDashboardStore.getState().layouts, usePopupConfigStore.getState().views);
+    for (const defId of orphans) removeDef(defId);
 }
 
 // Tidy orphaned defs right before every save so they don't pile up over time.

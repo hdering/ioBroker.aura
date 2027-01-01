@@ -4,6 +4,7 @@
 //   * HmIP-DLD — LOCK_STATE read, LOCK_TARGET_LEVEL 0/1/2 write, battery in channel 0
 //   * HM-Sec-Key Keymatic — STATE (switch.lock, read+write), OPEN, DIRECTION, ERROR
 //   * nuki-local — status.lockState 0…255, one button per action under commands.*
+//   * nuki-extended — state.lockState 0…255, _ACTION 1/2/3, doorState only when a sensor reports
 //   * NukiHub over MQTT — lock/state and lock/action as text
 // Plus: a lock in a shared alias folder must not borrow a neighbour's battery.
 //
@@ -118,6 +119,7 @@ eq('matter from ACTUAL', L.detectLockDps(`${M}.ACTUAL`, matter), {
     lockCommandDp: `${M}.SET`,
     cmdOpenDp: `${M}.OPEN`,
     batteryDp: 'matter.0.controller.7.PowerSource-2.BATTERY',
+    batteryMode: 'percent',
 });
 eq('matter from SET reads ACTUAL', L.detectLockDps(`${M}.SET`, matter), {
     lockPreset: 'typedetector',
@@ -125,6 +127,7 @@ eq('matter from SET reads ACTUAL', L.detectLockDps(`${M}.SET`, matter), {
     lockCommandDp: `${M}.SET`,
     cmdOpenDp: `${M}.OPEN`,
     batteryDp: 'matter.0.controller.7.PowerSource-2.BATTERY',
+    batteryMode: 'percent',
 });
 
 const HD = 'hm-rpc.1.002A0000000000';
@@ -145,7 +148,9 @@ eq('hmip', L.detectLockDps(`${HD}.1.LOCK_STATE`, hmip), {
     movingDp: `${HD}.1.ACTIVITY_STATE`,
     movingValues: '1,2',
     errorDp: `${HD}.0.ERROR_JAMMED`,
-    batteryDp: `${HD}.0.LOW_BAT`,
+    batteryDp: `${HD}.0.OPERATING_VOLTAGE`,
+    batteryMode: 'voltage',
+    batteryLowVoltage: 3.6,
     unreachDp: `${HD}.0.UNREACH`,
 });
 
@@ -196,8 +201,109 @@ eq('nuki-local', L.detectLockDps(`${N}.status.lockState`, nuki), {
     lastUserDp: `${N}.activity.lastUser`,
     lastTimeDp: `${N}.activity.lastDate`,
     batteryDp: `${N}.battery.percent`,
+    batteryMode: 'percent',
     windowDp: `${N}.status.doorOpen`,
 });
+
+const lbl = (a) => `<${a}>`;
+const NUKI_ACTIONS = { 0: 'NO_ACTION', 1: 'UNLOCK', 2: 'LOCK', 3: 'UNLATCH', 4: 'LOCK_N_GO' };
+eq('last action 3 → open label', L.lastActionText(3, NUKI_ACTIONS, lbl), '<open>');
+eq('last action 4 → states text', L.lastActionText(4, NUKI_ACTIONS, lbl), 'LOCK_N_GO');
+eq('last action text without states', L.lastActionText('Unlock', null, lbl), '<unlock>');
+eq('last action free text stays', L.lastActionText('Lock ’n’ Go', null, lbl), 'Lock ’n’ Go');
+eq('last action empty', L.lastActionText(null, NUKI_ACTIONS, lbl), '');
+
+const X = 'nuki-extended.0.smartlocks.wohnungstuer';
+const nukiExt = (doorVal) => [
+    e(`${X}._ACTION`, 'value', 'number', true),
+    e(`${X}._ACTION.LOCK`, 'button', 'boolean', true),
+    e(`${X}._ACTION.UNLATCH`, 'button', 'boolean', true),
+    e(`${X}._ACTION.UNLOCK`, 'button', 'boolean', true),
+    e(`${X}.state.batteryCharge`, 'state', 'number', false),
+    e(`${X}.state.batteryCritical`, 'indicator.lowbat', 'boolean', true),
+    { ...e(`${X}.state.doorState`, 'state', 'number', false), val: doorVal },
+    e(`${X}.state.doorsensorBatteryCritical`, 'state', 'boolean', false),
+    e(`${X}.state.keypadBatteryCritical`, 'state', 'boolean', false),
+    e(`${X}.state.lastAction`, 'value', 'number', false),
+    e(`${X}.state.lastStateUpdate`, 'date', 'number', false),
+    e(`${X}.state.lockState`, 'value', 'number', false),
+    e(`${X}.state.locked`, 'sensor.lock', 'boolean', false),
+    e(`${X}.logs`, 'json', 'string', false),
+];
+const nukiExtBase = {
+    lockPreset: 'nuki_extended',
+    lockCommandDp: `${X}._ACTION`,
+    lastActionDp: `${X}.state.lastAction`,
+    lastTimeDp: `${X}.state.lastStateUpdate`,
+    logDp: `${X}.logs`,
+    batteryDp: `${X}.state.batteryCharge`,
+    batteryMode: 'percent',
+};
+eq('nuki-extended scopes include the lock channel', L.lockDetectionScopes(`${X}.state.lockState`, 'channel'), [
+    `${X}.state`,
+    X,
+]);
+eq('nuki-extended without door sensor', L.detectLockDps(`${X}.state.lockState`, nukiExt(0)), nukiExtBase);
+eq('nuki-extended door value unknown', L.detectLockDps(`${X}.state.lockState`, nukiExt(undefined)), nukiExtBase);
+// Key order follows the detection: the door is found with the preset, the battery after.
+const { batteryDp: xb, batteryMode: xm, ...nukiExtHead } = nukiExtBase;
+eq('nuki-extended with door sensor', L.detectLockDps(`${X}.state.lockState`, nukiExt(2)), {
+    ...nukiExtHead,
+    windowDp: `${X}.state.doorState`,
+    windowOpenValues: '3',
+    batteryDp: xb,
+    batteryMode: xm,
+});
+const xo = { lockPreset: 'nuki_extended', lockCommandDp: `${X}._ACTION` };
+eq('nuki-extended unlatch → _ACTION 3', L.lockWriteFor('open', xo, `${X}.state.lockState`), {
+    dp: `${X}._ACTION`,
+    value: 3,
+});
+eq('nuki-extended lock → _ACTION 2', L.lockWriteFor('lock', xo, `${X}.state.lockState`), {
+    dp: `${X}._ACTION`,
+    value: 2,
+});
+eq('nuki-extended 254 = jammed', L.resolveLockState(254, L.lockReadMap(xo)), 'jammed');
+eq('nuki-extended 6 = unlocked', L.resolveLockState(6, L.lockReadMap(xo)), 'unlocked');
+
+// nuki-extended `logs`: the anonymised test run from #1092 (one entry per way).
+const log = [
+    {
+        name: 'User4',
+        accountUserId: 7350918264,
+        action: 3,
+        trigger: 0,
+        state: 0,
+        source: 0,
+        date: '2026-12-11T13:10:46.000Z',
+    },
+    { name: 'User3', action: 3, trigger: 255, state: 0, source: 1, date: '2026-12-11T13:10:57.000Z' },
+    { name: 'User3', action: 3, trigger: 255, state: 0, source: 2, date: '2026-12-11T13:11:05.000Z' },
+    { name: '', action: 2, trigger: 2, state: 0, source: 0, date: '2026-12-11T13:10:18.000Z' },
+    { name: '', action: 1, trigger: 2, state: 0, source: 0, date: '2026-12-11T13:10:24.000Z' },
+    { name: '', action: 2, trigger: 3, state: 0, source: 0, date: '2026-12-10T21:00:01.000Z' },
+    { name: 'Nuki Web ()', action: 2, trigger: 0, state: 0, source: 0, date: '2026-12-10T20:24:17.000Z' },
+    { name: 'Nuki Keypad', action: 2, trigger: 255, state: 0, source: 0, date: '2026-12-10T08:38:09.000Z' },
+    { name: 'Nuki Keypad', action: 3, trigger: 255, state: 225, source: 2, date: '2026-12-06T10:49:46.000Z' },
+    { name: '', action: 252, trigger: 0, state: 0, source: 0, date: '2026-12-10T05:16:30.000Z' },
+];
+const parsed = L.parseLockLog(JSON.stringify(log));
+const brief = (x) => [x.action, x.user, x.via, x.failed ? x.reason : 'ok'].join('|');
+eq('log: newest first, 252 left out', parsed.map(brief), [
+    'open|User3|fingerprint|ok',
+    'open|User3|keypadCode|ok',
+    'open|User4|app|ok',
+    'unlock||button|ok',
+    'lock||button|ok',
+    'lock||auto|ok',
+    'lock|Nuki Web|web|ok',
+    'lock|Nuki Keypad|keypadButton|ok',
+    'open|Nuki Keypad|fingerprint|wrongFingerprint',
+]);
+eq('log: time in ms', parsed[0].time, Date.parse('2026-12-11T13:11:05.000Z'));
+eq('log: array accepted', L.parseLockLog(log, 2).length, 2);
+eq('log: broken JSON', L.parseLockLog('{oops'), []);
+eq('log: not a list', L.parseLockLog('{"a":1}'), []);
 
 const Q = 'mqtt.0.nuki.lock';
 const nukihub = [
@@ -209,6 +315,7 @@ eq('nukihub', L.detectLockDps(`${Q}.state`, nukihub), {
     lockPreset: 'nukihub',
     lockCommandDp: `${Q}.action`,
     batteryDp: `${Q}.battery.level`,
+    batteryMode: 'percent',
 });
 
 // A shared alias folder: the grandparent is a folder of other devices.

@@ -69,10 +69,14 @@ export function ChipsWidget({ config }: WidgetProps) {
 
     const isActive = (chip: ChipItem): boolean => {
         if (!checkDp) return false;
-        const compareTo = chip.activeValue !== undefined ? chip.activeValue : chip.value;
-        if (compareTo === undefined) return false;
-
-        return checkValue == compareTo;
+        // Without an explicit value the chip writes `true`, so that is what it
+        // compares against as well.
+        const compareTo = chip.activeValue ?? chip.value ?? true;
+        if (checkValue == null) return false;
+        if (checkValue == compareTo) return true;
+        // The editor stores comparison values as text: a boolean DP reports
+        // `true`, the chip holds "true", and `true == "true"` is false in JS (#1113).
+        return String(checkValue).trim().toLowerCase() === String(compareTo).trim().toLowerCase();
     };
 
     // Chip height (and with it text, padding, icon) follows the dashboard font scale.

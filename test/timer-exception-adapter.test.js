@@ -25,6 +25,7 @@ const corePath = require.resolve('@iobroker/adapter-core');
 require.cache[corePath] = { id: corePath, filename: corePath, loaded: true, exports: { Adapter: FakeAdapter } };
 
 const createAdapter = require('../main.js');
+const { eventBaseValue } = require('../lib/timerException');
 
 const ALL = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 
@@ -261,6 +262,88 @@ const payload = {
         a._timerState.get('w1').enabled = false;
         await a.onStateChange('aura.0.timers.w1.reapply', { val: true, ack: false });
         assert.deepStrictEqual(writes, []);
+    });
+
+    await test('further targets write their own on/off values, delayed ones too (#1135)', async () => {
+        const { a, writes } = makeAdapter({});
+        const p = {
+            targetDp: 'x.0.on',
+            extraTargetDps: ['x.0.brightness', 'x.0.same', 'x.0.late', 'x.0.onOnly'],
+            extraTargetDelays: [0, 0, 20, 0],
+            extraTargetValues: [{ on: '5', off: '0' }, {}, { on: '7,5', off: 'aus' }, { on: '9' }],
+        };
+        const fire = async (base, override) => {
+            writes.length = 0;
+            await a._writeTarget('w1', p, base, { id: 'e' }, override);
+            await new Promise((r) => setTimeout(r, 80));
+            return Object.fromEntries(writes.map((w) => [w.id.slice(4), w.val]));
+        };
+        assert.deepStrictEqual(await fire('true'), { on: true, brightness: 5, same: true, onOnly: 9, late: 7.5 });
+        const off = { on: false, brightness: 0, same: false, onOnly: false, late: 'aus' };
+        assert.deepStrictEqual(await fire('false'), off);
+        // The end of a range hands in the inverted value.
+        assert.deepStrictEqual(await fire('true', false), off);
+        assert.deepStrictEqual((await fire('21', 0)).brightness, 0);
+        // Own "off" value of the main target: end of a range and off event alike.
+        const th = {
+            targetDp: 'x.0.on',
+            value: '21',
+            offValue: '17',
+            extraTargetDps: ['x.0.b'],
+            extraTargetValues: [{ on: 'true', off: 'false' }],
+        };
+        const thermo = async (base, invert) => {
+            writes.length = 0;
+            await a._writeTarget('w1', th, base, { id: 'e' }, invert ? a._timerWriteValue(th, base, true) : undefined);
+            return writes.map((w) => w.val);
+        };
+        assert.deepStrictEqual(await thermo('21'), [21, true]);
+        assert.deepStrictEqual(await thermo('21', true), [17, false]);
+        assert.deepStrictEqual(await thermo('17'), [17, false]);
+        assert.deepStrictEqual(await thermo('17', true), [21, true]);
+        assert.deepStrictEqual(await thermo('23'), [23, true]);
+        // A timer that switches off: its value is the first column, the opposite the second.
+        assert.strictEqual(a._timerTargetValue({ value: 'false' }, { on: '1', off: '2' }, false), 1);
+        assert.strictEqual(a._timerTargetValue({ value: 'false' }, { on: '1', off: '2' }, true), 2);
+        // Without own values nothing changes.
+        delete p.extraTargetValues;
+        assert.deepStrictEqual((await fire('21')).brightness, 21);
+    });
+
+    await test('a list entry writes its own value to each further target (#1135)', async () => {
+        const { a, writes } = makeAdapter({});
+        const p = {
+            targetDp: 'x.0.on',
+            value: 'true',
+            allowEventValue: true,
+            allowedEventValues: ['true', 'true', 'false'],
+            extraTargetDps: ['', 'x.0.b', 'x.0.c'],
+            extraTargetValues: [{}, { on: '5', off: '0' }, { on: '1', off: '2' }],
+            eventValueChoices: [
+                { id: 'dim', value: 'true', extraValues: ['', '10'] },
+                { id: 'hell', value: 'true', extraValues: ['', '60', '3'] },
+                { id: 'aus', value: 'false' },
+            ],
+        };
+        const fire = async (ev, invert, payload = p) => {
+            writes.length = 0;
+            const base = eventBaseValue(ev, payload);
+            const override = invert ? a._timerWriteValue(payload, base, true) : undefined;
+            await a._writeTarget('w1', payload, base, { id: 'e', ...ev }, override);
+            return writes.map((w) => w.val);
+        };
+        const dim = { value: 'true', valueId: 'dim' };
+        const hell = { value: 'true', valueId: 'hell' };
+        assert.deepStrictEqual(await fire(dim), [true, 10, 1]);
+        assert.deepStrictEqual(await fire(hell), [true, 60, 3]);
+        assert.deepStrictEqual(await fire({ value: 'false', valueId: 'aus' }), [false, 0, 2]);
+        // The end of a range writes the off values.
+        assert.deepStrictEqual(await fire(hell, true), [false, 0, 2]);
+        // No own value, or a deleted entry: the on/off columns.
+        assert.deepStrictEqual(await fire({}), [true, 5, 1]);
+        assert.deepStrictEqual(await fire({ value: 'true', valueId: 'gone' }), [true, 5, 1]);
+        assert.deepStrictEqual(await fire({ value: 'true' }), [true, 10, 1]);
+        assert.deepStrictEqual(await fire(hell, false, { ...p, allowEventValue: false }), [true, 5, 1]);
     });
 
     console.log(`timer-exception-adapter: ${n} tests passed`);

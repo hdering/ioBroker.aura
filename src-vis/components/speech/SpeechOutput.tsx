@@ -45,7 +45,7 @@ function subscribeSay(id: string, clear: boolean): () => void {
         const req = parseSpeechPayload(state.val);
         if (!req) return;
         void announce(req, { key: `${id}@${state.ts}`, serverTs: state.ts });
-        if (clear && !isScreenshotMode()) setStateDirect(id, '');
+        if (clear && !isScreenshotMode()) setStateDirect(id, '', true);
     };
 
     const unsubscribe = subscribeStateDirect(id, (state) => {

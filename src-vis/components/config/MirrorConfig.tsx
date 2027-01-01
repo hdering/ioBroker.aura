@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { WidgetConfig } from '../../types';
 import { useDashboardStore } from '../../store/dashboardStore';
 import { tabFitOf, tabSourceLocked } from '../widgets/TabMirror';
+import { mirrorFrameOptions } from '../../utils/mirrorSource';
 import { useT } from '../../i18n';
 
 const inputCls = 'w-full text-xs rounded-lg px-2.5 py-2 focus:outline-none';
@@ -248,7 +249,7 @@ function WidgetSourcePicker({ config, onConfigChange }: Props) {
         // Make the mirror start out as a visual clone of the source: adopt its
         // size (w/h — the mirror keeps its own position x/y) and the frame-level
         // appearance options WidgetFrame reads from the mirror's OWN config
-        // (transparent/transparency/styleOverride/bgImage). The content already comes
+        // (transparent/transparency/styleOverride/bgImage/textSize). The content already comes
         // from the source live via MirrorWidget, but those frame options don't —
         // so without copying them a mirror of e.g. a transparent group would
         // still draw a card. Picking "— Kein Widget —" leaves everything as is.
@@ -263,10 +264,7 @@ function WidgetSourcePicker({ config, onConfigChange }: Props) {
             options: {
                 ...config.options,
                 targetWidgetId: id,
-                transparent: target.options?.transparent,
-                transparency: target.options?.transparency,
-                styleOverride: target.options?.styleOverride,
-                bgImage: target.options?.bgImage,
+                ...mirrorFrameOptions(target),
             },
         });
     };

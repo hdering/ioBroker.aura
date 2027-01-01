@@ -399,6 +399,7 @@ const CUSTOM_KEYS = {
             'header',
             'flow-row',
             'flow-diagram',
+            'flow-rail',
             'energy-bar',
             'compact-row',
             'battery-view',

@@ -23,3 +23,13 @@ export const OverlayZContext = createContext<number>(9999);
 export function useOverlayZ(): number {
     return useContext(OverlayZContext);
 }
+
+/**
+ * z-index for a widget's own dialogs (timer event, countdown duration, alarm keypad, …).
+ * On the dashboard they keep their historic 9000; when the widget is rendered inside a
+ * ConfigModal (e.g. the automation hub's editor) they must clear its backdrop instead (#1118).
+ */
+export function useWidgetDialogZ(): number {
+    const z = useContext(OverlayZContext);
+    return z > 9999 ? z : 9000;
+}
