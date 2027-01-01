@@ -78,6 +78,7 @@ Aura läuft über eine Web-Instanz als `<web-port>/aura/` – auch für die ioBr
 | --- | --- |
 | Liste leer | Füllt sich erst, wenn die Aura-Instanz läuft |
 | Eine Web-Instanz je Aura-Instanz | Eine schon belegte Web-Instanz ist in der Liste markiert, darunter steht ein gelber Hinweis (rot, wenn sie trotzdem gewählt ist) |
+| Visu App einrichten | **QR-Code für die ioBroker Visu App anzeigen** und in der App unter Einstellungen → **Lokal** scannen: Adresse und Aura als Anwendung sind dann eingestellt (ab App 3.3.3 unter Android, 2.5.2 unter iOS). Mit einer bei ioBroker.pro angemeldeten `cloud`-Instanz enthält der Code auch das Konto mit Passwort, also niemandem zeigen |
 | Visu App / ioBroker.pro | Dieselbe Web-Instanz wählen, die im Cloud-Adapter (`cloud.0`) eingetragen ist – meist `web.0`. Der Cloud-Adapter leitet nur **eine** Web-Instanz weiter; Aura, vis und andere Apps müssen alle über sie laufen |
 | Eigene Web-Instanz | Z. B. `web.1` nur für Aura: geht lokal, aber nicht über die Cloud. `cloud.0` auf `web.1` umstellen macht Aura erreichbar, vis dann nicht mehr ([#688](https://github.com/hdering/ioBroker.aura/issues/688)) |
 | Neustarts | Die gewählte Web-Instanz startet bei jedem Start, Stopp und Speichern der Aura-Instanz neu (technisch bedingt) – andere Web-Instanzen nicht |

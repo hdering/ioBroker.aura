@@ -122,6 +122,56 @@
       "lg": 12,
       "xl": 12
     },
+    "_visuAppHint": {
+      "type": "staticText",
+      "text": {
+        "en": "Set up the ioBroker Visu app: scan this code in its settings on the tab \"Local\". It carries the address of the web instance and Aura as the application (from app version 3.3.3 on Android and 2.5.2 on iOS). If a cloud instance is connected to ioBroker.pro with login and password, the code also contains this account with its password, do not show it to others.",
+        "de": "ioBroker Visu App einrichten: diesen Code in ihren Einstellungen im Tab „Lokal“ scannen. Er enthält die Adresse der Web-Instanz und Aura als Anwendung (ab App-Version 3.3.3 unter Android und 2.5.2 unter iOS). Ist eine Cloud-Instanz mit Login und Passwort bei ioBroker.pro angemeldet, enthält der Code auch dieses Konto mit Passwort, also niemandem zeigen.",
+        "ru": "Настройка приложения ioBroker Visu: отсканируйте этот код в его настройках на вкладке «Локально». Он содержит адрес веб-экземпляра и Aura как приложение (начиная с версии 3.3.3 для Android и 2.5.2 для iOS). Если экземпляр cloud подключён к ioBroker.pro с логином и паролем, код содержит и эту учётную запись с паролем, не показывайте его другим.",
+        "pt": "Configurar a aplicação ioBroker Visu: leia este código nas configurações dela, no separador \"Local\". Contém o endereço da instância web e o Aura como aplicação (a partir da versão 3.3.3 no Android e 2.5.2 no iOS). Se uma instância cloud estiver ligada ao ioBroker.pro com login e palavra-passe, o código contém também esta conta com a palavra-passe, não o mostre a outros.",
+        "nl": "De ioBroker Visu App instellen: scan deze code in de instellingen van de app op het tabblad \"Lokaal\". De code bevat het adres van de webinstantie en Aura als toepassing (vanaf app-versie 3.3.3 op Android en 2.5.2 op iOS). Is een cloud-instantie met login en wachtwoord verbonden met ioBroker.pro, dan bevat de code ook dit account met wachtwoord, laat hem niet aan anderen zien.",
+        "fr": "Configurer l'application ioBroker Visu : scannez ce code dans ses paramètres, onglet « Local ». Il contient l'adresse de l'instance web et Aura comme application (à partir de la version 3.3.3 sur Android et 2.5.2 sur iOS). Si une instance cloud est connectée à ioBroker.pro avec identifiant et mot de passe, le code contient aussi ce compte avec son mot de passe, ne le montrez à personne.",
+        "it": "Configurare l'app ioBroker Visu: scansiona questo codice nelle sue impostazioni, scheda \"Locale\". Contiene l'indirizzo dell'istanza web e Aura come applicazione (dalla versione 3.3.3 su Android e 2.5.2 su iOS). Se un'istanza cloud è collegata a ioBroker.pro con login e password, il codice contiene anche questo account con la password, non mostrarlo ad altri.",
+        "es": "Configurar la aplicación ioBroker Visu: escanee este código en sus ajustes, pestaña \"Local\". Contiene la dirección de la instancia web y Aura como aplicación (a partir de la versión 3.3.3 en Android y 2.5.2 en iOS). Si una instancia cloud está conectada a ioBroker.pro con usuario y contraseña, el código contiene también esta cuenta con su contraseña: no lo muestre a otros.",
+        "pl": "Konfiguracja aplikacji ioBroker Visu: zeskanuj ten kod w jej ustawieniach na karcie „Lokalnie”. Zawiera adres instancji web i Aurę jako aplikację (od wersji 3.3.3 na Androidzie i 2.5.2 na iOS). Jeśli instancja cloud jest połączona z ioBroker.pro loginem i hasłem, kod zawiera także to konto z hasłem, nie pokazuj go innym.",
+        "uk": "Налаштування застосунку ioBroker Visu: відскануйте цей код у його налаштуваннях на вкладці «Локально». Він містить адресу веб-екземпляра та Aura як застосунок (починаючи з версії 3.3.3 для Android і 2.5.2 для iOS). Якщо екземпляр cloud підключено до ioBroker.pro з логіном і паролем, код містить і цей обліковий запис із паролем, не показуйте його іншим.",
+        "zh-cn": "设置 ioBroker Visu 应用：在其设置的“本地”选项卡中扫描此二维码。它包含 Web 实例的地址，并将 Aura 设为应用（Android 从 3.3.3 版、iOS 从 2.5.2 版起）。如果 cloud 实例使用登录名和密码连接到 ioBroker.pro，二维码还会包含该账户及其密码，请勿向他人展示。"
+      },
+      "hidden": "!_alive || !data.webInstance",
+      "newLine": true,
+      "xs": 12,
+      "sm": 12,
+      "md": 12,
+      "lg": 12,
+      "xl": 12
+    },
+    "_visuAppCode": {
+      "type": "qrCodeSendTo",
+      "command": "qrCode",
+      "sendFirstByClick": {
+        "en": "Show QR code for the ioBroker Visu app",
+        "de": "QR-Code für die ioBroker Visu App anzeigen",
+        "ru": "Показать QR-код для приложения ioBroker Visu",
+        "pt": "Mostrar código QR para a aplicação ioBroker Visu",
+        "nl": "QR-code voor de ioBroker Visu App tonen",
+        "fr": "Afficher le code QR pour l'application ioBroker Visu",
+        "it": "Mostra codice QR per l'app ioBroker Visu",
+        "es": "Mostrar código QR para la aplicación ioBroker Visu",
+        "pl": "Pokaż kod QR dla aplikacji ioBroker Visu",
+        "uk": "Показати QR-код для застосунку ioBroker Visu",
+        "zh-cn": "显示 ioBroker Visu 应用的二维码"
+      },
+      "noTranslation": true,
+      "size": 280,
+      "level": "M",
+      "hidden": "!_alive || !data.webInstance",
+      "newLine": true,
+      "xs": 12,
+      "sm": 12,
+      "md": 6,
+      "lg": 4,
+      "xl": 4
+    },
     "_serverHeader": {
       "type": "header",
       "text": {
