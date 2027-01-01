@@ -1328,6 +1328,16 @@ export const en: Record<TranslationKey, string> = {
     'design.icons.resultPending': 'unanswered',
     'design.icons.missingHint':
         'Preloading asks the adapter for the missing icons; while it has internet it fetches them once and keeps them. Names that stay missing afterwards do not exist in the Iconify catalogue — a typo or a removed icon.',
+    'design.icons.showUses': 'Show where the icon is used',
+    'design.icons.usedIn': 'Used in:',
+    'design.icons.useWidget': 'Widget',
+    'design.icons.useTab': 'Tab',
+    'design.icons.useSection': 'Section',
+    'design.icons.useLayout': 'Layout',
+    'design.icons.usePopup': 'Popup',
+    'design.icons.useMenu': 'Menu',
+    'design.icons.useHeader': 'Header',
+    'design.icons.useTabBar': 'Tab bar',
     'design.icons.none': 'No icons configured in this scope.',
 
     'values.hint': 'Default formatting for numbers and datapoint names. Applies to all layouts and widgets.',
@@ -5207,6 +5217,8 @@ export const en: Record<TranslationKey, string> = {
     'iconPicker.search': 'Search icons…',
     'iconPicker.source': 'Source',
     'iconPicker.sourceAll': 'All sources',
+    'iconPicker.sourceUsed': 'Used in this project',
+    'iconPicker.usedTimes': 'Used {n}×',
     'iconPicker.sourceAura': 'Aura (Iconify icons Lucide and MDI)',
     'iconPicker.offlineBadge': 'offline',
     'iconPicker.offlineBadgeHint':

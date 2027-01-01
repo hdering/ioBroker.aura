@@ -16,3 +16,6 @@
 # admin news and README; the full list goes to the GitHub release notes. Betas ignore it.
 - fix: Advanced chart - consumption bars match the selected range (7 days = 7 bars, 1 year = 12 months), and a period picked in the calendar no longer shows an empty day at the end (#1142)
 - feat: Install as app - the admin, a layout or a section can be installed as an app of its own with its own name; the app starts on that page and keeps a `?client=` id, and the admin has its own icon (#1149)
+- feat: Icon inventory - click a missing icon to see where it is used, with a link to the widget, tab, popup or menu (#1150)
+- feat: Icon selection - new source "Used in this project" lists the icons already in use, most used first (#1150)
+- fix: Icon inventory - icons of widgets inside groups are now included and preloaded for offline devices (#1150)

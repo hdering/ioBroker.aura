@@ -1346,6 +1346,16 @@ export const de = {
     'design.icons.resultPending': 'ohne Antwort',
     'design.icons.missingHint':
         'Beim Vorladen holt der Adapter die fehlenden Icons einmal aus dem Internet und behält sie. Was danach weiter fehlt, gibt es im Iconify-Katalog nicht — ein Tippfehler oder ein entferntes Icon.',
+    'design.icons.showUses': 'Zeigen, wo das Icon verwendet wird',
+    'design.icons.usedIn': 'Verwendet in:',
+    'design.icons.useWidget': 'Widget',
+    'design.icons.useTab': 'Tab',
+    'design.icons.useSection': 'Bereich',
+    'design.icons.useLayout': 'Layout',
+    'design.icons.usePopup': 'Popup',
+    'design.icons.useMenu': 'Menü',
+    'design.icons.useHeader': 'Kopfzeile',
+    'design.icons.useTabBar': 'Tab-Leiste',
     'design.icons.none': 'In diesem Geltungsbereich sind keine Icons konfiguriert.',
 
     'values.hint': 'Standard-Formatierung für Zahlen und Datenpunkt-Namen. Gilt für alle Layouts und Widgets.',
@@ -5265,6 +5275,8 @@ export const de = {
     'iconPicker.search': 'Icon suchen…',
     'iconPicker.source': 'Quelle',
     'iconPicker.sourceAll': 'Alle Quellen',
+    'iconPicker.sourceUsed': 'Im Projekt verwendete',
+    'iconPicker.usedTimes': '{n}× verwendet',
     'iconPicker.sourceAura': 'Aura (Iconify-Icons Lucide und MDI)',
     'iconPicker.offlineBadge': 'offline',
     'iconPicker.offlineBadgeHint':

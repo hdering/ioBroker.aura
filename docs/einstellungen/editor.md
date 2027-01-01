@@ -144,6 +144,7 @@ Jedes Icon-Feld öffnet dieselbe Auswahl. Die Titelleiste verschiebt den Dialog.
 | Quelle | |
 | --- | --- |
 | Alle Quellen | Aura-Auswahl nach Kategorien und darunter jeder installierte Icon-Adapter mit seinen Gruppen; die Suche findet zusätzlich Icons aller Iconify-Sets |
+| Im Projekt verwendete | Alle Icons, die in der Konfiguration schon vorkommen, häufigste zuerst; der Tooltip nennt die Anzahl |
 | Aura (Iconify-Icons Lucide und MDI) | Nur die Auswahl, die Aura mitbringt. Markiert mit *offline*: der Aura-Server hält sie nach dem ersten Öffnen vor |
 | Eigene Icons | Selbst hochgeladene Icons, siehe [Eigene Icons](#eigene-icons) |
 | Installierte ioBroker-Adapter | Jeder installierte Icon-Adapter (`icons-mfd-svg`, `icons-material-png`, `vis-icontwo` …) und jedes vis-2-Iconset (z. B. *Vis 2 inventwo Iconset*) als eigene Quelle; links seine Ordner bzw. Pakete (*Einfarbig*, *Marken* …) |

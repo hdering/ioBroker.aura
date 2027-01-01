@@ -309,7 +309,7 @@ Woher die Geräte eines Layouts ihre Icons beziehen. Global oder pro Layout eins
 | --- | --- |
 | Icons in diesem Layout | Was die Konfiguration des Geltungsbereichs an Icons enthält, davon: im Adapter vorhanden / noch nicht vorhanden |
 | Jetzt vorladen | Lässt den Adapter die fehlenden Icons einmal aus dem Internet holen; was danach weiter fehlt, gibt es im Iconify-Katalog nicht |
-| Fehlende Icons | Liste der IDs, die der Adapter noch nicht hat |
+| Fehlende Icons | Liste der IDs, die der Adapter noch nicht hat, mit Anzahl der Fundorte. Klick zeigt, wo das Icon verwendet wird; von dort führt ein Link zum Widget, Tab, Popup, Menü … |
 
 | Verhalten | |
 | --- | --- |
