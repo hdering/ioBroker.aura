@@ -2,6 +2,25 @@
 <html lang="de">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      // iPhone / iPad: "Add to Home Screen" takes name and start page from the page as the
+      // server delivered it, and the server never sees the part behind the #. So a link to
+      // the admin, a layout or a section loads once more with ?start= (#1149, see
+      // src-vis/utils/appManifest.ts). Not in an installed app, it has its start page.
+      try {
+        if (navigator.standalone === false && navigator.maxTouchPoints > 1 && window.top === window) {
+          var part = location.hash.split('?');
+          var route = /^#(\/admin|\/view\/[^/?#\s]+(?:\/s\/[^/?#\s]+)?)(?:\/|$)/.exec(part[0]);
+          var query = new URLSearchParams(location.search);
+          if (route && !query.has('start')) {
+            var client = new URLSearchParams(part[1] || '').get('client');
+            if (client) query.set('client', client);
+            query.set('start', route[1]);
+            location.replace(location.pathname + '?' + query + location.hash);
+          }
+        }
+      } catch (e) {}
+    </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />

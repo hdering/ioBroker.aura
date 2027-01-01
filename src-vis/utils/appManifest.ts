@@ -8,7 +8,8 @@
  *
  * iPadOS ignores what changes here after the page has loaded: there only a page opened
  * with `?start=` installs as an app of its own, the adapter writes the same into its HTML.
- * So the parameter stays in the address for as long as it names the open page.
+ * So the parameter stays in the address for as long as it names the open page, and
+ * index.html adds it there to a link with the route behind the `#`.
  */
 import { useDashboardStore } from '../store/dashboardStore';
 

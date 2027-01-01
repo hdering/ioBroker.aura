@@ -67,6 +67,36 @@ await page.route(/\?start=%2Fview%2Fnot-loaded$/, async (route) => {
 await open('?start=%2Fview%2Fnot-loaded');
 eq('the delivered name stays while the layout is unknown', (await head()).title, 'Flur');
 
+// iPhone / iPad: a # link loads once more with ?start=, everywhere else it stays.
+const ios = await browser.newContext({ hasTouch: true });
+const visit = async (path, standalone) => {
+    const tab = await ios.newPage();
+    await tab.addInitScript((value) => {
+        Object.defineProperty(navigator, 'standalone', { value });
+        Object.defineProperty(navigator, 'maxTouchPoints', { value: 5 });
+    }, standalone);
+    let loads = 0;
+    tab.on('request', (r) => r.isNavigationRequest() && r.frame() === tab.mainFrame() && loads++);
+    await tab.goto(`${BASE}/${path}`, { waitUntil: 'domcontentloaded' }).catch(() => {});
+    await tab.waitForFunction(() => document.getElementById('root')?.childElementCount > 0, null, { timeout: 60000 });
+    const url = await tab.evaluate(() => window.location.search + window.location.hash);
+    await tab.close();
+    return `${url} (${loads})`;
+};
+eq(
+    'iPad: a layout link gets its start page, the tab stays open',
+    await visit('?client=ipad#/view/tablet/tab/x', false),
+    '?client=ipad&start=%2Fview%2Ftablet#/view/tablet/tab/x (2)',
+);
+eq(
+    'iPad: a client id behind the # moves along',
+    await visit('#/view/tablet?client=flur', false),
+    '?client=flur&start=%2Fview%2Ftablet#/view/tablet (2)',
+);
+eq('iPad: the plain address loads once', await visit('', false), ' (1)');
+eq('iPad: an installed app loads once', await visit('#/view/tablet', true), '#/view/tablet (1)');
+eq('other browsers load once', await visit('#/view/tablet', undefined), '#/view/tablet (1)');
+
 await browser.close();
 console.log(failed ? `\n${failed} failed` : '\nall passed');
 process.exit(failed ? 1 : 0);

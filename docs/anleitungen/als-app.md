@@ -19,7 +19,7 @@ Aura bringt ein Web-App-Manifest mit (ab v0.90.0). Installiert öffnet sich Aura
 
 Die App startet mit der Seite, die beim Installieren offen ist. So lassen sich mehrere Apps nebeneinander anlegen.
 
-**iPhone und iPad:** Die Seite zum Installieren über diese Adressen öffnen. Mit `#/…` heißt die App dort nur „Aura“.
+**iPhone und iPad:** Erst anmelden, dann die Seite über ihre Adresse öffnen, nicht über das Menü in Aura. Sonst heißt die App nur „Aura“. Diese Adressen funktionieren auch ohne vorherige Anmeldung:
 
 | App | Adresse |
 | --- | --- |
