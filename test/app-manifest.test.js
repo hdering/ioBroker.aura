@@ -79,7 +79,7 @@ const viewPage = appHead(index, '?start=/view/tablet', appName('/view/tablet', d
 assert.ok(viewPage.includes('app-title" content="A &quot;$&amp;&quot; &lt;b&gt;"'));
 assert.ok(viewPage.includes('href="/apple-touch-icon.png"'));
 
-// iOS 27 loads no icon from the network: it is part of the page.
+// An iPad does not get hold of the icon file: it is part of the page.
 const icon = (html) => /rel="apple-touch-icon"[^>]* href="([^"]*)"/.exec(html)[1];
 assert.strictEqual(icon(inlineTouchIcon(index, (f) => `data:${f}`)), 'data:apple-touch-icon.png');
 assert.strictEqual(icon(inlineTouchIcon(adminPage, (f) => `data:${f}`)), 'data:apple-touch-icon-admin.png');

@@ -1680,3 +1680,11 @@ input[type='range']::-moz-range-thumb {
         --wx-cols: 2;
     }
 }
+
+/* The box of a section title in the stacked view (Dashboard.tsx, growToContent) only has a
+ * min-height. Safari 15 resolves the frame's height: 100% in there against the page's
+ * scroll box, 850 px instead of 80, and the centred title ends up behind the widgets
+ * below. As a grid item the frame is stretched to the box anyway. */
+[data-aura-grow] > .aura-widget {
+    height: auto;
+}

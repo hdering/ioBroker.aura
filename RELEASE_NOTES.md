@@ -20,5 +20,6 @@
 - feat: Icon selection - new source "Used in this project" lists the icons already in use, most used first (#1150)
 - fix: Icon inventory - icons of widgets inside groups are now included and preloaded for offline devices (#1150)
 - feat: Dashboard editor - sections can be renamed and deleted right in the section bar; deleting warns with a list of the tabs they still contain
-- fix: Install as app - the home screen icon shows again on iOS and iPadOS 27 (#1149)
 - feat: Tabs - new tab setting "Grid fills the screen": the widgets of a single tab share the full width and height, or keep the fixed grid, independent of the section (#1147)
+- fix: Install as app - the home screen icon now also shows on iPhone and iPad behind a login or a self-signed certificate (#1149)
+- fix: Section title - the text was missing in the stacked view on older iPads (Safari 15)

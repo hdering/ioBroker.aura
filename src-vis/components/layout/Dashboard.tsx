@@ -929,6 +929,9 @@ export function Dashboard({
                                                             data-aura-widget-type={w.type}
                                                             data-aura-widget-rows={w.gridPos.h}
                                                             data-aura-flow-span={span}
+                                                            data-aura-grow={
+                                                                growToContent && !autoHeight ? '' : undefined
+                                                            }
                                                             style={boxStyle}
                                                         >
                                                             <WidgetFrame

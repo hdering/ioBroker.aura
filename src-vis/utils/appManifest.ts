@@ -72,7 +72,7 @@ function setAttr(selector: string, attr: string, value: string): void {
     if (el && el.getAttribute(attr) !== value) el.setAttribute(attr, value);
 }
 
-// The adapter delivers the page with the right icon inlined, the only form iOS 27 loads.
+// The adapter delivers the page with the right icon inlined, the only form an iPad reliably takes.
 // Keep it while the page it was made for is open.
 const delivered = {
     icon: document.head.querySelector('link[rel="apple-touch-icon"]')?.getAttribute('href') ?? '',
