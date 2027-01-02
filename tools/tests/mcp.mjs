@@ -8613,6 +8613,62 @@ console.log('\nmcp — Web-Komponenten');
         assert.equal(defsOf(throws.adapter).length, 5);
     });
 
+    // Views restricted to some ioBroker users (#1091) sit in the vault as well, under
+    // `access`, and leave stubs of their own. One of them holds a PIN tab.
+    const accessAdapter = (access) => {
+        const dash = pinDash();
+        const sections = dash.state.layouts[0].sections;
+        sections[0].tabs.push({ id: 'tAcc', name: '', hidden: true, accessProtected: true, widgets: [] });
+        sections[0].tabs[0].widgets.push({
+            id: 'w-acc',
+            type: 'group',
+            gridPos: { x: 0, y: 8, w: 8, h: 4 },
+            accessProtected: true,
+        });
+        sections.push({ id: 's3', name: '', hidden: true, accessProtected: true, tabs: [] });
+        const a = pinAdapter({ load: () => ({ ...pinVault(), access }), save: () => {} });
+        a.states['config.dashboard'] = JSON.stringify(dash);
+        const defs = pinDefs();
+        for (const id of ['gd-atab', 'gd-awid', 'gd-asec']) defs[id] = [{ ...OK_SWITCH, id: `k-${id}` }];
+        a.states['config.group-defs'] = JSON.stringify({ version: 0, state: { defs } });
+        return a;
+    };
+    const accessEntries = () => ({
+        'tab:s1:tAcc': { scope: 'tab', node: { id: 'tAcc', widgets: [grp('w-ag', 'gd-atab')] } },
+        'widget:s1:tOpen:w-acc': { scope: 'widget', node: grp('w-acc', 'gd-awid') },
+        'section:s3': {
+            scope: 'section',
+            node: { id: 's3', tabs: [{ id: 'tS3', widgets: [grp('w-as', 'gd-asec')] }] },
+        },
+    });
+    const restricted = await callAt('delete', 'aura_delete', del, accessAdapter(accessEntries()));
+    check('deleting in an open tab keeps the groups of views restricted per user', () => {
+        assert.ok(!restricted.res.isError, restricted.res.content[0].text);
+        assert.deepEqual(defsOf(restricted.adapter), [
+            'gd-asec',
+            'gd-atab',
+            'gd-awid',
+            'gd-nested',
+            'gd-pin',
+            'gd-sec',
+            'gd-wid',
+        ]);
+    });
+    for (const gone of Object.keys(accessEntries())) {
+        const entries = accessEntries();
+        delete entries[gone];
+        const res = await callAt('delete', 'aura_delete', del, accessAdapter(entries));
+        check(`a restricted stub without its entry (${gone}) prunes nothing`, () => {
+            assert.equal(defsOf(res.adapter).length, 8);
+        });
+    }
+    const pinInside = accessEntries();
+    pinInside['section:s3'].node.tabs.push({ id: 'tLost', pinProtected: true, widgets: [] });
+    const lostPin = await callAt('delete', 'aura_delete', del, accessAdapter(pinInside));
+    check('a PIN stub inside a restricted view without its entry prunes nothing', () => {
+        assert.equal(defsOf(lostPin.adapter).length, 8);
+    });
+
     // VaultFile.load answers an unreadable file with an empty vault — the stubs
     // without an entry are what gives that away.
     const empty = await callAt(

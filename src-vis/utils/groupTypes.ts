@@ -43,8 +43,9 @@ export function collectGroupChildren(
 }
 
 type GcWidgets = { widgets?: WidgetConfig[] };
+type GcStubFlags = { pinProtected?: boolean; accessProtected?: boolean };
 type GcLayout = {
-    sections?: Array<GcWidgets & { pinProtected?: boolean; tabs?: Array<GcWidgets & { pinProtected?: boolean }> }>;
+    sections?: Array<GcWidgets & GcStubFlags & { tabs?: Array<GcWidgets & GcStubFlags> }>;
 };
 
 /** Collect all defIds reachable from a widget list (recursively follows nested groups). */
@@ -65,18 +66,19 @@ export function collectDefIds(
 }
 
 /**
- * True when the editor holds a PIN-protected view only as the adapter's redacted
- * stub (`pinProtected`, or a section tab marked `_vaultKeep`): its widgets — and
- * the group widgets among them — are in the server-side vault, not here.
+ * True when the editor holds a protected view only as the adapter's redacted stub
+ * (`pinProtected`, `accessProtected` for a view restricted to some users (#1091), or
+ * a section tab marked `_vaultKeep`): its widgets — and the group widgets among
+ * them — are in the server-side vault, not here.
  */
 export function holdsProtectedStub(layouts: GcLayout[], views: GcWidgets[]): boolean {
-    const stubWidget = (ws: WidgetConfig[] | undefined) =>
-        (ws ?? []).some((w) => !!(w as { pinProtected?: boolean } | undefined)?.pinProtected);
+    const isStub = (n: GcStubFlags | undefined) => !!(n?.pinProtected || n?.accessProtected);
+    const stubWidget = (ws: WidgetConfig[] | undefined) => (ws ?? []).some((w) => isStub(w as GcStubFlags | undefined));
     for (const l of layouts) {
         for (const sec of l.sections ?? []) {
-            if (sec.pinProtected) return true;
+            if (isStub(sec)) return true;
             for (const tab of sec.tabs ?? []) {
-                if (tab.pinProtected || (tab as { _vaultKeep?: boolean })._vaultKeep) return true;
+                if (isStub(tab) || (tab as { _vaultKeep?: boolean })._vaultKeep) return true;
                 if (stubWidget(tab.widgets)) return true;
             }
         }

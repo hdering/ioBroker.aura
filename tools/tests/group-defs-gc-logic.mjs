@@ -85,6 +85,26 @@ check(
     m.orphanGroupDefIds(defs, layouts({ id: 'pin', widgets: [{ id: 'w3', type: 'group', pinProtected: true }] }), []),
     [],
 );
+// Views restricted to some ioBroker users (#1091) are stubs as well (`accessProtected`).
+check(
+    'a restricted section stub keeps every def',
+    m.orphanGroupDefIds(defs, layouts({ id: 'pin', widgets: [] }, { accessProtected: true }), []),
+    [],
+);
+check(
+    'a restricted tab stub keeps every def',
+    m.orphanGroupDefIds(defs, layouts({ id: 'pin', accessProtected: true, widgets: [] }), []),
+    [],
+);
+check(
+    'a restricted widget stub keeps every def',
+    m.orphanGroupDefIds(
+        defs,
+        layouts({ id: 'pin', widgets: [{ id: 'w3', type: 'group', accessProtected: true }] }),
+        [],
+    ),
+    [],
+);
 check(
     'a group in a popup view is referenced',
     m.orphanGroupDefIds(defs, layouts({ id: 'pin', widgets: [] }), [{ id: 'v', widgets: [grp('p1', 'gd-pin')] }]),
