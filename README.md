@@ -172,6 +172,15 @@ So the path of any release is: `-nextN` test build → **Latest** (published, on
 
 _Older releases: see [CHANGELOG_OLD.md](CHANGELOG_OLD.md)._
 
+### 2.0.2 (2027-01-02)
+- 🌟 **New feature:** Media player - button sizes can be set in pixels, separately for Play and the other buttons ([#1094](https://github.com/hdering/ioBroker.aura/issues/1094))
+- 🌟 **New feature:** Media player - elapsed time and track length are shown even if the adapter only provides numbers ([#1094](https://github.com/hdering/ioBroker.aura/issues/1094))
+- 🌟 **New feature:** Media player - shuffle and repeat work with adapters that keep both in one datapoint, e.g. WiiM; detected automatically ([#1094](https://github.com/hdering/ioBroker.aura/issues/1094))
+- 🌟 **New feature:** Scenes - each scene can have its own icon, chosen next to its name when editing the scene; scenes made in the scenes adapter show a lock with the reason why they cannot be changed ([#1152](https://github.com/hdering/ioBroker.aura/issues/1152))
+- 🐛 **Bug fix:** Groups inside sections, tabs or widgets that only some ioBroker users may see no longer lose their content when the editor saves without the restricted content loaded, or when the AI assistant (MCP) deletes or rewrites something elsewhere ([#1091](https://github.com/hdering/ioBroker.aura/issues/1091))
+- 🐛 **Bug fix:** Scenes - the widget in the editor shows changes to a scene right after saving, without reloading the page ([#1152](https://github.com/hdering/ioBroker.aura/issues/1152))
+
+
 ### 2.0.1 (2027-01-01)
 - ⚠️ **Breaking change:** Coming from 1.0.x - Aura moves into the web adapter (`<web-port>/aura/`). Existing installations keep port `8095` for now: check the web instance at the top of the Aura settings, move your devices, then switch off "Own port (deprecated)". Guide: https://hdering.github.io/ioBroker.aura/anleitungen/move-to-web-adapter ([#997](https://github.com/hdering/ioBroker.aura/issues/997))
 - 🌟 **New feature:** Update from 1.0.x - with a font size other than 100 % the size of icons and controls is set to 100 % once, so lists and dashboards look as before; change it under Frontend Design - Typography - "Icons & controls"
@@ -370,10 +379,6 @@ _Older releases: see [CHANGELOG_OLD.md](CHANGELOG_OLD.md)._
 - 🌟 **New feature:** Announcements - "Find speakers" next to "Output to datapoints" lists Alexa devices by name, Sonos speakers, SayIt and other `media.tts` datapoints to tick on and off; a free datapoint still works (Admin > Announcements and Timer, ) ([#918](https://github.com/hdering/ioBroker.aura/issues/918))
 
 
-### 1.23.2 (2026-12-15)
-- 🐛 **Bug fix:** Device assistant - only add-on sensors are ticked by their live value; diagnostics such as a zigbee chip temperature stay unticked. Zigbee wireless buttons offer single/double/triple/hold as momentary buttons (not ticked) and show when the last press happened; the HmIP-SLO light sensor also offers average, highest and lowest illuminance and its battery voltage (not ticked); Shelly 3EM phase voltages are named L1-L3 and no longer listed twice; a device whose main tile is unticked keeps its header values on one widget instead of becoming loose tiles, a group wraps after four tiles per row, and a zigbee light group is one light instead of a second one on its hue/saturation ([#1098](https://github.com/hdering/ioBroker.aura/issues/1098))
-
-
 ## License
 
 MIT License
@@ -385,6 +390,7 @@ Permission is hereby granted, free of charge, to any person obtaining a copy of 
 The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
 
 
 
