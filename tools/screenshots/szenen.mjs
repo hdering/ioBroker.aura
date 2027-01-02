@@ -34,27 +34,28 @@ const DEVICES = [
     { id: 'demo.doc.stehlampe.STATE', name: 'Stehlampe', type: 'boolean', unit: '', value: false },
     { id: 'demo.doc.esstisch.LEVEL', name: 'Esstisch', type: 'number', unit: '%', min: 0, max: 100, value: 80 },
 ].map((d) => ({ ...d, problem: null }));
-const own = (id, name, members) => ({
+const own = (id, name, icon, members) => ({
     id: `scene.0.aura.${id}`,
     name,
+    icon,
     own: true,
     enabled: true,
     memberCount: members.length,
     members: members.map(([dev, value]) => ({ id: DEVICES[dev].id, value })),
 });
 const SCENES = [
-    own('Fernsehabend', 'Fernsehabend', [
+    own('Fernsehabend', 'Fernsehabend', 'mdi:movie-open', [
         [0, 30],
         [1, false],
         [2, 0],
         [3, true],
         [4, 1],
     ]),
-    own('Essen', 'Essen', [
+    own('Essen', 'Essen', 'mdi:silverware-fork-knife', [
         [0, 80],
         [1, true],
     ]),
-    own('Alles_aus', 'Alles aus', [
+    own('Alles_aus', 'Alles aus', 'mdi:power', [
         [0, 0],
         [1, false],
         [3, false],

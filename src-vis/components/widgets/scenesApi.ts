@@ -27,6 +27,8 @@ export interface SceneInfo {
     own: boolean;
     enabled: boolean;
     memberCount: number;
+    /** Icon picked for this scene (#1152), stored with the scene itself. */
+    icon?: string;
     /** Own scenes only: members with their stored "on" value. */
     members?: { id: string; value: unknown }[];
 }

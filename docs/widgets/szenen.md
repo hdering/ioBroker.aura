@@ -22,6 +22,7 @@ Im Bearbeiten-Dialog des Widgets, Abschnitt **Szenen verwalten**; **+ Neue Szene
 
 | Im Editor | |
 | --- | --- |
+| **Icon** | Icon der Szene, in Liste und Kacheln; **×** = Standard. Nur bei in Aura angelegten Szenen |
 | Liste links | Geräte der Szene; ziehen = Reihenfolge, in der sie geschaltet werden |
 | **Gerät hinzufügen** | Datenpunkt-Suche, mehrere auf einmal |
 | **Datenpunkt** | Datenpunkt des Geräts ändern (Eingabe oder Suche) |

@@ -237,6 +237,28 @@ test('update keeps stored values unless a new one is given; missing values repor
     assert.equal(a.objs[id].native.members.length, 1, 'removed member dropped');
 });
 
+test('icon: stored with the scene, kept without one in the request, removed by an empty string', async () => {
+    const a = fakeAdapter({ objects: BASE });
+    const s = createSceneService(a);
+    const members = [{ id: TV, value: true }];
+    const { id } = await s.handle('saveScene', { name: 'Film', icon: 'mdi:movie', members });
+    const iconOf = async () => (await s.handle('listScenes', {})).scenes.find((x) => x.id === id).icon;
+    assert.equal(await iconOf(), 'mdi:movie');
+    assert.equal(a.objs[id].common.icon, undefined, 'not in common.icon');
+
+    await s.handle('saveScene', { id, name: 'Film 2', members });
+    assert.equal(await iconOf(), 'mdi:movie');
+    await s.handle('saveScene', { id, name: 'Film 2', icon: 'iob:icons-mfd/scene_cinema.svg', members });
+    assert.equal(await iconOf(), 'iob:icons-mfd/scene_cinema.svg');
+    await s.handle('saveScene', { id, name: 'Film 2', icon: '', members });
+    assert.equal(await iconOf(), undefined);
+    assert.ok(!('auraIcon' in a.objs[id].native));
+
+    for (const icon of ['movie', 5, 'mdi:a"b', `mdi:${'x'.repeat(400)}`]) {
+        assert.equal((await s.handle('saveScene', { id, name: 'x', icon, members })).error, 'invalid icon');
+    }
+});
+
 test('foreign scenes cannot be changed or deleted', async () => {
     const a = fakeAdapter({ objects: BASE });
     const s = createSceneService(a);

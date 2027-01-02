@@ -8,7 +8,8 @@
  * whose writes go through the Aura backend (lib/scenes.js) — it finds the scenes
  * instance itself, checks every device and only touches `scene.0.aura.*`.
  *
- * Layouts: `default` = list, `card` = tiles.
+ * Layouts: `default` = list, `card` = tiles. A scene's own icon (#1152) replaces the dot
+ * in the list and the clapperboard on the tile.
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { runGuarded, useWidgetPinGate } from '../../hooks/widgetPinGate';
@@ -18,6 +19,7 @@ import { useContentAutoHeight } from '../../hooks/useContentAutoHeight';
 import { useWidgetWriteLock } from '../../hooks/widgetWriteLock';
 import { useT } from '../../i18n';
 import type { WidgetProps } from '../../types';
+import { AuraIcon } from '../common/AuraIcon';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
 import { SceneEditModal } from './SceneEditModal';
@@ -71,6 +73,9 @@ export function ScenesWidget({ config }: WidgetProps) {
     }, [connected, reload]);
 
     const visible = useMemo(() => scenes.filter((s) => s.own || showForeign), [scenes, showForeign]);
+
+    // With a mix of icons and dots every row reserves the icon's width, so the names line up.
+    const anyIcon = visible.some((s) => s.icon);
 
     // Scene state: true = all members at their "on" value (the adapter keeps it current).
     const idsKey = visible.map((s) => s.id).join('|');
@@ -215,10 +220,21 @@ export function ScenesWidget({ config }: WidgetProps) {
                                 data-active={active || undefined}
                                 data-testid="scene"
                             >
-                                <Clapperboard
-                                    size={scalePx(20, uiScale)}
-                                    style={{ color: active ? 'var(--accent)' : 'var(--text-secondary)' }}
-                                />
+                                {s.icon ? (
+                                    <AuraIcon
+                                        icon={s.icon}
+                                        width={scalePx(20, uiScale)}
+                                        height={scalePx(20, uiScale)}
+                                        className="aura-scene-icon"
+                                        style={{ color: active ? 'var(--accent)' : 'var(--text-secondary)' }}
+                                    />
+                                ) : (
+                                    <Clapperboard
+                                        size={scalePx(20, uiScale)}
+                                        className="aura-scene-icon"
+                                        style={{ color: active ? 'var(--accent)' : 'var(--text-secondary)' }}
+                                    />
+                                )}
                                 <span
                                     className="text-sm leading-tight line-clamp-2"
                                     style={{ color: 'var(--text-primary)' }}
@@ -242,13 +258,28 @@ export function ScenesWidget({ config }: WidgetProps) {
                                 data-testid="scene"
                             >
                                 <span
-                                    className="shrink-0 inline-block rounded-full"
-                                    style={{
-                                        width: 8,
-                                        height: 8,
-                                        background: active ? 'var(--accent)' : 'var(--app-border)',
-                                    }}
-                                />
+                                    className="shrink-0 flex items-center justify-center"
+                                    style={{ width: anyIcon ? scalePx(16, uiScale) : 8 }}
+                                >
+                                    {s.icon ? (
+                                        <AuraIcon
+                                            icon={s.icon}
+                                            width={scalePx(16, uiScale)}
+                                            height={scalePx(16, uiScale)}
+                                            className="aura-scene-icon"
+                                            style={{ color: active ? 'var(--accent)' : 'var(--text-secondary)' }}
+                                        />
+                                    ) : (
+                                        <span
+                                            className="inline-block rounded-full"
+                                            style={{
+                                                width: 8,
+                                                height: 8,
+                                                background: active ? 'var(--accent)' : 'var(--app-border)',
+                                            }}
+                                        />
+                                    )}
+                                </span>
                                 <span
                                     className="flex-1 min-w-0 truncate text-sm"
                                     style={{ color: 'var(--text-primary)' }}

@@ -20,6 +20,7 @@ import { useEscapeLayer } from '../../utils/escapeStack';
 import { DatapointPicker } from '../config/DatapointPicker';
 import { matchesDpPatterns } from '../../utils/dpPatterns';
 import { ConfirmOverlay } from './ConfirmOverlay';
+import { SceneIconButton } from './SceneIconButton';
 import {
     callSceneBackend,
     loadSceneDevices as loadDevices,
@@ -140,6 +141,7 @@ export function SceneEditModal({ scene, onDone, onClose, allowedDps = [] }: Prop
     const portal = usePortalTarget();
     const themeVars = usePortalThemeVars();
     const [name, setName] = useState(scene?.name ?? '');
+    const [icon, setIcon] = useState(scene?.icon ?? '');
     const [selected, setSelected] = useState<string[]>(() => scene?.members?.map((m) => m.id) ?? []);
     const [values, setValues] = useState<Record<string, unknown>>(() =>
         Object.fromEntries((scene?.members ?? []).map((m) => [m.id, m.value])),
@@ -253,21 +255,24 @@ export function SceneEditModal({ scene, onDone, onClose, allowedDps = [] }: Prop
                 </div>
 
                 <div className="px-4 py-3 space-y-3 overflow-y-auto min-h-0">
-                    <label className="block">
-                        <span className="text-xs mb-1 block" style={{ color: 'var(--text-secondary)' }}>
-                            {t('scenes.name')}
-                        </span>
-                        <input
-                            value={name}
-                            onChange={(e) => setName(e.target.value)}
-                            maxLength={80}
-                            placeholder={t('scenes.namePlaceholder')}
-                            className={`w-full ${inputCls}`}
-                            style={inputStyle}
-                            data-testid="scene-name"
-                            autoFocus={!scene}
-                        />
-                    </label>
+                    <div className="flex items-end gap-2">
+                        <SceneIconButton icon={icon} onChange={setIcon} pickOnly />
+                        <label className="flex-1 min-w-0">
+                            <span className="text-xs mb-1 block" style={{ color: 'var(--text-secondary)' }}>
+                                {t('scenes.name')}
+                            </span>
+                            <input
+                                value={name}
+                                onChange={(e) => setName(e.target.value)}
+                                maxLength={80}
+                                placeholder={t('scenes.namePlaceholder')}
+                                className={`w-full ${inputCls}`}
+                                style={inputStyle}
+                                data-testid="scene-name"
+                                autoFocus={!scene}
+                            />
+                        </label>
+                    </div>
 
                     <div>
                         <span className="text-xs mb-1 block" style={{ color: 'var(--text-secondary)' }}>
@@ -394,6 +399,7 @@ export function SceneEditModal({ scene, onDone, onClose, allowedDps = [] }: Prop
                             run('saveScene', {
                                 ...(scene ? { id: scene.id } : {}),
                                 name: name.trim(),
+                                icon,
                                 members: selected.map((id) => ({ id, value: values[id] })),
                             })
                         }

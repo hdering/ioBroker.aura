@@ -31,6 +31,8 @@ interface IconPickerModalProps {
     current: string;
     onSelect: (name: string) => void;
     onClose: () => void;
+    /** Choose only: no upload or delete of own icons (picker opened on the dashboard). */
+    pickOnly?: boolean;
 }
 
 /** Normalize stored icon name to Iconify ID for display/comparison */
@@ -306,7 +308,7 @@ function CategoryBtn({ label, active, onClick }: { label: string; active: boolea
 }
 
 // ── Modal ──────────────────────────────────────────────────────────────────────
-export function IconPickerModal({ current, onSelect, onClose }: IconPickerModalProps) {
+export function IconPickerModal({ current, onSelect, onClose, pickOnly }: IconPickerModalProps) {
     const t = useT();
     const portalTarget = usePortalTarget();
     const overlayZ = useOverlayZ();
@@ -426,7 +428,7 @@ export function IconPickerModal({ current, onSelect, onClose }: IconPickerModalP
     }, [source]);
     useEffect(() => setShown(PAGE), [query, categoryId, offlineOnly]);
     // Own icons: an upload goes into the folder on screen unless typed otherwise.
-    const customSet = !!adapterSet?.custom;
+    const customSet = !!adapterSet?.custom && !pickOnly;
     useEffect(() => {
         if (!customSet) return;
         setUploadFolder(categoryId === 'all' || categoryId === ROOT_FOLDER ? '' : categoryId);
@@ -1003,7 +1005,7 @@ export function IconPickerModal({ current, onSelect, onClose }: IconPickerModalP
                 </div>
 
                 {/* Own icons (#1064): where they live, and the upload row. */}
-                {adapterSet?.custom && (
+                {adapterSet?.custom && !pickOnly && (
                     <div className="mx-3 mb-2 flex flex-col gap-1.5 shrink-0" data-aura-icon-custom>
                         <div
                             className="px-2.5 py-2 rounded-lg text-[11px] leading-snug flex gap-2"
@@ -1227,7 +1229,9 @@ export function IconPickerModal({ current, onSelect, onClose }: IconPickerModalP
                                             selected={!!currentId && sameIcon(currentId, id)}
                                             onSelect={() => pick(id)}
                                             onDelete={
-                                                isCustomIcon(id) ? () => setDeleting(adapterIconFile(id)) : undefined
+                                                isCustomIcon(id) && !pickOnly
+                                                    ? () => setDeleting(adapterIconFile(id))
+                                                    : undefined
                                             }
                                             deleteHint={t('iconPicker.customDeleteHint')}
                                         />
@@ -1411,7 +1415,7 @@ export function IconPickerModal({ current, onSelect, onClose }: IconPickerModalP
                             {currentRef.ext === 'svg' ? t('iconPicker.keepColours') : t('iconPicker.tintRaster')}
                         </label>
                     )}
-                    {currentRef && isCustomIcon(value) && (
+                    {currentRef && isCustomIcon(value) && !pickOnly && (
                         // Touch devices have no hover for the tile's delete button.
                         <button
                             onClick={() => setDeleting(adapterIconFile(value))}

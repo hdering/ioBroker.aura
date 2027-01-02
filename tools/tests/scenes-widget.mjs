@@ -54,6 +54,7 @@ const SCENES = [
     {
         id: 'scene.0.aura.Kino',
         name: 'Kino',
+        icon: 'mdi:movie',
         own: true,
         enabled: true,
         memberCount: 2,
@@ -195,6 +196,12 @@ const row = (name) => modal.locator('[data-testid="scene-device"]', { hasText: n
     const w = await mount({}, REPLIES, 'card');
     const grid = await w.locator('[data-testid="scenes-list"]').evaluate((el) => getComputedStyle(el).display);
     check('tiles layout is a grid', grid === 'grid', grid);
+    const icon = (name) => w.locator('[data-testid="scene"]', { hasText: name }).locator('.aura-scene-icon');
+    check(
+        'own icon on the tile, clapperboard without one (#1152)',
+        !/lucide-clapperboard/.test(await icon('Kino').getAttribute('class')) &&
+            /lucide-clapperboard/.test(await icon('Essen').getAttribute('class')),
+    );
 }
 
 // ── create ────────────────────────────────────────────────────────────────────
@@ -259,14 +266,26 @@ const row = (name) => modal.locator('[data-testid="scene-device"]', { hasText: n
         await lamp.inputValue(),
     );
 
+    // icon (#1152): current one shown, the picker opens above the popup, picking replaces it
+    const iconBtn = modal.locator('[data-testid="scene-icon"]');
+    check('editor shows the scene icon', (await iconBtn.getAttribute('data-icon')) === 'mdi:movie');
+    await iconBtn.click();
+    const iconPicker = page.locator('[data-aura-icon-picker]');
+    await iconPicker.waitFor();
+    await iconPicker.locator('button[title*="lucide:"]').first().click();
+    await iconPicker.waitFor({ state: 'detached' });
+    const picked = await iconBtn.getAttribute('data-icon');
+    check('icon picked, popup stays open', /^lucide:/.test(picked ?? '') && (await modal.count()) === 1, picked);
+
     await lamp.fill('35');
     await row('Fernseher').locator('[data-testid="scene-remove"]').click();
     await modal.locator('[data-testid="scene-save"]').click();
     await modal.waitFor({ state: 'detached' });
     const save = await lastCall('saveScene');
     check(
-        'edit: saveScene with id, remaining device and typed value',
+        'edit: saveScene with id, icon, remaining device and typed value',
         save?.payload?.id === 'scene.0.aura.Kino' &&
+            save?.payload?.icon === picked &&
             JSON.stringify(save?.payload?.members) === JSON.stringify([{ id: 'demo.sc.lamp', value: '35' }]),
         JSON.stringify(save?.payload),
     );
@@ -418,6 +437,8 @@ const row = (name) => modal.locator('[data-testid="scene-device"]', { hasText: n
     check('first device selected: datapoint shown', (await dp.inputValue()) === 'demo.sc.lamp', await dp.inputValue());
     check('… and its value', (await detail.locator('input[data-testid="scene-value"]').inputValue()) === '20');
 
+    await mgr.locator('[data-testid="scene-icon-remove"]').click();
+
     // change the datapoint of an existing row
     await dp.fill('demo.sc.desk');
     await dp.press('Enter');
@@ -457,8 +478,9 @@ const row = (name) => modal.locator('[data-testid="scene-device"]', { hasText: n
     await mgr.waitFor({ state: 'detached' });
     const save = await lastCall('saveScene');
     check(
-        'save: new order, changed datapoint, added device',
+        'save: icon removed, new order, changed datapoint, added device',
         save?.payload?.id === 'scene.0.aura.Kino' &&
+            save?.payload?.icon === '' &&
             JSON.stringify(save?.payload?.members) ===
                 JSON.stringify([
                     { id: 'demo.sc.tv', value: true },

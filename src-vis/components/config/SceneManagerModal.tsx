@@ -12,6 +12,7 @@ import { DatapointPicker } from './DatapointPicker';
 import { DatapointManagerModal } from './list/DatapointManagerModal';
 import type { ManagedEntry } from './list/EntryListItem';
 import { ValueInput, formatSceneValue } from '../widgets/SceneEditModal';
+import { SceneIconButton } from '../widgets/SceneIconButton';
 import {
     callSceneBackend,
     loadSceneDevices,
@@ -57,6 +58,7 @@ export function SceneManagerModal({
 }) {
     const t = useT();
     const [name, setName] = useState(scene?.name ?? '');
+    const [icon, setIcon] = useState(scene?.icon ?? '');
     const [members, setMembers] = useState<Member[]>(() =>
         (scene?.members ?? []).map((m) => ({ key: newKey(), id: m.id, value: m.value })),
     );
@@ -157,6 +159,7 @@ export function SceneManagerModal({
         run('saveScene', {
             ...(scene ? { id: scene.id } : {}),
             name: name.trim(),
+            icon,
             members: valid.map((m) => ({ id: m.id, value: m.value })),
         });
 
@@ -177,6 +180,7 @@ export function SceneManagerModal({
 
     const header = (
         <div className="flex flex-wrap items-end gap-2" data-testid="scene-mgr-header">
+            <SceneIconButton icon={icon} onChange={setIcon} height={34} />
             <label className="flex-1 min-w-[12rem]">
                 <span className={labelCls} style={labelStyle}>
                     {t('scenes.name')}

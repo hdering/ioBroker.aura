@@ -18,6 +18,7 @@ import { useT } from '../../i18n';
 import { SceneManagerModal } from './SceneManagerModal';
 import { loadScenes, sceneDeviceName, type SceneInfo, type SceneReply, type SceneStatus } from '../widgets/scenesApi';
 import { ConfigSection, SubGroup } from './ConfigSection';
+import { AuraIcon } from '../common/AuraIcon';
 
 const btnStyle: React.CSSProperties = {
     background: 'var(--app-bg)',
@@ -217,6 +218,14 @@ export function ScenesConfig({ config, onConfigChange }: Props) {
                                         style={{ background: 'var(--app-bg)', border: '1px solid var(--app-border)' }}
                                         data-testid="scenes-cfg-scene"
                                     >
+                                        {s.icon && (
+                                            <AuraIcon
+                                                icon={s.icon}
+                                                width={14}
+                                                height={14}
+                                                style={{ color: 'var(--text-secondary)', flexShrink: 0 }}
+                                            />
+                                        )}
                                         <span
                                             className="flex-1 min-w-0 truncate"
                                             style={{ color: 'var(--text-primary)' }}
