@@ -172,6 +172,10 @@ So the path of any release is: `-nextN` test build → **Latest** (published, on
 
 _Older releases: see [CHANGELOG_OLD.md](CHANGELOG_OLD.md)._
 
+### 2.0.3 (2027-01-02)
+- 🌟 **New feature:** Scenes - scenes can be switched off again: enable it in the scene editor, set a value per device for switching off, and the scene gets an off button ([#1152](https://github.com/hdering/ioBroker.aura/issues/1152))
+
+
 ### 2.0.2 (2027-01-02)
 - 🌟 **New feature:** Media player - button sizes can be set in pixels, separately for Play and the other buttons ([#1094](https://github.com/hdering/ioBroker.aura/issues/1094))
 - 🌟 **New feature:** Media player - elapsed time and track length are shown even if the adapter only provides numbers ([#1094](https://github.com/hdering/ioBroker.aura/issues/1094))
@@ -368,17 +372,6 @@ _Older releases: see [CHANGELOG_OLD.md](CHANGELOG_OLD.md)._
 - 🐛 **Bug fix:** Light - the option "Switch size (max.)" is greyed out with a hint when the on/off switch is only a tab-bar button (light with brightness, colour or colour temperature); its limit is now 480 px in the widget as in the editor ([#1108](https://github.com/hdering/ioBroker.aura/issues/1108))
 
 
-### 1.24.0 (2026-12-15)
-- 🌟 **New feature:** Device assistant - a wall thermostat can be inserted as thermostat or as room climate with an adjustable setpoint; datapoints and preview follow the chosen widget type ([#1098](https://github.com/hdering/ioBroker.aura/issues/1098))
-- 🌟 **New feature:** Custom layout - the chart cell can draw its own history of the widget's main datapoint (time span, line or area, colour, axes, helper lines); "Advanced" turns it into a full chart widget. The device assistant offers this history for recorded readings, e.g. a plug's power ([#1098](https://github.com/hdering/ioBroker.aura/issues/1098))
-- 🌟 **New feature:** Page assistant - the editor button shows the number of new or changed templates as a badge ("3 new") instead of a small dot ([#1089](https://github.com/hdering/ioBroker.aura/issues/1089))
-- 🐛 **Bug fix:** Group - with "keep grid on phone" the children keep their desktop height, only the width is scaled; the group no longer shows a scrollbar on the phone ([#1106](https://github.com/hdering/ioBroker.aura/issues/1106))
-- 🌟 **New feature:** Grid - new option "Centre grid": on screens wider than the layout the widgets sit in the middle instead of on the left; the editor stays left-aligned ([#1104](https://github.com/hdering/ioBroker.aura/issues/1104))
-- 🌟 **New feature:** Control centre - new widget lists every timer and countdown of the dashboard in one place, whatever tab, popup or device card it sits on: next switching, on/off switch, start/pause/stop and +5 min for countdowns, grouping by kind, room or place, tap to jump to the widget; skip a timer's next switching, pause one timer until a chosen time, or pause all timers (holiday, party, visitors) until a time or until resumed - countdowns keep running, paused timers resume by themselves and nothing missed is caught up. New page Admin > Control centre: release scripts to switch them there (pause all stops the running ones and starts them again), and create timers and countdowns without putting a widget on a tab ([#1096](https://github.com/hdering/ioBroker.aura/issues/1096))
-- 🌟 **New feature:** Timer - announcements per event can also be written to datapoints ("Output to datapoints" as in Admin > Announcements), e.g. an Alexa `Commands.speak`, `sayit.0.tts.text` or a Sonos speaker, with volume and optionally only there ([#918](https://github.com/hdering/ioBroker.aura/issues/918))
-- 🌟 **New feature:** Announcements - "Find speakers" next to "Output to datapoints" lists Alexa devices by name, Sonos speakers, SayIt and other `media.tts` datapoints to tick on and off; a free datapoint still works (Admin > Announcements and Timer, ) ([#918](https://github.com/hdering/ioBroker.aura/issues/918))
-
-
 ## License
 
 MIT License
@@ -390,6 +383,7 @@ Permission is hereby granted, free of charge, to any person obtaining a copy of 
 The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
 
 
 
