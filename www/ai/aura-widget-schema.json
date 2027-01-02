@@ -1,7 +1,7 @@
 {
   "$meta": {
     "name": "AURA widget schema",
-    "auraVersion": "2.0.1",
+    "auraVersion": "2.0.2",
     "generator": "tools/schema/gen-widget-schema.mjs",
     "purpose": "Describes every AURA widget type so a JSON widget/tab config can be generated and pasted into the dashboard editor (\"Widget importieren\").",
     "usage": [
@@ -22720,7 +22720,7 @@
         "allowEdit": {
           "type": "boolean",
           "default": false,
-          "description": "Szenen auch zur Laufzeit im Dashboard anlegen und bearbeiten: Zeile „+ Neue Szene“ und ⋯ an den in Aura angelegten Szenen (Name, Geräte, Werte, löschen). Aus: Szenen werden nur im Bearbeiten-Dialog des Widgets („Szenen verwalten“) gepflegt. Schutz vor fremdem Zugriff über den PIN von Bereich/Tab."
+          "description": "Szenen auch zur Laufzeit im Dashboard anlegen und bearbeiten: Zeile „+ Neue Szene“ und ⋯ an den in Aura angelegten Szenen (Name, Geräte, Werte, Ausschalten, löschen). Aus: Szenen werden nur im Bearbeiten-Dialog des Widgets („Szenen verwalten“) gepflegt. Schutz vor fremdem Zugriff über den PIN von Bereich/Tab."
         },
         "icon": {
           "type": "string",
@@ -22742,7 +22742,7 @@
         "showForeignScenes": {
           "type": "boolean",
           "default": false,
-          "description": "Auch Szenen zeigen, die im Admin des Szenen-Adapters angelegt wurden — die lassen sich nur auslösen, nicht bearbeiten. Aus = nur die im Dashboard angelegten (scene.0.aura.*)."
+          "description": "Auch Szenen zeigen, die im Admin des Szenen-Adapters angelegt wurden — die lassen sich nur schalten, nicht bearbeiten. Aus = nur die im Dashboard angelegten (scene.0.aura.*)."
         },
         "titleAlign": {
           "type": "string",
