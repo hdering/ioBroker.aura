@@ -26,7 +26,7 @@ Die App startet mit der Seite, die beim Installieren offen ist. So lassen sich m
 | Admin | `/aura/?start=/admin` |
 | Layout | `/aura/?start=/view/<layout>` |
 | Bereich | `/aura/?start=/view/<layout>/s/<bereich>` |
-| Mit Client-ID | `/aura/?client=<id>&start=/admin` |
+| Mit Client-ID | `/aura/?client=<id>&start=/view/<layout>` |
 
 | Geöffnete Seite | Name | Icon | Startet mit |
 | --- | --- | --- | --- |
@@ -38,6 +38,7 @@ Die App startet mit der Seite, die beim Installieren offen ist. So lassen sich m
 
 | | |
 | --- | --- |
+| Client-ID im Admin | Der Admin legt keinen Client an; die ID gilt erst, wenn die App ins Frontend wechselt |
 | Tab | Wird nicht übernommen, die App startet mit dem Standard-Tab |
 | Bereits installierte App | Bleibt wie sie ist; für eine andere Startseite neu hinzufügen |
 | Chrome / Edge | Ist schon eine Aura-App installiert, bietet der Browser für eine zweite unter Umständen „In App öffnen“ statt „Installieren“ an |
