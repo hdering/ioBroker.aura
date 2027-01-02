@@ -509,8 +509,23 @@ for (const [reply, warned] of [
     await pickDevices(mgr.locator('button', { hasText: 'Gerät hinzufügen' }), ['Modus']);
     check('no suggestions tab', (await mgr.locator('button:text-is("Geräte in diesem Bereich")').count()) === 0);
 
+    // From here on the backend answers with the changed scene.
+    await page.evaluate((replies) => window.__auraShot.mockSendTo(replies), {
+        ...REPLIES,
+        listScenes: {
+            ok: true,
+            scenes: SCENES.map((s) => (s.name === 'Kino' ? { ...s, name: 'Kino neu', icon: undefined } : s)),
+        },
+    });
     await mgr.locator('[data-testid="scene-save"]').click();
     await mgr.waitFor({ state: 'detached' });
+    await page.waitForTimeout(300);
+    const behind = await page.locator('.aura-widget-w-scenes-cfg').first().innerText();
+    check(
+        'widget behind the edit dialog and the dialog list follow the save (#1152)',
+        /Kino neu/.test(behind) && /Kino neu/.test(await cfg.innerText()),
+        behind,
+    );
     const save = await lastCall('saveScene');
     check(
         'save: icon removed, new order, changed datapoint, added device',

@@ -16,7 +16,14 @@ import { cleanDpPatterns, matchesDpPattern } from '../../utils/dpPatterns';
 import { useIoBroker } from '../../hooks/useIoBroker';
 import { useT } from '../../i18n';
 import { SceneManagerModal } from './SceneManagerModal';
-import { loadScenes, sceneSaveNotice, type SceneInfo, type SceneReply, type SceneStatus } from '../widgets/scenesApi';
+import {
+    loadScenes,
+    onScenesChanged,
+    sceneSaveNotice,
+    type SceneInfo,
+    type SceneReply,
+    type SceneStatus,
+} from '../widgets/scenesApi';
 import { ConfigSection, SubGroup } from './ConfigSection';
 import { Unavailable } from './Unavailable';
 import { AuraIcon } from '../common/AuraIcon';
@@ -171,13 +178,14 @@ export function ScenesConfig({ config, onConfigChange }: Props) {
     useEffect(() => {
         void reload();
     }, [connected, reload]);
+    // Also when the other place saved: the widget behind the edit dialog kept the old icon (#1152).
+    useEffect(() => onScenesChanged(() => void reload()), [reload]);
 
     const own = scenes.filter((s) => s.own);
     const foreign = scenes.filter((s) => !s.own);
 
     const afterWrite = (r: SceneReply, icon?: string) => {
         setNotice(sceneSaveNotice(r, t, icon));
-        void reload();
     };
 
     const warn = (text: string) => (

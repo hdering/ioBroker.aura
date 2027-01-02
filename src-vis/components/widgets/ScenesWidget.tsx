@@ -24,7 +24,14 @@ import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
 import { SceneEditModal } from './SceneEditModal';
 import { cleanDpPatterns } from '../../utils/dpPatterns';
-import { loadScenes, sceneSaveNotice, type SceneInfo, type SceneReply, type SceneStatus } from './scenesApi';
+import {
+    loadScenes,
+    onScenesChanged,
+    sceneSaveNotice,
+    type SceneInfo,
+    type SceneReply,
+    type SceneStatus,
+} from './scenesApi';
 import { scalePx, useScaledPx, useUiScale } from '../../contexts/UiScaleContext';
 
 export function ScenesWidget({ config }: WidgetProps) {
@@ -71,6 +78,8 @@ export function ScenesWidget({ config }: WidgetProps) {
         // and a real reconnect re-runs this anyway.
         void reload();
     }, [connected, reload]);
+    // Also when the other place saved: the widget behind the edit dialog kept the old icon (#1152).
+    useEffect(() => onScenesChanged(() => void reload()), [reload]);
 
     const visible = useMemo(() => scenes.filter((s) => s.own || showForeign), [scenes, showForeign]);
 
@@ -96,7 +105,6 @@ export function ScenesWidget({ config }: WidgetProps) {
 
     const afterWrite = (r: SceneReply, icon?: string) => {
         setNotice(sceneSaveNotice(r, t, icon));
-        void reload();
     };
 
     const editingScene = editing && editing !== 'new' ? editing : null;

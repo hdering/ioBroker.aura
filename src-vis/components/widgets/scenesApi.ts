@@ -43,12 +43,22 @@ export interface SceneStatus {
 
 export type SceneReply = { ok?: boolean; error?: string; missing?: string[] } & Record<string, unknown>;
 
+/** Every mounted scene list of this page: the widgets and the edit dialog's section. */
+const changeListeners = new Set<() => void>();
+
+/** Run `fn` after any scene was saved or deleted on this page, whichever editor did it. */
+export function onScenesChanged(fn: () => void): () => void {
+    changeListeners.add(fn);
+    return () => void changeListeners.delete(fn);
+}
+
 /** sendTo to this page's aura instance, normalised to { ok, error } — timeouts and permission strings included. */
 export async function callSceneBackend(command: string, payload: Record<string, unknown> = {}): Promise<SceneReply> {
     const r = await sendToDirect<SceneReply>(NS, command, payload);
     if (r && typeof r === 'object' && '__timeout' in r) return { ok: false, error: 'timeout' };
     if (typeof r === 'string') return { ok: false, error: r };
     if (!r) return { ok: false, error: 'no reply' };
+    if (r.ok && (command === 'saveScene' || command === 'deleteScene')) changeListeners.forEach((fn) => fn());
     return r as SceneReply;
 }
 
