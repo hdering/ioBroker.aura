@@ -4,6 +4,7 @@
  */
 import { sendToDirect } from '../../hooks/useIoBroker';
 import { NS } from '../../utils/namespace';
+import type { useT } from '../../i18n';
 
 /** A datapoint as the backend describes it (sceneDevices). */
 export interface SceneDevice {
@@ -63,6 +64,17 @@ export async function loadSceneDevices(ids: string[]): Promise<SceneDevice[]> {
 }
 
 export const sceneDeviceName = (id: string): string => deviceNames[id] ?? id;
+
+/**
+ * Notice after a save, or null: devices without a value, and a picked icon the adapter did
+ * not store — one older than the page answers ok and drops the field (#1152).
+ */
+export function sceneSaveNotice(r: SceneReply, t: ReturnType<typeof useT>, icon?: string): string | null {
+    const parts: string[] = [];
+    if (icon && r.icon !== icon) parts.push(t('scenes.iconNotSaved'));
+    if (r.missing?.length) parts.push(t('scenes.learnMissing', { list: r.missing.map(sceneDeviceName).join(', ') }));
+    return parts.length ? parts.join(' ') : null;
+}
 
 /** Status and scene list in one go; `error` set when the backend did not answer. */
 export async function loadScenes(): Promise<{ status: SceneStatus | null; scenes: SceneInfo[]; error?: string }> {

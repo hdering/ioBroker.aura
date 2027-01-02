@@ -9,15 +9,16 @@
  * a whole instance like `hm-rpc.0` or wildcards like `*.STATE`; empty = all).
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, MoreHorizontal, Plus, X } from 'lucide-react';
+import { AlertTriangle, Lock, MoreHorizontal, Plus, X } from 'lucide-react';
 import type { WidgetConfig } from '../../types';
 import { useDatapointList } from '../../hooks/useDatapointList';
 import { cleanDpPatterns, matchesDpPattern } from '../../utils/dpPatterns';
 import { useIoBroker } from '../../hooks/useIoBroker';
 import { useT } from '../../i18n';
 import { SceneManagerModal } from './SceneManagerModal';
-import { loadScenes, sceneDeviceName, type SceneInfo, type SceneReply, type SceneStatus } from '../widgets/scenesApi';
+import { loadScenes, sceneSaveNotice, type SceneInfo, type SceneReply, type SceneStatus } from '../widgets/scenesApi';
 import { ConfigSection, SubGroup } from './ConfigSection';
+import { Unavailable } from './Unavailable';
 import { AuraIcon } from '../common/AuraIcon';
 
 const btnStyle: React.CSSProperties = {
@@ -172,12 +173,10 @@ export function ScenesConfig({ config, onConfigChange }: Props) {
     }, [connected, reload]);
 
     const own = scenes.filter((s) => s.own);
-    const foreign = scenes.length - own.length;
+    const foreign = scenes.filter((s) => !s.own);
 
-    const afterWrite = (r: SceneReply) => {
-        setNotice(
-            r.missing?.length ? t('scenes.learnMissing', { list: r.missing.map(sceneDeviceName).join(', ') }) : null,
-        );
+    const afterWrite = (r: SceneReply, icon?: string) => {
+        setNotice(sceneSaveNotice(r, t, icon));
         void reload();
     };
 
@@ -264,8 +263,34 @@ export function ScenesConfig({ config, onConfigChange }: Props) {
                             style={{ color: 'var(--text-secondary)', opacity: 0.7 }}
                             data-testid="scenes-cfg-foreign"
                         >
-                            {foreign > 0 ? t('scenes.cfg.foreign', { n: foreign }) : t('scenes.cfg.noForeign')}
+                            {foreign.length > 0
+                                ? t('scenes.cfg.foreign', { n: foreign.length })
+                                : t('scenes.cfg.noForeign')}
                         </p>
+                        {foreign.length > 0 && (
+                            <Unavailable
+                                reason={t('scenes.foreignLocked')}
+                                className="flex flex-col gap-1 max-h-40 overflow-y-auto"
+                            >
+                                {foreign.map((s) => (
+                                    <div
+                                        key={s.id}
+                                        className="flex items-center gap-2 px-2.5 py-1 rounded-lg text-xs shrink-0"
+                                        style={{ background: 'var(--app-bg)', border: '1px solid var(--app-border)' }}
+                                        title={s.id}
+                                        data-testid="scenes-cfg-foreign-scene"
+                                    >
+                                        <span
+                                            className="flex-1 min-w-0 truncate"
+                                            style={{ color: 'var(--text-primary)' }}
+                                        >
+                                            {s.name}
+                                        </span>
+                                        <Lock size={12} className="shrink-0" />
+                                    </div>
+                                ))}
+                            </Unavailable>
+                        )}
                         {notice && warn(notice)}
                     </>
                 )}

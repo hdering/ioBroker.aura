@@ -192,6 +192,35 @@ const row = (name) => modal.locator('[data-testid="scene-device"]', { hasText: n
     );
 }
 
+for (const layout of ['default', 'card']) {
+    const w = await mount({ showForeignScenes: true, allowEdit: true }, REPLIES, layout);
+    const writes = () => page.evaluate(() => JSON.stringify(window.__auraShot.lastWrite));
+    const before = await writes();
+    const locks = w.locator('[data-testid="scene-locked"]');
+    const count = await locks.count();
+    await locks.first().click();
+    check(
+        `foreign scene (${layout}): lock instead of ⋯, a tap explains it and triggers nothing (#1152)`,
+        count === 1 && /Im Szenen-Adapter angelegt/.test(await w.innerText()) && (await writes()) === before,
+    );
+}
+
+// An adapter older than the page answers ok but drops the icon.
+for (const [reply, warned] of [
+    [OK, true],
+    [{ ...OK, icon: 'mdi:movie' }, false],
+]) {
+    const w = await mount({ allowEdit: true }, { ...REPLIES, saveScene: reply });
+    await w.locator('[data-testid="scene"]', { hasText: 'Kino' }).locator('[data-testid="scene-edit"]').click();
+    await modal.locator('[data-testid="scene-save"]').click();
+    await modal.waitFor({ state: 'detached' });
+    await page.waitForTimeout(200);
+    check(
+        warned ? 'icon dropped by the adapter: notice' : 'icon stored: no notice',
+        /Icon wurde nicht gespeichert/.test(await w.innerText()) === warned,
+    );
+}
+
 {
     const w = await mount({}, REPLIES, 'card');
     const grid = await w.locator('[data-testid="scenes-list"]').evaluate((el) => getComputedStyle(el).display);
@@ -411,6 +440,12 @@ const row = (name) => modal.locator('[data-testid="scene-device"]', { hasText: n
         'foreign scenes only counted',
         /Aus dem Szenen-Adapter: 1/.test(await cfg.innerText()),
         await cfg.innerText(),
+    );
+
+    check(
+        'foreign scene listed greyed out with the reason',
+        (await cfg.locator('fieldset[disabled] [data-testid="scenes-cfg-foreign-scene"]').count()) === 1 &&
+            /Im Szenen-Adapter angelegt/.test(await cfg.innerText()),
     );
 
     await cfg

@@ -4993,6 +4993,10 @@ export const en: Record<TranslationKey, string> = {
     'scenes.delete': 'Delete scene',
     'scenes.deleteConfirm': 'Delete scene “{name}”?',
     'scenes.learnMissing': 'No value (set to “off” when triggered): {list}',
+    'scenes.iconNotSaved':
+        'The icon was not saved: the running Aura adapter is older than this page and does not know it yet – update the adapter.',
+    'scenes.foreignLocked':
+        'Created in the scenes adapter: icon, name and devices cannot be changed in Aura, only triggered.',
     'scenes.on': 'on',
     'scenes.off': 'off',
     'scenes.deviceCount': '{n} devices',

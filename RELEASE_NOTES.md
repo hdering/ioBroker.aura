@@ -17,4 +17,4 @@
 - feat: Media player - button sizes can be set in pixels, separately for Play and the other buttons (#1094)
 - feat: Media player - elapsed time and track length are shown even if the adapter only provides numbers (#1094)
 - feat: Media player - shuffle and repeat work with adapters that keep both in one datapoint, e.g. WiiM; detected automatically (#1094)
-- feat: Scenes - each scene can have its own icon, chosen next to its name when editing the scene (#1152)
+- feat: Scenes - each scene can have its own icon, chosen next to its name when editing the scene; scenes made in the scenes adapter show a lock with the reason why they cannot be changed (#1152)

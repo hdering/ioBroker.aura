@@ -5049,6 +5049,10 @@ export const de = {
     'scenes.delete': 'Szene löschen',
     'scenes.deleteConfirm': 'Szene „{name}“ löschen?',
     'scenes.learnMissing': 'Ohne Wert (beim Auslösen „aus“): {list}',
+    'scenes.iconNotSaved':
+        'Das Icon wurde nicht gespeichert: Der laufende Aura-Adapter ist älter als diese Oberfläche und kennt es noch nicht – Adapter aktualisieren.',
+    'scenes.foreignLocked':
+        'Im Szenen-Adapter angelegt: Icon, Name und Geräte lassen sich in Aura nicht ändern, nur auslösen.',
     'scenes.on': 'an',
     'scenes.off': 'aus',
     'scenes.deviceCount': '{n} Geräte',

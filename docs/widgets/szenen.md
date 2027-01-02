@@ -52,7 +52,7 @@ Die Zahl am Eintrag zeigt, wie viele Datenpunkte er trifft.
 | Szenen | bearbeitbar | Ablage |
 | --- | --- | --- |
 | in Aura angelegt | ja | `scene.0.aura.<name>` |
-| im Admin des Szenen-Adapters angelegt | nein, nur auslösen | `scene.0.…` |
+| im Admin des Szenen-Adapters angelegt | nein, nur auslösen (Schloss statt **⋯**), auch kein eigenes Icon | `scene.0.…` |
 
 ## Bedienung
 
@@ -81,6 +81,7 @@ Wer im Dashboard Szenen ändern darf, regelt `allowEdit` zusammen mit dem PIN vo
 | Szenen-Adapter nicht installiert | Adapter `scenes` fehlt |
 | Szenen-Adapter läuft nicht | Instanz gestoppt, Auslösen wirkt nicht |
 | keine weiteren Szenen (unter „Szenen verwalten“) | im Admin des Szenen-Adapters ist nichts angelegt; `showForeignScenes` zeigt dann nichts |
+| Das Icon wurde nicht gespeichert | laufender Aura-Adapter ist älter als die Oberfläche; Adapter aktualisieren |
 | Ohne Wert (beim Auslösen „aus“) | Gerät hatte beim Speichern keinen Wert |
 | Nicht als Szenen-Gerät nutzbar | Datenpunkt nicht in `sceneDps`, nur lesbar, `system.*` oder `scene.*` |
 | nicht verfügbar (im Popup) | Datenpunkt existiert nicht mehr; Gerät entfernen |

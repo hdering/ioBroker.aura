@@ -185,7 +185,7 @@ test('save takes given values, learns the rest, uses the detected engine', async
         name: 'Abend Licht',
         members: [{ id: LAMP }, { id: TV, value: 'true' }],
     });
-    assert.deepEqual(r, { ok: true, id: 'scene.0.aura.Abend_Licht', missing: [] });
+    assert.deepEqual(r, { ok: true, id: 'scene.0.aura.Abend_Licht', icon: '', missing: [] });
     const o = a.objs['scene.0.aura.Abend_Licht'];
     assert.equal(o.common.engine, 'system.adapter.scenes.2');
     assert.equal(o.common.role, 'scene.state');
@@ -246,7 +246,8 @@ test('icon: stored with the scene, kept without one in the request, removed by a
     assert.equal(await iconOf(), 'mdi:movie');
     assert.equal(a.objs[id].common.icon, undefined, 'not in common.icon');
 
-    await s.handle('saveScene', { id, name: 'Film 2', members });
+    const kept = await s.handle('saveScene', { id, name: 'Film 2', members });
+    assert.equal(kept.icon, 'mdi:movie', 'the reply names the stored icon');
     assert.equal(await iconOf(), 'mdi:movie');
     await s.handle('saveScene', { id, name: 'Film 2', icon: 'iob:icons-mfd/scene_cinema.svg', members });
     assert.equal(await iconOf(), 'iob:icons-mfd/scene_cinema.svg');

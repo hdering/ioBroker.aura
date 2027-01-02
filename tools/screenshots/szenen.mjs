@@ -85,7 +85,7 @@ const LIST = {
     type: 'scenes',
     title: 'Wohnzimmer',
     layout: 'default',
-    gridPos: { x: 0, y: 0, w: 9, h: 9 },
+    gridPos: { x: 0, y: 0, w: 9, h: 10 },
     options: { showForeignScenes: true, allowEdit: true },
 };
 const TILES = {

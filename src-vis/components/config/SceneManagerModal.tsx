@@ -53,7 +53,7 @@ export function SceneManagerModal({
     /** null = new scene */
     scene: SceneInfo | null;
     /** After a successful save or delete (reply incl. `missing`). */
-    onDone: (r: SceneReply) => void;
+    onDone: (r: SceneReply, icon?: string) => void;
     onClose: () => void;
 }) {
     const t = useT();
@@ -140,7 +140,7 @@ export function SceneManagerModal({
         try {
             const r = await callSceneBackend(command, payload);
             if (r.ok) {
-                onDone(r);
+                onDone(r, command === 'saveScene' ? icon : undefined);
                 onClose();
             } else {
                 setMsg({

@@ -13,7 +13,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { runGuarded, useWidgetPinGate } from '../../hooks/widgetPinGate';
-import { Clapperboard, MoreHorizontal, Plus, AlertTriangle } from 'lucide-react';
+import { Clapperboard, Lock, MoreHorizontal, Plus, AlertTriangle } from 'lucide-react';
 import { getStateDirect, setStateDirect, subscribeStateDirect, useIoBroker } from '../../hooks/useIoBroker';
 import { useContentAutoHeight } from '../../hooks/useContentAutoHeight';
 import { useWidgetWriteLock } from '../../hooks/widgetWriteLock';
@@ -24,7 +24,7 @@ import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { HeaderGroup, HeaderSlotsInline, HeaderSlotsRow2, TitleRow } from '../layout/HeaderSlotsContext';
 import { SceneEditModal } from './SceneEditModal';
 import { cleanDpPatterns } from '../../utils/dpPatterns';
-import { loadScenes, sceneDeviceName, type SceneInfo, type SceneReply, type SceneStatus } from './scenesApi';
+import { loadScenes, sceneSaveNotice, type SceneInfo, type SceneReply, type SceneStatus } from './scenesApi';
 import { scalePx, useScaledPx, useUiScale } from '../../contexts/UiScaleContext';
 
 export function ScenesWidget({ config }: WidgetProps) {
@@ -94,10 +94,8 @@ export function ScenesWidget({ config }: WidgetProps) {
         void runGuarded(pinGate, s.id, () => setStateDirect(s.id, true));
     };
 
-    const afterWrite = (r: SceneReply) => {
-        setNotice(
-            r.missing?.length ? t('scenes.learnMissing', { list: r.missing.map(sceneDeviceName).join(', ') }) : null,
-        );
+    const afterWrite = (r: SceneReply, icon?: string) => {
+        setNotice(sceneSaveNotice(r, t, icon));
         void reload();
     };
 
@@ -163,6 +161,20 @@ export function ScenesWidget({ config }: WidgetProps) {
                 data-testid="scene-edit"
             >
                 <MoreHorizontal size={scalePx(16, uiScale)} />
+            </button>
+        ) : canEdit ? (
+            // Not hidden: a touch screen has no tooltip, so the tap says why it cannot be edited.
+            <button
+                onClick={(e) => {
+                    e.stopPropagation();
+                    setNotice(t('scenes.foreignLocked'));
+                }}
+                className="shrink-0 p-1 rounded-md"
+                style={{ color: 'var(--text-secondary)', opacity: 0.45 }}
+                title={t('scenes.foreignLocked')}
+                data-testid="scene-locked"
+            >
+                <Lock size={scalePx(16, uiScale)} />
             </button>
         ) : null;
 
@@ -241,9 +253,7 @@ export function ScenesWidget({ config }: WidgetProps) {
                                 >
                                     {s.name}
                                 </span>
-                                {s.own && canEdit && (
-                                    <span className="absolute top-0.5 right-0.5">{editButton(s)}</span>
-                                )}
+                                {canEdit && <span className="absolute top-0.5 right-0.5">{editButton(s)}</span>}
                             </div>
                         ) : (
                             <div

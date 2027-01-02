@@ -39,7 +39,7 @@ interface Props {
     /** null = new scene */
     scene: SceneInfo | null;
     /** After a successful save or delete (reply incl. `missing`), before closing. */
-    onDone: (r: SceneReply) => void;
+    onDone: (r: SceneReply, icon?: string) => void;
     onClose: () => void;
     /** Patterns of the datapoints that may be added (option `sceneDps`); empty = all. */
     allowedDps?: string[];
@@ -221,7 +221,7 @@ export function SceneEditModal({ scene, onDone, onClose, allowedDps = [] }: Prop
             const r = await runGuardedAsync(pinGate, `sendTo:${command}`, () => callSceneBackend(command, payload));
             if (!r) return;
             if (r.ok) {
-                onDone(r);
+                onDone(r, command === 'saveScene' ? icon : undefined);
                 onClose();
             } else setMsg({ kind: 'error', text: errorText(r as SceneEditResult) });
         } finally {
