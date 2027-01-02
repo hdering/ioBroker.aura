@@ -170,60 +170,6 @@
           "agree",
           "cancel"
         ]
-      },
-      {
-        "condition": {
-          "operand": "and",
-          "rules": [
-            "oldVersion<2.0.1",
-            "newVersion>=2.0.1-next.0"
-          ]
-        },
-        "title": {
-          "en": "Important: Coming from 1.0.x",
-          "de": "Wichtig: Kommt von 1.0.x",
-          "ru": "Важно: начиная с версии 1.0.x.",
-          "pt": "Importante: vindo de 1.0.x",
-          "nl": "Belangrijk: afkomstig van 1.0.x",
-          "fr": "Important : venant de 1.0.x",
-          "it": "Importante: proveniente dalla versione 1.0.x",
-          "es": "Importante: procedente de 1.0.x",
-          "pl": "Ważne: pochodzi z wersji 1.0.x",
-          "uk": "Важливо: вихід з 1.0.x",
-          "zh-cn": "重要提示：来自 1.0.x"
-        },
-        "text": {
-          "en": "Coming from 1.0.x - Aura moves into the web adapter (<web-port>/aura/). Existing installations keep port 8095 for now: check the web instance at the top of the Aura settings, move your devices, then switch off \"Own port (deprecated)\". Guide:.",
-          "de": "Ab 1.0.x – Aura wandert in den Web-Adapter (<web-port>/aura/). Bestehende Installationen behalten vorerst Port 8095: Überprüfen Sie die Webinstanz oben in den Aura-Einstellungen, verschieben Sie Ihre Geräte und schalten Sie dann „Eigener Port (veraltet)“ aus. Führung:.",
-          "ru": "Начиная с версии 1.0.x - Aura перемещается в веб-адаптер (<web-port>/aura/). В существующих установках порт 8095 пока сохраняется: проверьте веб-экземпляр в верхней части настроек Aura, переместите устройства, затем отключите «Собственный порт (устарело)». Гид:.",
-          "pt": "Vindo de 1.0.x - Aura passa para o adaptador web (<web-port>/aura/). As instalações existentes mantêm a porta 8095 por enquanto: verifique a instância da web na parte superior das configurações do Aura, mova seus dispositivos e desative \"Porta própria (obsoleta)\". Guia:.",
-          "nl": "Afkomstig van 1.0.x - Aura verhuist naar de webadapter (<web-port>/aura/). Bestaande installaties behouden voorlopig poort 8095: controleer de webinstantie bovenaan de Aura-instellingen, verplaats uw apparaten en schakel vervolgens \"Eigen poort (verouderd)\" uit. Gids:.",
-          "fr": "Venant de la version 1.0.x - Aura se déplace vers l'adaptateur Web (<web-port>/aura/). Les installations existantes conservent le port 8095 pour l'instant : vérifiez l'instance Web en haut des paramètres Aura, déplacez vos appareils, puis désactivez \"Propre port (obsolète)\". Guide:.",
-          "it": "Proveniente da 1.0.x - Aura si sposta nell'adattatore web (<web-port>/aura/). Le installazioni esistenti mantengono la porta 8095 per ora: controlla l'istanza web nella parte superiore delle impostazioni di Aura, sposta i tuoi dispositivi, quindi disattiva \"Propria porta (deprecata)\". Guida:.",
-          "es": "Viniendo de 1.0.x: Aura se traslada al adaptador web (<web-port>/aura/). Las instalaciones existentes mantienen el puerto 8095 por ahora: verifique la instancia web en la parte superior de la configuración de Aura, mueva sus dispositivos y luego desactive \"Puerto propio (obsoleto)\". Guía:.",
-          "pl": "Pochodzi z wersji 1.0.x - Aura zostaje przeniesiona do adaptera internetowego (<web-port>/aura/). Istniejące instalacje na razie zachowują port 8095: sprawdź instancję internetową u góry ustawień Aury, przenieś swoje urządzenia, a następnie wyłącz opcję „Własny port (przestarzały)”. Przewodnik:.",
-          "uk": "Починаючи з 1.0.x - Aura переходить у веб-адаптер (<web-port>/aura/). Існуючі інсталяції поки що зберігають порт 8095: перевірте веб-екземпляр у верхній частині налаштувань Aura, перемістіть свої пристрої, а потім вимкніть «Власний порт (застаріле)». Посібник:.",
-          "zh-cn": "从 1.0.x 开始 - Aura 移至 Web 适配器 (<web-port>/aura/)。现有安装暂时保留端口 8095：检查 Aura 设置顶部的 Web 实例，移动您的设备，然后关闭“自己的端口（已弃用）”。指导：。"
-        },
-        "link": "https://github.com/hdering/ioBroker.aura/issues/997",
-        "linkText": {
-          "en": "More information",
-          "de": "Weitere Informationen",
-          "ru": "Дополнительная информация",
-          "pt": "Mais informações",
-          "nl": "Meer informatie",
-          "fr": "Plus d'informations",
-          "it": "Maggiori informazioni",
-          "es": "Más información",
-          "pl": "Więcej informacji",
-          "uk": "Більше інформації",
-          "zh-cn": "更多信息"
-        },
-        "level": "warn",
-        "buttons": [
-          "agree",
-          "cancel"
-        ]
       }
     ],
     "news": {
