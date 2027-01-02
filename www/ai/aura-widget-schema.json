@@ -1,7 +1,7 @@
 {
   "$meta": {
     "name": "AURA widget schema",
-    "auraVersion": "2.0.0",
+    "auraVersion": "2.0.1",
     "generator": "tools/schema/gen-widget-schema.mjs",
     "purpose": "Describes every AURA widget type so a JSON widget/tab config can be generated and pasted into the dashboard editor (\"Widget importieren\").",
     "usage": [
@@ -21720,7 +21720,7 @@
         "mediaLengthDp": {
           "type": "string",
           "default": "",
-          "description": "Datenpunkt der Titellänge als Zahl.",
+          "description": "Datenpunkt der Titellänge als Zahl (Sekunden oder Millisekunden).",
           "datapoint": true
         },
         "mediaLengthStrDp": {
@@ -21732,13 +21732,19 @@
         "mediaProgressDp": {
           "type": "string",
           "default": "",
-          "description": "Datenpunkt der Abspielposition als Zahl.",
+          "description": "Datenpunkt der Abspielposition als Zahl (Sekunden oder Millisekunden).",
           "datapoint": true
         },
         "mediaProgressStrDp": {
           "type": "string",
           "default": "",
           "description": "Datenpunkt der Abspielposition als fertiger Text.",
+          "datapoint": true
+        },
+        "modeStateDp": {
+          "type": "string",
+          "default": "",
+          "description": "Nur für Player mit EINEM Modus-Datenpunkt für Zufall und Wiederholung (WiiM/Arylic loopmode; shuffleDp und repeatDp zeigen dann auf denselben DP, common.states nennt die Bedeutung): read-only Datenpunkt, in dem der Adapter den aktuellen Modus meldet. Leer, wenn der schreibbare Datenpunkt selbst aktualisiert wird.",
           "datapoint": true
         },
         "muteDp": {
@@ -21831,6 +21837,11 @@
           "type": "boolean",
           "default": true,
           "description": "Zweite Zeile unter dem Titel anzeigen."
+        },
+        "showTime": {
+          "type": "boolean",
+          "default": true,
+          "description": "Zeiten unter dem Fortschrittsbalken anzeigen. Standard true; im Layout compact und im Custom-Baustein progress nur mit Text-Datenpunkten, sonst true setzen (braucht ca. 14 px mehr Höhe). Ohne mediaProgressStrDp/mediaLengthStrDp werden sie aus mediaProgressDp/mediaLengthDp als mm:ss gebildet."
         },
         "showTitle": {
           "type": "boolean",
