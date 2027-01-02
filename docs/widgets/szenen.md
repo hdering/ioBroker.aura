@@ -29,6 +29,8 @@ Im Bearbeiten-Dialog des Widgets, Abschnitt **Szenen verwalten**; **+ Neue Szene
 | **Wert beim Auslösen** | an/aus, Zahl, Auswahlliste (bei `common.states`) oder Text; **Aktuell: …** übernimmt den momentanen Wert |
 | neues Gerät | startet mit seinem aktuellen Wert |
 | **Aktuelle Werte** | alle Werte auf den momentanen Zustand der Geräte setzen |
+| **Kann ausgeschaltet werden** | Aus-Taste an der Szene; jedes Gerät bekommt zusätzlich einen **Wert beim Ausschalten** |
+| **Wert beim Ausschalten** | an/aus startet mit dem Gegenteil, alles andere mit **unverändert** (Gerät bleibt, wie es ist) |
 | **🗑** | Szene löschen (mit Rückfrage) |
 | **Speichern** | schreibt die Szene in den Szenen-Adapter |
 
@@ -58,7 +60,8 @@ Die Zahl am Eintrag zeigt, wie viele Datenpunkte er trifft.
 
 | Aktion | |
 | --- | --- |
-| Tipp auf eine Szene | Szene auslösen |
+| Tipp auf eine Szene | Szene einschalten, auch wenn sie schon aktiv ist |
+| **⏻** | Szene ausschalten; nur bei Szenen, die ausgeschaltet werden können — im Szenen-Adapter „Wert bei FALSE“ |
 | hervorgehoben | alle Geräte stehen auf den Werten der Szene |
 
 Wer im Dashboard Szenen ändern darf, regelt `allowEdit` zusammen mit dem PIN von Bereich oder Tab.
@@ -82,6 +85,7 @@ Wer im Dashboard Szenen ändern darf, regelt `allowEdit` zusammen mit dem PIN vo
 | Szenen-Adapter läuft nicht | Instanz gestoppt, Auslösen wirkt nicht |
 | keine weiteren Szenen (unter „Szenen verwalten“) | im Admin des Szenen-Adapters ist nichts angelegt; `showForeignScenes` zeigt dann nichts |
 | Das Icon wurde nicht gespeichert | laufender Aura-Adapter ist älter als die Oberfläche; Adapter aktualisieren |
+| Das Ausschalten wurde nicht gespeichert | wie beim Icon: Adapter aktualisieren |
 | Ohne Wert (beim Auslösen „aus“) | Gerät hatte beim Speichern keinen Wert |
 | Nicht als Szenen-Gerät nutzbar | Datenpunkt nicht in `sceneDps`, nur lesbar, `system.*` oder `scene.*` |
 | nicht verfügbar (im Popup) | Datenpunkt existiert nicht mehr; Gerät entfernen |

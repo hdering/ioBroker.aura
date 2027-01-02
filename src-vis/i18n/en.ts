@@ -4995,6 +4995,15 @@ export const en: Record<TranslationKey, string> = {
     'scenes.learnMissing': 'No value (set to “off” when triggered): {list}',
     'scenes.iconNotSaved':
         'The icon was not saved: the running Aura adapter is older than this page and does not know it yet – update the adapter.',
+    'scenes.switchOff': 'Switch scene off',
+    'scenes.switchOffName': 'Switch off “{name}”',
+    'scenes.canOff': 'Can be switched off',
+    'scenes.whenOff': 'When switched off',
+    'scenes.offKeep': 'unchanged',
+    'scenes.offHint': 'The off button of the scene sets every device to its “When switched off” value.',
+    'scenes.offEmpty': 'At least one device needs a value for switching off.',
+    'scenes.offNotSaved':
+        'Switching off was not saved: the running Aura adapter is older than this page. Please update the adapter.',
     'scenes.foreignLocked':
         'Created in the scenes adapter: icon, name and devices cannot be changed in Aura, only triggered.',
     'scenes.on': 'on',
@@ -5028,6 +5037,7 @@ export const en: Record<TranslationKey, string> = {
     'scenes.cfg.datapoint': 'Datapoint',
     'scenes.cfg.pickDp': 'Pick from ioBroker',
     'scenes.cfg.value': 'Value when triggered',
+    'scenes.cfg.offValue': 'Value when switched off',
     'scenes.cfg.valueHint': 'Devices are switched in the order of the list – drag on the left to reorder.',
     'scenes.cfg.currentValue': 'Current: {v}',
     'scenes.empty': 'No scenes',

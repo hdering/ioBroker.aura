@@ -185,7 +185,7 @@ test('save takes given values, learns the rest, uses the detected engine', async
         name: 'Abend Licht',
         members: [{ id: LAMP }, { id: TV, value: 'true' }],
     });
-    assert.deepEqual(r, { ok: true, id: 'scene.0.aura.Abend_Licht', icon: '', missing: [] });
+    assert.deepEqual(r, { ok: true, id: 'scene.0.aura.Abend_Licht', icon: '', canOff: false, missing: [] });
     const o = a.objs['scene.0.aura.Abend_Licht'];
     assert.equal(o.common.engine, 'system.adapter.scenes.2');
     assert.equal(o.common.role, 'scene.state');
@@ -258,6 +258,71 @@ test('icon: stored with the scene, kept without one in the request, removed by a
     for (const icon of ['movie', 5, 'mdi:a"b', `mdi:${'x'.repeat(400)}`]) {
         assert.equal((await s.handle('saveScene', { id, name: 'x', icon, members })).error, 'invalid icon');
     }
+});
+
+test('switching off: stored per member, kept without it in the request, needs a value', async () => {
+    const a = fakeAdapter({ objects: BASE });
+    const s = createSceneService(a);
+    const on = [
+        { id: LAMP, value: 20 },
+        { id: TV, value: true },
+    ];
+    const off = [
+        { id: LAMP, value: 20, offValue: '80' },
+        { id: TV, value: true, offValue: null },
+    ];
+    const r = await s.handle('saveScene', { name: 'Kino', canOff: true, members: off });
+    assert.equal(r.canOff, true);
+    const obj = () => a.objs[r.id];
+    const offs = () => obj().native.members.map((m) => m.setIfFalse);
+    assert.equal(obj().native.onFalse.enabled, true);
+    assert.deepEqual(offs(), [80, null], 'coerced; null = stays as it is');
+    const listed = (await s.handle('listScenes', {})).scenes.find((x) => x.id === r.id);
+    assert.equal(listed.canOff, true);
+    assert.deepEqual(
+        listed.members.map((m) => m.offValue),
+        [80, null],
+    );
+
+    // A page older than the adapter knows neither field.
+    await s.handle('saveScene', { id: r.id, name: 'Kino', members: on });
+    assert.equal(obj().native.onFalse.enabled, true);
+    assert.deepEqual(offs(), [80, null]);
+
+    // Triggers from the scenes admin survive, and the values stay for switching it on again.
+    a.objs[r.id].native.onFalse.trigger = { id: 'ping.0.beamer', condition: '==', value: 'false' };
+    const r2 = await s.handle('saveScene', { id: r.id, name: 'Kino', canOff: false, members: on });
+    assert.equal(r2.canOff, false);
+    assert.equal(obj().native.onFalse.trigger.id, 'ping.0.beamer');
+    assert.deepEqual(offs(), [80, null]);
+
+    // false is a value, null and nonsense are none.
+    const falseOnly = [{ id: TV, value: true, offValue: false }];
+    assert.equal((await s.handle('saveScene', { name: 'A', canOff: true, members: falseOnly })).ok, true);
+    const none = [{ id: LAMP, value: 20, offValue: 'abc' }];
+    assert.equal((await s.handle('saveScene', { name: 'B', canOff: true, members: none })).error, 'no off values');
+    assert.equal((await s.handle('saveScene', { name: 'B', canOff: 1, members: on })).error, 'invalid canOff');
+});
+
+test('foreign scenes: switchable off as set in the scenes admin, virtual groups never', async () => {
+    const scene = (name, native) => ({
+        _id: `scene.0.${name}`,
+        type: 'state',
+        common: { name, role: 'scene.state' },
+        native: { members: [], ...native },
+    });
+    const a = fakeAdapter({
+        objects: {
+            'scene.0.A': scene('A', { onFalse: { enabled: true } }),
+            'scene.0.B': scene('B', { onFalse: { enabled: false } }),
+            'scene.0.C': scene('C', { onFalse: { enabled: true }, virtualGroup: true }),
+        },
+    });
+    const r = await createSceneService(a).handle('listScenes', {});
+    assert.deepEqual(
+        r.scenes.map((x) => x.canOff),
+        [true, false, false],
+    );
 });
 
 test('foreign scenes cannot be changed or deleted', async () => {

@@ -22,6 +22,7 @@ import {
     sceneSaveNotice,
     type SceneInfo,
     type SceneReply,
+    type SceneSaved,
     type SceneStatus,
 } from '../widgets/scenesApi';
 import { ConfigSection, SubGroup } from './ConfigSection';
@@ -184,8 +185,8 @@ export function ScenesConfig({ config, onConfigChange }: Props) {
     const own = scenes.filter((s) => s.own);
     const foreign = scenes.filter((s) => !s.own);
 
-    const afterWrite = (r: SceneReply, icon?: string) => {
-        setNotice(sceneSaveNotice(r, t, icon));
+    const afterWrite = (r: SceneReply, sent?: SceneSaved) => {
+        setNotice(sceneSaveNotice(r, t, sent));
     };
 
     const warn = (text: string) => (

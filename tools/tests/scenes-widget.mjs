@@ -13,6 +13,8 @@
 // lists the own scenes and opens the master-detail editor: datapoint of a row changed,
 // rows reordered by drag, a device added, all of it saved in that order. Option sceneDps
 // narrows the runtime picker (instance / wildcard patterns) and is edited in that section.
+// Switching off (#1152): off button only with canOff, writes false in both layouts, off values
+// in both editors (automatic opposite, "unchanged"), nothing to save without one, old adapter.
 // Backend replies come from the harness (mockSendTo), writes are captured (captureWrites).
 import { chromium } from 'playwright';
 
@@ -218,6 +220,83 @@ for (const [reply, warned] of [
     check(
         warned ? 'icon dropped by the adapter: notice' : 'icon stored: no notice',
         /Icon wurde nicht gespeichert/.test(await w.innerText()) === warned,
+    );
+}
+
+// ── switching off (#1152) ─────────────────────────────────────────────────────
+const OFF_REPLIES = {
+    ...REPLIES,
+    listScenes: { ok: true, scenes: SCENES.map((s) => (s.name === 'Essen' ? { ...s, canOff: true } : s)) },
+};
+for (const layout of ['default', 'card']) {
+    const w = await mount({}, OFF_REPLIES, layout);
+    const off = w.locator('[data-testid="scene-off"]');
+    const essen = w.locator('[data-testid="scene"]', { hasText: 'Essen' });
+    check(
+        `off button (${layout}): only where the scene can be switched off, also while it is not active`,
+        (await off.count()) === 1 && (await essen.locator('[data-testid="scene-off"]').count()) === 1,
+    );
+    await off.click();
+    const write = await page.evaluate(() => window.__auraShot.lastWrite);
+    check(
+        `off button (${layout}) writes false`,
+        write?.id === 'scene.0.aura.Essen' && write?.val === false,
+        JSON.stringify(write),
+    );
+    await essen.click();
+    const again = await page.evaluate(() => window.__auraShot.lastWrite);
+    check(`tap on the scene (${layout}) still switches it on`, again?.val === true, JSON.stringify(again));
+    await off.focus();
+    await page.keyboard.press('Enter');
+    const key = await page.evaluate(() => window.__auraShot.lastWrite);
+    check(`Enter on the off button (${layout}) writes false`, key?.val === false, JSON.stringify(key));
+}
+{
+    const heightOf = async (replies) => {
+        const w = await mount({}, replies);
+        return (await w.locator('[data-testid="scene"]', { hasText: 'Essen' }).boundingBox()).height;
+    };
+    const [plain, withOff] = [await heightOf(REPLIES), await heightOf(OFF_REPLIES)];
+    check('off button does not change the row height', plain === withOff, `${plain} / ${withOff}`);
+}
+{
+    const w = await mount({ allowEdit: true }, REPLIES);
+    await w.locator('[data-testid="scene"]', { hasText: 'Kino' }).locator('[data-testid="scene-edit"]').click();
+    await modal.waitFor();
+    await page.waitForTimeout(200);
+    const offOf = (name) => row(name).locator('[data-testid="scene-off-value"]');
+    check('no off values without the switch', (await modal.locator('[data-testid="scene-off-value"]').count()) === 0);
+    await modal.locator('[data-testid="scene-can-off"]').check();
+    check(
+        'off values start as the opposite / unchanged',
+        (await offOf('Fernseher').inputValue()) === 'false' && (await offOf('Stehlampe').inputValue()) === '',
+    );
+    await row('Fernseher').locator('[data-testid="scene-value"]').click();
+    check('automatic off value follows the on value', (await offOf('Fernseher').inputValue()) === 'true');
+    await offOf('Fernseher').selectOption('');
+    check(
+        'no off value at all: cannot be saved, says why',
+        (await modal.locator('[data-testid="scene-save"]').isDisabled()) &&
+            /Mindestens ein Gerät/.test(await modal.innerText()),
+    );
+    await offOf('Stehlampe').fill('80');
+    await modal.locator('[data-testid="scene-save"]').click();
+    await modal.waitFor({ state: 'detached' });
+    await page.waitForTimeout(200);
+    const save = await lastCall('saveScene');
+    check(
+        'off values sent with the scene',
+        save?.payload?.canOff === true &&
+            JSON.stringify(save.payload.members) ===
+                JSON.stringify([
+                    { id: 'demo.sc.lamp', value: 20, offValue: '80' },
+                    { id: 'demo.sc.tv', value: false, offValue: null },
+                ]),
+        JSON.stringify(save?.payload),
+    );
+    check(
+        'off switch dropped by an older adapter: notice',
+        /Ausschalten wurde nicht gespeichert/.test(await w.innerText()),
     );
 }
 
@@ -504,6 +583,17 @@ for (const [reply, warned] of [
         }, type);
         await page.waitForTimeout(100);
     }
+
+    // switching off in the large editor; taken back again, so the save below stays as it was
+    await mgr.locator('[data-testid="scene-can-off"]').check();
+    await page.waitForTimeout(100);
+    check(
+        'large editor: off value next to the on value in the list, and in the detail',
+        /an → aus/.test(await mgr.innerText()) &&
+            (await detail.locator('[data-testid="scene-off-value"]').count()) === 1,
+        (await mgr.innerText()).replace(/\s+/g, ' ').slice(0, 300),
+    );
+    await mgr.locator('[data-testid="scene-can-off"]').uncheck();
 
     // add through the picker
     await pickDevices(mgr.locator('button', { hasText: 'Gerät hinzufügen' }), ['Modus']);

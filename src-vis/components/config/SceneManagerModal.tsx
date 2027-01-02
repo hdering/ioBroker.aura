@@ -11,14 +11,18 @@ import { useT } from '../../i18n';
 import { DatapointPicker } from './DatapointPicker';
 import { DatapointManagerModal } from './list/DatapointManagerModal';
 import type { ManagedEntry } from './list/EntryListItem';
-import { ValueInput, formatSceneValue } from '../widgets/SceneEditModal';
+import { CanOffToggle, OffValueInput, ValueInput, formatSceneValue } from '../widgets/SceneEditModal';
 import { SceneIconButton } from '../widgets/SceneIconButton';
 import {
     callSceneBackend,
+    effectiveOffValue,
+    initialOffValue,
+    isOffValueSet,
     loadSceneDevices,
     type SceneDevice,
     type SceneInfo,
     type SceneReply,
+    type SceneSaved,
 } from '../widgets/scenesApi';
 
 interface Member {
@@ -26,6 +30,8 @@ interface Member {
     key: string;
     id: string;
     value: unknown;
+    /** Value when the scene is switched off (#1152); undefined = automatic, null = stays as it is. */
+    offValue?: unknown;
 }
 
 const inputCls = 'w-full text-xs rounded-lg px-2.5 py-2 focus:outline-none';
@@ -53,15 +59,21 @@ export function SceneManagerModal({
     /** null = new scene */
     scene: SceneInfo | null;
     /** After a successful save or delete (reply incl. `missing`). */
-    onDone: (r: SceneReply, icon?: string) => void;
+    onDone: (r: SceneReply, sent?: SceneSaved) => void;
     onClose: () => void;
 }) {
     const t = useT();
     const [name, setName] = useState(scene?.name ?? '');
     const [icon, setIcon] = useState(scene?.icon ?? '');
     const [members, setMembers] = useState<Member[]>(() =>
-        (scene?.members ?? []).map((m) => ({ key: newKey(), id: m.id, value: m.value })),
+        (scene?.members ?? []).map((m) => ({
+            key: newKey(),
+            id: m.id,
+            value: m.value,
+            offValue: scene ? initialOffValue(scene, m.offValue) : undefined,
+        })),
     );
+    const [canOff, setCanOff] = useState(scene?.canOff === true);
     const [devices, setDevices] = useState<Record<string, SceneDevice>>({});
     const [picker, setPicker] = useState<{ key: string | null } | null>(null);
     const [busy, setBusy] = useState(false);
@@ -109,7 +121,8 @@ export function SceneManagerModal({
         setMembers((prev) => prev.map((m) => (m.key === key ? { ...m, id: trimmed } : m)));
         if (!trimmed) return;
         const d = (await lookup([trimmed])).find((x) => x.id === trimmed);
-        if (d && !d.problem) setMembers((prev) => prev.map((m) => (m.key === key ? { ...m, value: d.value } : m)));
+        if (d && !d.problem)
+            setMembers((prev) => prev.map((m) => (m.key === key ? { ...m, value: d.value, offValue: undefined } : m)));
         reject(d ? [d] : []);
     };
 
@@ -140,7 +153,7 @@ export function SceneManagerModal({
         try {
             const r = await callSceneBackend(command, payload);
             if (r.ok) {
-                onDone(r, command === 'saveScene' ? icon : undefined);
+                onDone(r, command === 'saveScene' ? { icon, canOff } : undefined);
                 onClose();
             } else {
                 setMsg({
@@ -154,22 +167,33 @@ export function SceneManagerModal({
     };
 
     const valid = members.filter((m) => m.id);
-    const canSave = !!name.trim() && valid.length > 0 && !busy;
+    const offEmpty = canOff && valid.length > 0 && !valid.some((m) => isOffValueSet(effectiveOffValue(m)));
+    const canSave = !!name.trim() && valid.length > 0 && !busy && !offEmpty;
     const save = () =>
         run('saveScene', {
             ...(scene ? { id: scene.id } : {}),
             name: name.trim(),
             icon,
-            members: valid.map((m) => ({ id: m.id, value: m.value })),
+            canOff,
+            members: valid.map((m) => ({
+                id: m.id,
+                value: m.value,
+                // Without the switch the stored off values stay untouched.
+                ...(canOff ? { offValue: effectiveOffValue(m) } : {}),
+            })),
         });
 
+    const textOf = (d: SceneDevice | undefined, v: unknown) =>
+        d?.states && v !== undefined && v !== null && d.states[String(v)] !== undefined
+            ? d.states[String(v)]
+            : formatSceneValue(v, d?.unit ?? '', t);
     const valueText = (m: Member) => {
         const d = devices[m.id];
         if (!m.id) return t('scenes.cfg.noDp');
         if (d?.problem) return t('scenes.unavailable');
-        const v = m.value;
-        if (d?.states && v !== undefined && v !== null && d.states[String(v)] !== undefined) return d.states[String(v)];
-        return formatSceneValue(v, d?.unit ?? '', t);
+        if (!canOff) return textOf(d, m.value);
+        const off = effectiveOffValue(m);
+        return `${textOf(d, m.value)} → ${isOffValueSet(off) ? textOf(d, off) : t('scenes.offKeep')}`;
     };
 
     const entries: ManagedEntry[] = members.map((m) => ({
@@ -248,6 +272,18 @@ export function SceneManagerModal({
             >
                 {t('scenes.save')}
             </button>
+            <div className="basis-full flex flex-wrap items-center gap-x-3 gap-y-1">
+                <CanOffToggle checked={canOff} onChange={setCanOff} />
+                {canOff && (
+                    <span
+                        className="text-[11px]"
+                        style={{ color: offEmpty ? '#ef4444' : 'var(--text-secondary)' }}
+                        data-testid="scene-off-hint"
+                    >
+                        {offEmpty ? t('scenes.offEmpty') : t('scenes.offHint')}
+                    </span>
+                )}
+            </div>
             {msg && (
                 <p
                     className="basis-full text-xs px-2 py-1.5 rounded-lg"
@@ -368,6 +404,18 @@ export function SceneManagerModal({
                                     >
                                         {t('scenes.cfg.valueHint')}
                                     </p>
+                                </div>
+                            )}
+                            {canOff && d && !d.problem && (
+                                <div>
+                                    <span className={labelCls} style={labelStyle}>
+                                        {t('scenes.cfg.offValue')}
+                                    </span>
+                                    <OffValueInput
+                                        device={d}
+                                        value={effectiveOffValue(m)}
+                                        onChange={(v) => patch(m.key, { offValue: v })}
+                                    />
                                 </div>
                             )}
                         </div>

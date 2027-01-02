@@ -5051,6 +5051,15 @@ export const de = {
     'scenes.learnMissing': 'Ohne Wert (beim Auslösen „aus“): {list}',
     'scenes.iconNotSaved':
         'Das Icon wurde nicht gespeichert: Der laufende Aura-Adapter ist älter als diese Oberfläche und kennt es noch nicht – Adapter aktualisieren.',
+    'scenes.switchOff': 'Szene ausschalten',
+    'scenes.switchOffName': '„{name}“ ausschalten',
+    'scenes.canOff': 'Kann ausgeschaltet werden',
+    'scenes.whenOff': 'Beim Ausschalten',
+    'scenes.offKeep': 'unverändert',
+    'scenes.offHint': 'Die Aus-Taste der Szene setzt jedes Gerät auf den Wert „Beim Ausschalten“.',
+    'scenes.offEmpty': 'Mindestens ein Gerät braucht einen Wert beim Ausschalten.',
+    'scenes.offNotSaved':
+        'Das Ausschalten wurde nicht gespeichert: Der laufende Aura-Adapter ist älter als diese Oberfläche. Bitte den Adapter aktualisieren.',
     'scenes.foreignLocked':
         'Im Szenen-Adapter angelegt: Icon, Name und Geräte lassen sich in Aura nicht ändern, nur auslösen.',
     'scenes.on': 'an',
@@ -5084,6 +5093,7 @@ export const de = {
     'scenes.cfg.datapoint': 'Datenpunkt',
     'scenes.cfg.pickDp': 'Aus ioBroker wählen',
     'scenes.cfg.value': 'Wert beim Auslösen',
+    'scenes.cfg.offValue': 'Wert beim Ausschalten',
     'scenes.cfg.valueHint': 'Die Geräte werden in der Reihenfolge der Liste geschaltet – links ziehen zum Umsortieren.',
     'scenes.cfg.currentValue': 'Aktuell: {v}',
     'scenes.empty': 'Keine Szenen',

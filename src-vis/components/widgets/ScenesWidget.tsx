@@ -3,7 +3,9 @@
  *
  * Aura keeps no scenes of its own: the list, the members and their values live in
  * `scene.0.*` objects of the scenes adapter. Tapping a scene writes `true` to it
- * (the adapter sets the members). Scenes are managed in the widget's edit dialog
+ * (the adapter sets the members); scenes that can be switched off (#1152) have a button that
+ * writes `false`. It is there whether or not the scene counts as active: one device changed
+ * by hand ends "active", and the light still has to come back on. Scenes are managed in the widget's edit dialog
  * (ScenesConfig); with `allowEdit` also right here: "+" and "⋯" open SceneEditModal,
  * whose writes go through the Aura backend (lib/scenes.js) — it finds the scenes
  * instance itself, checks every device and only touches `scene.0.aura.*`.
@@ -13,7 +15,7 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { runGuarded, useWidgetPinGate } from '../../hooks/widgetPinGate';
-import { Clapperboard, Lock, MoreHorizontal, Plus, AlertTriangle } from 'lucide-react';
+import { Clapperboard, Lock, MoreHorizontal, Plus, Power, AlertTriangle } from 'lucide-react';
 import { getStateDirect, setStateDirect, subscribeStateDirect, useIoBroker } from '../../hooks/useIoBroker';
 import { useContentAutoHeight } from '../../hooks/useContentAutoHeight';
 import { useWidgetWriteLock } from '../../hooks/widgetWriteLock';
@@ -30,6 +32,7 @@ import {
     sceneSaveNotice,
     type SceneInfo,
     type SceneReply,
+    type SceneSaved,
     type SceneStatus,
 } from './scenesApi';
 import { scalePx, useScaledPx, useUiScale } from '../../contexts/UiScaleContext';
@@ -97,14 +100,14 @@ export function ScenesWidget({ config }: WidgetProps) {
         return () => unsubs.forEach((u) => u());
     }, [idsKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    const trigger = (s: SceneInfo) => {
+    const trigger = (s: SceneInfo, on = true) => {
         // A locked editor click is meant for the layout, never for the house (#655).
         if (writeLocked) return;
-        void runGuarded(pinGate, s.id, () => setStateDirect(s.id, true));
+        void runGuarded(pinGate, s.id, () => setStateDirect(s.id, on));
     };
 
-    const afterWrite = (r: SceneReply, icon?: string) => {
-        setNotice(sceneSaveNotice(r, t, icon));
+    const afterWrite = (r: SceneReply, sent?: SceneSaved) => {
+        setNotice(sceneSaveNotice(r, t, sent));
     };
 
     const editingScene = editing && editing !== 'new' ? editing : null;
@@ -155,6 +158,26 @@ export function ScenesWidget({ config }: WidgetProps) {
             <span className="flex-1 break-words">{text}</span>
         </div>
     );
+
+    // Larger than the icon for the finger; the negative margin keeps the row height.
+    const offButton = (s: SceneInfo) =>
+        s.canOff ? (
+            <button
+                onClick={(e) => {
+                    e.stopPropagation();
+                    trigger(s, false);
+                }}
+                // Enter on the button must not reach the row, which would switch the scene on.
+                onKeyDown={(e) => e.stopPropagation()}
+                className="aura-scene-off shrink-0 p-2 -my-2 rounded-md hover:opacity-70"
+                style={{ color: 'var(--text-secondary)' }}
+                title={t('scenes.switchOff')}
+                aria-label={t('scenes.switchOffName', { name: s.name })}
+                data-testid="scene-off"
+            >
+                <Power size={scalePx(16, uiScale)} />
+            </button>
+        ) : null;
 
     const editButton = (s: SceneInfo) =>
         canEdit && s.own ? (
@@ -261,6 +284,7 @@ export function ScenesWidget({ config }: WidgetProps) {
                                 >
                                     {s.name}
                                 </span>
+                                {s.canOff && <span className="absolute top-2 left-0">{offButton(s)}</span>}
                                 {canEdit && <span className="absolute top-0.5 right-0.5">{editButton(s)}</span>}
                             </div>
                         ) : (
@@ -311,6 +335,7 @@ export function ScenesWidget({ config }: WidgetProps) {
                                             : t('scenes.deviceCount', { n: s.memberCount })}
                                     </span>
                                 )}
+                                {offButton(s)}
                                 {editButton(s)}
                             </div>
                         );

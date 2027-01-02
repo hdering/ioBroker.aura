@@ -9,6 +9,7 @@
  * The widget's runtime editor (option `allowEdit`); the edit dialog uses the larger
  * SceneManagerModal. Self-contained — it talks to the backend itself. Option `sceneDps`
  * narrows the picker to the datapoints the household may add (patterns, see dpPatterns).
+ * "Can be switched off" (#1152) adds a second value per device, the one for switching off.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { runGuardedAsync, useWidgetPinGate } from '../../hooks/widgetPinGate';
@@ -23,10 +24,14 @@ import { ConfirmOverlay } from './ConfirmOverlay';
 import { SceneIconButton } from './SceneIconButton';
 import {
     callSceneBackend,
+    effectiveOffValue,
+    initialOffValue,
+    isOffValueSet,
     loadSceneDevices as loadDevices,
     type SceneDevice,
     type SceneInfo,
     type SceneReply,
+    type SceneSaved,
 } from './scenesApi';
 
 export interface SceneEditResult {
@@ -39,7 +44,7 @@ interface Props {
     /** null = new scene */
     scene: SceneInfo | null;
     /** After a successful save or delete (reply incl. `missing`), before closing. */
-    onDone: (r: SceneReply, icon?: string) => void;
+    onDone: (r: SceneReply, sent?: SceneSaved) => void;
     onClose: () => void;
     /** Patterns of the datapoints that may be added (option `sceneDps`); empty = all. */
     allowedDps?: string[];
@@ -136,6 +141,89 @@ export function ValueInput({
     );
 }
 
+/** ValueInput for switching off: has "stays as it is" (null) as an extra choice. */
+export function OffValueInput({
+    device,
+    value,
+    onChange,
+}: {
+    device: SceneDevice;
+    value: unknown;
+    onChange: (v: unknown) => void;
+}) {
+    const t = useT();
+    const text = isOffValueSet(value) ? String(value) : '';
+    const choices: [string, string][] | null =
+        device.states && Object.keys(device.states).length
+            ? Object.entries(device.states).map(([k, label]) => [k, String(label)])
+            : device.type === 'boolean'
+              ? [
+                    ['true', t('scenes.on')],
+                    ['false', t('scenes.off')],
+                ]
+              : null;
+    if (choices) {
+        return (
+            <select
+                value={text}
+                onChange={(e) => {
+                    const v = e.target.value;
+                    onChange(v === '' ? null : device.type === 'boolean' ? v === 'true' : v);
+                }}
+                className={`${smallInput} max-w-[9rem]`}
+                style={inputStyle}
+                data-testid="scene-off-value"
+            >
+                <option value="">{t('scenes.offKeep')}</option>
+                {choices.map(([k, label]) => (
+                    <option key={k} value={k}>
+                        {label}
+                    </option>
+                ))}
+            </select>
+        );
+    }
+    const number = device.type === 'number';
+    return (
+        <span className="flex items-center gap-1 shrink-0">
+            <input
+                type={number ? 'number' : 'text'}
+                value={text}
+                onChange={(e) => onChange(e.target.value === '' ? null : e.target.value)}
+                min={device.min}
+                max={device.max}
+                step={device.step ?? 'any'}
+                placeholder={t('scenes.offKeep')}
+                className={`${smallInput} w-28 ${number ? 'text-right tabular-nums' : ''}`}
+                style={inputStyle}
+                data-testid="scene-off-value"
+            />
+            {device.unit && (
+                <span className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+                    {device.unit}
+                </span>
+            )}
+        </span>
+    );
+}
+
+/** Checkbox "Can be switched off" of both scene editors. */
+export function CanOffToggle({ checked, onChange }: { checked: boolean; onChange: (v: boolean) => void }) {
+    const t = useT();
+    return (
+        <label className="flex items-center gap-2 text-xs cursor-pointer" style={{ color: 'var(--text-primary)' }}>
+            <input
+                type="checkbox"
+                checked={checked}
+                onChange={(e) => onChange(e.target.checked)}
+                style={{ accentColor: 'var(--accent)' }}
+                data-testid="scene-can-off"
+            />
+            {t('scenes.canOff')}
+        </label>
+    );
+}
+
 export function SceneEditModal({ scene, onDone, onClose, allowedDps = [] }: Props) {
     const t = useT();
     const portal = usePortalTarget();
@@ -146,6 +234,12 @@ export function SceneEditModal({ scene, onDone, onClose, allowedDps = [] }: Prop
     const [values, setValues] = useState<Record<string, unknown>>(() =>
         Object.fromEntries((scene?.members ?? []).map((m) => [m.id, m.value])),
     );
+    const [canOff, setCanOff] = useState(scene?.canOff === true);
+    // undefined = automatic, follows the on value (effectiveOffValue).
+    const [offValues, setOffValues] = useState<Record<string, unknown>>(() =>
+        Object.fromEntries((scene?.members ?? []).map((m) => [m.id, scene && initialOffValue(scene, m.offValue)])),
+    );
+    const offOf = (id: string) => effectiveOffValue({ value: values[id], offValue: offValues[id] });
     const [devices, setDevices] = useState<Record<string, SceneDevice>>({});
     const [busy, setBusy] = useState(false);
     const [msg, setMsg] = useState<{ kind: 'error' | 'info'; text: string } | null>(null);
@@ -221,7 +315,7 @@ export function SceneEditModal({ scene, onDone, onClose, allowedDps = [] }: Prop
             const r = await runGuardedAsync(pinGate, `sendTo:${command}`, () => callSceneBackend(command, payload));
             if (!r) return;
             if (r.ok) {
-                onDone(r, command === 'saveScene' ? icon : undefined);
+                onDone(r, command === 'saveScene' ? { icon, canOff } : undefined);
                 onClose();
             } else setMsg({ kind: 'error', text: errorText(r as SceneEditResult) });
         } finally {
@@ -229,7 +323,8 @@ export function SceneEditModal({ scene, onDone, onClose, allowedDps = [] }: Prop
         }
     };
 
-    const canSave = !!name.trim() && selected.length > 0 && !busy;
+    const offEmpty = canOff && selected.length > 0 && !selected.some((id) => isOffValueSet(offOf(id)));
+    const canSave = !!name.trim() && selected.length > 0 && !busy && !offEmpty;
 
     return createPortal(
         <div
@@ -289,7 +384,7 @@ export function SceneEditModal({ scene, onDone, onClose, allowedDps = [] }: Prop
                                     return (
                                         <div
                                             key={id}
-                                            className="flex items-center gap-2 pl-2.5 pr-1 py-1 rounded-lg text-sm"
+                                            className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-2.5 pr-1 py-1 rounded-lg text-sm"
                                             style={{
                                                 background: 'var(--app-bg)',
                                                 border: '1px solid var(--app-border)',
@@ -320,6 +415,19 @@ export function SceneEditModal({ scene, onDone, onClose, allowedDps = [] }: Prop
                                             >
                                                 <X size={14} />
                                             </button>
+                                            {canOff && d && !d.problem && (
+                                                <span
+                                                    className="basis-full flex items-center justify-end gap-2 pr-7 text-xs"
+                                                    style={{ color: 'var(--text-secondary)' }}
+                                                >
+                                                    {t('scenes.whenOff')}
+                                                    <OffValueInput
+                                                        device={d}
+                                                        value={offOf(id)}
+                                                        onChange={(v) => setOffValues((p) => ({ ...p, [id]: v }))}
+                                                    />
+                                                </span>
+                                            )}
                                         </div>
                                     );
                                 })}
@@ -328,6 +436,19 @@ export function SceneEditModal({ scene, onDone, onClose, allowedDps = [] }: Prop
                         <p className="text-xs mt-1.5" style={{ color: 'var(--text-secondary)', opacity: 0.8 }}>
                             {t('scenes.valueHint')}
                         </p>
+                    </div>
+
+                    <div>
+                        <CanOffToggle checked={canOff} onChange={setCanOff} />
+                        {canOff && (
+                            <p
+                                className="text-xs mt-1.5"
+                                style={{ color: offEmpty ? '#ef4444' : 'var(--text-secondary)' }}
+                                data-testid="scene-off-hint"
+                            >
+                                {offEmpty ? t('scenes.offEmpty') : t('scenes.offHint')}
+                            </p>
+                        )}
                     </div>
 
                     <button
@@ -400,7 +521,13 @@ export function SceneEditModal({ scene, onDone, onClose, allowedDps = [] }: Prop
                                 ...(scene ? { id: scene.id } : {}),
                                 name: name.trim(),
                                 icon,
-                                members: selected.map((id) => ({ id, value: values[id] })),
+                                canOff,
+                                members: selected.map((id) => ({
+                                    id,
+                                    value: values[id],
+                                    // Without the switch the stored off values stay untouched.
+                                    ...(canOff ? { offValue: offOf(id) } : {}),
+                                })),
                             })
                         }
                         disabled={!canSave}

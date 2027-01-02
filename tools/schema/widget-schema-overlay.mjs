@@ -1964,13 +1964,13 @@ export const WIDGET_OPTION_NOTES = {
         allowEdit: {
             description:
                 'Szenen auch zur Laufzeit im Dashboard anlegen und bearbeiten: Zeile „+ Neue Szene“ und ⋯ an den in Aura angelegten Szenen ' +
-                '(Name, Geräte, Werte, löschen). Aus: Szenen werden nur im Bearbeiten-Dialog des Widgets („Szenen verwalten“) gepflegt. ' +
+                '(Name, Geräte, Werte, Ausschalten, löschen). Aus: Szenen werden nur im Bearbeiten-Dialog des Widgets („Szenen verwalten“) gepflegt. ' +
                 'Schutz vor fremdem Zugriff über den PIN von Bereich/Tab.',
         },
         showDeviceCount: { description: 'Anzahl der Geräte je Szene rechts in der Zeile (nur Layout "default").' },
         showForeignScenes: {
             description:
-                'Auch Szenen zeigen, die im Admin des Szenen-Adapters angelegt wurden — die lassen sich nur auslösen, ' +
+                'Auch Szenen zeigen, die im Admin des Szenen-Adapters angelegt wurden — die lassen sich nur schalten, ' +
                 'nicht bearbeiten. Aus = nur die im Dashboard angelegten (scene.0.aura.*).',
         },
         sceneDps: {
