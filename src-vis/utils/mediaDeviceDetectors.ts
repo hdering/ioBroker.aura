@@ -1,3 +1,4 @@
+import { isCombinedMode } from './mediaMode';
 import { lookupDeviceName, lookupObjectName, type DatapointEntry } from '../hooks/useDatapointList';
 
 // ── Types ─────────────────────────────────────────────────────────────────────
@@ -260,6 +261,21 @@ function pickModeDp(group: DatapointEntry[], role: string, keyword: string): str
     return toggle?.id;
 }
 
+/** "Play_Pause", "playToggle": role button.play, but a press may also pause. */
+const PLAY_TOGGLE = /toggle|play[_-]?pause/i;
+
+/**
+ * A state named like `id` apart from case and separators (`loopmode` / `loop_mode`): the
+ * adapter reports the device's mode there and never updates the writable one.
+ */
+function findReadTwin(group: DatapointEntry[], id: string): DatapointEntry | undefined {
+    const plain = (dp: string) =>
+        lastSegment(dp)
+            .toLowerCase()
+            .replace(/[^a-z0-9]/g, '');
+    return group.find((e) => e.id !== id && !isWritable(e) && plain(e.id) === plain(id));
+}
+
 /**
  * Nearest state carrying `role` at or above `root`. Only direct children of each
  * level are considered, so a receiver's own `volume` wins over both its
@@ -318,6 +334,11 @@ function detectByRoles(entries: DatapointEntry[], taken: Set<string>): DetectedM
             const key = entry.role ? PLAYER_ROLES[entry.role] : undefined;
             if (key) claim(key, entry.id);
         }
+        // A real "play" before a play/pause toggle: with an outdated state the toggle would pause.
+        const play = group.find(
+            (e) => e.role === 'button.play' && isWritable(e) && !PLAY_TOGGLE.test(lastSegment(e.id)),
+        );
+        if (play) claim('playDp', play.id);
         for (const entry of group) {
             const key = entry.role ? PLAYER_BUTTONS[entry.role] : undefined;
             if (key && isWritable(entry)) claim(key, entry.id);
@@ -327,6 +348,17 @@ function detectByRoles(entries: DatapointEntry[], taken: Set<string>): DetectedM
         if (shuffleDp) claim('shuffleDp', shuffleDp);
         const repeatDp = pickModeDp(group, 'media.mode.repeat', 'repeat');
         if (repeatDp) claim('repeatDp', repeatDp);
+
+        // One enum for both modes (WiiM / Arylic `loopmode`): the two buttons share it (#1094).
+        if (!shuffleDp && !repeatDp) {
+            const combined = group.find((e) => isWritable(e) && isCombinedMode(e.states));
+            if (combined) {
+                config.shuffleDp = combined.id;
+                config.repeatDp = combined.id;
+                const twin = findReadTwin(group, combined.id);
+                if (twin) config.modeStateDp = twin.id;
+            }
+        }
 
         if (!config.titleDp || playerKeys < MIN_PLAYER_KEYS) continue;
 

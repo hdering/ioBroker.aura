@@ -125,6 +125,7 @@ export const WIDGET_OPTION_OWNERS: Readonly<Record<string, readonly string[]>> =
     metrics: ['climate', 'loadtimes'],
     minDatapoint: ['fill', 'gauge'],
     modeDp: ['aircontrol'],
+    modeStateDp: ['mediaplayer'],
     modes: ['alarm'],
     modesDp: ['alarm'],
     moveDp: ['shutter'],

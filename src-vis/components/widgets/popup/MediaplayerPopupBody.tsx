@@ -2,6 +2,7 @@ import { Music, Play, Pause, Square, SkipBack, SkipForward, Volume2, VolumeX } f
 import { useDatapoint } from '../../../hooks/useDatapoint';
 import { useIoBroker } from '../../../hooks/useIoBroker';
 import { isPlaybackActive } from '../../../utils/mediaPlayback';
+import { mediaButtonSizes, roundButtonStyle } from '../../../utils/mediaButtons';
 import type { WidgetConfig } from '../../../types';
 
 interface Props {
@@ -57,6 +58,11 @@ export function MediaplayerPopupBody({ widget }: Props) {
         border: '1px solid var(--app-border)',
     };
 
+    const { button: btnPx, play: playPx } = mediaButtonSizes(o);
+    const sized = btnPx ? { ...btnBase, ...roundButtonStyle(btnPx) } : btnBase;
+    const iconPx = btnPx ? Math.round(btnPx / 2) : 18;
+    const playIconPx = playPx ? Math.round(playPx * 0.47) : 20;
+
     return (
         <div className="flex flex-col gap-5 p-5" style={{ minWidth: 300 }}>
             {/* Cover + info */}
@@ -99,34 +105,43 @@ export function MediaplayerPopupBody({ widget }: Props) {
                     <button
                         onClick={() => trigger(o.prevDp)}
                         className="p-2 rounded-full hover:opacity-80 transition-opacity"
-                        style={btnBase}
+                        style={sized}
                     >
-                        <SkipBack size={18} />
+                        <SkipBack size={iconPx} />
                     </button>
                 )}
                 <button
                     onClick={handlePlayPause}
                     className="p-3.5 rounded-full hover:opacity-90 transition-opacity"
-                    style={{ background: 'var(--accent)', color: '#fff', border: 'none' }}
+                    style={{
+                        ...(playPx ? roundButtonStyle(playPx) : null),
+                        background: 'var(--accent)',
+                        color: '#fff',
+                        border: 'none',
+                    }}
                 >
-                    {isPlaying ? <Pause size={20} fill="currentColor" /> : <Play size={20} fill="currentColor" />}
+                    {isPlaying ? (
+                        <Pause size={playIconPx} fill="currentColor" />
+                    ) : (
+                        <Play size={playIconPx} fill="currentColor" />
+                    )}
                 </button>
                 {hasStop && (
                     <button
                         onClick={() => trigger(o.stopDp)}
                         className="p-2 rounded-full hover:opacity-80 transition-opacity"
-                        style={btnBase}
+                        style={sized}
                     >
-                        <Square size={18} />
+                        <Square size={iconPx} />
                     </button>
                 )}
                 {hasNext && (
                     <button
                         onClick={() => trigger(o.nextDp)}
                         className="p-2 rounded-full hover:opacity-80 transition-opacity"
-                        style={btnBase}
+                        style={sized}
                     >
-                        <SkipForward size={18} />
+                        <SkipForward size={iconPx} />
                     </button>
                 )}
             </div>
@@ -139,11 +154,11 @@ export function MediaplayerPopupBody({ widget }: Props) {
                             onClick={() => setState(o.muteDp as string, !isMuted)}
                             className="p-1.5 rounded-lg hover:opacity-80 transition-opacity shrink-0"
                             style={{
-                                ...btnBase,
+                                ...sized,
                                 color: isMuted ? 'var(--accent-red, #ef4444)' : 'var(--text-secondary)',
                             }}
                         >
-                            {isMuted ? <VolumeX size={15} /> : <Volume2 size={15} />}
+                            {isMuted ? <VolumeX size={btnPx ? iconPx : 15} /> : <Volume2 size={btnPx ? iconPx : 15} />}
                         </button>
                     )}
                     <input

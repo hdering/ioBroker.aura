@@ -14,14 +14,20 @@ const cache = join(process.cwd(), 'node_modules', '.cache');
 mkdirSync(cache, { recursive: true });
 const bundle = join(cache, `aura-media-mode-${process.pid}.mjs`);
 await build({
-    entryPoints: ['src-vis/utils/mediaMode.ts'],
+    stdin: {
+        contents:
+            "export * from './src-vis/utils/mediaMode.ts'; export * from './src-vis/utils/mediaTime.ts'; export * from './src-vis/utils/mediaButtons.ts';",
+        resolveDir: process.cwd(),
+        loader: 'ts',
+    },
     bundle: true,
     platform: 'node',
     format: 'esm',
     outfile: bundle,
     logLevel: 'warning',
 });
-const { modeView, nextModeValue } = await import(pathToFileURL(bundle).href);
+const { modeView, nextModeValue, combinedModeView, nextCombinedValue, mediaTime, formatMediaTime, mediaButtonSizes } =
+    await import(pathToFileURL(bundle).href);
 rmSync(bundle, { force: true });
 
 const results = [];
@@ -64,6 +70,80 @@ eq('"off" → "on"', nextModeValue('off', null), 'on');
 eq('number 1 → 0', nextModeValue(1, null), 0);
 check('"off" not active', !modeView('off', null).active);
 check('nothing known → trigger true', nextModeValue(undefined, null) === true);
+
+// WiiM / Arylic: one enum for shuffle and repeat (#1094)
+const loop = {
+    type: 'number',
+    role: 'level',
+    states: {
+        0: 'Repeat all',
+        1: 'Repeat once',
+        2: 'Shuffle + Repeat',
+        3: 'Shuffle',
+        4: 'No repeat',
+        5: 'Shuffle + Repeat once',
+    },
+};
+const json = (name, got, want) => eq(name, JSON.stringify(got), JSON.stringify(want));
+json(
+    'combined: 4 is all off',
+    [4, 'shuffle', 'repeat'].slice(1).map((k) => combinedModeView(4, loop, k).active),
+    [false, false],
+);
+json(
+    'combined: 5 is shuffle + one',
+    [combinedModeView(5, loop, 'shuffle').active, combinedModeView(5, loop, 'repeat')],
+    [true, { active: true, one: true }],
+);
+json('combined: 0 is repeat all', combinedModeView(0, loop, 'repeat'), { active: true, one: false });
+json(
+    'combined: shuffle keeps repeat',
+    [0, 1, 2, 3, 4, 5].map((v) => nextCombinedValue(v, loop, 'shuffle')),
+    [2, 5, 0, 4, 3, 1],
+);
+json(
+    'combined: repeat keeps shuffle',
+    [0, 1, 2, 3, 4, 5].map((v) => nextCombinedValue(v, loop, 'repeat')),
+    [1, 4, 5, 2, 0, 3],
+);
+eq('combined: no value yet counts as off', nextCombinedValue(null, loop, 'shuffle'), 3);
+eq('a plain repeat enum is not combined', combinedModeView(1, sonosRepeat, 'repeat'), null);
+eq(
+    'a shuffle on/off enum is not combined',
+    nextCombinedValue(0, { states: { 0: 'Shuffle off', 1: 'Shuffle on' } }, 'shuffle'),
+    null,
+);
+
+// Times from numbers (#1094)
+json(
+    'wiim: "ms" that are seconds',
+    mediaTime({ progress: 300.105, length: 358.213, progressUnit: 's', lengthUnit: 'ms' }),
+    { progress: 300.105, length: 358.213 },
+);
+json('real milliseconds', mediaTime({ progress: 61000, length: 222000, progressUnit: 'ms', lengthUnit: 'ms' }), {
+    progress: 61,
+    length: 222,
+});
+json('milliseconds without a unit', mediaTime({ progress: 5000, length: 222000 }), { progress: 5, length: 222 });
+json('seconds without a unit', mediaTime({ progress: 5, length: 222 }), { progress: 5, length: 222 });
+json('mixed units', mediaTime({ progress: 61, length: 222000, progressUnit: 's', lengthUnit: 'ms' }), {
+    progress: 61,
+    length: 222,
+});
+json('a percentage is not a time', mediaTime({ progress: 42 }), {});
+json('a declared percentage is not a time either', mediaTime({ progress: 42, length: 222, progressUnit: '%' }), {
+    length: 222,
+});
+json('live stream: position only', mediaTime({ progress: 90, length: 0, progressUnit: 's' }), { progress: 90 });
+eq('format mm:ss', formatMediaTime(222.9), '03:42');
+eq('format h:mm:ss', formatMediaTime(3725), '1:02:05');
+
+// Button sizes (#1094)
+json('nothing set keeps the built-in sizes', mediaButtonSizes({}), {});
+json('Play follows the other buttons', mediaButtonSizes({ buttonSize: 44 }), { button: 44, play: 54 });
+json('both set', mediaButtonSizes({ buttonSize: 40, playButtonSize: 60 }), { button: 40, play: 60 });
+json('only Play set', mediaButtonSizes({ playButtonSize: 60 }), { play: 60 });
+json('a half-typed number is clamped', mediaButtonSizes({ buttonSize: 4 }), { button: 16, play: 26 });
 
 const failed = results.filter((r) => !r.ok);
 for (const r of failed) {

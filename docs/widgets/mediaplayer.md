@@ -6,7 +6,7 @@ Mögliche Bildquellen (URL, Adapter-Pfad, Datei, Base64): siehe [Bildpfade](./bi
 
 ## Datenpunkt
 
-Kein Pflicht-Datenpunkt — jede Funktion wird über einen eigenen DP angebunden. Steuer-DPs (Play/Pause/Prev/Next/Shuffle/Repeat) werden beim Klick mit `true` gepulst.
+Kein Pflicht-Datenpunkt — jede Funktion wird über einen eigenen DP angebunden. Steuer-DPs (Play/Pause/Stop/Prev/Next) werden beim Klick mit `true` gepulst, Shuffle/Repeat schalten zum nächsten Modus.
 
 | Feld | Typ | |
 | --- | --- | --- |
@@ -16,11 +16,12 @@ Kein Pflicht-Datenpunkt — jede Funktion wird über einen eigenen DP angebunden
 | `playStateDp` | — | Wiedergabe-Status (`true` · `1` · `play` · `playing`) |
 | `playDp` / `pauseDp` | `boolean` | Wiedergabe / Pause |
 | `prevDp` / `nextDp` | `boolean` | vorheriger / nächster Titel |
-| `shuffleDp` / `repeatDp` | `boolean` | Zufall / Wiederholung |
+| `shuffleDp` / `repeatDp` | `boolean`, `number`, `string` | Zufall / Wiederholung; dürfen auf denselben DP zeigen, wenn er beides enthält (z. B. WiiM `loopmode`) |
+| `modeStateDp` | `number`, `string` | gemeldeter Shuffle-/Repeat-Status, nur wenn der Adapter ihn getrennt liefert (z. B. WiiM `loop_mode`) |
 | `volumeDp` | `number` | Lautstärke |
 | `muteDp` | `boolean` | Stummschaltung |
-| `mediaProgressDp` / `mediaLengthDp` | `number` | Fortschritt / Länge (für Balken) |
-| `mediaProgressStrDp` / `mediaLengthStrDp` | `string` | formatierte Zeitangaben |
+| `mediaProgressDp` / `mediaLengthDp` | `number` | Fortschritt / Länge in Sekunden oder Millisekunden (Balken und Zeitanzeige) |
+| `mediaProgressStrDp` / `mediaLengthStrDp` | `string` | formatierte Zeitangaben (leer: aus Fortschritt / Länge gebildet) |
 
 ## Layouts
 
@@ -56,10 +57,20 @@ Sichtbare Elemente; ein Element wird zusätzlich nur gezeigt, wenn der zugehöri
 | `showVolume` | `true` | Lautstärkeregler (nur mit `volumeDp`) |
 | `showVolumePresets` | `true` | Lautstärke-Schnellwahl 25/50/75/100 % unter dem Regler |
 | `showMute` | `true` | Mute-Taste (nur mit `muteDp` oder `muteViaVolume`) |
+| `showTime` | `true` | Zeiten unter dem Fortschrittsbalken (Compact: `false`, solange keine Text-DPs gesetzt sind) |
 | `showChips` | `true` | Schnellzugriff-Chips (nur wenn vorhanden) |
 | `showIcon` | `true` | Platzhalter-Icon ohne Cover |
 | `icon` | `Music` | [Lucide-Icon](https://lucide.dev) |
 | `iconSize` | `20` | px |
+
+### Tastengrößen
+
+Durchmesser in px (16–160). Größere Tasten brauchen mehr Höhe; für Touch sind etwa 44 px angenehm.
+
+| Option | Standard | |
+| --- | --- | --- |
+| `playButtonSize` | `38` | Play/Pause; leer bei gesetztem `buttonSize`: `buttonSize` + 10 |
+| `buttonSize` | `28` | Zurück, Weiter, Stop, Shuffle, Repeat, Mute (mobil Zurück/Weiter/Stop `35`) |
 
 ### Lautstärke
 

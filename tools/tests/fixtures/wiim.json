@@ -1,0 +1,766 @@
+{
+    "system.adapter.wiim.0": {
+        "type": "instance",
+        "common": {
+            "name": "wiim",
+            "enabled": true
+        }
+    },
+    "wiim.0.Wohnzimmer": {
+        "type": "device",
+        "common": {
+            "name": "Wohnzimmer",
+            "type": "device",
+            "read": false,
+            "write": false
+        }
+    },
+    "wiim.0.Wohnzimmer.Device_Name": {
+        "type": "state",
+        "common": {
+            "name": "Device_Name",
+            "type": "string",
+            "role": "info.name",
+            "read": true,
+            "write": false
+        }
+    },
+    "wiim.0.Wohnzimmer.Play_Pause": {
+        "type": "state",
+        "common": {
+            "name": "Play / Pause toggle",
+            "type": "boolean",
+            "role": "button.play",
+            "read": false,
+            "write": true
+        }
+    },
+    "wiim.0.Wohnzimmer.album": {
+        "type": "state",
+        "common": {
+            "name": "Album",
+            "type": "string",
+            "role": "media.album",
+            "read": true,
+            "write": false
+        }
+    },
+    "wiim.0.Wohnzimmer.albumArtURI": {
+        "type": "state",
+        "common": {
+            "name": "Album art URL",
+            "type": "string",
+            "role": "media.cover",
+            "read": true,
+            "write": false
+        }
+    },
+    "wiim.0.Wohnzimmer.alive": {
+        "type": "state",
+        "common": {
+            "name": "alive",
+            "type": "boolean",
+            "role": "indicator.reachable",
+            "read": true,
+            "write": false
+        }
+    },
+    "wiim.0.Wohnzimmer.artist": {
+        "type": "state",
+        "common": {
+            "name": "Artist",
+            "type": "string",
+            "role": "media.artist",
+            "read": true,
+            "write": false
+        }
+    },
+    "wiim.0.Wohnzimmer.battery_charging": {
+        "type": "state",
+        "common": {
+            "name": "Battery charging",
+            "type": "boolean",
+            "role": "indicator",
+            "read": true,
+            "write": false
+        }
+    },
+    "wiim.0.Wohnzimmer.battery_percent": {
+        "type": "state",
+        "common": {
+            "name": "Battery level",
+            "type": "number",
+            "role": "value.battery",
+            "unit": "%",
+            "min": 0,
+            "max": 100,
+            "read": true,
+            "write": false
+        }
+    },
+    "wiim.0.Wohnzimmer.bitDepth": {
+        "type": "state",
+        "common": {
+            "name": "Bit depth",
+            "type": "number",
+            "role": "value",
+            "unit": "bit",
+            "read": true,
+            "write": false
+        }
+    },
+    "wiim.0.Wohnzimmer.ch": {
+        "type": "state",
+        "common": {
+            "name": "Active channel",
+            "type": "string",
+            "role": "text",
+            "read": true,
+            "write": false,
+            "states": {
+                "0": "Stereo",
+                "1": "Left",
+                "2": "Right"
+            }
+        }
+    },
+    "wiim.0.Wohnzimmer.curpos": {
+        "type": "state",
+        "common": {
+            "name": "Current position (s)",
+            "type": "number",
+            "role": "media.elapsed",
+            "unit": "s",
+            "read": true,
+            "write": false
+        }
+    },
+    "wiim.0.Wohnzimmer.eq": {
+        "type": "state",
+        "common": {
+            "name": "Equalizer preset",
+            "type": "string",
+            "role": "text",
+            "read": true,
+            "write": false
+        }
+    },
+    "wiim.0.Wohnzimmer.eq_load": {
+        "type": "state",
+        "common": {
+            "name": "Load EQ preset by name",
+            "type": "string",
+            "role": "text",
+            "read": true,
+            "write": true
+        }
+    },
+    "wiim.0.Wohnzimmer.eq_off": {
+        "type": "state",
+        "common": {
+            "name": "EQ off",
+            "type": "boolean",
+            "role": "button",
+            "read": false,
+            "write": true
+        }
+    },
+    "wiim.0.Wohnzimmer.eq_on": {
+        "type": "state",
+        "common": {
+            "name": "EQ on",
+            "type": "boolean",
+            "role": "button",
+            "read": false,
+            "write": true
+        }
+    },
+    "wiim.0.Wohnzimmer.firmware": {
+        "type": "state",
+        "common": {
+            "name": "Firmware version",
+            "type": "string",
+            "role": "info.firmware",
+            "read": true,
+            "write": false
+        }
+    },
+    "wiim.0.Wohnzimmer.group_role": {
+        "type": "state",
+        "common": {
+            "name": "Multiroom role (master/slave)",
+            "type": "string",
+            "role": "info.status",
+            "read": true,
+            "write": false
+        }
+    },
+    "wiim.0.Wohnzimmer.hardware": {
+        "type": "state",
+        "common": {
+            "name": "Hardware model",
+            "type": "string",
+            "role": "info.hardware",
+            "read": true,
+            "write": false
+        }
+    },
+    "wiim.0.Wohnzimmer.internet": {
+        "type": "state",
+        "common": {
+            "name": "Internet access",
+            "type": "boolean",
+            "role": "indicator.reachable",
+            "read": true,
+            "write": false
+        }
+    },
+    "wiim.0.Wohnzimmer.ipaddress": {
+        "type": "state",
+        "common": {
+            "name": "IP_address",
+            "type": "string",
+            "role": "info.ip",
+            "read": true,
+            "write": false
+        }
+    },
+    "wiim.0.Wohnzimmer.jumptopli": {
+        "type": "state",
+        "common": {
+            "name": "Jump to playlist index",
+            "type": "number",
+            "role": "media.jump",
+            "read": true,
+            "write": true
+        }
+    },
+    "wiim.0.Wohnzimmer.jumptopos": {
+        "type": "state",
+        "common": {
+            "name": "Seek to position (ms)",
+            "type": "number",
+            "role": "media.elapsed",
+            "unit": "ms",
+            "read": true,
+            "write": true
+        }
+    },
+    "wiim.0.Wohnzimmer.lastError": {
+        "type": "state",
+        "common": {
+            "name": "lastError",
+            "type": "string",
+            "role": "text",
+            "read": true,
+            "write": false
+        }
+    },
+    "wiim.0.Wohnzimmer.lastRefresh": {
+        "type": "state",
+        "common": {
+            "type": "string",
+            "role": "text",
+            "name": "lastRefresh",
+            "read": true,
+            "write": false
+        }
+    },
+    "wiim.0.Wohnzimmer.leaveSyncGroup": {
+        "type": "state",
+        "common": {
+            "name": "Leave sync group",
+            "type": "boolean",
+            "role": "button",
+            "read": false,
+            "write": true
+        }
+    },
+    "wiim.0.Wohnzimmer.loop_mode": {
+        "type": "state",
+        "common": {
+            "name": "Loop mode (raw)",
+            "type": "number",
+            "role": "value",
+            "read": true,
+            "write": false
+        }
+    },
+    "wiim.0.Wohnzimmer.loop_mode_text": {
+        "type": "state",
+        "common": {
+            "name": "Loop mode",
+            "type": "string",
+            "role": "text",
+            "read": true,
+            "write": false
+        }
+    },
+    "wiim.0.Wohnzimmer.loopmode": {
+        "type": "state",
+        "common": {
+            "name": "Set loop/shuffle mode",
+            "type": "number",
+            "role": "level",
+            "min": 0,
+            "max": 5,
+            "read": true,
+            "write": true,
+            "states": {
+                "0": "Repeat all",
+                "1": "Repeat once",
+                "2": "Shuffle + Repeat",
+                "3": "Shuffle",
+                "4": "No repeat",
+                "5": "Shuffle + Repeat once"
+            }
+        }
+    },
+    "wiim.0.Wohnzimmer.mode": {
+        "type": "state",
+        "common": {
+            "name": "Playback mode",
+            "type": "string",
+            "role": "media.input",
+            "read": true,
+            "write": false
+        }
+    },
+    "wiim.0.Wohnzimmer.multiroom_kickout": {
+        "type": "state",
+        "common": {
+            "name": "Kick guest out of group (guest IP)",
+            "type": "string",
+            "role": "text",
+            "read": true,
+            "write": true
+        }
+    },
+    "wiim.0.Wohnzimmer.multiroom_slave_list": {
+        "type": "state",
+        "common": {
+            "name": "Multiroom guest list (JSON)",
+            "type": "string",
+            "role": "json",
+            "read": true,
+            "write": false
+        }
+    },
+    "wiim.0.Wohnzimmer.multiroom_slave_mute": {
+        "type": "state",
+        "common": {
+            "name": "Set guest mute (\"ip:0\" or \"ip:1\")",
+            "type": "string",
+            "role": "text",
+            "read": true,
+            "write": true
+        }
+    },
+    "wiim.0.Wohnzimmer.multiroom_slave_volume": {
+        "type": "state",
+        "common": {
+            "name": "Set guest volume (\"ip:vol\")",
+            "type": "string",
+            "role": "text",
+            "read": true,
+            "write": true
+        }
+    },
+    "wiim.0.Wohnzimmer.multiroom_slaves": {
+        "type": "state",
+        "common": {
+            "name": "Number of multiroom guests",
+            "type": "number",
+            "role": "value",
+            "read": true,
+            "write": false
+        }
+    },
+    "wiim.0.Wohnzimmer.multiroom_ungroup": {
+        "type": "state",
+        "common": {
+            "name": "Ungroup multiroom (host only)",
+            "type": "boolean",
+            "role": "button",
+            "read": false,
+            "write": true
+        }
+    },
+    "wiim.0.Wohnzimmer.mute": {
+        "type": "state",
+        "common": {
+            "name": "Mute",
+            "type": "boolean",
+            "role": "media.mute",
+            "read": true,
+            "write": true
+        }
+    },
+    "wiim.0.Wohnzimmer.new_firmware": {
+        "type": "state",
+        "common": {
+            "name": "New firmware version",
+            "type": "string",
+            "role": "info.firmware",
+            "write": false,
+            "read": true
+        }
+    },
+    "wiim.0.Wohnzimmer.next": {
+        "type": "state",
+        "common": {
+            "name": "Next track",
+            "type": "boolean",
+            "role": "button.next",
+            "read": false,
+            "write": true
+        }
+    },
+    "wiim.0.Wohnzimmer.offset_pts": {
+        "type": "state",
+        "common": {
+            "name": "Offset PTS",
+            "type": "number",
+            "role": "media.elapsed",
+            "unit": "s",
+            "read": true,
+            "write": false
+        }
+    },
+    "wiim.0.Wohnzimmer.pause": {
+        "type": "state",
+        "common": {
+            "name": "Pause",
+            "type": "boolean",
+            "role": "button.pause",
+            "read": false,
+            "write": true
+        }
+    },
+    "wiim.0.Wohnzimmer.playPromptUrl": {
+        "type": "state",
+        "common": {
+            "name": "Play notification sound URL",
+            "type": "string",
+            "role": "media.url.announcement",
+            "read": true,
+            "write": true
+        }
+    },
+    "wiim.0.Wohnzimmer.play_URL": {
+        "type": "state",
+        "common": {
+            "name": "Play URL",
+            "type": "string",
+            "role": "media.url",
+            "read": true,
+            "write": true
+        }
+    },
+    "wiim.0.Wohnzimmer.play_index": {
+        "type": "state",
+        "common": {
+            "name": "Play track by playlist index",
+            "type": "number",
+            "role": "media.playid",
+            "read": true,
+            "write": true
+        }
+    },
+    "wiim.0.Wohnzimmer.play_local": {
+        "type": "state",
+        "common": {
+            "name": "Play USB file by index",
+            "type": "number",
+            "role": "media.playid",
+            "read": true,
+            "write": true
+        }
+    },
+    "wiim.0.Wohnzimmer.play_m3u": {
+        "type": "state",
+        "common": {
+            "name": "Play M3U playlist URL",
+            "type": "string",
+            "role": "media.url",
+            "read": true,
+            "write": true
+        }
+    },
+    "wiim.0.Wohnzimmer.play_preset": {
+        "type": "state",
+        "common": {
+            "name": "Play preset (1-10)",
+            "type": "number",
+            "role": "media.playid",
+            "min": 1,
+            "max": 10,
+            "read": true,
+            "write": true
+        }
+    },
+    "wiim.0.Wohnzimmer.plicount": {
+        "type": "state",
+        "common": {
+            "name": "Playlist track count",
+            "type": "number",
+            "role": "value",
+            "read": true,
+            "write": false
+        }
+    },
+    "wiim.0.Wohnzimmer.plicurr": {
+        "type": "state",
+        "common": {
+            "name": "Current playlist index",
+            "type": "number",
+            "role": "media.playid",
+            "read": true,
+            "write": false
+        }
+    },
+    "wiim.0.Wohnzimmer.previous": {
+        "type": "state",
+        "common": {
+            "name": "Previous track",
+            "type": "boolean",
+            "role": "button.prev",
+            "read": false,
+            "write": true
+        }
+    },
+    "wiim.0.Wohnzimmer.prompt_status": {
+        "type": "state",
+        "common": {
+            "name": "Voice prompts enabled",
+            "type": "boolean",
+            "role": "indicator",
+            "read": true,
+            "write": false
+        }
+    },
+    "wiim.0.Wohnzimmer.reboot": {
+        "type": "state",
+        "common": {
+            "name": "Reboot device",
+            "type": "boolean",
+            "role": "button",
+            "read": false,
+            "write": true
+        }
+    },
+    "wiim.0.Wohnzimmer.reqtype": {
+        "type": "state",
+        "common": {
+            "name": "reqtype",
+            "type": "string",
+            "role": "text",
+            "read": true,
+            "write": false
+        }
+    },
+    "wiim.0.Wohnzimmer.resume": {
+        "type": "state",
+        "common": {
+            "name": "Resume",
+            "type": "boolean",
+            "role": "button.play",
+            "read": false,
+            "write": true
+        }
+    },
+    "wiim.0.Wohnzimmer.rssi": {
+        "type": "state",
+        "common": {
+            "name": "WiFi signal strength (RSSI)",
+            "type": "number",
+            "role": "value.rssi",
+            "read": true,
+            "write": false
+        }
+    },
+    "wiim.0.Wohnzimmer.sampleRate": {
+        "type": "state",
+        "common": {
+            "name": "Sample rate",
+            "type": "number",
+            "role": "value",
+            "unit": "Hz",
+            "read": true,
+            "write": false
+        }
+    },
+    "wiim.0.Wohnzimmer.setMaster": {
+        "type": "state",
+        "common": {
+            "name": "Join multiroom group (master IP)",
+            "type": "string",
+            "role": "text",
+            "read": true,
+            "write": true
+        }
+    },
+    "wiim.0.Wohnzimmer.setShutdown": {
+        "type": "state",
+        "common": {
+            "name": "Shutdown timer (seconds; 0=now, -1=cancel)",
+            "type": "number",
+            "role": "level.timer",
+            "read": true,
+            "write": true
+        }
+    },
+    "wiim.0.Wohnzimmer.status": {
+        "type": "state",
+        "common": {
+            "name": "Playback status",
+            "type": "string",
+            "role": "media.state",
+            "read": true,
+            "write": false,
+            "states": {
+                "stop": "Stopped",
+                "play": "Playing",
+                "pause": "Paused",
+                "load": "Loading"
+            }
+        }
+    },
+    "wiim.0.Wohnzimmer.stop": {
+        "type": "state",
+        "common": {
+            "name": "Stop",
+            "type": "boolean",
+            "role": "button.stop",
+            "read": false,
+            "write": true
+        }
+    },
+    "wiim.0.Wohnzimmer.switchmode": {
+        "type": "state",
+        "common": {
+            "name": "Switch input source",
+            "type": "string",
+            "role": "media.input",
+            "read": true,
+            "write": true,
+            "states": {
+                "wifi": "WiFi",
+                "line-in": "Line-In",
+                "bluetooth": "Bluetooth",
+                "optical": "Optical",
+                "co-axial": "Co-Axial",
+                "line-in2": "Line-In 2",
+                "udisk": "USB Disk",
+                "PCUSB": "USBDAC"
+            }
+        }
+    },
+    "wiim.0.Wohnzimmer.title": {
+        "type": "state",
+        "common": {
+            "name": "Title",
+            "type": "string",
+            "role": "media.title",
+            "read": true,
+            "write": false
+        }
+    },
+    "wiim.0.Wohnzimmer.toggle_loop_mode": {
+        "type": "state",
+        "common": {
+            "name": "Toggle loop mode",
+            "type": "boolean",
+            "role": "button",
+            "read": false,
+            "write": true
+        }
+    },
+    "wiim.0.Wohnzimmer.tracklength": {
+        "type": "state",
+        "common": {
+            "name": "Track length (ms)",
+            "type": "number",
+            "role": "media.duration",
+            "unit": "ms",
+            "read": true,
+            "write": false
+        }
+    },
+    "wiim.0.Wohnzimmer.type": {
+        "type": "state",
+        "common": {
+            "name": "Device role in group",
+            "type": "string",
+            "role": "text",
+            "read": true,
+            "write": false,
+            "states": {
+                "0": "Master/Standalone",
+                "1": "Slave"
+            }
+        }
+    },
+    "wiim.0.Wohnzimmer.update_available": {
+        "type": "state",
+        "common": {
+            "name": "Firmware update available",
+            "type": "boolean",
+            "role": "indicator",
+            "read": true,
+            "write": false
+        }
+    },
+    "wiim.0.Wohnzimmer.uuid": {
+        "type": "state",
+        "common": {
+            "name": "Device UUID",
+            "type": "string",
+            "role": "info.serial",
+            "read": true,
+            "write": false
+        }
+    },
+    "wiim.0.Wohnzimmer.volume": {
+        "type": "state",
+        "common": {
+            "name": "Volume",
+            "type": "number",
+            "role": "level.volume",
+            "min": 0,
+            "max": 100,
+            "read": true,
+            "write": true
+        }
+    },
+    "wiim.0.Wohnzimmer.volume_down": {
+        "type": "state",
+        "common": {
+            "name": "Volume down (-6)",
+            "type": "boolean",
+            "role": "button",
+            "read": false,
+            "write": true
+        }
+    },
+    "wiim.0.Wohnzimmer.volume_up": {
+        "type": "state",
+        "common": {
+            "name": "Volume up (+6)",
+            "type": "boolean",
+            "role": "button",
+            "read": false,
+            "write": true
+        }
+    },
+    "wiim.0.Wohnzimmer.wifi_channel": {
+        "type": "state",
+        "common": {
+            "name": "WiFi channel",
+            "type": "string",
+            "role": "text",
+            "read": true,
+            "write": false
+        }
+    }
+}

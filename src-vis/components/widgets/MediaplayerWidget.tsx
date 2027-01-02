@@ -17,7 +17,17 @@ import { useDatapoint } from '../../hooks/useDatapoint';
 import { useIoBroker, getObjectDirect } from '../../hooks/useIoBroker';
 import { normalizeStates } from '../../hooks/useDatapointList';
 import { baseDpId } from '../../utils/dpRef';
-import { modeView, nextModeValue, type ModeMeta } from '../../utils/mediaMode';
+import {
+    combinedModeView,
+    isCombinedMode,
+    modeView,
+    nextCombinedValue,
+    nextModeValue,
+    type ModeKind,
+    type ModeMeta,
+} from '../../utils/mediaMode';
+import { formatMediaTime, mediaTime, mediaTimeDefault } from '../../utils/mediaTime';
+import { mediaButtonSizes, roundButtonStyle } from '../../utils/mediaButtons';
 import type { WidgetProps, CustomGrid } from '../../types';
 import { getWidgetIcon } from '../../utils/widgetIconMap';
 import { CustomGridView } from './CustomGridView';
@@ -82,15 +92,18 @@ function CoverImage({ src, Icon, iconSize }: { src: string; Icon: React.ElementT
 function IconBtn({
     icon: Icon,
     size = 'sm',
+    px,
     onClick,
     active,
 }: {
     icon: React.ElementType;
     size?: 'sm' | 'md';
+    /** Configured diameter (options.buttonSize); replaces the built-in size. */
+    px?: number;
     onClick: () => void;
     active?: boolean;
 }) {
-    const sz = size === 'sm' ? 14 : 17;
+    const sz = px ? Math.round(px / 2) : size === 'sm' ? 14 : 17;
     const pad = size === 'sm' ? 'p-1.5' : 'p-2';
     return (
         <button
@@ -98,6 +111,7 @@ function IconBtn({
             className={`aura-widget-action aura-ui-zoom relative ${pad} rounded-full hover:opacity-80 transition-opacity`}
             aria-pressed={active}
             style={{
+                ...(px ? roundButtonStyle(px) : null),
                 background: active ? 'color-mix(in srgb, var(--accent) 13%, transparent)' : 'var(--app-bg)',
                 color: active ? 'var(--accent)' : 'var(--text-secondary)',
                 border: `1px solid ${active ? 'color-mix(in srgb, var(--accent) 27%, transparent)' : 'var(--app-border)'}`,
@@ -122,10 +136,13 @@ function TrackText({ text, marquee }: { text: string; marquee: boolean }) {
 
 const COVER_REFETCH_MS = 2500;
 
-/** Shuffle/repeat datapoint: current mode for the button, and the write that steps it (#782). */
-function useModeDatapoint(ref: string) {
+/** Shuffle/repeat datapoint: current mode for the button, and the write that steps it (#782).
+ *  A datapoint carrying both modes serves both buttons; `stateRef` is the read-only twin some
+ *  adapters report the device's own mode in, because they never update the writable one (#1094). */
+function useModeDatapoint(ref: string, kind: ModeKind, stateRef: string) {
     const { setState } = useIoBroker();
-    const { value } = useDatapoint(ref);
+    const { value: ownValue, state: ownState } = useDatapoint(ref);
+    const { value: reported, state: reportedState } = useDatapoint(stateRef);
     const id = baseDpId(ref);
     const [meta, setMeta] = useState<ModeMeta | null>(null);
     useEffect(() => {
@@ -143,22 +160,51 @@ function useModeDatapoint(ref: string) {
             alive = false;
         };
     }, [id]);
-    const view = modeView(value, meta);
+    // The newer of the two: a click shows at once, the next report of the device corrects it.
+    const useReported =
+        isCombinedMode(meta?.states) && reported != null && (reportedState?.ts ?? 0) >= (ownState?.ts ?? 0);
+    const value = useReported ? reported : ownValue;
+    const view = combinedModeView(value, meta, kind) ?? modeView(value, meta);
     const toggle = () => {
-        if (id) setState(id, nextModeValue(value, meta));
+        if (id) setState(id, nextCombinedValue(value, meta, kind) ?? nextModeValue(value, meta));
     };
     return { ...view, toggle };
 }
 
-function PlayPauseBtn({ playing, onClick }: { playing: boolean; onClick: () => void }) {
+/** `common.unit` of a datapoint, '' while unknown. */
+function useDpUnit(ref: string): string {
+    const id = baseDpId(ref);
+    const [unit, setUnit] = useState('');
+    useEffect(() => {
+        setUnit('');
+        if (!id) return;
+        let alive = true;
+        getObjectDirect(id)
+            .then((obj) => {
+                if (alive && typeof obj?.common?.unit === 'string') setUnit(obj.common.unit);
+            })
+            .catch(() => {});
+        return () => {
+            alive = false;
+        };
+    }, [id]);
+    return unit;
+}
+
+function PlayPauseBtn({ playing, px, onClick }: { playing: boolean; px?: number; onClick: () => void }) {
     const Icon = playing ? Pause : Play;
     return (
         <button
             onClick={onClick}
             className="aura-widget-action aura-ui-zoom p-2.5 rounded-full hover:opacity-80 transition-opacity"
-            style={{ background: 'var(--accent)', color: '#fff', border: 'none' }}
+            style={{
+                ...(px ? roundButtonStyle(px) : null),
+                background: 'var(--accent)',
+                color: '#fff',
+                border: 'none',
+            }}
         >
-            <Icon size={18} fill="currentColor" />
+            <Icon size={px ? Math.round(px * 0.47) : 18} fill="currentColor" />
         </button>
     );
 }
@@ -260,8 +306,8 @@ export function MediaplayerWidget({ config }: WidgetProps) {
     const { value: artist } = useDatapoint((o.artistDp as string) ?? '');
     const { value: album } = useDatapoint((o.albumDp as string) ?? '');
     const { value: cover, state: coverState } = useDatapoint((o.coverDp as string) ?? '');
-    const shuffle = useModeDatapoint((o.shuffleDp as string) ?? '');
-    const repeat = useModeDatapoint((o.repeatDp as string) ?? '');
+    const shuffle = useModeDatapoint((o.shuffleDp as string) ?? '', 'shuffle', (o.modeStateDp as string) ?? '');
+    const repeat = useModeDatapoint((o.repeatDp as string) ?? '', 'repeat', (o.modeStateDp as string) ?? '');
     const { value: source } = useDatapoint((o.sourceDp as string) ?? '');
     const { value: playState } = useDatapoint((o.playStateDp as string) ?? '');
     const { value: rawVol } = useDatapoint((o.volumeDp as string) ?? '');
@@ -273,15 +319,43 @@ export function MediaplayerWidget({ config }: WidgetProps) {
 
     const isPlaying = useMemo(() => isPlaybackActive(playState, o.playValue), [playState, o.playValue]);
 
+    const progressUnit = useDpUnit((o.mediaProgressDp as string) ?? '');
+    const lengthUnit = useDpUnit((o.mediaLengthDp as string) ?? '');
+    const time = useMemo(
+        () => mediaTime({ progress: mediaProgress, length: mediaLength, progressUnit, lengthUnit }),
+        [mediaProgress, mediaLength, progressUnit, lengthUnit],
+    );
+
     const progressPct = useMemo(() => {
+        if (time.length && time.progress !== undefined) {
+            return Math.min(100, Math.max(0, (time.progress / time.length) * 100));
+        }
         if (typeof mediaLength === 'number' && mediaLength > 0 && typeof mediaProgress === 'number') {
             return Math.min(100, Math.max(0, (mediaProgress / mediaLength) * 100));
         }
+        // Length 0 is a live stream: the position is a time then, not a percentage.
+        if (mediaLength === 0) return 0;
         if (typeof mediaProgress === 'number' && mediaProgress >= 0 && mediaProgress <= 100) {
             return mediaProgress;
         }
         return 0;
-    }, [mediaProgress, mediaLength]);
+    }, [time, mediaProgress, mediaLength]);
+
+    // The adapter's own text wins; without one the numbers are formatted (#1094).
+    const timeText = (text: unknown, seconds: number | undefined): string | undefined => {
+        if (text != null && text !== '') return String(text);
+        return seconds === undefined ? undefined : formatMediaTime(seconds);
+    };
+    const progressStr = timeText(mediaProgressStr, time.progress);
+    const durationStr = timeText(mediaLengthStr, time.length);
+    // Compact tiles are as flat as their one row: a time line there that nobody asked for
+    // would push the content out of the card, so it needs the option or the text datapoints.
+    const showTime = o.showTime !== false;
+    const showCompactTime = mediaTimeDefault('compact', o) ? showTime : o.showTime === true;
+
+    const { button: btnPx, play: playPx } = mediaButtonSizes(o);
+    // Enlarged buttons may not fit beside each other in a narrow tile.
+    const wrapControls = btnPx || playPx ? 'flex-wrap' : '';
 
     const showProgress = !!(o.mediaProgressDp || o.mediaLengthDp);
 
@@ -427,28 +501,37 @@ export function MediaplayerWidget({ config }: WidgetProps) {
                     <div className="shrink-0">
                         <ProgressBar
                             pct={progressPct}
-                            progressStr={mediaProgressStr != null ? String(mediaProgressStr) : undefined}
-                            durationStr={mediaLengthStr != null ? String(mediaLengthStr) : undefined}
+                            progressStr={showTime ? progressStr : undefined}
+                            durationStr={showTime ? durationStr : undefined}
                         />
                     </div>
                 )}
 
                 {/* Steuerung */}
-                <div className="shrink-0 flex items-center gap-1">
-                    {showShuffle && <IconBtn icon={Shuffle} active={shuffle.active} onClick={shuffle.toggle} />}
-                    {showPrev && <IconBtn icon={SkipBack} onClick={() => trigger(o.prevDp)} />}
-                    <PlayPauseBtn playing={isPlaying} onClick={handlePlayPause} />
-                    {showStop && <IconBtn icon={Square} onClick={() => trigger(o.stopDp)} />}
-                    {showNext && <IconBtn icon={SkipForward} onClick={() => trigger(o.nextDp)} />}
+                <div className={`shrink-0 flex items-center gap-1 ${wrapControls}`}>
+                    {showShuffle && (
+                        <IconBtn px={btnPx} icon={Shuffle} active={shuffle.active} onClick={shuffle.toggle} />
+                    )}
+                    {showPrev && <IconBtn px={btnPx} icon={SkipBack} onClick={() => trigger(o.prevDp)} />}
+                    <PlayPauseBtn px={playPx} playing={isPlaying} onClick={handlePlayPause} />
+                    {showStop && <IconBtn px={btnPx} icon={Square} onClick={() => trigger(o.stopDp)} />}
+                    {showNext && <IconBtn px={btnPx} icon={SkipForward} onClick={() => trigger(o.nextDp)} />}
                     {showRepeat && (
-                        <IconBtn icon={repeat.one ? Repeat1 : Repeat} active={repeat.active} onClick={repeat.toggle} />
+                        <IconBtn
+                            px={btnPx}
+                            icon={repeat.one ? Repeat1 : Repeat}
+                            active={repeat.active}
+                            onClick={repeat.toggle}
+                        />
                     )}
                 </div>
 
                 {/* Lautstärke: Mute + voller Slider + Zahl */}
                 {(showMute || showVolume) && (
                     <div className="shrink-0 flex items-center gap-1.5">
-                        {showMute && <IconBtn icon={isActuallyMuted ? VolumeX : Volume2} onClick={handleMute} />}
+                        {showMute && (
+                            <IconBtn px={btnPx} icon={isActuallyMuted ? VolumeX : Volume2} onClick={handleMute} />
+                        )}
                         {showVolume && (
                             <>
                                 <VolumeSlider pct={volPct} step={volStep} onChange={writeVol} />
@@ -518,16 +601,16 @@ export function MediaplayerWidget({ config }: WidgetProps) {
 
             {/* Controls */}
             <div className="shrink-0 flex items-center gap-0.5">
-                {showPrev && <IconBtn icon={SkipBack} onClick={() => trigger(o.prevDp)} />}
-                <PlayPauseBtn playing={isPlaying} onClick={handlePlayPause} />
-                {showStop && <IconBtn icon={Square} onClick={() => trigger(o.stopDp)} />}
-                {showNext && <IconBtn icon={SkipForward} onClick={() => trigger(o.nextDp)} />}
+                {showPrev && <IconBtn px={btnPx} icon={SkipBack} onClick={() => trigger(o.prevDp)} />}
+                <PlayPauseBtn px={playPx} playing={isPlaying} onClick={handlePlayPause} />
+                {showStop && <IconBtn px={btnPx} icon={Square} onClick={() => trigger(o.stopDp)} />}
+                {showNext && <IconBtn px={btnPx} icon={SkipForward} onClick={() => trigger(o.nextDp)} />}
             </div>
 
             {/* Volume */}
             {(showMute || showVolume) && (
                 <div className="shrink-0 flex items-center gap-1">
-                    {showMute && <IconBtn icon={isActuallyMuted ? VolumeX : Volume2} onClick={handleMute} />}
+                    {showMute && <IconBtn px={btnPx} icon={isActuallyMuted ? VolumeX : Volume2} onClick={handleMute} />}
                     {showVolume && <VolumeSlider pct={volPct} step={volStep} onChange={writeVol} compact />}
                 </div>
             )}
@@ -536,8 +619,8 @@ export function MediaplayerWidget({ config }: WidgetProps) {
     const progressBar = (
         <ProgressBar
             pct={progressPct}
-            progressStr={mediaProgressStr != null ? String(mediaProgressStr) : undefined}
-            durationStr={mediaLengthStr != null ? String(mediaLengthStr) : undefined}
+            progressStr={showCompactTime ? progressStr : undefined}
+            durationStr={showCompactTime ? durationStr : undefined}
         />
     );
 
@@ -559,15 +642,20 @@ export function MediaplayerWidget({ config }: WidgetProps) {
                 }}
                 extraComponents={{
                     cover: <CoverImage src={coverStr} Icon={showIcon ? WidgetIcon : null} iconSize={iconSize} />,
-                    'play-pause': <PlayPauseBtn playing={isPlaying} onClick={handlePlayPause} />,
-                    stop: <IconBtn icon={Square} onClick={() => trigger(o.stopDp)} />,
-                    prev: <IconBtn icon={SkipBack} onClick={() => trigger(o.prevDp)} />,
-                    next: <IconBtn icon={SkipForward} onClick={() => trigger(o.nextDp)} />,
-                    shuffle: <IconBtn icon={Shuffle} active={shuffle.active} onClick={shuffle.toggle} />,
+                    'play-pause': <PlayPauseBtn px={playPx} playing={isPlaying} onClick={handlePlayPause} />,
+                    stop: <IconBtn px={btnPx} icon={Square} onClick={() => trigger(o.stopDp)} />,
+                    prev: <IconBtn px={btnPx} icon={SkipBack} onClick={() => trigger(o.prevDp)} />,
+                    next: <IconBtn px={btnPx} icon={SkipForward} onClick={() => trigger(o.nextDp)} />,
+                    shuffle: <IconBtn px={btnPx} icon={Shuffle} active={shuffle.active} onClick={shuffle.toggle} />,
                     repeat: (
-                        <IconBtn icon={repeat.one ? Repeat1 : Repeat} active={repeat.active} onClick={repeat.toggle} />
+                        <IconBtn
+                            px={btnPx}
+                            icon={repeat.one ? Repeat1 : Repeat}
+                            active={repeat.active}
+                            onClick={repeat.toggle}
+                        />
                     ),
-                    mute: <IconBtn icon={isActuallyMuted ? VolumeX : Volume2} onClick={handleMute} />,
+                    mute: <IconBtn px={btnPx} icon={isActuallyMuted ? VolumeX : Volume2} onClick={handleMute} />,
                     'volume-slider': <VolumeSlider pct={volPct} step={volStep} onChange={writeVol} />,
                     chips: showChips ? <ChipRow chips={chips} onTrigger={handleChip} /> : null,
                     'status-badges': statusBadges,
@@ -630,21 +718,32 @@ export function MediaplayerWidget({ config }: WidgetProps) {
                     <div className="shrink-0 px-1">
                         <ProgressBar
                             pct={progressPct}
-                            progressStr={mediaProgressStr != null ? String(mediaProgressStr) : undefined}
-                            durationStr={mediaLengthStr != null ? String(mediaLengthStr) : undefined}
+                            progressStr={
+                                (config.layout === 'compact' ? showCompactTime : showTime) ? progressStr : undefined
+                            }
+                            durationStr={
+                                (config.layout === 'compact' ? showCompactTime : showTime) ? durationStr : undefined
+                            }
                         />
                     </div>
                 )}
 
                 {/* Steuerung */}
-                <div className="shrink-0 flex items-center justify-center gap-2">
-                    {showShuffle && <IconBtn icon={Shuffle} active={shuffle.active} onClick={shuffle.toggle} />}
-                    {showPrev && <IconBtn icon={SkipBack} size="md" onClick={() => trigger(o.prevDp)} />}
-                    <PlayPauseBtn playing={isPlaying} onClick={handlePlayPause} />
-                    {showStop && <IconBtn icon={Square} size="md" onClick={() => trigger(o.stopDp)} />}
-                    {showNext && <IconBtn icon={SkipForward} size="md" onClick={() => trigger(o.nextDp)} />}
+                <div className={`shrink-0 flex items-center justify-center gap-2 ${wrapControls}`}>
+                    {showShuffle && (
+                        <IconBtn px={btnPx} icon={Shuffle} active={shuffle.active} onClick={shuffle.toggle} />
+                    )}
+                    {showPrev && <IconBtn px={btnPx} icon={SkipBack} size="md" onClick={() => trigger(o.prevDp)} />}
+                    <PlayPauseBtn px={playPx} playing={isPlaying} onClick={handlePlayPause} />
+                    {showStop && <IconBtn px={btnPx} icon={Square} size="md" onClick={() => trigger(o.stopDp)} />}
+                    {showNext && <IconBtn px={btnPx} icon={SkipForward} size="md" onClick={() => trigger(o.nextDp)} />}
                     {showRepeat && (
-                        <IconBtn icon={repeat.one ? Repeat1 : Repeat} active={repeat.active} onClick={repeat.toggle} />
+                        <IconBtn
+                            px={btnPx}
+                            icon={repeat.one ? Repeat1 : Repeat}
+                            active={repeat.active}
+                            onClick={repeat.toggle}
+                        />
                     )}
                 </div>
 
@@ -652,7 +751,9 @@ export function MediaplayerWidget({ config }: WidgetProps) {
                 {(showVolume || showMute) && (
                     <div className="shrink-0 space-y-1.5 px-1">
                         <div className="flex items-center gap-2">
-                            {showMute && <IconBtn icon={isActuallyMuted ? VolumeX : Volume2} onClick={handleMute} />}
+                            {showMute && (
+                                <IconBtn px={btnPx} icon={isActuallyMuted ? VolumeX : Volume2} onClick={handleMute} />
+                            )}
                             {showVolume && <VolumeSlider pct={volPct} step={volStep} onChange={writeVol} />}
                             {showVolume && (
                                 <span
@@ -708,13 +809,7 @@ export function MediaplayerWidget({ config }: WidgetProps) {
                 {compactRow}
 
                 {/* Progress bar */}
-                {showProgress && (
-                    <ProgressBar
-                        pct={progressPct}
-                        progressStr={mediaProgressStr != null ? String(mediaProgressStr) : undefined}
-                        durationStr={mediaLengthStr != null ? String(mediaLengthStr) : undefined}
-                    />
-                )}
+                {showProgress && progressBar}
 
                 <StatusBadges config={config} />
             </div>

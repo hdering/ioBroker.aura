@@ -1888,6 +1888,8 @@
         "Geräte NICHT einzeln zusammensuchen: list_devices des ioBroker-MCP liefert Medien-Geräte samt Rollen über den Type-Detector. search_objects danach nur noch für einzelne Datenpunkte, sonst kommt jedes Wecker-, Erinnerungs- und Timer-Unterobjekt mit.",
         "Alexa hat keinen schreibbaren Mute-Datenpunkt: muteViaVolume: true schaltet über die Lautstärke stumm.",
         "playValue ist der Wert von playStateDp, der „spielt“ bedeutet — bei alexa2 \"PLAYING\", bei sonos true.",
+        "Große Tasten für Touch: buttonSize (z. B. 44) und playButtonSize in px — danach aura_measure, die Karte braucht mehr Höhe.",
+        "Ein Datenpunkt für Zufall UND Wiederholung (WiiM/Arylic loopmode): shuffleDp und repeatDp auf denselben DP, modeStateDp auf den read-only Zwilling (loop_mode).",
         "chips sind die Direktwahl (Radiosender, Playlist, Sprachbefehl): jeder Chip schreibt value in dp.",
         "Vor dem Bauen aura_review health laufen lassen — ein Gerät, das seit Monaten nichts mehr gemeldet hat, sieht in der Konfiguration genauso aus wie ein laufendes."
       ],

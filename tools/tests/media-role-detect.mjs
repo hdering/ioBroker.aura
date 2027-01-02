@@ -46,6 +46,8 @@ await build({
                     // Re-read per call so a test can swap the fixture after invalidating the cache.
                     contents: [
                         "import { readFileSync } from 'node:fs';",
+                        'export const getObjectDirect = () => Promise.resolve(null);',
+                        'export const whenStateReadsIdle = () => Promise.resolve();',
                         'export const getObjectViewDirect = (type, from, to) => {',
                         "    const objs = JSON.parse(readFileSync(process.env.AURA_MEDIA_FIXTURE, 'utf8'));",
                         '    const rows = [];',
@@ -226,6 +228,47 @@ check('yamaha 2 reads as paused', !isPlaybackActive(2, net?.config.playValue));
 check('without a pinned value 1 still means playing', isPlaybackActive(1));
 check('booleans and strings keep working', isPlaybackActive(true) && isPlaybackActive('playing'));
 check('an empty pinned value does not swallow the fallback', isPlaybackActive(true, ''));
+
+// ── 7. WiiM: one enum for shuffle and repeat, a play/pause toggle (#1094) ─────
+
+const WIIM = JSON.parse(readFileSync(join(process.cwd(), 'tools/tests/fixtures/wiim.json'), 'utf8'));
+const wiim = await detect(WIIM);
+const W = 'wiim.0.Wohnzimmer';
+eq('wiim yields exactly one device', wiim.length, 1);
+eq('wiim label is the device name', wiim[0]?.label, 'Wohnzimmer');
+eqObj('wiim: the full option map', wiim[0]?.config, {
+    titleDp: `${W}.title`,
+    artistDp: `${W}.artist`,
+    albumDp: `${W}.album`,
+    coverDp: `${W}.albumArtURI`,
+    playStateDp: `${W}.status`,
+    playValue: 'play',
+    mediaProgressDp: `${W}.curpos`,
+    mediaLengthDp: `${W}.tracklength`,
+    // Play_Pause carries the same role but would pause on an outdated state.
+    playDp: `${W}.resume`,
+    pauseDp: `${W}.pause`,
+    stopDp: `${W}.stop`,
+    nextDp: `${W}.next`,
+    prevDp: `${W}.previous`,
+    shuffleDp: `${W}.loopmode`,
+    repeatDp: `${W}.loopmode`,
+    // loopmode is write-only in practice, the device's mode arrives here.
+    modeStateDp: `${W}.loop_mode`,
+    volumeDp: `${W}.volume`,
+    volumeMin: 0,
+    volumeMax: 100,
+    muteDp: `${W}.mute`,
+    sourceDp: `${W}.mode`,
+});
+
+const toggleOnly = { ...WIIM };
+delete toggleOnly[`${W}.resume`];
+eq(
+    'a toggle is still used when there is no other play',
+    (await detect(toggleOnly))[0]?.config.playDp,
+    `${W}.Play_Pause`,
+);
 
 // ── Summary ──────────────────────────────────────────────────────────────────
 

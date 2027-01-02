@@ -54,6 +54,7 @@ const VISIBLE = {
         'showVolume',
         'showVolumePresets',
         'showMute',
+        'showTime',
         'showChips',
     ],
     slider: ['showValue', 'showUnit', 'showMinMax', 'showScale'],

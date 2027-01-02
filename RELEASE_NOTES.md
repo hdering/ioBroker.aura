@@ -14,3 +14,6 @@
 # Long list before a stable release: put a '## Summary' block above an '## All changes' heading
 # (about 10 bullets, same style). The stable release then puts only the summary into the
 # admin news and README; the full list goes to the GitHub release notes. Betas ignore it.
+- feat: Media player - button sizes can be set in pixels, separately for Play and the other buttons (#1094)
+- feat: Media player - elapsed time and track length are shown even if the adapter only provides numbers (#1094)
+- feat: Media player - shuffle and repeat work with adapters that keep both in one datapoint, e.g. WiiM; detected automatically (#1094)

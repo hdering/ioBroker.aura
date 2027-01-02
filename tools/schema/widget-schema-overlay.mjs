@@ -1425,6 +1425,27 @@ export const WIDGET_OPTION_NOTES = {
             description:
                 'Datenpunkt für Wiederholung. Mit common.states (z. B. aus/alle/eins) schaltet ein Klick zum nächsten Eintrag weiter; Boolean wird umgeschaltet, Button-Rolle bekommt nur true.',
         },
+        modeStateDp: {
+            description:
+                'Nur für Player mit EINEM Modus-Datenpunkt für Zufall und Wiederholung (WiiM/Arylic loopmode; shuffleDp und ' +
+                'repeatDp zeigen dann auf denselben DP, common.states nennt die Bedeutung): read-only Datenpunkt, in dem ' +
+                'der Adapter den aktuellen Modus meldet. Leer, wenn der schreibbare Datenpunkt selbst aktualisiert wird.',
+        },
+        buttonSize: {
+            description:
+                'Durchmesser der Tasten Zurück, Weiter, Stop, Shuffle, Repeat und Mute in px (16–160). Leer = 28 px ' +
+                '(mobil Zurück/Weiter/Stop 35). Für Touch etwa 44. Größere Tasten brauchen mehr Kartenhöhe.',
+        },
+        playButtonSize: {
+            description:
+                'Durchmesser der Play/Pause-Taste in px (16–160). Leer = 38 px, bei gesetztem buttonSize buttonSize + 10.',
+        },
+        showTime: {
+            description:
+                'Zeiten unter dem Fortschrittsbalken anzeigen. Standard true; im Layout compact und im Custom-Baustein ' +
+                'progress nur mit Text-Datenpunkten, sonst true setzen (braucht ca. 14 px mehr Höhe). Ohne mediaProgressStrDp/mediaLengthStrDp ' +
+                'werden sie aus mediaProgressDp/mediaLengthDp als mm:ss gebildet.',
+        },
         volumeDp: { description: 'Datenpunkt der Lautstärke.' },
         volumeMin: { description: 'Kleinster Lautstärkewert des Geräts.' },
         volumeMax: { description: 'Größter Lautstärkewert des Geräts.' },
@@ -1447,8 +1468,8 @@ export const WIDGET_OPTION_NOTES = {
                 'Mute-Datenpunkt (Alexa). Neu immer als echter Boolean true; die Geräteerkennung hat ' +
                 'früher den String "true" geschrieben, deshalb ist beides erlaubt.',
         },
-        mediaProgressDp: { description: 'Datenpunkt der Abspielposition als Zahl.' },
-        mediaLengthDp: { description: 'Datenpunkt der Titellänge als Zahl.' },
+        mediaProgressDp: { description: 'Datenpunkt der Abspielposition als Zahl (Sekunden oder Millisekunden).' },
+        mediaLengthDp: { description: 'Datenpunkt der Titellänge als Zahl (Sekunden oder Millisekunden).' },
         mediaProgressStrDp: { description: 'Datenpunkt der Abspielposition als fertiger Text.' },
         mediaLengthStrDp: { description: 'Datenpunkt der Titellänge als fertiger Text.' },
     },

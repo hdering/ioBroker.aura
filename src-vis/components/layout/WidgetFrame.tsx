@@ -248,6 +248,8 @@ import { lookupDatapointEntry, ensureDatapointCache, type DatapointEntry } from 
 import { scalePatchFromDatapoint } from '../../utils/dpScale';
 import { DpRangeHint } from '../config/DpRangeHint';
 import { DpRangeBoundFields } from '../config/DpRangeBoundFields';
+import { mediaTimeDefault } from '../../utils/mediaTime';
+import { mediaButtonSizes } from '../../utils/mediaButtons';
 import { detectMediaDevices, type DetectedMediaDevice } from '../../utils/mediaDeviceDetectors';
 import { WIDGET_REGISTRY, WIDGET_GROUPS, WIDGET_BY_TYPE, conditionSlotsFor } from '../../widgetRegistry';
 import { detectType } from '../../utils/widgetDetection';
@@ -574,6 +576,7 @@ const visFieldsPerType = (): Partial<Record<WidgetType, VisibleField[]>> => ({
         { key: 'showVolume', label: t('wf.frame.vis.volume') },
         { key: 'showVolumePresets', label: t('wf.frame.vis.volumePresets') },
         { key: 'showMute', label: 'Mute' },
+        { key: 'showTime', label: t('wf.frame.vis.mediaTime') },
         { key: 'showChips', label: t('cfg.map.quickViews') },
     ],
 });
@@ -4552,6 +4555,9 @@ function MediaplayerEditPanel({
         width: '72px',
     };
 
+    // What Play falls back to while only the other size is set.
+    const autoPlaySize = mediaButtonSizes({ buttonSize: o.buttonSize }).play;
+
     const chips = (o.chips as MpChip[] | undefined) ?? [];
     const [addingChip, setAddingChip] = useState(false);
     const [newChipLabel, setNewChipLabel] = useState('');
@@ -4731,10 +4737,43 @@ function MediaplayerEditPanel({
                         {dpRow('mp.dp.prev', 'prevDp')}
                         {dpRow('mp.dp.shuffle', 'shuffleDp')}
                         {dpRow('mp.dp.repeat', 'repeatDp')}
+                        {dpRow('mp.dp.modeState', 'modeStateDp')}
                     </div>
                 </SubGroup>
             </ConfigSection>
             <ConfigSection title={t('cfg.section.settings')} sectionKey="settings">
+                <SubGroup title={t('mp.buttonSizes')}>
+                    <div className="flex gap-2 items-center flex-wrap">
+                        {(
+                            [
+                                ['playButtonSize', 'mp.playButtonSize', autoPlaySize ?? 38],
+                                ['buttonSize', 'mp.buttonSize', 28],
+                            ] as const
+                        ).map(([key, labelKey, fallback]) => (
+                            <label key={key} className="flex items-center gap-1">
+                                <span className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                                    {t(labelKey)}
+                                </span>
+                                <input
+                                    type="number"
+                                    min={16}
+                                    max={160}
+                                    step={1}
+                                    placeholder={String(fallback)}
+                                    value={(o[key] as number | undefined) ?? ''}
+                                    onChange={(e) =>
+                                        setO({ [key]: e.target.value === '' ? undefined : Number(e.target.value) })
+                                    }
+                                    className="text-xs rounded-lg px-2 py-1.5 focus:outline-none"
+                                    style={numInputStyle}
+                                />
+                            </label>
+                        ))}
+                    </div>
+                    <p className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                        {t('mp.buttonSizesHint')}
+                    </p>
+                </SubGroup>
                 <SubGroup title={t('mp.volumeRange' as never)}>
                     <div className="flex gap-2 items-center flex-wrap">
                         {(['min', 'max', 'step'] as const).map((k) => (
@@ -11559,6 +11598,10 @@ function WidgetFrameInner({
                         {(() => {
                             const o = config.options ?? {};
                             const fields: VisibleField[] = [...(visFieldsPerType()[config.type] ?? [])];
+                            if (config.type === 'mediaplayer') {
+                                const time = fields.find((f) => f.key === 'showTime');
+                                if (time) time.def = mediaTimeDefault(config.layout, o);
+                            }
                             if (config.type === 'light') {
                                 const lbls: Record<string, string> = {
                                     left: t('wf.edit.posLeft'),
